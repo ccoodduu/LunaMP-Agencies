@@ -1,0 +1,56 @@
+# Roadmap
+
+Goal: a small group plays KSP 1.12.5 together, first in one shared base, then as separate bases, with a set of
+visual mods and FreeIva installed.
+
+## Decisions (2026-12-22)
+
+- Base project: LunaMP-Agencies. M0 also runs plain LMP through the same scenario; if the fork fails in the basics,
+  we switch to plain LMP.
+- Order: the shared base comes before the separate bases.
+- Time: one shared clock. Warp needs the other players' consent.
+
+## Milestones
+
+| # | Milestone | Done when |
+|---|-----------|-----------|
+| M0 | Foundation: builds from source, one test install, harness plugin, `connect` on this fork and plain LMP | The game and a bot are on the same server, and the base project is confirmed by the results |
+| M1 | Existing features are stable: launch, EVA, docking, crew transfer, rejoin, server restart; without mods and with the mod set | All scenarios pass; first playtest |
+| M2 | Shared clock: one player proposes warp, the others accept, the slowest decides | Two players warp to another planet with no time difference |
+| M3 | Shared base on foot: EVA animation, jetpack, helmet, lamp, name labels, easy way to walk around the space center | Both clients show the other kerbal at the same place with the same animation |
+| M4 | Shared vessel: several players aboard, FreeIva positions, co-pilot | Two players walk around in the same station and see each other |
+| M5 | Separate bases: one agency and launch site each, presets for co-op and competition | Two groups with their own economy and site in one universe |
+| M6 | Release: soak run with the full mod set, client and server zips, install guide | A friend can install and join without help |
+
+M4 carries the largest risk and starts with a spike: can FreeIva run for a player whom LMP treats as a spectator of
+the vessel?
+
+## Mod set
+
+| Mods | Expected work |
+|---|---|
+| AstronomersVisualPack, EnvironmentalVisualEnhancements, StockScattererConfigs, PlanetShine | Local graphics: test only |
+| Waterfall, StockWaterfallEffects, VaporCones, Firefly, FireflyAPI | Effects depend on engine state and speed: test on the other player's vessel |
+| ReStock | New models for the same parts: test only |
+| HUDReplacer, ZTheme, KerbalEngineer | Local UI: check that LMP's windows still work |
+| 000_Harmony, ModuleManager | Libraries: check the Harmony version LMP ships |
+| FreeIva | New code in M4 |
+| SquadExpansion | DLC: everyone needs the same DLC for its parts |
+| Sigma | Unknown which mod it is, see QUESTIONS.md |
+
+## Out of scope for the first version
+
+Building one craft together in the VAB, combat, and mods outside the list.
+
+## Working rules
+
+See [WORKFLOW.md](WORKFLOW.md). The game starts only after 10 minutes without mouse or keyboard input.
+
+## Order while the PC is off (from 2026-12-22)
+
+1. Merge LunaMultiplayer's newer commits (`lmp/master`) into `main`.
+2. M2 shared clock: rules in `LmpCommon`, server, bots, then the client.
+3. M3: message and state for a kerbal on EVA (animation, jetpack, helmet, lamp), server relay, late join.
+4. M4: message and state for who is where inside a vessel, server relay, late join. No FreeIva code before the test in
+   `GAME-TESTS.md`.
+5. Bots that can play the other player for test level 3.
