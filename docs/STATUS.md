@@ -29,6 +29,15 @@ Newest first. One entry per work session.
   on a universe with progress (old balances came back, crews vanished); all are fixed. See `Documentation/Presets.md` and
   `docs/design/launch-site-claims.md`. Only tested with bots: `rivals`, switching presets, joining a group, a second player in an
   agency, launch sites of mods and DLC.
+- One broken mod switched off the synchronization of all parts, without a message: LMP looks through every mod for parts, and a
+  single type that does not load (a mod that misses another one) ended the search. Engines, parachutes and the like then only
+  changed for the player who used them. Also in plain LunaMultiplayer. Fixed; every test install now has such a mod, and `plume`
+  fails without the fix.
+- The game tests use the server's normal mod control now. `connect`, `eva` and `plume` pass with it and with Waterfall, Stock Waterfall
+  Effects, ModuleManager, B9PartSwitch, Firefly and FreeIva installed.
+- In 1 of 162 starts, and four times on the test machines, a game got stuck while it started. In the case we could look at, all threads
+  were suspended by a garbage collection while a new thread began, before LMP was loaded. So it is Wine with KSP's Mono, not
+  the mod. The test starts such a game again and says so.
 - First soak run (`--rounds 5` with `eva plume warp`, 21 minutes in the same two games): everything passed in every round, and no
   new exceptions after the first scenario. Memory grew by 35 to 55 MB per round, from 2.6 to 2.7 and 2.8 GB. Not known whether
   that is KSP or us; compare with plain LunaMultiplayer in a longer run.
