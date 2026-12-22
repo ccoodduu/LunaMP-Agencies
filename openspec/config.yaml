@@ -1,0 +1,32 @@
+schema: spec-driven
+
+context: |
+  Co-op multiplayer for Kerbal Space Program 1.12.5, a fork of duzos/LunaMP-Agencies (remote `upstream`), which is
+  itself a fork of LunaMultiplayer/LunaMultiplayer (remote `lmp`). We merge from both and do not merge back.
+
+  Goal: a small group plays together either in one shared base (one agency, players see each other walk around and
+  share a vessel) or as separate bases (one agency each). Plan and order of work: openspec/ROADMAP.md.
+
+  Projects that matter here:
+  - LmpClient: KSP plugin (net472, Harmony, Unity 2019.4). Needs KSP's own DLLs in External/KSPLibraries (not in git).
+  - LmpCommon: messages and shared logic, referenced by client and server.
+  - Server: dedicated server (net10.0). It has no access to KSP types.
+  - ServerTest, LmpCommonTest, LmpMasterServerTest: unit tests. HeadlessTest: a real server with bot clients.
+
+  Testing: logic is proven in the unit tests or HeadlessTest first. Anything visible in the game is proven by a
+  scenario in tools/test-env that runs two KSP installs against a local server and compares their state dumps.
+  Test servers never register with the public master servers and never open ports with UPnP.
+
+  FreeIva is GPL-2.0 and LMP is MIT: code that links against FreeIva lives in its own DLL.
+
+  Conventions: conventional commits; no comments unless a specific token needs a "why"; docs in English.
+
+rules:
+  proposal:
+    - Name the KSP classes and methods that get hooked and the LMP messages that are added or changed
+  design:
+    - Say what the server stores and what it only relays
+    - Describe what a player who joins mid-session receives
+    - Say what happens when the other player lacks an optional mod
+  tasks:
+    - End every change with a scenario that verifies the feature in two KSP instances
