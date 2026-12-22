@@ -39,7 +39,7 @@ namespace LmpTestHarness
             _verbs["dump"] = _ => Dump();
             _verbs["connect"] = a => { NetworkConnection.ConnectToServer(a[0], int.Parse(a[1]), ""); return null; };
             _verbs["disconnect"] = _ => { MainSystem.Singleton.DisconnectFromGame(); return null; };
-            _verbs["scene"] = a => { HighLogic.LoadScene((GameScenes)Enum.Parse(typeof(GameScenes), a[0])); return null; };
+            _verbs["scene"] = LoadScene;
             _verbs["launch"] = Launch;
             _verbs["eva"] = _ => Eva();
             _verbs["stand"] = Stand;
@@ -56,6 +56,7 @@ namespace LmpTestHarness
             _verbs["ports"] = _ => VesselCommands.Ports();
             _verbs["transfer"] = VesselCommands.Transfer;
             _verbs["fly"] = VesselCommands.Fly;
+            _verbs["toggle"] = VesselCommands.Toggle;
             _verbs["freeiva"] = FreeIvaCommands.Run;
             _verbs["shot"] = Shot;
             _verbs["quit"] = _ => { Application.Quit(); return null; };
@@ -140,6 +141,8 @@ namespace LmpTestHarness
                 ["seats"] = VesselCommands.Seats(vessel),
                 ["crew"] = vessel.GetVesselCrew().Select(c => c.name).ToList(),
                 ["control"] = LockSystem.LockQuery.GetControlLockOwner(vessel.id),
+                ["update"] = LockSystem.LockQuery.GetUpdateLockOwner(vessel.id),
+                ["lights"] = vessel.ActionGroups[KSPActionGroup.Light],
             };
 
             info["engines"] = !vessel.loaded ? null : vessel.FindPartModulesImplementing<ModuleEngines>()
@@ -162,6 +165,21 @@ namespace LmpTestHarness
             }
 
             return info;
+        }
+
+        /// <summary>
+        /// Leaves a flight like the pause menu does. The next scene loads the saved game, so without it old vessels come back.
+        /// </summary>
+        private static object LoadScene(string[] args)
+        {
+            if (HighLogic.LoadedSceneIsFlight)
+            {
+                AccessTools.Method(typeof(FlightGlobals), "ClearpersistentIdDictionaries").Invoke(null, null);
+                GamePersistence.SaveGame(HighLogic.CurrentGame.Updated(), "persistent", HighLogic.SaveFolder, SaveMode.OVERWRITE);
+            }
+
+            HighLogic.LoadScene((GameScenes)Enum.Parse(typeof(GameScenes), args[0]));
+            return null;
         }
 
         private static object Launch(string[] args)

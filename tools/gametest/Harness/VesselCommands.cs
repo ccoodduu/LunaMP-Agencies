@@ -83,6 +83,12 @@ namespace LmpTestHarness
             return null;
         }
 
+        public static object Toggle(string[] args)
+        {
+            Find(args[0]).ActionGroups.ToggleGroup((KSPActionGroup)Enum.Parse(typeof(KSPActionGroup), args[1]));
+            return null;
+        }
+
         public static Dictionary<string, string> Seats(Vessel vessel)
         {
             var seats = new Dictionary<string, string>();
