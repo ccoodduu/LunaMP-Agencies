@@ -221,7 +221,7 @@ namespace LmpTestHarness
 
             var up = (Vector3)vessel.upAxis;
             var beside = vessel.transform.position + (Vector3)vessel.north * float.Parse(args[0], System.Globalization.CultureInfo.InvariantCulture);
-            if (!Physics.Raycast(beside + up * 50, -up, out var ground, 200, scenery)) throw new InvalidOperationException("No ground there");
+            if (!Physics.Raycast(beside + up * 50, -up, out var ground, 5000, scenery)) throw new InvalidOperationException("No ground there");
             vessel.SetRotation(Quaternion.LookRotation(vessel.north, up));
             Move(eva, ground.point + up * 0.4f);
             return eva.fsm.currentStateName;
