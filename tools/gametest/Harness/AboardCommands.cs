@@ -95,7 +95,7 @@ namespace LmpTestHarness
             {
                 case "ask": AboardSystem.Singleton.AskForControl(); break;
                 case "give": AboardSystem.Singleton.AnswerControl(args[1], true); break;
-                case "sas": FlightGlobals.ActiveVessel.ActionGroups.SetGroup(KSPActionGroup.SAS, true); break;
+                case "sas": FlightGlobals.ActiveVessel.ActionGroups.ToggleGroup(KSPActionGroup.SAS); break;
                 case "press": question.dialogToDisplay.Options.OfType<DialogGUIButton>().First(b => b.OptionText == args[1]).OptionSelected(); break;
             }
 
