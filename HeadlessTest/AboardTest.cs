@@ -62,6 +62,10 @@ public class AboardTest
         await using var elsewhere = Bot("Elsewhere");
         foreach (var bot in new[] { walker, aboard, elsewhere }) await bot.ConnectAsync(server.Port, token);
 
+        walker.AcquireAvatar("Bob Kerman");
+        aboard.AcquireAvatar("Bill Kerman");
+        await aboard.WaitForAsync<AvatarSnapshot>(s => s.Player == "Aboard", token);
+        await aboard.WaitForAsync<AvatarSnapshot>(s => s.Player == "Walker", token);
         elsewhere.SendAboard(Guid.NewGuid(), "Valentina Kerman", 0);
         var seen = await RepeatUntilSeenAsync(aboard, s => s.Player == "Walker", token,
             () => aboard.SendAboard(Station, "Bill Kerman", 1), () => walker.SendAboard(Station, "Bob Kerman", 2.5f));
@@ -69,12 +73,40 @@ public class AboardTest
 
         await RepeatUntilSeenAsync(walker, s => s.Player == "Aboard" && s.X == 1.5f, token, () => aboard.SendAboard(Station, "Bill Kerman", 1.5f));
 
+        // Nobody may move the kerbal of somebody else.
+        await RepeatUntilSeenAsync(aboard, s => s.Player == "Walker" && s.X == 4 && s.Kerbal == "", token, () => walker.SendAboard(Station, "Bill Kerman", 4));
+
         walker.MoveHatch(Station, 7, true);
         await aboard.WaitForAsync<HatchSnapshot>(s => s.VesselId == Station && s.Part == 7 && s.Open, token);
 
         await walker.DisconnectForReconnectAsync(token);
         await aboard.WaitForAsync<AboardSnapshot>(s => s.Player == "Walker" && s.VesselId == Guid.Empty, token);
         Assert.IsFalse(elsewhere.Transcript.Contains(nameof(AboardSnapshot)) || elsewhere.Transcript.Contains(nameof(HatchSnapshot)), elsewhere.Transcript);
+    }
+
+    [TestMethod]
+    public async Task APlayerOfAnotherAgencyIsNobodyInTheVesselAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        var token = deadline.Token;
+        await using var server = await ServerProcess.StartAsync(TestContext, token, settings => settings.AgencyVesselOwnership = true);
+        await using var owner = Bot("Owner");
+        await using var guest = Bot("Guest");
+        await owner.ConnectAsync(server.Port, token);
+        await guest.ConnectAsync(server.Port, token);
+        var vessel = Guid.NewGuid();
+        owner.UploadVessel(vessel, AgencyVesselOwnershipTest.FixtureVessel(vessel, "Station of the owner", 1001));
+        await guest.WaitForAsync<OwnershipMapSnapshot>(s => s.Records.Any(r => r.VesselId == vessel), token);
+        owner.AcquireAvatar("Bob Kerman");
+        guest.AcquireAvatar("Bill Kerman");
+        await guest.WaitForAsync<AvatarSnapshot>(s => s.Player == "Owner", token);
+        await guest.WaitForAsync<AvatarSnapshot>(s => s.Player == "Guest", token);
+
+        var seen = await RepeatUntilSeenAsync(owner, s => s.Player == "Guest", token,
+            () => owner.SendAboard(vessel, "Bob Kerman", 0), () => guest.SendAboard(vessel, "Bill Kerman", 0));
+        Assert.AreEqual("", seen.Kerbal);
+        seen = await RepeatUntilSeenAsync(guest, s => s.Player == "Owner", token, () => owner.SendAboard(vessel, "Bob Kerman", 0));
+        Assert.AreEqual("Bob Kerman", seen.Kerbal);
     }
 
     [TestMethod]

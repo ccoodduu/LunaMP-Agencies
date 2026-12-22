@@ -7,7 +7,6 @@ using Server.Client;
 using Server.Context;
 using Server.Server;
 using System;
-using System.Collections.Concurrent;
 using System.Linq;
 
 namespace Server.System
@@ -17,7 +16,7 @@ namespace Server.System
     /// </summary>
     public class AboardSystem
     {
-        private static readonly ConcurrentDictionary<string, Guid> VesselOfPlayer = new ConcurrentDictionary<string, Guid>();
+        private static readonly AboardRegister Register = new AboardRegister();
 
         public static void HandleState(ClientStructure client, AboardStateMsgData state)
         {
@@ -25,13 +24,14 @@ namespace Server.System
                 Leave(client);
             if (state.VesselId == Guid.Empty) return;
 
-            VesselOfPlayer[client.PlayerName] = state.VesselId;
+            Register.Report(client.PlayerName, state.VesselId, DateTime.UtcNow);
+            if (!MayBe(client, state.KerbalName, state.VesselId)) state.KerbalName = string.Empty;
             SendToOthersAboard(client, state.VesselId, state);
         }
 
         public static void Leave(ClientStructure client)
         {
-            if (!VesselOfPlayer.TryRemove(client.PlayerName, out var vesselId)) return;
+            if (!Register.Remove(client.PlayerName, out var vesselId)) return;
 
             var left = ServerContext.ServerMessageFactory.CreateNewMessageData<AboardStateMsgData>();
             left.VesselId = Guid.Empty;
@@ -73,7 +73,13 @@ namespace Server.System
             }
         }
 
-        private static bool IsAboard(string playerName, Guid vesselId) => VesselOfPlayer.TryGetValue(playerName, out var vessel) && vessel == vesselId;
+        private static bool IsAboard(string playerName, Guid vesselId) => Register.IsAboard(playerName, vesselId, DateTime.UtcNow);
+
+        /// <summary>
+        /// The others seat the kerbal where the player reports it, so it has to be the player's, in a vessel the player may fly.
+        /// </summary>
+        private static bool MayBe(ClientStructure client, string kerbalName, Guid vesselId) =>
+            LockSystem.LockQuery.GetAvatarPlayer(kerbalName) == client.PlayerName && VesselOwnershipSystem.CanControl(client, vesselId);
 
         private static void SendToOthersAboard(ClientStructure client, Guid vesselId, AboardBaseMsgData data)
         {

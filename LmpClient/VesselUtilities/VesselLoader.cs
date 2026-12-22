@@ -728,10 +728,8 @@ namespace LmpClient.VesselUtilities
                     : (existingVessel.protoVessel?.protoPartSnapshots?.Count ?? -1);
 
                 if (!forceReload && existingPartCount == vesselProto.protoPartSnapshots.Count &&
-                    (existingVessel.loaded || CrewSeats.AreSame(existingVessel.protoVessel, vesselProto)))
+                    (existingVessel.loaded ? CrewSeats.Apply(existingVessel, vesselProto) : CrewSeats.AreSame(existingVessel.protoVessel, vesselProto)))
                 {
-                    if (existingVessel.loaded) CrewSeats.Apply(existingVessel, vesselProto);
-
                     //Structure matches — no work needed. Returning the dedicated outcome
                     //lets the caller skip the misleading "Vessel reloaded" log line and
                     //the VesselReloadEvent fire that previously ran on every wire-drift

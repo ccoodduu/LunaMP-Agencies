@@ -1,7 +1,9 @@
 using LmpClient.Base;
+using LmpClient.Systems.Agency;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Utilities;
+using LmpClient.VesselUtilities;
 using LmpCommon.Aboard;
 using LmpCommon.Message.Data.Aboard;
 using System;
@@ -26,6 +28,11 @@ namespace LmpClient.Systems.Aboard
         /// </summary>
         private const float ForgetAfter = 10f;
 
+        /// <summary>
+        /// How long the vessel with our kerbal may take to arrive after it left ours
+        /// </summary>
+        private const float WaitForKerbal = 3f;
+
         private readonly Dictionary<string, PlayerAboard> _others = new Dictionary<string, PlayerAboard>();
         private readonly Dictionary<string, KerbalBody> _bodies = new Dictionary<string, KerbalBody>();
 
@@ -40,6 +47,26 @@ namespace LmpClient.Systems.Aboard
         private CrewSeat _reportedSeat;
         private AboardPosture _reportedPosture;
         private Action _afterRebuild;
+
+        /// <summary>
+        /// The vessel where we last had our kerbal, and since when it is not there
+        /// </summary>
+        private Guid _kerbalVessel;
+        private float? _kerbalLeftAt;
+
+        /// <summary>
+        /// Null outside the cabin
+        /// </summary>
+        private Place? _place;
+
+        private struct Place
+        {
+            public bool Walking;
+            public uint Part;
+            public AboardPosture Posture;
+            public Vector3 Position;
+            public Quaternion Rotation;
+        }
 
         /// <summary>
         /// Null when the player cannot leave the seat
@@ -87,6 +114,8 @@ namespace LmpClient.Systems.Aboard
             _hatches.Clear();
             _reported = false;
             _afterRebuild = null;
+            _place = null;
+            _kerbalVessel = Guid.Empty;
         }
 
         #endregion
@@ -94,6 +123,11 @@ namespace LmpClient.Systems.Aboard
         #region Own kerbal
 
         public static bool IsFree(string kerbalName) => AvatarPolicy.IsFreeFor(kerbalName, Me, LockSystem.LockQuery.GetAvatarPlayer);
+
+        /// <summary>
+        /// Whether this player can be the kerbal: no other player is, and the vessel does not belong to another agency
+        /// </summary>
+        public static bool MayBe(string kerbalName) => IsFree(kerbalName) && (CurrentVessel == null || AgencySystem.Singleton.CanControlVessel(CurrentVessel.id));
 
         /// <summary>
         /// The body of the kerbal that this player is, or null
@@ -123,10 +157,10 @@ namespace LmpClient.Systems.Aboard
             }
 
             var vessel = CurrentVessel;
-            if (vessel == null) return;
+            if (vessel == null || KerbalWentAway(vessel, own)) return;
 
             var camera = KerbalOfCamera?.protoCrewMember.name;
-            var wanted = AvatarPolicy.Choose(vessel.GetVesselCrew().Select(k => k.name), camera != null && IsFree(camera) ? camera : own,
+            var wanted = AvatarPolicy.Choose(vessel.GetVesselCrew().Select(k => k.name).Where(MayBe), camera != null && IsFree(camera) ? camera : own,
                 Me, LockSystem.LockQuery.GetAvatarPlayer);
             if (wanted == null)
             {
@@ -142,6 +176,40 @@ namespace LmpClient.Systems.Aboard
             }
         }
 
+        /// <summary>
+        /// When our kerbal is in the part of the vessel that undocks, we go with it. True while we look for it.
+        /// The pilot stays where KSP leaves the pilot.
+        /// </summary>
+        private bool KerbalWentAway(Vessel vessel, string own)
+        {
+            if (own == null) return false;
+            if (IsCrew(vessel, own))
+            {
+                _kerbalVessel = vessel.id;
+                _kerbalLeftAt = null;
+                return false;
+            }
+            if (_kerbalVessel != vessel.id || !VesselCommon.IsSpectating) return false;
+
+            var other = FlightGlobals.VesselsLoaded.FirstOrDefault(v => v != vessel && !v.isEVA && IsCrew(v, own));
+            if (other == null)
+            {
+                _kerbalLeftAt = _kerbalLeftAt ?? Time.realtimeSinceStartup;
+                return Time.realtimeSinceStartup < _kerbalLeftAt + WaitForKerbal;
+            }
+
+            LunaLog.Log($"[LMP]: {own} left with vessel {other.id}, following");
+            if (KerbalOfCamera != null) CameraManager.Instance.SetCameraFlight();
+            _afterRebuild = _place is Place place ? () => BackToCabin(place) : (Action)null;
+            _kerbalVessel = other.id;
+            _kerbalLeftAt = null;
+            FlightGlobals.ForceSetActiveVessel(other);
+            AfterRebuild();
+            return true;
+        }
+
+        private static bool IsCrew(Vessel vessel, string kerbalName) => vessel.GetVesselCrew().Any(k => k.name == kerbalName);
+
         private void ReportPlace()
         {
             var vessel = CurrentVessel;
@@ -156,24 +224,30 @@ namespace LmpClient.Systems.Aboard
             }
 
             var own = OwnKerbal;
+            if (KerbalWentAway(vessel, own)) return;
+
+            _place = PlaceInCabin();
+            var place = own == null ? new Place() : _place.GetValueOrDefault();
+            var posture = place.Walking ? place.Posture : AboardPosture.Seated;
             var seat = CrewSeats.Of(vessel, own);
-            var posture = AboardPosture.Seated;
-            var position = Vector3.zero;
-            var rotation = Quaternion.identity;
-            if (own != null && TryGetFeet(out var part, out var newPosture, out position, out rotation))
-            {
-                posture = newPosture;
-                seat = new CrewSeat(part.flightID, seat.Index);
-            }
+            if (place.Walking) seat = new CrewSeat(place.Part, seat.Index);
 
             var changed = posture != _reportedPosture || seat.Part != _reportedSeat.Part || seat.Index != _reportedSeat.Index;
             if (posture == AboardPosture.Seated && !changed && Time.realtimeSinceStartup < _reportedAt + SeatedInterval) return;
 
-            MessageSender.SendState(vessel.id, own, seat, posture, position, rotation);
+            MessageSender.SendState(vessel.id, own, seat, posture, place.Position, place.Rotation);
             _reported = true;
             _reportedAt = Time.realtimeSinceStartup;
             _reportedSeat = seat;
             _reportedPosture = posture;
+        }
+
+        private static Place? PlaceInCabin()
+        {
+            if (KerbalOfCamera == null) return null;
+
+            var walking = TryGetFeet(out var part, out var posture, out var position, out var rotation);
+            return new Place { Walking = walking, Part = walking ? part.flightID : 0, Posture = posture, Position = position, Rotation = rotation };
         }
 
         public static bool TryGetFeet(out Part part, out AboardPosture posture, out Vector3 position, out Quaternion rotation)
@@ -358,31 +432,9 @@ namespace LmpClient.Systems.Aboard
         public void BeforeRebuild()
         {
             _bodies.Clear();
-            _afterRebuild = null;
-            if (KerbalOfCamera == null) return;
-
-            var kerbalName = OwnKerbal;
-            var walking = TryGetFeet(out var part, out var posture, out var position, out var rotation);
-            var partId = walking ? part.flightID : 0;
-            CameraManager.Instance.SetCameraFlight();
-            if (kerbalName == null) return;
-
-            // KSP measures an acceleration that is not there for a moment after it built a vessel, and FreeIva turns the player to it.
-            var calmFrames = 0;
-            bool StandsCalm()
-            {
-                var newPart = CurrentVessel == null || CurrentVessel.packed ? null : CrewSeats.FindPart(CurrentVessel, partId);
-                var stands = newPart != null && newPart.internalModel != null && WithWalker(w => w.StandUpAt(newPart, position, rotation)) &&
-                             TryGetFeet(out _, out var newPosture, out _, out _) && newPosture == posture;
-                calmFrames = stands ? calmFrames + 1 : 0;
-                return calmFrames > 30;
-            }
-
-            _afterRebuild = () =>
-            {
-                CameraManager.Instance.SetCameraIVA(OwnBody, true);
-                if (walking) CoroutineUtil.StartConditionRoutine("StandUpAfterRebuild", () => { }, StandsCalm, 1000);
-            };
+            var place = PlaceInCabin();
+            if (place != null) CameraManager.Instance.SetCameraFlight();
+            _afterRebuild = place != null && OwnKerbal != null ? () => BackToCabin(place.Value) : (Action)null;
         }
 
         public void AfterRebuild()
@@ -391,6 +443,23 @@ namespace LmpClient.Systems.Aboard
             _afterRebuild = null;
             if (resume != null) CoroutineUtil.StartConditionRoutine("SitDownAfterRebuild", resume,
                 () => OwnBody != null && OwnBody.HeadRenderers != null && OwnBody.protoCrewMember.seat != null, 300);
+        }
+
+        private static void BackToCabin(Place place)
+        {
+            // KSP measures an acceleration that is not there for a moment after it built a vessel, and FreeIva turns the player to it.
+            var calmFrames = 0;
+            bool StandsCalm()
+            {
+                var part = CurrentVessel == null || CurrentVessel.packed ? null : CrewSeats.FindPart(CurrentVessel, place.Part);
+                var stands = part != null && part.internalModel != null && WithWalker(w => w.StandUpAt(part, place.Position, place.Rotation)) &&
+                             TryGetFeet(out _, out var posture, out _, out _) && posture == place.Posture;
+                calmFrames = stands ? calmFrames + 1 : 0;
+                return calmFrames > 30;
+            }
+
+            CameraManager.Instance.SetCameraIVA(Singleton.OwnBody, true);
+            if (place.Walking) CoroutineUtil.StartConditionRoutine("StandUpAfterRebuild", () => { }, StandsCalm, 1000);
         }
 
         #endregion

@@ -20,6 +20,8 @@ namespace LmpFreeIva
         private static readonly MethodInfo Secondary = FreeIvaWalker.Need(AccessTools.PropertyGetter(Interior, "SecondaryInternalModel"), "SecondaryInternalModel");
         private static readonly MethodInfo CanEva = FreeIvaWalker.Need(AccessTools.PropertyGetter(Hatch, "CanEVA"), "CanEVA");
         private static readonly MethodInfo DesiredOpen = FreeIvaWalker.Need(AccessTools.PropertyGetter(Hatch, "DesiredOpen"), "DesiredOpen");
+        private static readonly MethodInfo Connected = FreeIvaWalker.Need(AccessTools.PropertyGetter(Hatch, "ConnectedHatch"), "ConnectedHatch");
+        private static readonly MethodInfo HasAnimation = FreeIvaWalker.Need(AccessTools.PropertyGetter(Hatch, "HasAnimation"), "HasAnimation");
         private static readonly MethodInfo SetDesiredOpen = FreeIvaWalker.Need(AccessTools.Method(Hatch, "SetDesiredOpen"), "SetDesiredOpen");
 
         private static bool _movedByOther;
@@ -47,8 +49,16 @@ namespace LmpFreeIva
         {
             if (_movedByOther || LeadsOutside(__instance)) return;
 
-            var index = Of(__instance.part).IndexOf(__instance);
-            if (index >= 0) AboardSystem.Singleton.HatchMoved(__instance.part, index, IsOpen(__instance));
+            Report(__instance);
+            // FreeIva moves the hatch on the other side along when neither has an animation.
+            var otherSide = (InternalModule)Connected.Invoke(__instance, null);
+            if (otherSide != null && !(bool)HasAnimation.Invoke(__instance, null) && !(bool)HasAnimation.Invoke(otherSide, null)) Report(otherSide);
+        }
+
+        private static void Report(InternalModule hatch)
+        {
+            var index = Of(hatch.part).IndexOf(hatch);
+            if (index >= 0) AboardSystem.Singleton.HatchMoved(hatch.part, index, IsOpen(hatch));
         }
 
         private static bool IsOpen(object hatch) => (bool)DesiredOpen.Invoke(hatch, null);

@@ -66,6 +66,8 @@ namespace LmpTestHarness
             _verbs["control"] = AboardCommands.Control;
             _verbs["tohatch"] = AboardCommands.ToHatch;
             _verbs["board"] = AboardCommands.Board;
+            _verbs["seat"] = AboardCommands.Seat;
+            _verbs["decouple"] = AboardCommands.Decouple;
             _verbs["rebuild"] = _ => AboardCommands.Rebuild();
             _verbs["agency"] = _ => AgencyCommands.State();
             _verbs["clicksite"] = AgencyCommands.ClickLaunchSite;

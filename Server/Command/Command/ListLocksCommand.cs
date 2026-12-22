@@ -21,6 +21,7 @@ namespace Server.Command.Command
                     case LockType.AsteroidComet:
                     case LockType.Kerbal:
                     case LockType.Spectator:
+                    case LockType.Avatar:
                         allLocks.Add(lockDefinition);
                         break;
                     case LockType.Control:

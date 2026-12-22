@@ -1,5 +1,6 @@
 using LmpCommon.Locks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Server.Command.Command;
 using Server.System;
 using System;
 using System.Linq;
@@ -14,7 +15,7 @@ namespace ServerTest
         private string _player1 = "Player1";
         private string _player2 = "Player2";
 
-        [TestInitialize]
+        [TestInitialize, TestCleanup]
         public void Setup()
         {
             var allLocks = LockSystem.LockQuery.GetAllLocks().ToList();
@@ -83,6 +84,23 @@ namespace ServerTest
             
             Assert.IsFalse(LockSystem.LockQuery.LockExists(LockType.Control, _vessel1, null));
             Assert.IsTrue(LockSystem.LockQuery.LockExists(LockType.Control, _vessel2, null));
+        }
+
+        /// <summary>
+        /// /listlocks does not know a type of lock that somebody adds and forgets here.
+        /// </summary>
+        [TestMethod]
+        public void TestEveryLockTypeCanBeListed()
+        {
+            foreach (LockType type in Enum.GetValues(typeof(LockType)))
+            {
+                LockSystem.AcquireLock(type == LockType.Kerbal || type == LockType.Avatar ? new LockDefinition(type, _player1, "Jeb")
+                    : type == LockType.Control || type == LockType.Update || type == LockType.UnloadedUpdate ? new LockDefinition(type, _player1, _vessel1)
+                    : new LockDefinition(type, _player1), true, out _);
+            }
+
+            Assert.AreEqual(Enum.GetValues(typeof(LockType)).Length, LockSystem.LockQuery.GetAllLocks().Count());
+            Assert.IsTrue(new ListLocksCommand().Execute(string.Empty));
         }
 
         /// <summary>

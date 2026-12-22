@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace LmpCommon.Aboard
 {
@@ -41,11 +42,11 @@ namespace LmpCommon.Aboard
     {
         /// <summary>
         /// What to change so the crew of a vessel sits as in a received vessel. Those who leave come first, so their seats are free.
-        /// A kerbal that is a player stays where that player says, and the kerbal of this player also stays aboard: the received
-        /// vessel can be older than the last move.
+        /// A kerbal that stays keeps its seat, and the kerbal of this player also stays aboard: the received vessel can be older than
+        /// the last move of a player.
         /// </summary>
         public static List<CrewChange> Changes(IDictionary<string, CrewSeat> now, IDictionary<string, CrewSeat> received, string ownKerbal,
-            Func<string, bool> isPlayer)
+            Func<string, bool> stays)
         {
             var changes = new List<CrewChange>();
             foreach (var kerbal in now.Keys)
@@ -53,10 +54,21 @@ namespace LmpCommon.Aboard
                     changes.Add(new CrewChange(kerbal, null));
 
             foreach (var wanted in received)
-                if (!now.TryGetValue(wanted.Key, out var seat) || !seat.SameAs(wanted.Value) && !isPlayer(wanted.Key))
+                if (!now.TryGetValue(wanted.Key, out var seat) || !seat.SameAs(wanted.Value) && !stays(wanted.Key))
                     changes.Add(new CrewChange(wanted.Key, wanted.Value));
 
             return changes;
+        }
+
+        /// <summary>
+        /// Whether a kerbal from another part fits in a part. When the part is full, one that does not stay changes places with it.
+        /// </summary>
+        /// <param name="crew">Who is in the part. The first one that does not stay is the one that changes places</param>
+        public static bool Fits(IReadOnlyCollection<string> crew, int capacity, Func<string, bool> stays, out string changesPlaces)
+        {
+            var isFull = crew.Count >= capacity;
+            changesPlaces = isFull ? crew.FirstOrDefault(k => !stays(k)) : null;
+            return !isFull || changesPlaces != null;
         }
     }
 }

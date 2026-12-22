@@ -27,7 +27,11 @@ namespace LmpCommon.Message.Client
 
         public override ClientMessageType MessageType => ClientMessageType.Aboard;
         protected override int DefaultChannel => 24;
-        public override NetDeliveryMethod NetDeliveryMethod => Data.SubType == (ushort)AboardMessageType.State ?
+
+        /// <summary>
+        /// Only a place is repeated. That a player left is said once.
+        /// </summary>
+        public override NetDeliveryMethod NetDeliveryMethod => Data is AboardStateMsgData state && state.VesselId != Guid.Empty ?
             NetDeliveryMethod.UnreliableSequenced : NetDeliveryMethod.ReliableOrdered;
     }
 }

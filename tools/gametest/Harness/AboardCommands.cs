@@ -5,6 +5,7 @@ using HarmonyLib;
 using LmpClient.Systems.Aboard;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.VesselProtoSys;
+using LmpCommon.Aboard;
 using UnityEngine;
 
 namespace LmpTestHarness
@@ -104,6 +105,25 @@ namespace LmpTestHarness
                 body.velocity = velocity;
                 body.angularVelocity = Vector3.zero;
             }
+        }
+
+        /// <summary>
+        /// Applies a report that the kerbal of another player sits in the given part and seat. Returns the part of every kerbal.
+        /// </summary>
+        public static object Seat(string[] args)
+        {
+            var vessel = FlightGlobals.ActiveVessel;
+            CrewSeats.Seat(vessel, vessel.GetVesselCrew().First(k => k.name == args[0]), new CrewSeat(uint.Parse(args[1]), int.Parse(args[2])));
+            return vessel.parts.SelectMany(p => p.protoModuleCrew.Select(k => new { Part = p, Kerbal = k })).ToDictionary(c => c.Kerbal.name, c => c.Part.flightID);
+        }
+
+        /// <summary>
+        /// Splits the vessel above the given part.
+        /// </summary>
+        public static object Decouple(string[] args)
+        {
+            FlightGlobals.ActiveVessel.parts.First(p => p.flightID == uint.Parse(args[0])).decouple(0);
+            return FlightGlobals.ActiveVessel.id;
         }
 
         /// <summary>

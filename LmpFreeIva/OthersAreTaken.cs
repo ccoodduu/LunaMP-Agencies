@@ -6,7 +6,8 @@ using System.Reflection;
 namespace LmpFreeIva
 {
     /// <summary>
-    /// FreeIva lets the player leave the seat with any kerbal and change to any kerbal in a seat. Not when it is another player.
+    /// FreeIva lets the player leave the seat with any kerbal and change to any kerbal in a seat. Not when it is another player or
+    /// belongs to another agency.
     /// </summary>
     internal static class OthersAreTaken
     {
@@ -27,9 +28,9 @@ namespace LmpFreeIva
 
         private static bool MayUse(string kerbalName)
         {
-            if (kerbalName == null || AboardSystem.IsFree(kerbalName)) return true;
+            if (kerbalName == null || AboardSystem.MayBe(kerbalName)) return true;
 
-            LunaScreenMsg.PostScreenMessage($"{kerbalName} is another player.", 3f, ScreenMessageStyle.UPPER_CENTER);
+            LunaScreenMsg.PostScreenMessage($"You cannot be {kerbalName}.", 3f, ScreenMessageStyle.UPPER_CENTER);
             return false;
         }
     }

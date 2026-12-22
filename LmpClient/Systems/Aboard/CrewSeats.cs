@@ -13,25 +13,34 @@ namespace LmpClient.Systems.Aboard
     public static class CrewSeats
     {
         /// <summary>
-        /// Seats the crew as in a received vessel with the same parts.
+        /// Seats the crew as in a received vessel with the same parts. False when somebody does not fit.
         /// </summary>
-        public static void Apply(Vessel vessel, ProtoVessel received)
+        public static bool Apply(Vessel vessel, ProtoVessel received)
         {
+            // Only aboard we hear from the players where their kerbals are.
             var changes = CrewSeating.Changes(Of(vessel), Of(received), AboardSystem.Singleton.OwnKerbal,
-                kerbal => LockSystem.LockQuery.GetAvatarPlayer(kerbal) != null);
-            if (changes.Count == 0) return;
+                kerbal => vessel == FlightGlobals.ActiveVessel && IsPlayer(kerbal));
+            if (changes.Count == 0) return true;
 
             LunaLog.Log($"[LMP]: Crew of {vessel.vesselName} changed: " +
                         string.Join(", ", changes.Select(c => c.Seat == null ? $"{c.Kerbal} left" : $"{c.Kerbal} to part {c.Seat.Value.Part}")));
+            // All leave before the first one enters, so two kerbals can change places between full parts.
             foreach (var change in changes)
             {
                 var kerbal = HighLogic.CurrentGame.CrewRoster[change.Kerbal];
-                var part = change.Seat == null ? null : FindPart(vessel, change.Seat.Value.Part);
-                if (kerbal != null && (part != null || change.Seat == null))
-                    Move(vessel, kerbal, part, change.Seat?.Index ?? -1);
+                StandUp(kerbal);
+                Leave(PartOf(vessel, kerbal), kerbal);
             }
 
-            Vessel.CrewWasModified(vessel);
+            var fits = true;
+            foreach (var change in changes)
+            {
+                var part = change.Seat == null ? null : FindPart(vessel, change.Seat.Value.Part);
+                fits &= Enter(part, HighLogic.CurrentGame.CrewRoster[change.Kerbal], null) || change.Seat == null;
+            }
+
+            if (fits) Vessel.CrewWasModified(vessel);
+            return fits;
         }
 
         public static bool AreSame(ProtoVessel one, ProtoVessel other)
@@ -43,17 +52,44 @@ namespace LmpClient.Systems.Aboard
         }
 
         /// <summary>
-        /// Puts the kerbal of another player in the seat which that player reports. A kerbal without a player makes room.
+        /// Puts the kerbal of another player in the seat which that player reports. A kerbal without a player makes room, also when
+        /// the whole part is full. Nothing changes when there are only players.
         /// </summary>
-        public static void Seat(Vessel vessel, ProtoCrewMember kerbal, CrewSeat seat)
+        public static void Seat(Vessel vessel, ProtoCrewMember kerbal, CrewSeat report)
         {
-            var part = FindPart(vessel, seat.Part);
-            if (part == null || !Of(vessel).TryGetValue(kerbal.name, out var now) || now.SameAs(seat)) return;
+            var part = FindPart(vessel, report.Part);
+            if (part == null || !Of(vessel).TryGetValue(kerbal.name, out var now) || now.SameAs(report)) return;
 
-            var occupant = SeatAt(part, seat.Index)?.crew;
-            if (occupant != null && LockSystem.LockQuery.GetAvatarPlayer(occupant.name) != null) return;
+            var seat = SeatAt(part, report.Index);
+            var occupant = seat?.crew;
+            if (occupant != null && IsPlayer(occupant.name)) return;
 
-            Move(vessel, kerbal, part, seat.Index);
+            var from = PartOf(vessel, kerbal);
+            ProtoCrewMember changesPlaces = null;
+            if (from != part)
+            {
+                var crew = part.protoModuleCrew.OrderByDescending(k => k == occupant).Select(k => k.name).ToList();
+                if (!CrewSeating.Fits(crew, part.CrewCapacity, IsPlayer, out var name)) return;
+                changesPlaces = part.protoModuleCrew.Find(k => k.name == name);
+            }
+
+            StandUp(kerbal);
+            if (from != part) Leave(from, kerbal);
+            if (changesPlaces != null)
+            {
+                StandUp(changesPlaces);
+                Leave(part, changesPlaces);
+                Enter(from, changesPlaces, null);
+            }
+            else if (occupant != null)
+            {
+                StandUp(occupant);
+            }
+
+            if (from != part) Enter(part, kerbal, seat);
+            else SitDown(kerbal, part, seat);
+            if (occupant != null && occupant != changesPlaces) SitDown(occupant, part, null);
+            if (kerbal.seat == null) kerbal.seatIdx = report.Index;
             Vessel.CrewWasModified(vessel);
         }
 
@@ -75,32 +111,32 @@ namespace LmpClient.Systems.Aboard
         {
             var seats = new Dictionary<string, CrewSeat>();
             foreach (var part in vessel.protoPartSnapshots)
-                foreach (var name in part.protoCrewNames)
+                foreach (var name in part.protoCrewNames.Where(n => HighLogic.CurrentGame.CrewRoster[n] != null))
                     seats[name] = new CrewSeat(part.flightID, -1);
             return seats;
         }
 
-        private static void Move(Vessel vessel, ProtoCrewMember kerbal, Part to, int seatIndex)
-        {
-            var from = vessel.parts.FirstOrDefault(p => p.protoModuleCrew.Contains(kerbal));
-            StandUp(kerbal);
-            if (from != to)
-            {
-                // KSP makes the kerbal available and assigned again. The others would hear that from us, but it is not our news.
-                var status = kerbal.rosterStatus;
-                KerbalSystem.Singleton.SetKerbalStatusWithoutTriggeringEvent(kerbal, ProtoCrewMember.RosterStatus.Available);
-                from?.RemoveCrewmember(kerbal);
-                KerbalSystem.Singleton.SetKerbalStatusWithoutTriggeringEvent(kerbal, status);
-                to?.AddCrewmember(kerbal);
-                StandUp(kerbal);
-            }
+        private static bool IsPlayer(string kerbalName) => LockSystem.LockQuery.GetAvatarPlayer(kerbalName) != null;
 
-            var seat = SeatAt(to, seatIndex);
-            var occupant = seat?.crew;
-            if (occupant != null) StandUp(occupant);
-            SitDown(kerbal, to, seat);
-            if (occupant != null) SitDown(occupant, to, null);
-            if (kerbal.seat == null) kerbal.seatIdx = seatIndex;
+        private static Part PartOf(Vessel vessel, ProtoCrewMember kerbal) => vessel.parts.FirstOrDefault(p => p.protoModuleCrew.Contains(kerbal));
+
+        /// <summary>
+        /// KSP makes the kerbal available and then assigned again. The others would hear that from us, but it is not our news.
+        /// </summary>
+        private static void Leave(Part part, ProtoCrewMember kerbal)
+        {
+            var status = kerbal.rosterStatus;
+            KerbalSystem.Singleton.SetKerbalStatusWithoutTriggeringEvent(kerbal, ProtoCrewMember.RosterStatus.Available);
+            part?.RemoveCrewmember(kerbal);
+            KerbalSystem.Singleton.SetKerbalStatusWithoutTriggeringEvent(kerbal, status);
+        }
+
+        private static bool Enter(Part part, ProtoCrewMember kerbal, InternalSeat seat)
+        {
+            var entered = part != null && part.AddCrewmember(kerbal);
+            StandUp(kerbal);
+            SitDown(kerbal, entered ? part : null, seat);
+            return entered;
         }
 
         private static InternalSeat SeatAt(Part part, int index)
@@ -127,6 +163,7 @@ namespace LmpClient.Systems.Aboard
             if (kerbal.seat == null)
             {
                 if (body != null) Object.Destroy(body.gameObject);
+                kerbal.KerbalRef = null;
             }
             else if (body == null)
             {

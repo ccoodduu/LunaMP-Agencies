@@ -58,6 +58,63 @@ namespace LmpCommonTest
                 "the own kerbal stays aboard");
         }
 
+        /// <summary>
+        /// KSP removes the kerbal from the old part first and then refuses the full one, so it would be gone from the vessel.
+        /// </summary>
+        [TestMethod]
+        public void AKerbalOnlyMovesToAFullPartWhenOneChangesPlaces()
+        {
+            bool Stays(string kerbal) => kerbal == "Jeb";
+
+            Assert.IsTrue(CrewSeating.Fits(new[] { "Jeb" }, 2, Stays, out var changesPlaces));
+            Assert.IsNull(changesPlaces);
+            Assert.IsTrue(CrewSeating.Fits(new[] { "Jeb", "Bill" }, 2, Stays, out changesPlaces));
+            Assert.AreEqual("Bill", changesPlaces);
+            Assert.IsFalse(CrewSeating.Fits(new[] { "Jeb" }, 1, Stays, out changesPlaces));
+            Assert.IsNull(changesPlaces);
+        }
+
+        /// <summary>
+        /// Outside the vessel nobody hears the players' own reports, so the received vessel is all there is.
+        /// </summary>
+        [TestMethod]
+        public void OutsideTheVesselAlsoPlayersMove()
+        {
+            var changes = CrewSeating.Changes(Seats(("Jeb", 1, 0)), Seats(("Jeb", 2, -1)), "Bill", _ => false);
+            Assert.AreEqual("Jeb 2", string.Join(", ", changes.Select(c => $"{c.Kerbal} {c.Seat?.Part}")));
+        }
+
+        [TestMethod]
+        public void APlayerWhoStopsReportingIsNotAboardAnyMore()
+        {
+            var register = new AboardRegister();
+            var vessel = Guid.NewGuid();
+            var now = new DateTime(2026, 12, 22);
+            register.Report("Bill", vessel, now);
+
+            Assert.IsTrue(register.IsAboard("Bill", vessel, now.AddSeconds(9)));
+            Assert.IsFalse(register.IsAboard("Bill", Guid.NewGuid(), now));
+            Assert.IsFalse(register.IsAboard("Bill", vessel, now.AddSeconds(10)));
+            Assert.IsTrue(register.Remove("Bill", out var left) && left == vessel);
+            Assert.IsFalse(register.IsAboard("Bill", vessel, now));
+        }
+
+        /// <summary>
+        /// A place is repeated, so a lost one does not matter. That a player left is said once, and without it the server would still
+        /// count the player as aboard.
+        /// </summary>
+        [TestMethod]
+        public void OnlyThatAPlayerLeftIsSentReliably()
+        {
+            var factory = new ClientMessageFactory();
+            var state = factory.CreateNewMessageData<AboardStateMsgData>();
+            var message = factory.CreateNew<AboardCliMsg>(state);
+            state.VesselId = Guid.NewGuid();
+            Assert.AreEqual(NetDeliveryMethod.UnreliableSequenced, message.NetDeliveryMethod);
+            state.VesselId = Guid.Empty;
+            Assert.AreEqual(NetDeliveryMethod.ReliableOrdered, message.NetDeliveryMethod);
+        }
+
         [DataTestMethod]
         [DataRow(AboardPosture.Seated)]
         [DataRow(AboardPosture.Floating)]
