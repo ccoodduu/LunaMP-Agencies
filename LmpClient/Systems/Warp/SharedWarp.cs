@@ -261,7 +261,12 @@ namespace LmpClient.Systems.Warp
             if (index > 0) index = OnRails(warp, index);
 
             // KSP lowered the rate itself. Raising it at once would put the vessel on and off its rails in every frame.
-            if (TimeWarp.CurrentRateIndex < _setIndex) _refusedUntil = UnityEngine.Time.unscaledTime + 1;
+            if (TimeWarp.CurrentRateIndex < _setIndex)
+            {
+                _refusedUntil = UnityEngine.Time.unscaledTime + 1;
+                LogRefusal(warp, _setIndex);
+            }
+
             if (index > TimeWarp.CurrentRateIndex && UnityEngine.Time.unscaledTime < _refusedUntil) index = TimeWarp.CurrentRateIndex;
             _setIndex = index;
             if (index != TimeWarp.CurrentRateIndex)
@@ -288,6 +293,16 @@ namespace LmpClient.Systems.Warp
         }
 
         private static int OnRails(TimeWarp warp, int index) => (int)OnRailsLimit.Invoke(warp, new object[] { index, true, null });
+
+        private static void LogRefusal(TimeWarp warp, int index)
+        {
+            var arguments = new object[] { index, true, null };
+            OnRailsLimit.Invoke(warp, arguments);
+            var vessel = FlightGlobals.ActiveVessel;
+            LunaLog.Log($"[LMP]: KSP lowered the rate from step {index} to {TimeWarp.CurrentRateIndex}: {arguments[2]}, " +
+                        $"{FlightGlobals.getAltitudeAtPos(vessel.transform.position, vessel.mainBody):F0} m measured, {vessel.orbit.altitude:F0} m in orbit, " +
+                        $"{vessel.geeForce:F2} g, packed {vessel.packed}, time {Planetarium.GetUniversalTime():F1}");
+        }
 
         private static bool StaysSafe(TimeWarp warp, Orbit orbit, int index)
         {
