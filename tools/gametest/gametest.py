@@ -430,10 +430,8 @@ def to_orbit(game, kilometers):
     wait(f"{game.name} is in orbit", 30, lambda: active(game)["situation"] == "ORBITING" and not active(game)["packed"], game)
 
 
-def meet(host, guest):
-    """Both players are in orbit, 60 m apart, and see each other's vessel."""
-    to_orbit(host, 120)
-    to_orbit(guest, 120)
+def rendezvous(host, guest):
+    """Both players are 60 m apart and see each other's vessel."""
     target, own = active(host)["id"], active(guest)["id"]
     wait("the guest knows the host's vessel", 30, lambda: target in vessels(guest), guest)
     guest.send("rendezvous", target, 60)
@@ -444,11 +442,15 @@ def meet(host, guest):
 
     for game, other in ((host, own), (guest, target)):
         wait(f"{game.name} loads the other vessel", 40, lambda: loaded(game, other), game)
-    return target, own
 
 
 def crew_and_parts(all_vessels):
     return {name: (v["parts"], sorted(v["seats"].items())) for name, v in all_vessels.items() if v["type"] != "Debris"}
+
+
+def one_vessel(all_vessels):
+    view = crew_and_parts(all_vessels)
+    return len(view) == 1 and view
 
 
 def two_vessels(all_vessels):
@@ -471,39 +473,57 @@ def dock(guest, target):
 
 
 def docking(games):
-    """B docks to A's vessel in orbit, moves a kerbal over, and undocks. Both must see the same parts and seats each time."""
+    """B docks to A's vessel in orbit, a kerbal moves over, and they undock. In the first round A's vessel is the one that
+    remains, in the second round B's, with the same ports. Both must see the same parts and seats each time."""
     host, guest = games
-    target, _ = meet(host, guest)
-    before = agree(games, "both see two vessels", 20, two_vessels)
-    dock(guest, target)
-    after = agree(games, "both see one vessel", 20, lambda v: len(crew_and_parts(v)) == 1 and crew_and_parts(v))
-    (parts, seats), = after.values()
-    print(f"     docked: {parts} parts, {seats}, {(host if target in after else guest).name}'s vessel remains")
-    if total(after) != total(before):
-        raise AssertionError(f"{before} became {after}")
+    to_orbit(host, 120)
+    to_orbit(guest, 120)
+    rendezvous(host, guest)
+    for vessel_type, pilot, passenger in (("Lander", host, guest), ("Station", guest, host)):
+        guest.send("type", vessel_type)  # KSP lets the vessel with the higher type remain
+        own = active(pilot)["id"]
+        before = agree(games, "both see two vessels", 20, two_vessels)
+        dock(guest, active(host)["id"])
+        after = agree(games, "both see one vessel", 20, one_vessel)
+        (parts, seats), = after.values()
+        print(f"     docked: {parts} parts, {seats}")
+        if total(after) != total(before) or list(after) != [own]:
+            raise AssertionError(f"{before} became {after}")
+        for game in games:
+            wait(f"{game.name} knows who controls it", 10, lambda: active(game)["control"] == f"Player{pilot.name}", game)
 
-    kerbal = seats[0][0]
-    seat = guest.send("transfer", kerbal, "crewCabin")
-    agree(games, "both see the kerbal in the new seat", 20,
-          lambda v: any(x["seats"].get(kerbal, "").endswith(str(seat)) for x in v.values()))
+        kerbal = seats[0][0]
+        seat = pilot.send("transfer", kerbal)
+        agree(games, "both see the kerbal in the new seat", 20,
+              lambda v: any(x["seats"].get(kerbal, "").endswith(str(seat)) for x in v.values()))
 
-    mover = guest if active(guest)["control"] == f"Player{guest.name}" else host
-    mover.send("undock")
-    apart = agree(games, "both see two vessels", 30, two_vessels)
-    print(f"     undocked: {apart}")
-    if total(apart) != total(before) or {parts for parts, _ in apart.values()} != {parts for parts, _ in before.values()}:
-        raise AssertionError(f"{before} became {apart}")
+        pilot.send("undock")
+        apart = agree(games, "both see two vessels", 30, two_vessels)
+        print(f"     undocked: {apart}")
+        if total(apart) != total(before) or {parts for parts, _ in apart.values()} != {parts for parts, _ in before.values()}:
+            raise AssertionError(f"{before} became {apart}")
+        other, = set(apart) - {active(pilot)["id"]}
+        wait(f"{passenger.name} may switch to the other vessel", 30, lambda: passenger.send("switch", other), passenger)
+        wait(f"{passenger.name} controls it", 20, lambda: active(passenger)["control"] == f"Player{passenger.name}", passenger)
+        guest.send("retreat", active(host)["id"], 5)
+        for game in games:
+            try:
+                wait(f"the ports of {game.name} can dock again", 10, lambda: set(game.send("ports")) == {"Ready"}, game)
+            except TimeoutError as error:
+                raise TimeoutError(f"{error}: {game.send('ports')}") from None
 
 
 def docked_vessel_removed(games):
     """Two docked vessels are one: when that one is removed, the player who only watches it returns to a universe without either."""
     host, guest = games
-    target, _ = meet(host, guest)
-    dock(guest, target)
-    agree(games, "both see one vessel", 20, lambda v: len(crew_and_parts(v)) == 1 and crew_and_parts(v))
-    # KSP lets the vessel with the higher random id survive, so either player can end up as the watcher.
-    wait("one player watches", 10, lambda: sum(game.send("status")["spectating"] for game in games) == 1)
-    watcher = next(game for game in games if game.send("status")["spectating"])
+    to_orbit(host, 120)
+    to_orbit(guest, 120)
+    rendezvous(host, guest)
+    guest.send("type", "Station")
+    dock(guest, active(host)["id"])
+    agree(games, "both see one vessel", 20, one_vessel)
+    watcher = host
+    watcher.until("spectating", 10, lambda s: s["spectating"])
     server.clear()
     watcher.until("space center", 60, in_space_center)
     watcher.send("scene", "TRACKSTATION")

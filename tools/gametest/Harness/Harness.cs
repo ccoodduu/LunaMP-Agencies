@@ -53,10 +53,12 @@ namespace LmpTestHarness
             _verbs["rendezvous"] = VesselCommands.Rendezvous;
             _verbs["approach"] = VesselCommands.Approach;
             _verbs["undock"] = VesselCommands.Undock;
+            _verbs["retreat"] = VesselCommands.Retreat;
             _verbs["ports"] = _ => VesselCommands.Ports();
             _verbs["transfer"] = VesselCommands.Transfer;
             _verbs["fly"] = VesselCommands.Fly;
             _verbs["toggle"] = VesselCommands.Toggle;
+            _verbs["type"] = a => FlightGlobals.ActiveVessel.vesselType = (VesselType)Enum.Parse(typeof(VesselType), a[0]);
             _verbs["freeiva"] = FreeIvaCommands.Run;
             _verbs["shot"] = Shot;
             _verbs["quit"] = _ => { Application.Quit(); return null; };

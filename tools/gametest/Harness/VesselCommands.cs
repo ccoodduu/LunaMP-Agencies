@@ -43,19 +43,27 @@ namespace LmpTestHarness
             var goal = theirs.nodeTransform.position + theirs.nodeTransform.forward * (float)Number(args[1]);
             vessel.SetPosition(vessel.transform.position + goal - ours.nodeTransform.position);
             var velocity = target.rootPart.Rigidbody.velocity - theirs.nodeTransform.forward * (float)Number(args[2]);
-            foreach (var part in vessel.parts.Where(p => p.Rigidbody != null))
-            {
-                part.Rigidbody.velocity = velocity;
-                part.Rigidbody.angularVelocity = Vector3.zero;
-            }
-
+            SetVelocity(vessel, velocity);
             return ours.fsm.currentStateName + " / " + theirs.fsm.currentStateName;
+        }
+
+        /// <summary>
+        /// Moves the active vessel straight away from another one, without packing it.
+        /// </summary>
+        public static object Retreat(string[] args)
+        {
+            var vessel = FlightGlobals.ActiveVessel;
+            var other = Find(args[0]);
+            vessel.SetPosition(vessel.transform.position + (vessel.CoM - other.CoM).normalized * (float)Number(args[1]));
+            SetVelocity(vessel, other.rootPart.Rigidbody.velocity);
+            return null;
         }
 
         public static object Undock(string[] args)
         {
             var port = FlightGlobals.ActiveVessel.FindPartModulesImplementing<ModuleDockingNode>()
-                .First(p => p.fsm.currentStateName.StartsWith("Docked (docker)"));
+                .FirstOrDefault(p => p.Events["Undock"].active) ?? throw new InvalidOperationException(
+                "No port offers to undock: " + string.Join(", ", ((List<string>)Ports()).ToArray()));
             port.Undock();
             return port.fsm.currentStateName;
         }
@@ -63,11 +71,14 @@ namespace LmpTestHarness
         public static object Ports() => FlightGlobals.ActiveVessel.FindPartModulesImplementing<ModuleDockingNode>()
             .Select(p => p.fsm?.currentStateName).ToList();
 
+        /// <summary>
+        /// Moves a kerbal to the other one of two docked vessels.
+        /// </summary>
         public static object Transfer(string[] args)
         {
             var vessel = FlightGlobals.ActiveVessel;
             var from = vessel.parts.First(p => p.protoModuleCrew.Any(c => c.name == args[0]));
-            var to = vessel.parts.First(p => p != from && p.protoModuleCrew.Count < p.CrewCapacity && p.partInfo.name.StartsWith(args[1]));
+            var to = vessel.parts.First(p => p.missionID != from.missionID && p.protoModuleCrew.Count < p.CrewCapacity);
             var transfer = CrewTransfer.Create(from, from.protoModuleCrew.First(c => c.name == args[0]), delegate { });
             transfer.MoveCrewTo(to);
             return to.flightID;
@@ -109,6 +120,15 @@ namespace LmpTestHarness
         private static IEnumerable<ModuleDockingNode> FreePorts(Vessel vessel) => vessel.FindPartModulesImplementing<ModuleDockingNode>()
             .Where(p => p.fsm.currentStateName == "Ready")
             .OrderBy(p => Vector3.Dot(p.nodeTransform.position - vessel.transform.position, vessel.transform.up));
+
+        private static void SetVelocity(Vessel vessel, Vector3 velocity)
+        {
+            foreach (var part in vessel.parts.Where(p => p.Rigidbody != null))
+            {
+                part.Rigidbody.velocity = velocity;
+                part.Rigidbody.angularVelocity = Vector3.zero;
+            }
+        }
 
         private static double Number(string text) => double.Parse(text, CultureInfo.InvariantCulture);
     }
