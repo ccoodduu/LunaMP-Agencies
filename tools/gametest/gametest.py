@@ -413,6 +413,19 @@ def looks_the_same(owner, watcher, kerbal, what, **expected):
     print(f"     {what}: {seen[watcher.name]['clip']}", flush=True)
 
 
+def same_place(owner, watcher, kerbal):
+    """Taking a picture stops the game of the watcher for seconds, and then it goes through all positions it missed."""
+    started = time.time()
+
+    def same():
+        mine, theirs = see(owner, kerbal), see(watcher, kerbal)
+        return meters(mine, theirs) < 0.1 and abs(mine["alt"] - theirs["alt"]) < 0.1
+
+    wait("both see the kerbal at the same place", 60, same, watcher)
+    if time.time() - started > 5:
+        print(f"     {watcher.name} saw the kerbal at the right place after {time.time() - started:.0f} s")
+
+
 def movements(game, kerbal):
     """The animations in the order they were played: when, which and for how long."""
     changes = game.send("recorded").get(kerbal, [])
@@ -544,6 +557,7 @@ def evamoves(games):
     stand_up(owner, kerbal, 0)
     same("landed with the parachute", clip="idle", chute="CUT")
 
+    same_place(owner, watcher, kerbal)
     owner.send("switch", rocket)
     wait("the watcher may leave the own kerbal", 30, lambda: watcher.send("switch", kerbal), watcher)
     watcher.until("in control", 15, lambda s: not s["spectating"] and see(watcher, kerbal)["control"] == f"Player{watcher.name}")
@@ -670,8 +684,7 @@ def walkaround(games):
                 looks_the_same(walker, watcher, kerbal, f"{watcher.name} sees {walker.name} walk", clip="wkC_forward")
                 picture_of(watcher, kerbal, "walkaround")
             looks_the_same(walker, watcher, kerbal, f"{watcher.name} sees {walker.name} stand", clip="idle")
-            # Taking a picture stops the game of the watcher for seconds, and then it catches up.
-            wait("both see the kerbal at the same place", 10, lambda: meters(see(walker, kerbal), see(watcher, kerbal)) < 0.1, watcher)
+            same_place(walker, watcher, kerbal)
             ends = [see(game, kerbal) for game in (walker, watcher)]
             print(f"     {meters(*ends):.2f} m apart, name tag {ends[1]['tag']}")
             if not ends[1]["tag"] or ends[1]["tag"]["player"] != f"Player{walker.name}":
