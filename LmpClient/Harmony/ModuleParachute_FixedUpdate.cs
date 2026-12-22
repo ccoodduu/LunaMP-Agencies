@@ -32,4 +32,14 @@ namespace LmpClient.Harmony
             return owners == nameof(ModuleParachute.deploymentStates.SEMIDEPLOYED) || owners == nameof(ModuleParachute.deploymentStates.DEPLOYED);
         }
     }
+    /// <summary>
+    /// KSP cuts a parachute that is out of the air. Only the owner knows, and LMP sends it.
+    /// </summary>
+    [HarmonyPatch(typeof(ModuleParachute))]
+    [HarmonyPatch("UpdateCut")]
+    public class ModuleParachute_UpdateCut
+    {
+        [HarmonyPrefix]
+        private static bool PrefixUpdateCut(ModuleParachute __instance) => !__instance.vessel || !__instance.vessel.IsImmortal();
+    }
 }
