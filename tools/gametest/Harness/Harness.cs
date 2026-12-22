@@ -44,6 +44,8 @@ namespace LmpTestHarness
             _verbs["eva"] = _ => Eva();
             _verbs["stand"] = Stand;
             _verbs["ignite"] = Ignite;
+            _verbs["find"] = a => FindObjectsOfType<MonoBehaviour>().Where(m => m.GetType().Name.Contains(a[0]))
+                .Select(m => m.GetType().FullName + " on " + m.transform.root.name + "/" + m.name).Distinct().ToList();
             _verbs["hold"] = Hold;
             _verbs["switch"] = a => FlightGlobals.SetActiveVessel(FlightGlobals.Vessels.First(v => v.id == new Guid(a[0])));
             _verbs["iva"] = _ => CameraManager.Instance.SetCameraIVA();
@@ -214,6 +216,9 @@ namespace LmpTestHarness
         /// </summary>
         private static object Shot(string[] args)
         {
+            foreach (var news in FindObjectsOfType<MonoBehaviour>().Where(m => m is WhatsNewDialog || m is SerenityAboutDialog || m is MakingHistoryAboutDialog))
+                DestroyImmediate(news.gameObject);
+
             var target = new RenderTexture(ShotWidth, ShotWidth * 9 / 16, 24);
             foreach (var camera in Camera.allCameras.Where(c => c.targetTexture == null).OrderBy(c => c.depth))
             {
@@ -240,12 +245,6 @@ namespace LmpTestHarness
             Held[(KeyBinding)field.GetValue(null)] =
                 (Time.unscaledTime, Time.unscaledTime + float.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture));
             return null;
-        }
-
-        [HarmonyPatch(typeof(WhatsNewDialog), nameof(WhatsNewDialog.Create))]
-        private static class NoNews
-        {
-            private static bool Prefix() => false;
         }
 
         /// <summary>
