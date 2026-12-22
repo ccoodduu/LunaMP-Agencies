@@ -25,8 +25,8 @@ namespace Server.Message
         {
             var messageData = message.Data as VesselBaseMsgData;
             _answeredSplit = Guid.Empty; // every path below, including these early refusals, answers a split at most once
-            if (!AgencyEconomyStore.MayPublish(client)) { RejectSplit(client, messageData, "Publication is blocked."); return; }
-            if ((VesselOwnershipSystem.Enabled || AgencyEconomyStore.ToolingEnabled) && (VesselOwnershipSystem.IsRejected(client) || !AgencyVesselMap.Ready || (messageData != null && AgencyVesselMap.IsAbsorbed(messageData.VesselId) && messageData.VesselMessageType != VesselMessageType.Couple))) { RejectSplit(client, messageData, "Split was rejected by the server."); return; }
+            if (!AgencyEconomyStore.MayPublish(client)) { DropVessel(client, messageData, "Publication is blocked."); return; }
+            if ((VesselOwnershipSystem.Enabled || AgencyEconomyStore.ToolingEnabled) && (VesselOwnershipSystem.IsRejected(client) || !AgencyVesselMap.Ready || (messageData != null && AgencyVesselMap.IsAbsorbed(messageData.VesselId) && messageData.VesselMessageType != VesselMessageType.Couple))) { DropVessel(client, messageData, "Split was rejected by the server."); return; }
             switch (messageData?.VesselMessageType)
             {
                 case VesselMessageType.Sync:
@@ -128,11 +128,11 @@ namespace Server.Message
             AnswerSplit(client, msgData, new EconomyResult { Success = false, RecoveryRequired = true, Reason = reason });
         }
 
-        private static void DropVessel(ClientStructure client, VesselProtoMsgData msgData, string reason)
+        private static void DropVessel(ClientStructure client, VesselBaseMsgData message, string reason)
         {
             // Nobody else sees this craft from now on.
-            LunaLog.Warning($"Dropped vessel {msgData.VesselId} from {client.PlayerName}: {reason}");
-            RejectSplit(client, msgData, reason);
+            if (message is VesselProtoMsgData) LunaLog.Warning($"Dropped vessel {message.VesselId} from {client.PlayerName}: {reason}");
+            RejectSplit(client, message, reason);
         }
 
         private static void HandleVesselProtoAnswered(ClientStructure client, VesselBaseMsgData message)
