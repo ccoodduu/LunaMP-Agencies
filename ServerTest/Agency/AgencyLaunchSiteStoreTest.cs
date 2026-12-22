@@ -61,7 +61,7 @@ namespace ServerTest.Agency
             var original = File.ReadAllText(originalPath);
             AgencyLaunchSiteStore.Load();
             Assert.AreEqual(_a, AgencyLaunchSiteStore.GetSnapshot().Assignments["Custom = Site"]);
-            ServerContext.DataDirectory = Path.Combine(_scope.Root, "other-root");
+            ServerContext.SetDataDirectory(Path.Combine(_scope.Root, "other-root"));
             AgencyLaunchSiteStore.Load();
             Assert.AreEqual(0, AgencyLaunchSiteStore.GetSnapshot().Assignments.Count);
             Assert.IsTrue(AgencyLaunchSiteStore.Assign(_b, "Runway").Success);

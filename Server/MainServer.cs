@@ -87,7 +87,7 @@ namespace Server
 
             rootCommand.SetAction((parseResult, cancellationToken) =>
             {
-                ServerContext.DataDirectory = parseResult.GetValue(dataDirectoryOption).FullName;
+                ServerContext.SetDataDirectory(parseResult.GetValue(dataDirectoryOption).FullName);
                 MemoryDiagnosticsEnabled = parseResult.GetValue(memoryDiagnosticsOption);
                 VerboseDiagnosticsEnabled = parseResult.GetValue(verboseDiagnosticsOption);
                 if (parseResult.GetValue(downgradeEconomyOption))

@@ -20,14 +20,14 @@ namespace ServerTest.Agency
             {
                 var rootA = Path.Combine(scope.Root, "A");
                 var rootB = Path.Combine(scope.Root, "B");
-                ServerContext.DataDirectory = rootA;
+                ServerContext.SetDataDirectory(rootA);
                 // Evaluate every old cached path before changing only the data root.
                 var agenciesA = AgencyStore.AgenciesPath;
                 var mapA = AgencyVesselMap.OwnershipFilePath;
                 Assert.AreEqual(Path.Combine(rootA, "Universe", "Agencies"), agenciesA);
                 Assert.AreEqual(Path.Combine(rootA, "Universe", "AgencyVesselOwnership.json"), mapA);
 
-                ServerContext.DataDirectory = rootB;
+                ServerContext.SetDataDirectory(rootB);
                 var agency = new Server.Agency.Agency { Id = Guid.NewGuid(), Name = "Root B Agency", Funds = 12345 };
                 var vessel = Guid.NewGuid();
                 AgencyStore.PersistAgency(agency);

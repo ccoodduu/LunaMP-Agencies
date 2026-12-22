@@ -66,7 +66,7 @@ namespace ServerTest.Agency
             SaveAndClear(PrivateDictionary<string, object>(typeof(AgencyScenarioStore), "Semaphores"));
             SaveAndReplacePrivateField(typeof(AgencyVesselMap), "_document", new OwnershipDocument());
             SaveAndReplacePrivateField(typeof(AgencyVesselMap), "_loadError", null);
-            ServerContext.DataDirectory = Root;
+            ServerContext.SetDataDirectory(Root);
             ScenarioSystem.ScenariosPath = Path.Combine(ServerContext.UniverseDirectory, "Scenarios");
             Directory.CreateDirectory(ServerContext.AgenciesDirectory);
         }
@@ -98,7 +98,7 @@ namespace ServerTest.Agency
             // Never let queued writes reach a restored root or a deleted fixture directory.
             AgencyVesselMap.WaitForPendingWritesAsync().GetAwaiter().GetResult();
             foreach (var restore in _restore) restore();
-            ServerContext.DataDirectory = _previousDataDirectory;
+            ServerContext.SetDataDirectory(_previousDataDirectory);
             ScenarioSystem.ScenariosPath = _previousScenariosPath;
             GeneralSettings.SettingsStore.GameMode = _previousGameMode;
             GeneralSettings.SettingsStore.AgencyScansatPerAgency = _previousScansatPerAgency;
