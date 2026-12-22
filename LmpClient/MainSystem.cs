@@ -516,9 +516,6 @@ namespace LmpClient
 
         private static void HandleCommandLineArgs()
         {
-            var valid = false;
-            var port = 8800;
-
             var commands = Environment.GetCommandLineArgs();
 
             if (commands.Any())
@@ -538,30 +535,14 @@ namespace LmpClient
                 var addressIndex = commands.IndexOf("-lmp") + 1;
                 if (addressIndex > 0 && commands.Length > addressIndex)
                 {
-                    var address = commands[addressIndex];
-                    if (address.Contains("lmp://"))
-                    {
-                        if (address.Substring("lmp://".Length).Contains(":")) //With port
-                        {
-                            address = address.Substring("lmp://".Length)
-                                .Substring(0, address.LastIndexOf(":", StringComparison.Ordinal));
-                            var portString = address.Substring(address.LastIndexOf(":", StringComparison.Ordinal) + 1);
-                            valid = int.TryParse(portString, out port);
-                        }
-                        else
-                        {
-                            address = address.Substring("lmp://".Length);
-                            valid = true;
-                        }
-                    }
-                    if (valid)
+                    if (ServerAddress.TryParse(commands[addressIndex], out var address, out var port))
                     {
                         CommandLineServer = new ServerEntry { Address = address, Port = port };
                         LunaLog.Log($"[LMP]: Connecting via command line to: {address}, port: {port}");
                     }
                     else
                     {
-                        LunaLog.LogError($"[LMP]: Command line address is invalid: {address}, port: {port}");
+                        LunaLog.LogError($"[LMP]: Command line address is invalid: {commands[addressIndex]}");
                     }
                 }
             }
