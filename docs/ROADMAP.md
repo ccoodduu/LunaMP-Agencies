@@ -46,7 +46,7 @@ Building one craft together in the VAB, combat, and mods outside the list.
 
 See [WORKFLOW.md](WORKFLOW.md). The game starts only after 10 minutes without mouse or keyboard input.
 
-## Order while the PC is off (from 2026-12-22)
+## Order for cloud work
 
 1. Merge LunaMultiplayer's newer commits (`lmp/master`) into `main`.
 2. M2 shared clock: rules in `LmpCommon`, server, bots, then the client.
