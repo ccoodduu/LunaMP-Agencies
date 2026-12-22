@@ -15,7 +15,7 @@ namespace LmpClient.Systems.VesselRemoveSys
         public void HandleMessage(IServerMessageBase msg)
         {
             if (!(msg.Data is VesselRemoveMsgData msgData)) return;
-            if (VesselCoupleSystem.Singleton.WillBeCoupled(msgData.VesselId)) return;
+            VesselCoupleSystem.Singleton.HandleReceivedCouplings();
 
             if (!VesselCommon.IsSpectating && FlightGlobals.ActiveVessel && FlightGlobals.ActiveVessel.id == msgData.VesselId)
                 return;

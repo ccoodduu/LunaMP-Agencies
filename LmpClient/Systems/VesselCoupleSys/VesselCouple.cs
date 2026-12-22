@@ -89,7 +89,8 @@ namespace LmpClient.Systems.VesselCoupleSys
             var coupledProtoPart = _weakVessel.protoVessel.GetProtoPart(coupledPartFlightId);
             if (protoPart != null && coupledProtoPart != null)
             {
-                if (protoPart.partRef && coupledProtoPart.partRef)
+                //A vessel that was loaded just now has no working ports, claws and seats yet. The player who docked sends the merged vessel
+                if (protoPart.partRef && coupledProtoPart.partRef && protoPart.partRef.started && coupledProtoPart.partRef.started)
                 {
                     var previousIgnore = VesselCoupleSystem.Singleton.IgnoreEvents;
                     using (LmpClient.Systems.Agency.DockingCoordinator.Replay())
@@ -140,15 +141,19 @@ namespace LmpClient.Systems.VesselCoupleSys
                             break;
                     }
                     var coupled = coupledProtoPart.partRef.vessel == protoPart.partRef.vessel;
-                    if (coupled && LockSystem.LockQuery.UpdateLockBelongsToPlayer(vesselId, SettingsSystem.CurrentSettings.PlayerName))
-                    {
-                        LockSystem.Singleton.AcquireKerbalLock(_dominantVessel, true);
-                        VesselProtoSystem.Singleton.MessageSender.SendVesselMessage(_dominantVessel, reason: "Parts coupled");
-                    }
-                    else if (coupled)
+                    if (coupled)
                     {
                         //Undocking, resources and part changes look up the part in the proto vessel
                         _dominantVessel.BackupVessel();
+
+                        if (LockSystem.LockQuery.UpdateLockBelongsToPlayer(vesselId, SettingsSystem.CurrentSettings.PlayerName))
+                        {
+                            LockSystem.Singleton.AcquireKerbalLock(_dominantVessel, true);
+
+                            //A claw or seat is not in its final state here, so only the player who docked may send those
+                            if (trigger == CoupleTrigger.DockingNode)
+                                VesselProtoSystem.Singleton.MessageSender.SendVesselMessage(_dominantVessel, reason: "Parts coupled");
+                        }
                     }
                     return coupled;
                     }
