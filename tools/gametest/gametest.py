@@ -135,7 +135,7 @@ class Server:
             "MasterServer": "<RegisterWithMasterServer>false</RegisterWithMasterServer>",
             "Website": "<EnableWebsite>false</EnableWebsite>",
             # Vessels inside the safety bubble around a launch site are not sent to the other players.
-            "General": "<ServerName>gametest</ServerName><ModControl>false</ModControl>"
+            "General": "<ServerName>gametest</ServerName>"
                        "<SafetyBubbleDistance>0</SafetyBubbleDistance><TerrainQuality>Default</TerrainQuality><NumberOfAsteroids>0</NumberOfAsteroids>"
                        "<NumberOfComets>0</NumberOfComets>",
         }.items():
