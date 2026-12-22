@@ -231,6 +231,8 @@ namespace LmpTestHarness
         {
             // KSP ties a kerbal that stands still to the ground, and it would jump back there.
             AccessTools.Method(typeof(KerbalEVA), "RemoveRBAnchor").Invoke(eva, null);
+            // KSP puts a part back when the ground is between two positions, and over a kilometer it always is.
+            if (eva.part.collisionEnhancer) eva.part.collisionEnhancer.framesToSkip = 10;
             eva.vessel.SetPosition(position);
             eva.vessel.SetWorldVelocity(Vector3d.zero);
         }
