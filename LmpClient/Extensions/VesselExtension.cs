@@ -148,6 +148,11 @@ namespace LmpClient.Extensions
             }
 
             vessel.DespawnCrew();
+
+            // KSP would seat these bodies in the next vessel with the same crew, but they are gone at the end of the frame.
+            foreach (var part in vessel.Parts)
+                foreach (var crew in part.protoModuleCrew)
+                    crew.KerbalRef = null;
         }
 
         public static bool IsImmortal(this Vessel vessel)

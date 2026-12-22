@@ -135,6 +135,8 @@ namespace LmpTestHarness
                 ["lon"] = vessel.longitude,
                 ["alt"] = vessel.altitude,
                 ["srfSpeed"] = vessel.srfSpeed,
+                ["sas"] = vessel.ActionGroups[KSPActionGroup.SAS],
+                ["turns"] = vessel.angularVelocity.magnitude * Mathf.Rad2Deg,
                 ["rotation"] = new[] { vessel.srfRelRotation.x, vessel.srfRelRotation.y, vessel.srfRelRotation.z, vessel.srfRelRotation.w },
                 ["crew"] = vessel.GetVesselCrew().Select(c => c.name).ToList(),
                 ["control"] = LockSystem.LockQuery.GetControlLockOwner(vessel.id),

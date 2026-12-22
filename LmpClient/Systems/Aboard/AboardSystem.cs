@@ -374,7 +374,8 @@ namespace LmpClient.Systems.Aboard
         {
             var resume = _afterRebuild;
             _afterRebuild = null;
-            if (resume != null) CoroutineUtil.StartConditionRoutine("SitDownAfterRebuild", resume, () => OwnBody != null && OwnBody.protoCrewMember.seat != null, 300);
+            if (resume != null) CoroutineUtil.StartConditionRoutine("SitDownAfterRebuild", resume,
+                () => OwnBody != null && OwnBody.HeadRenderers != null && OwnBody.protoCrewMember.seat != null, 300);
         }
 
         #endregion

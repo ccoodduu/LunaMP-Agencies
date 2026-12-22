@@ -86,7 +86,8 @@ namespace LmpTestHarness
         }
 
         /// <summary>
-        /// ask, give &lt;player&gt;, press &lt;button of the question&gt;, sas, state. Returns the question that the pilot sees.
+        /// ask, give &lt;player&gt;, press &lt;button of the question&gt;, sas,
+        /// halt (stops the turn of the vessel at once), state. Returns the question that the pilot sees.
         /// </summary>
         public static object Control(string[] args)
         {
@@ -96,10 +97,22 @@ namespace LmpTestHarness
                 case "ask": AboardSystem.Singleton.AskForControl(); break;
                 case "give": AboardSystem.Singleton.AnswerControl(args[1], true); break;
                 case "sas": FlightGlobals.ActiveVessel.ActionGroups.ToggleGroup(KSPActionGroup.SAS); break;
+                case "halt": Halt(FlightGlobals.ActiveVessel); break;
                 case "press": question.dialogToDisplay.Options.OfType<DialogGUIButton>().First(b => b.OptionText == args[1]).OptionSelected(); break;
             }
 
             return question?.dialogToDisplay.message;
+        }
+
+        private static void Halt(Vessel vessel)
+        {
+            var bodies = vessel.parts.Where(p => p.rb != null).Select(p => p.rb).ToList();
+            var velocity = bodies.Aggregate(Vector3.zero, (sum, b) => sum + b.velocity * b.mass) / bodies.Sum(b => b.mass);
+            foreach (var body in bodies)
+            {
+                body.velocity = velocity;
+                body.angularVelocity = Vector3.zero;
+            }
         }
 
         /// <summary>
