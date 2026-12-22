@@ -66,7 +66,7 @@ namespace LmpTestHarness
             _verbs["warpto"] = ClockCommands.WarpTo;
             _verbs["clock"] = _ => ClockCommands.Clock();
             _verbs["behind"] = ClockCommands.Behind;
-            _verbs["allowdocking"] = AgencyCommands.AllowDocking;
+            _verbs["acceptdocking"] = AgencyCommands.AcceptDocking;
             _verbs["freeiva"] = FreeIvaCommands.Run;
             _verbs["agency"] = _ => AgencyCommands.State();
             _verbs["clicksite"] = AgencyCommands.ClickLaunchSite;

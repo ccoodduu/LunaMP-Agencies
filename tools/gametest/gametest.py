@@ -473,10 +473,13 @@ def total(view):
     return sum(parts for parts, _ in view.values()), sorted(kerbal for _, seats in view.values() for kerbal, _ in seats)
 
 
-def dock(guest, target):
+def dock(guest, target, owner=None):
+    """With owned vessels the other agency has to accept, so give its player as the owner."""
     print(f"     ports: {guest.send('approach', target, 0.4, 0.15)}")
 
     def docked():
+        if owner:
+            owner.send("acceptdocking")
         return any(state.startswith("Docked (dock") for state in guest.send("ports"))
 
     wait("KSP docks the vessels", 30, docked, guest)
@@ -633,7 +636,7 @@ def fall_behind(slow, other, seconds):
 
 
 def dock_behind(games):
-    """B docks to A, whose clock is 0.3 s behind. First without agencies' own vessels, then with them."""
+    """B docks to A, whose clock is 0.3 s behind. First without vessels that belong to an agency, then with them."""
     host, guest = games
     try:
         for owned in (False, True):
@@ -646,12 +649,10 @@ def dock_behind(games):
             to_orbit(guest, 120)
             rendezvous(host, guest)
             station = active(host)["id"]
-            if owned:
-                host.send("allowdocking", station)
             guest.send("type", "Lander")
             fall_behind(host, guest, 0.3)
             before = agree(games, "both see two vessels", 20, two_vessels)
-            dock(guest, station)
+            dock(guest, station, host if owned else None)
             time.sleep(3)
             after = agree(games, "both see one vessel", 20, one_vessel)
             print(f"     owned vessels {owned}: {after}")

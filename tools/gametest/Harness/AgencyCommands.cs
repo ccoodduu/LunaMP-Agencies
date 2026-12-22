@@ -34,14 +34,14 @@ namespace LmpTestHarness
         }
 
         /// <summary>
-        /// Lets everybody dock to a vessel of this player's agency, like the setting in the agency window.
+        /// Accepts every request to dock to a vessel of this player's agency, like the button in the agency window.
         /// </summary>
-        public static object AllowDocking(string[] args)
+        public static object AcceptDocking(string[] args)
         {
-            var send = AccessTools.Method(AccessTools.TypeByName("LmpClient.Systems.Agency.AgencyMessageSender"), "SendOwnershipCommand");
-            var types = send.GetParameters().Select(p => p.ParameterType).ToArray();
-            return send.Invoke(Agencies.Property("MessageSender").GetValue(), new[]
-                { Enum.Parse(types[0], "SetDockingPolicy"), new Guid(args[0]), Guid.Empty, Enum.Parse(types[3], "Anyone") }).ToString();
+            var requests = ((System.Collections.IEnumerable)Agencies.Property("PendingDockRequests").GetValue()).Cast<object>()
+                .Select(r => Traverse.Create(r).Property("RequestId").GetValue<Guid>()).ToList();
+            foreach (var request in requests) Agencies.Property("MessageSender").Method("RespondDock", request, true).GetValue();
+            return requests.Count;
         }
 
         /// <summary>
