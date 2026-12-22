@@ -638,6 +638,7 @@ def run(names, instances, mods, headless, screenshots_of, source):
     if not WINDOWS:  # KSP wants a window even in batch mode
         os.environ["DISPLAY"] = ":99"
         display = subprocess.Popen(["Xvfb", ":99", "-screen", "0", "1280x1024x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        wait("the display starts", 10, Path("/tmp/.X11-unix/X99").exists)
     global server
     server, games, failed = Server(run_dir, source), [], False
     try:
@@ -664,9 +665,12 @@ def run(names, instances, mods, headless, screenshots_of, source):
             game.stop()
         server.stop()
         if not WINDOWS:
+            # The next run starts as soon as the lock is free, so nothing of this one may be left.
             subprocess.run(["wineserver", "-k"], env=game_environment())
+            subprocess.run(["wineserver", "-w"], env=game_environment(), timeout=30)
         if display:
-            display.kill()
+            display.terminate()
+            display.wait(10)
         if lock:
             lock.close()
     return failed

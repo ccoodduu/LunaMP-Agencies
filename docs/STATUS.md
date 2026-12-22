@@ -15,6 +15,9 @@ Newest first. One entry per work session.
   the basics, and stays the base project. Plain LunaMultiplayer needed the two network fixes to run here at all.
 - `main` contains LunaMultiplayer's commits up to 71519447; `connect`, `eva` and `plume` pass on it.
 - The second test install has its own files now. With shared files, parts went missing at random in Wine.
+- `Scripts/package.sh` builds the client and server zips on Linux; `docs/INSTALL.md` is the guide that goes into both. The zips
+  have not been installed on another computer yet.
+- The update check looked at duzos' releases and would have replaced our build. It looks at this repository now (question 7).
 - `LmpMasterServerTest` needs ipapi.co or iplocate.io and is skipped where the network blocks both.
 
 ## 2026-12-22 — KSP on Linux and the first tests in the game (`test/game-harness`)
