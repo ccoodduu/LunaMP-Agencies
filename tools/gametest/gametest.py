@@ -354,7 +354,7 @@ def holding(game, *keys):
             game.send("hold", key, 0)
 
 
-LOOKS = ("clip", "arms", "jetpack", "thrusters", "lamp", "helmet", "neckRing", "visor")
+LOOKS = ("clip", "jetpack", "thrusters", "lamp", "helmet", "neckRing", "visor")
 
 
 def looks_the_same(owner, watcher, kerbal, what, **expected):
@@ -433,7 +433,7 @@ def evamoves(games):
         same("lamp off", lamp=False)
 
         owner.send("hold", "EVA_TogglePack", 0.1)
-        same("jetpack out", clip="jp_idle", jetpack=True, arms="openJetpack")
+        same("jetpack out", clip="jp_idle", jetpack=True)
         watcher.shot("evajetpack")
         with holding(owner, "EVA_back"):
             same("walks back with the jetpack", clip="jp_wkC_backwards")
@@ -464,6 +464,9 @@ def evamoves(games):
         raise AssertionError(f"{watcher.name} did not see {missing}, see evamoves.json")
     if [clip for _, clip in mine] != [clip for _, clip in theirs]:
         raise AssertionError(f"other movements or another order, see evamoves.json:\n{mine}\n{theirs}")
+    arms = [[clip for _, clip in movements(game, f"{kerbal} arms", 0)] for game in games]
+    if arms != [["openJetpack", "closeJetpack"]] * 2:
+        raise AssertionError(f"the arms of the jetpack moved differently: {arms}")
     delays = [seen - done for (done, _), (seen, _) in zip(mine[1:], theirs[1:])]
     print(f"     {len(mine)} movements in the same order, seen {min(delays):.2f} to {max(delays):.2f} s later")
 

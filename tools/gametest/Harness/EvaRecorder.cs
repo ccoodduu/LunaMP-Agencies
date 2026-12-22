@@ -35,12 +35,17 @@ namespace LmpTestHarness
                 animation.cullingType = AnimationCullingType.AlwaysAnimate;
 
                 var id = vessel.id.ToString();
-                var clip = MainClip(animation);
-                if (clip == null || Last.TryGetValue(id, out var last) && last == clip) continue;
-                Last[id] = clip;
-                if (!Changes.TryGetValue(id, out var changes)) Changes[id] = changes = new List<object[]>();
-                changes.Add(new object[] { Math.Round(Planetarium.GetUniversalTime(), 2), clip });
+                Remember(id, MainClip(animation));
+                Remember(id + " arms", Playing(animation).Where(s => s.layer == ArmsLayer).Select(s => s.name).FirstOrDefault());
             }
+        }
+
+        private static void Remember(string what, string clip)
+        {
+            if (clip == null || Last.TryGetValue(what, out var last) && last == clip) return;
+            Last[what] = clip;
+            if (!Changes.TryGetValue(what, out var changes)) Changes[what] = changes = new List<object[]>();
+            changes.Add(new object[] { Math.Round(Planetarium.GetUniversalTime(), 2), clip });
         }
 
         public static object Describe(KerbalEVA eva)
@@ -54,7 +59,6 @@ namespace LmpTestHarness
                 ["remote"] = remote && remote.enabled,
                 ["clip"] = MainClip(animation),
                 ["playing"] = Playing(animation).ToDictionary(s => s.name, s => Math.Round(s.weight, 2)),
-                ["arms"] = Playing(animation).Where(s => s.layer == ArmsLayer).Select(s => s.name).FirstOrDefault(),
                 ["jetpack"] = eva.JetpackDeployed,
                 ["thrusters"] = eva.part.fxGroups.Where(g => g.Active).Select(g => g.name).OrderBy(n => n).ToList(),
                 ["lamp"] = eva.headLamp.activeSelf,
