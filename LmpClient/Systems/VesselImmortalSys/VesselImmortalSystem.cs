@@ -27,6 +27,7 @@ namespace LmpClient.Systems.VesselImmortalSys
             base.OnEnabled();
             RailEvent.onVesselGoneOnRails.Add(VesselImmortalEvents.VesselGoOnRails);
             RailEvent.onVesselGoneOffRails.Add(VesselImmortalEvents.VesselGoOffRails);
+            GameEvents.onVesselLoaded.Add(VesselImmortalEvents.VesselLoaded);
             GameEvents.onVesselPartCountChanged.Add(VesselImmortalEvents.PartCountChanged);
             GameEvents.onVesselChange.Add(VesselImmortalEvents.OnVesselChange);
             SpectateEvent.onStartSpectating.Add(VesselImmortalEvents.StartSpectating);
@@ -48,6 +49,7 @@ namespace LmpClient.Systems.VesselImmortalSys
             base.OnDisabled();
             RailEvent.onVesselGoneOnRails.Remove(VesselImmortalEvents.VesselGoOnRails);
             RailEvent.onVesselGoneOffRails.Remove(VesselImmortalEvents.VesselGoOffRails);
+            GameEvents.onVesselLoaded.Remove(VesselImmortalEvents.VesselLoaded);
             GameEvents.onVesselPartCountChanged.Remove(VesselImmortalEvents.PartCountChanged);
             GameEvents.onVesselChange.Remove(VesselImmortalEvents.OnVesselChange);
             SpectateEvent.onStartSpectating.Remove(VesselImmortalEvents.StartSpectating);

@@ -14,6 +14,14 @@ namespace LmpClient.Systems.VesselImmortalSys
         }
 
         /// <summary>
+        /// The parts of a vessel only exist from now on. A vessel too far away for physics fires none of the other events.
+        /// </summary>
+        public void VesselLoaded(Vessel vessel)
+        {
+            System.SetImmortalStateBasedOnLock(vessel);
+        }
+
+        /// <summary>
         /// Set vessel immortal state just when the vessel has more/less parts (docking for example)
         /// </summary>
         public void PartCountChanged(Vessel vessel)
