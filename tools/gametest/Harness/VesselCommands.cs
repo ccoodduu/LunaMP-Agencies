@@ -1,0 +1,109 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using HarmonyLib;
+using KSP.UI.Screens;
+using UnityEngine;
+
+namespace LmpTestHarness
+{
+    /// <summary>
+    /// Moves and connects vessels, with the parts of KSP that its own cheat menu and dialogs use.
+    /// </summary>
+    internal static class VesselCommands
+    {
+        public static object Orbit(string[] args)
+        {
+            var body = Planetarium.fetch.Home;
+            FlightGlobals.fetch.SetShipOrbit(FlightGlobals.Bodies.IndexOf(body), 0, body.Radius + Number(args[0]) * 1000, 0, 0, 0, 0, 0);
+            return null;
+        }
+
+        public static object Rendezvous(string[] args)
+        {
+            FlightGlobals.fetch.SetShipOrbitRendezvous(Find(args[0]), new Vector3d(Number(args[1]), 0, 0), Vector3d.zero);
+            return null;
+        }
+
+        /// <summary>
+        /// Puts a free docking port of the active vessel in front of one of the target and lets it drift in, so KSP docks them itself.
+        /// </summary>
+        public static object Approach(string[] args)
+        {
+            var vessel = FlightGlobals.ActiveVessel;
+            var target = Find(args[0]);
+            if (vessel.packed || target.packed) throw new InvalidOperationException("A vessel is still packed");
+            var ours = FreePorts(vessel).Last();
+            var theirs = FreePorts(target).First();
+
+            var turn = Quaternion.FromToRotation(ours.nodeTransform.forward, -theirs.nodeTransform.forward);
+            vessel.SetRotation(turn * vessel.transform.rotation);
+            var goal = theirs.nodeTransform.position + theirs.nodeTransform.forward * (float)Number(args[1]);
+            vessel.SetPosition(vessel.transform.position + goal - ours.nodeTransform.position);
+            var velocity = target.rootPart.Rigidbody.velocity - theirs.nodeTransform.forward * (float)Number(args[2]);
+            foreach (var part in vessel.parts.Where(p => p.Rigidbody != null))
+            {
+                part.Rigidbody.velocity = velocity;
+                part.Rigidbody.angularVelocity = Vector3.zero;
+            }
+
+            return ours.fsm.currentStateName + " / " + theirs.fsm.currentStateName;
+        }
+
+        public static object Undock(string[] args)
+        {
+            var port = FlightGlobals.ActiveVessel.FindPartModulesImplementing<ModuleDockingNode>()
+                .First(p => p.fsm.currentStateName.StartsWith("Docked (docker)"));
+            port.Undock();
+            return port.fsm.currentStateName;
+        }
+
+        public static object Ports() => FlightGlobals.ActiveVessel.FindPartModulesImplementing<ModuleDockingNode>()
+            .Select(p => p.fsm?.currentStateName).ToList();
+
+        public static object Transfer(string[] args)
+        {
+            var vessel = FlightGlobals.ActiveVessel;
+            var from = vessel.parts.First(p => p.protoModuleCrew.Any(c => c.name == args[0]));
+            var to = vessel.parts.First(p => p != from && p.protoModuleCrew.Count < p.CrewCapacity && p.partInfo.name.StartsWith(args[1]));
+            var transfer = CrewTransfer.Create(from, from.protoModuleCrew.First(c => c.name == args[0]), delegate { });
+            transfer.MoveCrewTo(to);
+            return to.flightID;
+        }
+
+        /// <summary>
+        /// The Fly button of the tracking station.
+        /// </summary>
+        public static object Fly(string[] args)
+        {
+            var station = UnityEngine.Object.FindObjectOfType<SpaceTracking>() ?? throw new InvalidOperationException("Not in the tracking station");
+            AccessTools.Method(typeof(SpaceTracking), "FlyVessel").Invoke(station, new object[] { Find(args[0]) });
+            return null;
+        }
+
+        public static Dictionary<string, string> Seats(Vessel vessel)
+        {
+            var seats = new Dictionary<string, string>();
+            if (vessel.loaded)
+                foreach (var part in vessel.parts)
+                    foreach (var kerbal in part.protoModuleCrew) seats[kerbal.name] = $"{part.partInfo.name} {part.flightID}";
+            else if (vessel.protoVessel != null)
+                foreach (var part in vessel.protoVessel.protoPartSnapshots)
+                    foreach (var kerbal in part.protoModuleCrew) seats[kerbal.name] = $"{part.partName} {part.flightID}";
+            return seats;
+        }
+
+        private static Vessel Find(string id) => FlightGlobals.Vessels.First(v => v.id == new Guid(id));
+
+        /// <summary>
+        /// From the bottom of the vessel to the top.
+        /// </summary>
+        private static IEnumerable<ModuleDockingNode> FreePorts(Vessel vessel) => vessel.FindPartModulesImplementing<ModuleDockingNode>()
+            .Where(p => p.fsm.currentStateName == "Ready")
+            .OrderBy(p => Vector3.Dot(p.nodeTransform.position - vessel.transform.position, vessel.transform.up));
+
+        private static double Number(string text) => double.Parse(text, CultureInfo.InvariantCulture);
+    }
+}
