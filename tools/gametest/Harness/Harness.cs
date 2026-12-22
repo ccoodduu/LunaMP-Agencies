@@ -185,13 +185,13 @@ namespace LmpTestHarness
         }
 
         /// <summary>
-        /// Leaves a flight like the pause menu does. The next scene loads the saved game, so without it old vessels come back.
+        /// Saves like KSP's buttons do. The next scene loads the saved game, so without it old vessels come back.
         /// </summary>
         private static object LoadScene(string[] args)
         {
-            if (HighLogic.LoadedSceneIsFlight)
+            if (HighLogic.LoadedSceneIsFlight) AccessTools.Method(typeof(FlightGlobals), "ClearpersistentIdDictionaries").Invoke(null, null);
+            if (HighLogic.LoadedSceneIsFlight || HighLogic.LoadedScene == GameScenes.SPACECENTER || HighLogic.LoadedScene == GameScenes.TRACKSTATION)
             {
-                AccessTools.Method(typeof(FlightGlobals), "ClearpersistentIdDictionaries").Invoke(null, null);
                 GamePersistence.SaveGame(HighLogic.CurrentGame.Updated(), "persistent", HighLogic.SaveFolder, SaveMode.OVERWRITE);
             }
 

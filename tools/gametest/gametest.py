@@ -738,6 +738,8 @@ def station_with_both(games):
         return len(set(kerbals.values()) - {None}) == len(games) and all(g.send("aboard")["others"] == o for g, o in zip(games, others))
 
     wait("each player has a kerbal and knows the other's", 20, each_has_a_kerbal)
+    wait("every kerbal sits in a seat in both games", 10, lambda: all(
+        [c["inSeat"] for c in g.send("aboard")["crew"].values()] == [True] * 4 for g in games))
     return station
 
 

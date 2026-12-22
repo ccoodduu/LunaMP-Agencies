@@ -65,6 +65,8 @@ namespace LmpClient.Systems.Aboard
             if (occupant != null && IsPlayer(occupant.name)) return;
 
             var from = PartOf(vessel, kerbal);
+            if (from == part && seat == null) return;
+
             ProtoCrewMember changesPlaces = null;
             if (from != part)
             {

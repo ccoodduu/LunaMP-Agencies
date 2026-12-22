@@ -61,6 +61,15 @@ namespace LmpCommon.Aboard
         }
 
         /// <summary>
+        /// The seat numbers of the crew of a part, with -1 for a seat that does not exist or that another one already has
+        /// </summary>
+        public static int[] PossibleSeats(IEnumerable<int> seats, int count)
+        {
+            var taken = new HashSet<int>();
+            return seats.Select(s => s >= 0 && s < count && taken.Add(s) ? s : -1).ToArray();
+        }
+
+        /// <summary>
         /// Whether a kerbal from another part fits in a part. When the part is full, one that does not stay changes places with it.
         /// </summary>
         /// <param name="crew">Who is in the part. The first one that does not stay is the one that changes places</param>

@@ -75,6 +75,15 @@ namespace LmpCommonTest
         }
 
         /// <summary>
+        /// KSP gives a kerbal without a possible seat no body, and that player could not look inside.
+        /// </summary>
+        [TestMethod]
+        public void ASeatOfAnEarlierVesselIsForgotten()
+        {
+            CollectionAssert.AreEqual(new[] { 1, -1, -1, -1, 0 }, CrewSeating.PossibleSeats(new[] { 1, 2, 1, -1, 0 }, 2));
+        }
+
+        /// <summary>
         /// Outside the vessel nobody hears the players' own reports, so the received vessel is all there is.
         /// </summary>
         [TestMethod]

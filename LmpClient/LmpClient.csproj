@@ -304,6 +304,7 @@
     <Compile Include="Base\MessageSystem.cs" />
     <Compile Include="Harmony\CameraManager_SetCameraIVA.cs" />
     <Compile Include="Harmony\FlightEVA_spawnEVA.cs" />
+    <Compile Include="Harmony\InternalModel_Initialize.cs" />
     <Compile Include="Systems\Aboard\AboardMessageHandler.cs" />
     <Compile Include="Systems\Aboard\AboardMessageSender.cs" />
     <Compile Include="Systems\Aboard\AboardSystem.cs" />
