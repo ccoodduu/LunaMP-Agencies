@@ -1,10 +1,11 @@
 """Runs scenarios in real KSP instances against a local LMP server (test levels 3 and 4 in docs/WORKFLOW.md).
 
     python tools/gametest/gametest.py setup            create the test installs A and B
-    python tools/gametest/gametest.py run connect eva  start server and games once, run the scenarios in that order
+    python tools/gametest/gametest.py run connect eva  build, start server and games once, run the scenarios in that order
 
-The installs are hard links to the Steam install plus real copies of everything KSP writes, so the Steam install and its
-saves stay untouched. The games start only when the PC has been idle for ten minutes (--no-idle-check to override).
+Windows: the installs are hard links to the Steam install plus real copies of everything KSP writes, so the Steam install
+and its saves stay untouched. The games start only when the PC has been idle for ten minutes (--no-idle-check to override).
+Linux: Scripts/setup-game.sh prepares everything. The Windows game runs in Wine without graphics, so no screenshots.
 """
 import argparse
 import ctypes
@@ -19,8 +20,11 @@ from datetime import datetime
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-STEAM = Path(os.environ.get("KSP_DIR", r"C:\Program Files (x86)\Steam\steamapps\common\Kerbal Space Program"))
+WINDOWS = os.name == "nt"
 ROOT = Path(os.environ.get("KSP_TEST_ROOT", Path.home() / "KSP-TestInstalls"))
+STEAM = Path(os.environ.get("KSP_DIR", r"C:\Program Files (x86)\Steam\steamapps\common\Kerbal Space Program" if WINDOWS
+                            else ROOT / "ksp"))
+WINE = [] if WINDOWS else ["wine"]
 PORT = 8931
 IDLE_SECONDS = 600
 
@@ -66,6 +70,17 @@ def setup(names):
         (install / "saves").mkdir(exist_ok=True)
         (install / "settings.cfg").write_text(SETTINGS)
         print(f"{name}: {install}")
+
+
+def build():
+    frameworks = REPO / "External/Nuget/Microsoft.NETFramework.ReferenceAssemblies.net472.1.0.3/build"
+    for project, options in {"Server/Server.csproj": [], "LmpClient/LmpClient.csproj": [f"-p:TargetFrameworkRootPath={frameworks}"],
+                             "tools/gametest/Harness/Harness.csproj": []}.items():
+        result = subprocess.run(["dotnet", "build", project, "-c", "Release", "-v", "q", "-nologo", *options], cwd=REPO,
+                                capture_output=True, text=True)
+        if result.returncode:
+            errors = {line.strip() for line in result.stdout.splitlines() if " error " in line}
+            sys.exit(f"{project} does not build:\n" + "\n".join(sorted(errors)[:20]))
 
 
 def deploy(name, mods):
@@ -114,20 +129,29 @@ class Server:
             stdout=self.log.open("w"), stderr=subprocess.STDOUT)
         wait("server start", 60, lambda: "All systems up and running" in self.log.read_text(errors="replace"))
 
+    def clear(self):
+        """Removes every vessel around the space center, so the next scenario finds the launch sites empty."""
+        self.process.stdin.write(b"/nukeksc\n")
+        self.process.stdin.flush()
+        time.sleep(2)
+
     def stop(self):
         self.process.kill()
 
 
 class Game:
-    def __init__(self, name, run_dir):
-        self.name, self.run_dir, self.seq = name, run_dir, 0
+    def __init__(self, name, run_dir, headless=False):
+        self.name, self.run_dir, self.seq, self.headless = name, run_dir, 0, headless
         self.install = ROOT / name
         self.harness = self.install / "harness"
         shutil.rmtree(self.harness, ignore_errors=True)
         self.harness.mkdir()
         self.process = subprocess.Popen(
-            [str(self.install / "KSP_x64.exe"), "-popupwindow", "-screen-fullscreen", "0", "-screen-width", "1280",
-             "-screen-height", "720", "-logFile", str(run_dir / f"{name}.player.log")], cwd=self.install)
+            [*WINE, str(self.install / "KSP_x64.exe"), "-popupwindow", "-screen-fullscreen", "0", "-screen-width", "1280",
+             "-screen-height", "720", "-logFile", str(run_dir / f"{name}.player.log"),
+             *(["-batchmode", "-nographics"] if headless else []), *os.environ.get("KSP_ARGS", "").split()],
+            cwd=self.install, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            env={**os.environ, "WINEDEBUG": "-all"})
 
     def send(self, verb, *args, timeout=60):
         self.seq += 1
@@ -146,6 +170,8 @@ class Game:
         wait(f"{self.name}: {what}", timeout, lambda: condition(self.send("status")), self)
 
     def shot(self, label):
+        if self.headless:
+            return
         name = f"{self.name}_{label}"
         self.send("shot", name)
         source = self.harness / f"{name}.png"
@@ -174,6 +200,9 @@ def wait(what, timeout, condition, game=None):
 
 
 def idle_seconds():
+    if not WINDOWS:
+        return float("inf")
+
     class Info(ctypes.Structure):
         _fields_ = [("size", ctypes.c_uint), ("time", ctypes.c_uint)]
     info = Info(ctypes.sizeof(Info), 0)
@@ -209,12 +238,16 @@ def meters(a, b):
     return math.hypot((a["lat"] - b["lat"]) * degree, (a["lon"] - b["lon"]) * degree * math.cos(math.radians(a["lat"])))
 
 
-def launch(game, craft, site):
-    """Launches from the space center. One player at a time, or both get the same kerbal."""
+def to_space_center(game):
     if game.send("status")["scene"] != "SPACECENTER":
         game.send("scene", "SPACECENTER")
         game.until("space center", 60, in_space_center)
         time.sleep(2)
+
+
+def launch(game, craft, site):
+    """Launches from the space center. One player at a time, or both get the same kerbal."""
+    to_space_center(game)
     crew = game.send("launch", craft, site)
     game.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
     time.sleep(2)
@@ -247,7 +280,7 @@ def eva(games):
         raise TimeoutError(f"{error}, states: {list(dict.fromkeys(states))}") from None
     time.sleep(1)
     wait(f"{watcher.name} sees the kerbal", 15, lambda: see(watcher) and see(watcher)["loaded"], watcher)
-    walker.send("hold", "EVA_forward", 6)
+    walker.send("hold", "EVA_back", 6)  # away from the rocket it just climbed down
     samples = []
     for _ in range(12):
         time.sleep(0.4)
@@ -299,21 +332,26 @@ def freeiva(games):
 SCENARIOS = {f.__name__: f for f in (connect, eva, freeiva)}
 
 
-def run(names, instances, mods):
+def run(names, instances, mods, headless):
     run_dir = REPO / "tools/gametest/runs" / datetime.now().strftime("%Y%m%d-%H%M%S")
     run_dir.mkdir(parents=True)
     print("run", run_dir)
+    build()
     for name in instances:
         deploy(name, mods)
     server, games, failed = Server(run_dir), [], False
     try:
         for name in instances:
-            games.append(Game(name, run_dir))
+            games.append(Game(name, run_dir, headless))
             # Two instances that read the same hard-linked DLL at the same moment get a sharing violation.
             time.sleep(4)
         for name in names:
             started = time.time()
             try:
+                if name != names[0]:
+                    for game in games:
+                        to_space_center(game)
+                    server.clear()
                 SCENARIOS[name](games)
                 print(f"PASS {name} {time.time() - started:.0f} s", flush=True)
             except Exception as error:
@@ -325,6 +363,8 @@ def run(names, instances, mods):
         for game in games:
             game.stop()
         server.stop()
+        if not WINDOWS:
+            subprocess.run(["wineserver", "-k"])
     return failed
 
 
@@ -334,6 +374,7 @@ def main():
     parser.add_argument("scenarios", nargs="*")
     parser.add_argument("--instances", default="A,B")
     parser.add_argument("--mods", default="", help="folders in the test root's mods folder, comma-separated")
+    parser.add_argument("--headless", action="store_true", help="no window and no graphics device; skips screenshots")
     parser.add_argument("--no-idle-check", action="store_true")
     parser.add_argument("--wait-idle", type=float, default=0, metavar="HOURS", help="wait this long for the PC to be idle")
     args = parser.parse_args()
@@ -346,7 +387,7 @@ def main():
         time.sleep(10)
     if not args.no_idle_check and idle_seconds() < IDLE_SECONDS:
         sys.exit(f"The PC was used {idle_seconds():.0f} s ago; not starting the game.")
-    sys.exit(run(args.scenarios, instances, [m for m in args.mods.split(",") if m]))
+    sys.exit(run(args.scenarios, instances, [m for m in args.mods.split(",") if m], args.headless or not WINDOWS))
 
 
 if __name__ == "__main__":

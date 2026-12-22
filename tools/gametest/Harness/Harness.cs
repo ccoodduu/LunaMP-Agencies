@@ -158,7 +158,10 @@ namespace LmpTestHarness
         {
             var part = FlightGlobals.ActiveVessel.parts.First(p => p.protoModuleCrew.Count > 0 && p.airlock != null);
             var eva = FlightEVA.fetch.spawnEVA(part.protoModuleCrew[0], part, part.airlock, true);
-            return eva == null ? throw new InvalidOperationException("KSP refused the EVA") : eva.vessel.id.ToString();
+            if (eva == null) throw new InvalidOperationException("KSP refused the EVA");
+            // Otherwise the drop from the hatch makes the kerbal tumble, and how long it stays down varies.
+            eva.stumbleThreshold = float.MaxValue;
+            return eva.vessel.id.ToString();
         }
 
         /// <summary>
@@ -192,6 +195,23 @@ namespace LmpTestHarness
             Held[(KeyBinding)field.GetValue(null)] =
                 (Time.unscaledTime, Time.unscaledTime + float.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture));
             return null;
+        }
+
+        /// <summary>
+        /// Without a graphics device, rendering a crew portrait crashes the game (seen on Linux with Wine).
+        /// </summary>
+        [HarmonyPatch]
+        private static class NoPortraitsWithoutGraphics
+        {
+            private static IEnumerable<MethodBase> TargetMethods() => new[] { typeof(Kerbal), typeof(KerbalEVA) }
+                .Select(type => AccessTools.Method(type, "kerbalAvatarUpdateCycle"));
+
+            private static bool Prefix(ref System.Collections.IEnumerator __result)
+            {
+                if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null) return true;
+                __result = new object[0].GetEnumerator();
+                return false;
+            }
         }
 
         [HarmonyPatch(typeof(KeyBinding), nameof(KeyBinding.GetKey))]
