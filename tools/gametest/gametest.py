@@ -87,10 +87,12 @@ def setup(names):
 
 
 def build(source):
+    shutil.rmtree(source / "LmpClient/bin/Release", ignore_errors=True)  # may hold a DLL of another branch
     frameworks = source / "External/Nuget/Microsoft.NETFramework.ReferenceAssemblies.net472.1.0.3/build"
     for project, options in {source / "Server/Server.csproj": [],
                              source / "LmpClient/LmpClient.csproj": [f"-p:TargetFrameworkRootPath={frameworks}"],
-                             REPO / "tools/gametest/Harness/Harness.csproj": [f"-p:Client={source / 'LmpClient/bin/Release'}"]}.items():
+                             REPO / "tools/gametest/Harness/Harness.csproj": [f"-p:Client={source / 'LmpClient/bin/Release'}"],
+                             REPO / "tools/gametest/BrokenMod/BrokenMod.csproj": [f"-p:TargetFrameworkRootPath={frameworks}"]}.items():
         result = subprocess.run(["dotnet", "build", str(project), "-c", "Release", "-v", "q", "-nologo", *options], cwd=source,
                                 capture_output=True, text=True)
         if result.returncode:
@@ -117,6 +119,7 @@ def deploy(name, mods, source):
     (data / "LmpTestHarness").mkdir(exist_ok=True)
     harness = REPO / "tools/gametest/Harness/bin/Release/net472"
     shutil.copy2(harness / "LmpTestHarness.dll", data / "LmpTestHarness")
+    shutil.copy2(REPO / "tools/gametest/BrokenMod/bin/Release/net472/LmpBrokenMod.dll", data / "LmpTestHarness")
     if not (luna / "Plugins/Newtonsoft.Json.dll").exists():  # plain LunaMultiplayer
         shutil.copy2(harness / "Newtonsoft.Json.dll", data / "LmpTestHarness")
         for library in (REPO / "External/KSPRuntime").glob("*.dll"):
@@ -137,7 +140,7 @@ class Server:
             "MasterServer": "<RegisterWithMasterServer>false</RegisterWithMasterServer>",
             "Website": "<EnableWebsite>false</EnableWebsite>",
             # Vessels inside the safety bubble around a launch site are not sent to the other players.
-            "General": "<ServerName>gametest</ServerName><ModControl>false</ModControl>"
+            "General": "<ServerName>gametest</ServerName>"
                        "<SafetyBubbleDistance>0</SafetyBubbleDistance><TerrainQuality>Default</TerrainQuality><NumberOfAsteroids>0</NumberOfAsteroids>"
                        "<NumberOfComets>0</NumberOfComets>",
         }.items():
@@ -176,14 +179,31 @@ class Game:
         self.name, self.run_dir, self.seq, self.headless = name, run_dir, 0, headless
         self.install = ROOT / name
         self.harness = self.install / "harness"
+        self.log = self.install / "KSP.log"
+        self.command = [*WINE, str(self.install / "KSP_x64.exe"), "-popupwindow", "-screen-fullscreen", "0", "-screen-width", "1280",
+                        "-screen-height", "720", "-logFile", str(run_dir / f"{name}.player.log"),
+                        *(["-batchmode", "-nographics"] if headless else []), *(["-force-glcore"] if only_screenshots else [])]
+        self.environment = {**game_environment(), "WINEDEBUG": "-all", "HARNESS_ONLY_SCREENSHOTS": str(int(only_screenshots))}
+        self.start()
+
+    def start(self):
         shutil.rmtree(self.harness, ignore_errors=True)
         self.harness.mkdir()
-        self.process = subprocess.Popen(
-            [*WINE, str(self.install / "KSP_x64.exe"), "-popupwindow", "-screen-fullscreen", "0", "-screen-width", "1280",
-             "-screen-height", "720", "-logFile", str(run_dir / f"{name}.player.log"),
-             *(["-batchmode", "-nographics"] if headless else []), *(["-force-glcore"] if only_screenshots else [])],
-            cwd=self.install, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            env={**game_environment(), "WINEDEBUG": "-all", "HARNESS_ONLY_SCREENSHOTS": str(int(only_screenshots))})
+        self.process = subprocess.Popen(self.command, cwd=self.install, env=self.environment, stdout=subprocess.DEVNULL,
+                                        stderr=subprocess.DEVNULL)
+
+    def start_again_if_stuck(self):
+        """In one of about 100 starts under Wine a garbage collection suspends all threads just when a new one begins, and none of them
+        goes on. It happens at any point, also before the first mod runs. The log is silent from then on."""
+        try:
+            self.send("status")
+        except TimeoutError:
+            if WINDOWS or time.time() - self.log.stat().st_mtime < 30:
+                raise
+            print(f"     {self.name} got stuck while it started, started again", flush=True)
+            self.stop()
+            (self.run_dir / f"{self.name}.KSP.log").rename(self.run_dir / f"{self.name}.stuck.KSP.log")
+            self.start()
 
     def send(self, verb, *args, timeout=60):
         self.seq += 1
@@ -216,9 +236,8 @@ class Game:
         if self.process.poll() is None:
             self.process.kill()
             self.process.wait()
-        log = self.install / "KSP.log"
-        if log.exists():
-            shutil.copy2(log, self.run_dir / f"{self.name}.KSP.log")
+        if self.log.exists():
+            shutil.copy2(self.log, self.run_dir / f"{self.name}.KSP.log")
 
 
 def one_run_at_a_time():
@@ -271,6 +290,8 @@ def join(game):
 
 def connect(games):
     """Every game joins the server and sees the other players."""
+    for game in games:
+        game.start_again_if_stuck()
     for game in games:
         join(game)
     everyone = {f"Player{g.name}" for g in games}
