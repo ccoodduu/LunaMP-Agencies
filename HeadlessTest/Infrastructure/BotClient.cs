@@ -14,9 +14,11 @@ using LmpCommon.Message.Data.Vessel;
 using LmpCommon.Message.Data.PlayerConnection;
 using LmpCommon.Message.Data.Scenario;
 using LmpCommon.Message.Data.ShareProgress;
+using LmpCommon.Message.Data.Warp;
 using LmpCommon.Locks;
 using LmpCommon.Message.Interface;
 using LmpCommon.Message.Types;
+using LmpCommon.Time;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -59,6 +61,10 @@ internal sealed record VesselOwnerSnapshot(Guid VesselId, Guid OwnerAgencyId, IR
 internal sealed record OwnershipMapSnapshot(int Generation, bool Ready, long Revision, IReadOnlyList<VesselOwnerSnapshot> Records) : BotSnapshot(Generation);
 internal sealed record ScenarioSnapshot(int Generation, int Count) : BotSnapshot(Generation);
 internal sealed record ProgressSnapshot(int Generation, string Kind) : BotSnapshot(Generation);
+internal sealed record SharedClockSnapshot(int Generation, int Revision, SharedClockState State, int Id, string Proposer, string Slowest,
+    SharedClockNotice Notice, IReadOnlyList<string> Missing, ClockSegment Segment) : BotSnapshot(Generation);
+internal sealed record SubspacesSnapshot(int Generation, IReadOnlyList<double> Times) : BotSnapshot(Generation);
+internal sealed record NewSubspaceSnapshot(int Generation, double Time) : BotSnapshot(Generation);
 internal sealed record PlayerLeftSnapshot(int Generation, string Player) : BotSnapshot(Generation);
 
 /// <summary>Real protocol client. All retained state is copied before pooled messages are recycled.</summary>
@@ -161,6 +167,10 @@ internal sealed class BotClient : IAsyncDisposable
 
     public void RequestScenarios() => Send<ScenarioCliMsg, ScenarioRequestMsgData>(_ => { });
     public IReadOnlyList<string> ProgressKinds { get { lock (_gate) { ThrowIfFaulted(); return _pending.OfType<ProgressSnapshot>().Select(p => p.Kind).ToArray(); } } }
+    public void SharedClock(SharedClockAction action, int id = 0, double rate = 0, double target = 0)
+        => Send<WarpCliMsg, SharedClockRequestMsgData>(d => { d.Action = action; d.Id = id; d.Rate = rate; d.Target = target; });
+    public void RequestSubspaces() => Send<WarpCliMsg, WarpSubspacesRequestMsgData>(_ => { });
+    public void CreateSubspace(double time) => Send<WarpCliMsg, WarpNewSubspaceMsgData>(d => { d.PlayerCreator = Name; d.ServerTimeDifference = time; });
     public void RequestKerbals() => Send<KerbalCliMsg, KerbalsRequestMsgData>(_ => { });
     public void RequestVessels() => Send<VesselCliMsg, VesselSyncMsgData>(d => { d.VesselIds = Array.Empty<Guid>(); d.VesselsCount = 0; });
     public void AcquireControl(Guid vessel, bool force = false) => Send<LockCliMsg, LockAcquireMsgData>(d =>
@@ -406,6 +416,9 @@ internal sealed class BotClient : IAsyncDisposable
         ShareProgressFundsMsgData _ => new ProgressSnapshot(generation, "funds"),
         ShareProgressScienceMsgData _ => new ProgressSnapshot(generation, "science"),
         ShareProgressReputationMsgData _ => new ProgressSnapshot(generation, "reputation"),
+        SharedClockStateMsgData d => new SharedClockSnapshot(generation, d.Revision, d.State, d.Id, d.Proposer, d.Slowest, d.Notice, d.Missing, d.Segment),
+        WarpSubspacesReplyMsgData d => new SubspacesSnapshot(generation, Array.AsReadOnly(d.Subspaces.Take(d.SubspaceCount).Select(s => s.SubspaceTime).ToArray())),
+        WarpNewSubspaceMsgData d => new NewSubspaceSnapshot(generation, d.ServerTimeDifference),
         PlayerConnectionLeaveMsgData d => new PlayerLeftSnapshot(generation, d.PlayerName),
         LockAcquireMsgData d when d.Lock.Type == LockType.Control => new ControlSnapshot(generation, d.Lock.VesselId, d.Lock.PlayerName, true, string.Empty),
         LockAcquireDeniedMsgData d when d.Lock.Type == LockType.Control => new ControlSnapshot(generation, d.Lock.VesselId, d.Lock.PlayerName, false, d.Reason),
