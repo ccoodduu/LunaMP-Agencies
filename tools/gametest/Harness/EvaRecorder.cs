@@ -1,0 +1,80 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace LmpTestHarness
+{
+    /// <summary>
+    /// What the kerbals on EVA show, and the order in which it changed. Many movements are shorter than the time between two
+    /// commands from gametest.py.
+    /// </summary>
+    internal static class EvaRecorder
+    {
+        private const int ArmsLayer = 1;
+
+        public static readonly Dictionary<string, List<object[]>> Changes = new Dictionary<string, List<object[]>>();
+        private static readonly Dictionary<string, string> Last = new Dictionary<string, string>();
+
+        public static void Clear()
+        {
+            Changes.Clear();
+            Last.Clear();
+        }
+
+        public static void Record()
+        {
+            if (!HighLogic.LoadedSceneIsFlight || !FlightGlobals.ready) return;
+            foreach (var vessel in FlightGlobals.VesselsLoaded.Where(v => v && v.isEVA))
+            {
+                var eva = vessel.FindPartModuleImplementing<KerbalEVA>();
+                var animation = eva ? eva.GetComponent<Animation>() : null;
+                if (!animation) continue;
+
+                // Nothing is ever visible without graphics, and then Unity does not advance an animation.
+                animation.cullingType = AnimationCullingType.AlwaysAnimate;
+
+                var id = vessel.id.ToString();
+                var clip = MainClip(animation);
+                if (clip == null || Last.TryGetValue(id, out var last) && last == clip) continue;
+                Last[id] = clip;
+                if (!Changes.TryGetValue(id, out var changes)) Changes[id] = changes = new List<object[]>();
+                changes.Add(new object[] { Math.Round(Planetarium.GetUniversalTime(), 2), clip });
+            }
+        }
+
+        public static object Describe(KerbalEVA eva)
+        {
+            var animation = eva.GetComponent<Animation>();
+            // By name: the harness also runs with plain LunaMultiplayer, which does not have it.
+            var remote = eva.GetComponent("RemoteKerbal") as MonoBehaviour;
+            return new Dictionary<string, object>
+            {
+                ["state"] = eva.fsm?.currentStateName,
+                ["remote"] = remote && remote.enabled,
+                ["clip"] = MainClip(animation),
+                ["playing"] = Playing(animation).ToDictionary(s => s.name, s => Math.Round(s.weight, 2)),
+                ["arms"] = Playing(animation).Where(s => s.layer == ArmsLayer).Select(s => s.name).FirstOrDefault(),
+                ["jetpack"] = eva.JetpackDeployed,
+                ["thrusters"] = eva.part.fxGroups.Where(g => g.Active).Select(g => g.name).OrderBy(n => n).ToList(),
+                ["lamp"] = eva.headLamp.activeSelf,
+                ["helmet"] = eva.helmetTransform && eva.helmetTransform.gameObject.activeSelf,
+                ["neckRing"] = eva.neckRingTransform && eva.neckRingTransform.gameObject.activeSelf,
+                ["visor"] = eva.VisorState.ToString(),
+                ["ragdoll"] = eva.isRagdoll,
+            };
+        }
+
+        private static IEnumerable<AnimationState> Playing(Animation animation) =>
+            animation.Cast<AnimationState>().Where(s => s.enabled && s.weight > 0.01f);
+
+        /// <summary>
+        /// The animation that is seen: a movement such as a landing plays on a higher layer over the walk. A queued clip has a
+        /// suffix in its name.
+        /// </summary>
+        private static string MainClip(Animation animation) => Playing(animation)
+            .Where(s => s.layer != ArmsLayer && s.weight > 0.5f)
+            .OrderByDescending(s => s.layer).ThenByDescending(s => s.weight)
+            .Select(s => s.name.Split(new[] { " - Queued" }, StringSplitOptions.None)[0]).FirstOrDefault();
+    }
+}

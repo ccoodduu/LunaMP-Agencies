@@ -10,6 +10,7 @@ the CPU draws the screenshots of B.
 """
 import argparse
 import ctypes
+import functools
 import json
 import math
 import os
@@ -182,13 +183,14 @@ class Game:
     def until(self, what, timeout, condition):
         wait(f"{self.name}: {what}", timeout, lambda: condition(self.send("status")), self)
 
-    def shot(self, label):
+    def shot(self, label, whole_screen=False):
+        """Takes a picture of the scene, or also of the windows and labels over it."""
         if self.headless:
             return
         name = f"{self.name}_{label}"
-        self.send("shot", name, timeout=180)
+        self.send("screen" if whole_screen else "shot", name, timeout=180)
         source = self.harness / f"{name}.png"
-        wait(f"{self.name} screenshot", 20, lambda: source.exists() and source.stat().st_size > 0, self)
+        wait(f"{self.name} screenshot", 180, lambda: source.exists() and source.stat().st_size > 0, self)
         time.sleep(0.5)
         shutil.copy2(source, self.run_dir)
 
@@ -278,52 +280,177 @@ def launch(game, craft, site):
     return crew
 
 
-def eva(games):
-    """A's kerbal walks on the ground; B must see it at the same place. Prints whether it also animates on B's screen."""
-    walker, watcher = games
-    crews = [launch(watcher, "VAB/Jumping Flea.craft", "Runway"), launch(walker, "VAB/Jumping Flea.craft", "LaunchPad")]
-    print(f"     crews: {crews}")
-    kerbal = walker.send("eva")
+def see(game, vessel):
+    """How this game shows the vessel, or None."""
+    return next((v for v in game.send("dump")["vessels"] if v["id"] == vessel), None)
 
-    def see(game):
-        return next((v for v in game.send("dump")["vessels"] if v["id"] == kerbal), None)
 
-    time.sleep(3)
+def stand_up(game, kerbal, north, east=0, beside=None):
+    """Puts the active kerbal on the ground, beside itself or another vessel."""
     states = []
 
     def on_the_ground():
         if len(states) % 12 == 0:
-            walker.send("stand", 6 if not states else 0)
+            game.send("stand", *((north, east, beside or kerbal) if not states else (0, 0)))
             time.sleep(0.5)
-        states.append(see(walker)["eva"]["state"] or "")
-        return states[-1].startswith("Idle")
+        states.append(see(game, kerbal)["eva"]["state"] or "")
+        return states[-1].startswith("Idle (Grounded)")
 
     try:
-        wait("the kerbal stands on the ground", 30, on_the_ground, walker)
+        wait("the kerbal stands on the ground", 30, on_the_ground, game)
     except TimeoutError as error:
         raise TimeoutError(f"{error}, states: {list(dict.fromkeys(states))}") from None
+
+
+def eva(games):
+    """A's kerbal walks on the ground; B must see it at the same place with the same animation."""
+    walker, watcher = games
+    crews = [launch(watcher, "VAB/Jumping Flea.craft", "Runway"), launch(walker, "VAB/Jumping Flea.craft", "LaunchPad")]
+    print(f"     crews: {crews}")
+    kerbal = walker.send("eva")
+    time.sleep(3)
+    stand_up(walker, kerbal, 6)
     time.sleep(1)
-    wait(f"{watcher.name} sees the kerbal", 15, lambda: see(watcher) and see(watcher)["loaded"], watcher)
+    wait(f"{watcher.name} sees the kerbal", 15, lambda: see(watcher, kerbal) and see(watcher, kerbal)["loaded"], watcher)
     walker.send("hold", "EVA_back", 6)  # away from the rocket it just climbed down
     samples = []
     for _ in range(12):
         time.sleep(0.4)
-        samples.append((see(walker), see(watcher)))
+        samples.append((see(walker, kerbal), see(watcher, kerbal)))
     for game in games:
         game.shot("eva")
     time.sleep(3)
-    samples.append((see(walker), see(watcher)))
+    samples.append((see(walker, kerbal), see(watcher, kerbal)))
     (walker.run_dir / "eva.json").write_text(json.dumps(samples, indent=1))
 
     walked = meters(samples[0][0], samples[-1][0])
     apart = meters(*samples[-1])
-    print(f"     walked {walked:.1f} m, {apart:.2f} m apart after stopping")
-    for index, name in enumerate((walker.name, watcher.name)):
-        print(f"     {name} plays: {sorted({clip for pair in samples for clip in pair[index]['eva']['playing'] or {}})}")
+    clips = [[sample["eva"]["clip"] for sample in pair] for pair in samples]
+    steady = [clip for before, clip in zip(clips, clips[1:]) if clip[0] == before[0]]
+    print(f"     walked {walked:.1f} m, {apart:.2f} m apart after stopping, animations {steady}")
     if walked < 2:
         raise AssertionError(f"the kerbal only walked {walked:.1f} m")
     if apart > 0.5:
         raise AssertionError(f"the two games disagree by {apart:.1f} m")
+    if {"wkC_forward", "idle"} - {clip[1] for clip in steady} or any(mine != theirs for mine, theirs in steady):
+        raise AssertionError(f"{watcher.name} shows other animations than {walker.name}")
+
+
+LOOKS = ("clip", "arms", "jetpack", "thrusters", "lamp", "helmet", "neckRing", "visor")
+
+
+def looks_the_same(owner, watcher, kerbal, what, **expected):
+    """Waits until the kerbal does the expected thing for its owner and the watcher shows it the same way."""
+    seen = {}
+
+    def same():
+        for game in (owner, watcher):
+            seen[game.name] = {look: see(game, kerbal)["eva"][look] for look in LOOKS}
+        mine, theirs = seen[owner.name], seen[watcher.name]
+        return mine == theirs and all(mine[look] in (value if isinstance(value, tuple) else (value,)) for look, value in expected.items())
+
+    try:
+        wait(what, 5, same, watcher)
+    except TimeoutError as error:
+        raise TimeoutError(f"{error}: expected {expected}, seen {json.dumps(seen)}") from None
+    print(f"     {what}: {seen[watcher.name]['clip']}", flush=True)
+
+
+def movements(game, kerbal, shortest):
+    """The animations in the order they were played, without those that were only passed through."""
+    changes = game.send("recorded").get(kerbal, [])
+    ends = [at for at, _ in changes[1:]] + [float("inf")]
+    return [(at, clip) for (at, clip), end in zip(changes, ends) if end - at >= shortest]
+
+
+def evamoves(games):
+    """A's kerbal does what a kerbal can do at a launch pad, and B's kerbal stands beside it and sees the same.
+    Then B takes over the kerbal, and A sees it walk."""
+    owner, watcher = games
+    launch(watcher, "VAB/Jumping Flea.craft", "Runway")
+    launch(owner, "VAB/Jumping Flea.craft", "LaunchPad")
+    rocket = next(v["id"] for v in owner.send("dump")["vessels"] if v["active"])
+    spectator = watcher.send("eva")
+    time.sleep(2)
+    stand_up(watcher, spectator, 6)
+    wait(f"{watcher.name} loads the rocket", 30, lambda: see(watcher, rocket) and see(watcher, rocket)["loaded"], watcher)
+    stand_up(watcher, spectator, 4, 6, rocket)
+    kerbal = owner.send("eva")
+    wait(f"{watcher.name} sees the kerbal", 15, lambda: see(watcher, kerbal) and see(watcher, kerbal)["loaded"], watcher)
+    same = functools.partial(looks_the_same, owner, watcher, kerbal)
+
+    try:
+        same("holds on to the ladder", clip="ladder_idle")
+        owner.shot("evaladder")
+        watcher.shot("evaladder")
+        for key in ("EVA_back", "EVA_forward"):
+            owner.send("hold", key, 0.5)
+            time.sleep(1.5)
+        same("holds on after climbing", clip="ladder_idle")
+
+        stand_up(owner, kerbal, 6)
+        same("stands", clip="idle", jetpack=False)
+        owner.send("hold", "EVA_back", 3)
+        same("walks", clip="wkC_forward")
+        time.sleep(3)
+        owner.send("hold", "EVA_Run", 3)
+        owner.send("hold", "EVA_back", 3)
+        same("runs", clip="wkC_run")
+        same("stops", clip="idle")
+        owner.send("hold", "EVA_Jump", 0.1)
+        same("floats after the jump", clip="suspended")
+        same("landed", clip="idle")
+
+        owner.send("hold", "EVA_Lights", 0.1)
+        same("lamp on", lamp=True)
+        owner.send("hold", "EVA_Helmet", 0.1)
+        same("helmet off", helmet=False)
+        watcher.shot("evahelmet")
+        owner.send("hold", "EVA_Helmet", 0.1)
+        same("helmet on", helmet=True)
+        owner.send("hold", "EVA_Lights", 0.1)
+        same("lamp off", lamp=False)
+
+        owner.send("hold", "EVA_TogglePack", 0.1)
+        same("jetpack out", clip="jp_idle", jetpack=True, arms="openJetpack")
+        owner.send("hold", "EVA_back", 2)
+        same("walks back with the jetpack", clip="jp_wkC_backwards")
+        same("stops", clip="jp_idle")
+        owner.send("hold", "EVA_right", 2)
+        same("side step with the jetpack", clip="jp_wkC_sideRight")
+        same("stops", clip="jp_idle")
+        owner.send("hold", "EVA_Pack_up", 2)
+        same("rises with the jetpack", clip="jp_suspended", thrusters=["Y+"])
+        watcher.shot("evajetpack")
+        wait("the kerbal is down again", 30, lambda: see(owner, kerbal)["eva"]["state"].startswith("Idle (Grounded)"), owner)
+        owner.send("hold", "EVA_TogglePack", 0.1)
+        same("jetpack in", clip="idle", jetpack=False)
+    finally:
+        played = [movements(game, kerbal, 0) for game in games]
+        (owner.run_dir / "evamoves.json").write_text(json.dumps(dict(zip([g.name for g in games], played)), indent=1))
+
+    mine, theirs = (movements(game, kerbal, 0.3) for game in games)
+    missing = {"ladder_down", "ladder_up", "jumpStill_start", "jumpStill_end"} - {clip for _, clip in theirs}
+    if missing:
+        raise AssertionError(f"{watcher.name} did not see {missing}, see evamoves.json")
+    if [clip for _, clip in mine] != [clip for _, clip in theirs]:
+        raise AssertionError(f"other movements or another order, see evamoves.json:\n{mine}\n{theirs}")
+    delays = [seen - done for (done, _), (seen, _) in zip(mine[1:], theirs[1:])]
+    print(f"     {len(mine)} movements in the same order, seen {min(delays):.2f} to {max(delays):.2f} s later")
+
+    owner.send("switch", rocket)
+    wait("the watcher may leave the own kerbal", 30, lambda: watcher.send("switch", kerbal), watcher)
+    watcher.until("in control", 15, lambda s: not s["spectating"] and see(watcher, kerbal)["control"] == f"Player{watcher.name}")
+    same = functools.partial(looks_the_same, watcher, owner, kerbal)
+    same("stands after the takeover", clip="idle")
+    start = see(watcher, kerbal)
+    watcher.send("hold", "EVA_forward", 3)
+    same("walks for the new owner", clip="wkC_forward")
+    time.sleep(4)
+    ends = [see(game, kerbal) for game in games]
+    print(f"     walked {meters(start, ends[1]):.1f} m for {watcher.name}, {meters(*ends):.2f} m apart")
+    if meters(start, ends[1]) < 1 or meters(*ends) > 0.5:
+        raise AssertionError("the kerbal did not walk for the new owner, or the games disagree")
 
 
 def freeiva(games):
@@ -376,7 +503,60 @@ def plume(games):
     print(f"     {watcher.name} sees: {engines(watcher)}")
 
 
-SCENARIOS = {f.__name__: f for f in (connect, eva, freeiva, plume)}
+def walk_from_space_center(games):
+    """Both players go on foot at the same moment, as if they press the button in LMP's status window."""
+    for game in games:
+        to_space_center(game)
+    for game in games:
+        game.send("walk")
+    kerbals = {}
+    for game in games:
+        game.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+        kerbals[game.name] = next(v for v in game.send("dump")["vessels"] if v["active"])
+    return kerbals
+
+
+def walkaround(games):
+    """Both players walk at the space center without a rocket. Each has an own kerbal and sees the other walk, with the
+    name of the player above it. Going back and out again uses the same kerbals."""
+    for game in games:
+        to_space_center(game)
+        game.send("window", "true")
+        time.sleep(1)
+        game.shot("status", whole_screen=True)
+    first = walk_from_space_center(games)
+    print(f"     on foot: { {name: kerbal['name'] for name, kerbal in first.items()} }")
+    if len({kerbal["id"] for kerbal in first.values()}) != len(games) or any(k["type"] != "EVA" for k in first.values()):
+        raise AssertionError(f"not a kerbal for each player: {first}")
+
+    for game, other in zip(games, reversed(games)):
+        kerbal = first[other.name]["id"]
+        wait(f"{game.name} sees {other.name}'s kerbal", 60, lambda: see(game, kerbal) and see(game, kerbal)["loaded"], game)
+    for game in games:
+        stand_up(game, first[game.name]["id"], 0)
+    start = [see(game, first[game.name]["id"]) for game in games]
+    print(f"     {meters(*start):.1f} m from each other, {[round(k['alt'], 1) for k in start]} m high")
+    for walker, watcher in (games, reversed(games)):
+        kerbal = first[walker.name]["id"]
+        walker.send("hold", "EVA_forward", 4)
+        looks_the_same(walker, watcher, kerbal, f"{watcher.name} sees {walker.name} walk", clip="wkC_forward")
+        time.sleep(0.5)
+        watcher.shot("walkaround", whole_screen=True)
+        looks_the_same(walker, watcher, kerbal, f"{watcher.name} sees {walker.name} stand", clip="idle")
+        time.sleep(1)
+        ends = [see(game, kerbal) for game in (walker, watcher)]
+        print(f"     {meters(*ends):.2f} m apart, name tag {ends[1]['tag']}")
+        if meters(*ends) > 0.5:
+            raise AssertionError("the games disagree about the place")
+        if not ends[1]["tag"] or ends[1]["tag"]["player"] != f"Player{walker.name}":
+            raise AssertionError(f"no name above the kerbal of {walker.name}")
+
+    again = walk_from_space_center(games)
+    if {k["id"] for k in again.values()} != {k["id"] for k in first.values()}:
+        raise AssertionError(f"other kerbals the second time: {again}")
+
+
+SCENARIOS = {f.__name__: f for f in (connect, eva, freeiva, plume, evamoves, walkaround)}
 
 
 def run(names, instances, mods, headless, screenshots_of, source):
