@@ -51,6 +51,10 @@ namespace LmpClient.Systems.SafetyBubble
             if (vessel == null)
                 return false;
 
+            //People walk around the launch pad, and a kerbal is in nobody's way
+            if (vessel.isEVA)
+                return false;
+
             if (vessel.situation > Vessel.Situations.FLYING)
                 return false;
 
