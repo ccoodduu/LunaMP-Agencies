@@ -406,11 +406,26 @@ def looks_the_same(owner, watcher, kerbal, what, **expected):
     print(f"     {what}: {seen[watcher.name]['clip']}", flush=True)
 
 
-def movements(game, kerbal, shortest):
-    """The animations in the order they were played, without those that were only passed through."""
+def movements(game, kerbal):
+    """The animations in the order they were played: when, which and for how long."""
     changes = game.send("recorded").get(kerbal, [])
     ends = [at for at, _ in changes[1:]] + [float("inf")]
-    return [(at, clip) for (at, clip), end in zip(changes, ends) if end - at >= shortest]
+    return [(at, clip, end - at) for (at, clip), end in zip(changes, ends)]
+
+
+def follow(mine, theirs):
+    """Finds everything that took half a second in mine again in theirs, in the same order. Returns the delays, or None.
+    Between two animations KSP may pass a third one for a moment, which not everybody sees."""
+    delays, rest, before = [], iter(theirs), None
+    for at, clip, seconds in mine:
+        if seconds < 0.5 or clip == before:
+            continue
+        before = clip
+        found = next((other for other in rest if other[1] == clip), None)
+        if found is None:
+            return None
+        delays.append(found[0] - at)
+    return delays
 
 
 def evamoves(games):
@@ -476,20 +491,21 @@ def evamoves(games):
             game.send("gravity", 1)
         same("stands in normal gravity", clip="idle")
     finally:
-        played = [movements(game, kerbal, 0) for game in games]
+        played = [movements(game, kerbal) for game in games]
         (owner.run_dir / "evamoves.json").write_text(json.dumps(dict(zip([g.name for g in games], played)), indent=1))
 
-    mine, theirs = (movements(game, kerbal, 0.3) for game in games)
-    missing = {"ladder_down", "ladder_up", "jumpStill_start"} - {clip for _, clip in theirs}
+    mine, theirs = played
+    missing = {"ladder_down", "ladder_up", "jumpStill_start"} - {clip for _, clip, _ in theirs}
     if missing:
         raise AssertionError(f"{watcher.name} did not see {missing}, see evamoves.json")
-    if [clip for _, clip in mine] != [clip for _, clip in theirs]:
+    delays = follow(mine, theirs)
+    if delays is None or follow(theirs, mine) is None:
         raise AssertionError(f"other movements or another order, see evamoves.json:\n{mine}\n{theirs}")
-    arms = [[clip for _, clip in movements(game, f"{kerbal} arms", 0)] for game in games]
+    arms = [[clip for _, clip, _ in movements(game, f"{kerbal} arms")] for game in games]
     if arms != [["openJetpack", "closeJetpack"]] * 2:
         raise AssertionError(f"the arms of the jetpack moved differently: {arms}")
-    delays = [seen - done for (done, _), (seen, _) in zip(mine[1:], theirs[1:])]
-    print(f"     {len(mine)} movements in the same order, seen {min(delays):.2f} to {max(delays):.2f} s later")
+    delays.sort()
+    print(f"     {len(delays)} movements in the same order, seen {delays[len(delays) // 2]:.2f} s later, {delays[-1]:.2f} s at most")
 
     owner.send("stumble")
     wait(f"{watcher.name} sees the kerbal fall", 15, lambda: see(watcher, kerbal)["eva"]["clip"] == "suspended", watcher)
