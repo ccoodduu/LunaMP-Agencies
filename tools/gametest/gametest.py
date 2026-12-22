@@ -177,14 +177,31 @@ class Game:
         self.name, self.run_dir, self.seq, self.headless = name, run_dir, 0, headless
         self.install = ROOT / name
         self.harness = self.install / "harness"
+        self.log = self.install / "KSP.log"
+        self.command = [*WINE, str(self.install / "KSP_x64.exe"), "-popupwindow", "-screen-fullscreen", "0", "-screen-width", "1280",
+                        "-screen-height", "720", "-logFile", str(run_dir / f"{name}.player.log"),
+                        *(["-batchmode", "-nographics"] if headless else []), *(["-force-glcore"] if only_screenshots else [])]
+        self.environment = {**game_environment(), "WINEDEBUG": "-all", "HARNESS_ONLY_SCREENSHOTS": str(int(only_screenshots))}
+        self.start()
+
+    def start(self):
         shutil.rmtree(self.harness, ignore_errors=True)
         self.harness.mkdir()
-        self.process = subprocess.Popen(
-            [*WINE, str(self.install / "KSP_x64.exe"), "-popupwindow", "-screen-fullscreen", "0", "-screen-width", "1280",
-             "-screen-height", "720", "-logFile", str(run_dir / f"{name}.player.log"),
-             *(["-batchmode", "-nographics"] if headless else []), *(["-force-glcore"] if only_screenshots else [])],
-            cwd=self.install, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            env={**game_environment(), "WINEDEBUG": "-all", "HARNESS_ONLY_SCREENSHOTS": str(int(only_screenshots))})
+        self.process = subprocess.Popen(self.command, cwd=self.install, env=self.environment, stdout=subprocess.DEVNULL,
+                                        stderr=subprocess.DEVNULL)
+
+    def start_again_if_stuck(self):
+        """In one of about 100 starts under Wine a garbage collection suspends all threads just when a new one begins, and none of them
+        goes on. It happens at any point, also before the first mod runs. The log is silent from then on."""
+        try:
+            self.send("status")
+        except TimeoutError:
+            if WINDOWS or time.time() - self.log.stat().st_mtime < 30:
+                raise
+            print(f"     {self.name} got stuck while it started, started again", flush=True)
+            self.stop()
+            (self.run_dir / f"{self.name}.KSP.log").rename(self.run_dir / f"{self.name}.stuck.KSP.log")
+            self.start()
 
     def send(self, verb, *args, timeout=60):
         self.seq += 1
@@ -216,9 +233,8 @@ class Game:
         if self.process.poll() is None:
             self.process.kill()
             self.process.wait()
-        log = self.install / "KSP.log"
-        if log.exists():
-            shutil.copy2(log, self.run_dir / f"{self.name}.KSP.log")
+        if self.log.exists():
+            shutil.copy2(self.log, self.run_dir / f"{self.name}.KSP.log")
 
 
 def one_run_at_a_time():
@@ -271,6 +287,8 @@ def join(game):
 
 def connect(games):
     """Every game joins the server and sees the other players."""
+    for game in games:
+        game.start_again_if_stuck()
     for game in games:
         join(game)
     everyone = {f"Player{g.name}" for g in games}
