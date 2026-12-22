@@ -1,3 +1,4 @@
+using LmpClient.Systems.KerbalSys;
 using LmpClient.Systems.Lock;
 using LmpCommon.Aboard;
 using System.Collections.Generic;
@@ -85,7 +86,11 @@ namespace LmpClient.Systems.Aboard
             StandUp(kerbal);
             if (from != to)
             {
+                // KSP makes the kerbal available and assigned again. The others would hear that from us, but it is not our news.
+                var status = kerbal.rosterStatus;
+                KerbalSystem.Singleton.SetKerbalStatusWithoutTriggeringEvent(kerbal, ProtoCrewMember.RosterStatus.Available);
                 from?.RemoveCrewmember(kerbal);
+                KerbalSystem.Singleton.SetKerbalStatusWithoutTriggeringEvent(kerbal, status);
                 to?.AddCrewmember(kerbal);
                 StandUp(kerbal);
             }

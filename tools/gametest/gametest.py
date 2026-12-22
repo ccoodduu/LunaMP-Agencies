@@ -457,8 +457,10 @@ def aboard(games):
         log["stands"] = {g.name: g.send("aboard") for g in games}
         for owner, watcher in (games, games[::-1]):
             sees_the_other(log["stands"], owner, watcher)
-        for game in games:
-            game.shot("aboard")
+        for game, other in (games, games[::-1]):
+            if not game.headless:
+                game.send("freeiva", "look", log["stands"][other.name]["own"])
+                game.shot("aboard")
 
         own, before = log["stands"][passenger.name]["own"], log["stands"][passenger.name]
         part, seat = max(before["free"], key=lambda s: s[0] != before["crew"][own]["part"])

@@ -207,6 +207,8 @@ namespace LmpClient.Systems.Aboard
 
         private void ShowOthers()
         {
+            if (_others.Count == 0 && _bodies.Count == 0) return;
+
             var vessel = CurrentVessel;
             if (vessel == null)
             {

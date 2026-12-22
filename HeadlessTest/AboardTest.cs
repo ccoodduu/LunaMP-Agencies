@@ -63,14 +63,11 @@ public class AboardTest
         foreach (var bot in new[] { walker, aboard, elsewhere }) await bot.ConnectAsync(server.Port, token);
 
         elsewhere.SendAboard(Guid.NewGuid(), "Valentina Kerman", 0);
-        aboard.SendAboard(Station, "Bill Kerman", 1);
-        await Task.Delay(200, token);
-        walker.SendAboard(Station, "Bob Kerman", 2.5f);
-        var seen = await aboard.WaitForAsync<AboardSnapshot>(s => s.Player == "Walker", token);
+        var seen = await RepeatUntilSeenAsync(aboard, s => s.Player == "Walker", token,
+            () => aboard.SendAboard(Station, "Bill Kerman", 1), () => walker.SendAboard(Station, "Bob Kerman", 2.5f));
         Assert.AreEqual((Station, "Bob Kerman", 2.5f), (seen.VesselId, seen.Kerbal, seen.X));
 
-        aboard.SendAboard(Station, "Bill Kerman", 1.5f);
-        await walker.WaitForAsync<AboardSnapshot>(s => s.Player == "Aboard" && s.X == 1.5f, token);
+        await RepeatUntilSeenAsync(walker, s => s.Player == "Aboard" && s.X == 1.5f, token, () => aboard.SendAboard(Station, "Bill Kerman", 1.5f));
 
         await walker.DisconnectForReconnectAsync(token);
         await aboard.WaitForAsync<AboardSnapshot>(s => s.Player == "Walker" && s.VesselId == Guid.Empty, token);
@@ -89,9 +86,9 @@ public class AboardTest
         foreach (var bot in new[] { pilot, passenger, stranger }) await bot.ConnectAsync(server.Port, token);
         pilot.AcquireControl(Station);
         await passenger.WaitForAsync<ControlSnapshot>(s => s.Granted && s.Player == "Pilot", token);
-        pilot.SendAboard(Station, "Jebediah Kerman", 0);
-        passenger.SendAboard(Station, "Bill Kerman", 0);
-        await Task.Delay(200, token);
+        foreach (var (watcher, other) in new[] { (pilot, "Passenger"), (passenger, "Pilot") })
+            await RepeatUntilSeenAsync(watcher, s => s.Player == other, token,
+                () => pilot.SendAboard(Station, "Jebediah Kerman", 0), () => passenger.SendAboard(Station, "Bill Kerman", 0));
 
         // Neither a stranger nor the passenger can take the controls by answering for the pilot, and a stranger cannot get them.
         stranger.RequestControl(Station);
@@ -113,6 +110,21 @@ public class AboardTest
         passenger.AnswerControl(Station, "Pilot", true);
         await stranger.WaitForAsync<ControlSnapshot>(s => s.Granted && s.Player == "Pilot", token);
         Assert.IsFalse(pilot.Transcript.Contains("Player = Stranger"), pilot.Transcript);
+    }
+
+    /// <summary>
+    /// The messages can get lost and the server forgets those from before the receiver came aboard, so the client also repeats them.
+    /// </summary>
+    private static async Task<AboardSnapshot> RepeatUntilSeenAsync(BotClient by, Func<AboardSnapshot, bool> what, CancellationToken token, params Action[] send)
+    {
+        var seen = by.WaitForAsync(what, token);
+        while (!seen.IsCompleted)
+        {
+            foreach (var message in send) message();
+            await Task.WhenAny(seen, Task.Delay(100, token));
+        }
+
+        return await seen;
     }
 
     private static BotClient Bot(string name) => new(name, name + Guid.NewGuid().ToString("N"));

@@ -7,7 +7,7 @@ using UnityEngine;
 namespace LmpTestHarness
 {
     /// <summary>
-    /// Drives FreeIva through reflection, so the harness also loads without it: unbuckle, walk &lt;seconds&gt;, turn &lt;degrees&gt;,
+    /// Drives FreeIva through reflection, so the harness also loads without it: unbuckle, walk &lt;seconds&gt;, turn &lt;degrees&gt;, look &lt;kerbal&gt;,
     /// sit &lt;part&gt; &lt;seat&gt;, go &lt;part&gt; &lt;seat&gt; (stands where that seat is, as if it had walked there), state.
     /// </summary>
     internal static class FreeIvaCommands
@@ -32,6 +32,13 @@ namespace LmpTestHarness
                     var controller = AccessTools.Field(addon, "KerbalIva").GetValue(instance);
                     AccessTools.Method(controller.GetType(), "SetCameraOrientation").Invoke(controller,
                         new object[] { InternalCamera.Instance.transform.rotation * Quaternion.Euler(0, float.Parse(args[1]), 0) });
+                    break;
+                case "look":
+                    var target = FlightGlobals.ActiveVessel.GetVesselCrew().Find(k => k.name == args[1]).KerbalRef.transform;
+                    var eyes = InternalCamera.Instance.transform;
+                    var anchor = AccessTools.Field(addon, "KerbalIva").GetValue(instance);
+                    AccessTools.Method(anchor.GetType(), "SetCameraOrientation").Invoke(anchor,
+                        new object[] { Quaternion.LookRotation(target.TransformPoint(0, 0.4f, 0) - eyes.position, target.up) });
                     break;
                 case "sit":
                     AccessTools.Field(addon, "TargetedSeat").SetValue(instance, Seat(args));
