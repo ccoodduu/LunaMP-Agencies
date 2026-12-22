@@ -9,6 +9,7 @@ Linux: Scripts/setup-game.sh prepares everything. The Windows game runs in Wine 
 the CPU draws the screenshots of B.
 """
 import argparse
+import contextlib
 import ctypes
 import functools
 import json
@@ -291,6 +292,7 @@ def see(game, vessel):
 
 def stand_up(game, kerbal, north, east=0, beside=None):
     """Puts the active kerbal on the ground, beside itself or another vessel."""
+    wait("physics starts for the kerbal", 60, lambda: not see(game, kerbal)["packed"], game)
     states = []
 
     def on_the_ground():
@@ -340,6 +342,18 @@ def eva(games):
         raise AssertionError(f"{watcher.name} shows other animations than {walker.name}")
 
 
+@contextlib.contextmanager
+def holding(game, *keys):
+    """Holds the keys as long as the block runs. A command takes half a second on a busy machine, so no time is set."""
+    for key in keys:
+        game.send("hold", key, 60)
+    try:
+        yield
+    finally:
+        for key in keys:
+            game.send("hold", key, 0)
+
+
 LOOKS = ("clip", "arms", "jetpack", "thrusters", "lamp", "helmet", "neckRing", "visor")
 
 
@@ -354,7 +368,7 @@ def looks_the_same(owner, watcher, kerbal, what, **expected):
         return mine == theirs and all(mine[look] in (value if isinstance(value, tuple) else (value,)) for look, value in expected.items())
 
     try:
-        wait(what, 5, same, watcher)
+        wait(what, 15, same, watcher)
     except TimeoutError as error:
         raise TimeoutError(f"{error}: expected {expected}, seen {json.dumps(seen)}") from None
     print(f"     {what}: {seen[watcher.name]['clip']}", flush=True)
@@ -394,12 +408,10 @@ def evamoves(games):
 
         stand_up(owner, kerbal, 6)
         same("stands", clip="idle", jetpack=False)
-        owner.send("hold", "EVA_back", 3)
-        same("walks", clip="wkC_forward")
-        time.sleep(3)
-        owner.send("hold", "EVA_Run", 3)
-        owner.send("hold", "EVA_back", 3)
-        same("runs", clip="wkC_run")
+        with holding(owner, "EVA_back"):
+            same("walks", clip="wkC_forward")
+            with holding(owner, "EVA_Run"):
+                same("runs", clip="wkC_run")
         same("stops", clip="idle")
         owner.send("hold", "EVA_Jump", 0.1)
         same("floats after the jump", clip="suspended")
@@ -417,14 +429,14 @@ def evamoves(games):
 
         owner.send("hold", "EVA_TogglePack", 0.1)
         same("jetpack out", clip="jp_idle", jetpack=True, arms="openJetpack")
-        owner.send("hold", "EVA_back", 2)
-        same("walks back with the jetpack", clip="jp_wkC_backwards")
+        with holding(owner, "EVA_back"):
+            same("walks back with the jetpack", clip="jp_wkC_backwards")
         same("stops", clip="jp_idle")
-        owner.send("hold", "EVA_right", 2)
-        same("side step with the jetpack", clip="jp_wkC_sideRight")
+        with holding(owner, "EVA_right"):
+            same("side step with the jetpack", clip="jp_wkC_sideRight")
         same("stops", clip="jp_idle")
-        owner.send("hold", "EVA_Pack_up", 2)
-        same("rises with the jetpack", clip="jp_suspended", thrusters=["Y+"])
+        with holding(owner, "EVA_Pack_up"):
+            same("rises with the jetpack", clip="jp_suspended", thrusters=["Y+"])
         watcher.shot("evajetpack")
         wait("the kerbal is down again", 30, lambda: see(owner, kerbal)["eva"]["state"].startswith("Idle (Grounded)"), owner)
         owner.send("hold", "EVA_TogglePack", 0.1)
@@ -448,9 +460,10 @@ def evamoves(games):
     same = functools.partial(looks_the_same, watcher, owner, kerbal)
     same("stands after the takeover", clip="idle")
     start = see(watcher, kerbal)
-    watcher.send("hold", "EVA_forward", 3)
-    same("walks for the new owner", clip="wkC_forward")
-    time.sleep(4)
+    with holding(watcher, "EVA_forward"):
+        same("walks for the new owner", clip="wkC_forward")
+        time.sleep(1)
+    same("stops for the new owner", clip="idle")
     ends = [see(game, kerbal) for game in games]
     print(f"     walked {meters(start, ends[1]):.1f} m for {watcher.name}, {meters(*ends):.2f} m apart")
     if meters(start, ends[1]) < 1 or meters(*ends) > 0.5:
@@ -542,9 +555,8 @@ def walkaround(games):
     print(f"     {meters(*start):.1f} m from each other, {[round(k['alt'], 1) for k in start]} m high")
     for walker, watcher in (games, reversed(games)):
         kerbal = first[walker.name]["id"]
-        walker.send("hold", "EVA_forward", 4)
-        looks_the_same(walker, watcher, kerbal, f"{watcher.name} sees {walker.name} walk", clip="wkC_forward")
-        time.sleep(0.5)
+        with holding(walker, "EVA_forward"):
+            looks_the_same(walker, watcher, kerbal, f"{watcher.name} sees {walker.name} walk", clip="wkC_forward")
         watcher.shot("walkaround", whole_screen=True)
         looks_the_same(walker, watcher, kerbal, f"{watcher.name} sees {walker.name} stand", clip="idle")
         time.sleep(1)
