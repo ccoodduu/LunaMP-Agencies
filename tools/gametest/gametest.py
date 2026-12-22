@@ -384,11 +384,13 @@ def station_with_both(games):
     """A brings a station with four kerbals to orbit, B flies to it from the tracking station. Waits until each has a kerbal."""
     pilot, passenger = games
     launch(pilot, "VAB/Space Station Core.craft", "LaunchPad", 4)
-    pilot.send("orbit", 120)
 
     def own_vessel():
         return next(v for v in pilot.send("dump")["vessels"] if v["active"])
 
+    # A vessel that KSP has not unpacked yet gets an orbit without numbers.
+    wait("the station stands on the pad", 60, lambda: not own_vessel()["packed"], pilot)
+    pilot.send("orbit", 120)
     wait("the station is in orbit", 30, lambda: own_vessel()["situation"] == "ORBITING" and not own_vessel()["packed"], pilot)
     station = own_vessel()["id"]
     passenger.send("scene", "TRACKSTATION")
