@@ -447,6 +447,14 @@ def stands_still(game):
     return path[-1]
 
 
+def stands_again(game, place):
+    try:
+        wait(f"{game.name} stands where it stood", 20, lambda: apart(game.send("aboard")["feet"], place)[0] < 0.3, game)
+    except TimeoutError as error:
+        now = {k: v for k, v in game.send("aboard").items() if k not in ("crew", "free")}
+        raise TimeoutError(f"{error}: {place} became {now}, {game.send('freeiva', 'state')}") from None
+
+
 def sees_the_other(states, owner, watcher):
     mine, seen = states[owner.name], states[watcher.name]
     body = seen["crew"][mine["own"]]
@@ -505,7 +513,7 @@ def aboard(games):
         place = passenger.send("aboard")["feet"]
         pilot.send("rebuild")
         wait("the passenger's game builds the station again", 20, lambda: passenger.log().count(rebuilt) > count, passenger)
-        wait("the passenger stands where it stood", 20, lambda: apart(passenger.send("aboard")["feet"], place)[0] < 0.3, passenger)
+        stands_again(passenger, place)
         time.sleep(3)
         log["rebuilt"] = {g.name: g.send("aboard") for g in games}
         print(f"     after a rebuild {passenger.name} stands {apart(log['rebuilt'][passenger.name]['feet'], place)[0] * 100:.0f} cm from the old place")
@@ -605,7 +613,7 @@ def board(games):
         return passenger.send("status")["spectating"] and all(s["crew"].get(kerbal, {}).get("player") == f"Player{passenger.name}" for s in states)
 
     wait("both see the passenger aboard with the same kerbal", 30, is_aboard)
-    wait("the pilot stands where it stood", 20, lambda: apart(pilot.send("aboard")["feet"], place)[0] < 0.3, pilot)
+    stands_again(pilot, place)
     walk(passenger, 1)
     time.sleep(1)
     states = {g.name: g.send("aboard") for g in games}

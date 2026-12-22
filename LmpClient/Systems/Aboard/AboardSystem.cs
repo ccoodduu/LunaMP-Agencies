@@ -362,18 +362,26 @@ namespace LmpClient.Systems.Aboard
             if (KerbalOfCamera == null) return;
 
             var kerbalName = OwnKerbal;
-            var walking = TryGetFeet(out var part, out _, out var position, out var rotation);
+            var walking = TryGetFeet(out var part, out var posture, out var position, out var rotation);
             var partId = walking ? part.flightID : 0;
             CameraManager.Instance.SetCameraFlight();
             if (kerbalName == null) return;
 
+            // KSP measures an acceleration that is not there for a moment after it built a vessel, and FreeIva turns the player to it.
+            var calmFrames = 0;
+            bool StandsCalm()
+            {
+                var newPart = CurrentVessel == null || CurrentVessel.packed ? null : CrewSeats.FindPart(CurrentVessel, partId);
+                var stands = newPart != null && newPart.internalModel != null && WithWalker(w => w.StandUpAt(newPart, position, rotation)) &&
+                             TryGetFeet(out _, out var newPosture, out _, out _) && newPosture == posture;
+                calmFrames = stands ? calmFrames + 1 : 0;
+                return calmFrames > 30;
+            }
+
             _afterRebuild = () =>
             {
                 CameraManager.Instance.SetCameraIVA(OwnBody, true);
-                if (!walking) return;
-                CoroutineUtil.StartConditionRoutine("StandUpAfterRebuild",
-                    () => WithWalker(w => w.StandUpAt(CrewSeats.FindPart(CurrentVessel, partId), position, rotation)),
-                    () => Walker != null && CurrentVessel != null && !CurrentVessel.packed && CrewSeats.FindPart(CurrentVessel, partId)?.internalModel != null, 1000);
+                if (walking) CoroutineUtil.StartConditionRoutine("StandUpAfterRebuild", () => { }, StandsCalm, 1000);
             };
         }
 
