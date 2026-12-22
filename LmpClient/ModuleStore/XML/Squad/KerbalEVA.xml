@@ -12,9 +12,4 @@
             <FieldName>_flags</FieldName>
         </FieldDefinition>
     </Fields>
-    <Methods>
-        <MethodDefinition>
-            <MethodName>ToggleLamp</MethodName>
-        </MethodDefinition>
-    </Methods>
 </ModuleDefinition>

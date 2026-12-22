@@ -30,6 +30,7 @@ using LmpClient.Systems.Status;
 using LmpClient.Systems.VesselActionGroupSys;
 using LmpClient.Systems.VesselCoupleSys;
 using LmpClient.Systems.VesselDecoupleSys;
+using LmpClient.Systems.VesselEvaSys;
 using LmpClient.Systems.VesselFairingsSys;
 using LmpClient.Systems.VesselFlightStateSys;
 using LmpClient.Systems.VesselPartSyncCallSys;
@@ -220,6 +221,9 @@ namespace LmpClient.Network
                             break;
                         case VesselMessageType.Undock:
                             VesselUndockSystem.Singleton.EnqueueMessage(msg);
+                            break;
+                        case VesselMessageType.Eva:
+                            VesselEvaSystem.Singleton.EnqueueMessage(msg);
                             break;
                     }
                     break;

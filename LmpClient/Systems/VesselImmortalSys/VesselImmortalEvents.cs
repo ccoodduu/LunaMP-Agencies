@@ -1,4 +1,5 @@
 ﻿using LmpClient.Base;
+using LmpClient.Extensions;
 using LmpCommon.Locks;
 
 namespace LmpClient.Systems.VesselImmortalSys
@@ -9,6 +10,14 @@ namespace LmpClient.Systems.VesselImmortalSys
         /// This event is called after a vessel has changed. Also called when starting a flight
         /// </summary>
         public void OnVesselChange(Vessel vessel)
+        {
+            System.SetImmortalStateBasedOnLock(vessel);
+        }
+
+        /// <summary>
+        /// The parts of a vessel only exist from now on. A vessel too far away for physics fires none of the other events.
+        /// </summary>
+        public void VesselLoaded(Vessel vessel)
         {
             System.SetImmortalStateBasedOnLock(vessel);
         }
@@ -35,6 +44,13 @@ namespace LmpClient.Systems.VesselImmortalSys
         public void VesselGoOffRails(Vessel vessel)
         {
             System.SetImmortalStateBasedOnLock(vessel);
+
+            //KSP makes the joints breakable when physics starts, also those of a vessel that was immortal before
+            if (vessel == null || vessel.packed || !vessel.IsImmortal()) return;
+            foreach (var part in vessel.Parts)
+            {
+                part.SetImmortal(true);
+            }
         }
 
         /// <summary>

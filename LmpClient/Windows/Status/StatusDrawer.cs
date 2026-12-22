@@ -1,6 +1,7 @@
 ﻿using LmpClient.Systems.Agency;
 using LmpClient.Systems.Chat;
 using LmpClient.Systems.CraftLibrary;
+using LmpClient.Systems.KscWalk;
 using LmpClient.Systems.PlayerColorSys;
 using LmpClient.Systems.Screenshot;
 using LmpClient.Systems.SettingsSys;
@@ -45,6 +46,13 @@ namespace LmpClient.Windows.Status
             if (GUILayout.Button(DisconnectIcon))
                 MainSystem.Singleton.DisconnectFromGame();
             OptionsWindow.Singleton.Display = GUILayout.Toggle(OptionsWindow.Singleton.Display, SettingsIcon, ToggleButtonStyle);
+            if (HighLogic.LoadedScene == GameScenes.SPACECENTER)
+            {
+                GUI.enabled = KscWalkSystem.Singleton.Available;
+                if (GUILayout.Button(StatusTexts.WalkBtnTxt))
+                    KscWalkSystem.Singleton.StartWalk();
+                GUI.enabled = true;
+            }
             GUILayout.EndHorizontal();
         }
 

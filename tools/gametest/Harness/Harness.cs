@@ -24,7 +24,7 @@ namespace LmpTestHarness
     public class Harness : MonoBehaviour
     {
         private static readonly string Dir = Path.Combine(KSPUtil.ApplicationRootPath, "harness");
-        private static readonly Dictionary<KeyBinding, (float From, float Until)> Held = new Dictionary<KeyBinding, (float, float)>();
+        private static readonly Dictionary<KeyBinding, (int FirstFrame, float Until)> Held = new Dictionary<KeyBinding, (int, float)>();
         private readonly Dictionary<string, Func<string[], object>> _verbs = new Dictionary<string, Func<string[], object>>();
         private static readonly bool OnlyScreenshots = Environment.GetEnvironmentVariable("HARNESS_ONLY_SCREENSHOTS") == "1";
         private static readonly int ShotWidth = int.Parse(Environment.GetEnvironmentVariable("HARNESS_SHOT_WIDTH") ?? "1280");
@@ -44,6 +44,14 @@ namespace LmpTestHarness
             _verbs["launch"] = Launch;
             _verbs["eva"] = _ => Eva();
             _verbs["stand"] = Stand;
+            _verbs["gravity"] = Gravity;
+            _verbs["bubble"] = a => { SettingsSystem.ServerSettings.SafetyBubbleDistance = float.Parse(a[0], System.Globalization.CultureInfo.InvariantCulture); return null; };
+            _verbs["skydiver"] = Skydiver;
+            _verbs["parachute"] = Parachute;
+            _verbs["sea"] = _ => Sea();
+            _verbs["stumble"] = _ => { var eva = FlightGlobals.ActiveVessel.evaController; eva.fsm.RunEvent(eva.On_stumble); return null; };
+            _verbs["record"] = _ => { EvaRecorder.Clear(); return null; };
+            _verbs["recorded"] = _ => EvaRecorder.Changes;
             _verbs["ignite"] = Ignite;
             _verbs["find"] = a => FindObjectsOfType<MonoBehaviour>().Where(m => m.GetType().Name.Contains(a[0]))
                 .Select(m => m.GetType().FullName + " on " + m.transform.root.name + "/" + m.name).Distinct().ToList();
@@ -62,9 +70,13 @@ namespace LmpTestHarness
             _verbs["warpto"] = ClockCommands.WarpTo;
             _verbs["clock"] = _ => ClockCommands.Clock();
             _verbs["freeiva"] = FreeIvaCommands.Run;
+            _verbs["walk"] = _ => { Lmp("KscWalk.KscWalkSystem", "StartWalk"); return null; };
+            _verbs["window"] = a => { MainSystem.ToolbarShowGui = bool.Parse(a[0]); return null; };
+            _verbs["look"] = Look;
             _verbs["agency"] = _ => AgencyCommands.State();
             _verbs["clicksite"] = AgencyCommands.ClickLaunchSite;
             _verbs["shot"] = Shot;
+            _verbs["screen"] = Screenshot;
             _verbs["quit"] = _ => { Application.Quit(); return null; };
 
             // On a CPU one frame takes seconds. The game itself keeps its speed when only screenshots are drawn.
@@ -75,6 +87,7 @@ namespace LmpTestHarness
 
         public void Update()
         {
+            EvaRecorder.Record();
             if (Time.unscaledTime < _nextPoll) return;
             _nextPoll = Time.unscaledTime + 0.1f;
 
@@ -150,26 +163,33 @@ namespace LmpTestHarness
                 ["control"] = LockSystem.LockQuery.GetControlLockOwner(vessel.id),
             };
 
+            info["tag"] = vessel.loaded ? NameTag(vessel) : null;
+            info["breakableJoints"] = !vessel.loaded || vessel.packed ? (int?)null
+                : vessel.parts.Count(p => p.attachJoint && p.attachJoint.Joint && !float.IsInfinity(p.attachJoint.Joint.breakForce));
             info["engines"] = !vessel.loaded ? null : vessel.FindPartModulesImplementing<ModuleEngines>()
                 .Select(e => new Dictionary<string, object> { ["ignited"] = e.EngineIgnited, ["throttle"] = e.currentThrottle }).ToList();
 
             var eva = vessel.loaded ? vessel.FindPartModuleImplementing<KerbalEVA>() : null;
-            if (eva != null)
-            {
-                var animation = eva.GetComponent<Animation>();
-                info["eva"] = new Dictionary<string, object>
-                {
-                    ["state"] = eva.fsm?.currentStateName,
-                    ["playing"] = animation == null
-                        ? null
-                        : animation.Cast<AnimationState>().Where(s => s.enabled && s.weight > 0.01f)
-                            .ToDictionary(s => s.name, s => Math.Round(s.weight, 2)),
-                    ["jetpack"] = eva.JetpackDeployed,
-                    ["lamp"] = eva.lampOn,
-                };
-            }
+            if (eva != null) info["eva"] = EvaRecorder.Describe(eva);
 
             return info;
+        }
+
+        /// <summary>
+        /// Calls LMP by name, because the harness also runs with plain LunaMultiplayer, which does not have all of it.
+        /// </summary>
+        private static object Lmp(string type, string method, params object[] args)
+        {
+            var target = AccessTools.TypeByName("LmpClient.Systems." + type);
+            return target == null ? null : AccessTools.Method(target, method).Invoke(AccessTools.Property(target, "Singleton")?.GetValue(null, null), args);
+        }
+
+        private static object NameTag(Vessel vessel)
+        {
+            var tag = new object[] { vessel, null, null };
+            if (!(Lmp("Label.PlayerNameTags", "AreShown") is true) || !(Lmp("Label.PlayerNameTags", "TryGetTag", tag) is true)) return null;
+            var position = (Vector2)tag[2];
+            return new Dictionary<string, object> { ["player"] = tag[1], ["x"] = position.x, ["y"] = position.y };
         }
 
         private static object Connect(string[] args)
@@ -210,7 +230,8 @@ namespace LmpTestHarness
         }
 
         /// <summary>
-        /// Puts the active kerbal upright on the ground beside the vessel. A drop from the hatch often ends in a long ragdoll.
+        /// Puts the active kerbal upright on the ground, the given meters to the north and east. A drop from the hatch often ends
+        /// in a long ragdoll.
         /// </summary>
         private static object Stand(string[] args)
         {
@@ -222,12 +243,70 @@ namespace LmpTestHarness
             eva.stumbleThreshold = float.MaxValue;
 
             var up = (Vector3)vessel.upAxis;
-            var beside = vessel.transform.position + (Vector3)vessel.north * float.Parse(args[0], System.Globalization.CultureInfo.InvariantCulture);
-            if (!Physics.Raycast(beside + up * 50, -up, out var ground, 200, scenery)) throw new InvalidOperationException("No ground there");
+            float Meters(int index) => args.Length > index ? float.Parse(args[index], System.Globalization.CultureInfo.InvariantCulture) : 0;
+            var beside = vessel.transform.position + (Vector3)vessel.north * Meters(0) + (Vector3)vessel.east * Meters(1);
+            if (!Physics.Raycast(beside + up * 50, -up, out var ground, 5000, scenery)) throw new InvalidOperationException("No ground there");
             vessel.SetRotation(Quaternion.LookRotation(vessel.north, up));
-            vessel.SetPosition(ground.point + up * 0.4f);
-            vessel.SetWorldVelocity(Vector3d.zero);
+            Move(eva, ground.point + up * 0.4f);
             return eva.fsm.currentStateName;
+        }
+
+        private static void Move(KerbalEVA eva, Vector3d position)
+        {
+            // KSP ties a kerbal that stands still to the ground, and it would jump back there.
+            AccessTools.Method(typeof(KerbalEVA), "RemoveRBAnchor").Invoke(eva, null);
+            // KSP puts a part back when the ground is between two positions, and over a kilometer it always is.
+            if (eva.part.collisionEnhancer) eva.part.collisionEnhancer.framesToSkip = 10;
+            eva.vessel.SetPosition(position);
+            eva.vessel.SetWorldVelocity(Vector3d.zero);
+        }
+
+        /// <summary>
+        /// Lets a kerbal use its parachute, which KSP only allows with some experience.
+        /// </summary>
+        private static object Skydiver(string[] args)
+        {
+            FlightGlobals.Vessels.First(v => v.id == new Guid(args[0])).GetComponent<ModuleEvaChute>().SetEVAChuteActive(true);
+            return null;
+        }
+
+        /// <summary>
+        /// Lifts the active kerbal by the given meters and lets it open the parachute.
+        /// </summary>
+        private static object Parachute(string[] args)
+        {
+            var eva = FlightGlobals.ActiveVessel.evaController;
+            Move(eva, eva.transform.position + (Vector3)eva.vessel.upAxis * float.Parse(args[0], System.Globalization.CultureInfo.InvariantCulture));
+            eva.GetComponent<ModuleEvaChute>().Repack();
+            eva.GetComponent<ModuleEvaChute>().Deploy();
+            return null;
+        }
+
+        /// <summary>
+        /// Makes Kerbin pull like a smaller body, in Kerbin's own gravity. KSP picks the way a kerbal walks by it.
+        /// </summary>
+        private static object Gravity(string[] args)
+        {
+            var gees = float.Parse(args[0], System.Globalization.CultureInfo.InvariantCulture);
+            FlightGlobals.GetHomeBody().GeeASL = gees;
+            PhysicsGlobals.GraviticForceMultiplier = gees;
+            return null;
+        }
+
+        /// <summary>
+        /// Puts the active kerbal into the sea east of the space center. Answers how many meters it moved.
+        /// </summary>
+        private static object Sea()
+        {
+            var vessel = FlightGlobals.ActiveVessel;
+            var body = vessel.mainBody;
+            var degreesPerMeter = 180 / (Math.PI * body.Radius);
+            var longitude = vessel.longitude;
+            while (body.TerrainAltitude(vessel.latitude, longitude, true) > -5) longitude += 20 * degreesPerMeter;
+
+            var meters = (longitude - vessel.longitude) / degreesPerMeter;
+            Move(vessel.evaController, body.GetWorldSurfacePosition(vessel.latitude, longitude, 0));
+            return Math.Round(meters);
         }
 
         private static object Ignite(string[] args)
@@ -269,12 +348,44 @@ namespace LmpTestHarness
             return null;
         }
 
+        /// <summary>
+        /// A picture of the whole screen with KSP's and LMP's windows and labels. It does not work while the monitor is off.
+        /// </summary>
+        private static object Screenshot(string[] args)
+        {
+            MainSystem.Singleton.StartCoroutine(TakeScreenshot(Path.Combine(Dir, args[0] + ".png")));
+            return null;
+        }
+
+        private static System.Collections.IEnumerator TakeScreenshot(string file)
+        {
+            var interval = UnityEngine.Rendering.OnDemandRendering.renderFrameInterval;
+            UnityEngine.Rendering.OnDemandRendering.renderFrameInterval = 1;
+            yield return null;
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            var image = ScreenCapture.CaptureScreenshotAsTexture();
+            UnityEngine.Rendering.OnDemandRendering.renderFrameInterval = interval;
+            File.WriteAllBytes(file, image.EncodeToPNG());
+            Destroy(image);
+        }
+
+        /// <summary>
+        /// Points the camera at a vessel from the given distance.
+        /// </summary>
+        private static object Look(string[] args)
+        {
+            FlightCamera.SetTarget(FlightGlobals.Vessels.First(v => v.id == new Guid(args[0])));
+            FlightCamera.fetch.SetDistanceImmediate(float.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture));
+            return null;
+        }
+
         private static object Hold(string[] args)
         {
             var field = typeof(GameSettings).GetField(args[0], BindingFlags.Public | BindingFlags.Static)
                         ?? throw new ArgumentException("No key binding named " + args[0]);
             Held[(KeyBinding)field.GetValue(null)] =
-                (Time.unscaledTime, Time.unscaledTime + float.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture));
+                (Time.frameCount + 1, Time.unscaledTime + float.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture));
             return null;
         }
 
@@ -306,7 +417,7 @@ namespace LmpTestHarness
         private static class PressedKeys
         {
             private static void Postfix(KeyBinding __instance, ref bool __result) =>
-                __result |= Held.TryGetValue(__instance, out var hold) && Time.unscaledTime < hold.From + 0.1f;
+                __result |= Held.TryGetValue(__instance, out var hold) && Time.frameCount == hold.FirstFrame;
         }
     }
 }

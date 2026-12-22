@@ -3,6 +3,7 @@ using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.VesselCoupleSys;
 using LmpClient.Systems.VesselDecoupleSys;
+using LmpClient.Systems.VesselEvaSys;
 using LmpClient.Systems.VesselFairingsSys;
 using LmpClient.Systems.VesselFlightStateSys;
 using LmpClient.Systems.VesselPartSyncCallSys;
@@ -65,6 +66,7 @@ namespace LmpClient.VesselUtilities
             VesselCoupleSystem.Singleton.RemoveVessel(vesselId);
             VesselDecoupleSystem.Singleton.RemoveVessel(vesselId);
             VesselUndockSystem.Singleton.RemoveVessel(vesselId);
+            VesselEvaSystem.Singleton.RemoveVessel(vesselId);
         }
 
         /// <summary>
