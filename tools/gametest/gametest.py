@@ -538,7 +538,72 @@ def restart(games):
         raise AssertionError("the clock went back or differs")
 
 
-SCENARIOS = {f.__name__: f for f in (connect, eva, freeiva, plume, docking, rejoin, restart)}
+def warp(games):
+    """A proposes a warp, B accepts, the slowest decides, "warp here" ends at its target, and both always have the same time."""
+    first, second = games
+    for game in games:
+        to_orbit(game, 3000)
+
+    def clocks():
+        return [game.send("clock") for game in games]
+
+    def until_clocks(what, timeout, condition):
+        seen = []
+
+        def met():
+            seen[:] = clocks()
+            return condition(seen)
+        try:
+            wait(what, timeout, met)
+        except TimeoutError as error:
+            raise TimeoutError(f"{error}: {seen}") from None
+        return seen
+
+    def same_time(label):
+        time.sleep(1.5)
+        seen = clocks()
+        apart = abs(seen[0]["difference"] - seen[1]["difference"])
+        print(f"     {label}: {apart * 1000:.0f} ms apart")
+        if apart > 0.1 or any(c["rate"] != 1 or c["subspace"] == -1 for c in seen):
+            raise AssertionError(f"not the same time after {label}: {seen}")
+        return seen[0]["ut"]
+
+    same_time("before")
+    first.send("rate", 4)
+    until_clocks("B is asked", 5, lambda c: c[1]["state"] == "Proposed" and c[1]["missing"] == [f"Player{second.name}"])
+    if any(c["rate"] != 1 for c in clocks()):
+        raise AssertionError(f"the time runs before B has accepted: {clocks()}")
+    second.send("rate", 1)
+    until_clocks("both warp at 100x", 5, lambda c: all(x["state"] == "Warping" and x["rate"] == 100 for x in c))
+    behind = max(abs(x["planned"]) for _ in range(10) for x in clocks())
+    print(f"     at 100x: at most {behind:.1f} s behind the plan")
+    if behind > 100 * 0.2:
+        raise AssertionError("a game does not follow the plan")
+
+    second.send("rate", 2)
+    until_clocks("both at 10x, because B slowed down", 5, lambda c: all(x["rate"] == 10 and x["slowest"] == f"Player{second.name}" for x in c))
+    second.send("rate", 0)
+    until_clocks("B stopped it for both", 5, lambda c: all(x["state"] == "Idle" and x["index"] == 0 for x in c))
+    same_time("a stop")
+
+    days = 100 * 6 * 3600
+    target = clocks()[0]["ut"] + days
+    first.send("warpto", target)
+    until_clocks("B is asked again", 5, lambda c: c[1]["state"] == "Proposed")
+    second.send("rate", 1)
+    until_clocks("the warp of 100 days ends", 90, lambda c: all(x["notice"] == "Arrived" and x["index"] == 0 for x in c))
+    past = same_time("100 days") - target
+    print(f"     {past:.1f} s after the target")
+    if not 0 < past < 10:
+        raise AssertionError(f"the warp ended {past} s after its target")
+
+    second.send("rate", 3)
+    until_clocks("A is asked", 5, lambda c: c[0]["state"] == "Proposed")
+    first.send("hold", "TIME_WARP_STOP", 0.2)
+    until_clocks("A declines", 5, lambda c: all(x["state"] == "Idle" and x["notice"] == "Declined" for x in c))
+
+
+SCENARIOS = {f.__name__: f for f in (connect, eva, freeiva, plume, docking, rejoin, restart, warp)}
 
 
 def run(names, instances, mods, headless, screenshots_of, source):

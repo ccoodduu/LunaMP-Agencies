@@ -56,6 +56,9 @@ namespace LmpTestHarness
             _verbs["ports"] = _ => VesselCommands.Ports();
             _verbs["transfer"] = VesselCommands.Transfer;
             _verbs["fly"] = VesselCommands.Fly;
+            _verbs["rate"] = ClockCommands.Rate;
+            _verbs["warpto"] = ClockCommands.WarpTo;
+            _verbs["clock"] = _ => ClockCommands.Clock();
             _verbs["freeiva"] = FreeIvaCommands.Run;
             _verbs["shot"] = Shot;
             _verbs["quit"] = _ => { Application.Quit(); return null; };

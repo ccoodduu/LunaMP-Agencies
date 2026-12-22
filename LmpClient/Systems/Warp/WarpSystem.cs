@@ -100,6 +100,7 @@ namespace LmpClient.Systems.Warp
             {
                 SetupRoutine(new RoutineDefinition(0, RoutineExecution.FixedUpdate, FollowWithoutPlanetarium));
                 SetupRoutine(new RoutineDefinition(250, RoutineExecution.FixedUpdate, SharedWarp.CheckLimit));
+                SetupRoutine(new RoutineDefinition(0, RoutineExecution.Update, SharedWarp.CheckKeys));
             }
             else if (SettingsSystem.ServerSettings.WarpMode != WarpMode.None)
             {

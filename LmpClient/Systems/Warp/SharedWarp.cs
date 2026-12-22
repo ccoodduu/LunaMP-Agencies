@@ -73,7 +73,7 @@ namespace LmpClient.Systems.Warp
             if (index <= 0)
             {
                 if (State.State == SharedClockState.Idle) return true;
-                if (State.State == SharedClockState.Warping || State.Proposer == Me || GameSettings.TIME_WARP_STOP.GetKeyDown()) Stop();
+                if (State.State == SharedClockState.Warping || State.Proposer == Me) Stop();
                 return false;
             }
 
@@ -136,6 +136,14 @@ namespace LmpClient.Systems.Warp
         }
 
         /// <summary>
+        /// KSP ignores the stop key at normal speed, but it also answers a proposal.
+        /// </summary>
+        public void CheckKeys()
+        {
+            if (State != null && State.State == SharedClockState.Proposed && GameSettings.TIME_WARP_STOP.GetKeyDown()) Decline();
+        }
+
+        /// <summary>
         /// Tells the server when the vessel allows another rate than before.
         /// </summary>
         public void CheckLimit()
@@ -165,7 +173,7 @@ namespace LmpClient.Systems.Warp
             switch (now.State == SharedClockState.Proposed ? SharedClockNotice.None : now.Notice)
             {
                 case SharedClockNotice.None:
-                    if (now.Proposer != Me) System.DisplayMessage($"{now.Proposer} wants to warp. Press the warp key to accept.", 10f);
+                    if (now.Proposer != Me) System.DisplayMessage($"{now.Proposer} wants to warp. Press {GameSettings.TIME_WARP_INCREASE.primary} to accept or {GameSettings.TIME_WARP_STOP.primary} to decline.", 10f);
                     break;
                 case SharedClockNotice.Declined:
                     System.DisplayMessage($"{players} does not want to warp now", 5f);
