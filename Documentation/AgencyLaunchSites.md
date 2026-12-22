@@ -10,6 +10,10 @@ It defaults to `false`. Add the key to an existing configuration without replaci
 
 Each site belongs to one agency. Assigning it elsewhere moves ownership immediately. **An agency with no sites cannot launch.** `LaunchPad` and `Runway` require assignments too; there is no KSC fallback. Existing stock difficulty, discovery and DLC requirements still apply.
 
+## Without an admin
+
+With `<AgencyClaimLaunchSites>true</AgencyClaimLaunchSites>` as well, a site that nobody owns is open to everybody, and an agency without a site owns the first free one it launches from. When `LaunchPad` and `Runway` both have an owner, an agency without a site may use them as a guest. The [presets](Presets.md) `bases` and `rivals` use this. Reasons: [design note](../docs/design/launch-site-claims.md).
+
 ## Admin controls
 
 Open the admin window's **Launch sites** tab and enter the admin password. Select an agency, search the site list, then assign a site. Moving or unassigning a site asks for confirmation and warns when its former owner would have no sites left. The list shows authoritative server ownership; a button click does not change ownership locally.

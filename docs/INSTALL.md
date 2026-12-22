@@ -16,10 +16,14 @@ Your own savegames are not touched. The shared game is in `saves/LunaMultiplayer
 ## The host
 
 1. Install the .NET 10 runtime from Microsoft and unpack the server zip into a folder of its own.
-2. Run `dotnet Server.dll` there once. It writes its settings to `Config` and starts an empty universe. Stop it with Ctrl+C.
+2. Choose how you play and run the server there once with that [preset](../Documentation/Presets.md), for example
+   `dotnet Server.dll --preset sharedbase`. It writes its settings to `Config` and starts an empty universe. Stop it with Ctrl+C.
+   - `sharedbase`: one career that everybody shares.
+   - `bases`: friendly neighbours, each group with its own funds, kerbals and launch site.
+   - `rivals`: as `bases`, but craft are hidden until detected and relays need an agreement.
 3. In `Config/GeneralSettings.xml` set a server name and a password, and in `Config/WarpSettings.xml` the warp mode:
    `Shared` (one time for everybody, a warp needs everybody's consent) or `Subspace` (everybody warps alone).
-4. Start it again. Players on the internet need UDP port 8800 forwarded to this computer, or a common VPN.
+4. Start it again with `dotnet Server.dll`. Players on the internet need UDP port 8800 forwarded to this computer, or a common VPN.
 5. The universe is in the folder `Universe`. Stop the server and copy it before every update.
 
 Client and server must have the same build. The server refuses others and says which one it wants.
