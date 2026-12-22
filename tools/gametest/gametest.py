@@ -558,7 +558,8 @@ def docked_vessel_removed(games):
 
 
 def dock_to_unmanned(games):
-    """A leaves the seat of a station for a walk, so nobody controls it, and B docks. B leaves, and finds everything again."""
+    """A leaves the seat of a station for a walk, so nobody controls it, and B docks. B leaves, and finds everything again.
+    A's clock is behind, so B has the station before A's game knows that B docked."""
     host, guest = games
     to_orbit(host, 120)
     to_orbit(guest, 120)
@@ -573,8 +574,10 @@ def dock_to_unmanned(games):
     wait("nobody controls the station, and A's game updates it", 20, unmanned, guest)
     guest.send("type", "Lander")
     before = agree(games, "both see both vessels and the walking kerbal", 20, lambda v: len(crew_and_parts(v)) == 3 and crew_and_parts(v))
+    fall_behind(host, guest, 0.3)
     dock(guest, station)
     after = agree(games, "both see the station and the walking kerbal", 20, two_vessels)
+    host.send("behind", 0)
     if total(after) != total(before) or station not in after:
         raise AssertionError(f"{before} became {after}")
     time.sleep(3)
@@ -582,7 +585,7 @@ def dock_to_unmanned(games):
     join(guest)
     guest.send("scene", "TRACKSTATION")
     guest.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION")
-    time.sleep(3)
+    wait(f"{guest.name} finds the station", 30, lambda: len(vessels(guest)) == 2, guest)
     found = crew_and_parts(vessels(guest))
     print(f"     {guest.name} finds {found}")
     if found != after:
@@ -614,6 +617,21 @@ def rejoin_docked(games):
         raise AssertionError(f"{before} became {apart}")
 
 
+def fall_behind(slow, other, seconds):
+    """Holds the clock of one game behind, as after a hitch."""
+    slow.send("behind", seconds)
+    seen = []
+
+    def behind():
+        seen[:] = [game.send("clock")["difference"] for game in (slow, other)]
+        return abs(seen[1] - seen[0] - seconds) < 0.04
+
+    try:
+        wait(f"the clock of {slow.name} is {seconds} s behind", 20, behind)
+    except TimeoutError as error:
+        raise TimeoutError(f"{error}: {seen}") from None
+
+
 def dock_behind(games):
     """B docks to A, whose clock is 0.3 s behind. First without agencies' own vessels, then with them."""
     host, guest = games
@@ -631,9 +649,7 @@ def dock_behind(games):
             if owned:
                 host.send("allowdocking", station)
             guest.send("type", "Lander")
-            host.send("behind", 0.3)
-            wait("A's clock is behind", 20,
-                 lambda: abs(guest.send("clock")["difference"] - host.send("clock")["difference"] - 0.3) < 0.03, host)
+            fall_behind(host, guest, 0.3)
             before = agree(games, "both see two vessels", 20, two_vessels)
             dock(guest, station)
             time.sleep(3)
