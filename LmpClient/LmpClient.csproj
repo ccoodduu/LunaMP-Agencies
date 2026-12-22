@@ -424,6 +424,7 @@
     <Compile Include="Systems\VesselPartSyncFieldSys\VesselPartSyncFieldMessageHandler.cs" />
     <Compile Include="Systems\VesselPartSyncFieldSys\VesselPartSyncFieldMessageSender.cs" />
     <Compile Include="Systems\VesselPartSyncFieldSys\VesselPartSyncSystem.cs" />
+    <Compile Include="Systems\VesselPartSyncFieldSys\LivePartState.cs" />
     <Compile Include="Systems\VesselPartSyncFieldSys\VesselPartSyncField.cs" />
     <Compile Include="Systems\VesselPartSyncFieldSys\VesselPartSyncFieldQueue.cs" />
     <Compile Include="Systems\VesselPartSyncUiFieldSys\VesselPartSyncUiField.cs" />

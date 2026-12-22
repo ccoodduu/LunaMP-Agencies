@@ -67,13 +67,18 @@ namespace Lidgren.Network
 		}
 
 		/// <summary>
-		/// If available, returns the bytes of the physical (MAC) address for the first usable network interface
+		/// Returns the bytes of the physical (MAC) address for the first usable network interface, or random bytes without one
 		/// </summary>
 		public static byte[] GetMacAddressBytes()
 		{
 			var ni = GetNetworkInterface();
 			if (ni == null)
-				return null;
+			{
+				// The address only makes the peer's identifier unique
+				var random = new byte[8];
+				MWCRandom.Instance.NextBytes(random);
+				return random;
+			}
 			return ni.GetPhysicalAddress().GetAddressBytes();
 		}
 

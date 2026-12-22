@@ -18,5 +18,6 @@ fi
 [ -f "$root/ksp/KSP_x64.exe" ] || bash "$files/unpack.sh" "$root"
 mkdir -p External/KSPRuntime
 cp "$root"/KSPRuntime/*.dll External/KSPRuntime/
-[ -d "$HOME/.wine" ] || WINEDEBUG=-all wineboot -i > /dev/null 2>&1
+# Wine 9.0 crashes when TMPDIR is set, as in Claude Code's cloud.
+[ -f "$HOME/.wine/system.reg" ] || env -i HOME="$HOME" PATH="$PATH" WINEDEBUG=-all wineboot -i > /dev/null 2>&1
 python3 tools/gametest/gametest.py setup
