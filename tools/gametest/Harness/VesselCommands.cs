@@ -54,10 +54,12 @@ namespace LmpTestHarness
         {
             var vessel = FlightGlobals.ActiveVessel;
             var other = Find(args[0]);
-            vessel.SetPosition(vessel.transform.position + (vessel.CoM - other.CoM).normalized * (float)Number(args[1]));
+            vessel.SetPosition(vessel.transform.position + (Middle(vessel) - Middle(other)).normalized * (float)Number(args[1]));
             SetVelocity(vessel, other.rootPart.Rigidbody.velocity);
             return null;
         }
+
+        public static object Distance(string[] args) => Vector3.Distance(Middle(FlightGlobals.ActiveVessel), Middle(Find(args[0])));
 
         public static object Undock(string[] args)
         {
@@ -120,6 +122,12 @@ namespace LmpTestHarness
         private static IEnumerable<ModuleDockingNode> FreePorts(Vessel vessel) => vessel.FindPartModulesImplementing<ModuleDockingNode>()
             .Where(p => p.fsm.currentStateName == "Ready")
             .OrderBy(p => Vector3.Dot(p.nodeTransform.position - vessel.transform.position, vessel.transform.up));
+
+        /// <summary>
+        /// Vessel.CoM is not updated for the vessels of other players.
+        /// </summary>
+        private static Vector3 Middle(Vessel vessel) =>
+            vessel.parts.Aggregate(Vector3.zero, (sum, part) => sum + part.transform.position) / vessel.parts.Count;
 
         private static void SetVelocity(Vessel vessel, Vector3 velocity)
         {

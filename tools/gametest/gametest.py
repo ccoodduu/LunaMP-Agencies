@@ -505,7 +505,13 @@ def docking(games):
         other, = set(apart) - {active(pilot)["id"]}
         wait(f"{passenger.name} may switch to the other vessel", 30, lambda: passenger.send("switch", other), passenger)
         wait(f"{passenger.name} controls it", 20, lambda: active(passenger)["control"] == f"Player{passenger.name}", passenger)
+        apart = [guest.send("distance", active(host)["id"])]
         guest.send("retreat", active(host)["id"], 5)
+        time.sleep(2)
+        apart += [guest.send("distance", active(host)["id"]), host.send("distance", active(guest)["id"])]
+        print(f"     distance: {apart[0]:.1f} m, then {apart[1]:.1f} m for {guest.name} and {apart[2]:.1f} m for {host.name}")
+        if abs(apart[1] - apart[2]) > 1:
+            raise AssertionError("the two games disagree about the distance")
         for game in games:
             try:
                 wait(f"the ports of {game.name} can dock again", 10, lambda: set(game.send("ports")) == {"Ready"}, game)
