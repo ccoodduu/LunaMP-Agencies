@@ -675,6 +675,45 @@ def dock_behind(games):
             restart_server(games, AgencyVesselOwnership="false")
 
 
+def seat(games):
+    """B's kerbal sits down on A's rover and leaves the seat again. Both games must know that the seat is taken."""
+    driver, walker = games
+    launch(driver, "SPH/Prospector Rover.craft", "Runway")
+    crew = launch(walker, "VAB/Jumping Flea.craft", "LaunchPad")
+    rover = active(driver)["id"]
+    wait("the walker loads the rover", 30, lambda: vessels(walker).get(rover, {}).get("loaded"), walker)
+    own = walker.send("eva")
+    time.sleep(3)
+    walker.send("stand", 4, rover)
+
+    def standing():
+        time.sleep(0.5)
+        return (vessels(walker)[own]["eva"]["state"] or "").startswith("Idle")
+
+    wait("the kerbal stands beside the rover", 30, standing, walker)
+    parts = vessels(walker)[rover]["parts"]
+    taken = [game.send("seated") for game in games]
+    walker.send("board", rover)
+
+    def everybody(kerbals, rover_parts):
+        return all(sorted(game.send("seated")) == sorted(taken[0] + kerbals) and vessels(game)[rover]["parts"] == rover_parts for game in games)
+
+    def expect(what, kerbals, rover_parts):
+        try:
+            wait(what, 20, lambda: everybody(kerbals, rover_parts))
+        except TimeoutError as error:
+            seen = {game.name: (game.send("seated"), crew_and_parts(vessels(game)), game.send("status")) for game in games}
+            raise TimeoutError(f"{error}: {seen}") from None
+
+    expect("both see the kerbal in the seat", crew, parts + 1)
+    time.sleep(3)
+    expect("the kerbal is still in the seat", crew, parts + 1)
+    print(f"     seated: {[game.send('seated') for game in games]}, control: {active(driver)['control']}")
+    walker.send("leaveseat", crew[0])
+    expect("both see the empty seat", [], parts)
+    agree(games, "both see the kerbal beside the rover", 20, lambda v: sorted(k for x in v.values() if x["type"] == "EVA" for k in x["crew"]))
+
+
 def rejoin(games):
     """A leaves in flight and comes back; the vessel and its crew are still there for both, and A can fly it again."""
     leaver, stayer = games
@@ -920,7 +959,7 @@ def sharedbase(games):
 
 
 SCENARIOS = {f.__name__: f for f in (connect, eva, freeiva, plume, docking, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind,
-                                     rejoin, restart, action_groups, warp, bases, sharedbase)}
+                                     seat, rejoin, restart, action_groups, warp, bases, sharedbase)}
 
 
 def health(games):

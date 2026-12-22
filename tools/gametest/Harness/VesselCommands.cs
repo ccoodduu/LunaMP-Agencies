@@ -108,6 +108,28 @@ namespace LmpTestHarness
             return null;
         }
 
+        /// <summary>
+        /// The active kerbal takes a free external seat, like the button of the seat.
+        /// </summary>
+        public static object Board(string[] args)
+        {
+            var seat = Find(args[0]).FindPartModulesImplementing<KerbalSeat>().First(s => s.Occupant == null);
+            seat.BoardSeat();
+            if (seat.Occupant == null) throw new InvalidOperationException("KSP refused the seat");
+            return null;
+        }
+
+        public static object LeaveSeat(string[] args)
+        {
+            Occupied().First(s => s.Occupant.protoModuleCrew[0].name == args[0]).Occupant.FindModuleImplementing<KerbalEVA>().OnDeboardSeat();
+            return null;
+        }
+
+        public static object Seated() => Occupied().Select(s => s.Occupant.protoModuleCrew[0].name).ToList();
+
+        private static IEnumerable<KerbalSeat> Occupied() => FlightGlobals.VesselsLoaded
+            .SelectMany(v => v.FindPartModulesImplementing<KerbalSeat>()).Where(s => s.Occupant != null);
+
         public static object Toggle(string[] args)
         {
             Find(args[0]).ActionGroups.ToggleGroup((KSPActionGroup)Enum.Parse(typeof(KSPActionGroup), args[1]));
@@ -126,7 +148,7 @@ namespace LmpTestHarness
             return seats;
         }
 
-        private static Vessel Find(string id) => FlightGlobals.Vessels.First(v => v.id == new Guid(id));
+        internal static Vessel Find(string id) => FlightGlobals.Vessels.First(v => v.id == new Guid(id));
 
         /// <summary>
         /// From the bottom of the vessel to the top.

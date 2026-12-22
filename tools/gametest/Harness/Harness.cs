@@ -61,6 +61,9 @@ namespace LmpTestHarness
             _verbs["transfer"] = VesselCommands.Transfer;
             _verbs["fly"] = VesselCommands.Fly;
             _verbs["toggle"] = VesselCommands.Toggle;
+            _verbs["board"] = VesselCommands.Board;
+            _verbs["leaveseat"] = VesselCommands.LeaveSeat;
+            _verbs["seated"] = _ => VesselCommands.Seated();
             _verbs["type"] = a => FlightGlobals.ActiveVessel.vesselType = (VesselType)Enum.Parse(typeof(VesselType), a[0]);
             _verbs["rate"] = ClockCommands.Rate;
             _verbs["warpto"] = ClockCommands.WarpTo;
@@ -233,7 +236,7 @@ namespace LmpTestHarness
         }
 
         /// <summary>
-        /// Puts the active kerbal upright on the ground beside the vessel. A drop from the hatch often ends in a long ragdoll.
+        /// Puts the active kerbal upright on the ground beside the vessel, or beside another one. A drop from the hatch often ends in a long ragdoll.
         /// </summary>
         private static object Stand(string[] args)
         {
@@ -245,7 +248,8 @@ namespace LmpTestHarness
             eva.stumbleThreshold = float.MaxValue;
 
             var up = (Vector3)vessel.upAxis;
-            var beside = vessel.transform.position + (Vector3)vessel.north * float.Parse(args[0], System.Globalization.CultureInfo.InvariantCulture);
+            var origin = args.Length > 1 ? VesselCommands.Find(args[1]) : vessel;
+            var beside = origin.transform.position + (Vector3)vessel.north * float.Parse(args[0], System.Globalization.CultureInfo.InvariantCulture);
             if (!Physics.Raycast(beside + up * 50, -up, out var ground, 200, scenery)) throw new InvalidOperationException("No ground there");
             vessel.SetRotation(Quaternion.LookRotation(vessel.north, up));
             vessel.SetPosition(ground.point + up * 0.4f);
