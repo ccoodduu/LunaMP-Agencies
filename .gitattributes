@@ -2,3 +2,5 @@
 *.csproj text eol=crlf
 *.sln text eol=crlf
 *.cs     diff=csharp
+Scripts/setup-dev.sh text eol=lf
+Scripts/check.sh     text eol=lf

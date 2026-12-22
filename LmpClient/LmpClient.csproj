@@ -44,10 +44,10 @@
   <ItemGroup>
     <KspRuntime Include="System.Numerics.dll;System.Xml.Linq.dll;System.Data.dll;System.Transactions.dll;System.EnterpriseServices.dll;System.Net.Http.dll;System.Runtime.Serialization.dll;System.ServiceModel.Internals.dll" />
   </ItemGroup>
-  <Target Name="ValidateKspRuntime" BeforeTargets="PrepareForBuild">
+  <Target Name="ValidateKspRuntime" Condition="'$(SkipKspRuntime)' != 'true'" BeforeTargets="PrepareForBuild">
     <Error Condition="!Exists('$(MSBuildProjectDirectory)\..\External\KSPRuntime\%(KspRuntime.Identity)')" Text="Missing KSP runtime %(KspRuntime.Identity). Run Scripts/Prepare-KspRuntime.ps1 -KspDirectory &lt;installed KSP path&gt;." />
   </Target>
-  <Target Name="CopyKspRuntime" AfterTargets="CopyFilesToOutputDirectory" BeforeTargets="PostBuildEvent">
+  <Target Name="CopyKspRuntime" Condition="'$(SkipKspRuntime)' != 'true'" AfterTargets="CopyFilesToOutputDirectory" BeforeTargets="PostBuildEvent">
     <Copy SourceFiles="@(KspRuntime->'$(MSBuildProjectDirectory)\..\External\KSPRuntime\%(Identity)')" DestinationFolder="$(OutputPath)" />
   </Target>
   <ItemGroup>
