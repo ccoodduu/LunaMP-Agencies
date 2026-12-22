@@ -7,9 +7,9 @@ namespace LmpCommon.Agency
     /// </summary>
     public static class AgenciesBuild
     {
-        public const int Number = 10;
+        public const int Number = 100;
         public const string UpstreamVersion = "0.30.0";
-        public const string Owner = "duzos";
+        public const string Owner = "ccoodduu";
         public const string Repo = "LunaMP-Agencies";
 
         /// <summary>Release tag of this build, for example v0.30.0-agencies.2.</summary>
