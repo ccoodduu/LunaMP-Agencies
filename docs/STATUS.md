@@ -2,6 +2,16 @@
 
 Newest first. One entry per work session.
 
+## 2026-12-22 — first cloud session
+
+- The game tests run in Claude Code's cloud. It needed: Wine without `TMPDIR`, an X server also in batch mode, and two
+  fixes in the client for a machine without IPv6 or without a readable network adapter. `connect`, `eva`, `freeiva` and
+  `plume` pass there (about 4 minutes together).
+- `plume` settled: LMP does send that an engine starts, but the receiver only stored it in the saved vessel. The engine on
+  the other screen stayed off until the vessel was loaded again. Same for parachutes. Both now start there at once;
+  only the engine is proven in the game.
+- `LmpMasterServerTest` needs ipapi.co or iplocate.io and is skipped where the network blocks both.
+
 ## 2026-12-22 — KSP on Linux and the first tests in the game (`test/game-harness`)
 
 - `tools/gametest` runs two isolated KSP installs with a harness plugin. `connect`, `eva` and `freeiva` pass on Windows

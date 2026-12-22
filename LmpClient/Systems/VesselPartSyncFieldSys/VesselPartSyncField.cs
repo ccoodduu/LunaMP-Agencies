@@ -55,6 +55,7 @@ namespace LmpClient.Systems.VesselPartSyncFieldSys
                 {
                     case PartSyncFieldType.Boolean:
                         module.moduleValues.SetValue(FieldName, BoolValue);
+                        LivePartState.Apply(module.moduleRef, FieldName, BoolValue);
                         PartModuleEvent.onPartModuleBoolFieldProcessed.Fire(module, FieldName, BoolValue);
                         break;
                     case PartSyncFieldType.Short:
@@ -107,6 +108,7 @@ namespace LmpClient.Systems.VesselPartSyncFieldSys
                         break;
                     case PartSyncFieldType.Enum:
                         module.moduleValues.SetValue(FieldName, StrValue);
+                        LivePartState.Apply(module.moduleRef, FieldName, StrValue);
                         PartModuleEvent.onPartModuleEnumFieldProcessed.Fire(module, FieldName, IntValue, StrValue);
                         break;
                     case PartSyncFieldType.Object:
