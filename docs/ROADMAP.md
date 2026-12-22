@@ -22,9 +22,6 @@ visual mods and FreeIva installed.
 | M5 | Separate bases: one agency and launch site each, presets for co-op and competition | Two groups with their own economy and site in one universe |
 | M6 | Release: soak run with the full mod set, client and server zips, install guide | A friend can install and join without help |
 
-M4's largest risk is settled: a spectator of a vessel can leave the seat and walk with FreeIva (scenario `freeiva`).
-Missing: a kerbal of one's own for each player (today both use the same one), and seeing each other.
-
 ## Mod set
 
 | Mods | Expected work |
