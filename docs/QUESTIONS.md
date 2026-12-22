@@ -12,6 +12,9 @@ Each open question has the default we work with until it is answered. Answered o
 4. **Game mode?** **Default:** career. Science and sandbox must work too.
 5. **Who hosts?** **Default:** the server runs on the user's PC.
 6. **Quickload and revert?** **Default:** disabled while others are online.
+7. **Where do updates come from?** LMP offers the latest release of duzos/LunaMP-Agencies in the game, which would not fit our
+   server any more. **Default:** it looks at this repository instead, and our builds count from 100, so a server can tell
+   the two apart. There is no release here until one is requested.
 
 ## Answered
 
