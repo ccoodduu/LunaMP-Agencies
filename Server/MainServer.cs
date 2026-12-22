@@ -195,6 +195,7 @@ namespace Server
                 {
                     AgencyKerbalStore.MigrateGlobalKerbalsIfNeeded();
                 }
+                else AgencyKerbalStore.ReturnToGlobalRosterIfNeeded();
 
                 if (GeneralSettings.SettingsStore.AgencyScansatPerAgency)
                 {

@@ -22,7 +22,7 @@ namespace HeadlessTest.Infrastructure
         private readonly Queue<string> _tail = new Queue<string>();
         private readonly object _tailLock = new object();
         private readonly CancellationTokenSource _drainCancellation = new CancellationTokenSource();
-        private readonly TaskCompletionSource<bool> _ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        private TaskCompletionSource<bool> _ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly string _artifacts;
         private Process _process;
         private Task _stdout = Task.CompletedTask;
@@ -83,12 +83,39 @@ namespace HeadlessTest.Infrastructure
             WriteSettings("MasterServerSettings.xml", new MasterServerSettingsDefinition { RegisterWithMasterServer = false });
             WriteSettings("WebsiteSettings.xml", new WebsiteSettingsDefinition { EnableWebsite = false });
             WriteSettings("DebugSettings.xml", new DebugSettingsDefinition { VerboseDiagnostics = true, CustomMasterServer = "127.0.0.1:9" });
+            await RunAsync(cancellationToken, preset);
+        }
+
+        /// <summary>
+        /// Ends the server after it saved everything, and starts it again with the same universe and settings.
+        /// </summary>
+        public async Task RestartAsync(string preset, CancellationToken cancellationToken)
+        {
+            await _process.StandardInput.WriteLineAsync("/backup now");
+            await _process.StandardInput.FlushAsync(cancellationToken);
+            while (!LogTail.Contains("Manual backup completed", StringComparison.Ordinal))
+            {
+                ThrowIfExited();
+                await Task.Delay(50, cancellationToken);
+            }
+            _process.Kill(entireProcessTree: true);
+            await _process.WaitForExitAsync(cancellationToken);
+            await Task.WhenAll(_stdout, _stderr).WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
+            _process.Dispose();
+            lock (_tailLock) _tail.Clear();
+            _ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            await RunAsync(cancellationToken, preset);
+        }
+
+        private async Task RunAsync(CancellationToken cancellationToken, string preset)
+        {
+            var runtime = Path.Combine(AppContext.BaseDirectory, "server");
             var start = new ProcessStartInfo(ResolveDotnetHost())
             {
                 WorkingDirectory = runtime, UseShellExecute = false, CreateNoWindow = true,
                 RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true
             };
-            start.ArgumentList.Add(entry);
+            start.ArgumentList.Add(Path.Combine(runtime, "Server.dll"));
             start.ArgumentList.Add("--data-directory");
             start.ArgumentList.Add(Root);
             if (preset != null)
@@ -121,7 +148,7 @@ namespace HeadlessTest.Infrastructure
 
         private async Task DrainAsync(StreamReader reader, string stream)
         {
-            using var writer = new StreamWriter(Path.Combine(_artifacts, stream + ".log")) { AutoFlush = true };
+            using var writer = new StreamWriter(Path.Combine(_artifacts, stream + ".log"), append: true) { AutoFlush = true };
             var written = 0;
             while (true)
             {

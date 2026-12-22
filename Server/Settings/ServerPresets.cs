@@ -57,14 +57,14 @@ namespace Server.Settings
         private static void WriteAgencySettings(GeneralSettingsDefinition settings, bool separate, bool rivals)
         {
             settings.GameMode = GameMode.Career;
+            // With one pool only the agency whose player generates the contracts keeps them; the others find none when they join.
+            settings.AgencyContractsPoolPerAgency = true;
 
             settings.AgencyKerbalsPerAgency = separate;
             settings.AgencyLaunchSitesPerAgency = separate;
             settings.AgencyClaimLaunchSites = separate;
             settings.AgencyVesselOwnership = separate;
             settings.AgencyTrade = separate;
-            // With one pool only the agency that generates the contracts keeps them; the others find none when they join.
-            settings.AgencyContractsPoolPerAgency = separate;
 
             settings.AgencyExperimentsPerAgency = rivals;
             settings.AgencyCommNetPerAgency = rivals;

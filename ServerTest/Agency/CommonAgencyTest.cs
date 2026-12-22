@@ -4,7 +4,9 @@ using Server.Client;
 using Server.Settings;
 using Server.Settings.Definition;
 using Server.Settings.Structures;
+using Server.System;
 using System;
+using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
 
@@ -90,11 +92,67 @@ namespace ServerTest.Agency
         public void TheSettingFollowsWhenThePlayersRenameTheirAgency()
         {
             GeneralSettings.SettingsStore.AgencyForNewPlayers = "Our Base";
+            new GeneralSettings().Edit(s => s.AgencyForNewPlayers = "Our Base");
             var agency = Join("ann");
             Assert.IsTrue(AgencySystem.RenameAgency(agency.Id, "ann", "Team Rocket", isAdmin: false).Success);
             Assert.AreSame(agency, Join("ben"));
             Assert.AreEqual("Team Rocket", new GeneralSettings().Read().AgencyForNewPlayers);
         }
+
+        [TestMethod]
+        public void RenamingBeforeTheRestartDoesNotUndoANewPreset()
+        {
+            GeneralSettings.SettingsStore.AgencyForNewPlayers = "Our Base";
+            new GeneralSettings().Edit(s => s.AgencyForNewPlayers = "Our Base");
+            var agency = Join("ann");
+            ServerPresets.Apply("bases");
+            Assert.IsTrue(AgencySystem.RenameAgency(agency.Id, "ann", "Team Rocket", isAdmin: false).Success);
+            Assert.AreEqual("", new GeneralSettings().Read().AgencyForNewPlayers);
+            Assert.AreSame(agency, Join("ben"), "Until the restart the common agency still counts");
+        }
+
+        /// <summary>
+        /// In separate bases everybody starts alone and joins a group later. What already flies must not lose its owner or crew.
+        /// </summary>
+        [DataTestMethod]
+        [DataRow("approved", 5)]
+        [DataRow("moved by an admin", 5)]
+        [DataRow("founds a group", 5)]
+        public void TheCraftOfASoloPlayerComesAlongWithItsCrew(string how, int kerbals)
+        {
+            GeneralSettings.SettingsStore.AgencyKerbalsPerAgency = true;
+            GeneralSettings.SettingsStore.AgencyVesselOwnership = true;
+            var solo = Join("ann");
+            File.WriteAllText(AgencyKerbalStore.KerbalPath(solo.Id, "Hired Kerman"), "name = Hired Kerman\ntype = Crew\nstate = Assigned\n");
+            var craft = Guid.NewGuid();
+            VesselStoreSystem.CurrentVessels[craft] = Craft("Hired Kerman");
+            AgencyVesselMap.Set(craft, solo.Id);
+            var foreignCraft = Guid.NewGuid();
+            AgencyVesselMap.Set(foreignCraft, Join("cat").Id);
+
+            Server.Agency.Agency group;
+            if (how == "founds a group") group = AgencySystem.CreateAgency("Red", "ann", "ann").Agency;
+            else
+            {
+                group = AgencySystem.CreateAgency("Red", "ben", "ben").Agency;
+                if (how == "approved")
+                {
+                    AgencySystem.PostJoinRequest(group.Id, "ann", "ann");
+                    Assert.IsTrue(AgencySystem.ResolveJoinRequest(group.Id, "ben", "ann", approve: true, isAdmin: false).Success);
+                }
+                else Assert.IsTrue(AgencySystem.AdminMoveMember("ann", group.Id).Success);
+            }
+
+            Assert.IsNull(AgencySystem.GetAgency(solo.Id));
+            Assert.AreEqual(group.Id, AgencyVesselMap.Get(craft).OwnerAgencyId);
+            Assert.AreNotEqual(group.Id, AgencyVesselMap.Get(foreignCraft).OwnerAgencyId);
+            StringAssert.Contains(File.ReadAllText(AgencyKerbalStore.KerbalPath(group.Id, "Hired Kerman")), "state = Assigned");
+            Assert.AreEqual(kerbals, Directory.GetFiles(AgencyKerbalStore.KerbalsPath(group.Id)).Length, "Only the crew aboard comes along, or every new player would bring four kerbals");
+        }
+
+        internal static Server.System.Vessel.Classes.Vessel Craft(string pilot) => new Server.System.Vessel.Classes.Vessel(
+            $"pid = {Guid.NewGuid():N}\nORBIT\n{{\nREF = 1\n}}\nPART\n{{\nname = mk1pod\nuid = 7\ncrew = {pilot}\n}}\n" +
+            "ACTIONGROUPS\n{\n}\nDISCOVERY\n{\n}\nFLIGHTPLAN\n{\n}\nCTRLSTATE\n{\n}\nVESSELMODULES\n{\n}\n");
 
         [DataTestMethod]
         [DataRow("Solo-Ann")]

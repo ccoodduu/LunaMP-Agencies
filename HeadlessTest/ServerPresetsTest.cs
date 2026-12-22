@@ -88,6 +88,133 @@ public class ServerPresetsTest
         AssertHostSettings(server);
     }
 
+    /// <summary>
+    /// The group first plays apart, then together, then apart again. Nobody may lose money, crew or a kerbal by that.
+    /// </summary>
+    [TestMethod]
+    public async Task SwitchingBetweenPresetsKeepsFundsAndCrewAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        var token = deadline.Token;
+        await using var server = await StartAsync("bases", token);
+        await using var a = Bot("SwitchA");
+        await using var b = Bot("SwitchB");
+        var agencyA = (await a.ConnectAsync(server.Port, token)).MyAgencyId;
+        await b.ConnectAsync(server.Port, token);
+        const string pilot = "Preset Kerman";
+        a.SendKerbal(pilot, $"name = {pilot}\ntype = Crew\ntrait = Pilot\nstate = Assigned\n");
+        var starters = OwnNames(await RosterAsync(b, token));
+        Launch(a, "LaunchPad", pilot);
+        await WaitSiteAsync(b, "LaunchPad", agencyA, token);
+        await a.WaitForAsync<EconomyStateBot>(s => s.State.Ready, token);
+        a.SendEconomy(new EconomyCommand { Operation = EconomyOperation.Delta, FundsDelta = 1000 });
+        await a.WaitForAsync<EconomyStateBot>(s => s.State.Funds == 26000, token);
+
+        await RestartAsync(server, "sharedbase", a, b, token);
+        var shared = await RosterAsync(b, token);
+        var kept = shared.Kerbals.Single(k => k.Name == pilot);
+        Assert.IsFalse(kept.Foreign);
+        StringAssert.Contains(kept.ConfigNodeText, "state = Assigned", "Otherwise the next launch would take the pilot out of the craft");
+        CollectionAssert.IsSubsetOf(starters, OwnNames(shared), "The kerbals of every agency are in the shared roster");
+        a.SendFunds(30000);
+        await b.WaitForAsync<AgencyUpsertSnapshot>(s => s.Agency.Id == agencyA && s.Agency.Funds == 30000, token);
+
+        await RestartAsync(server, "bases", a, b, token);
+        Assert.AreEqual(30000, (await a.WaitForAsync<EconomyStateBot>(s => s.State.Ready, token)).State.Funds, "What the agency earned in between is not lost");
+        CollectionAssert.Contains(OwnNames(await RosterAsync(a, token)), pilot);
+        Assert.IsTrue(OwnNames(await RosterAsync(b, token)).Length >= 4);
+        await AssertKerbalsDoNotCollideAsync(a, b, token);
+        server.ThrowIfExited();
+    }
+
+    /// <summary>
+    /// Everybody starts alone in `bases`. The craft launched before the group exists stays in the group, with its pilot.
+    /// </summary>
+    [TestMethod]
+    public async Task WhoJoinsAGroupBringsTheCraftAndItsPilotAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        var token = deadline.Token;
+        await using var server = await StartAsync("bases", token);
+        await using var founder = Bot("Founder");
+        await using var joiner = Bot("Joiner");
+        await founder.ConnectAsync(server.Port, token);
+        await joiner.ConnectAsync(server.Port, token);
+        const string pilot = "Preset Kerman";
+        joiner.SendKerbal(pilot, $"name = {pilot}\ntype = Crew\ntrait = Pilot\nstate = Assigned\n");
+        await RosterAsync(joiner, token);
+        var craft = Launch(joiner, "Runway", pilot);
+        await founder.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == craft, token);
+
+        founder.ArmExpectedDisconnect(_ => true);
+        founder.CreateAgency("Red");
+        await founder.WaitForDisconnectAsync(token);
+        var red = (await founder.ConnectAsync(server.Port, token)).MyAgencyId;
+        joiner.RequestJoin(red);
+        await founder.WaitForAsync<JoinRequestSnapshot>(s => s.PlayerIdentity == joiner.Identity, token);
+        joiner.ArmExpectedDisconnect(_ => true);
+        founder.ApproveJoin(red, joiner.Identity);
+        await joiner.WaitForDisconnectAsync(token);
+        await founder.WaitForAsync<PlayerLeftSnapshot>(s => s.Player == joiner.Name, token);
+
+        Assert.AreEqual(red, (await joiner.ConnectAsync(server.Port, token)).MyAgencyId);
+        var owners = await joiner.WaitForAsync<OwnershipMapSnapshot>(s => s.Records.Any(r => r.VesselId == craft), token);
+        Assert.AreEqual(red, owners.Records.Single(r => r.VesselId == craft).OwnerAgencyId);
+        founder.AcquireControl(craft, true);
+        await founder.WaitForAsync<ControlSnapshot>(s => s.VesselId == craft && s.Player == founder.Name && s.Granted, token);
+        CollectionAssert.Contains(OwnNames(await RosterAsync(joiner, token)), pilot);
+        server.ThrowIfExited();
+    }
+
+    /// <summary>
+    /// One player of each agency generates its contracts. Without one, an agency gets no offers.
+    /// </summary>
+    [TestMethod]
+    public async Task EveryAgencyKeepsAPlayerWhoGeneratesContractsAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        var token = deadline.Token;
+        await using var server = await StartAsync("sharedbase", token);
+        await using var first = Bot("PoolFirst");
+        await using var second = Bot("PoolSecond");
+        await using var outsider = Bot("PoolOutsider");
+        await first.ConnectAsync(server.Port, token);
+        await second.ConnectAsync(server.Port, token);
+        await outsider.ConnectAsync(server.Port, token);
+        outsider.ArmExpectedDisconnect(reason => reason.Contains("You left", StringComparison.Ordinal));
+        outsider.LeaveAgency();
+        await outsider.WaitForDisconnectAsync(token);
+        await first.WaitForAsync<PlayerLeftSnapshot>(s => s.Player == outsider.Name, token);
+        await outsider.ConnectAsync(server.Port, token);
+
+        outsider.AcquireContractLock();
+        Assert.AreEqual(outsider.Name, (await outsider.WaitForAsync<ContractLockSnapshot>(_ => true, token)).Player);
+        first.AcquireContractLock();
+        Assert.AreEqual(first.Name, (await first.WaitForAsync<ContractLockSnapshot>(_ => true, token)).Player, "The outsider must not generate the contracts of the shared agency");
+        Assert.AreEqual(first.Name, (await second.WaitForAsync<ContractLockSnapshot>(_ => true, token)).Player);
+        second.AcquireContractLock();
+        Assert.AreEqual(first.Name, (await second.WaitForAsync<ContractLockSnapshot>(_ => true, token)).Player, "Two players would offer every contract twice");
+
+        await first.DisconnectForReconnectAsync(token);
+        var released = await second.WaitForAsync<ContractLockSnapshot>(_ => true, token);
+        Assert.IsTrue(!released.Held && released.Player == first.Name, "The next player must learn that nobody generates contracts any more");
+        second.AcquireContractLock();
+        Assert.AreEqual(second.Name, (await second.WaitForAsync<ContractLockSnapshot>(_ => true, token)).Player);
+        server.ThrowIfExited();
+    }
+
+    private static async Task RestartAsync(ServerProcess server, string preset, BotClient a, BotClient b, CancellationToken token)
+    {
+        await RosterAsync(a, token);
+        await a.DisconnectForReconnectAsync(token);
+        await b.DisconnectForReconnectAsync(token);
+        await server.RestartAsync(preset, token);
+        await a.ConnectAsync(server.Port, token);
+        await b.ConnectAsync(server.Port, token);
+    }
+
+    private static string[] OwnNames(KerbalRosterSnapshot roster) => roster.Kerbals.Where(k => !k.Foreign).Select(k => k.Name).ToArray();
+
     private Task<ServerProcess> StartAsync(string preset, CancellationToken token) => ServerProcess.StartAsync(TestContext, token, settings =>
     {
         settings.GameMode = GameMode.Sandbox;
@@ -107,10 +234,11 @@ public class ServerPresetsTest
 
     private static BotClient Bot(string name) => new(name, name + "-" + Guid.NewGuid().ToString("N"));
 
-    private static Guid Launch(BotClient bot, string site)
+    private static Guid Launch(BotClient bot, string site, string pilot = null)
     {
         var craft = Guid.NewGuid();
         var text = AgencyVesselOwnershipTest.FixtureVessel(craft, $"From {site}", (uint)craft.GetHashCode() | 1);
+        if (pilot != null) text = text.Replace("parent = 0", $"parent = 0\ncrew = {pilot}");
         bot.UploadVessel(craft, text.Replace("sit = ORBITING", $"sit = PRELAUNCH\nlaunchedFrom = {site}"));
         return craft;
     }
@@ -154,6 +282,9 @@ public class ServerPresetsTest
         // KSP reports a change when the craft of the other agency unloads.
         b.SendKerbal(own[0][0], $"name = {own[0][0]}\ntype = Unowned\nstate = Missing\n");
         Assert.IsFalse((await RosterAsync(b, token)).Kerbals.Single(k => k.Name == own[0][0]).ConfigNodeText.Contains("Missing"));
+        // A client that knew the kerbal before it came to the agency reports it like this.
+        a.SendKerbal(own[0][0], $"name = {own[0][0]}\ntype = Unowned\nstate = Available\n");
+        Assert.IsFalse((await RosterAsync(a, token)).Kerbals.Single(k => k.Name == own[0][0]).Foreign);
     }
 
     private static async Task<KerbalRosterSnapshot> RosterAsync(BotClient bot, CancellationToken token)

@@ -49,6 +49,7 @@ namespace ServerTest
             foreach (var preset in ServerPresets.Names)
             {
                 ServerPresets.Apply(preset);
+                Assert.IsTrue(settings.Read().AgencyContractsPoolPerAgency, "A player outside the agency could hold the only contract lock");
                 foreach (var property in typeof(GeneralSettingsDefinition).GetProperties().Where(p => !own.Contains(p.Name)))
                     Assert.AreEqual(property.GetValue(before), property.GetValue(settings.Read()), $"{preset} changed {property.Name}");
             }

@@ -63,6 +63,7 @@ namespace ServerTest.Agency
             SaveAndReplacePrivateField(typeof(AgencyLaunchSiteStore), "_revision", 0L);
             SaveAndReplacePrivateField(typeof(AgencyLaunchSiteStore), "_loadError", null);
             SaveAndClear(AgencyStore.Agencies);
+            SaveAndClear(VesselStoreSystem.CurrentVessels);
             SaveAndClear(PrivateDictionary<string, Guid>(typeof(AgencyAchievementRegistry), "Holders"));
             SaveAndClear(ScenarioStoreSystem.CurrentScenarios);
             SaveAndClear(PrivateDictionary<Guid, ConcurrentDictionary<string, ConfigNode>>(typeof(AgencyScenarioStore), "Store"));

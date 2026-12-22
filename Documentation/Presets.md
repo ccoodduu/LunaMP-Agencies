@@ -21,13 +21,13 @@ tooling and everything else stay as they are. All presets use the career mode.
 The agency is called *Shared Base*. The first player is its owner and can rename it in the agency window; new players still end up
 in it. To choose the name yourself, set `AgencyForNewPlayers` before the first start.
 
-Players who already have an agency keep it. `/preset sharedbase` prints the commands that move them. An own agency
-that loses its last player this way disappears, with its funds and science.
+Players who already have an agency keep it. `/preset sharedbase` prints the commands that move them. A player's own agency
+then ends: its craft go to the new agency, its funds and science are gone.
 
 ## Separate bases
 
 - **Groups.** Every new player starts with an agency of their own. For a group, one player creates an agency in the agency
-  window, the others ask to join, and the owner accepts. Everybody reconnects once.
+  window, the others ask to join, and the owner accepts. Everybody reconnects once and brings the craft already launched.
 - **Launch sites.** No setup needed: the first site an agency launches from becomes its own, and nobody else can launch there. Sites
   without an owner are open to all. The game has the launch pad (rockets from the VAB) and the runway (craft from the
   SPH); Making History adds three more. If both are taken, an agency without a site may use them as a guest.
@@ -35,5 +35,7 @@ that loses its last player this way disappears, with its funds and science.
 - **From the shared base to separate bases.** Apply `bases` and restart. The players stay in the shared agency until they create
   or join another one; the shared agency keeps its funds, craft and kerbals, a new one starts from scratch with four kerbals.
 
-More about each part: [launch sites](AgencyLaunchSites.md), [craft ownership](AgencyVesselOwnership.md), [trade](AgencyTrade.md),
-[relays](AgencyCommNet.md), [hidden craft](AgencyVisibility.md).
+You can go from one preset to another and back. Funds, craft and kerbals stay.
+
+More about launch sites, craft ownership, trade, relays and hidden craft:
+<https://github.com/ccoodduu/LunaMP-Agencies/tree/main/Documentation>

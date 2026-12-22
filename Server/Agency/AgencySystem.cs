@@ -178,17 +178,13 @@ namespace Server.Agency
             if (string.IsNullOrEmpty(ownerUniqueId))
                 return (false, "Owner identity required.", null);
 
-            // If the owner is already a member of another agency, remove them from it first.
             var existing = GetAgencyForPlayer(ownerUniqueId);
-            if (existing != null)
-            {
-                RemoveMemberInternal(existing, ownerUniqueId, "creating own agency");
-            }
-
             var agency = NewAgency(name.Trim(), ownerUniqueId, ownerDisplayName, isSolo: false);
             agency.Members.Add(new Agency.Member { UniqueId = ownerUniqueId, DisplayName = ownerDisplayName ?? string.Empty });
+            if (existing?.IsSolo == true) AgencyKerbalStore.MoveRoster(existing.Id, agency.Id);
             if (!Register(agency))
                 return (false, "Failed to register agency (id collision).", null);
+            if (existing != null) RemoveMemberInternal(existing, ownerUniqueId, "creating own agency", agency);
 
             ApplyClientAgencyAssignment(ownerUniqueId, agency.Id,
                 $"Created agency '{agency.Name}'. Reconnecting to load its career state.");
@@ -232,7 +228,7 @@ namespace Server.Agency
             }
             AgencyStore.PersistAgency(agency);
             if (string.Equals(before, GeneralSettings.SettingsStore.AgencyForNewPlayers?.Trim(), StringComparison.OrdinalIgnoreCase))
-                RenameInSettings(agency.Name);
+                RenameInSettings(before, agency.Name);
             LunaLog.Info($"[Agency] Rename id={agencyId} '{before}'->'{agency.Name}' actor={actorUniqueId} admin={isAdmin}");
             if (promoted)
                 LunaLog.Info($"[Agency] Promoted solo agency id={agencyId} '{before}' to a public agency named '{agency.Name}' actor={actorUniqueId}");
@@ -243,12 +239,16 @@ namespace Server.Agency
         /// <summary>
         /// Otherwise the next new player would found a second agency under the old name.
         /// </summary>
-        private static void RenameInSettings(string newName)
+        private static void RenameInSettings(string oldName, string newName)
         {
             GeneralSettings.SettingsStore.AgencyForNewPlayers = newName;
             try
             {
-                foreach (var change in new GeneralSettings().Edit(s => s.AgencyForNewPlayers = newName))
+                // The host may have written another name or a preset that counts from the next start.
+                foreach (var change in new GeneralSettings().Edit(s =>
+                         {
+                             if (string.Equals(oldName, s.AgencyForNewPlayers?.Trim(), StringComparison.OrdinalIgnoreCase)) s.AgencyForNewPlayers = newName;
+                         }))
                     LunaLog.Normal($"GeneralSettings.xml changed: {change}");
             }
             catch (Exception e)
@@ -357,7 +357,7 @@ namespace Server.Agency
             {
                 var previous = GetAgencyForPlayer(targetUniqueId);
                 if (previous != null && previous.Id != agencyId)
-                    RemoveMemberInternal(previous, targetUniqueId, "approved into new agency");
+                    RemoveMemberInternal(previous, targetUniqueId, "approved into new agency", agency);
 
                 lock (agency.Lock)
                 {
@@ -463,7 +463,7 @@ namespace Server.Agency
             // Detach from any other agency first so membership stays unique.
             var previous = GetAgencyForPlayer(newOwnerUniqueId);
             if (previous != null && previous.Id != agencyId)
-                RemoveMemberInternal(previous, newOwnerUniqueId, "admin-set-owner of other agency");
+                RemoveMemberInternal(previous, newOwnerUniqueId, "admin-set-owner of other agency", agency);
 
             var displayName = AgencyNetwork.GetOnlinePlayerByUniqueId(newOwnerUniqueId)?.PlayerName
                               ?? agency.Members.FirstOrDefault(m => m.UniqueId == newOwnerUniqueId)?.DisplayName
@@ -568,7 +568,7 @@ namespace Server.Agency
 
             if (current != null)
             {
-                RemoveMemberInternal(current, targetUniqueId, "admin-moved");
+                RemoveMemberInternal(current, targetUniqueId, "admin-moved", target);
             }
 
             AddMember(target, targetUniqueId, displayName);
@@ -641,7 +641,8 @@ namespace Server.Agency
 
         #region Internal helpers
 
-        private static void RemoveMemberInternal(Agency agency, string uniqueId, string reason)
+        /// <param name="next">The agency the player goes to. It gets the craft of a solo agency that ends here, with the crew.</param>
+        private static void RemoveMemberInternal(Agency agency, string uniqueId, string reason, Agency next = null)
         {
             if (agency == null) return;
             bool wasOwner;
@@ -666,6 +667,15 @@ namespace Server.Agency
             {
                 // Solo agency lost its only member: remove it — it exists
                 // only as long as its one owner does.
+                if (next != null)
+                {
+                    try
+                    {
+                        AgencyKerbalStore.CopyCrewAboard(agency.Id, next.Id);
+                        AgencyVesselMap.MoveAgency(agency.Id, next.Id);
+                    }
+                    catch (Exception e) { LunaLog.Error($"[Agency] The craft of '{agency.Name}' could not go to '{next.Name}': {e}"); }
+                }
                 var removal = AgencyLaunchSiteStore.RemoveAgencyAndAssignments(agency.Id);
                 if (!removal.Success)
                 {

@@ -34,6 +34,11 @@ namespace Server.System
             {
                 var text = Encoding.UTF8.GetString(data.Kerbal.KerbalData, 0, data.Kerbal.NumBytes);
                 if (AgencyKerbalStore.IsForeign(client.AgencyId, data.Kerbal.KerbalName, text)) return;
+                if (AgencyKerbalStore.IsOwnTakenForForeign(client.AgencyId, data.Kerbal.KerbalName, text))
+                {
+                    text = AgencyKerbalStore.AsCrew(text);
+                    data.Kerbal = ToKerbalInfo(data.Kerbal.KerbalName, text);
+                }
 
                 // Write into the agency's private kerbal folder. The others only
                 // learn who sits in the craft they see, so recruits, promotions

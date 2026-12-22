@@ -16,8 +16,8 @@ Your own savegames are not touched. The shared game is in `saves/LunaMultiplayer
 ## The host
 
 1. Install the .NET 10 runtime from Microsoft and unpack the server zip into a folder of its own.
-2. Choose how you play and run the server there once with that [preset](../Documentation/Presets.md), for example
-   `dotnet Server.dll --preset sharedbase`. It writes its settings to `Config` and starts an empty universe. Stop it with Ctrl+C.
+2. Choose how you play and run the server there once with that preset, for example `dotnet Server.dll --preset sharedbase`
+   (more in `Presets.md` in the server zip). It writes its settings to `Config` and starts an empty universe. Stop it with Ctrl+C.
    - `sharedbase`: one career that everybody shares.
    - `bases`: friendly neighbours, each group with its own funds, kerbals and launch site.
    - `rivals`: as `bases`, but craft are hidden until detected and relays need an agreement.
