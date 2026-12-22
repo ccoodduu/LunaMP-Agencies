@@ -50,6 +50,7 @@ namespace LmpTestHarness
             _verbs["switch"] = a => FlightGlobals.SetActiveVessel(FlightGlobals.Vessels.First(v => v.id == new Guid(a[0])));
             _verbs["iva"] = _ => CameraManager.Instance.SetCameraIVA();
             _verbs["orbit"] = VesselCommands.Orbit;
+            _verbs["escape"] = _ => VesselCommands.Escape();
             _verbs["rendezvous"] = VesselCommands.Rendezvous;
             _verbs["approach"] = VesselCommands.Approach;
             _verbs["undock"] = VesselCommands.Undock;
@@ -135,6 +136,7 @@ namespace LmpTestHarness
                 ["loaded"] = vessel.loaded,
                 ["packed"] = vessel.packed,
                 ["situation"] = vessel.situation.ToString(),
+                ["body"] = vessel.mainBody.name,
                 ["lat"] = vessel.latitude,
                 ["lon"] = vessel.longitude,
                 ["alt"] = vessel.altitude,

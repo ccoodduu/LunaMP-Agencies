@@ -295,6 +295,8 @@ def launch(game, craft, site):
     to_space_center(game)
     crew = game.send("launch", craft, site)
     game.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+    # On a busy machine KSP needs a while to put the vessel down. Moving it before that destroys its orbit.
+    wait(f"{game.name} has the vessel on the ground", 60, lambda: not active(game)["packed"], game)
     time.sleep(2)
     return crew
 
@@ -586,6 +588,8 @@ def warp(games):
     until_clocks("B stopped it for both", 5, lambda c: all(x["state"] == "Idle" and x["index"] == 0 for x in c))
     same_time("a stop")
 
+    first.send("escape")
+    time.sleep(3)
     days = 100 * 6 * 3600
     target = clocks()[0]["ut"] + days
     first.send("warpto", target)
@@ -597,10 +601,25 @@ def warp(games):
     if not 0 < past < 10:
         raise AssertionError(f"the warp ended {past} s after its target")
 
+    ship = active(first)["id"]
+    if vessels(first)[ship]["body"] != "Sun":
+        raise AssertionError(f"A's vessel did not leave Kerbin: {vessels(first)[ship]}")
+    wait("B sees A's vessel around the Sun", 20, lambda: vessels(second)[ship]["body"] == "Sun", second)
+
     second.send("rate", 3)
     until_clocks("A is asked", 5, lambda c: c[0]["state"] == "Proposed")
     first.send("hold", "TIME_WARP_STOP", 0.2)
     until_clocks("A declines", 5, lambda c: all(x["state"] == "Idle" and x["notice"] == "Declined" for x in c))
+
+    second.send("disconnect")
+    first.until("B is gone", 30, lambda s: f"Player{second.name}" not in s["players"])
+    first.send("rate", 3)
+    wait("A alone warps at once", 5, lambda: first.send("clock")["rate"] == 50, first)
+    join(second)
+    until_clocks("the newcomer warps along", 10, lambda c: all(x["rate"] == 50 for x in c))
+    first.send("rate", 0)
+    until_clocks("the warp ends for both", 5, lambda c: all(x["state"] == "Idle" for x in c))
+    same_time("joining during a warp")
 
 
 SCENARIOS = {f.__name__: f for f in (connect, eva, freeiva, plume, docking, rejoin, restart, warp)}

@@ -133,6 +133,10 @@ namespace LmpClient.Systems.Warp
             {
                 End(clock);
             }
+            else
+            {
+                CorrectSubspace(clock);
+            }
         }
 
         /// <summary>
@@ -207,6 +211,17 @@ namespace LmpClient.Systems.Warp
             System.SetSubspaceSilently(_subspace);
             TimeSyncSystem.Singleton.SetGameTime(_plan.TimeAt(clock));
             WarpEvent.onTimeWarpStopped.Fire();
+        }
+
+        /// <summary>
+        /// A warp may end while this player is still joining, after the subspace was sent
+        /// </summary>
+        private void CorrectSubspace(double clock)
+        {
+            var difference = _plan.TimeAt(clock) - clock;
+            if (!System.Subspaces.TryGetValue(System.CurrentSubspace, out var known) || Math.Abs(known - difference) < 0.01) return;
+            System.Subspaces[System.CurrentSubspace] = difference;
+            TimeSyncSystem.Singleton.SetGameTime(_plan.TimeAt(clock));
         }
 
         private void SetTime(double clock)

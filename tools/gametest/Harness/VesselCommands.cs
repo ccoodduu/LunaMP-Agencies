@@ -21,6 +21,18 @@ namespace LmpTestHarness
             return null;
         }
 
+        /// <summary>
+        /// Fast enough to leave the planet, from just above the atmosphere.
+        /// </summary>
+        public static object Escape()
+        {
+            var body = Planetarium.fetch.Home;
+            const double eccentricity = 1.2;
+            var periapsis = body.Radius + body.atmosphereDepth + 50000;
+            FlightGlobals.fetch.SetShipOrbit(FlightGlobals.Bodies.IndexOf(body), eccentricity, periapsis / (1 - eccentricity), 0, 0, 0, 0, 0);
+            return null;
+        }
+
         public static object Rendezvous(string[] args)
         {
             FlightGlobals.fetch.SetShipOrbitRendezvous(Find(args[0]), new Vector3d(Number(args[1]), 0, 0), Vector3d.zero);
