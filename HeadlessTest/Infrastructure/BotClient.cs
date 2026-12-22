@@ -416,7 +416,7 @@ internal sealed class BotClient : IAsyncDisposable
         ShareProgressFundsMsgData _ => new ProgressSnapshot(generation, "funds"),
         ShareProgressScienceMsgData _ => new ProgressSnapshot(generation, "science"),
         ShareProgressReputationMsgData _ => new ProgressSnapshot(generation, "reputation"),
-        SharedClockStateMsgData d => new SharedClockSnapshot(generation, d.Revision, d.State, d.Id, d.Proposer, d.Slowest, d.Notice, d.Missing, d.Segment),
+        SharedClockStateMsgData d => new SharedClockSnapshot(generation, d.Info.Revision, d.Info.State, d.Info.Id, d.Info.Proposer, d.Info.Slowest, d.Info.Notice, d.Info.Missing, d.Info.Segment),
         WarpSubspacesReplyMsgData d => new SubspacesSnapshot(generation, Array.AsReadOnly(d.Subspaces.Take(d.SubspaceCount).Select(s => s.SubspaceTime).ToArray())),
         WarpNewSubspaceMsgData d => new NewSubspaceSnapshot(generation, d.ServerTimeDifference),
         PlayerConnectionLeaveMsgData d => new PlayerLeftSnapshot(generation, d.PlayerName),

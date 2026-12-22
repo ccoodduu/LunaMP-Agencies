@@ -14,17 +14,8 @@ namespace LmpCommon.Message.Data.Warp
         internal SharedClockStateMsgData() { }
         public override WarpMessageType WarpMessageType => WarpMessageType.SharedClockState;
 
-        public int Revision;
-        public SharedClockState State;
-        public int Id;
-        public string Proposer = "";
-        public double ProposedRate;
-        public double Target;
-        public string Slowest = "";
-        public SharedClockNotice Notice;
-        public string[] NoticePlayers = new string[0];
-        public string[] Missing = new string[0];
-        public ClockSegment Segment;
+        /// <summary>A new object for every message that arrives, so it may be kept</summary>
+        public SharedClockInfo Info = new SharedClockInfo();
 
         public override string ClassName { get; } = nameof(SharedClockStateMsgData);
 
@@ -32,37 +23,38 @@ namespace LmpCommon.Message.Data.Warp
         {
             base.InternalSerialize(lidgrenMsg);
 
-            lidgrenMsg.Write(Revision);
-            lidgrenMsg.Write((byte)State);
-            lidgrenMsg.Write(Id);
-            lidgrenMsg.Write(Proposer);
-            lidgrenMsg.Write(ProposedRate);
-            lidgrenMsg.Write(Target);
-            lidgrenMsg.Write(Slowest);
-            lidgrenMsg.Write((byte)Notice);
-            WriteNames(lidgrenMsg, NoticePlayers);
-            WriteNames(lidgrenMsg, Missing);
-            lidgrenMsg.Write(Segment.Start);
-            lidgrenMsg.Write(Segment.Time);
-            lidgrenMsg.Write(Segment.Rate);
-            lidgrenMsg.Write(Segment.Target);
+            lidgrenMsg.Write(Info.Revision);
+            lidgrenMsg.Write((byte)Info.State);
+            lidgrenMsg.Write(Info.Id);
+            lidgrenMsg.Write(Info.Proposer);
+            lidgrenMsg.Write(Info.ProposedRate);
+            lidgrenMsg.Write(Info.Target);
+            lidgrenMsg.Write(Info.Slowest);
+            lidgrenMsg.Write((byte)Info.Notice);
+            WriteNames(lidgrenMsg, Info.NoticePlayers);
+            WriteNames(lidgrenMsg, Info.Missing);
+            lidgrenMsg.Write(Info.Segment.Start);
+            lidgrenMsg.Write(Info.Segment.Time);
+            lidgrenMsg.Write(Info.Segment.Rate);
+            lidgrenMsg.Write(Info.Segment.Target);
         }
 
         internal override void InternalDeserialize(NetIncomingMessage lidgrenMsg)
         {
             base.InternalDeserialize(lidgrenMsg);
 
-            Revision = lidgrenMsg.ReadInt32();
-            State = (SharedClockState)lidgrenMsg.ReadByte();
-            Id = lidgrenMsg.ReadInt32();
-            Proposer = lidgrenMsg.ReadString();
-            ProposedRate = lidgrenMsg.ReadDouble();
-            Target = lidgrenMsg.ReadDouble();
-            Slowest = lidgrenMsg.ReadString();
-            Notice = (SharedClockNotice)lidgrenMsg.ReadByte();
-            NoticePlayers = ReadNames(lidgrenMsg);
-            Missing = ReadNames(lidgrenMsg);
-            Segment = new ClockSegment
+            Info = new SharedClockInfo();
+            Info.Revision = lidgrenMsg.ReadInt32();
+            Info.State = (SharedClockState)lidgrenMsg.ReadByte();
+            Info.Id = lidgrenMsg.ReadInt32();
+            Info.Proposer = lidgrenMsg.ReadString();
+            Info.ProposedRate = lidgrenMsg.ReadDouble();
+            Info.Target = lidgrenMsg.ReadDouble();
+            Info.Slowest = lidgrenMsg.ReadString();
+            Info.Notice = (SharedClockNotice)lidgrenMsg.ReadByte();
+            Info.NoticePlayers = ReadNames(lidgrenMsg);
+            Info.Missing = ReadNames(lidgrenMsg);
+            Info.Segment = new ClockSegment
             {
                 Start = lidgrenMsg.ReadDouble(),
                 Time = lidgrenMsg.ReadDouble(),
@@ -73,8 +65,8 @@ namespace LmpCommon.Message.Data.Warp
 
         internal override int InternalGetMessageSize() =>
             base.InternalGetMessageSize() + sizeof(byte) * 2 + sizeof(int) * 2 + sizeof(ushort) * 2 + sizeof(double) * 6 +
-            Proposer.GetByteCount() + Slowest.GetByteCount() +
-            NoticePlayers.GetByteCount(NoticePlayers.Length) + Missing.GetByteCount(Missing.Length);
+            Info.Proposer.GetByteCount() + Info.Slowest.GetByteCount() +
+            Info.NoticePlayers.GetByteCount(Info.NoticePlayers.Length) + Info.Missing.GetByteCount(Info.Missing.Length);
 
         private static void WriteNames(NetOutgoingMessage lidgrenMsg, string[] names)
         {

@@ -39,24 +39,26 @@ namespace LmpCommonTest
         {
             var factory = new ServerMessageFactory();
             var sent = factory.CreateNewMessageData<SharedClockStateMsgData>();
-            sent.Revision = 9;
-            sent.State = SharedClockState.Warping;
-            sent.Id = 7;
-            sent.Proposer = "Æsa";
-            sent.ProposedRate = 1000;
-            sent.Target = 99;
-            sent.Slowest = "Bob";
-            sent.Notice = SharedClockNotice.NoAnswer;
-            sent.NoticePlayers = new[] { "Bob", "Ærø" };
-            sent.Missing = new[] { "Cilla" };
-            sent.Segment = new ClockSegment { Start = 1, Time = 2, Rate = 3, Target = 4 };
+            var info = sent.Info;
+            info.Revision = 9;
+            info.State = SharedClockState.Warping;
+            info.Id = 7;
+            info.Proposer = "Æsa";
+            info.ProposedRate = 1000;
+            info.Target = 99;
+            info.Slowest = "Bob";
+            info.Notice = SharedClockNotice.NoAnswer;
+            info.NoticePlayers = new[] { "Bob", "Ærø" };
+            info.Missing = new[] { "Cilla" };
+            info.Segment = new ClockSegment { Start = 1, Time = 2, Rate = 3, Target = 4 };
             var received = factory.CreateNewMessageData<SharedClockStateMsgData>();
             Copy(sent, received);
-            Assert.AreEqual((sent.Revision, sent.State, sent.Id, sent.Proposer, sent.ProposedRate, sent.Target),
-                (received.Revision, received.State, received.Id, received.Proposer, received.ProposedRate, received.Target));
-            Assert.AreEqual((sent.Slowest, sent.Notice, sent.Segment), (received.Slowest, received.Notice, received.Segment));
-            CollectionAssert.AreEqual(sent.NoticePlayers, received.NoticePlayers);
-            CollectionAssert.AreEqual(sent.Missing, received.Missing);
+            var copy = received.Info;
+            Assert.AreEqual((info.Revision, info.State, info.Id, info.Proposer, info.ProposedRate, info.Target),
+                (copy.Revision, copy.State, copy.Id, copy.Proposer, copy.ProposedRate, copy.Target));
+            Assert.AreEqual((info.Slowest, info.Notice, info.Segment), (copy.Slowest, copy.Notice, copy.Segment));
+            CollectionAssert.AreEqual(info.NoticePlayers, copy.NoticePlayers);
+            CollectionAssert.AreEqual(info.Missing, copy.Missing);
         }
     }
 }

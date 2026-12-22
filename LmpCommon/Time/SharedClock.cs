@@ -9,6 +9,29 @@ namespace LmpCommon.Time
     public enum SharedClockNotice { None, Declined, NoAnswer, Withdrawn, Stopped, Arrived }
 
     /// <summary>
+    /// What the players know about the shared clock. A higher revision replaces a lower one.
+    /// </summary>
+    public class SharedClockInfo
+    {
+        public int Revision;
+        public SharedClockState State;
+        public int Id;
+        public string Proposer = "";
+        /// <summary>The rate that the proposer asked for</summary>
+        public double ProposedRate = 1;
+        /// <summary>Universal time to stop at, or 0 to go on until somebody stops</summary>
+        public double Target;
+        /// <summary>The player who keeps the warp at its rate</summary>
+        public string Slowest = "";
+        public SharedClockNotice Notice;
+        /// <summary>The players that the notice is about</summary>
+        public string[] NoticePlayers = new string[0];
+        /// <summary>The players who have not answered the proposal</summary>
+        public string[] Missing = new string[0];
+        public ClockSegment Segment;
+    }
+
+    /// <summary>
     /// The rules of the shared warp: one player proposes, the others accept, and the slowest decides. All methods take the
     /// server clock in seconds and return whether something changed that the players must know.
     /// </summary>
@@ -51,6 +74,12 @@ namespace LmpCommon.Time
         public string Slowest => State != SharedClockState.Warping ? "" :
             _players.OrderBy(p => p.Value.Rate).ThenBy(p => p.Key, StringComparer.Ordinal).First().Key;
 
+        public SharedClockInfo Describe(int revision) => new SharedClockInfo
+        {
+            Revision = revision, State = State, Id = Id, Proposer = Proposer, ProposedRate = ProposedRate, Target = Target,
+            Slowest = Slowest, Notice = Notice, NoticePlayers = NoticePlayers, Missing = Missing, Segment = Plan.Latest
+        };
+
         public bool Join(string player)
         {
             if (_players.ContainsKey(player)) return false;
@@ -70,7 +99,12 @@ namespace LmpCommon.Time
         {
             if (!_players.TryGetValue(player, out var entry) || !(rate > 1) || double.IsInfinity(rate) || double.IsNaN(target)) return false;
             if (target > 0 && target <= Plan.TimeAt(clock)) return false;
-            if (State == SharedClockState.Warping) return Wish(player, rate, clock);
+            if (State == SharedClockState.Warping)
+            {
+                if (target > 0) Target = target;
+                return Wish(player, rate, clock);
+            }
+
             if (State == SharedClockState.Proposed && player != Proposer) return Accept(player, Id, clock);
 
             if (State == SharedClockState.Idle)

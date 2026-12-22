@@ -114,17 +114,7 @@ namespace Server.System
                 LunaLog.Debug($"Shared clock: {before} to {_clock.State}, asked by {_clock.Proposer}, {_clock.Notice} {string.Join(", ", _clock.NoticePlayers)}");
 
             var msgData = ServerContext.ServerMessageFactory.CreateNewMessageData<SharedClockStateMsgData>();
-            msgData.Revision = ++_revision;
-            msgData.State = _clock.State;
-            msgData.Id = _clock.Id;
-            msgData.Proposer = _clock.Proposer;
-            msgData.ProposedRate = _clock.ProposedRate;
-            msgData.Target = _clock.Target;
-            msgData.Slowest = _clock.Slowest;
-            msgData.Notice = _clock.Notice;
-            msgData.NoticePlayers = _clock.NoticePlayers;
-            msgData.Missing = _clock.Missing;
-            msgData.Segment = _clock.Plan.Latest;
+            msgData.Info = _clock.Describe(++_revision);
 
             MessageQueuer.SendToAllClients<WarpSrvMsg>(msgData);
         }

@@ -1,0 +1,263 @@
+using HarmonyLib;
+using LmpClient.Base;
+using LmpClient.Events;
+using LmpClient.Systems.SettingsSys;
+using LmpClient.Systems.TimeSync;
+using LmpClient.VesselUtilities;
+using LmpCommon.Enums;
+using LmpCommon.Message.Data.Warp;
+using LmpCommon.Time;
+using System;
+using System.Collections.Concurrent;
+using System.Reflection;
+
+namespace LmpClient.Systems.Warp
+{
+    /// <summary>
+    /// The client side of <see cref="WarpMode.Shared"/>. The keys and buttons for warp become requests to the server, and the
+    /// time comes from the plan that the server sends. See docs/design/shared-clock.md.
+    /// </summary>
+    public class SharedWarp : SubSystem<WarpSystem>
+    {
+        /// <summary>A vessel must be able to go on like this for so many real seconds, as the others need time to slow down</summary>
+        private const double LookAheadSeconds = 2;
+        private const int MaxRateIndexBeforeNewOrbit = 3;
+
+        private static readonly MethodInfo OnRailsLimit = AccessTools.Method(typeof(TimeWarp), "getMaxOnRailsRateIdx");
+
+        private readonly ConcurrentQueue<SharedClockInfo> _received = new ConcurrentQueue<SharedClockInfo>();
+        private ClockPlan _plan;
+        private int _askedIndex;
+        private double _sentLimit;
+        private int _subspace;
+
+        public static bool Enabled => SettingsSystem.ServerSettings.WarpMode == WarpMode.Shared && MainSystem.NetworkState >= ClientState.Running;
+
+        /// <summary>The latest state from the server, or null before the first</summary>
+        public SharedClockInfo State { get; private set; }
+
+        /// <summary>The rate is being set from the plan, not by the player</summary>
+        public bool Applying { get; private set; }
+
+        public double Rate => _plan?.RateAt(TimeSyncSystem.ServerClockSec) ?? 1;
+
+        private static string Me => SettingsSystem.CurrentSettings.PlayerName;
+
+        public void Clear()
+        {
+            while (_received.TryDequeue(out _)) { }
+            _plan = null;
+            State = null;
+            _sentLimit = 0;
+        }
+
+        /// <summary>Called on the network thread</summary>
+        public void Receive(SharedClockInfo state) => _received.Enqueue(state);
+
+        /// <summary>The first scene is ready, so this player can answer from now on</summary>
+        public void Ready() => Send(SharedClockAction.Ready);
+
+        public void Accept() => Send(SharedClockAction.Accept);
+
+        public void Decline() => Send(SharedClockAction.Decline);
+
+        public void Stop() => Send(SharedClockAction.Stop);
+
+        /// <summary>
+        /// KSP or the player wants another rate. Returns whether KSP may set it itself.
+        /// </summary>
+        public bool RateRequested(int index)
+        {
+            if (State == null) return index <= 0;
+            var warp = TimeWarp.fetch;
+            if (index <= 0)
+            {
+                if (State.State == SharedClockState.Idle) return true;
+                if (State.State == SharedClockState.Warping || State.Proposer == Me || GameSettings.TIME_WARP_STOP.GetKeyDown()) Stop();
+                return false;
+            }
+
+            if (TimeWarp.WarpMode == TimeWarp.Modes.LOW)
+            {
+                System.DisplayMessage("Physics warp is not possible with a shared clock", 5f);
+                return false;
+            }
+
+            if (State.State == SharedClockState.Proposed && State.Proposer != Me)
+            {
+                Accept();
+                return false;
+            }
+
+            // KSP counts from the rate it runs at, which stays the same until the others have answered.
+            var step = index - TimeWarp.CurrentRateIndex;
+            if (State.State == SharedClockState.Proposed && Math.Abs(step) == 1) index = _askedIndex + step;
+            _askedIndex = Math.Max(0, Math.Min(index, warp.warpRates.Length - 1));
+
+            if (_askedIndex == 0) Stop();
+            else if (State.State == SharedClockState.Warping) Send(SharedClockAction.Wish, warp.warpRates[_askedIndex]);
+            else Send(SharedClockAction.Propose, warp.warpRates[_askedIndex], State.Target);
+            return false;
+        }
+
+        /// <summary>
+        /// "Warp here". Takes the fastest rate that still leaves a few seconds to see what happens.
+        /// </summary>
+        public void WarpTo(double target)
+        {
+            var remaining = target - Planetarium.GetUniversalTime();
+            if (remaining <= 0) return;
+            var rates = TimeWarp.fetch.warpRates;
+            _askedIndex = 1;
+            while (_askedIndex + 1 < rates.Length && remaining / rates[_askedIndex + 1] > 4) _askedIndex++;
+            Send(SharedClockAction.Propose, rates[_askedIndex], target);
+        }
+
+        /// <summary>
+        /// Runs in every physics frame, just before KSP adds the time of that frame.
+        /// </summary>
+        public void Follow()
+        {
+            while (_received.TryDequeue(out var state)) Apply(state);
+            if (_plan == null || !HighLogic.LoadedSceneIsGame) return;
+
+            var clock = TimeSyncSystem.ServerClockSec;
+            var rate = _plan.RateAt(clock);
+            if (rate > 1)
+            {
+                if (!System.CurrentlyWarping) Begin();
+                var onRails = SetRate(rate);
+                if (onRails) SetTime(clock);
+            }
+            else if (System.CurrentlyWarping)
+            {
+                End(clock);
+            }
+        }
+
+        /// <summary>
+        /// Tells the server when the vessel allows another rate than before.
+        /// </summary>
+        public void CheckLimit()
+        {
+            if (State == null) return;
+            var limit = Limit();
+            if (limit == _sentLimit) return;
+            _sentLimit = limit;
+            Send(SharedClockAction.Limit, limit);
+        }
+
+        private void Apply(SharedClockInfo state)
+        {
+            if (State != null && state.Revision <= State.Revision) return;
+            var before = State;
+            State = state;
+            if (_plan == null) _plan = new ClockPlan(state.Segment);
+            else _plan.Add(state.Segment, TimeSyncSystem.ServerClockSec);
+            LunaLog.Log($"[LMP]: Shared clock {state.Revision}: {state.State}, {state.Segment.Rate}x from {state.Segment.Start:F2}, slowest {state.Slowest}");
+            Announce(before, state);
+        }
+
+        private void Announce(SharedClockInfo before, SharedClockInfo now)
+        {
+            if (before == null || before.State == now.State && before.Id == now.Id || now.State == SharedClockState.Warping) return;
+            var players = string.Join(", ", now.NoticePlayers);
+            switch (now.State == SharedClockState.Proposed ? SharedClockNotice.None : now.Notice)
+            {
+                case SharedClockNotice.None:
+                    if (now.Proposer != Me) System.DisplayMessage($"{now.Proposer} wants to warp. Press the warp key to accept.", 10f);
+                    break;
+                case SharedClockNotice.Declined:
+                    System.DisplayMessage($"{players} does not want to warp now", 5f);
+                    break;
+                case SharedClockNotice.NoAnswer:
+                    System.DisplayMessage($"No warp: no answer from {players}", 5f);
+                    break;
+                case SharedClockNotice.Withdrawn:
+                    System.DisplayMessage($"{players} took back the warp", 5f);
+                    break;
+                case SharedClockNotice.Stopped:
+                    System.DisplayMessage($"{players} stopped the warp", 5f);
+                    break;
+                case SharedClockNotice.Arrived:
+                    System.DisplayMessage("The warp has reached its target", 5f);
+                    break;
+            }
+        }
+
+        private void Begin()
+        {
+            _subspace = System.CurrentSubspace;
+            System.SetSubspaceSilently(-1);
+        }
+
+        private void End(double clock)
+        {
+            SetTime(clock);
+            SetRate(1);
+            System.Subspaces[_subspace] = _plan.TimeAt(clock) - clock;
+            System.SetSubspaceSilently(_subspace);
+            TimeSyncSystem.Singleton.SetGameTime(_plan.TimeAt(clock));
+            WarpEvent.onTimeWarpStopped.Fire();
+        }
+
+        private void SetTime(double clock)
+        {
+            var frame = Planetarium.fetch != null ? Planetarium.fetch.fixedDeltaTime * Planetarium.TimeScale : 0;
+            Planetarium.SetUniversalTime(_plan.TimeAt(clock) - frame);
+        }
+
+        /// <summary>
+        /// Puts KSP on the highest step that the rate and the own vessel allow. Returns whether the time may run faster here.
+        /// </summary>
+        private bool SetRate(double rate)
+        {
+            var warp = TimeWarp.fetch;
+            if (warp == null || HighLogic.LoadedScene == GameScenes.EDITOR) return true;
+            if (rate > 1 && TimeWarp.WarpMode == TimeWarp.Modes.LOW) return false;
+
+            var index = 0;
+            while (index + 1 < warp.warpRates.Length && warp.warpRates[index + 1] <= rate) index++;
+            if (index > 0) index = OnRails(warp, index);
+            if (index != TimeWarp.CurrentRateIndex)
+            {
+                Applying = true;
+                try { TimeWarp.SetRate(index, true, false); }
+                finally { Applying = false; }
+            }
+
+            return index > 0;
+        }
+
+        private static double Limit()
+        {
+            var warp = TimeWarp.fetch;
+            var vessel = FlightGlobals.ActiveVessel;
+            if (warp == null || !HighLogic.LoadedSceneIsFlight || !FlightGlobals.ready || vessel == null || VesselCommon.IsSpectating) return double.MaxValue;
+            if (TimeWarp.WarpMode == TimeWarp.Modes.LOW) return 1;
+
+            var index = OnRails(warp, warp.warpRates.Length - 1);
+            if (!vessel.LandedOrSplashed)
+                while (index > 0 && !StaysSafe(warp, vessel.orbit, index)) index--;
+            return index == warp.warpRates.Length - 1 ? double.MaxValue : warp.warpRates[index];
+        }
+
+        private static int OnRails(TimeWarp warp, int index) => (int)OnRailsLimit.Invoke(warp, new object[] { index, true, null });
+
+        private static bool StaysSafe(TimeWarp warp, Orbit orbit, int index)
+        {
+            var travel = LookAheadSeconds * warp.warpRates[index];
+            var now = Planetarium.GetUniversalTime();
+            if (index > MaxRateIndexBeforeNewOrbit && orbit.patchEndTransition != Orbit.PatchTransitionType.FINAL && orbit.EndUT - now < travel) return false;
+
+            var body = orbit.referenceBody;
+            var lowest = orbit.timeToPe > 0 && orbit.timeToPe < travel
+                ? orbit.PeA
+                : orbit.getRelativePositionAtUT(now + travel).magnitude - body.Radius;
+            return lowest > (body.atmosphere ? body.atmosphereDepth : 0) && lowest >= warp.GetAltitudeLimit(index, body);
+        }
+
+        private void Send(SharedClockAction action, double rate = 0, double target = 0) =>
+            System.MessageSender.SendSharedClockRequest(action, State?.Id ?? 0, rate, target);
+    }
+}

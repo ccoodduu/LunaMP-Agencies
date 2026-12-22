@@ -60,6 +60,7 @@ namespace LmpClient.Systems.Warp
         public int LatestSubspace => Subspaces.Any() ? Subspaces.OrderByDescending(s => s.Value).First().Key : 0;
         private ScreenMessage WarpMessage { get; set; }
         private WarpEvents WarpEvents { get; } = new WarpEvents();
+        public SharedWarp SharedWarp { get; } = new SharedWarp();
         public bool SkipSubspaceProcess { get; set; }
         public bool WaitingSubspaceIdFromServer { get; set; }
         public bool SyncedToLastSubspace { get; set; }
@@ -84,6 +85,7 @@ namespace LmpClient.Systems.Warp
             WarpingSubspaceTime = 0;
             SubspaceEntries.Clear();
             _currentSubspace = int.MinValue;
+            SharedWarp.Clear();
             SkipSubspaceProcess = false;
             WaitingSubspaceIdFromServer = false;
             SyncedToLastSubspace = false;
@@ -94,7 +96,12 @@ namespace LmpClient.Systems.Warp
             base.OnEnabled();
             GameEvents.onTimeWarpRateChanged.Add(WarpEvents.OnTimeWarpChanged);
             GameEvents.onLevelWasLoadedGUIReady.Add(WarpEvents.OnSceneChanged);
-            if (SettingsSystem.ServerSettings.WarpMode != WarpMode.None)
+            if (SettingsSystem.ServerSettings.WarpMode == WarpMode.Shared)
+            {
+                SetupRoutine(new RoutineDefinition(0, RoutineExecution.FixedUpdate, FollowWithoutPlanetarium));
+                SetupRoutine(new RoutineDefinition(250, RoutineExecution.FixedUpdate, SharedWarp.CheckLimit));
+            }
+            else if (SettingsSystem.ServerSettings.WarpMode != WarpMode.None)
             {
                 SetupRoutine(new RoutineDefinition(100, RoutineExecution.Update, CheckWarpStopped));
                 SetupRoutine(new RoutineDefinition(1000, RoutineExecution.Update, WarpIfSpectatingToController));
@@ -106,6 +113,14 @@ namespace LmpClient.Systems.Warp
         #endregion
 
         #region Update methods
+
+        /// <summary>
+        /// Everywhere else the clock follows the plan in the FixedUpdate of the planetarium
+        /// </summary>
+        private void FollowWithoutPlanetarium()
+        {
+            if (Planetarium.fetch == null) SharedWarp.Follow();
+        }
 
         /// <summary>
         /// If we are spectating this routine checks if the controller has a different subspace and they are more advanced then we warp to it
@@ -183,10 +198,21 @@ namespace LmpClient.Systems.Warp
         }
 
         /// <summary>
+        /// Changes the own subspace without a message. With a shared clock the server knows it already.
+        /// </summary>
+        public void SetSubspaceSilently(int subspaceId)
+        {
+            _currentSubspace = subspaceId;
+            ClientSubspaceList[SettingsSystem.CurrentSettings.PlayerName] = subspaceId;
+        }
+
+        /// <summary>
         /// Perform warp validations
         /// </summary>
         public bool WarpValidation()
         {
+            if (SharedWarp.Enabled) return true;
+
             if (SettingsSystem.ServerSettings.WarpMode == WarpMode.None)
             {
                 DisplayMessage(LocalizationContainer.ScreenText.WarpDisabled, 5f);
