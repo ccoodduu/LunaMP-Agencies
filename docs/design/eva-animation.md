@@ -33,6 +33,8 @@ contacts and ladders in reach, which differ on the other computer, and some stat
 
 ## Walking around the space center
 
-The button *Walk around* in LMP's status window at the space center puts a kerbal on foot beside the launch pad and
-starts the flight. It is an ordinary EVA vessel: the other players get it like any launched vessel, no new message or
-saved data.
+The button *Walk around* in LMP's status window at the space center puts a kerbal on foot on the road to the launch
+pad and starts the flight. The server's kerbal lock makes sure that nobody else uses the kerbal. The client remembers
+it, so the next walk goes on with the same one, also when it still stands outside. It is an ordinary EVA vessel: the
+other players get it like any launched vessel, no new message or saved data. With tooling on, the button is off,
+because that server only accepts vessels that were paid for in the editor.
