@@ -29,6 +29,7 @@ namespace LmpClient.Systems.VesselPartSyncFieldSys
 
             if (value == nameof(ModuleParachute.deploymentStates.CUT)) parachute.CutParachute();
             else if (value != nameof(ModuleParachute.deploymentStates.STOWED)) parachute.Deploy();
+            else if (parachute is ModuleEvaChute) parachute.Repack(); // for the others KSP asks for an engineer on our own vessel
         }
     }
 }

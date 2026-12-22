@@ -551,11 +551,12 @@ def evamoves(games):
 
     for game in games:
         game.send("skydiver", kerbal)
-    owner.send("parachute", 500)
-    same("hangs on the parachute", clip="chute_idle", chute="DEPLOYED")
-    picture_of(watcher, kerbal, "evaparachute")
-    stand_up(owner, kerbal, 0)
-    same("landed with the parachute", clip="idle", chute="CUT")
+    for which in ("parachute", "parachute that was packed again"):
+        owner.send("parachute", 500)
+        same(f"hangs on the {which}", clip="chute_idle", chute="DEPLOYED")
+        picture_of(watcher, kerbal, "evaparachute")
+        stand_up(owner, kerbal, 0)
+        same(f"landed with the {which}", clip="idle", chute="CUT")
 
     same_place(owner, watcher, kerbal)
     owner.send("switch", rocket)

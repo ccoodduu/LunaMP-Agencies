@@ -277,6 +277,7 @@ namespace LmpTestHarness
         {
             var eva = FlightGlobals.ActiveVessel.evaController;
             Move(eva, eva.transform.position + (Vector3)eva.vessel.upAxis * float.Parse(args[0], System.Globalization.CultureInfo.InvariantCulture));
+            eva.GetComponent<ModuleEvaChute>().Repack();
             eva.GetComponent<ModuleEvaChute>().Deploy();
             return null;
         }

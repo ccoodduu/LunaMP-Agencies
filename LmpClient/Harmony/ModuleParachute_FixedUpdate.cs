@@ -28,19 +28,28 @@ namespace LmpClient.Harmony
         {
             if (!parachute.vessel || !parachute.vessel.IsImmortal()) return false;
 
-            var owners = parachute.snapshot?.moduleValues.GetValue(nameof(ModuleParachute.persistentState));
+            var owners = OwnersParachute.State(parachute);
             return owners == nameof(ModuleParachute.deploymentStates.SEMIDEPLOYED) || owners == nameof(ModuleParachute.deploymentStates.DEPLOYED);
         }
     }
 
     /// <summary>
-    /// KSP cuts a parachute that is out of the air. Only the owner knows, and LMP sends it.
+    /// KSP cuts a parachute that is out of the air or on the ground. Another player's vessel may seem to be there, so only its
+    /// owner decides, and LMP sends it.
     /// </summary>
     [HarmonyPatch(typeof(ModuleParachute))]
-    [HarmonyPatch("UpdateCut")]
-    public class ModuleParachute_UpdateCut
+    [HarmonyPatch("CutParachute")]
+    public class ModuleParachute_CutParachute
     {
         [HarmonyPrefix]
-        private static bool PrefixUpdateCut(ModuleParachute __instance) => !__instance.vessel || !__instance.vessel.IsImmortal();
+        private static bool PrefixCutParachute(ModuleParachute __instance) => !__instance.vessel || !__instance.vessel.IsImmortal()
+            || OwnersParachute.State(__instance) == nameof(ModuleParachute.deploymentStates.CUT);
+    }
+
+    internal static class OwnersParachute
+    {
+        /// <summary>LMP keeps what the owner sent in the saved state of the part.</summary>
+        internal static string State(ModuleParachute parachute) =>
+            parachute.snapshot?.moduleValues.GetValue(nameof(ModuleParachute.persistentState));
     }
 }
