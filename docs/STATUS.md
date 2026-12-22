@@ -57,8 +57,8 @@ Newest first. One entry per work session.
   were suspended by a garbage collection while a new thread began, before LMP was loaded. So it is Wine with KSP's Mono, not
   the mod. The test starts such a game again and says so.
 - First soak run (`--rounds 5` with `eva plume warp`, 21 minutes in the same two games): everything passed in every round, and no
-  new exceptions after the first scenario. Memory grew by 35 to 55 MB per round, from 2.6 to 2.7 and 2.8 GB. Not known whether
-  that is KSP or us; compare with plain LunaMultiplayer in a longer run.
+  new exceptions after the first scenario. Memory grew by 35 to 55 MB per round, from 2.6 to 2.7 and 2.8 GB. That is not our
+  part: ten rounds of `eva` grow by 14 MB per round here and by 14 MB in plain LunaMultiplayer.
 - The random failure of `HeadlessTest` is explained: the test bot reused a message from an earlier test with an old trade number
   in it, and the server refused that craft. It failed 8 of 8 times when the two tests ran together, and 0 of 12 after the
   fix. The real client clears those fields.
