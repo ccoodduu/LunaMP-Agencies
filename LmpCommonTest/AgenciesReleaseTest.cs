@@ -55,17 +55,17 @@ namespace LmpCommonTest
         [TestMethod]
         public void BuildTagMatchesNumber()
         {
-            Assert.AreEqual(10, AgenciesBuild.Number);
-            Assert.AreEqual("v0.30.0-agencies.10", AgenciesBuild.Tag);
+            Assert.AreEqual(100, AgenciesBuild.Number);
+            Assert.AreEqual("v0.30.0-agencies.100", AgenciesBuild.Tag);
             Assert.AreEqual(AgenciesBuild.Number, AgenciesRelease.ParseBuild(AgenciesBuild.Tag));
         }
 
         [TestMethod]
         public void BuildConstantsAreDerivedFromOwnerAndRepo()
         {
-            Assert.AreEqual("https://api.github.com/repos/duzos/LunaMP-Agencies/releases/latest", AgenciesBuild.LatestReleaseApi);
-            Assert.AreEqual("https://github.com/duzos/LunaMP-Agencies/releases/latest", AgenciesBuild.ReleasesPage);
-            Assert.AreEqual("https://github.com/duzos/LunaMP-Agencies/releases/download/", AgenciesBuild.DownloadPrefix);
+            Assert.AreEqual("https://api.github.com/repos/ccoodduu/LunaMP-Agencies/releases/latest", AgenciesBuild.LatestReleaseApi);
+            Assert.AreEqual("https://github.com/ccoodduu/LunaMP-Agencies/releases/latest", AgenciesBuild.ReleasesPage);
+            Assert.AreEqual("https://github.com/ccoodduu/LunaMP-Agencies/releases/download/", AgenciesBuild.DownloadPrefix);
             Assert.AreEqual("LunaMultiplayer-Agencies-Client-v0.30.0-agencies.3.zip", ClientName());
             Assert.AreEqual("LunaMultiplayer-Agencies-Server-v0.30.0-agencies.3.zip", ServerName());
             Assert.AreEqual("SHA256SUMS.txt", AgenciesBuild.SumsAsset);
@@ -199,18 +199,18 @@ namespace LmpCommonTest
         }
 
         [DataTestMethod]
-        [DataRow("https://evil.example/duzos/LunaMP-Agencies/releases/download/v0.30.0-agencies.3/{0}", "wrong host")]
+        [DataRow("https://evil.example/ccoodduu/LunaMP-Agencies/releases/download/v0.30.0-agencies.3/{0}", "wrong host")]
         [DataRow("https://github.com/evil/LunaMP-Agencies/releases/download/v0.30.0-agencies.3/{0}", "wrong owner")]
-        [DataRow("https://github.com/duzos/Other/releases/download/v0.30.0-agencies.3/{0}", "wrong repo")]
-        [DataRow("http://github.com/duzos/LunaMP-Agencies/releases/download/v0.30.0-agencies.3/{0}", "http")]
-        [DataRow("https://github.com/duzos/LunaMP-Agencies/releases/download/v0.30.0-agencies.3/{0}?token=1", "query")]
-        [DataRow("https://github.com/duzos/LunaMP-Agencies/releases/download/v0.30.0-agencies.3/{0}#x", "fragment")]
-        [DataRow("https://github.com/duzos/LunaMP-Agencies/releases/download/v0.30.0-agencies.3/../v0.30.0-agencies.3/{0}", "dot dot")]
-        [DataRow("https://github.com/duzos/LunaMP-Agencies/releases/download/v0.30.0-agencies.2/{0}", "other tag folder")]
-        [DataRow("https://github.com/duzos/LunaMP-Agencies/releases/download/v0.30.0-agencies.3//{0}", "double slash")]
-        [DataRow("HTTPS://GITHUB.COM/duzos/LunaMP-Agencies/releases/download/v0.30.0-agencies.3/{0}", "host case")]
-        [DataRow("https://github.com/duzos/LunaMP-Agencies/releases/download/v0.30.0-agencies.3/{0} ", "trailing space")]
-        [DataRow("https://github.com/duzos/LunaMP-Agencies/releases/download/v0.30.0-agencies.3/{0}/", "trailing slash")]
+        [DataRow("https://github.com/ccoodduu/Other/releases/download/v0.30.0-agencies.3/{0}", "wrong repo")]
+        [DataRow("http://github.com/ccoodduu/LunaMP-Agencies/releases/download/v0.30.0-agencies.3/{0}", "http")]
+        [DataRow("https://github.com/ccoodduu/LunaMP-Agencies/releases/download/v0.30.0-agencies.3/{0}?token=1", "query")]
+        [DataRow("https://github.com/ccoodduu/LunaMP-Agencies/releases/download/v0.30.0-agencies.3/{0}#x", "fragment")]
+        [DataRow("https://github.com/ccoodduu/LunaMP-Agencies/releases/download/v0.30.0-agencies.3/../v0.30.0-agencies.3/{0}", "dot dot")]
+        [DataRow("https://github.com/ccoodduu/LunaMP-Agencies/releases/download/v0.30.0-agencies.2/{0}", "other tag folder")]
+        [DataRow("https://github.com/ccoodduu/LunaMP-Agencies/releases/download/v0.30.0-agencies.3//{0}", "double slash")]
+        [DataRow("HTTPS://GITHUB.COM/ccoodduu/LunaMP-Agencies/releases/download/v0.30.0-agencies.3/{0}", "host case")]
+        [DataRow("https://github.com/ccoodduu/LunaMP-Agencies/releases/download/v0.30.0-agencies.3/{0} ", "trailing space")]
+        [DataRow("https://github.com/ccoodduu/LunaMP-Agencies/releases/download/v0.30.0-agencies.3/{0}/", "trailing slash")]
         [DataRow("", "empty")]
         public void ParseRejectsUntrustedAssetUrls(string urlTemplate, string why)
         {
