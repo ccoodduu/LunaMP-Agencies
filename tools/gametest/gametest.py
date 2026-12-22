@@ -701,6 +701,13 @@ def sees_the_other(states, owner, watcher):
         raise AssertionError(f"{watcher.name} does not see {owner.name} where it is: {mine} / {body}")
 
 
+def picture_of_the_other(games, label):
+    for game, other in (games, games[::-1]):
+        if not game.headless:
+            game.send("freeiva", "look", other.send("aboard")["own"])
+            game.shot(label)
+
+
 def aboard(games):
     """Both players walk around in one station, each with a kerbal of its own, and see each other. Needs --mods FreeIva,ModuleManager."""
     pilot, passenger = games
@@ -713,10 +720,7 @@ def aboard(games):
         log["stands"] = {g.name: g.send("aboard") for g in games}
         for owner, watcher in (games, games[::-1]):
             sees_the_other(log["stands"], owner, watcher)
-        for game, other in (games, games[::-1]):
-            if not game.headless:
-                game.send("freeiva", "look", log["stands"][other.name]["own"])
-                game.shot("aboard")
+        picture_of_the_other(games, "aboard")
 
         log["hatches"] = {g.name: g.send("freeiva", "hatches") for g in games}
         closed = [i for i, h in enumerate(log["hatches"][pilot.name]) if h["connected"] and not h["open"]]
@@ -853,6 +857,7 @@ def board(games):
     print(f"     {passenger.name} boarded as {kerbal}, the pilot stands {apart(states[pilot.name]['feet'], place)[0] * 100:.0f} cm from the old place")
     for owner, watcher in (games, games[::-1]):
         sees_the_other(states, owner, watcher)
+    picture_of_the_other(games, "board")
 
 
 SCENARIOS = {f.__name__: f for f in (connect, eva, freeiva, plume, docking, rejoin, restart, warp, aboard, copilot, board)}
