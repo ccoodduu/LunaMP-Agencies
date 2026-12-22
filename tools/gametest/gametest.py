@@ -266,6 +266,10 @@ class Game:
         if self.process.poll() is None:
             self.process.kill()
             self.process.wait()
+        elif self.process.returncode:
+            # Unity writes the native stack of a crash only to this log. The whole file is too big to send.
+            lines = (self.run_dir / f"{self.name}.player.log").read_text(errors="replace").splitlines()
+            (self.run_dir / f"{self.name}.crash.log").write_text("\n".join(lines[-400:]))
         if self.log.exists():
             shutil.copy2(self.log, self.run_dir / f"{self.name}.KSP.log")
 
