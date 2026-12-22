@@ -47,4 +47,15 @@ namespace LmpClient.Harmony
         [HarmonyPrefix]
         private static bool PrefixStandStill(KerbalEVA __instance) => !RemoteKerbal.Shows(__instance);
     }
+
+    /// <summary>
+    /// The parachute asks the state machine, which stands still. The player who moves the kerbal has already opened it.
+    /// </summary>
+    [HarmonyPatch(typeof(KerbalEVA))]
+    [HarmonyPatch("IsKerbalInStateAbleToDeployParachute")]
+    public class KerbalEVA_IsKerbalInStateAbleToDeployParachute
+    {
+        [HarmonyPostfix]
+        private static void PostfixIsAble(KerbalEVA __instance, ref bool __result) => __result |= RemoteKerbal.Shows(__instance);
+    }
 }

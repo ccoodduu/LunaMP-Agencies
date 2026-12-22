@@ -38,7 +38,10 @@ namespace LmpClient.Systems.VesselEvaSys
 
             KerbalInternals.LetGoOfTheGround(kerbal);
             if (kerbal.CurrentLadderPart) kerbal.CurrentLadderPart.hasKerbalOnLadder = false;
-            GoTo(kerbal, new KFSMState(kerbal.st_idle_fl.name));
+
+            var still = new KFSMState(kerbal.st_idle_fl.name);
+            if (!kerbal.IsChuteState) kerbal.fsm.CurrentState.OnLeave(still); // KSP cuts the parachute there
+            kerbal.fsm.StartFSM(still);
             kerbal.isRagdoll = false;
         }
 
@@ -48,21 +51,23 @@ namespace LmpClient.Systems.VesselEvaSys
         public void HandBack()
         {
             enabled = false;
-
-            var onLadder = _shown.HasValue && _shown.Value.Pose >= EvaPose.LadderGrabGrounded && _shown.Value.Pose <= EvaPose.LadderDescend;
-            var state = onLadder && KerbalInternals.LaddersInReach(_kerbal).Count > 0 ? _kerbal.st_ladder_acquire
-                : KerbalInternals.StandsOnSomething(_kerbal) ? _kerbal.st_idle_gr
-                : _kerbal.vessel.Splashed ? _kerbal.st_swim_idle
-                : _kerbal.st_idle_fl;
-
             _animation.CrossFade(_kerbal.Animations.idle, 0.2f, PlayMode.StopAll);
-            GoTo(_kerbal, state);
+            _kerbal.fsm.StartFSM(StateThatFits());
         }
 
-        private static void GoTo(KerbalEVA kerbal, KFSMState state)
+        private KFSMState StateThatFits()
         {
-            kerbal.fsm.CurrentState.OnLeave(state);
-            kerbal.fsm.StartFSM(state);
+            var heldBy = _kerbal.part.parent;
+            if (heldBy && heldBy.FindModuleImplementing<ModuleGrappleNode>()) return _kerbal.st_grappled;
+
+            var chute = _kerbal.GetComponent<ModuleEvaChute>();
+            if (chute && chute.deploymentState == ModuleParachute.deploymentStates.SEMIDEPLOYED) return _kerbal.st_semi_deployed_parachute;
+            if (chute && chute.deploymentState == ModuleParachute.deploymentStates.DEPLOYED) return _kerbal.st_fully_deployed_parachute;
+
+            var onLadder = _shown.HasValue && _shown.Value.Pose >= EvaPose.LadderGrabGrounded && _shown.Value.Pose <= EvaPose.LadderDescend;
+            if (onLadder && KerbalInternals.LaddersInReach(_kerbal).Count > 0) return _kerbal.st_ladder_acquire;
+            if (KerbalInternals.StandsOnSomething(_kerbal)) return _kerbal.st_idle_gr;
+            return _kerbal.vessel.Splashed ? _kerbal.st_swim_idle : _kerbal.st_idle_fl;
         }
 
         public void Update()
