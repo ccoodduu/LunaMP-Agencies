@@ -36,7 +36,7 @@ Missing: a kerbal of one's own for each player (today both use the same one), an
 | 000_Harmony, ModuleManager | Libraries: check the Harmony version LMP ships |
 | FreeIva | New code in M4 |
 | SquadExpansion | DLC: everyone needs the same DLC for its parts |
-| Sigma | Unknown which mod it is, see QUESTIONS.md |
+| Sigma | Sigma Replacements, local graphics: test only |
 
 ## Out of scope for the first version
 
