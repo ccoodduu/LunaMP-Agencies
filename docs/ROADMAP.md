@@ -52,7 +52,7 @@ See [WORKFLOW.md](WORKFLOW.md). The game starts only after 10 minutes without mo
 2. ~~Finish M0: run `connect` and `eva` on plain LunaMultiplayer too, and note the comparison in STATUS.md.~~ Done.
 3. ~~Merge LunaMultiplayer's newer commits (`lmp/master`) into `main`.~~ Done, up to 71519447.
 4. M1: scenarios for docking, crew transfer, rejoin and server restart; fix what fails.
-5. M2 shared clock: rules in `LmpCommon`, server, bots, client, scenario.
+5. ~~M2 shared clock: rules in `LmpCommon`, server, bots, client, scenario.~~ Done.
 6. M3 kerbal on EVA: today the other player sees a stale pose, see STATUS.md.
 7. M4 shared vessel: one kerbal per player aboard, FreeIva positions, co-pilot. Code against FreeIva in its own DLL.
 8. M5 and M6 as far as they go without the PC.

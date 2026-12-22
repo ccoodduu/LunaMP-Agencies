@@ -7,7 +7,7 @@ namespace Server.Settings.Definition
     [Serializable]
     public class WarpSettingsDefinition
     {
-        [XmlComment(Value = "Specify the warp Type. Values: None, Subspace")]
-        public WarpMode WarpMode { get; set; } = WarpMode.Subspace;
+        [XmlComment(Value = "Specify the warp Type. Values: None, Subspace (every player has an own time), Shared (one time for all, a warp needs everybody's consent)")]
+        public WarpMode WarpMode { get; set; } = WarpMode.Shared;
     }
 }

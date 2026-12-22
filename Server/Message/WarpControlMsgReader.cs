@@ -23,6 +23,10 @@ namespace Server.Message
                 case WarpMessageType.ChangeSubspace:
                     WarpReceiver.HandleChangeSubspace(client, (WarpChangeSubspaceMsgData)messageData);
                     break;
+                case WarpMessageType.SharedClockRequest:
+                    SharedClockSystem.HandleRequest(client, (SharedClockRequestMsgData)messageData);
+                    message.Recycle();
+                    break;
                 case WarpMessageType.WarpingTime:
                     WarpReceiver.HandleWarpingTime(client, (WarpingTimeMsgData)messageData);
                     break;
