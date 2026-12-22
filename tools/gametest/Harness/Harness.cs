@@ -50,6 +50,17 @@ namespace LmpTestHarness
             _verbs["hold"] = Hold;
             _verbs["switch"] = a => FlightGlobals.SetActiveVessel(FlightGlobals.Vessels.First(v => v.id == new Guid(a[0])));
             _verbs["iva"] = _ => CameraManager.Instance.SetCameraIVA();
+            _verbs["orbit"] = VesselCommands.Orbit;
+            _verbs["escape"] = _ => VesselCommands.Escape();
+            _verbs["rendezvous"] = VesselCommands.Rendezvous;
+            _verbs["approach"] = VesselCommands.Approach;
+            _verbs["undock"] = VesselCommands.Undock;
+            _verbs["ports"] = _ => VesselCommands.Ports();
+            _verbs["transfer"] = VesselCommands.Transfer;
+            _verbs["fly"] = VesselCommands.Fly;
+            _verbs["rate"] = ClockCommands.Rate;
+            _verbs["warpto"] = ClockCommands.WarpTo;
+            _verbs["clock"] = _ => ClockCommands.Clock();
             _verbs["freeiva"] = FreeIvaCommands.Run;
             _verbs["agency"] = _ => AgencyCommands.State();
             _verbs["clicksite"] = AgencyCommands.ClickLaunchSite;
@@ -128,10 +139,13 @@ namespace LmpTestHarness
                 ["loaded"] = vessel.loaded,
                 ["packed"] = vessel.packed,
                 ["situation"] = vessel.situation.ToString(),
+                ["body"] = vessel.mainBody.name,
                 ["lat"] = vessel.latitude,
                 ["lon"] = vessel.longitude,
                 ["alt"] = vessel.altitude,
                 ["srfSpeed"] = vessel.srfSpeed,
+                ["parts"] = vessel.loaded ? vessel.parts.Count : vessel.protoVessel?.protoPartSnapshots.Count,
+                ["seats"] = VesselCommands.Seats(vessel),
                 ["crew"] = vessel.GetVesselCrew().Select(c => c.name).ToList(),
                 ["control"] = LockSystem.LockQuery.GetControlLockOwner(vessel.id),
             };

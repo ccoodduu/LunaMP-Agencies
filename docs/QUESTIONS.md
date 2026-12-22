@@ -18,6 +18,8 @@ Each open question has the default we work with until it is answered. Answered o
 7. **Where do updates come from?** LMP offers the latest release of duzos/LunaMP-Agencies in the game, which would not fit our
    server any more. **Default:** it looks at this repository instead, and our builds count from 100, so a server can tell
    the two apart. There is no release here until one is requested.
+8. **Faster time in the atmosphere?** KSP can run at 2x to 4x while flying (physics warp). With one shared clock everybody would
+   have to. **Default:** not possible with the shared clock.
 
 ## Answered
 

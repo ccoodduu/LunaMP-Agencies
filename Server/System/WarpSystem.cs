@@ -17,6 +17,7 @@ namespace Server.System
         {
             WarpContext.Subspaces.Clear();
             LoadSavedSubspace();
+            SharedClockSystem.Reset();
         }
 
         public static void BackupSubspaces()

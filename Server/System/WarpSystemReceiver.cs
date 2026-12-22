@@ -15,7 +15,7 @@ namespace Server.System
         {
             lock (CreateSubspaceLock)
             {
-                if (message.PlayerCreator != client.PlayerName) return;
+                if (message.PlayerCreator != client.PlayerName || SharedClockSystem.Enabled) return;
 
                 LunaLog.Debug($"{client.PlayerName} created the new subspace '{WarpContext.NextSubspaceId}'");
 
@@ -49,6 +49,7 @@ namespace Server.System
 
             var oldSubspace = client.Subspace;
             var newSubspace = message.Subspace;
+            if (SharedClockSystem.Enabled && newSubspace != WarpContext.LatestSubspace.Id) return;
 
             if (oldSubspace != newSubspace)
             {
