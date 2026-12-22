@@ -4,14 +4,9 @@ Each open question has the default we work with until it is answered. Answered o
 
 ## Open (2026-12-22)
 
-1. **Which mod is the `Sigma` folder?** Several mods share it. It cannot be the one that rescales planets, as that needs
-   Kopernicus, which is not installed; probably it is Sigma Replacements (sky and textures only). **Default:** visual only,
-   left out of the test installs.
-2. **Is `scatterer` itself installed?** No, a list of the folders shows only `StockScattererConfigs`, which is a part of
-   Scatterer's own download. AstronomersVisualPack also asks for TextureReplacer, which is missing too. **Default:** the
-   tests on the PC use both, as the visual pack is meant to work with them.
-3. **Which DLCs does everyone own?** At least one player has a `SquadExpansion` folder, another probably owns none.
-   **Default:** no parts and launch sites from a DLC.
+3. **Shall the server refuse parts from a DLC?** One player has both DLCs (Making History 1.12.1, Breaking Ground 1.7.1), another most
+   likely has none, and would not see a vessel with their parts at all, only the message "missing part". Asked on 2026-12-22.
+   **Default:** the players agree to build without DLC parts and launch sites; the server does not check it.
 4. **Game mode?** **Default:** career. Science and sandbox must work too.
 5. **Who hosts?** **Default:** the server runs on the user's PC.
 6. **Quickload and revert?** **Default:** disabled while others are online.
@@ -26,6 +21,12 @@ Each open question has the default we work with until it is answered. Answered o
 
 ## Answered
 
+- 2026-12-22: `Sigma` is Sigma Replacements (`SigmaReplacements {}` in its settings): sky, suits and menu, visual only. Left out of
+  the test installs.
+- 2026-12-22: `StockScattererConfigs` holds only `Planets`, `Sunflares` and `planetsList.cfg`. `scatterer` itself is not installed, so
+  the folder does nothing. No effect on multiplayer. The tests on the PC may use scatterer and TextureReplacer, as the visual pack
+  is meant to work with them.
+- 2026-12-22: KSP is 1.12.5.3190 for Windows, x64, the same build as in the test installs.
 - 2026-12-22: base project LunaMP-Agencies; shared base first; one shared clock.
 - 2026-12-22: allowed without asking: push to this fork, start KSP when the PC is idle, download the listed mods for
   the test installs, subagents, and large workflows. Releases still need a request.
