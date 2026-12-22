@@ -309,14 +309,14 @@ def see(game, vessel):
     return next((v for v in game.send("dump")["vessels"] if v["id"] == vessel), None)
 
 
-def stand_up(game, kerbal, north):
-    """Puts the active kerbal on the ground, the given meters to the north."""
+def stand_up(game, kerbal, north, east=0):
+    """Puts the active kerbal on the ground, the given meters to the north and east."""
     wait("physics starts for the kerbal", 60, lambda: not see(game, kerbal)["packed"], game)
     states = []
 
     def on_the_ground():
         if len(states) % 12 == 0:
-            game.send("stand", 0 if states else north)
+            game.send("stand", *((0, 0) if states else (north, east)))
             time.sleep(0.5)
         states.append(see(game, kerbal)["eva"]["state"] or "")
         return states[-1].startswith("Idle (Grounded)")
@@ -384,7 +384,7 @@ def picture_of(game, vessel, label):
     game.send("look", own, 10)
 
 
-LOOKS = ("clip", "jetpack", "thrusters", "lamp", "helmet", "neckRing", "visor")
+LOOKS = ("clip", "jetpack", "thrusters", "lamp", "helmet", "neckRing", "visor", "chute")
 
 
 def looks_the_same(owner, watcher, kerbal, what, **expected):
@@ -438,6 +438,9 @@ def evamoves(games):
     wait(f"{watcher.name} loads the rocket", 30, lambda: see(watcher, rocket) and see(watcher, rocket)["loaded"], watcher)
     kerbal = owner.send("eva")
     wait(f"{watcher.name} sees the kerbal", 15, lambda: see(watcher, kerbal) and see(watcher, kerbal)["loaded"], watcher)
+    wait("physics starts for the rocket", 30, lambda: not see(watcher, rocket)["packed"], watcher)
+    if see(watcher, rocket)["breakableJoints"]:
+        raise AssertionError(f"{watcher.name}'s copy of the rocket can break: {see(watcher, rocket)['breakableJoints']} joints")
     same = functools.partial(looks_the_same, owner, watcher, kerbal)
 
     try:
@@ -519,6 +522,14 @@ def evamoves(games):
     if len(up[0]) != 1 or up[1] != up[0]:
         raise AssertionError(f"gets up differently: {up}")
     same("stands again", clip="idle")
+
+    for game in games:
+        game.send("skydiver", kerbal)
+    owner.send("parachute", 500)
+    same("hangs on the parachute", clip="chute_idle", chute="DEPLOYED")
+    picture_of(watcher, kerbal, "evaparachute")
+    stand_up(owner, kerbal, 0)
+    same("landed with the parachute", clip="idle", chute="CUT")
 
     owner.send("switch", rocket)
     wait("the watcher may leave the own kerbal", 30, lambda: watcher.send("switch", kerbal), watcher)
@@ -604,49 +615,67 @@ def walk_from_space_center(games):
     return kerbals
 
 
+@contextlib.contextmanager
+def safety_bubble(games, meters):
+    """LMP does not load vessels this close to a launch site, unless they were loaded already. The tests run without it."""
+    for game in games:
+        game.send("bubble", meters)
+    try:
+        yield
+    finally:
+        for game in games:
+            game.send("bubble", 0)
+
+
 def walkaround(games):
     """Both players walk at the space center without a rocket. Each has an own kerbal and sees the other walk, with the
     name of the player above it. B goes back and out again, gets the same kerbal and sees what A did meanwhile."""
-    for game in games:
-        to_space_center(game)
-        game.send("window", "true")
-        time.sleep(1)
-        game.shot("status", whole_screen=True)
-    first = walk_from_space_center(games)
-    print(f"     on foot: { {name: kerbal['name'] for name, kerbal in first.items()} }")
-    if len({kerbal["id"] for kerbal in first.values()}) != len(games) or any(k["type"] != "EVA" for k in first.values()):
-        raise AssertionError(f"not a kerbal for each player: {first}")
+    with safety_bubble(games, 100):  # the default of the server
+        for game in games:
+            to_space_center(game)
+            game.send("window", "true")
+            time.sleep(1)
+            game.shot("status", whole_screen=True)
+        first = walk_from_space_center(games)
+        print(f"     on foot: { {name: kerbal['name'] for name, kerbal in first.items()} }")
+        if len({kerbal["id"] for kerbal in first.values()}) != len(games) or any(k["type"] != "EVA" for k in first.values()):
+            raise AssertionError(f"not a kerbal for each player: {first}")
 
-    for game, other in zip(games, reversed(games)):
-        kerbal = first[other.name]["id"]
-        wait(f"{game.name} sees {other.name}'s kerbal", 60, lambda: see(game, kerbal) and see(game, kerbal)["loaded"], game)
-    for game in games:
-        stand_up(game, first[game.name]["id"], 0)
-    start = [see(game, first[game.name]["id"]) for game in games]
-    print(f"     {meters(*start):.1f} m from each other, {[round(k['alt'], 1) for k in start]} m high")
-    for walker, watcher in (games, reversed(games)):
-        kerbal = first[walker.name]["id"]
-        with holding(walker, "EVA_forward"):
-            looks_the_same(walker, watcher, kerbal, f"{watcher.name} sees {walker.name} walk", clip="wkC_forward")
-            picture_of(watcher, kerbal, "walkaround")
-        looks_the_same(walker, watcher, kerbal, f"{watcher.name} sees {walker.name} stand", clip="idle")
-        # Taking a picture stops the game of the watcher for seconds, and then it catches up.
-        wait("both see the kerbal at the same place", 10, lambda: meters(see(walker, kerbal), see(watcher, kerbal)) < 0.1, watcher)
-        ends = [see(game, kerbal) for game in (walker, watcher)]
-        print(f"     {meters(*ends):.2f} m apart, name tag {ends[1]['tag']}")
-        if not ends[1]["tag"] or ends[1]["tag"]["player"] != f"Player{walker.name}":
-            raise AssertionError(f"no name above the kerbal of {walker.name}")
+        for game, other in zip(games, reversed(games)):
+            kerbal = first[other.name]["id"]
+            wait(f"{game.name} sees {other.name}'s kerbal", 60, lambda: see(game, kerbal) and see(game, kerbal)["loaded"], game)
+        for game in games:
+            stand_up(game, first[game.name]["id"], 0)
+        start = [see(game, first[game.name]["id"]) for game in games]
+        print(f"     {meters(*start):.1f} m from each other, {[round(k['alt'], 1) for k in start]} m high")
+        for walker, watcher in (games, reversed(games)):
+            kerbal = first[walker.name]["id"]
+            with holding(walker, "EVA_forward"):
+                looks_the_same(walker, watcher, kerbal, f"{watcher.name} sees {walker.name} walk", clip="wkC_forward")
+                picture_of(watcher, kerbal, "walkaround")
+            looks_the_same(walker, watcher, kerbal, f"{watcher.name} sees {walker.name} stand", clip="idle")
+            # Taking a picture stops the game of the watcher for seconds, and then it catches up.
+            wait("both see the kerbal at the same place", 10, lambda: meters(see(walker, kerbal), see(watcher, kerbal)) < 0.1, watcher)
+            ends = [see(game, kerbal) for game in (walker, watcher)]
+            print(f"     {meters(*ends):.2f} m apart, name tag {ends[1]['tag']}")
+            if not ends[1]["tag"] or ends[1]["tag"]["player"] != f"Player{walker.name}":
+                raise AssertionError(f"no name above the kerbal of {walker.name}")
 
-    stays, leaves = games
-    to_space_center(leaves)
-    for key in ("EVA_Lights", "EVA_TogglePack"):
-        stays.send("hold", key, 0.1)
-    again = walk_from_space_center([leaves])[leaves.name]
-    if again["id"] != first[leaves.name]["id"]:
-        raise AssertionError(f"another kerbal the second time: {again}")
-    kerbal = first[stays.name]["id"]
-    wait(f"{leaves.name} sees the kerbal again", 60, lambda: see(leaves, kerbal) and see(leaves, kerbal)["loaded"], leaves)
-    looks_the_same(stays, leaves, kerbal, f"what changed while {leaves.name} was away", lamp=True, jetpack=True, clip="jp_idle")
+        stays, leaves = games
+        to_space_center(leaves)
+        stand_up(stays, first[stays.name]["id"], 0, 60)
+        to_pad = meters(see(stays, first[stays.name]["id"]), {"lat": -0.0972, "lon": -74.5577})
+        print(f"     {stays.name} stands {to_pad:.0f} m from the launch pad")
+        if to_pad > 95:
+            raise AssertionError("outside of the safety bubble, so this proves nothing")
+        for key in ("EVA_Lights", "EVA_TogglePack"):
+            stays.send("hold", key, 0.1)
+        again = walk_from_space_center([leaves])[leaves.name]
+        if again["id"] != first[leaves.name]["id"]:
+            raise AssertionError(f"another kerbal the second time: {again}")
+        kerbal = first[stays.name]["id"]
+        wait(f"{leaves.name} sees the kerbal again", 60, lambda: see(leaves, kerbal) and see(leaves, kerbal)["loaded"], leaves)
+        looks_the_same(stays, leaves, kerbal, f"what changed while {leaves.name} was away", lamp=True, jetpack=True, clip="jp_idle")
 
 
 STATION = "VAB/Space Station Core.craft"

@@ -65,6 +65,7 @@ namespace LmpTestHarness
                 ["helmet"] = eva.helmetTransform && eva.helmetTransform.gameObject.activeSelf,
                 ["neckRing"] = eva.neckRingTransform && eva.neckRingTransform.gameObject.activeSelf,
                 ["visor"] = eva.VisorState.ToString(),
+                ["chute"] = eva.GetComponent<ModuleEvaChute>()?.deploymentState.ToString(),
                 ["ragdoll"] = eva.isRagdoll,
             };
         }

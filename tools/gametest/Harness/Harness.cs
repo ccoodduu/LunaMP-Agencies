@@ -45,6 +45,9 @@ namespace LmpTestHarness
             _verbs["eva"] = _ => Eva();
             _verbs["stand"] = Stand;
             _verbs["gravity"] = Gravity;
+            _verbs["bubble"] = a => { SettingsSystem.ServerSettings.SafetyBubbleDistance = float.Parse(a[0], System.Globalization.CultureInfo.InvariantCulture); return null; };
+            _verbs["skydiver"] = Skydiver;
+            _verbs["parachute"] = Parachute;
             _verbs["sea"] = _ => Sea();
             _verbs["stumble"] = _ => { var eva = FlightGlobals.ActiveVessel.evaController; eva.fsm.RunEvent(eva.On_stumble); return null; };
             _verbs["record"] = _ => { EvaRecorder.Clear(); return null; };
@@ -161,6 +164,8 @@ namespace LmpTestHarness
             };
 
             info["tag"] = vessel.loaded ? NameTag(vessel) : null;
+            info["breakableJoints"] = !vessel.loaded || vessel.packed ? (int?)null
+                : vessel.parts.Count(p => p.attachJoint && p.attachJoint.Joint && !float.IsInfinity(p.attachJoint.Joint.breakForce));
             info["engines"] = !vessel.loaded ? null : vessel.FindPartModulesImplementing<ModuleEngines>()
                 .Select(e => new Dictionary<string, object> { ["ignited"] = e.EngineIgnited, ["throttle"] = e.currentThrottle }).ToList();
 
@@ -225,7 +230,8 @@ namespace LmpTestHarness
         }
 
         /// <summary>
-        /// Puts the active kerbal upright on the ground beside the vessel. A drop from the hatch often ends in a long ragdoll.
+        /// Puts the active kerbal upright on the ground, the given meters to the north and east. A drop from the hatch often ends
+        /// in a long ragdoll.
         /// </summary>
         private static object Stand(string[] args)
         {
@@ -237,7 +243,8 @@ namespace LmpTestHarness
             eva.stumbleThreshold = float.MaxValue;
 
             var up = (Vector3)vessel.upAxis;
-            var beside = vessel.transform.position + (Vector3)vessel.north * float.Parse(args[0], System.Globalization.CultureInfo.InvariantCulture);
+            float Meters(int index) => args.Length > index ? float.Parse(args[index], System.Globalization.CultureInfo.InvariantCulture) : 0;
+            var beside = vessel.transform.position + (Vector3)vessel.north * Meters(0) + (Vector3)vessel.east * Meters(1);
             if (!Physics.Raycast(beside + up * 50, -up, out var ground, 5000, scenery)) throw new InvalidOperationException("No ground there");
             vessel.SetRotation(Quaternion.LookRotation(vessel.north, up));
             Move(eva, ground.point + up * 0.4f);
@@ -252,6 +259,26 @@ namespace LmpTestHarness
             if (eva.part.collisionEnhancer) eva.part.collisionEnhancer.framesToSkip = 10;
             eva.vessel.SetPosition(position);
             eva.vessel.SetWorldVelocity(Vector3d.zero);
+        }
+
+        /// <summary>
+        /// Lets a kerbal use its parachute, which KSP only allows with some experience.
+        /// </summary>
+        private static object Skydiver(string[] args)
+        {
+            FlightGlobals.Vessels.First(v => v.id == new Guid(args[0])).GetComponent<ModuleEvaChute>().SetEVAChuteActive(true);
+            return null;
+        }
+
+        /// <summary>
+        /// Lifts the active kerbal by the given meters and lets it open the parachute.
+        /// </summary>
+        private static object Parachute(string[] args)
+        {
+            var eva = FlightGlobals.ActiveVessel.evaController;
+            Move(eva, eva.transform.position + (Vector3)eva.vessel.upAxis * float.Parse(args[0], System.Globalization.CultureInfo.InvariantCulture));
+            eva.GetComponent<ModuleEvaChute>().Deploy();
+            return null;
         }
 
         /// <summary>
