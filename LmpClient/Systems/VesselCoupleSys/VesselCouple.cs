@@ -1,5 +1,7 @@
 ﻿using HarmonyLib;
 using LmpClient.Extensions;
+using LmpClient.Systems.Lock;
+using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.VesselRemoveSys;
 using LmpClient.VesselUtilities;
 using LmpCommon.Enums;
@@ -64,7 +66,11 @@ namespace LmpClient.Systems.VesselCoupleSys
 
         private static bool ProcessCoupleInternal(Guid vesselId, Guid coupledVesselId, uint partFlightId, uint coupledPartFlightId, CoupleTrigger trigger)
         {
-            if (!VesselCommon.DoVesselChecks(vesselId))
+            _dominantVessel = null;
+            _weakVessel = null;
+
+            //We also couple when the dominant vessel is our own: the player who docked against it already did
+            if (VesselRemoveSystem.Singleton.VesselWillBeKilled(vesselId))
                 return false;
 
             //If the coupling is against our OWN vessel we must FORCE the loading
@@ -103,6 +109,8 @@ namespace LmpClient.Systems.VesselCoupleSys
                                 if (dominantDockingNode)
                                 {
                                     weakDockingNode.DockToVessel(dominantDockingNode);
+                                    if (weakDockingNode.vessel == dominantDockingNode.vessel)
+                                        DockingPortUtil.SetDocked(weakDockingNode, dominantDockingNode);
                                 }
                             }
                             break;
@@ -130,7 +138,10 @@ namespace LmpClient.Systems.VesselCoupleSys
                             coupledProtoPart.partRef.Couple(protoPart.partRef);
                             break;
                     }
-                    return coupledProtoPart.partRef.vessel == protoPart.partRef.vessel;
+                    var coupled = coupledProtoPart.partRef.vessel == protoPart.partRef.vessel;
+                    if (coupled && LockSystem.LockQuery.UpdateLockBelongsToPlayer(vesselId, SettingsSystem.CurrentSettings.PlayerName))
+                        LockSystem.Singleton.AcquireKerbalLock(_dominantVessel, true);
+                    return coupled;
                     }
                     finally { VesselCoupleSystem.Singleton.IgnoreEvents = previousIgnore; }
                     }
@@ -151,7 +162,7 @@ namespace LmpClient.Systems.VesselCoupleSys
                 }
             }
 
-            if (_activeVesselIsDominantVessel)
+            if (_activeVesselIsDominantVessel && _dominantVessel)
             {
                 _dominantVessel.MakeActive();
                 FlightInputHandler.SetNeutralControls();

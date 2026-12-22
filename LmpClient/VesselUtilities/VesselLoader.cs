@@ -725,8 +725,9 @@ namespace LmpClient.VesselUtilities
                 var existingPartCount = existingVessel.loaded
                     ? existingVessel.parts.Count
                     : (existingVessel.protoVessel?.protoPartSnapshots?.Count ?? -1);
+                // Vessel.GetCrewCount is still the old one right after a docking. GetVesselCrew counts again when parts were added.
                 var existingCrewCount = existingVessel.loaded
-                    ? existingVessel.GetCrewCount()
+                    ? existingVessel.GetVesselCrew().Count
                     : (existingVessel.protoVessel?.GetVesselCrew()?.Count ?? -1);
 
                 if (!forceReload && existingPartCount == vesselProto.protoPartSnapshots.Count &&

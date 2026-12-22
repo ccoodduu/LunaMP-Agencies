@@ -54,7 +54,7 @@ namespace LmpClient.Base
         /// <summary>
         /// Reads all the message queue and calls the handling sub-system
         /// </summary>
-        private void ReadAndHandleAllReceivedMessages()
+        protected void ReadAndHandleAllReceivedMessages()
         {
             while (MessageHandler.IncomingMessages.TryDequeue(out var msg))
             {

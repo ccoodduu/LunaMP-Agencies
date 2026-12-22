@@ -1,11 +1,15 @@
 ﻿using LmpClient.Base;
 using LmpCommon.Enums;
 using LmpCommon.Message.Data.Vessel;
+using System;
+using System.Linq;
 
 namespace LmpClient.Systems.VesselCoupleSys
 {
     public class VesselCoupleQueue : CachedConcurrentQueue<VesselCouple, VesselCoupleMsgData>
     {
+        public bool WillCouple(Guid weakVesselId) => Queue.Any(couple => couple.CoupledVesselId == weakVesselId);
+
         protected override void AssignFromMessage(VesselCouple value, VesselCoupleMsgData msgData)
         {
             value.GameTime = msgData.GameTime;

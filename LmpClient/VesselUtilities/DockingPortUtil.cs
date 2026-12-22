@@ -241,6 +241,29 @@ namespace LmpClient.VesselUtilities
         }
 
         /// <summary>
+        /// Puts both ports in the state KSP gives them when it detects a docking itself. DockToVessel only joins the parts.
+        /// Without this the ports would then dock to each other as ports of the same vessel, and not offer to undock.
+        /// </summary>
+        public static void SetDocked(ModuleDockingNode docker, ModuleDockingNode dockee)
+        {
+            docker.dockedPartUId = dockee.part.flightID;
+            docker.dockingNodeModuleIndex = dockee.part.Modules.IndexOf(dockee);
+            dockee.dockedPartUId = docker.part.flightID;
+            dockee.dockingNodeModuleIndex = docker.part.Modules.IndexOf(docker);
+            RecoverDockedPair(docker, dockee, "Docked (docker)", "Docked (dockee)", "docked by another player", docker.vessel);
+        }
+
+        /// <summary>
+        /// Lets both ports know that they are no longer docked, so they can dock again. Part.Undock only separates the parts.
+        /// </summary>
+        public static void SetUndocked(ModuleDockingNode node)
+        {
+            var other = node.otherNode;
+            node.fsm.RunEvent(node.on_undock);
+            if (other) other.fsm.RunEvent(other.on_undock);
+        }
+
+        /// <summary>
         /// Determine the most likely docked state for a port that needs recovery before undocking.
         /// Used by VesselUndock for the remote-undock path only.
         /// </summary>

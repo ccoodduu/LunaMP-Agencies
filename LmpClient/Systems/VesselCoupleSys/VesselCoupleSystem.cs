@@ -3,6 +3,7 @@ using LmpClient.Events;
 using LmpClient.Systems.TimeSync;
 using System;
 using System.Collections.Concurrent;
+using System.Linq;
 
 namespace LmpClient.Systems.VesselCoupleSys
 {
@@ -66,6 +67,16 @@ namespace LmpClient.Systems.VesselCoupleSys
         #endregion
 
         #region Public methods
+
+        /// <summary>
+        /// Whether a received coupling will still absorb this vessel. The server sends the coupling before it removes the
+        /// weak vessel, but every system has its own message queue. So handle the couplings that arrived until now first
+        /// </summary>
+        public bool WillBeCoupled(Guid weakVesselId)
+        {
+            ReadAndHandleAllReceivedMessages();
+            return VesselCouples.Values.Any(queue => queue.WillCouple(weakVesselId));
+        }
 
         /// <summary>
         /// Removes a vessel from the system
