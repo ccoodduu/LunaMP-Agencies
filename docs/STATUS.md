@@ -4,6 +4,11 @@ Newest first. One entry per work session.
 
 ## 2026-12-22 — first cloud session
 
+- M2 shared clock works in the game (scenario `warp`): nobody warps before all have accepted, the slowest decides, anyone can
+  stop, "Warp here" ends 2.6 s after a target 100 days away, and the two games are 1 to 13 ms apart afterwards. A vessel left
+  Kerbin on the way. A player who joins during a warp gets the same time. New servers use this mode (`WarpMode` `Shared`),
+  see `docs/design/shared-clock.md`. Not proven: the window itself (graphics), three players, arriving at another planet.
+
 - The game tests run in Claude Code's cloud. It needed: Wine without `TMPDIR`, an X server also in batch mode, and two
   fixes in the client for a machine without IPv6 or without a readable network adapter. `connect`, `eva`, `freeiva` and
   `plume` pass there (about 4 minutes together).
@@ -18,6 +23,9 @@ Newest first. One entry per work session.
 - `Scripts/package.sh` builds the client and server zips on Linux; `docs/INSTALL.md` is the guide that goes into both. The zips
   have not been installed on another computer yet.
 - The update check looked at duzos' releases and would have replaced our build. It looks at this repository now (question 7).
+- The random failure of `HeadlessTest` is explained: the test bot reused a message from an earlier test with an old trade number
+  in it, and the server refused that craft. It failed 8 of 8 times when the two tests ran together, and 0 of 12 after the
+  fix. The real client clears those fields.
 - `LmpMasterServerTest` needs ipapi.co or iplocate.io and is skipped where the network blocks both.
 
 ## 2026-12-22 — KSP on Linux and the first tests in the game (`test/game-harness`)

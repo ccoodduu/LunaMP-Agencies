@@ -16,7 +16,7 @@ Artifacts/
 External/KSPLibraries/*.dll
 External/Nuget/*
 External/KSPRuntime/*.dll
-TestResults/*
+TestResults/
 Config/
 logs/
 Universe/

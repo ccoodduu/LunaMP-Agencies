@@ -64,6 +64,9 @@ namespace LmpClient.Systems.Warp
                         System.ClientSubspaceList[data.PlayerName] = data.Subspace;
                     }
                     break;
+                case WarpMessageType.SharedClockState:
+                    System.SharedWarp.Receive(((SharedClockStateMsgData)msgData).Info);
+                    break;
                 case WarpMessageType.WarpingTime:
                     {
                         var data = (WarpingTimeMsgData)msgData;
