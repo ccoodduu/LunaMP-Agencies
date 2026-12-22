@@ -1,0 +1,69 @@
+[15:01:50][Info]: Remember! Quit the server by using 'Control + C' so a backup is properly made before closing!
+[15:01:50][Info]: Documentation available at https://github.com/LunaMultiplayer/LunaMultiplayer/wiki
+[15:01:50][LMP]: Luna Server version: 0.30.0 (C:\Users\ccoodduu\Git Projects\LunaMP-Agencies\HeadlessTest\bin\Release\net10.0\server\)
+[15:01:50][LMP]: Server Data Directory: C:\Users\ccoodduu\AppData\Local\Temp\LMPHeadless_39a0065b34f945a49c728ec0b1230860
+[15:01:50][Debug]: Loading universe... 0KB
+[15:01:50][LMP]: Creating file Jebediah Kerman.txt
+[15:01:50][LMP]: Creating file Bill Kerman.txt
+[15:01:50][LMP]: Creating file Bob Kerman.txt
+[15:01:50][LMP]: Creating file Valentina Kerman.txt
+[15:01:50][Debug]: Loading groups...
+[15:01:50][Debug]: Loading settings...
+[15:01:50][Warning]: Default server description detected! Consider changing it in GeneralSettings.xml.
+[15:01:51][Warning]: Could not check for an agencies update: Response status code does not indicate success: 403 (rate limit exceeded).
+[15:01:51][LMP]: [LMP-DIAG] utc=2026-12-22T15:01:51.0369684Z session=bfc112ced1c24933912e3a86424e8b76 seq=1 event=startup.settings version=0.30.0.0 mvid=d04add20-5ead-42db-bc2e-57cfb7b8fb57 data=C:\Users\ccoodduu\AppData\Local\Temp\LMPHeadless_39a0065b34f945a49c728ec0b1230860 universe=C:\Users\ccoodduu\AppData\Local\Temp\LMPHeadless_39a0065b34f945a49c728ec0b1230860\Universe agenciesPath=C:\Users\ccoodduu\AppData\Local\Temp\LMPHeadless_39a0065b34f945a49c728ec0b1230860\Universe\Agencies agencies=0 clients=0 gameMode=Sandbox experiments=False kerbals=False zeroStartingKerbals=False scansat=False contracts=False commnet=False launchSites=False vesselOwnership=False commnetOptIn=False tooling=False trade=False hideCraft=False
+[15:01:51][LMP]: Creating file ROCScenario.txt
+[15:01:51][LMP]: Creating file DeployedScience.txt
+[15:01:51][LMP]: Creating file CommNetScenario.txt
+[15:01:51][LMP]: Creating file PartUpgradeManager.txt
+[15:01:51][LMP]: Creating file ProgressTracking.txt
+[15:01:51][LMP]: Creating file ResourceScenario.txt
+[15:01:51][LMP]: Creating file ScenarioAchievements.txt
+[15:01:51][LMP]: Creating file ScenarioDestructibles.txt
+[15:01:51][LMP]: Creating file SentinelScenario.txt
+[15:01:51][LMP]: Creating file VesselRecovery.txt
+[15:01:51][LMP]: Creating file ScenarioNewGameIntro.txt
+[15:01:51][LMP]: [LMP-DIAG] utc=2026-12-22T15:01:51.0632025Z session=bfc112ced1c24933912e3a86424e8b76 seq=2 event=agency.migration result=skipped reason=sandbox
+[15:01:51][Debug]: [Agency] Migration skipped: sandbox game mode.
+[15:01:51][Debug]: [Agency] Achievement registry rebuilt: 0 milestones claimed.
+[15:01:51][Info]: [Agency] Loaded 0 agencies at startup.
+[15:01:51][LMP]: [LMP-DIAG] utc=2026-12-22T15:01:51.0655506Z session=bfc112ced1c24933912e3a86424e8b76 seq=3 event=startup.agencies-loaded version=0.30.0.0 mvid=d04add20-5ead-42db-bc2e-57cfb7b8fb57 data=C:\Users\ccoodduu\AppData\Local\Temp\LMPHeadless_39a0065b34f945a49c728ec0b1230860 universe=C:\Users\ccoodduu\AppData\Local\Temp\LMPHeadless_39a0065b34f945a49c728ec0b1230860\Universe agenciesPath=C:\Users\ccoodduu\AppData\Local\Temp\LMPHeadless_39a0065b34f945a49c728ec0b1230860\Universe\Agencies agencies=0 clients=0 gameMode=Sandbox experiments=False kerbals=False zeroStartingKerbals=False scansat=False contracts=False commnet=False launchSites=False vesselOwnership=False commnetOptIn=False tooling=False trade=False hideCraft=False
+[15:01:51][Debug]: Loading plugins...
+[15:01:51][Debug]: Creating new subspace file
+[15:01:51][Debug]: Creating new start time file
+[15:01:51][LMP]: Starting 'Headless isolated test' on Address 127.0.0.1 Port 51295... 
+[15:01:51][Warning]: ListenAddress is not the unspecified address ([::] or 0.0.0.0). This is very unlikely to be correct and the server may not work.
+[15:01:51][LMP]: All systems up and running. Поехали!
+[15:01:51][Debug]: Could not check for a new agencies release: Response status code does not indicate success: 403 (rate limit exceeded).
+[15:01:51][LMP]: New client Connection from 127.0.0.1:53753
+[15:01:51][Debug]: Online Players: 0, connected: 1
+[15:01:51][LMP]: [LMP-DIAG] utc=2026-12-22T15:01:51.4719354Z session=bfc112ced1c24933912e3a86424e8b76 seq=4 event=receive.route player=Unknown agency=00000000-0000-0000-0000-000000000000 authenticated=False connection=Connected type=Handshake dataType=HandshakeRequestMsgData
+[15:01:51][Info]: [Agency] Created solo agency 'Solo-Joiner' id=8344093d-7c46-4d9b-9e82-e556a6fe7896 owner=Joiner(joiner-e97080e7faaf4053bc15f3c19cfd6a2f)
+[15:01:51][Info]: [Agency] Connect player=Joiner(joiner-e97080e7faaf4053bc15f3c19cfd6a2f) agency=8344093d-7c46-4d9b-9e82-e556a6fe7896
+[15:01:51][LMP]: Client Joiner (joiner-e97080e7faaf4053bc15f3c19cfd6a2f) handshake successful, LMP Version: 0.30.0, KSP Version: 1.12.5
+[15:01:51][LMP]: [LMP-DIAG] utc=2026-12-22T15:01:51.4909800Z session=bfc112ced1c24933912e3a86424e8b76 seq=5 event=handshake.reply player=Joiner agency=8344093d-7c46-4d9b-9e82-e556a6fe7896 authenticated=True connection=Connected outcome=HandshookSuccessfully
+[15:01:51][LMP]: [LMP-DIAG] utc=2026-12-22T15:01:51.4921162Z session=bfc112ced1c24933912e3a86424e8b76 seq=6 event=agency.sync player=Joiner agency=8344093d-7c46-4d9b-9e82-e556a6fe7896 authenticated=True connection=Connected agencies=1
+[15:01:51][LMP]: [LMP-DIAG] utc=2026-12-22T15:01:51.4922970Z session=bfc112ced1c24933912e3a86424e8b76 seq=7 event=agency.state player=Joiner agency=8344093d-7c46-4d9b-9e82-e556a6fe7896 authenticated=True connection=Connected members=1 funds=25000 science=0 reputation=0 tech=0
+[15:01:51][Debug]: Online Players: 1, connected: 1
+[15:01:51][LMP]: [LMP-DIAG] utc=2026-12-22T15:01:51.5730827Z session=bfc112ced1c24933912e3a86424e8b76 seq=8 event=receive.route player=Joiner agency=8344093d-7c46-4d9b-9e82-e556a6fe7896 authenticated=True connection=Connected type=Scenario dataType=ScenarioRequestMsgData
+[15:01:51][LMP]: [LMP-DIAG] utc=2026-12-22T15:01:51.5743055Z session=bfc112ced1c24933912e3a86424e8b76 seq=9 event=scenario.send player=Joiner agency=8344093d-7c46-4d9b-9e82-e556a6fe7896 authenticated=True connection=Connected module=ScenarioNewGameIntro route=global root=C:\Users\ccoodduu\AppData\Local\Temp\LMPHeadless_39a0065b34f945a49c728ec0b1230860\Universe\Scenarios
+[15:01:51][LMP]: [LMP-DIAG] utc=2026-12-22T15:01:51.5744475Z session=bfc112ced1c24933912e3a86424e8b76 seq=10 event=scenario.send player=Joiner agency=8344093d-7c46-4d9b-9e82-e556a6fe7896 authenticated=True connection=Connected module=ResourceScenario route=global root=C:\Users\ccoodduu\AppData\Local\Temp\LMPHeadless_39a0065b34f945a49c728ec0b1230860\Universe\Scenarios
+[15:01:51][LMP]: [LMP-DIAG] utc=2026-12-22T15:01:51.5744745Z session=bfc112ced1c24933912e3a86424e8b76 seq=11 event=scenario.send player=Joiner agency=8344093d-7c46-4d9b-9e82-e556a6fe7896 authenticated=True connection=Connected module=SentinelScenario route=global root=C:\Users\ccoodduu\AppData\Local\Temp\LMPHeadless_39a0065b34f945a49c728ec0b1230860\Universe\Scenarios
+[15:01:51][LMP]: [LMP-DIAG] utc=2026-12-22T15:01:51.5744905Z session=bfc112ced1c24933912e3a86424e8b76 seq=12 event=scenario.send player=Joiner agency=8344093d-7c46-4d9b-9e82-e556a6fe7896 authenticated=True connection=Connected module=VesselRecovery route=global root=C:\Users\ccoodduu\AppData\Local\Temp\LMPHeadless_39a0065b34f945a49c728ec0b1230860\Universe\Scenarios
+[15:01:51][LMP]: [LMP-DIAG] utc=2026-12-22T15:01:51.5745047Z session=bfc112ced1c24933912e3a86424e8b76 seq=13 event=scenario.send player=Joiner agency=8344093d-7c46-4d9b-9e82-e556a6fe7896 authenticated=True connection=Connected module=ROCScenario route=global root=C:\Users\ccoodduu\AppData\Local\Temp\LMPHeadless_39a0065b34f945a49c728ec0b1230860\Universe\Scenarios
+[15:01:51][LMP]: [LMP-DIAG] utc=2026-12-22T15:01:51.5745578Z session=bfc112ced1c24933912e3a86424e8b76 seq=14 event=scenario.send player=Joiner agency=8344093d-7c46-4d9b-9e82-e556a6fe7896 authenticated=True connection=Connected module=ScenarioDestructibles route=global root=C:\Users\ccoodduu\AppData\Local\Temp\LMPHeadless_39a0065b34f945a49c728ec0b1230860\Universe\Scenarios
+[15:01:51][LMP]: [LMP-DIAG] utc=2026-12-22T15:01:51.5745760Z session=bfc112ced1c24933912e3a86424e8b76 seq=15 event=scenario.send player=Joiner agency=8344093d-7c46-4d9b-9e82-e556a6fe7896 authenticated=True connection=Connected module=PartUpgradeManager route=global root=C:\Users\ccoodduu\AppData\Local\Temp\LMPHeadless_39a0065b34f945a49c728ec0b1230860\Universe\Scenarios
+[15:01:51][LMP]: [LMP-DIAG] utc=2026-12-22T15:01:51.5746408Z session=bfc112ced1c24933912e3a86424e8b76 seq=16 event=scenario.send player=Joiner agency=8344093d-7c46-4d9b-9e82-e556a6fe7896 authenticated=True connection=Connected module=ProgressTracking route=global root=C:\Users\ccoodduu\AppData\Local\Temp\LMPHeadless_39a0065b34f945a49c728ec0b1230860\Universe\Scenarios
+[15:01:51][LMP]: [LMP-DIAG] utc=2026-12-22T15:01:51.5746584Z session=bfc112ced1c24933912e3a86424e8b76 seq=17 event=scenario.send player=Joiner agency=8344093d-7c46-4d9b-9e82-e556a6fe7896 authenticated=True connection=Connected module=ScenarioAchievements route=global root=C:\Users\ccoodduu\AppData\Local\Temp\LMPHeadless_39a0065b34f945a49c728ec0b1230860\Universe\Scenarios
+[15:01:51][LMP]: [LMP-DIAG] utc=2026-12-22T15:01:51.5746734Z session=bfc112ced1c24933912e3a86424e8b76 seq=18 event=scenario.send player=Joiner agency=8344093d-7c46-4d9b-9e82-e556a6fe7896 authenticated=True connection=Connected module=CommNetScenario route=global root=C:\Users\ccoodduu\AppData\Local\Temp\LMPHeadless_39a0065b34f945a49c728ec0b1230860\Universe\Scenarios
+[15:01:51][LMP]: [LMP-DIAG] utc=2026-12-22T15:01:51.5747054Z session=bfc112ced1c24933912e3a86424e8b76 seq=19 event=scenario.send player=Joiner agency=8344093d-7c46-4d9b-9e82-e556a6fe7896 authenticated=True connection=Connected module=DeployedScience route=global root=C:\Users\ccoodduu\AppData\Local\Temp\LMPHeadless_39a0065b34f945a49c728ec0b1230860\Universe\Scenarios
+[15:01:51][LMP]: [LMP-DIAG] utc=2026-12-22T15:01:51.5747265Z session=bfc112ced1c24933912e3a86424e8b76 seq=20 event=scenario.send player=Joiner agency=8344093d-7c46-4d9b-9e82-e556a6fe7896 authenticated=True connection=Connected module=Funding route=agency root=C:\Users\ccoodduu\AppData\Local\Temp\LMPHeadless_39a0065b34f945a49c728ec0b1230860\Universe\Agencies\8344093d7c464d9b9e82e556a6fe7896\Scenarios
+[15:01:51][LMP]: [LMP-DIAG] utc=2026-12-22T15:01:51.5748407Z session=bfc112ced1c24933912e3a86424e8b76 seq=21 event=scenario.send player=Joiner agency=8344093d-7c46-4d9b-9e82-e556a6fe7896 authenticated=True connection=Connected module=ResearchAndDevelopment route=agency root=C:\Users\ccoodduu\AppData\Local\Temp\LMPHeadless_39a0065b34f945a49c728ec0b1230860\Universe\Agencies\8344093d7c464d9b9e82e556a6fe7896\Scenarios
+[15:01:51][LMP]: [LMP-DIAG] utc=2026-12-22T15:01:51.5748586Z session=bfc112ced1c24933912e3a86424e8b76 seq=22 event=scenario.send player=Joiner agency=8344093d-7c46-4d9b-9e82-e556a6fe7896 authenticated=True connection=Connected module=ContractSystem route=agency root=C:\Users\ccoodduu\AppData\Local\Temp\LMPHeadless_39a0065b34f945a49c728ec0b1230860\Universe\Agencies\8344093d7c464d9b9e82e556a6fe7896\Scenarios
+[15:01:51][LMP]: [LMP-DIAG] utc=2026-12-22T15:01:51.5748734Z session=bfc112ced1c24933912e3a86424e8b76 seq=23 event=scenario.send player=Joiner agency=8344093d-7c46-4d9b-9e82-e556a6fe7896 authenticated=True connection=Connected module=Reputation route=agency root=C:\Users\ccoodduu\AppData\Local\Temp\LMPHeadless_39a0065b34f945a49c728ec0b1230860\Universe\Agencies\8344093d7c464d9b9e82e556a6fe7896\Scenarios
+[15:01:51][Info]: [Agency] Sending 15 scenario modules to Joiner agency=8344093d-7c46-4d9b-9e82-e556a6fe7896
+[15:01:51][Info]: [Agency] Pushed career-state delta to Joiner: funds=25000 sci=0 rep=0
+[15:01:52][Debug]: Joiner sent Connection end message, reason: Headless fixture cleanup
+[15:01:52][Debug]: Online Players: 0, connected: 0
+[15:01:52][Debug]: Performing backups...
+[15:01:52][Debug]: Backups done
