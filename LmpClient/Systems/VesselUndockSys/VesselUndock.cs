@@ -59,6 +59,8 @@ namespace LmpClient.Systems.VesselUndockSys
 
                     protoPart.partRef.Undock(DockedInfo);
                     protoPart.partRef.vessel.id = NewVesselId;
+                    if (dockingNode != null) DockingPortUtil.SetUndocked(dockingNode);
+                    vessel.BackupVessel();
 
                     LockSystem.Singleton.FireVesselLocksEvents(NewVesselId);
 

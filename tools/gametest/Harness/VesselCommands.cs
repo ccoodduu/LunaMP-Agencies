@@ -55,31 +55,44 @@ namespace LmpTestHarness
             var goal = theirs.nodeTransform.position + theirs.nodeTransform.forward * (float)Number(args[1]);
             vessel.SetPosition(vessel.transform.position + goal - ours.nodeTransform.position);
             var velocity = target.rootPart.Rigidbody.velocity - theirs.nodeTransform.forward * (float)Number(args[2]);
-            foreach (var part in vessel.parts.Where(p => p.Rigidbody != null))
-            {
-                part.Rigidbody.velocity = velocity;
-                part.Rigidbody.angularVelocity = Vector3.zero;
-            }
-
+            SetVelocity(vessel, velocity);
             return ours.fsm.currentStateName + " / " + theirs.fsm.currentStateName;
         }
+
+        /// <summary>
+        /// Moves the active vessel straight away from another one, without packing it.
+        /// </summary>
+        public static object Retreat(string[] args)
+        {
+            var vessel = FlightGlobals.ActiveVessel;
+            var other = Find(args[0]);
+            vessel.SetPosition(vessel.transform.position + (Middle(vessel) - Middle(other)).normalized * (float)Number(args[1]));
+            SetVelocity(vessel, other.rootPart.Rigidbody.velocity);
+            return null;
+        }
+
+        public static object Distance(string[] args) => Vector3.Distance(Middle(FlightGlobals.ActiveVessel), Middle(Find(args[0])));
 
         public static object Undock(string[] args)
         {
             var port = FlightGlobals.ActiveVessel.FindPartModulesImplementing<ModuleDockingNode>()
-                .First(p => p.fsm.currentStateName.StartsWith("Docked (docker)"));
+                .FirstOrDefault(p => p.Events["Undock"].active) ?? throw new InvalidOperationException(
+                "No port offers to undock: " + string.Join(", ", ((List<string>)Ports()).ToArray()));
             port.Undock();
             return port.fsm.currentStateName;
         }
 
-        public static object Ports() => FlightGlobals.ActiveVessel.FindPartModulesImplementing<ModuleDockingNode>()
+        public static object Ports() => FlightGlobals.VesselsLoaded.SelectMany(v => v.FindPartModulesImplementing<ModuleDockingNode>())
             .Select(p => p.fsm?.currentStateName).ToList();
 
+        /// <summary>
+        /// Moves a kerbal to the other one of two docked vessels.
+        /// </summary>
         public static object Transfer(string[] args)
         {
             var vessel = FlightGlobals.ActiveVessel;
             var from = vessel.parts.First(p => p.protoModuleCrew.Any(c => c.name == args[0]));
-            var to = vessel.parts.First(p => p != from && p.protoModuleCrew.Count < p.CrewCapacity && p.partInfo.name.StartsWith(args[1]));
+            var to = vessel.parts.First(p => p.missionID != from.missionID && p.protoModuleCrew.Count < p.CrewCapacity);
             var transfer = CrewTransfer.Create(from, from.protoModuleCrew.First(c => c.name == args[0]), delegate { });
             transfer.MoveCrewTo(to);
             return to.flightID;
@@ -95,6 +108,34 @@ namespace LmpTestHarness
             return null;
         }
 
+        /// <summary>
+        /// The active kerbal takes a free external seat, like the button of the seat.
+        /// </summary>
+        public static object Board(string[] args)
+        {
+            var seat = Find(args[0]).FindPartModulesImplementing<KerbalSeat>().First(s => s.Occupant == null);
+            seat.BoardSeat();
+            if (seat.Occupant == null) throw new InvalidOperationException("KSP refused the seat");
+            return null;
+        }
+
+        public static object LeaveSeat(string[] args)
+        {
+            Occupied().First(s => s.Occupant.protoModuleCrew[0].name == args[0]).Occupant.FindModuleImplementing<KerbalEVA>().OnDeboardSeat();
+            return null;
+        }
+
+        public static object Seated() => Occupied().Select(s => s.Occupant.protoModuleCrew[0].name).ToList();
+
+        private static IEnumerable<KerbalSeat> Occupied() => FlightGlobals.VesselsLoaded
+            .SelectMany(v => v.FindPartModulesImplementing<KerbalSeat>()).Where(s => s.Occupant != null);
+
+        public static object Toggle(string[] args)
+        {
+            Find(args[0]).ActionGroups.ToggleGroup((KSPActionGroup)Enum.Parse(typeof(KSPActionGroup), args[1]));
+            return null;
+        }
+
         public static Dictionary<string, string> Seats(Vessel vessel)
         {
             var seats = new Dictionary<string, string>();
@@ -107,7 +148,7 @@ namespace LmpTestHarness
             return seats;
         }
 
-        private static Vessel Find(string id) => FlightGlobals.Vessels.First(v => v.id == new Guid(id));
+        internal static Vessel Find(string id) => FlightGlobals.Vessels.First(v => v.id == new Guid(id));
 
         /// <summary>
         /// From the bottom of the vessel to the top.
@@ -115,6 +156,21 @@ namespace LmpTestHarness
         private static IEnumerable<ModuleDockingNode> FreePorts(Vessel vessel) => vessel.FindPartModulesImplementing<ModuleDockingNode>()
             .Where(p => p.fsm.currentStateName == "Ready")
             .OrderBy(p => Vector3.Dot(p.nodeTransform.position - vessel.transform.position, vessel.transform.up));
+
+        /// <summary>
+        /// Vessel.CoM is not updated for the vessels of other players.
+        /// </summary>
+        private static Vector3 Middle(Vessel vessel) =>
+            vessel.parts.Aggregate(Vector3.zero, (sum, part) => sum + part.transform.position) / vessel.parts.Count;
+
+        private static void SetVelocity(Vessel vessel, Vector3 velocity)
+        {
+            foreach (var part in vessel.parts.Where(p => p.Rigidbody != null))
+            {
+                part.Rigidbody.velocity = velocity;
+                part.Rigidbody.angularVelocity = Vector3.zero;
+            }
+        }
 
         private static double Number(string text) => double.Parse(text, CultureInfo.InvariantCulture);
     }

@@ -1,6 +1,7 @@
 ﻿using LmpClient.Base;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
+using LmpClient.Systems.VesselProtoSys;
 using LmpClient.Systems.VesselRemoveSys;
 using LmpClient.Systems.Warp;
 using LmpClient.VesselUtilities;
@@ -41,6 +42,10 @@ namespace LmpClient.Systems.VesselCoupleSys
             System.MessageSender.SendVesselCouple(partFrom.vessel, partTo.flightID, removedVesselId, partFrom.flightID, trigger);
 
             CompleteAccepted(partFrom.vessel.id, removedVesselId, trigger);
+
+            //KSP is still docking, so send the vessel again when the ports, claw or seat are in their final state. Only we have that
+            //state. And if nobody controlled the other vessel, nobody else might send it
+            VesselProtoSystem.Singleton.DelayedSendVesselMessage(partFrom.vessel.id, 0.5f, trigger != CoupleTrigger.DockingNode, "Parts coupled");
         }
 
         public static void CompleteAccepted(Guid survivorId, Guid removedVesselId, CoupleTrigger trigger)
@@ -60,6 +65,8 @@ namespace LmpClient.Systems.VesselCoupleSys
             }
             else
             {
+                //Undocking, resources and part changes look up the part in the proto vessel
+                vessel.BackupVessel();
                 JumpIfVesselOwnerIsInFuture(vessel.id);
             }
 

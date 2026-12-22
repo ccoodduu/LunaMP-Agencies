@@ -45,7 +45,8 @@ namespace LmpClient.Systems.VesselCoupleSys
                     queue.Clear();
                 }
 
-                if (msgData.GameTime <= TimeSyncSystem.UniversalTime)
+                //In our own subspace a later time only means that our clock is a bit behind. The merged vessel may arrive next, so do not wait
+                if (msgData.GameTime <= TimeSyncSystem.UniversalTime || msgData.SubspaceId == WarpSystem.Singleton.CurrentSubspace)
                 {
                     VesselCouple.ProcessCouple(msgData);
                 }

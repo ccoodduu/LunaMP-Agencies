@@ -40,7 +40,7 @@ namespace LmpTestHarness
             _verbs["dump"] = _ => Dump();
             _verbs["connect"] = Connect;
             _verbs["disconnect"] = _ => { MainSystem.Singleton.DisconnectFromGame(); return null; };
-            _verbs["scene"] = a => { HighLogic.LoadScene((GameScenes)Enum.Parse(typeof(GameScenes), a[0])); return null; };
+            _verbs["scene"] = LoadScene;
             _verbs["launch"] = Launch;
             _verbs["eva"] = _ => Eva();
             _verbs["stand"] = Stand;
@@ -63,12 +63,21 @@ namespace LmpTestHarness
             _verbs["rendezvous"] = VesselCommands.Rendezvous;
             _verbs["approach"] = VesselCommands.Approach;
             _verbs["undock"] = VesselCommands.Undock;
+            _verbs["retreat"] = VesselCommands.Retreat;
+            _verbs["distance"] = VesselCommands.Distance;
             _verbs["ports"] = _ => VesselCommands.Ports();
             _verbs["transfer"] = VesselCommands.Transfer;
             _verbs["fly"] = VesselCommands.Fly;
+            _verbs["toggle"] = VesselCommands.Toggle;
+            _verbs["board"] = VesselCommands.Board;
+            _verbs["leaveseat"] = VesselCommands.LeaveSeat;
+            _verbs["seated"] = _ => VesselCommands.Seated();
+            _verbs["type"] = a => FlightGlobals.ActiveVessel.vesselType = (VesselType)Enum.Parse(typeof(VesselType), a[0]);
             _verbs["rate"] = ClockCommands.Rate;
             _verbs["warpto"] = ClockCommands.WarpTo;
             _verbs["clock"] = _ => ClockCommands.Clock();
+            _verbs["behind"] = ClockCommands.Behind;
+            _verbs["acceptdocking"] = AgencyCommands.AcceptDocking;
             _verbs["freeiva"] = FreeIvaCommands.Run;
             _verbs["walk"] = _ => { Lmp("KscWalk.KscWalkSystem", "StartWalk"); return null; };
             _verbs["window"] = a => { MainSystem.ToolbarShowGui = bool.Parse(a[0]); return null; };
@@ -165,6 +174,8 @@ namespace LmpTestHarness
                 ["seats"] = VesselCommands.Seats(vessel),
                 ["crew"] = vessel.GetVesselCrew().Select(c => c.name).ToList(),
                 ["control"] = LockSystem.LockQuery.GetControlLockOwner(vessel.id),
+                ["update"] = LockSystem.LockQuery.GetUpdateLockOwner(vessel.id),
+                ["lights"] = vessel.ActionGroups[KSPActionGroup.Light],
             };
 
             info["tag"] = vessel.loaded ? NameTag(vessel) : null;
@@ -194,6 +205,21 @@ namespace LmpTestHarness
             if (!(Lmp("Label.PlayerNameTags", "AreShown") is true) || !(Lmp("Label.PlayerNameTags", "TryGetTag", tag) is true)) return null;
             var position = (Vector2)tag[2];
             return new Dictionary<string, object> { ["player"] = tag[1], ["x"] = position.x, ["y"] = position.y };
+        }
+
+        /// <summary>
+        /// Saves like KSP's buttons do. The next scene loads the saved game, so without it old vessels come back.
+        /// </summary>
+        private static object LoadScene(string[] args)
+        {
+            if (HighLogic.LoadedSceneIsFlight) AccessTools.Method(typeof(FlightGlobals), "ClearpersistentIdDictionaries").Invoke(null, null);
+            if (HighLogic.LoadedSceneIsFlight || HighLogic.LoadedScene == GameScenes.SPACECENTER || HighLogic.LoadedScene == GameScenes.TRACKSTATION)
+            {
+                GamePersistence.SaveGame(HighLogic.CurrentGame.Updated(), "persistent", HighLogic.SaveFolder, SaveMode.OVERWRITE);
+            }
+
+            HighLogic.LoadScene((GameScenes)Enum.Parse(typeof(GameScenes), args[0]));
+            return null;
         }
 
         private static object Connect(string[] args)
@@ -235,8 +261,8 @@ namespace LmpTestHarness
         }
 
         /// <summary>
-        /// Puts the active kerbal upright on the ground, the given meters to the north and east. A drop from the hatch often ends
-        /// in a long ragdoll.
+        /// Puts the active kerbal upright on the ground, the given meters to the north and east of itself or of another vessel. A drop from
+        /// the hatch often ends in a long ragdoll.
         /// </summary>
         private static object Stand(string[] args)
         {
@@ -249,7 +275,8 @@ namespace LmpTestHarness
 
             var up = (Vector3)vessel.upAxis;
             float Meters(int index) => args.Length > index ? float.Parse(args[index], System.Globalization.CultureInfo.InvariantCulture) : 0;
-            var beside = vessel.transform.position + (Vector3)vessel.north * Meters(0) + (Vector3)vessel.east * Meters(1);
+            var origin = args.Length > 2 ? VesselCommands.Find(args[2]) : vessel;
+            var beside = origin.transform.position + (Vector3)vessel.north * Meters(0) + (Vector3)vessel.east * Meters(1);
             if (!Physics.Raycast(beside + up * 50, -up, out var ground, 5000, scenery)) throw new InvalidOperationException("No ground there");
             vessel.SetRotation(Quaternion.LookRotation(vessel.north, up));
             Move(eva, ground.point + up * 0.4f);

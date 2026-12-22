@@ -116,7 +116,7 @@ namespace LmpClient.Systems.VesselRemoveSys
                 return;
 
             LunaLog.Log($"[LMP]: Killing vessel {killVessel.id}. Reason: {reason}");
-            SwitchVesselIfKillingActiveVessel(killVessel);
+            var mustLeaveFlight = !SwitchVesselIfKillingActiveVessel(killVessel);
 
             try
             {
@@ -147,6 +147,8 @@ namespace LmpClient.Systems.VesselRemoveSys
             {
                 LunaLog.LogError($"[LMP]: Error destroying vessel: {killException}");
             }
+
+            if (mustLeaveFlight) LeaveFlight();
         }
 
         #endregion
@@ -172,21 +174,40 @@ namespace LmpClient.Systems.VesselRemoveSys
 
         #region Private methods
 
-        private static void SwitchVesselIfKillingActiveVessel(Vessel killVessel)
+        /// <summary>
+        /// Returns false when the active vessel dies and there is no other vessel to switch to
+        /// </summary>
+        private static bool SwitchVesselIfKillingActiveVessel(Vessel killVessel)
         {
-            if (FlightGlobals.ActiveVessel && FlightGlobals.ActiveVessel.id == killVessel.id)
+            if (!FlightGlobals.ActiveVessel || FlightGlobals.ActiveVessel.id != killVessel.id) return true;
+
+            if (FlightGlobals.fetch != null) FlightGlobals.fetch.SetVesselTarget(null);
+            LunaScreenMsg.PostScreenMessage(LocalizationContainer.ScreenText.SpectatingRemoved, 10f, ScreenMessageStyle.UPPER_CENTER);
+
+            //Try to switch to a nearby loaded vessel...
+            var otherVessel = FlightGlobals.FindNearestControllableVessel(killVessel);
+            if (otherVessel == null) return false;
+
+            FlightGlobals.ForceSetActiveVessel(otherVessel);
+            return true;
+        }
+
+        /// <summary>
+        /// The space center loads the saved game. Without saving first, the vessels of that older save come back,
+        /// also those that were docked to another vessel or removed since then
+        /// </summary>
+        private static void LeaveFlight()
+        {
+            try
             {
-                if (FlightGlobals.fetch != null) FlightGlobals.fetch.SetVesselTarget(null);
-
-                //Try to switch to a nearby loaded vessel...
-                var otherVessel = FlightGlobals.FindNearestControllableVessel(killVessel);
-                if (otherVessel != null)
-                    FlightGlobals.ForceSetActiveVessel(otherVessel);
-                else
-                    HighLogic.LoadScene(GameScenes.SPACECENTER);
-
-                LunaScreenMsg.PostScreenMessage(LocalizationContainer.ScreenText.SpectatingRemoved, 10f, ScreenMessageStyle.UPPER_CENTER);
+                GamePersistence.SaveGame(HighLogic.CurrentGame.Updated(), "persistent", HighLogic.SaveFolder, SaveMode.OVERWRITE);
             }
+            catch (Exception e)
+            {
+                LunaLog.LogError($"[LMP]: Error saving the game before leaving the flight: {e}");
+            }
+
+            HighLogic.LoadScene(GameScenes.SPACECENTER);
         }
 
         #endregion

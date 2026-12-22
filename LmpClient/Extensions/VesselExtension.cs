@@ -142,7 +142,8 @@ namespace LmpClient.Extensions
                 }
             }
 
-            foreach (var crew in vessel.GetVesselCrew())
+            //GetVesselCrew returns the list that RemoveCrew changes
+            foreach (var crew in vessel.GetVesselCrew().ToArray())
             {
                 vessel.RemoveCrew(crew);
             }

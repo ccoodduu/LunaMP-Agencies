@@ -62,6 +62,8 @@ internal sealed record OwnershipResultSnapshot(int Generation, Guid RequestId, G
 internal sealed record DockStatusSnapshot(int Generation, Guid RequestId, Guid SourceVesselId, Guid TargetVesselId,
     Guid RequesterAgencyId, DockConsentStatus Status, long ExpiresUtcTicks, string Reason, Guid OperationId, Guid GrantId) : BotSnapshot(Generation);
 internal sealed record VesselProtoSnapshot(int Generation, Guid VesselId, string Text) : BotSnapshot(Generation);
+internal sealed record VesselCoupleSnapshot(int Generation, Guid VesselId, Guid CoupledVesselId) : BotSnapshot(Generation);
+internal sealed record VesselRemoveSnapshot(int Generation, Guid VesselId) : BotSnapshot(Generation);
 internal sealed record VesselOwnerSnapshot(Guid VesselId, Guid OwnerAgencyId, IReadOnlyList<Guid> CoOwners, VesselDockingPolicy Policy);
 internal sealed record OwnershipMapSnapshot(int Generation, bool Ready, long Revision, IReadOnlyList<VesselOwnerSnapshot> Records) : BotSnapshot(Generation);
 internal sealed record ScenarioSnapshot(int Generation, IReadOnlyDictionary<string, string> Modules) : BotSnapshot(Generation);
@@ -174,6 +176,7 @@ internal sealed class BotClient : IAsyncDisposable
         => WaitForAsync<StatusSnapshot>(s => s.Status == NetConnectionStatus.Disconnected, cancellationToken);
 
     public void RequestScenarios() => Send<ScenarioCliMsg, ScenarioRequestMsgData>(_ => { });
+    public IReadOnlyList<BotSnapshot> Unread { get { lock (_gate) { ThrowIfFaulted(); return _pending.ToArray(); } } }
     public IReadOnlyList<string> ProgressKinds { get { lock (_gate) { ThrowIfFaulted(); return _pending.OfType<ProgressSnapshot>().Select(p => p.Kind).ToArray(); } } }
     public void SendContract(Guid contract, string text) => Send<ShareProgressCliMsg, ShareProgressContractsMsgData>(d =>
     {
@@ -459,6 +462,8 @@ internal sealed class BotClient : IAsyncDisposable
         AgencyDockStatusMsgData d => new DockStatusSnapshot(generation, d.RequestId, d.SourceVesselId, d.TargetVesselId, d.RequesterAgencyId, d.Status, d.ExpiresUtcTicks, d.Reason, d.OperationId, d.GrantId),
         AgencyVesselMapSyncMsgData d => new OwnershipMapSnapshot(generation, d.OwnershipSnapshotPresent, d.OwnershipRevision, Array.AsReadOnly(d.OwnershipSnapshotPresent ? d.OwnershipRecords.Select(CopyOwnership).ToArray() : d.VesselIds.Select((id, index) => new VesselOwnerSnapshot(id, d.AgencyIds[index], Array.Empty<Guid>(), VesselDockingPolicy.Nobody)).ToArray())),
         AgencyVesselMapEntryMsgData d => new OwnershipMapSnapshot(generation, d.OwnershipSnapshotPresent, d.OwnershipRevision, Array.AsReadOnly(!d.OwnershipSnapshotPresent ? new[] { new VesselOwnerSnapshot(d.VesselId, d.AgencyId, Array.Empty<Guid>(), VesselDockingPolicy.Nobody) } : d.OwnershipRecord == null ? Array.Empty<VesselOwnerSnapshot>() : new[] { CopyOwnership(d.OwnershipRecord) })),
+        VesselCoupleMsgData d => new VesselCoupleSnapshot(generation, d.VesselId, d.CoupledVesselId),
+        VesselRemoveMsgData d => new VesselRemoveSnapshot(generation, d.VesselId),
         VesselProtoMsgData d => new VesselProtoSnapshot(generation, d.VesselId, Encoding.UTF8.GetString(d.Data, 0, d.NumBytes)),
         KerbalReplyMsgData d => new KerbalRosterSnapshot(generation, CopyRoster(d)),
         KerbalProtoMsgData d => new KerbalProtoSnapshot(generation, CopyKerbal(d.Kerbal)),
