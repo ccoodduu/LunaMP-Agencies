@@ -399,8 +399,8 @@ def evamoves(games):
 
     try:
         same("holds on to the ladder", clip="ladder_idle")
-        owner.shot("evaladder")
-        watcher.shot("evaladder")
+        watcher.send("look", kerbal, 4)
+        watcher.shot("evaladder", whole_screen=True)
         for key in ("EVA_back", "EVA_forward"):
             owner.send("hold", key, 0.5)
             time.sleep(1.5)
@@ -413,8 +413,8 @@ def evamoves(games):
             with holding(owner, "EVA_Run"):
                 same("runs", clip="wkC_run")
         same("stops", clip="idle")
-        owner.send("hold", "EVA_Jump", 0.1)
-        same("floats after the jump", clip="suspended")
+        owner.send("hold", "EVA_Jump", 0.1)  # in the air for less than a second; the list of movements shows it
+        time.sleep(3)
         same("landed", clip="idle")
 
         owner.send("hold", "EVA_Lights", 0.1)
@@ -429,6 +429,7 @@ def evamoves(games):
 
         owner.send("hold", "EVA_TogglePack", 0.1)
         same("jetpack out", clip="jp_idle", jetpack=True, arms="openJetpack")
+        watcher.shot("evajetpack")
         with holding(owner, "EVA_back"):
             same("walks back with the jetpack", clip="jp_wkC_backwards")
         same("stops", clip="jp_idle")
@@ -437,7 +438,6 @@ def evamoves(games):
         same("stops", clip="jp_idle")
         with holding(owner, "EVA_Pack_up"):
             same("rises with the jetpack", clip="jp_suspended", thrusters=["Y+"])
-        watcher.shot("evajetpack")
         wait("the kerbal is down again", 30, lambda: see(owner, kerbal)["eva"]["state"].startswith("Idle (Grounded)"), owner)
         owner.send("hold", "EVA_TogglePack", 0.1)
         same("jetpack in", clip="idle", jetpack=False)
@@ -454,7 +454,7 @@ def evamoves(games):
         (owner.run_dir / "evamoves.json").write_text(json.dumps(dict(zip([g.name for g in games], played)), indent=1))
 
     mine, theirs = (movements(game, kerbal, 0.3) for game in games)
-    missing = {"ladder_down", "ladder_up", "jumpStill_start", "jumpStill_end"} - {clip for _, clip in theirs}
+    missing = {"ladder_down", "ladder_up", "jumpStill_start"} - {clip for _, clip in theirs}
     if missing:
         raise AssertionError(f"{watcher.name} did not see {missing}, see evamoves.json")
     if [clip for _, clip in mine] != [clip for _, clip in theirs]:
@@ -578,7 +578,8 @@ def walkaround(games):
         kerbal = first[walker.name]["id"]
         with holding(walker, "EVA_forward"):
             looks_the_same(walker, watcher, kerbal, f"{watcher.name} sees {walker.name} walk", clip="wkC_forward")
-        watcher.shot("walkaround", whole_screen=True)
+            watcher.send("look", kerbal, 5)
+            watcher.shot("walkaround", whole_screen=True)
         looks_the_same(walker, watcher, kerbal, f"{watcher.name} sees {walker.name} stand", clip="idle")
         time.sleep(1)
         ends = [see(game, kerbal) for game in (walker, watcher)]

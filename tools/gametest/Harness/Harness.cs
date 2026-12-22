@@ -57,6 +57,7 @@ namespace LmpTestHarness
             _verbs["freeiva"] = FreeIvaCommands.Run;
             _verbs["walk"] = _ => { Lmp("KscWalk.KscWalkSystem", "StartWalk"); return null; };
             _verbs["window"] = a => { MainSystem.ToolbarShowGui = bool.Parse(a[0]); return null; };
+            _verbs["look"] = Look;
             _verbs["shot"] = Shot;
             _verbs["screen"] = Screenshot;
             _verbs["quit"] = _ => { Application.Quit(); return null; };
@@ -303,6 +304,16 @@ namespace LmpTestHarness
             UnityEngine.Rendering.OnDemandRendering.renderFrameInterval = interval;
             File.WriteAllBytes(file, image.EncodeToPNG());
             Destroy(image);
+        }
+
+        /// <summary>
+        /// Points the camera at a vessel from the given distance.
+        /// </summary>
+        private static object Look(string[] args)
+        {
+            FlightCamera.SetTarget(FlightGlobals.Vessels.First(v => v.id == new Guid(args[0])));
+            FlightCamera.fetch.SetDistanceImmediate(float.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture));
+            return null;
         }
 
         private static object Hold(string[] args)

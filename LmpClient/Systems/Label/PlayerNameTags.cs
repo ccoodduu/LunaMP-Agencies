@@ -26,7 +26,11 @@ namespace LmpClient.Systems.Label
 
             if (_text == null)
             {
-                _text = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.LowerCenter, fontStyle = FontStyle.Bold, fontSize = 13, wordWrap = false };
+                _text = new GUIStyle(HighLogic.Skin.label)
+                {
+                    alignment = TextAnchor.LowerCenter, fontStyle = FontStyle.Bold, fontSize = 14, wordWrap = false,
+                    clipping = TextClipping.Overflow, padding = new RectOffset()
+                };
                 _shadow = new GUIStyle(_text) { normal = { textColor = Color.black } };
             }
 
