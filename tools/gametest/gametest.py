@@ -630,13 +630,13 @@ def fall_behind(slow, other, seconds):
         return abs(seen[1] - seen[0] - seconds) < 0.04
 
     try:
-        wait(f"the clock of {slow.name} is {seconds} s behind", 20, behind)
+        wait(f"the clock of {slow.name} is {seconds} s behind", 45, behind)  # LMP slows the game down to 85 % at most
     except TimeoutError as error:
         raise TimeoutError(f"{error}: {seen}") from None
 
 
 def dock_behind(games):
-    """B docks to A, whose clock is 0.3 s behind. First without vessels that belong to an agency, then with them."""
+    """B docks to A, whose clock is behind. First without vessels that belong to an agency, then with them."""
     host, guest = games
     try:
         for owned in (False, True):
@@ -650,7 +650,8 @@ def dock_behind(games):
             rendezvous(host, guest)
             station = active(host)["id"]
             guest.send("type", "Lander")
-            fall_behind(host, guest, 0.3)
+            # The server takes more than a second to approve the docking of owned vessels.
+            fall_behind(host, guest, 2.5 if owned else 0.3)
             before = agree(games, "both see two vessels", 20, two_vessels)
             dock(guest, station, host if owned else None)
             time.sleep(3)
