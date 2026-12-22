@@ -511,12 +511,17 @@ def docking(games):
         pilot.send("retreat", other, 30)
         for game in games:
             ports_are(game, {"Ready"})
+        time.sleep(3)
+        seen = [pilot.send("distance", other), passenger.send("distance", active(pilot)["id"] if active(passenger)["id"] == other else other)]
+        print(f"     before the change of control: {seen[0]:.1f} m apart for {pilot.name}, {seen[1]:.1f} m for {passenger.name}")
+        if abs(seen[0] - seen[1]) > 1:
+            raise AssertionError("the players do not see the vessels in the same places")
         wait(f"{passenger.name} may switch to the other vessel", 30, lambda: passenger.send("switch", other), passenger)
         wait(f"{passenger.name} controls it", 20, lambda: active(passenger)["control"] == f"Player{passenger.name}", passenger)
         time.sleep(3)
         apart = [game.send("distance", vessel) for game, vessel in ((pilot, other), (passenger, active(pilot)["id"]))]
         print(f"     {apart[0]:.1f} m apart for {pilot.name}, {apart[1]:.1f} m for {passenger.name}")
-        if any(abs(meters - 37) > 6 for meters in apart):  # 30 m and the 7 m between the middles of two docked vessels
+        if abs(apart[0] - apart[1]) > 1 or any(abs(meters - 37) > 6 for meters in apart):  # 30 m and 7 m between the middles of docked vessels
             raise AssertionError("the vessels did not stay where they were")
 
 
