@@ -709,7 +709,7 @@ def seat(games):
     time.sleep(3)
     expect("the kerbal is still in the seat", crew, parts + 1)
     print(f"     seated: {[game.send('seated') for game in games]}, control: {active(driver)['control']}")
-    walker.send("leaveseat", crew[0])
+    driver.send("leaveseat", crew[0])  # the one who controls the rover
     expect("both see the empty seat", [], parts)
     agree(games, "both see the kerbal beside the rover", 20, lambda v: sorted(k for x in v.values() if x["type"] == "EVA" for k in x["crew"]))
 
