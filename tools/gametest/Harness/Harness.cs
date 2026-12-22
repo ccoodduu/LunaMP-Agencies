@@ -64,6 +64,9 @@ namespace LmpTestHarness
             _verbs["freeiva"] = FreeIvaCommands.Run;
             _verbs["agency"] = _ => AgencyCommands.State();
             _verbs["clicksite"] = AgencyCommands.ClickLaunchSite;
+            _verbs["editor"] = _ => DlcCommands.Editor();
+            _verbs["hiddenparts"] = _ => DlcCommands.HiddenParts();
+            _verbs["refusedparts"] = _ => DlcCommands.RefusedParts();
             _verbs["shot"] = Shot;
             _verbs["quit"] = _ => { Application.Quit(); return null; };
 
@@ -109,6 +112,7 @@ namespace LmpTestHarness
         {
             ["scene"] = HighLogic.LoadedScene.ToString(),
             ["lmp"] = MainSystem.NetworkState.ToString(),
+            ["lmpStatus"] = MainSystem.Singleton.Status,
             ["flightReady"] = HighLogic.LoadedSceneIsFlight && FlightGlobals.ready,
             ["activeVessel"] = HighLogic.LoadedSceneIsFlight ? FlightGlobals.ActiveVessel?.vesselName : null,
             ["ut"] = HighLogic.CurrentGame != null && Planetarium.fetch != null ? Planetarium.GetUniversalTime() : 0,

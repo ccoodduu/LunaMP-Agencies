@@ -66,6 +66,14 @@ namespace LmpClient.Extensions
                     return true;
                 }
 
+                if (ServerDlcs.IsExcluded(pps.partInfo))
+                {
+                    if (verboseErrors)
+                        LunaLog.LogWarning($"Protovessel {pv.vesselID} ({pv.vesselName}) contains '{pps.partName}' of a DLC that this server plays without. Skipping load.");
+
+                    return true;
+                }
+
                 var missingResource = pps.resources.FirstOrDefault(r => !PartResourceLibrary.Instance.resourceDefinitions.Contains(r.resourceName));
                 if (missingResource != null && verboseErrors)
                 {

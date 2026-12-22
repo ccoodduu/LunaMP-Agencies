@@ -67,6 +67,12 @@ namespace Server.Settings.Definition
                             "Read this wiki page: https://github.com/LunaMultiplayer/LunaMultiplayer/wiki/Mod-file to understand how it works")]
         public bool ModControl { get; set; } = true;
 
+        [XmlComment(Value = "Play with the DLC Making History. true: nobody can join without it. false: nobody can use its parts, suits and launch sites")]
+        public bool DlcMakingHistory { get; set; } = false;
+
+        [XmlComment(Value = "Play with the DLC Breaking Ground. true: nobody can join without it. false: nobody can use its parts and suits")]
+        public bool DlcBreakingGround { get; set; } = false;
+
         [XmlComment(Value = "How many untracked asteroids to spawn into the universe. 0 = Disabled")]
         public int NumberOfAsteroids { get; set; } = 5;
 

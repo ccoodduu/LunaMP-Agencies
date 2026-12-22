@@ -35,7 +35,7 @@ Missing: a kerbal of one's own for each player (today both use the same one), an
 | HUDReplacer, ZTheme, KerbalEngineer | Local UI: check that LMP's windows still work |
 | 000_Harmony, ModuleManager | Libraries: check the Harmony version LMP ships |
 | FreeIva | New code in M4 |
-| SquadExpansion | DLC: everyone needs the same DLC for its parts |
+| SquadExpansion | DLC: the server settings `DlcMakingHistory` and `DlcBreakingGround` say which ones belong to the game |
 | Sigma | Sigma Replacements, local graphics: test only |
 
 ## Out of scope for the first version

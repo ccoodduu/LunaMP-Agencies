@@ -1,4 +1,5 @@
 using Lidgren.Network;
+using LmpCommon.Dlc;
 using LmpCommon.Enums;
 using LmpCommon.Message.Base;
 using LmpCommon.Message.Types;
@@ -22,6 +23,7 @@ namespace LmpCommon.Message.Data.Handshake
         /// </summary>
         public int ServerAgenciesBuild;
         public int AgencyIdentityProtocol;
+        public KspDlc Dlcs;
 
         public override string ClassName { get; } = nameof(HandshakeReplyMsgData);
 
@@ -38,7 +40,8 @@ namespace LmpCommon.Message.Data.Handshake
             lidgrenMsg.Write(ServerStartTime);
             lidgrenMsg.Write(ModFileData);
             lidgrenMsg.Write(ServerAgenciesBuild);
-            if (AgencyIdentityProtocol != 0) lidgrenMsg.Write(AgencyIdentityProtocol);
+            if (AgencyIdentityProtocol != 0 || Dlcs != KspDlc.None) lidgrenMsg.Write(AgencyIdentityProtocol);
+            if (Dlcs != KspDlc.None) lidgrenMsg.Write((byte)Dlcs);
         }
 
         internal override void InternalDeserialize(NetIncomingMessage lidgrenMsg)
@@ -62,12 +65,15 @@ namespace LmpCommon.Message.Data.Handshake
             AgencyIdentityProtocol = 0;
             if (lidgrenMsg.LengthBits - lidgrenMsg.Position >= 32)
                 AgencyIdentityProtocol = lidgrenMsg.ReadInt32();
+            Dlcs = KspDlc.None;
+            if (lidgrenMsg.LengthBits - lidgrenMsg.Position >= 8)
+                Dlcs = (KspDlc)lidgrenMsg.ReadByte();
         }
 
         internal override int InternalGetMessageSize()
         {
             return base.InternalGetMessageSize() + sizeof(HandshakeReply) + Reason.GetByteCount() + sizeof(byte) //We write pad bits so it's size of byte
-                + sizeof(long) + ModFileData.GetByteCount() + sizeof(int) * 2;
+                + sizeof(long) + ModFileData.GetByteCount() + sizeof(int) * 2 + sizeof(KspDlc);
         }
     }
 }
