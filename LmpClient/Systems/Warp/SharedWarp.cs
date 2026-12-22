@@ -271,12 +271,24 @@ namespace LmpClient.Systems.Warp
             _setIndex = index;
             if (index != TimeWarp.CurrentRateIndex)
             {
+                if (TimeWarp.CurrentRateIndex == 0) PutOnRails();
                 Applying = true;
                 try { TimeWarp.SetRate(index, true, false); }
                 finally { Applying = false; }
             }
 
             return index > 0;
+        }
+
+        /// <summary>
+        /// KSP does this at the end of the frame. The plan has moved the planet by then, and the vessels would keep their old place
+        /// in space, up to thousands of kilometers from where they belong.
+        /// </summary>
+        private static void PutOnRails()
+        {
+            if (!HighLogic.LoadedSceneIsFlight) return;
+            foreach (var vessel in FlightGlobals.VesselsLoaded)
+                if (!vessel.packed) vessel.GoOnRails();
         }
 
         private static double Limit()
