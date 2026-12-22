@@ -84,5 +84,24 @@ namespace ServerTest
             Assert.IsFalse(LockSystem.LockQuery.LockExists(LockType.Control, _vessel1, null));
             Assert.IsTrue(LockSystem.LockQuery.LockExists(LockType.Control, _vessel2, null));
         }
+
+        /// <summary>
+        /// Two players must never be the same kerbal, and a player who takes another kerbal leaves the old one to others.
+        /// </summary>
+        [TestMethod]
+        public void TestAvatarIsOnePlayerPerKerbalAndOneKerbalPerPlayer()
+        {
+            Assert.IsTrue(LockSystem.AcquireLock(new LockDefinition(LockType.Avatar, _player1, "Jeb"), false, out _));
+            Assert.IsFalse(LockSystem.AcquireLock(new LockDefinition(LockType.Avatar, _player2, "Jeb"), false, out _));
+            Assert.AreEqual(_player1, LockSystem.LockQuery.GetAvatarPlayer("Jeb"));
+
+            Assert.IsTrue(LockSystem.AcquireLock(new LockDefinition(LockType.Avatar, _player1, "Bill"), false, out _));
+            Assert.IsNull(LockSystem.LockQuery.GetAvatarPlayer("Jeb"));
+            Assert.AreEqual("Bill", LockSystem.LockQuery.GetAvatarKerbal(_player1));
+            Assert.AreEqual(1, LockSystem.LockQuery.GetAllPlayerLocks(_player1).Count());
+
+            Assert.IsTrue(LockSystem.ReleaseLock(new LockDefinition(LockType.Avatar, _player1, "Bill")));
+            Assert.AreEqual(0, LockSystem.LockQuery.GetAllLocks().Count());
+        }
     }
 }

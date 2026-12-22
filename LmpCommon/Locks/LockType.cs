@@ -50,5 +50,11 @@ namespace LmpCommon.Locks
         /// A user can have several control locks depending on the settings.
         /// </summary>
         Control,
+
+        /// <summary>
+        /// The avatar lock specifies which player is which kerbal aboard a vessel or on EVA.
+        /// A kerbal is one player at most and a player is one kerbal at a time. Who decides about the kerbal is the "Kerbal" lock.
+        /// </summary>
+        Avatar,
     }
 }

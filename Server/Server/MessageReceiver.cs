@@ -42,6 +42,7 @@ namespace Server.Server
             [ClientMessageType.Screenshot] = new ScreenshotMsgReader(),
             [ClientMessageType.ShareProgress] = new ShareProgressMsgReader(),
             [ClientMessageType.Agency] = new AgencyMsgReader(),
+            [ClientMessageType.Aboard] = new AboardMsgReader(),
         };
 
         #endregion

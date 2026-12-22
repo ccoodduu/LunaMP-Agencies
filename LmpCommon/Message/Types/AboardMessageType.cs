@@ -1,0 +1,9 @@
+namespace LmpCommon.Message.Types
+{
+    public enum AboardMessageType
+    {
+        State = 0,
+        ControlRequest = 1,
+        ControlAnswer = 2,
+    }
+}
