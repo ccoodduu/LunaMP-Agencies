@@ -18,7 +18,8 @@ namespace Server.Agency
     /// and broadcast.
     ///
     /// <b>No-agency fallback:</b> every authenticated player has an agency.
-    /// If the player has no explicit agency, <see cref="EnsureSoloAgency"/>
+    /// A player without one joins the agency named in the setting
+    /// AgencyForNewPlayers. If that is empty, <see cref="EnsureSoloAgency"/>
     /// creates a private <c>solo-&lt;uniqueId&gt;</c> agency with IsSolo=true
     /// and makes them its sole owner. Solo agencies are not listed in the
     /// Browse UI but are otherwise identical to regular agencies. Dissolving
@@ -56,29 +57,10 @@ namespace Server.Agency
             var existing = GetAgencyForPlayer(uniqueId);
             if (existing != null) return existing;
 
-            var agency = new Agency
-            {
-                Id = Guid.NewGuid(),
-                Name = SoloNamePrefix + (string.IsNullOrEmpty(displayName) ? uniqueId : displayName),
-                OwnerUniqueId = uniqueId,
-                OwnerDisplayName = displayName ?? string.Empty,
-                CreatedUtcTicks = DateTime.UtcNow.Ticks,
-                IsSolo = true,
-                Funds = GameplaySettings.SettingsStore.StartingFunds,
-                Science = GameplaySettings.SettingsStore.StartingScience,
-                Reputation = GameplaySettings.SettingsStore.StartingReputation,
-            };
+            var agency = NewAgency(SoloNamePrefix + (string.IsNullOrEmpty(displayName) ? uniqueId : displayName), uniqueId, displayName, isSolo: true);
             agency.Members.Add(new Agency.Member { UniqueId = uniqueId, DisplayName = displayName ?? string.Empty });
-
-            if (!AgencyStore.Agencies.TryAdd(agency.Id, agency))
+            if (!Register(agency))
                 return GetAgencyForPlayer(uniqueId);
-
-            AgencyStore.PersistAgency(agency);
-            AgencyScenarioStore.EnsureBaselineForAgency(agency.Id,
-                agency.Funds, agency.Science, agency.Reputation);
-            if (GeneralSettings.SettingsStore.AgencyKerbalsPerAgency)
-                AgencyKerbalStore.InitializeNewAgency(agency.Id);
-            AgencyScenarioStore.BackupAgency(agency.Id);
 
             AgencyLaunchSiteStore.WarnUnassignedAgencies();
             LunaLog.Info($"[Agency] Created solo agency '{agency.Name}' id={agency.Id} owner={displayName}({uniqueId})");
@@ -86,14 +68,111 @@ namespace Server.Agency
             return agency;
         }
 
+        private static Agency NewAgency(string name, string ownerUniqueId, string ownerDisplayName, bool isSolo) => new Agency
+        {
+            Id = Guid.NewGuid(),
+            Name = name,
+            OwnerUniqueId = ownerUniqueId,
+            OwnerDisplayName = ownerDisplayName ?? string.Empty,
+            CreatedUtcTicks = DateTime.UtcNow.Ticks,
+            IsSolo = isSolo,
+            Funds = GameplaySettings.SettingsStore.StartingFunds,
+            Science = GameplaySettings.SettingsStore.StartingScience,
+            Reputation = GameplaySettings.SettingsStore.StartingReputation,
+        };
+
+        private static bool Register(Agency agency)
+        {
+            if (!AgencyStore.Agencies.TryAdd(agency.Id, agency)) return false;
+
+            AgencyStore.PersistAgency(agency);
+            AgencyScenarioStore.EnsureBaselineForAgency(agency.Id, agency.Funds, agency.Science, agency.Reputation);
+            if (GeneralSettings.SettingsStore.AgencyKerbalsPerAgency)
+                AgencyKerbalStore.InitializeNewAgency(agency.Id);
+            AgencyScenarioStore.BackupAgency(agency.Id);
+            return true;
+        }
+
+        /// <summary>
+        /// The agency named in the setting AgencyForNewPlayers, created when it does not exist.
+        /// Null when the setting is empty or not a valid name.
+        /// </summary>
+        public static Agency EnsureCommonAgency()
+        {
+            var name = GeneralSettings.SettingsStore.AgencyForNewPlayers?.Trim();
+            if (string.IsNullOrEmpty(name)) return null;
+
+            lock (AgencyLaunchSiteStore.MutationLock)
+            {
+                var agency = GetAgencyByName(name);
+                if (agency != null) return agency;
+
+                var problem = InvalidName(name);
+                if (problem != null)
+                {
+                    LunaLog.Error($"[Agency] AgencyForNewPlayers in GeneralSettings.xml is ignored: {problem}");
+                    return null;
+                }
+
+                // A career universe starts with a Default Agency without members, which holds the progress from before agencies existed.
+                agency = GetAgencyByName(AgencyMigration.DefaultAgencyName);
+                if (agency != null && agency.Members.Count == 0)
+                {
+                    RenameAgency(agency.Id, "server", name, isAdmin: true);
+                    return agency;
+                }
+
+                agency = NewAgency(name, AgencyMigration.ServerOwnerId, "server", isSolo: false);
+                Register(agency);
+                LunaLog.Info($"[Agency] Created the agency for new players '{agency.Name}' id={agency.Id}");
+                AgencyNetwork.BroadcastUpsert(agency);
+                return agency;
+            }
+        }
+
+        private static Agency JoinCommonAgency(string uniqueId, string displayName)
+        {
+            Agency agency;
+            lock (AgencyLaunchSiteStore.MutationLock)
+            {
+                agency = EnsureCommonAgency();
+                if (agency == null) return null;
+                AddMember(agency, uniqueId, displayName);
+            }
+            AgencyStore.PersistAgency(agency);
+            LunaLog.Info($"[Agency] New player {displayName}({uniqueId}) joined '{agency.Name}', the agency for new players");
+            AgencyNetwork.BroadcastUpsert(agency);
+            return agency;
+        }
+
+        /// <summary>The first member of an agency without members becomes its owner, so that a player can manage it.</summary>
+        private static void AddMember(Agency agency, string uniqueId, string displayName)
+        {
+            lock (agency.Lock)
+            {
+                if (agency.Members.Count == 0)
+                {
+                    agency.OwnerUniqueId = uniqueId;
+                    agency.OwnerDisplayName = displayName ?? string.Empty;
+                }
+                if (!agency.Members.Any(m => m.UniqueId == uniqueId))
+                    agency.Members.Add(new Agency.Member { UniqueId = uniqueId, DisplayName = displayName ?? string.Empty });
+            }
+        }
+
+        private static string InvalidName(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name)) return "Agency name cannot be empty.";
+            if (name.Length > 48) return "Agency name too long (max 48 chars).";
+            if (name.StartsWith(SoloNamePrefix, StringComparison.OrdinalIgnoreCase)) return $"'{SoloNamePrefix}' prefix is reserved for solo agencies.";
+            return null;
+        }
+
         public static (bool Success, string Message, Agency Agency) CreateAgency(string name, string ownerUniqueId, string ownerDisplayName)
         {
-            if (string.IsNullOrWhiteSpace(name))
-                return (false, "Agency name cannot be empty.", null);
-            if (name.Length > 48)
-                return (false, "Agency name too long (max 48 chars).", null);
-            if (name.StartsWith(SoloNamePrefix, StringComparison.OrdinalIgnoreCase))
-                return (false, $"'{SoloNamePrefix}' prefix is reserved for solo agencies.", null);
+            var problem = InvalidName(name);
+            if (problem != null)
+                return (false, problem, null);
             if (GetAgencyByName(name) != null)
                 return (false, $"Agency name '{name}' already in use.", null);
             if (string.IsNullOrEmpty(ownerUniqueId))
@@ -106,28 +185,10 @@ namespace Server.Agency
                 RemoveMemberInternal(existing, ownerUniqueId, "creating own agency");
             }
 
-            var agency = new Agency
-            {
-                Id = Guid.NewGuid(),
-                Name = name.Trim(),
-                OwnerUniqueId = ownerUniqueId,
-                OwnerDisplayName = ownerDisplayName ?? string.Empty,
-                CreatedUtcTicks = DateTime.UtcNow.Ticks,
-                IsSolo = false,
-                Funds = GameplaySettings.SettingsStore.StartingFunds,
-                Science = GameplaySettings.SettingsStore.StartingScience,
-                Reputation = GameplaySettings.SettingsStore.StartingReputation,
-            };
+            var agency = NewAgency(name.Trim(), ownerUniqueId, ownerDisplayName, isSolo: false);
             agency.Members.Add(new Agency.Member { UniqueId = ownerUniqueId, DisplayName = ownerDisplayName ?? string.Empty });
-
-            if (!AgencyStore.Agencies.TryAdd(agency.Id, agency))
+            if (!Register(agency))
                 return (false, "Failed to register agency (id collision).", null);
-
-            AgencyStore.PersistAgency(agency);
-            AgencyScenarioStore.EnsureBaselineForAgency(agency.Id, agency.Funds, agency.Science, agency.Reputation);
-            if (GeneralSettings.SettingsStore.AgencyKerbalsPerAgency)
-                AgencyKerbalStore.InitializeNewAgency(agency.Id);
-            AgencyScenarioStore.BackupAgency(agency.Id);
 
             ApplyClientAgencyAssignment(ownerUniqueId, agency.Id,
                 $"Created agency '{agency.Name}'. Reconnecting to load its career state.");
@@ -170,11 +231,30 @@ namespace Server.Agency
                 }
             }
             AgencyStore.PersistAgency(agency);
+            if (string.Equals(before, GeneralSettings.SettingsStore.AgencyForNewPlayers?.Trim(), StringComparison.OrdinalIgnoreCase))
+                RenameInSettings(agency.Name);
             LunaLog.Info($"[Agency] Rename id={agencyId} '{before}'->'{agency.Name}' actor={actorUniqueId} admin={isAdmin}");
             if (promoted)
                 LunaLog.Info($"[Agency] Promoted solo agency id={agencyId} '{before}' to a public agency named '{agency.Name}' actor={actorUniqueId}");
             AgencyNetwork.BroadcastUpsert(agency);
             return (true, $"Renamed to '{agency.Name}'.");
+        }
+
+        /// <summary>
+        /// Otherwise the next new player would found a second agency under the old name.
+        /// </summary>
+        private static void RenameInSettings(string newName)
+        {
+            GeneralSettings.SettingsStore.AgencyForNewPlayers = newName;
+            try
+            {
+                foreach (var change in new GeneralSettings().Edit(s => s.AgencyForNewPlayers = newName))
+                    LunaLog.Normal($"GeneralSettings.xml changed: {change}");
+            }
+            catch (Exception e)
+            {
+                LunaLog.Error($"Set AgencyForNewPlayers to '{newName}' in GeneralSettings.xml, the server could not write it: {e.Message}");
+            }
         }
 
         public static (bool Success, string Message) DeleteAgency(Guid agencyId, string actorUniqueId, bool isAdmin, bool force)
@@ -491,11 +571,7 @@ namespace Server.Agency
                 RemoveMemberInternal(current, targetUniqueId, "admin-moved");
             }
 
-            lock (target.Lock)
-            {
-                if (!target.Members.Any(m => m.UniqueId == targetUniqueId))
-                    target.Members.Add(new Agency.Member { UniqueId = targetUniqueId, DisplayName = displayName });
-            }
+            AddMember(target, targetUniqueId, displayName);
             AgencyStore.PersistAgency(target);
             ApplyClientAgencyAssignment(targetUniqueId, target.Id,
                 $"An admin moved you to '{target.Name}'. Reconnecting to load its career state.");
@@ -653,6 +729,7 @@ namespace Server.Agency
             if (client == null || string.IsNullOrEmpty(client.UniqueIdentifier)) return;
 
             var agency = GetAgencyForPlayer(client.UniqueIdentifier)
+                         ?? JoinCommonAgency(client.UniqueIdentifier, client.PlayerName)
                          ?? EnsureSoloAgency(client.UniqueIdentifier, client.PlayerName);
             client.AgencyId = agency.Id;
 

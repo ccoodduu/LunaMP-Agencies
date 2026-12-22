@@ -84,6 +84,10 @@ namespace Server.Settings.Definition
 
         // ---- Agencies fork ----
 
+        [XmlComment(Value = "Every player without an agency joins the agency with this name, which is created when it does not exist. " +
+                            "If empty (default), each new player gets an own agency. Max 48 char")]
+        public string AgencyForNewPlayers { get; set; } = "";
+
         [XmlComment(Value = "If true, per-subject science caps (thermometer@KerbinSrfLandedLaunchPad etc) " +
                             "are tracked separately per agency so each agency independently grinds the " +
                             "same experiments. If false (default), the first agency to max a subject " +
@@ -101,6 +105,10 @@ namespace Server.Settings.Definition
 
         [XmlComment(Value = "Restrict launch sites to explicit exclusive agency assignments. Agencies with no sites cannot launch, including at KSC. Client-side enforcement only.")]
         public bool AgencyLaunchSitesPerAgency { get; set; } = false;
+
+        [XmlComment(Value = "Only with AgencyLaunchSitesPerAgency. If true, sites nobody owns are open to everybody, and an agency without a site " +
+                            "owns the first free one it launches from. If false (default), an admin must assign every site.")]
+        public bool AgencyClaimLaunchSites { get; set; } = false;
         public bool AgencyVesselOwnership { get; set; } = false;
         public bool AgencyCommNetOptIn { get; set; } = false;
         public bool AgencyTooling { get; set; } = false;

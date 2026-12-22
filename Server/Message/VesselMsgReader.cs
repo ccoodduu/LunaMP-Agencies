@@ -165,6 +165,7 @@ namespace Server.Message
 
             var vesselText = Encoding.UTF8.GetString(msgData.Data, 0, msgData.NumBytes);
             var completedSplitParent = Guid.Empty;
+            global::Server.System.Vessel.Classes.Vessel launched = null;
             if(AgencyVesselMap.AgencyRulesActive)
             {
                 lock(AgencyVesselMap.TransactionGate)
@@ -210,11 +211,13 @@ namespace Server.Message
                     VesselStoreSystem.CurrentVessels[msgData.VesselId]=parsed;
                     if(!existing && !topologyChild)
                     {
+                        launched=parsed;
                         var agency=AgencySystem.GetAgency(client.AgencyId);
                         if(agency!=null) { bool counted;lock(agency.Lock) { counted=agency.CountedVesselIds.Add(msgData.VesselId);if(counted) agency.VesselsLaunched++; } if(counted) { AgencyStore.PersistAgency(agency);AgencyNetwork.BroadcastUpsert(agency); } }
                         CraftCreationAndRemovalLog.LogCreated(msgData.VesselId,CraftCreationAndRemovalLog.ExtractVesselName(vesselText),client.PlayerName,msgData.Reason);
                     }
                 }
+                if (launched != null) AgencyLaunchSiteStore.ClaimAtLaunch(client.AgencyId, launched);
                 AgencyNetwork.BroadcastVesselMapEntry(msgData.VesselId,AgencyVesselMap.Get(msgData.VesselId)?.OwnerAgencyId??Guid.Empty);
                 if (completedSplitParent != Guid.Empty)
                 {
@@ -268,6 +271,7 @@ namespace Server.Message
                     // Record vessel→agency for the per-agency CommNet filter.
                     global::Server.Agency.AgencyVesselMap.Set(msgData.VesselId, agency.Id);
                     global::Server.Agency.AgencyNetwork.BroadcastVesselMapEntry(msgData.VesselId, agency.Id);
+                    if (AgencyLaunchSiteStore.ClaimsEnabled) AgencyLaunchSiteStore.ClaimAtLaunch(agency.Id, new global::Server.System.Vessel.Classes.Vessel(vesselText));
                 }
                 // Audit-log first-time vessel registrations. Use the raw config-node text to pull
                 // the name out cheaply without allocating another Vessel instance here - the

@@ -50,6 +50,8 @@ namespace LmpTestHarness
             _verbs["switch"] = a => FlightGlobals.SetActiveVessel(FlightGlobals.Vessels.First(v => v.id == new Guid(a[0])));
             _verbs["iva"] = _ => CameraManager.Instance.SetCameraIVA();
             _verbs["freeiva"] = FreeIvaCommands.Run;
+            _verbs["agency"] = _ => AgencyCommands.State();
+            _verbs["clicksite"] = AgencyCommands.ClickLaunchSite;
             _verbs["shot"] = Shot;
             _verbs["quit"] = _ => { Application.Quit(); return null; };
 
@@ -161,13 +163,18 @@ namespace LmpTestHarness
             var site = args.Length > 1 ? args[1] : "LaunchPad";
             foreach (var old in ShipConstruction.FindVesselsLandedAt(HighLogic.CurrentGame.flightState, site))
                 ShipConstruction.RecoverVesselFromFlight(old, HighLogic.CurrentGame.flightState, true);
+            var manifest = Crew(craft);
+            FlightDriver.StartWithNewLaunch(craft, HighLogic.CurrentGame.flagURL, site, manifest);
+            return manifest.GetAllCrew(false).Select(c => c.name).ToList();
+        }
+
+        internal static VesselCrewManifest Crew(string craft)
+        {
             // Vessels removed between scenarios keep their crew assigned, and the next craft would launch empty.
             var aboard = HighLogic.CurrentGame.flightState.protoVessels.SelectMany(v => v.GetVesselCrew()).Select(c => c.name).ToList();
             foreach (var kerbal in HighLogic.CurrentGame.CrewRoster.Crew.Where(c => !aboard.Contains(c.name)))
                 kerbal.rosterStatus = ProtoCrewMember.RosterStatus.Available;
-            var manifest = HighLogic.CurrentGame.CrewRoster.DefaultCrewForVessel(ConfigNode.Load(craft), null, true, false);
-            FlightDriver.StartWithNewLaunch(craft, HighLogic.CurrentGame.flagURL, site, manifest);
-            return manifest.GetAllCrew(false).Select(c => c.name).ToList();
+            return HighLogic.CurrentGame.CrewRoster.DefaultCrewForVessel(ConfigNode.Load(craft), null, true, false);
         }
 
         private static object Eva()

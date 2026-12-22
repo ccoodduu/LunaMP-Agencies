@@ -2,6 +2,7 @@ using Server.Diagnostics;
 using LmpCommon.Enums;
 using LmpCommon.Message.Data.Scenario;
 using LmpCommon.Message.Server;
+using LunaConfigNode.CfgNode;
 using Server.Agency;
 using Server.Client;
 using Server.Context;
@@ -110,7 +111,9 @@ namespace Server.System
                     if (agencyDict != null && agencyScoped.Contains(moduleName)
                         && agencyDict.TryGetValue(moduleName, out var agencyNode) && agencyNode != null)
                     {
-                        text = agencyNode.ToString();
+                        text = moduleName == "ResearchAndDevelopment" && !GeneralSettings.SettingsStore.AgencyExperimentsPerAgency
+                            ? WithSharedExperiments(agencyNode)
+                            : agencyNode.ToString();
                         PlaytestDiagnostics.Write("scenario.send", () => $"{PlaytestDiagnostics.Client(client)} module={moduleName} route=agency root={AgencyScenarioStore.AgencyScenariosPath(client.AgencyId)}", true);
                     }
                     else
@@ -156,6 +159,25 @@ namespace Server.System
             }
         }
 
+
+        /// <summary>
+        /// Unless every agency counts its own experiments, they are stored once for everybody, outside the agencies. Without
+        /// them a player who joins could do every experiment again for the full science.
+        /// </summary>
+        private static string WithSharedExperiments(ConfigNode agencyNode)
+        {
+            var merged = ScenarioDataUpdater.ParseClientConfigNode(agencyNode.ToString(), "ResearchAndDevelopment");
+            if (ScenarioStoreSystem.CurrentScenarios.TryGetValue("ResearchAndDevelopment", out var shared))
+            {
+                foreach (var experiment in shared.GetNodes("Science").Select(n => n.Value).ToArray())
+                {
+                    var own = merged.GetNodes("Science").Select(n => n.Value).FirstOrDefault(n => n.GetValue("id")?.Value == experiment.GetValue("id")?.Value);
+                    if (own != null) merged.ReplaceNode(own, experiment);
+                    else merged.AddNode(experiment);
+                }
+            }
+            return merged.ToString();
+        }
 
         public static void ParseReceivedScenarioData(ClientStructure client, ScenarioBaseMsgData messageData)
         {

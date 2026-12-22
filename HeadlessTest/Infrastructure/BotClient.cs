@@ -13,6 +13,7 @@ using LmpCommon.Message.Data.Lock;
 using LmpCommon.Message.Data.Vessel;
 using LmpCommon.Message.Data.PlayerConnection;
 using LmpCommon.Message.Data.Scenario;
+using LmpCommon.Message.Data.Settings;
 using LmpCommon.Message.Data.ShareProgress;
 using LmpCommon.Locks;
 using LmpCommon.Message.Interface;
@@ -57,7 +58,9 @@ internal sealed record DockStatusSnapshot(int Generation, Guid RequestId, Guid S
 internal sealed record VesselProtoSnapshot(int Generation, Guid VesselId, string Text) : BotSnapshot(Generation);
 internal sealed record VesselOwnerSnapshot(Guid VesselId, Guid OwnerAgencyId, IReadOnlyList<Guid> CoOwners, VesselDockingPolicy Policy);
 internal sealed record OwnershipMapSnapshot(int Generation, bool Ready, long Revision, IReadOnlyList<VesselOwnerSnapshot> Records) : BotSnapshot(Generation);
-internal sealed record ScenarioSnapshot(int Generation, int Count) : BotSnapshot(Generation);
+internal sealed record ScenarioSnapshot(int Generation, IReadOnlyDictionary<string, string> Modules) : BotSnapshot(Generation);
+internal sealed record SettingsSnapshot(int Generation, bool HideCraft, bool RelaysNeedAgreement, bool ClaimLaunchSites) : BotSnapshot(Generation);
+internal sealed record ContractsSnapshot(int Generation, IReadOnlyList<Guid> Contracts) : BotSnapshot(Generation);
 internal sealed record ProgressSnapshot(int Generation, string Kind) : BotSnapshot(Generation);
 internal sealed record PlayerLeftSnapshot(int Generation, string Player) : BotSnapshot(Generation);
 
@@ -161,6 +164,19 @@ internal sealed class BotClient : IAsyncDisposable
 
     public void RequestScenarios() => Send<ScenarioCliMsg, ScenarioRequestMsgData>(_ => { });
     public IReadOnlyList<string> ProgressKinds { get { lock (_gate) { ThrowIfFaulted(); return _pending.OfType<ProgressSnapshot>().Select(p => p.Kind).ToArray(); } } }
+    public void SendContract(Guid contract, string text) => Send<ShareProgressCliMsg, ShareProgressContractsMsgData>(d =>
+    {
+        var bytes = Encoding.UTF8.GetBytes(text);
+        d.Contracts = new[] { new ContractInfo { ContractGuid = contract, Data = bytes, NumBytes = bytes.Length } };
+        d.ContractCount = 1;
+    });
+    public void SendScienceSubject(string id, string text) => Send<ShareProgressCliMsg, ShareProgressScienceSubjectMsgData>(d =>
+    {
+        var bytes = Encoding.UTF8.GetBytes(text);
+        d.ScienceSubject = new ScienceSubjectInfo { Id = id, Data = bytes, NumBytes = bytes.Length };
+    });
+    public IReadOnlyList<Guid> UnreadContracts { get { lock (_gate) { ThrowIfFaulted(); return _pending.OfType<ContractsSnapshot>().SelectMany(c => c.Contracts).ToArray(); } } }
+    public void RequestSettings() => Send<SettingsCliMsg, SettingsRequestMsgData>(_ => { });
     public void RequestKerbals() => Send<KerbalCliMsg, KerbalsRequestMsgData>(_ => { });
     public void RequestVessels() => Send<VesselCliMsg, VesselSyncMsgData>(d => { d.VesselIds = Array.Empty<Guid>(); d.VesselsCount = 0; });
     public void AcquireControl(Guid vessel, bool force = false) => Send<LockCliMsg, LockAcquireMsgData>(d =>
@@ -402,7 +418,10 @@ internal sealed class BotClient : IAsyncDisposable
         AgencyEconomyResultMsgData d => new EconomyResultBot(generation, CopyEconomy(d.Result)),
         AgencyVisibilitySnapshotMsgData d => new VisibilityStateBot(generation, CopyEconomy(new VisibilitySnapshot { Ready = d.Ready, Revision = d.Revision, Endpoints = d.Endpoints, AgencyGrants = d.AgencyGrants, CraftOverrides = d.CraftOverrides })),
         AgencyVisibilityResultMsgData d => new VisibilityResultBot(generation, d.RequestId, d.Success, d.Reason),
-        ScenarioDataMsgData d => new ScenarioSnapshot(generation, d.ScenarioCount),
+        ScenarioDataMsgData d => new ScenarioSnapshot(generation, d.ScenariosData.Take(d.ScenarioCount)
+            .ToDictionary(s => s.Module, s => Encoding.UTF8.GetString(s.Data, 0, s.NumBytes))),
+        SettingsReplyMsgData d => new SettingsSnapshot(generation, d.AgencyHideCraft, d.AgencyCommNetPerAgency && d.AgencyCommNetOptIn, d.AgencyLaunchSitesPerAgency && d.AgencyClaimLaunchSites),
+        ShareProgressContractsMsgData d => new ContractsSnapshot(generation, d.Contracts.Take(d.ContractCount).Select(c => c.ContractGuid).ToArray()),
         ShareProgressFundsMsgData _ => new ProgressSnapshot(generation, "funds"),
         ShareProgressScienceMsgData _ => new ProgressSnapshot(generation, "science"),
         ShareProgressReputationMsgData _ => new ProgressSnapshot(generation, "reputation"),

@@ -39,14 +39,14 @@ namespace HeadlessTest.Infrastructure
             Directory.CreateDirectory(_artifacts);
         }
 
-        public static async Task<ServerProcess> StartAsync(TestContext context, CancellationToken cancellationToken = default, Action<GeneralSettingsDefinition> configureGeneral = null)
+        public static async Task<ServerProcess> StartAsync(TestContext context, CancellationToken cancellationToken = default, Action<GeneralSettingsDefinition> configureGeneral = null, string preset = null)
         {
             for (var attempt = 1; attempt <= 3; attempt++)
             {
                 var server = new ServerProcess(context);
                 try
                 {
-                    await server.StartCoreAsync(cancellationToken, configureGeneral);
+                    await server.StartCoreAsync(cancellationToken, configureGeneral, preset);
                     return server;
                 }
                 catch (Exception e)
@@ -63,7 +63,7 @@ namespace HeadlessTest.Infrastructure
             throw new InvalidOperationException("Server startup attempts exhausted.");
         }
 
-        private async Task StartCoreAsync(CancellationToken cancellationToken, Action<GeneralSettingsDefinition> configureGeneral)
+        private async Task StartCoreAsync(CancellationToken cancellationToken, Action<GeneralSettingsDefinition> configureGeneral, string preset)
         {
             var runtime = Path.Combine(AppContext.BaseDirectory, "server");
             var entry = Path.Combine(runtime, "Server.dll");
@@ -91,6 +91,11 @@ namespace HeadlessTest.Infrastructure
             start.ArgumentList.Add(entry);
             start.ArgumentList.Add("--data-directory");
             start.ArgumentList.Add(Root);
+            if (preset != null)
+            {
+                start.ArgumentList.Add("--preset");
+                start.ArgumentList.Add(preset);
+            }
             _process = Process.Start(start) ?? throw new InvalidOperationException("Could not start isolated server process.");
             _context.WriteLine($"Server pid={_process.Id} root={Root} port={Port} artifacts={_artifacts}");
             _stdout = DrainAsync(_process.StandardOutput, "stdout");

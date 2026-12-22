@@ -1,0 +1,63 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Contracts;
+using HarmonyLib;
+using KSP.UI.Screens;
+
+namespace LmpTestHarness
+{
+    /// <summary>
+    /// What this player's agency owns, and a launch the way a player does it. Reads LMP's agencies through reflection, so the
+    /// harness also builds against plain LunaMultiplayer.
+    /// </summary>
+    internal static class AgencyCommands
+    {
+        private static Traverse Agencies => Traverse.Create(
+            AccessTools.Property(AccessTools.TypeByName("LmpClient.Systems.Agency.AgencySystem"), "Singleton").GetValue(null));
+
+        public static object State()
+        {
+            var agencies = Agencies;
+            return new Dictionary<string, object>
+            {
+                ["id"] = agencies.Property("MyAgencyId").GetValue(),
+                ["funds"] = Funding.Instance != null ? Funding.Instance.Funds : (double?)null,
+                ["fundsOnServer"] = ((System.Collections.IEnumerable)agencies.Field("KnownAgencies").GetValue()).Cast<object>().Select(Traverse.Create)
+                    .ToDictionary(a => a.Property("Key").GetValue().ToString(), a => a.Property("Value").Field("Funds").GetValue()),
+                ["sites"] = agencies.Property("LaunchSitesSnapshot").Property("Assignments").GetValue(),
+                ["contracts"] = ContractSystem.Instance == null ? null
+                    : ContractSystem.Instance.Contracts.Where(c => c.ContractState == Contract.State.Offered).Select(c => c.ContractGuid).ToList(),
+                ["kerbals"] = HighLogic.CurrentGame.CrewRoster.Crew.ToDictionary(k => k.name, k => k.rosterStatus.ToString()),
+            };
+        }
+
+        /// <summary>
+        /// Clicks the launch pad or runway in the space center and launches a craft there. KSP's checks before a launch and LMP's
+        /// rules for launch sites decide. Answers why the click was refused, or null when the launch began.
+        /// </summary>
+        public static object ClickLaunchSite(string[] args)
+        {
+            var craft = Path.Combine(KSPUtil.ApplicationRootPath, "Ships", args[0]);
+            var type = args[1] == "Runway" ? EditorFacility.SPH : EditorFacility.VAB;
+            var facility = UnityEngine.Object.FindObjectsOfType<LaunchSiteFacility>().First(f => f.facilityType == type);
+
+            var opened = false;
+            EventData<GameEvents.VesselSpawnInfo>.OnEvent open = _ => opened = true;
+            GameEvents.onGUILaunchScreenSpawn.Add(open);
+            AccessTools.Method(typeof(LaunchSiteFacility), "OnClicked").Invoke(facility, null);
+            GameEvents.onGUILaunchScreenSpawn.Remove(open);
+            if (!opened)
+                return AccessTools.Method(AccessTools.TypeByName("LmpClient.Systems.Agency.LaunchSiteAccess"), "GetBlockReason").Invoke(null, new object[] { args[1] })
+                       ?? throw new InvalidOperationException("KSP did not open the launch dialog");
+
+            GameEvents.onGUILaunchScreenDespawn.Fire();
+            if (facility.launchSiteName != args[1]) throw new InvalidOperationException("The dialog would launch from " + facility.launchSiteName);
+            AccessTools.Method(typeof(LaunchSiteFacility), "shipSelected").Invoke(facility, new object[] { craft, HighLogic.CurrentGame.flagURL, Harness.Crew(craft) });
+            var questions = UnityEngine.Object.FindObjectsOfType<PopupDialog>().Select(d => d.name).ToList();
+            if (questions.Count > 0) throw new InvalidOperationException("KSP's checks before the launch ask: " + string.Join(", ", questions));
+            return null;
+        }
+    }
+}

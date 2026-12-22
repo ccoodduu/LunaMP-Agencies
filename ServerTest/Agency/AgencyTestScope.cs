@@ -22,7 +22,8 @@ namespace ServerTest.Agency
         private readonly bool _previousScansatPerAgency;
         private readonly bool _previousKerbalsPerAgency;
         private readonly bool _previousZeroStartingKerbals;
-        private readonly bool _previousLaunchSites;
+        private readonly bool _previousLaunchSites, _previousClaimSites;
+        private readonly string _previousCommonAgency;
         private readonly bool _previousOwnership;
         private readonly bool _previousCommNetOptIn, _previousCommNetPerAgency, _previousHideCraft;
         private readonly List<Action> _restore = new List<Action>();
@@ -56,6 +57,8 @@ namespace ServerTest.Agency
             _previousOwnership = GeneralSettings.SettingsStore.AgencyVesselOwnership;
             GeneralSettings.SettingsStore.AgencyVesselOwnership = false;
             _previousLaunchSites = GeneralSettings.SettingsStore.AgencyLaunchSitesPerAgency;
+            _previousClaimSites = GeneralSettings.SettingsStore.AgencyClaimLaunchSites;
+            _previousCommonAgency = GeneralSettings.SettingsStore.AgencyForNewPlayers;
             SaveAndReplacePrivateField(typeof(AgencyLaunchSiteStore), "_assignments", new Dictionary<string, Guid>(StringComparer.Ordinal));
             SaveAndReplacePrivateField(typeof(AgencyLaunchSiteStore), "_revision", 0L);
             SaveAndReplacePrivateField(typeof(AgencyLaunchSiteStore), "_loadError", null);
@@ -105,6 +108,8 @@ namespace ServerTest.Agency
             GeneralSettings.SettingsStore.AgencyKerbalsPerAgency = _previousKerbalsPerAgency;
             GeneralSettings.SettingsStore.AgencyZeroStartingKerbals = _previousZeroStartingKerbals;
             GeneralSettings.SettingsStore.AgencyLaunchSitesPerAgency = _previousLaunchSites;
+            GeneralSettings.SettingsStore.AgencyClaimLaunchSites = _previousClaimSites;
+            GeneralSettings.SettingsStore.AgencyForNewPlayers = _previousCommonAgency;
             GeneralSettings.SettingsStore.AgencyVesselOwnership = _previousOwnership;
             GeneralSettings.SettingsStore.AgencyHideCraft = _previousHideCraft;
             GeneralSettings.SettingsStore.AgencyCommNetOptIn = _previousCommNetOptIn;

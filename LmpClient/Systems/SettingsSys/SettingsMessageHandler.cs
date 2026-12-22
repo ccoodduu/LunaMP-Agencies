@@ -60,6 +60,7 @@ namespace LmpClient.Systems.SettingsSys
             SettingsSystem.ServerSettings.StockFullDiscountUnits = stockRates.FullDiscountUnits;
             LmpClient.Harmony.CommNet_AgencyFilter.RequestRefresh();
             SettingsSystem.ServerSettings.AgencyLaunchSitesPerAgency = msgData.AgencyLaunchSitesPerAgency;
+            SettingsSystem.ServerSettings.AgencyClaimLaunchSites = msgData.AgencyClaimLaunchSites;
             SettingsSystem.ServerSettings.AgencyVesselOwnership = msgData.AgencyVesselOwnership;
             LmpClient.Systems.Agency.LaunchSiteCatalog.RequestRefresh();
 

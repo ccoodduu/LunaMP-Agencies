@@ -45,6 +45,7 @@ namespace Server
         private static bool IsRestart = false;
         private static bool MemoryDiagnosticsEnabled;
         private static bool VerboseDiagnosticsEnabled;
+        private static string Preset;
 
         public static Task Main(string[] args)
         {
@@ -79,11 +80,18 @@ namespace Server
                 Description = "Convert Universe/AgencyEconomy.json from agencies.9 back to the agencies.8 format and exit. Run with the server stopped"
             };
 
+            Option<string> presetOption = new("--preset")
+            {
+                Description = "Write a set of agency settings to Config/GeneralSettings.xml before starting"
+            };
+            presetOption.AcceptOnlyFromAmong(ServerPresets.Names.ToArray());
+
             RootCommand rootCommand = new("Luna Multiplayer Server");
             rootCommand.Options.Add(dataDirectoryOption);
             rootCommand.Options.Add(memoryDiagnosticsOption);
             rootCommand.Options.Add(verboseDiagnosticsOption);
             rootCommand.Options.Add(downgradeEconomyOption);
+            rootCommand.Options.Add(presetOption);
 
             rootCommand.SetAction((parseResult, cancellationToken) =>
             {
@@ -96,6 +104,7 @@ namespace Server
                     Environment.ExitCode = AgencyEconomyDowngrade.Run(ServerContext.UniverseDirectory);
                     return Task.CompletedTask;
                 }
+                Preset = parseResult.GetValue(presetOption);
                 return RunServerAsync(cancellationToken);
             });
 
@@ -173,6 +182,7 @@ namespace Server
                 AgencyVesselMap.ClearPendingSplits();
                 AgencyLaunchSiteStore.Load();
                 AgencyMigration.RunIfNeeded();
+                AgencySystem.EnsureCommonAgency();
 
                 // Defensive: reconcile each agency's headline entity values
                 // (funds/sci/rep/techCount) with what the per-agency scenario
@@ -271,6 +281,7 @@ namespace Server
         {
             LunaLog.Debug("Loading groups...");
             GroupSystem.LoadGroups();
+            if (Preset != null) ServerPresets.Apply(Preset);
             LunaLog.Debug("Loading settings...");
             SettingsHandler.LoadSettings();
             SettingsHandler.ValidateDifficultySettings();
