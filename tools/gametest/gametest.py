@@ -467,7 +467,7 @@ def evamoves(games):
             game.send("gravity", 0.16)
         with holding(owner, "EVA_Pack_up"):
             same("rises with the jetpack", clip="jp_suspended", thrusters=["Y+"])
-        wait("the kerbal is down again", 30, lambda: see(owner, kerbal)["eva"]["state"].startswith("Idle (Grounded)"), owner)
+        stand_up(owner, kerbal, 0)
         owner.send("hold", "EVA_TogglePack", 0.1)
         same("jetpack in", clip="idle", jetpack=False)
         with holding(owner, "EVA_forward"):
