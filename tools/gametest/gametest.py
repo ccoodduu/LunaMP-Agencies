@@ -337,21 +337,27 @@ def eva(games):
     stand_up(walker, kerbal, 6)
     time.sleep(1)
     wait(f"{watcher.name} sees the kerbal", 15, lambda: see(watcher, kerbal) and see(watcher, kerbal)["loaded"], watcher)
-    walker.send("hold", "EVA_back", 6)  # away from the rocket it just climbed down
     samples = []
-    for _ in range(12):
-        time.sleep(0.4)
-        samples.append((see(walker, kerbal), see(watcher, kerbal)))
-    for game in games:
-        game.shot("eva")
-    time.sleep(3)
-    samples.append((see(walker, kerbal), see(watcher, kerbal)))
+
+    def sample(times):
+        for _ in range(times):
+            time.sleep(0.4)
+            samples.append((see(walker, kerbal), see(watcher, kerbal)))
+
+    with holding(walker, "EVA_back"):  # away from the rocket it just climbed down
+        sample(8)
+        for game in games:
+            game.shot("eva")
+    sample(6)
+    time.sleep(2)
+    sample(1)
     (walker.run_dir / "eva.json").write_text(json.dumps(samples, indent=1))
 
     walked = meters(samples[0][0], samples[-1][0])
     apart = meters(*samples[-1])
     clips = [[sample["eva"]["clip"] for sample in pair] for pair in samples]
-    steady = [clip for before, clip in zip(clips, clips[1:]) if clip[0] == before[0]]
+    # B is asked after A, so only what A plays before and after counts.
+    steady = [clip for before, clip, after in zip(clips, clips[1:], clips[2:]) if before[0] == clip[0] == after[0]]
     print(f"     walked {walked:.1f} m, {apart:.2f} m apart after stopping, animations {steady}")
     if walked < 2:
         raise AssertionError(f"the kerbal only walked {walked:.1f} m")

@@ -281,6 +281,7 @@
     <Compile Include="Localization\Structures\UpdateWindowText.cs" />
     <Compile Include="LunaScreenMsg.cs" />
     <Compile Include="Harmony\ModuleEngines_Activate.cs" />
+    <Compile Include="Harmony\ModuleParachute_FixedUpdate.cs" />
     <Compile Include="ModuleStore\Patching\FieldChangeTranspiler.cs" />
     <Compile Include="ModuleStore\Patching\PartModuleRunner.cs" />
     <Compile Include="ModuleStore\Patching\PartModulePatcher.cs" />
