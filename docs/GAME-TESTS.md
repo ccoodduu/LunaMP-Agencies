@@ -9,3 +9,10 @@ it has passed, and note the result in STATUS.md.
    that another player flies.
 3. **The window "Warp together".** One player presses the warp key. The other sees who asks, at which rate, and can accept or
    decline with the mouse and with the keys. Both see who sets the rate, and can stop.
+4. **Two kerbals on foot.** Both press *Walk around* and walk, run, jump and use the jetpack beside each other. The other one moves
+   smoothly, without sliding feet or jerks between animations, and shows thruster puffs.
+5. **Names above kerbals.** Readable, above the head, not over the plate of a rival agency, and gone with F4 and F2. At 150 m KSP's
+   own label takes over.
+6. **What a kerbal seldom does.** Parachute, flag, climbing onto a ledge and walking on the Mun, while the other player watches.
+7. **Real DLCs.** On the PC of somebody who owns both: with the settings at `false` the editor hides their parts and says so. With
+   `true` a player without them cannot join, and robotic parts move the same on both screens.
