@@ -219,9 +219,6 @@ class Game:
     def until(self, what, timeout, condition):
         wait(f"{self.name}: {what}", timeout, lambda: condition(self.send("status")), self)
 
-    def log(self):
-        return (self.install / "KSP.log").read_text(errors="replace")
-
     def shot(self, label):
         if self.headless:
             return
@@ -851,10 +848,10 @@ def aboard(games):
         sees_the_other(log["visits"], passenger, pilot)
 
         rebuilt = f"[LMP]: Vessel {station} reloaded"
-        count = passenger.log().count(rebuilt)
+        count = passenger.log.read_text(errors="replace").count(rebuilt)
         place = passenger.send("aboard")["feet"]
         pilot.send("rebuild")
-        wait("the passenger's game builds the station again", 20, lambda: passenger.log().count(rebuilt) > count, passenger)
+        wait("the passenger's game builds the station again", 20, lambda: passenger.log.read_text(errors="replace").count(rebuilt) > count, passenger)
         stands_again(passenger, place)
         time.sleep(3)
         log["rebuilt"] = {g.name: g.send("aboard") for g in games}
