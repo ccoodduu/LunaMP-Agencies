@@ -383,7 +383,19 @@ def plume(games):
 SCENARIOS = {f.__name__: f for f in (connect, eva, freeiva, plume)}
 
 
-def run(names, instances, mods, headless, screenshots_of, source):
+def health(games):
+    """Memory and the number of exceptions so far, to see whether they grow during a soak run."""
+    report = ""
+    for game in games:
+        status = Path(f"/proc/{game.process.pid}/status")
+        memory = next((int(line.split()[1]) // 1024 for line in status.read_text().splitlines() if line.startswith("VmRSS")), 0) \
+            if status.exists() else 0
+        exceptions = (game.install / "KSP.log").read_text(errors="replace").count("\n[EXC ")
+        report += f"  {game.name}: {memory} MB, {exceptions} exceptions"
+    return report
+
+
+def run(names, instances, mods, headless, screenshots_of, source, rounds):
     run_dir = REPO / "tools/gametest/runs" / datetime.now().strftime("%Y%m%d-%H%M%S")
     run_dir.mkdir(parents=True)
     print("run", run_dir, flush=True)
@@ -403,7 +415,7 @@ def run(names, instances, mods, headless, screenshots_of, source):
             games.append(Game(name, run_dir, headless and name != screenshots_of, name == screenshots_of))
             # Two instances that read the same hard-linked DLL at the same moment get a sharing violation.
             time.sleep(4)
-        for name in names:
+        for name in [*names, *names[1:] * (rounds - 1)]:
             started = time.time()
             try:
                 if name != names[0]:
@@ -411,7 +423,7 @@ def run(names, instances, mods, headless, screenshots_of, source):
                         to_space_center(game)
                     server.clear()
                 SCENARIOS[name](games)
-                print(f"PASS {name} {time.time() - started:.0f} s", flush=True)
+                print(f"PASS {name} {time.time() - started:.0f} s{health(games) if rounds > 1 else ''}", flush=True)
             except Exception as error:
                 failed = True
                 print(f"FAIL {name} {time.time() - started:.0f} s: {error}", flush=True)
@@ -444,6 +456,8 @@ def main():
     parser.add_argument("--headless", action="store_true", help="no window and no graphics device; skips screenshots")
     parser.add_argument("--screenshots", metavar="NAME", help="for a machine without a graphics card: this instance draws, "
                                                               "but only its screenshots. Choose the one that watches (B)")
+    parser.add_argument("--rounds", type=int, default=1, help="soak run: repeat all scenarios after the first so many times, and "
+                                                              "print memory and exceptions")
     parser.add_argument("--no-idle-check", action="store_true")
     parser.add_argument("--wait-idle", type=float, default=0, metavar="HOURS", help="wait this long for the PC to be idle")
     args = parser.parse_args()
@@ -457,7 +471,7 @@ def main():
     if not args.no_idle_check and idle_seconds() < IDLE_SECONDS:
         sys.exit(f"The PC was used {idle_seconds():.0f} s ago; not starting the game.")
     sys.exit(run(args.scenarios, instances, [m for m in args.mods.split(",") if m],
-                 args.headless or not WINDOWS, args.screenshots, args.source.resolve()))
+                 args.headless or not WINDOWS, args.screenshots, args.source.resolve(), args.rounds))
 
 
 if __name__ == "__main__":
