@@ -41,7 +41,7 @@ namespace LmpTestHarness
             _verbs["launch"] = Launch;
             _verbs["eva"] = _ => Eva();
             _verbs["hold"] = Hold;
-            _verbs["switch"] = a => { FlightGlobals.SetActiveVessel(FlightGlobals.Vessels.First(v => v.id == new Guid(a[0]))); return null; };
+            _verbs["switch"] = a => FlightGlobals.SetActiveVessel(FlightGlobals.Vessels.First(v => v.id == new Guid(a[0])));
             _verbs["iva"] = _ => CameraManager.Instance.SetCameraIVA();
             _verbs["freeiva"] = FreeIvaCommands.Run;
             _verbs["shot"] = Shot;

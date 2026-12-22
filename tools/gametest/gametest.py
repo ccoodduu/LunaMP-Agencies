@@ -310,7 +310,8 @@ def freeiva(games):
     target = next(v["id"] for v in pilot.send("dump")["vessels"] if v["active"])
     wait("the passenger loads the pilot's vessel", 60,
          lambda: any(v["id"] == target and v["loaded"] for v in passenger.send("dump")["vessels"]), passenger)
-    passenger.send("switch", target)
+    # KSP refuses to leave a vessel that still settles on its landing gear.
+    wait("the passenger may leave the own vessel", 30, lambda: passenger.send("switch", target), passenger)
     passenger.until("spectating", 30, lambda s: s["spectating"])
     states = {}
     for game in games:
