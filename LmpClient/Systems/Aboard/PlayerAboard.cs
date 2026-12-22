@@ -1,5 +1,6 @@
 using LmpCommon.Aboard;
 using LmpCommon.Message.Data.Aboard;
+using System;
 using UnityEngine;
 
 namespace LmpClient.Systems.Aboard
@@ -9,6 +10,7 @@ namespace LmpClient.Systems.Aboard
     /// </summary>
     public class PlayerAboard
     {
+        public Guid VesselId;
         public string PlayerName;
         public string KerbalName;
         public uint PartFlightId;
@@ -20,6 +22,7 @@ namespace LmpClient.Systems.Aboard
 
         public PlayerAboard(AboardStateMsgData state)
         {
+            VesselId = state.VesselId;
             PlayerName = state.PlayerName;
             KerbalName = state.KerbalName;
             PartFlightId = state.PartFlightId;

@@ -100,6 +100,21 @@ namespace LmpCommonTest
             Assert.AreEqual((request.VesselId, "Passenger", true), (receivedAnswer.VesselId, receivedAnswer.PlayerName, receivedAnswer.Granted));
         }
 
+        [TestMethod]
+        public void AHatchSurvivesTheWire()
+        {
+            var factory = new ServerMessageFactory();
+            var hatch = factory.CreateNewMessageData<AboardHatchMsgData>();
+            hatch.VesselId = Guid.NewGuid();
+            hatch.PlayerName = "Pilot";
+            hatch.PartFlightId = 4000000000;
+            hatch.Index = 2;
+            hatch.Open = true;
+            var received = (AboardHatchMsgData)OverTheWire(factory.CreateNew<AboardSrvMsg>(hatch), factory).Data;
+            Assert.AreEqual((hatch.VesselId, "Pilot", 4000000000u, 2, true),
+                (received.VesselId, received.PlayerName, received.PartFlightId, received.Index, received.Open));
+        }
+
         private static IMessageBase OverTheWire(IMessageBase message, LmpCommon.Message.Base.FactoryBase factory)
         {
             var peer = new NetClient(new NetPeerConfiguration("aboard-wire"));

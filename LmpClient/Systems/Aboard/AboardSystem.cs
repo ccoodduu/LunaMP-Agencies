@@ -29,6 +29,12 @@ namespace LmpClient.Systems.Aboard
         private readonly Dictionary<string, PlayerAboard> _others = new Dictionary<string, PlayerAboard>();
         private readonly Dictionary<string, KerbalBody> _bodies = new Dictionary<string, KerbalBody>();
 
+        /// <summary>
+        /// The hatches that somebody moved, by part and number: open or closed
+        /// </summary>
+        private readonly Dictionary<KeyValuePair<uint, int>, bool> _hatches = new Dictionary<KeyValuePair<uint, int>, bool>();
+        private Guid _hatchVessel;
+
         private bool _reported;
         private float _reportedAt;
         private CrewSeat _reportedSeat;
@@ -70,6 +76,7 @@ namespace LmpClient.Systems.Aboard
             SetupRoutine(new RoutineDefinition(500, RoutineExecution.Update, TakeKerbal));
             SetupRoutine(new RoutineDefinition(100, RoutineExecution.Update, ReportPlace));
             SetupRoutine(new RoutineDefinition(0, RoutineExecution.LateUpdate, ShowOthers));
+            SetupRoutine(new RoutineDefinition(500, RoutineExecution.Update, MoveHatches));
         }
 
         protected override void OnDisabled()
@@ -77,6 +84,7 @@ namespace LmpClient.Systems.Aboard
             base.OnDisabled();
             _others.Clear();
             _bodies.Clear();
+            _hatches.Clear();
             _reported = false;
             _afterRebuild = null;
         }
@@ -170,19 +178,33 @@ namespace LmpClient.Systems.Aboard
 
         public static bool TryGetFeet(out Part part, out AboardPosture posture, out Vector3 position, out Quaternion rotation)
         {
-            part = null;
-            posture = AboardPosture.Seated;
-            position = Vector3.zero;
-            rotation = Quaternion.identity;
+            Part itsPart = null;
+            var itsPosture = AboardPosture.Seated;
+            var itsPosition = Vector3.zero;
+            var itsRotation = Quaternion.identity;
+            var walking = false;
+            WithWalker(w => walking = w.TryGetFeet(out itsPart, out itsPosture, out itsPosition, out itsRotation));
+            part = itsPart;
+            posture = itsPosture;
+            position = itsPosition;
+            rotation = itsRotation;
+            return walking;
+        }
+
+        /// <summary>
+        /// An error in a system ends the connection, but a new version of another mod is no reason for that.
+        /// </summary>
+        private static void WithWalker(Action<IWalker> action)
+        {
+            if (Walker == null) return;
             try
             {
-                return Walker != null && Walker.TryGetFeet(out part, out posture, out position, out rotation);
+                action(Walker);
             }
             catch (Exception e)
             {
                 LunaLog.LogError($"[LMP]: Walking inside vessels is switched off: {e}");
                 Walker = null;
-                return false;
             }
         }
 
@@ -198,6 +220,11 @@ namespace LmpClient.Systems.Aboard
                 _others.Remove(state.PlayerName);
                 return;
             }
+
+            // Who comes aboard does not know which hatches are open.
+            if (IsPilot && !_others.ContainsKey(state.PlayerName) && _hatchVessel == vessel.id)
+                foreach (var hatch in _hatches)
+                    MessageSender.SendHatch(vessel.id, hatch.Key.Key, hatch.Key.Value, hatch.Value);
 
             _others[state.PlayerName] = new PlayerAboard(state);
             var kerbal = vessel.GetVesselCrew().FirstOrDefault(k => k.name == state.KerbalName);
@@ -217,7 +244,7 @@ namespace LmpClient.Systems.Aboard
                 return;
             }
 
-            foreach (var gone in _others.Values.Where(o => Time.realtimeSinceStartup > o.ReceivedAt + ForgetAfter).ToList())
+            foreach (var gone in _others.Values.Where(o => o.VesselId != vessel.id || Time.realtimeSinceStartup > o.ReceivedAt + ForgetAfter).ToList())
                 _others.Remove(gone.PlayerName);
 
             var crew = vessel.GetVesselCrew();
@@ -242,6 +269,44 @@ namespace LmpClient.Systems.Aboard
             if (!_bodies.TryGetValue(kerbal.name, out var body) || !body.Exists)
                 _bodies[kerbal.name] = body = new KerbalBody(kerbal.KerbalRef);
             body.Show(part, other);
+        }
+
+        #endregion
+
+        #region Hatches
+
+        /// <summary>
+        /// This player opened or closed a hatch
+        /// </summary>
+        public void HatchMoved(Part part, int index, bool open)
+        {
+            if (!Enabled || CurrentVessel == null || part.vessel != CurrentVessel) return;
+
+            RememberHatch(CurrentVessel.id, part.flightID, index, open);
+            MessageSender.SendHatch(CurrentVessel.id, part.flightID, index, open);
+        }
+
+        public void HatchWasMoved(AboardHatchMsgData hatch) => RememberHatch(hatch.VesselId, hatch.PartFlightId, hatch.Index, hatch.Open);
+
+        private void RememberHatch(Guid vesselId, uint partFlightId, int index, bool open)
+        {
+            if (_hatchVessel != vesselId) _hatches.Clear();
+            _hatchVessel = vesselId;
+            _hatches[new KeyValuePair<uint, int>(partFlightId, index)] = open;
+        }
+
+        /// <summary>
+        /// Not only when a message comes: the interiors are created when the player first looks inside, and after a rebuild.
+        /// </summary>
+        private void MoveHatches()
+        {
+            if (_hatches.Count == 0 || Walker == null || CurrentVessel == null || CurrentVessel.id != _hatchVessel) return;
+
+            foreach (var hatch in _hatches.ToList())
+            {
+                var part = CrewSeats.FindPart(CurrentVessel, hatch.Key.Key);
+                if (part != null && part.internalModel != null) WithWalker(w => w.MoveHatch(part, hatch.Key.Value, hatch.Value));
+            }
         }
 
         #endregion
@@ -300,7 +365,7 @@ namespace LmpClient.Systems.Aboard
                 CameraManager.Instance.SetCameraIVA(OwnBody, true);
                 if (!walking) return;
                 CoroutineUtil.StartConditionRoutine("StandUpAfterRebuild",
-                    () => Walker.StandUpAt(CrewSeats.FindPart(CurrentVessel, partId), position, rotation),
+                    () => WithWalker(w => w.StandUpAt(CrewSeats.FindPart(CurrentVessel, partId), position, rotation)),
                     () => Walker != null && CurrentVessel != null && CrewSeats.FindPart(CurrentVessel, partId)?.internalModel != null, 300);
             };
         }

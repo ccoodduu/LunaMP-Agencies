@@ -64,6 +64,7 @@ internal sealed record ProgressSnapshot(int Generation, string Kind) : BotSnapsh
 internal sealed record LocksSnapshot(int Generation, IReadOnlyList<string> Locks) : BotSnapshot(Generation);
 internal sealed record AvatarSnapshot(int Generation, string Kerbal, string Player, bool Taken) : BotSnapshot(Generation);
 internal sealed record AboardSnapshot(int Generation, Guid VesselId, string Player, string Kerbal, float X) : BotSnapshot(Generation);
+internal sealed record HatchSnapshot(int Generation, Guid VesselId, uint Part, bool Open) : BotSnapshot(Generation);
 internal sealed record ControlRequestSnapshot(int Generation, Guid VesselId, string Player) : BotSnapshot(Generation);
 internal sealed record ControlRefusedSnapshot(int Generation, Guid VesselId, string Player) : BotSnapshot(Generation);
 internal sealed record PlayerLeftSnapshot(int Generation, string Player) : BotSnapshot(Generation);
@@ -184,6 +185,10 @@ internal sealed class BotClient : IAsyncDisposable
     public void SendAboard(Guid vessel, string kerbal, float x) => Send<AboardCliMsg, AboardStateMsgData>(d =>
     {
         d.VesselId = vessel; d.PlayerName = Name; d.KerbalName = kerbal; d.Posture = AboardPosture.Walking; d.Position[0] = x;
+    });
+    public void MoveHatch(Guid vessel, uint part, bool open) => Send<AboardCliMsg, AboardHatchMsgData>(d =>
+    {
+        d.VesselId = vessel; d.PlayerName = Name; d.PartFlightId = part; d.Open = open;
     });
     public void RequestControl(Guid vessel) => Send<AboardCliMsg, AboardControlRequestMsgData>(d => { d.VesselId = vessel; d.PlayerName = Name; });
     public void AnswerControl(Guid vessel, string player, bool granted) => Send<AboardCliMsg, AboardControlAnswerMsgData>(d =>
@@ -436,6 +441,7 @@ internal sealed class BotClient : IAsyncDisposable
         LockReleaseMsgData d when d.Lock.Type == LockType.Avatar => new AvatarSnapshot(generation, d.Lock.KerbalName, d.Lock.PlayerName, false),
         LockListReplyMsgData d => new LocksSnapshot(generation, Array.AsReadOnly(d.Locks.Take(d.LocksCount).Select(l => l.ToString()).ToArray())),
         AboardStateMsgData d => new AboardSnapshot(generation, d.VesselId, d.PlayerName, d.KerbalName, d.Position[0]),
+        AboardHatchMsgData d => new HatchSnapshot(generation, d.VesselId, d.PartFlightId, d.Open),
         AboardControlRequestMsgData d => new ControlRequestSnapshot(generation, d.VesselId, d.PlayerName),
         AboardControlAnswerMsgData d => new ControlRefusedSnapshot(generation, d.VesselId, d.PlayerName),
         AgencyVesselOwnershipResultMsgData d => new OwnershipResultSnapshot(generation, d.RequestId, d.VesselId, d.Success, d.Reason),

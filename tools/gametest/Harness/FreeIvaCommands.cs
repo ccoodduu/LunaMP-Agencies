@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using HarmonyLib;
 using LmpClient.Systems.Aboard;
 using UnityEngine;
@@ -8,7 +9,7 @@ namespace LmpTestHarness
 {
     /// <summary>
     /// Drives FreeIva through reflection, so the harness also loads without it: unbuckle, walk &lt;seconds&gt;, turn &lt;degrees&gt;, look &lt;kerbal&gt;,
-    /// sit &lt;part&gt; &lt;seat&gt;, go &lt;part&gt; &lt;seat&gt; (stands where that seat is, as if it had walked there), state.
+    /// hatches, open &lt;hatch&gt;, sit &lt;part&gt; &lt;seat&gt;, go &lt;part&gt; &lt;seat&gt; (stands where that seat is, as if it had walked there), state.
     /// </summary>
     internal static class FreeIvaCommands
     {
@@ -27,6 +28,18 @@ namespace LmpTestHarness
                 case "walk":
                     PatchInput(addon);
                     _walkUntil = Time.unscaledTime + float.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture);
+                    break;
+                case "hatches":
+                    return Hatches().Select(h => new Dictionary<string, object>
+                    {
+                        ["part"] = h.part.flightID,
+                        ["name"] = h.name,
+                        ["connected"] = (UnityEngine.Object)AccessTools.Property(h.GetType(), "ConnectedHatch").GetValue(h, null) != null,
+                        ["open"] = AccessTools.Property(h.GetType(), "DesiredOpen").GetValue(h, null),
+                    }).ToList();
+                case "open":
+                    var hatch = Hatches()[int.Parse(args[1])];
+                    AccessTools.Method(hatch.GetType(), "SetDesiredOpen").Invoke(hatch, new object[] { true });
                     break;
                 case "turn":
                     var controller = AccessTools.Field(addon, "KerbalIva").GetValue(instance);
@@ -60,6 +73,9 @@ namespace LmpTestHarness
                 ["position"] = new[] { local.x, local.y, local.z },
             };
         }
+
+        private static List<InternalModule> Hatches() => FlightGlobals.ActiveVessel.parts.Where(p => p.internalModel != null)
+            .SelectMany(p => p.internalModel.GetComponentsInChildren(AccessTools.TypeByName("FreeIva.FreeIvaHatch"))).Cast<InternalModule>().ToList();
 
         private static InternalSeat Seat(string[] args) =>
             FlightGlobals.ActiveVessel.parts.Find(p => p.flightID == uint.Parse(args[1])).internalModel.seats[int.Parse(args[2])];

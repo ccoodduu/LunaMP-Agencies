@@ -9,6 +9,7 @@ Several players aboard one vessel, each with a kerbal of their own. They see eac
   another free kerbal, never to one that another player has. The pilot cannot send another player's kerbal on EVA.
 - With FreeIva you leave the seat and walk. The others see your kerbal walk, in the same place of the same part. When you
   sit down somewhere else, your kerbal has that seat for everybody.
+- A hatch that one player opens is open for everybody aboard.
 - The status window has a button next to each player aboard: "Ask for the controls" next to the pilot, "Give the
   controls" for the pilot. The pilot gets a question and says yes or no. When the pilot leaves, the next one aboard flies.
 - More players than kerbals: you look through the eyes of somebody else and cannot leave the seat. You get the first
@@ -22,7 +23,7 @@ Several players aboard one vessel, each with a kerbal of their own. They see eac
 | Life and roster state of a kerbal | The pilot, as today | Kerbal lock, unchanged |
 | Position and seat of a player's kerbal | That player | Nobody else moves it, also not a received vessel |
 | Seat of a kerbal without a player | The pilot | Crew in the vessel, as today |
-| Who flies | The pilot; the server checks | Control lock |
+| Who flies | The pilot; the server checks | Control lock. SAS stays on, the throttle goes to zero |
 
 When only the crew of a received vessel changed, the kerbals change seats in place. Until now the vessel was destroyed
 and built again, which throws everybody aboard out of their seat. If a rebuild is needed, you are put back where you were.
@@ -34,7 +35,9 @@ A new message group `Aboard`:
 - `State`: vessel, player, kerbal, part, seat or walking, position and rotation of the kerbal's feet relative to the interior of
   the part. Ten times a second while walking, once a second in a seat, unreliable and sequenced: the next one repairs a
   lost one. The server sends it only to players who reported to be aboard the same vessel. The receiver moves the body to
-  the newest place within one send interval.
+  the newest place within one send interval, with the walking animation of a kerbal on EVA.
+- `Hatch`: a hatch between two parts was opened or closed. Sent to the others aboard; each game keeps a list and sets its hatches
+  after it, also when the interiors are created later. The pilot sends the list to a player who comes aboard.
 - `ControlRequest`: from a player aboard, passed on to the pilot.
 - `ControlAnswer`: from the pilot, yes or no; yes also without a request. The server checks that the sender has the control lock,
   that the other player is aboard and may control the vessel (agency rules), moves the lock and tells everybody as with any
@@ -53,4 +56,4 @@ the others walk in every part whose interior the game has loaded, and otherwise 
 
 ## Not in this step
 
-Hatches open only for the player who opens them. A passenger cannot start an EVA. Props held in FreeIva are not shown.
+A passenger cannot start an EVA: ask for the controls first. Props held in FreeIva are not shown.

@@ -17,5 +17,11 @@ namespace LmpClient.Systems.Aboard
         /// Leaves the seat and goes to a place that TryGetFeet returned earlier. The camera is already in the eyes of the kerbal.
         /// </summary>
         void StandUpAt(Part part, Vector3 position, Quaternion rotation);
+
+        /// <summary>
+        /// Opens or closes a hatch between two parts. Does nothing when it already is, or when the interior does not exist yet.
+        /// The mod reports the hatches that the player moves to AboardSystem.HatchMoved.
+        /// </summary>
+        void MoveHatch(Part part, int index, bool open);
     }
 }

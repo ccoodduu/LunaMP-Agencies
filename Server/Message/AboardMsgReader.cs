@@ -16,6 +16,9 @@ namespace Server.Message
                 case AboardStateMsgData state when state.PlayerName == client.PlayerName:
                     AboardSystem.HandleState(client, state);
                     break;
+                case AboardHatchMsgData hatch when hatch.PlayerName == client.PlayerName:
+                    AboardSystem.HandleHatch(client, hatch);
+                    break;
                 case AboardControlRequestMsgData request when request.PlayerName == client.PlayerName:
                     AboardSystem.HandleControlRequest(client, request);
                     break;

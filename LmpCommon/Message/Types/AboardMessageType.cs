@@ -5,5 +5,6 @@ namespace LmpCommon.Message.Types
         State = 0,
         ControlRequest = 1,
         ControlAnswer = 2,
+        Hatch = 3,
     }
 }

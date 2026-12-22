@@ -41,6 +41,11 @@ namespace Server.System
             SendToOthersAboard(client, vesselId, left);
         }
 
+        public static void HandleHatch(ClientStructure client, AboardHatchMsgData hatch)
+        {
+            if (IsAboard(client.PlayerName, hatch.VesselId)) SendToOthersAboard(client, hatch.VesselId, hatch);
+        }
+
         public static void HandleControlRequest(ClientStructure client, AboardControlRequestMsgData request)
         {
             if (!IsAboard(client.PlayerName, request.VesselId)) return;
@@ -70,10 +75,10 @@ namespace Server.System
 
         private static bool IsAboard(string playerName, Guid vesselId) => VesselOfPlayer.TryGetValue(playerName, out var vessel) && vessel == vesselId;
 
-        private static void SendToOthersAboard(ClientStructure client, Guid vesselId, AboardStateMsgData state)
+        private static void SendToOthersAboard(ClientStructure client, Guid vesselId, AboardBaseMsgData data)
         {
             foreach (var other in ServerContext.Clients.Values.Where(c => c != client && c.Authenticated && IsAboard(c.PlayerName, vesselId)))
-                MessageQueuer.SendToClient<AboardSrvMsg>(other, state);
+                MessageQueuer.SendToClient<AboardSrvMsg>(other, data);
         }
     }
 }

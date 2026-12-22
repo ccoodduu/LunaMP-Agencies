@@ -22,6 +22,7 @@ namespace LmpCommon.Message.Client
             [(ushort)AboardMessageType.State] = typeof(AboardStateMsgData),
             [(ushort)AboardMessageType.ControlRequest] = typeof(AboardControlRequestMsgData),
             [(ushort)AboardMessageType.ControlAnswer] = typeof(AboardControlAnswerMsgData),
+            [(ushort)AboardMessageType.Hatch] = typeof(AboardHatchMsgData),
         };
 
         public override ClientMessageType MessageType => ClientMessageType.Aboard;

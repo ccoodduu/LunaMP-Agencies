@@ -474,6 +474,12 @@ def aboard(games):
                 game.send("freeiva", "look", log["stands"][other.name]["own"])
                 game.shot("aboard")
 
+        log["hatches"] = {g.name: g.send("freeiva", "hatches") for g in games}
+        closed = [i for i, h in enumerate(log["hatches"][pilot.name]) if h["connected"] and not h["open"]]
+        pilot.send("freeiva", "open", closed[0])
+        wait("the hatch that the pilot opens is open for the passenger", 10,
+             lambda: all(g.send("freeiva", "hatches")[closed[0]]["open"] for g in games))
+
         own, before = log["stands"][passenger.name]["own"], log["stands"][passenger.name]
         part, seat = max(before["free"], key=lambda s: s[0] != before["crew"][own]["part"])
         passenger.send("freeiva", "sit", part, seat)

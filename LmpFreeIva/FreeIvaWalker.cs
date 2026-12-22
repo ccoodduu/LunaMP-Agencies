@@ -61,6 +61,8 @@ namespace LmpFreeIva
             _setCurrentPart(part.internalModel);
         }
 
+        public void MoveHatch(Part part, int index, bool open) => Hatches.Move(part, index, open);
+
         private void Feet(object controller, out AboardPosture posture, out Vector3 position, out Quaternion rotation)
         {
             var transform = ((Component)controller).transform;
@@ -80,7 +82,7 @@ namespace LmpFreeIva
             }
         }
 
-        private static Type Find(string name) => AccessTools.TypeByName(name) ?? throw new MissingMemberException(name);
+        internal static Type Find(string name) => AccessTools.TypeByName(name) ?? throw new MissingMemberException(name);
 
         internal static T Need<T>(T member, string name) where T : MemberInfo => member ?? throw new MissingMemberException(name);
     }

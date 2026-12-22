@@ -32,6 +32,15 @@ namespace LmpClient.Systems.Aboard
 
         public void SendLeft() => SendState(Guid.Empty, null, new CrewSeat(0, -1), AboardPosture.Seated, Vector3.zero, Quaternion.identity);
 
+        public void SendHatch(Guid vesselId, uint partFlightId, int index, bool open)
+        {
+            var hatch = Create<AboardHatchMsgData>(vesselId);
+            hatch.PartFlightId = partFlightId;
+            hatch.Index = index;
+            hatch.Open = open;
+            SendMessage(hatch);
+        }
+
         public void SendControlRequest(Guid vesselId) => SendMessage(Create<AboardControlRequestMsgData>(vesselId));
 
         public void SendControlAnswer(Guid vesselId, string playerName, bool granted)

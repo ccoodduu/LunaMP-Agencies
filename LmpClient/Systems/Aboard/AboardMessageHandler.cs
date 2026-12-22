@@ -17,6 +17,9 @@ namespace LmpClient.Systems.Aboard
                 case AboardStateMsgData state:
                     System.PlayerMoved(state);
                     break;
+                case AboardHatchMsgData hatch:
+                    System.HatchWasMoved(hatch);
+                    break;
                 case AboardControlRequestMsgData request:
                     System.ControlWasRequested(request.VesselId, request.PlayerName);
                     break;
