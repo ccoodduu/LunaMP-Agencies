@@ -12,6 +12,8 @@ Several players aboard one vessel, each with a kerbal of their own. They see eac
 - A hatch that one player opens is open for everybody aboard.
 - The status window has a button next to each player aboard: "Ask for the controls" next to the pilot, "Give the
   controls" for the pilot. The pilot gets a question and says yes or no. When the pilot leaves, the next one aboard flies.
+- When the part with your seat undocks or decouples, you go with it. Nobody flies it yet, so you do.
+- In a vessel of another agency you get no kerbal and look through the eyes of its crew.
 - More players than kerbals: you look through the eyes of somebody else and cannot leave the seat. You get the first
   kerbal that becomes free.
 
@@ -22,20 +24,24 @@ Several players aboard one vessel, each with a kerbal of their own. They see eac
 | Which player is which kerbal | Server, first come | New lock type `Avatar`: one player per kerbal, one kerbal per player |
 | Life and roster state of a kerbal | The pilot, as today | Kerbal lock, unchanged |
 | Position and seat of a player's kerbal | That player | Nobody else moves it, also not a received vessel |
-| Seat of a kerbal without a player | The pilot | Crew in the vessel, as today |
+| Seat of a kerbal without a player | The pilot | Crew in the vessel, as today. In a full part it changes places with a player |
 | Who flies | The pilot; the server checks | Control lock. SAS stays on, the throttle goes to zero |
 
-When only the crew of a received vessel changed, the kerbals change seats in place. Until now the vessel was destroyed
-and built again, which throws everybody aboard out of their seat. If a rebuild is needed, you are put back where you were.
+When only the crew of a received vessel changed, the kerbals change seats in place. Until now the vessel was destroyed and
+built again, which throws everybody aboard out of their seat. A player who is near but not aboard hears no reports from the
+players inside, so there the received vessel also decides about the players' kerbals. If a rebuild is needed, you are put
+back where you were.
 
 ## Messages
 
 A new message group `Aboard`:
 
-- `State`: vessel, player, kerbal, part, seat or walking, position and rotation of the kerbal's feet relative to the interior of
-  the part. Ten times a second while walking, once a second in a seat, unreliable and sequenced: the next one repairs a
-  lost one. The server sends it only to players who reported to be aboard the same vessel. The receiver moves the body to
-  the newest place within one send interval, with the walking animation of a kerbal on EVA.
+- `State`: vessel, player, kerbal, part, seat or walking, position and rotation of the kerbal's feet relative to the interior
+  of the part. Ten times a second while walking, once a second in a seat, unreliable and sequenced: the next one repairs a
+  lost one. Only that a player left is sent reliably, and the server forgets a player who does not report for ten seconds.
+  The server ignores a kerbal that is not the player's. It sends the state only to players who reported to be aboard the same
+  vessel. The receiver moves the body to the newest place within one send interval, with the walking animation of a kerbal on
+  EVA.
 - `Hatch`: a hatch between two parts was opened or closed. Sent to the others aboard; each game keeps a list and sets its hatches
   after it, also when the interiors are created later. The pilot sends the list to a player who comes aboard.
 - `ControlRequest`: from a player aboard, passed on to the pilot.
