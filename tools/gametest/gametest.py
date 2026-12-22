@@ -335,7 +335,8 @@ def main_menu(game):
 def in_space_center(status):
     if status["lmp"] == "Disconnected":
         raise RuntimeError("the connection ended, see server.log for the reason")
-    return status["scene"] == "SPACECENTER" and status["lmp"] == "Running"
+    # KSP needs some frames to set up the camera. A scene change during these destroys its place for ever; nobody clicks that fast.
+    return status["scene"] == "SPACECENTER" and status["lmp"] == "Running" and status["sceneAge"] > 1
 
 
 def join(game):
@@ -833,6 +834,12 @@ def rendezvous(host, guest):
         wait(f"{game.name} loads the other vessel", 40, lambda: loaded(game, other), game)
 
 
+def set_type(games, vessel, name):
+    """KSP lets the vessel with the higher type remain after a docking. Either game can notice the docking first."""
+    for game in games:
+        game.send("type", vessel, name)
+
+
 def crew_and_parts(all_vessels):
     return {name: (v["parts"], sorted(v["seats"].items())) for name, v in all_vessels.items() if v["type"] != "Debris"}
 
@@ -872,7 +879,7 @@ def docking(games):
     to_orbit(guest, 120)
     rendezvous(host, guest)
     for vessel_type, pilot, passenger in (("Lander", host, guest), ("Station", guest, host)):
-        guest.send("type", vessel_type)  # KSP lets the vessel with the higher type remain
+        set_type(games, active(guest)["id"], vessel_type)
         own = active(pilot)["id"]
         before = agree(games, "both see two vessels", 20, two_vessels)
         dock(guest, active(host)["id"])
@@ -929,7 +936,7 @@ def docked_vessel_removed(games):
     to_orbit(host, 120)
     to_orbit(guest, 120)
     rendezvous(host, guest)
-    guest.send("type", "Station")
+    set_type(games, active(guest)["id"], "Station")
     dock(guest, active(host)["id"])
     agree(games, "both see one vessel", 20, one_vessel)
     watcher = host
@@ -959,8 +966,8 @@ def dock_to_unmanned(games):
         return seen["control"] is None and seen["update"] == f"Player{host.name}"
 
     wait("nobody controls the station, and A's game updates it", 20, unmanned, guest)
-    guest.send("type", "Lander")
     before = agree(games, "both see both vessels and the walking kerbal", 20, lambda v: len(crew_and_parts(v)) == 3 and crew_and_parts(v))
+    set_type(games, active(guest)["id"], "Lander")
     fall_behind(host, guest, 0.3)
     dock(guest, station)
     after = agree(games, "both see the station and the walking kerbal", 20, two_vessels)
@@ -985,7 +992,7 @@ def rejoin_docked(games):
     to_orbit(host, 120)
     to_orbit(guest, 120)
     rendezvous(host, guest)
-    guest.send("type", "Station")
+    set_type(games, active(guest)["id"], "Station")
     own = active(guest)["id"]
     before = agree(games, "both see two vessels", 20, two_vessels)
     dock(guest, active(host)["id"])
@@ -1033,7 +1040,7 @@ def dock_behind(games):
             to_orbit(guest, 120)
             rendezvous(host, guest)
             station = active(host)["id"]
-            guest.send("type", "Lander")
+            set_type(games, active(guest)["id"], "Lander")
             # The server takes more than a second to approve the docking of owned vessels.
             fall_behind(host, guest, 2.5 if owned else 0.3)
             before = agree(games, "both see two vessels", 20, two_vessels)
@@ -1480,7 +1487,8 @@ def aboard(games):
         wait("everybody sees the passenger in the new seat", 10, lambda: all(
             (c["part"], c["seat"], c["inSeat"]) == (part, seat, True) for c in (g.send("aboard")["crew"][own] for g in games)))
         log["sits"] = {g.name: g.send("aboard") for g in games}
-        seats = [{k: (c["part"], c["seat"], c["player"]) for k, c in log["sits"][g.name]["crew"].items()} for g in games]
+        # KSP does not save the seat number in a vessel, so two kerbals without a player can have changed places in the same part.
+        seats = [{k: (c["part"], c["player"] and c["seat"], c["player"]) for k, c in log["sits"][g.name]["crew"].items()} for g in games]
         print(f"     {passenger.name} sat down in {log['sits'][passenger.name]['crew'][own]['partName']}, {pilot.name} still walks: "
               f"{log['sits'][pilot.name]['feet'] is not None}")
         if seats[0] != seats[1] or log["sits"][pilot.name]["feet"] is None:
