@@ -556,7 +556,7 @@ def walk_from_space_center(games):
 
 def walkaround(games):
     """Both players walk at the space center without a rocket. Each has an own kerbal and sees the other walk, with the
-    name of the player above it. Going back and out again uses the same kerbals."""
+    name of the player above it. B goes back and out again, gets the same kerbal and sees what A did meanwhile."""
     for game in games:
         to_space_center(game)
         game.send("window", "true")
@@ -589,9 +589,16 @@ def walkaround(games):
         if not ends[1]["tag"] or ends[1]["tag"]["player"] != f"Player{walker.name}":
             raise AssertionError(f"no name above the kerbal of {walker.name}")
 
-    again = walk_from_space_center(games)
-    if {k["id"] for k in again.values()} != {k["id"] for k in first.values()}:
-        raise AssertionError(f"other kerbals the second time: {again}")
+    stays, leaves = games
+    to_space_center(leaves)
+    for key in ("EVA_Lights", "EVA_TogglePack"):
+        stays.send("hold", key, 0.1)
+    again = walk_from_space_center([leaves])[leaves.name]
+    if again["id"] != first[leaves.name]["id"]:
+        raise AssertionError(f"another kerbal the second time: {again}")
+    kerbal = first[stays.name]["id"]
+    wait(f"{leaves.name} sees the kerbal again", 60, lambda: see(leaves, kerbal) and see(leaves, kerbal)["loaded"], leaves)
+    looks_the_same(stays, leaves, kerbal, f"what changed while {leaves.name} was away", lamp=True, jetpack=True, clip="jp_idle")
 
 
 SCENARIOS = {f.__name__: f for f in (connect, eva, freeiva, plume, evamoves, walkaround)}
