@@ -22,9 +22,6 @@ visual mods and FreeIva installed.
 | M5 | Separate bases: one agency and launch site each, presets for co-op and competition | Two groups with their own economy and site in one universe |
 | M6 | Release: soak run with the full mod set, client and server zips, install guide | A friend can install and join without help |
 
-M4's largest risk is settled: a spectator of a vessel can leave the seat and walk with FreeIva (scenario `freeiva`).
-Missing: a kerbal of one's own for each player (today both use the same one), and seeing each other.
-
 ## Mod set
 
 | Mods | Expected work |
@@ -35,7 +32,7 @@ Missing: a kerbal of one's own for each player (today both use the same one), an
 | HUDReplacer, ZTheme, KerbalEngineer | Local UI: check that LMP's windows still work |
 | 000_Harmony, ModuleManager | Libraries: check the Harmony version LMP ships |
 | FreeIva | New code in M4 |
-| SquadExpansion | DLC: everyone needs the same DLC for its parts |
+| SquadExpansion | DLC: the server settings `DlcMakingHistory` and `DlcBreakingGround` say which ones belong to the game |
 | Sigma | Sigma Replacements, local graphics: test only |
 
 ## Out of scope for the first version
@@ -51,8 +48,9 @@ See [WORKFLOW.md](WORKFLOW.md). The game starts only after 10 minutes without mo
 1. ~~Settle the open point in STATUS.md (`plume`).~~ Done.
 2. ~~Finish M0: run `connect` and `eva` on plain LunaMultiplayer too, and note the comparison in STATUS.md.~~ Done.
 3. ~~Merge LunaMultiplayer's newer commits (`lmp/master`) into `main`.~~ Done, up to 71519447.
-4. M1: scenarios for docking, crew transfer, rejoin and server restart; fix what fails.
+4. ~~M1: scenarios for docking, crew transfer, rejoin and server restart; fix what fails.~~ Done.
 5. ~~M2 shared clock: rules in `LmpCommon`, server, bots, client, scenario.~~ Done.
 6. ~~M3 kerbal on EVA: today the other player sees a stale pose, see STATUS.md.~~ Done, up to what only graphics can show.
-7. M4 shared vessel: one kerbal per player aboard, FreeIva positions, co-pilot. Code against FreeIva in its own DLL.
+7. ~~M4 shared vessel: one kerbal per player aboard, FreeIva positions, co-pilot. Code against FreeIva in its own DLL.~~ Done, up to what
+   only graphics can show.
 8. M5 and M6 as far as they go without the PC.

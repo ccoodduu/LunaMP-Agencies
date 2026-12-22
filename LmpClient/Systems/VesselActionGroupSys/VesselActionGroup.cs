@@ -27,11 +27,9 @@ namespace LmpClient.Systems.VesselActionGroupSys
             if (!VesselCommon.DoVesselChecks(VesselId))
                 return;
 
-            //Ignore SAS if we are spectating as it will fight with the FI
-            if (ActionGroup == KSPActionGroup.SAS && VesselCommon.IsSpectating && FlightGlobals.ActiveVessel && FlightGlobals.ActiveVessel.id == vessel.id)
-                return;
-
-            if (vessel.ActionGroups != null)
+            //Ignore SAS if we are spectating as it will fight with the FI. The proto vessel remembers it for when we get the controls
+            var isSpectatedSas = ActionGroup == KSPActionGroup.SAS && VesselCommon.IsSpectating && FlightGlobals.ActiveVessel && FlightGlobals.ActiveVessel.id == vessel.id;
+            if (vessel.ActionGroups != null && !isSpectatedSas)
             {
                 var currentValue = vessel.ActionGroups[ActionGroup];
                 if (currentValue != Value)

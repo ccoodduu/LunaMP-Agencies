@@ -68,6 +68,12 @@ namespace LmpClient.Systems.VesselCoupleSys
         #region Public methods
 
         /// <summary>
+        /// The server sends a coupling before it removes the weak vessel, but every system has its own message queue.
+        /// Call this method before removing a vessel
+        /// </summary>
+        public void HandleReceivedCouplings() => ReadAndHandleAllReceivedMessages();
+
+        /// <summary>
         /// Removes a vessel from the system
         /// </summary>
         public void RemoveVessel(Guid vesselId)

@@ -1,5 +1,6 @@
 using Server.Diagnostics;
 using LmpCommon.Agency;
+using LmpCommon.Dlc;
 using LmpCommon.Enums;
 using LmpCommon.Message.Data.Handshake;
 using LmpCommon.Message.Server;
@@ -25,6 +26,7 @@ namespace Server.System
             {
                 msgData.ModControl = GeneralSettings.SettingsStore.ModControl;
                 msgData.ServerStartTime = TimeContext.StartTime.Ticks;
+                msgData.Dlcs = Dlcs();
 
                 if (GeneralSettings.SettingsStore.ModControl)
                 {
@@ -33,6 +35,14 @@ namespace Server.System
             }
 
             MessageQueuer.SendToClient<HandshakeSrvMsg>(client, msgData);
+        }
+
+        private static KspDlc Dlcs()
+        {
+            var settings = GeneralSettings.SettingsStore;
+            return (settings.DlcMakingHistory ? KspDlc.MakingHistory : KspDlc.None)
+                   | (settings.DlcBreakingGround ? KspDlc.BreakingGround : KspDlc.None)
+                   | (settings.ModControl ? DlcRules.FromFolders(ModFileSystem.ModControl?.RequiredExpansions) : KspDlc.None);
         }
     }
 }

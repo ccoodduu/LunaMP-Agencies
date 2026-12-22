@@ -1,11 +1,12 @@
-﻿using HarmonyLib;
-using LmpClient.Extensions;
+﻿using LmpClient.Extensions;
+using LmpClient.Systems.Lock;
+using LmpClient.Systems.SettingsSys;
+using LmpClient.Systems.VesselProtoSys;
 using LmpClient.Systems.VesselRemoveSys;
 using LmpClient.VesselUtilities;
 using LmpCommon.Enums;
 using LmpCommon.Message.Data.Vessel;
 using System;
-using System.Reflection;
 
 namespace LmpClient.Systems.VesselCoupleSys
 {
@@ -14,9 +15,6 @@ namespace LmpClient.Systems.VesselCoupleSys
     /// </summary>
     public class VesselCouple
     {
-        private static readonly MethodInfo GrappleMethod = typeof(ModuleGrappleNode).GetMethod("Grapple", AccessTools.all);
-        private static readonly FieldInfo KerbalSeatField = typeof(KerbalEVA).GetField("kerbalSeat", AccessTools.all);
-
         #region Fields and Properties
 
         public double GameTime;
@@ -64,7 +62,11 @@ namespace LmpClient.Systems.VesselCoupleSys
 
         private static bool ProcessCoupleInternal(Guid vesselId, Guid coupledVesselId, uint partFlightId, uint coupledPartFlightId, CoupleTrigger trigger)
         {
-            if (!VesselCommon.DoVesselChecks(vesselId))
+            _dominantVessel = null;
+            _weakVessel = null;
+
+            //We also couple when the dominant vessel is our own: the player who docked against it already did
+            if (VesselRemoveSystem.Singleton.VesselWillBeKilled(vesselId))
                 return false;
 
             //If the coupling is against our OWN vessel we must FORCE the loading
@@ -74,6 +76,10 @@ namespace LmpClient.Systems.VesselCoupleSys
             if (_dominantVessel == null) return false;
             if (!_dominantVessel.loaded && forceLoad) _dominantVessel.Load();
 
+            //A claw needs the point it hit and a kerbal its place in the seat. Without those, KSP tears our own vessel apart. So remove the
+            //weak vessel, and wait for the merged one that the player who coupled sends
+            if (trigger != CoupleTrigger.DockingNode) return false;
+
             _weakVessel = FlightGlobals.FindVessel(coupledVesselId);
             if (_weakVessel == null) return false;
             if (!_weakVessel.loaded && forceLoad) _weakVessel.Load();
@@ -82,7 +88,8 @@ namespace LmpClient.Systems.VesselCoupleSys
             var coupledProtoPart = _weakVessel.protoVessel.GetProtoPart(coupledPartFlightId);
             if (protoPart != null && coupledProtoPart != null)
             {
-                if (protoPart.partRef && coupledProtoPart.partRef)
+                //A vessel that was loaded just now has no working ports yet. The player who docked sends the merged vessel
+                if (protoPart.partRef && coupledProtoPart.partRef && protoPart.partRef.started && coupledProtoPart.partRef.started)
                 {
                     var previousIgnore = VesselCoupleSystem.Singleton.IgnoreEvents;
                     using (LmpClient.Systems.Agency.DockingCoordinator.Replay())
@@ -93,44 +100,28 @@ namespace LmpClient.Systems.VesselCoupleSys
 
                     //Remember! The weak vessel must couple with the DOMINANT vessel and not the other way around!
 
-                    switch (trigger)
+                    var weakDockingNode = coupledProtoPart.partRef.FindModuleImplementing<ModuleDockingNode>();
+                    var dominantDockingNode = protoPart.partRef.FindModuleImplementing<ModuleDockingNode>();
+                    if (weakDockingNode && dominantDockingNode)
                     {
-                        case CoupleTrigger.DockingNode:
-                            var weakDockingNode = coupledProtoPart.partRef.FindModuleImplementing<ModuleDockingNode>();
-                            if (weakDockingNode)
-                            {
-                                var dominantDockingNode = protoPart.partRef.FindModuleImplementing<ModuleDockingNode>();
-                                if (dominantDockingNode)
-                                {
-                                    weakDockingNode.DockToVessel(dominantDockingNode);
-                                }
-                            }
-                            break;
-                        case CoupleTrigger.GrappleNode:
-                            var grappleModule = coupledProtoPart.partRef.FindModuleImplementing<ModuleGrappleNode>() ?? protoPart.partRef.FindModuleImplementing<ModuleGrappleNode>();
-                            if (grappleModule)
-                            {
-                                var otherPart = grappleModule.part == coupledProtoPart.partRef ? protoPart.partRef : coupledProtoPart.partRef;
-                                AccessTools.Field(typeof(ModuleGrappleNode), "otherPart").SetValue(grappleModule, otherPart);
-                                GrappleMethod.Invoke(grappleModule, new object[] { otherPart, coupledProtoPart.partRef });
-                            }
-                            break;
-                        case CoupleTrigger.Kerbal:
-                            var kerbalEva = coupledProtoPart.partRef.FindModuleImplementing<KerbalEVA>();
-                            if (kerbalEva)
-                            {
-                                var seat = KerbalSeatField.GetValue(kerbalEva) as KerbalSeat;
-                                if (seat)
-                                {
-                                    kerbalEva.fsm.RunEvent(kerbalEva.On_seatBoard);
-                                }
-                            }
-                            break;
-                        case CoupleTrigger.Other:
-                            coupledProtoPart.partRef.Couple(protoPart.partRef);
-                            break;
+                        weakDockingNode.DockToVessel(dominantDockingNode);
+                        if (weakDockingNode.vessel == dominantDockingNode.vessel)
+                            DockingPortUtil.SetDocked(weakDockingNode, dominantDockingNode);
                     }
-                    return coupledProtoPart.partRef.vessel == protoPart.partRef.vessel;
+
+                    var coupled = coupledProtoPart.partRef.vessel == protoPart.partRef.vessel;
+                    if (coupled)
+                    {
+                        //Undocking, resources and part changes look up the part in the proto vessel
+                        _dominantVessel.BackupVessel();
+
+                        if (LockSystem.LockQuery.UpdateLockBelongsToPlayer(vesselId, SettingsSystem.CurrentSettings.PlayerName))
+                        {
+                            LockSystem.Singleton.AcquireKerbalLock(_dominantVessel, true);
+                            VesselProtoSystem.Singleton.MessageSender.SendVesselMessage(_dominantVessel, reason: "Parts coupled");
+                        }
+                    }
+                    return coupled;
                     }
                     finally { VesselCoupleSystem.Singleton.IgnoreEvents = previousIgnore; }
                     }
@@ -151,7 +142,7 @@ namespace LmpClient.Systems.VesselCoupleSys
                 }
             }
 
-            if (_activeVesselIsDominantVessel)
+            if (_activeVesselIsDominantVessel && _dominantVessel)
             {
                 _dominantVessel.MakeActive();
                 FlightInputHandler.SetNeutralControls();

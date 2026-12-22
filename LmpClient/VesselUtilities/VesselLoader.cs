@@ -1,5 +1,6 @@
 ﻿using KSP.UI.Screens.Flight;
 using LmpClient.Extensions;
+using LmpClient.Systems.Aboard;
 using LmpClient.Systems.VesselPositionSys;
 using LmpClient.Utilities;
 using System;
@@ -725,12 +726,9 @@ namespace LmpClient.VesselUtilities
                 var existingPartCount = existingVessel.loaded
                     ? existingVessel.parts.Count
                     : (existingVessel.protoVessel?.protoPartSnapshots?.Count ?? -1);
-                var existingCrewCount = existingVessel.loaded
-                    ? existingVessel.GetCrewCount()
-                    : (existingVessel.protoVessel?.GetVesselCrew()?.Count ?? -1);
 
                 if (!forceReload && existingPartCount == vesselProto.protoPartSnapshots.Count &&
-                    existingCrewCount == vesselProto.GetVesselCrew().Count)
+                    (existingVessel.loaded ? CrewSeats.Apply(existingVessel, vesselProto) : CrewSeats.AreSame(existingVessel.protoVessel, vesselProto)))
                 {
                     //Structure matches — no work needed. Returning the dedicated outcome
                     //lets the caller skip the misleading "Vessel reloaded" log line and
@@ -741,7 +739,10 @@ namespace LmpClient.VesselUtilities
 
                 LunaLog.Log($"[LMP]: Reloading vessel {vesselProto.vesselID}");
                 if (reloadingOwnVessel)
+                {
+                    AboardSystem.Singleton.BeforeRebuild();
                     existingVessel.RemoveAllCrew();
+                }
 
                 FlightGlobals.RemoveVessel(existingVessel);
                 // Mirror VesselRemoveSystem.KillVessel: also drop the existing ProtoVessel from
@@ -842,6 +843,8 @@ namespace LmpClient.VesselUtilities
                 {
                     KerbalPortraitGallery.Instance.StartReset(FlightGlobals.ActiveVessel);
                 }
+
+                AboardSystem.Singleton.AfterRebuild();
             }
 
             //Only the destructive-reload branch and the brand-new-vessel branch reach

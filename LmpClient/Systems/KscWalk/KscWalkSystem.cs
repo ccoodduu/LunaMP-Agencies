@@ -92,6 +92,8 @@ namespace LmpClient.Systems.KscWalk
                 }
 
                 _kerbal = null;
+                // Players of other agencies do not know the kerbal yet, and KSP cannot load a kerbal on EVA that is not in its roster.
+                KerbalSystem.Singleton.MessageSender.SendKerbal(HighLogic.CurrentGame.CrewRoster[kerbal]);
                 var vessel = PutOnFoot(HighLogic.CurrentGame.CrewRoster[kerbal]);
                 SettingsSystem.CurrentSettings.WalkingKerbal = kerbal;
                 SettingsSystem.CurrentSettings.WalkingVessel = vessel.id;

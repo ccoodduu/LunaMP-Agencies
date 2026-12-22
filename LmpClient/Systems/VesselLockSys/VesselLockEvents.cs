@@ -100,6 +100,8 @@ namespace LmpClient.Systems.VesselLockSys
                         {
                             var spectatedVessel = FlightGlobals.FindVessel(lockDefinition.VesselId);
 
+                            var pilotHadSas = spectatedVessel?.protoVessel?.actionGroups?.GetValue(nameof(KSPActionGroup.SAS))?.StartsWith("True") ?? false;
+
                             // Remove the FlyByWire callback FIRST so the next physics tick cannot
                             // overwrite our throttle zero with the previous controller's last state.
                             VesselCommon.RemoveVesselFromSystems(lockDefinition.VesselId);
@@ -114,6 +116,9 @@ namespace LmpClient.Systems.VesselLockSys
                                 spectatedVessel.ctrlState.wheelThrottle = 0f;
                             }
                             VesselLockSystem.Singleton.StopSpectating();
+
+                            if (pilotHadSas && !spectatedVessel.ActionGroups[KSPActionGroup.SAS])
+                                spectatedVessel.ActionGroups.ToggleGroup(KSPActionGroup.SAS);
                         }
                         LockSystem.Singleton.AcquireUpdateLock(lockDefinition.VesselId, true);
                         LockSystem.Singleton.AcquireUnloadedUpdateLock(lockDefinition.VesselId, true);

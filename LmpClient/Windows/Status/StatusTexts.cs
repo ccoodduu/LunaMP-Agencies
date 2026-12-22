@@ -15,6 +15,9 @@ namespace LmpClient.Windows.Status
         public const string VesselsBtnTxt = "Vessels";
         public const string WalkBtnTxt = "Walk around";
 
+        public const string GiveControlsBtnTxt = "Give the controls";
+        public const string AskForControlsBtnTxt = "Ask for the controls";
+
         public const string WarpingLabelTxt = "WARPING";
         public const string Debug1BtnTxt = "D1";
         public const string Debug2BtnTxt = "D2";

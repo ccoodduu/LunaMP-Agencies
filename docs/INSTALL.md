@@ -23,6 +23,8 @@ Your own savegames are not touched. The shared game is in `saves/LunaMultiplayer
    - `rivals`: as `bases`, but craft are hidden until detected and relays need an agreement.
 3. In `Config/GeneralSettings.xml` set a server name and a password, and in `Config/WarpSettings.xml` the warp mode:
    `Shared` (one time for everybody, a warp needs everybody's consent) or `Subspace` (everybody warps alone).
+   `DlcMakingHistory` and `DlcBreakingGround` in `GeneralSettings.xml` say which DLCs belong to the game. With `true` nobody can
+   join without that DLC. With `false`, the default, those who own it cannot use its parts, suits and launch sites.
 4. Start it again with `dotnet Server.dll`. Players on the internet need UDP port 8800 forwarded to this computer, or a common VPN.
 5. The universe is in the folder `Universe`. Stop the server and copy it before every update.
 

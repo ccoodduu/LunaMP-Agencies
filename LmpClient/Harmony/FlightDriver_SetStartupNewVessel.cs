@@ -31,6 +31,17 @@ namespace LmpClient.Harmony
             var resourceNames = configNode.GetNodes("PART").SelectMany(p => p.GetNodes("RESOURCE").Select(r => r.GetValue("name"))).ToList();
             var partCount = configNode.GetNodes("PART").Count();
 
+            var excludedParts = ServerDlcs.ExcludedParts(configNode, partNames, FlightDriver.newShipManifest).ToArray();
+            if (excludedParts.Any())
+            {
+                LunaLog.LogError($"Vessel {shipName} contains parts of a DLC that this server plays without: {string.Join(", ", excludedParts)}");
+                BannedPartsResourcesWindow.Singleton.DisplayBannedPartsResourcesDialog(shipName,
+                    excludedParts.Select(p => $"{PartLoader.getPartInfoByName(p).title} (DLC)").ToArray(), new string[0]);
+                HighLogic.LoadScene(GameScenes.SPACECENTER);
+                VesselAssemblyEvent.onVesselValidationBeforAssembly.Fire(false);
+                return false;
+            }
+
             if (ModSystem.Singleton.ModControl)
             {
                 var bannedParts = ModSystem.Singleton.GetBannedPartsFromPartNames(partNames.Distinct()).ToArray();

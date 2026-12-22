@@ -12,7 +12,7 @@ namespace LmpClient.Systems.VesselActionGroupSys
                 !LockSystem.LockQuery.UpdateLockBelongsToPlayer(vessel.id, SettingsSystem.CurrentSettings.PlayerName))
                 return;
 
-            System.MessageSender.SendVesselActionGroup(FlightGlobals.ActiveVessel, actionGroup, value);
+            System.MessageSender.SendVesselActionGroup(vessel, actionGroup, value);
         }
     }
 }

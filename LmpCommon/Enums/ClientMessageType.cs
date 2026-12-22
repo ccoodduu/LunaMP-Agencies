@@ -22,5 +22,6 @@
         Screenshot = 18,
         ShareProgress = 19,
         Agency = 20,
+        Aboard = 21,
     }
 }

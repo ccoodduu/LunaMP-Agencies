@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace LmpCommon.Locks
 {
@@ -21,6 +22,8 @@ namespace LmpCommon.Locks
             {
                 case LockType.Spectator:
                     return SpectatorLockExists(playerName);
+                case LockType.Avatar:
+                    return GetAvatarPlayer(kerbalName) == playerName;
                 case LockType.AsteroidComet:
                     return LockStore.AsteroidCometLock?.PlayerName == playerName;
                 case LockType.Kerbal:
@@ -59,6 +62,8 @@ namespace LmpCommon.Locks
                     return LockStore.AsteroidCometLock != null;
                 case LockType.Kerbal:
                     return LockStore.KerbalLocks.ContainsKey(kerbalName);
+                case LockType.Avatar:
+                    return LockStore.AvatarLocks.ContainsKey(kerbalName);
                 case LockType.Control:
                     return LockStore.ControlLocks.ContainsKey(vesselId);
                 case LockType.Update:
@@ -116,6 +121,7 @@ namespace LmpCommon.Locks
             locks.AddRange(GetAllControlLocks(playerName));
             locks.AddRange(GetAllUpdateLocks(playerName));
             locks.AddRange(GetAllUnloadedUpdateLocks(playerName));
+            locks.AddRange(LockStore.AvatarLocks.Values.Where(l => l.PlayerName == playerName));
 
             if (LockStore.SpectatorLocks.TryGetValue(playerName, out var spectatorLock))
                 locks.Add(spectatorLock);
@@ -140,6 +146,7 @@ namespace LmpCommon.Locks
             locks.AddRange(GetAllUpdateLocks());
             locks.AddRange(GetAllUnloadedUpdateLocks());
             locks.AddRange(LockStore.SpectatorLocks.Values);
+            locks.AddRange(LockStore.AvatarLocks.Values);
 
             if (LockStore.AsteroidCometLock != null)
                 locks.Add(LockStore.AsteroidCometLock);
@@ -169,6 +176,8 @@ namespace LmpCommon.Locks
                     return LockStore.SpectatorLocks.ContainsKey(lockDefinition.PlayerName);
                 case LockType.Kerbal:
                     return LockStore.SpectatorLocks.ContainsKey(lockDefinition.KerbalName);
+                case LockType.Avatar:
+                    return LockStore.AvatarLocks.ContainsKey(lockDefinition.KerbalName);
                 case LockType.Contract:
                     return LockStore.ContractLock != null;
                 default:
@@ -197,6 +206,9 @@ namespace LmpCommon.Locks
                     break;
                 case LockType.Kerbal:
                     LockStore.KerbalLocks.TryGetValue(kerbalName, out existingLock);
+                    break;
+                case LockType.Avatar:
+                    LockStore.AvatarLocks.TryGetValue(kerbalName, out existingLock);
                     break;
                 case LockType.Spectator:
                     LockStore.SpectatorLocks.TryGetValue(playerName, out existingLock);

@@ -1,12 +1,15 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using HarmonyLib;
+using LmpClient.Systems.Aboard;
 using UnityEngine;
 
 namespace LmpTestHarness
 {
     /// <summary>
-    /// Drives FreeIva through reflection, so the harness also loads without it: unbuckle, walk &lt;seconds&gt;, state.
+    /// Drives FreeIva through reflection, so the harness also loads without it: unbuckle, walk &lt;seconds&gt;, turn &lt;degrees&gt;, look &lt;kerbal&gt;,
+    /// hatches, open &lt;hatch&gt;, sit &lt;part&gt; &lt;seat&gt;, go &lt;part&gt; &lt;seat&gt; (stands where that seat is, as if it had walked there), state.
     /// </summary>
     internal static class FreeIvaCommands
     {
@@ -26,6 +29,38 @@ namespace LmpTestHarness
                     PatchInput(addon);
                     _walkUntil = Time.unscaledTime + float.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture);
                     break;
+                case "hatches":
+                    return Hatches().Select(h => new Dictionary<string, object>
+                    {
+                        ["part"] = h.part.flightID,
+                        ["name"] = h.name,
+                        ["connected"] = (UnityEngine.Object)AccessTools.Property(h.GetType(), "ConnectedHatch").GetValue(h, null) != null,
+                        ["open"] = AccessTools.Property(h.GetType(), "DesiredOpen").GetValue(h, null),
+                    }).ToList();
+                case "open":
+                    var hatch = Hatches()[int.Parse(args[1])];
+                    AccessTools.Method(hatch.GetType(), "SetDesiredOpen").Invoke(hatch, new object[] { true });
+                    break;
+                case "turn":
+                    var controller = AccessTools.Field(addon, "KerbalIva").GetValue(instance);
+                    AccessTools.Method(controller.GetType(), "SetCameraOrientation").Invoke(controller,
+                        new object[] { InternalCamera.Instance.transform.rotation * Quaternion.Euler(0, float.Parse(args[1]), 0) });
+                    break;
+                case "look":
+                    var target = FlightGlobals.ActiveVessel.GetVesselCrew().Find(k => k.name == args[1]).KerbalRef.transform;
+                    var eyes = InternalCamera.Instance.transform;
+                    var anchor = AccessTools.Field(addon, "KerbalIva").GetValue(instance);
+                    AccessTools.Method(anchor.GetType(), "SetCameraOrientation").Invoke(anchor,
+                        new object[] { Quaternion.LookRotation(target.TransformPoint(0, 0.4f, 0) - eyes.position, target.up) });
+                    break;
+                case "sit":
+                    AccessTools.Field(addon, "TargetedSeat").SetValue(instance, Seat(args));
+                    AccessTools.Method(addon, "Buckle").Invoke(instance, null);
+                    break;
+                case "go":
+                    var seat = Seat(args);
+                    AboardSystem.Walker.StandUpAt(seat.internalModel.part, seat.internalModel.transform.InverseTransformPoint(seat.seatTransform.position), Quaternion.identity);
+                    break;
             }
 
             var part = AccessTools.Property(AccessTools.TypeByName("FreeIva.FreeIva"), "CurrentPart").GetValue(null, null) as Part;
@@ -38,6 +73,12 @@ namespace LmpTestHarness
                 ["position"] = new[] { local.x, local.y, local.z },
             };
         }
+
+        private static List<InternalModule> Hatches() => FlightGlobals.ActiveVessel.parts.Where(p => p.internalModel != null)
+            .SelectMany(p => p.internalModel.GetComponentsInChildren(AccessTools.TypeByName("FreeIva.FreeIvaHatch"))).Cast<InternalModule>().ToList();
+
+        private static InternalSeat Seat(string[] args) =>
+            FlightGlobals.ActiveVessel.parts.Find(p => p.flightID == uint.Parse(args[1])).internalModel.seats[int.Parse(args[2])];
 
         private static void PatchInput(Type addon)
         {

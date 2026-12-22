@@ -60,13 +60,27 @@ namespace Server.System
         {
             bool acquired;
             var repeatedAcquire = false;
+            LockDefinition[] otherControlLocks;
             lock (AgencyVesselMap.TransactionGate)
+            {
+                otherControlLocks = lockDefinition.Type != LockType.Control ? new LockDefinition[0] : LockSystem.LockQuery.GetAllPlayerLocks(lockDefinition.PlayerName)
+                    .Where(l => l.Type == LockType.Control && l.VesselId != lockDefinition.VesselId).ToArray();
                 acquired = (lockDefinition.Type != LockType.Control || VesselOwnershipSystem.CanControl(client, lockDefinition.VesselId))
                            && LockSystem.AcquireLock(lockDefinition, force, out repeatedAcquire);
+            }
             var clientSummary = global::Server.Diagnostics.PlaytestDiagnostics.Client(client);
             global::Server.Diagnostics.PlaytestDiagnostics.Write("lock.acquire", () => $"{clientSummary} vessel={lockDefinition.VesselId} type={lockDefinition.Type} acquired={acquired} repeated={repeatedAcquire} force={force}");
             if (acquired)
             {
+                //A player controls one vessel, so this lock replaced the others. Their release may never come, so tell the other players
+                foreach (var replaced in repeatedAcquire ? new LockDefinition[0] : otherControlLocks)
+                {
+                    var releaseData = ServerContext.ServerMessageFactory.CreateNewMessageData<LockReleaseMsgData>();
+                    releaseData.Lock = replaced;
+                    releaseData.LockResult = true;
+                    MessageQueuer.RelayMessage<LockSrvMsg>(client, releaseData);
+                }
+
                 var msgData = ServerContext.ServerMessageFactory.CreateNewMessageData<LockAcquireMsgData>();
                 msgData.Lock = lockDefinition;
                 msgData.Force = force;

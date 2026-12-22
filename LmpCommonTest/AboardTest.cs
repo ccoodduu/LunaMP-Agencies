@@ -1,0 +1,199 @@
+using Lidgren.Network;
+using LmpCommon.Aboard;
+using LmpCommon.Message;
+using LmpCommon.Message.Client;
+using LmpCommon.Message.Data.Aboard;
+using LmpCommon.Message.Interface;
+using LmpCommon.Message.Server;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace LmpCommonTest
+{
+    [TestClass]
+    public class AboardTest
+    {
+        private static readonly string[] Crew = { "Jeb", "Bill", "Bob" };
+
+        [TestMethod]
+        public void APlayerKeepsTheKerbalElseGetsTheFirstFreeOne()
+        {
+            var players = new Dictionary<string, string> { ["Jeb"] = "Pilot", ["Bob"] = "Passenger" };
+            string PlayerOf(string kerbal) => players.TryGetValue(kerbal, out var player) ? player : null;
+
+            Assert.AreEqual("Bob", AvatarPolicy.Choose(Crew, "Bob", "Passenger", PlayerOf));
+            Assert.AreEqual("Bill", AvatarPolicy.Choose(Crew, null, "Third", PlayerOf));
+            Assert.AreEqual("Bill", AvatarPolicy.Choose(Crew, "Valentina", "Third", PlayerOf), "the old kerbal is not aboard");
+            Assert.AreEqual("Bill", AvatarPolicy.Choose(Crew, "Jeb", "Third", PlayerOf), "somebody else was faster");
+            players["Bill"] = "Third";
+            Assert.IsNull(AvatarPolicy.Choose(Crew, null, "Fourth", PlayerOf), "more players than kerbals");
+        }
+
+        [TestMethod]
+        public void TheCameraKeySkipsTheKerbalsOfOthers()
+        {
+            string PlayerOf(string kerbal) => kerbal == "Bill" ? "Pilot" : kerbal == "Jeb" ? "Passenger" : null;
+
+            Assert.AreEqual("Bob", AvatarPolicy.Next(Crew, "Jeb", "Passenger", PlayerOf));
+            Assert.AreEqual("Jeb", AvatarPolicy.Next(Crew, "Bob", "Passenger", PlayerOf));
+            Assert.AreEqual("Bill", AvatarPolicy.Next(new[] { "Bill", "Jeb" }, "Bill", "Pilot", PlayerOf), "nobody else is free");
+        }
+
+        /// <summary>
+        /// The vessel that a pilot sends can be older than the last move of a passenger. It may not throw the passenger back.
+        /// </summary>
+        [TestMethod]
+        public void AReceivedVesselOnlyMovesKerbalsThatAreNoPlayer()
+        {
+            var now = Seats(("Jeb", 1, 0), ("Bill", 2, 0), ("Bob", 2, 1), ("Val", 2, 2));
+            var received = Seats(("Jeb", 2, 3), ("Bill", 1, 1), ("Bob", 2, -1), ("Newcomer", 2, 2));
+
+            var changes = CrewSeating.Changes(now, received, "Jeb", kerbal => kerbal == "Jeb");
+            Assert.AreEqual("Val leaves, Bill 1.1, Newcomer 2.2",
+                string.Join(", ", changes.Select(c => c.Seat == null ? c.Kerbal + " leaves" : $"{c.Kerbal} {c.Seat.Value.Part}.{c.Seat.Value.Index}")));
+
+            Assert.AreEqual(0, CrewSeating.Changes(now, Seats(("Bill", 2, 0), ("Bob", 2, 1), ("Val", 2, 2)), "Jeb", _ => true).Count,
+                "the own kerbal stays aboard");
+        }
+
+        /// <summary>
+        /// KSP removes the kerbal from the old part first and then refuses the full one, so it would be gone from the vessel.
+        /// </summary>
+        [TestMethod]
+        public void AKerbalOnlyMovesToAFullPartWhenOneChangesPlaces()
+        {
+            bool Stays(string kerbal) => kerbal == "Jeb";
+
+            Assert.IsTrue(CrewSeating.Fits(new[] { "Jeb" }, 2, Stays, out var changesPlaces));
+            Assert.IsNull(changesPlaces);
+            Assert.IsTrue(CrewSeating.Fits(new[] { "Jeb", "Bill" }, 2, Stays, out changesPlaces));
+            Assert.AreEqual("Bill", changesPlaces);
+            Assert.IsFalse(CrewSeating.Fits(new[] { "Jeb" }, 1, Stays, out changesPlaces));
+            Assert.IsNull(changesPlaces);
+        }
+
+        /// <summary>
+        /// KSP gives a kerbal without a possible seat no body, and that player could not look inside.
+        /// </summary>
+        [TestMethod]
+        public void ASeatOfAnEarlierVesselIsForgotten()
+        {
+            CollectionAssert.AreEqual(new[] { 1, -1, -1, -1, 0 }, CrewSeating.PossibleSeats(new[] { 1, 2, 1, -1, 0 }, 2));
+        }
+
+        /// <summary>
+        /// Outside the vessel nobody hears the players' own reports, so the received vessel is all there is.
+        /// </summary>
+        [TestMethod]
+        public void OutsideTheVesselAlsoPlayersMove()
+        {
+            var changes = CrewSeating.Changes(Seats(("Jeb", 1, 0)), Seats(("Jeb", 2, -1)), "Bill", _ => false);
+            Assert.AreEqual("Jeb 2", string.Join(", ", changes.Select(c => $"{c.Kerbal} {c.Seat?.Part}")));
+        }
+
+        [TestMethod]
+        public void APlayerWhoStopsReportingIsNotAboardAnyMore()
+        {
+            var register = new AboardRegister();
+            var vessel = Guid.NewGuid();
+            var now = new DateTime(2026, 12, 22);
+            register.Report("Bill", vessel, now);
+
+            Assert.IsTrue(register.IsAboard("Bill", vessel, now.AddSeconds(9)));
+            Assert.IsFalse(register.IsAboard("Bill", Guid.NewGuid(), now));
+            Assert.IsFalse(register.IsAboard("Bill", vessel, now.AddSeconds(10)));
+            Assert.IsTrue(register.Remove("Bill", out var left) && left == vessel);
+            Assert.IsFalse(register.IsAboard("Bill", vessel, now));
+        }
+
+        /// <summary>
+        /// A place is repeated, so a lost one does not matter. That a player left is said once, and without it the server would still
+        /// count the player as aboard.
+        /// </summary>
+        [TestMethod]
+        public void OnlyThatAPlayerLeftIsSentReliably()
+        {
+            var factory = new ClientMessageFactory();
+            var state = factory.CreateNewMessageData<AboardStateMsgData>();
+            var message = factory.CreateNew<AboardCliMsg>(state);
+            state.VesselId = Guid.NewGuid();
+            Assert.AreEqual(NetDeliveryMethod.UnreliableSequenced, message.NetDeliveryMethod);
+            state.VesselId = Guid.Empty;
+            Assert.AreEqual(NetDeliveryMethod.ReliableOrdered, message.NetDeliveryMethod);
+        }
+
+        [DataTestMethod]
+        [DataRow(AboardPosture.Seated)]
+        [DataRow(AboardPosture.Floating)]
+        public void StateSurvivesTheWire(AboardPosture posture)
+        {
+            var state = new ClientMessageFactory().CreateNewMessageData<AboardStateMsgData>();
+            state.VesselId = Guid.NewGuid();
+            state.PlayerName = "Passenger";
+            state.KerbalName = "Bill Kerman";
+            state.PartFlightId = 4000000000;
+            state.SeatIndex = 3;
+            state.Posture = posture;
+            for (var i = 0; i < 3; i++) state.Position[i] = i + 0.5f;
+            for (var i = 0; i < 4; i++) state.Rotation[i] = i + 0.25f;
+
+            var received = (AboardStateMsgData)OverTheWire(new ClientMessageFactory().CreateNew<AboardCliMsg>(state), new ClientMessageFactory()).Data;
+            Assert.AreEqual(state.VesselId, received.VesselId);
+            Assert.AreEqual(("Passenger", "Bill Kerman", 4000000000u, 3, posture),
+                (received.PlayerName, received.KerbalName, received.PartFlightId, received.SeatIndex, received.Posture));
+            if (posture == AboardPosture.Seated) return;
+            CollectionAssert.AreEqual(state.Position, received.Position);
+            CollectionAssert.AreEqual(state.Rotation, received.Rotation);
+        }
+
+        [TestMethod]
+        public void ControlMessagesSurviveTheWire()
+        {
+            var factory = new ServerMessageFactory();
+            var request = factory.CreateNewMessageData<AboardControlRequestMsgData>();
+            request.VesselId = Guid.NewGuid();
+            request.PlayerName = "Passenger";
+            var receivedRequest = (AboardControlRequestMsgData)OverTheWire(factory.CreateNew<AboardSrvMsg>(request), factory).Data;
+            Assert.AreEqual((request.VesselId, "Passenger"), (receivedRequest.VesselId, receivedRequest.PlayerName));
+
+            var answer = factory.CreateNewMessageData<AboardControlAnswerMsgData>();
+            answer.VesselId = request.VesselId;
+            answer.PlayerName = "Passenger";
+            answer.Granted = true;
+            var receivedAnswer = (AboardControlAnswerMsgData)OverTheWire(factory.CreateNew<AboardSrvMsg>(answer), factory).Data;
+            Assert.AreEqual((request.VesselId, "Passenger", true), (receivedAnswer.VesselId, receivedAnswer.PlayerName, receivedAnswer.Granted));
+        }
+
+        [TestMethod]
+        public void AHatchSurvivesTheWire()
+        {
+            var factory = new ServerMessageFactory();
+            var hatch = factory.CreateNewMessageData<AboardHatchMsgData>();
+            hatch.VesselId = Guid.NewGuid();
+            hatch.PlayerName = "Pilot";
+            hatch.PartFlightId = 4000000000;
+            hatch.Index = 2;
+            hatch.Open = true;
+            var received = (AboardHatchMsgData)OverTheWire(factory.CreateNew<AboardSrvMsg>(hatch), factory).Data;
+            Assert.AreEqual((hatch.VesselId, "Pilot", 4000000000u, 2, true),
+                (received.VesselId, received.PlayerName, received.PartFlightId, received.Index, received.Open));
+        }
+
+        private static IMessageBase OverTheWire(IMessageBase message, LmpCommon.Message.Base.FactoryBase factory)
+        {
+            var peer = new NetClient(new NetPeerConfiguration("aboard-wire"));
+            var output = peer.CreateMessage();
+            message.Serialize(output);
+            Assert.IsTrue(message.GetMessageSize() >= output.LengthBytes);
+            output.Position = 0;
+            var input = peer.CreateIncomingMessage(NetIncomingMessageType.Data, output.ReadBytes(output.LengthBytes));
+            input.LengthBits = output.LengthBits;
+            return factory.Deserialize(input, 0);
+        }
+
+        private static Dictionary<string, CrewSeat> Seats(params (string Kerbal, int Part, int Index)[] seats) =>
+            seats.ToDictionary(s => s.Kerbal, s => new CrewSeat((uint)s.Part, s.Index));
+    }
+}

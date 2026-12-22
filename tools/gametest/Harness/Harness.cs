@@ -40,8 +40,9 @@ namespace LmpTestHarness
             _verbs["dump"] = _ => Dump();
             _verbs["connect"] = Connect;
             _verbs["disconnect"] = _ => { MainSystem.Singleton.DisconnectFromGame(); return null; };
-            _verbs["scene"] = a => { HighLogic.LoadScene((GameScenes)Enum.Parse(typeof(GameScenes), a[0])); return null; };
+            _verbs["scene"] = LoadScene;
             _verbs["launch"] = Launch;
+            _verbs["crewhome"] = _ => { SendCrewHome(); return null; };
             _verbs["eva"] = _ => Eva();
             _verbs["stand"] = Stand;
             _verbs["gravity"] = Gravity;
@@ -63,18 +64,37 @@ namespace LmpTestHarness
             _verbs["rendezvous"] = VesselCommands.Rendezvous;
             _verbs["approach"] = VesselCommands.Approach;
             _verbs["undock"] = VesselCommands.Undock;
+            _verbs["retreat"] = VesselCommands.Retreat;
+            _verbs["distance"] = VesselCommands.Distance;
             _verbs["ports"] = _ => VesselCommands.Ports();
             _verbs["transfer"] = VesselCommands.Transfer;
             _verbs["fly"] = VesselCommands.Fly;
+            _verbs["toggle"] = VesselCommands.Toggle;
+            _verbs["sitdown"] = VesselCommands.Board;
+            _verbs["leaveseat"] = VesselCommands.LeaveSeat;
+            _verbs["seated"] = _ => VesselCommands.Seated();
+            _verbs["type"] = a => FlightGlobals.ActiveVessel.vesselType = (VesselType)Enum.Parse(typeof(VesselType), a[0]);
             _verbs["rate"] = ClockCommands.Rate;
             _verbs["warpto"] = ClockCommands.WarpTo;
             _verbs["clock"] = _ => ClockCommands.Clock();
+            _verbs["behind"] = ClockCommands.Behind;
+            _verbs["acceptdocking"] = AgencyCommands.AcceptDocking;
             _verbs["freeiva"] = FreeIvaCommands.Run;
             _verbs["walk"] = _ => { Lmp("KscWalk.KscWalkSystem", "StartWalk"); return null; };
             _verbs["window"] = a => { MainSystem.ToolbarShowGui = bool.Parse(a[0]); return null; };
             _verbs["look"] = Look;
+            _verbs["aboard"] = _ => AboardCommands.Aboard();
+            _verbs["control"] = AboardCommands.Control;
+            _verbs["tohatch"] = AboardCommands.ToHatch;
+            _verbs["board"] = AboardCommands.Board;
+            _verbs["seat"] = AboardCommands.Seat;
+            _verbs["decouple"] = AboardCommands.Decouple;
+            _verbs["rebuild"] = _ => AboardCommands.Rebuild();
             _verbs["agency"] = _ => AgencyCommands.State();
             _verbs["clicksite"] = AgencyCommands.ClickLaunchSite;
+            _verbs["editor"] = _ => DlcCommands.Editor();
+            _verbs["hiddenparts"] = _ => DlcCommands.HiddenParts();
+            _verbs["refusedparts"] = _ => DlcCommands.RefusedParts();
             _verbs["shot"] = Shot;
             _verbs["screen"] = Screenshot;
             _verbs["quit"] = _ => { Application.Quit(); return null; };
@@ -122,6 +142,7 @@ namespace LmpTestHarness
         {
             ["scene"] = HighLogic.LoadedScene.ToString(),
             ["lmp"] = MainSystem.NetworkState.ToString(),
+            ["lmpStatus"] = MainSystem.Singleton.Status,
             ["flightReady"] = HighLogic.LoadedSceneIsFlight && FlightGlobals.ready,
             ["activeVessel"] = HighLogic.LoadedSceneIsFlight ? FlightGlobals.ActiveVessel?.vesselName : null,
             ["ut"] = HighLogic.CurrentGame != null && Planetarium.fetch != null ? Planetarium.GetUniversalTime() : 0,
@@ -157,10 +178,15 @@ namespace LmpTestHarness
                 ["lon"] = vessel.longitude,
                 ["alt"] = vessel.altitude,
                 ["srfSpeed"] = vessel.srfSpeed,
+                ["sas"] = vessel.ActionGroups[KSPActionGroup.SAS],
+                ["turns"] = vessel.angularVelocity.magnitude * Mathf.Rad2Deg,
+                ["rotation"] = new[] { vessel.srfRelRotation.x, vessel.srfRelRotation.y, vessel.srfRelRotation.z, vessel.srfRelRotation.w },
                 ["parts"] = vessel.loaded ? vessel.parts.Count : vessel.protoVessel?.protoPartSnapshots.Count,
                 ["seats"] = VesselCommands.Seats(vessel),
                 ["crew"] = vessel.GetVesselCrew().Select(c => c.name).ToList(),
                 ["control"] = LockSystem.LockQuery.GetControlLockOwner(vessel.id),
+                ["update"] = LockSystem.LockQuery.GetUpdateLockOwner(vessel.id),
+                ["lights"] = vessel.ActionGroups[KSPActionGroup.Light],
             };
 
             info["tag"] = vessel.loaded ? NameTag(vessel) : null;
@@ -192,6 +218,21 @@ namespace LmpTestHarness
             return new Dictionary<string, object> { ["player"] = tag[1], ["x"] = position.x, ["y"] = position.y };
         }
 
+        /// <summary>
+        /// Saves like KSP's buttons do. The next scene loads the saved game, so without it old vessels come back.
+        /// </summary>
+        private static object LoadScene(string[] args)
+        {
+            if (HighLogic.LoadedSceneIsFlight) AccessTools.Method(typeof(FlightGlobals), "ClearpersistentIdDictionaries").Invoke(null, null);
+            if (HighLogic.LoadedSceneIsFlight || HighLogic.LoadedScene == GameScenes.SPACECENTER || HighLogic.LoadedScene == GameScenes.TRACKSTATION)
+            {
+                GamePersistence.SaveGame(HighLogic.CurrentGame.Updated(), "persistent", HighLogic.SaveFolder, SaveMode.OVERWRITE);
+            }
+
+            HighLogic.LoadScene((GameScenes)Enum.Parse(typeof(GameScenes), args[0]));
+            return null;
+        }
+
         private static object Connect(string[] args)
         {
             // Both players run on one machine, so LMP would take them for the same person and give them one agency.
@@ -208,17 +249,26 @@ namespace LmpTestHarness
             foreach (var old in ShipConstruction.FindVesselsLandedAt(HighLogic.CurrentGame.flightState, site))
                 ShipConstruction.RecoverVesselFromFlight(old, HighLogic.CurrentGame.flightState, true);
             var manifest = Crew(craft);
+            if (args.Length > 2 && int.TryParse(args[2], out var crew)) AboardCommands.FillSeats(manifest, crew);
+            else if (args.Length > 2) DlcCommands.Pocket(manifest, args[2]);
             FlightDriver.StartWithNewLaunch(craft, HighLogic.CurrentGame.flagURL, site, manifest);
             return manifest.GetAllCrew(false).Select(c => c.name).ToList();
         }
 
         internal static VesselCrewManifest Crew(string craft)
         {
-            // Vessels removed between scenarios keep their crew assigned, and the next craft would launch empty.
+            SendCrewHome();
+            return HighLogic.CurrentGame.CrewRoster.DefaultCrewForVessel(ConfigNode.Load(craft), null, true, false);
+        }
+
+        /// <summary>
+        /// The crew of a vessel that an admin removes stays assigned, so the next craft would launch empty and nobody could walk around.
+        /// </summary>
+        private static void SendCrewHome()
+        {
             var aboard = HighLogic.CurrentGame.flightState.protoVessels.SelectMany(v => v.GetVesselCrew()).Select(c => c.name).ToList();
             foreach (var kerbal in HighLogic.CurrentGame.CrewRoster.Crew.Where(c => !aboard.Contains(c.name)))
                 kerbal.rosterStatus = ProtoCrewMember.RosterStatus.Available;
-            return HighLogic.CurrentGame.CrewRoster.DefaultCrewForVessel(ConfigNode.Load(craft), null, true, false);
         }
 
         private static object Eva()
@@ -230,8 +280,8 @@ namespace LmpTestHarness
         }
 
         /// <summary>
-        /// Puts the active kerbal upright on the ground, the given meters to the north and east. A drop from the hatch often ends
-        /// in a long ragdoll.
+        /// Puts the active kerbal upright on the ground, the given meters to the north and east of itself or of another vessel. A drop from
+        /// the hatch often ends in a long ragdoll.
         /// </summary>
         private static object Stand(string[] args)
         {
@@ -244,7 +294,8 @@ namespace LmpTestHarness
 
             var up = (Vector3)vessel.upAxis;
             float Meters(int index) => args.Length > index ? float.Parse(args[index], System.Globalization.CultureInfo.InvariantCulture) : 0;
-            var beside = vessel.transform.position + (Vector3)vessel.north * Meters(0) + (Vector3)vessel.east * Meters(1);
+            var origin = args.Length > 2 ? VesselCommands.Find(args[2]) : vessel;
+            var beside = origin.transform.position + (Vector3)vessel.north * Meters(0) + (Vector3)vessel.east * Meters(1);
             if (!Physics.Raycast(beside + up * 50, -up, out var ground, 5000, scenery)) throw new InvalidOperationException("No ground there");
             vessel.SetRotation(Quaternion.LookRotation(vessel.north, up));
             Move(eva, ground.point + up * 0.4f);

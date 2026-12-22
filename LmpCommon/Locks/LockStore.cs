@@ -55,6 +55,11 @@ namespace LmpCommon.Locks
         internal ConcurrentDictionary<string, LockDefinition> SpectatorLocks { get; } = new ConcurrentDictionary<string, LockDefinition>();
 
         /// <summary>
+        /// A kerbal can only have 1 avatar lock and a user can only have 1 avatar lock
+        /// </summary>
+        internal ConcurrentDictionary<string, LockDefinition> AvatarLocks { get; } = new ConcurrentDictionary<string, LockDefinition>();
+
+        /// <summary>
         /// Adds or replace the given lock to the storage
         /// </summary>
         public void AddOrUpdateLock(LockDefinition lockDefinition)
@@ -104,6 +109,12 @@ namespace LmpCommon.Locks
                 case LockType.Spectator:
                     SpectatorLocks.AddOrUpdate(safeLockDefinition.PlayerName, safeLockDefinition, (key, existingVal) => safeLockDefinition);
                     break;
+                case LockType.Avatar:
+                    foreach (var previous in AvatarLocks)
+                        if (previous.Value.PlayerName == safeLockDefinition.PlayerName && previous.Key != safeLockDefinition.KerbalName)
+                            AvatarLocks.TryRemove(previous.Key, out _);
+                    AvatarLocks[safeLockDefinition.KerbalName] = safeLockDefinition;
+                    break;
                 case LockType.Contract:
                     lock (_contractSyncLock)
                     {
@@ -146,6 +157,9 @@ namespace LmpCommon.Locks
                 case LockType.Spectator:
                     SpectatorLocks.TryRemove(lockDefinition.PlayerName, out _);
                     break;
+                case LockType.Avatar:
+                    AvatarLocks.TryRemove(lockDefinition.KerbalName, out _);
+                    break;
                 case LockType.Contract:
                     lock (_contractSyncLock)
                     {
@@ -185,6 +199,9 @@ namespace LmpCommon.Locks
                 case LockType.Spectator:
                     SpectatorLocks.TryRemove(playerName, out _);
                     break;
+                case LockType.Avatar:
+                    AvatarLocks.TryRemove(kerbalName, out _);
+                    break;
                 case LockType.Contract:
                     lock (_contractSyncLock)
                     {
@@ -213,6 +230,7 @@ namespace LmpCommon.Locks
             KerbalLocks.Clear();
             ControlLocks.Clear();
             SpectatorLocks.Clear();
+            AvatarLocks.Clear();
             UnloadedUpdateLocks.Clear();
         }
     }

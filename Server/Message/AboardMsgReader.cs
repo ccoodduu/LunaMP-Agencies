@@ -1,0 +1,31 @@
+using LmpCommon.Message.Data.Aboard;
+using LmpCommon.Message.Interface;
+using Server.Client;
+using Server.Message.Base;
+using Server.System;
+
+namespace Server.Message
+{
+    public class AboardMsgReader : ReaderBase
+    {
+        public override void HandleMessage(ClientStructure client, IClientMessageBase message)
+        {
+            var data = (AboardBaseMsgData)message.Data;
+            switch (data)
+            {
+                case AboardStateMsgData state when state.PlayerName == client.PlayerName:
+                    AboardSystem.HandleState(client, state);
+                    break;
+                case AboardHatchMsgData hatch when hatch.PlayerName == client.PlayerName:
+                    AboardSystem.HandleHatch(client, hatch);
+                    break;
+                case AboardControlRequestMsgData request when request.PlayerName == client.PlayerName:
+                    AboardSystem.HandleControlRequest(client, request);
+                    break;
+                case AboardControlAnswerMsgData answer:
+                    AboardSystem.HandleControlAnswer(client, answer);
+                    break;
+            }
+        }
+    }
+}

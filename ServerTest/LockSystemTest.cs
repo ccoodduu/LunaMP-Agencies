@@ -1,5 +1,6 @@
 using LmpCommon.Locks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Server.Command.Command;
 using Server.System;
 using System;
 using System.Linq;
@@ -14,7 +15,7 @@ namespace ServerTest
         private string _player1 = "Player1";
         private string _player2 = "Player2";
 
-        [TestInitialize]
+        [TestInitialize, TestCleanup]
         public void Setup()
         {
             var allLocks = LockSystem.LockQuery.GetAllLocks().ToList();
@@ -83,6 +84,42 @@ namespace ServerTest
             
             Assert.IsFalse(LockSystem.LockQuery.LockExists(LockType.Control, _vessel1, null));
             Assert.IsTrue(LockSystem.LockQuery.LockExists(LockType.Control, _vessel2, null));
+        }
+
+        /// <summary>
+        /// /listlocks does not know a type of lock that somebody adds and forgets here.
+        /// </summary>
+        [TestMethod]
+        public void TestEveryLockTypeCanBeListed()
+        {
+            foreach (LockType type in Enum.GetValues(typeof(LockType)))
+            {
+                LockSystem.AcquireLock(type == LockType.Kerbal || type == LockType.Avatar ? new LockDefinition(type, _player1, "Jeb")
+                    : type == LockType.Control || type == LockType.Update || type == LockType.UnloadedUpdate ? new LockDefinition(type, _player1, _vessel1)
+                    : new LockDefinition(type, _player1), true, out _);
+            }
+
+            Assert.AreEqual(Enum.GetValues(typeof(LockType)).Length, LockSystem.LockQuery.GetAllLocks().Count());
+            Assert.IsTrue(new ListLocksCommand().Execute(string.Empty));
+        }
+
+        /// <summary>
+        /// Two players must never be the same kerbal, and a player who takes another kerbal leaves the old one to others.
+        /// </summary>
+        [TestMethod]
+        public void TestAvatarIsOnePlayerPerKerbalAndOneKerbalPerPlayer()
+        {
+            Assert.IsTrue(LockSystem.AcquireLock(new LockDefinition(LockType.Avatar, _player1, "Jeb"), false, out _));
+            Assert.IsFalse(LockSystem.AcquireLock(new LockDefinition(LockType.Avatar, _player2, "Jeb"), false, out _));
+            Assert.AreEqual(_player1, LockSystem.LockQuery.GetAvatarPlayer("Jeb"));
+
+            Assert.IsTrue(LockSystem.AcquireLock(new LockDefinition(LockType.Avatar, _player1, "Bill"), false, out _));
+            Assert.IsNull(LockSystem.LockQuery.GetAvatarPlayer("Jeb"));
+            Assert.AreEqual("Bill", LockSystem.LockQuery.GetAvatarKerbal(_player1));
+            Assert.AreEqual(1, LockSystem.LockQuery.GetAllPlayerLocks(_player1).Count());
+
+            Assert.IsTrue(LockSystem.ReleaseLock(new LockDefinition(LockType.Avatar, _player1, "Bill")));
+            Assert.AreEqual(0, LockSystem.LockQuery.GetAllLocks().Count());
         }
     }
 }
