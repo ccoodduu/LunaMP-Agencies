@@ -31,12 +31,29 @@ namespace LmpClient.Systems.Mod
         public static bool IsExcluded(AvailablePart part) => part != null && (DlcRules.OfPart(part.partUrl) & Excluded) != 0;
 
         /// <summary>
-        /// The excluded parts of a craft file, also those stored in a container
+        /// The excluded parts of a craft, also those stored in a container or carried by the crew
         /// </summary>
-        public static IEnumerable<string> ExcludedParts(ConfigNode craft, IEnumerable<string> partNames) =>
-            partNames.Concat(StoredParts(craft)).Distinct().Where(name => IsExcluded(PartLoader.getPartInfoByName(name)));
+        public static IEnumerable<string> ExcludedParts(ConfigNode craft, IEnumerable<string> partNames, VesselCrewManifest crew) =>
+            partNames.Concat(StoredParts(craft)).Concat(CarriedParts(crew)).Where(name => !string.IsNullOrEmpty(name)).Distinct()
+                .Where(name => IsExcluded(PartLoader.getPartInfoByName(name)));
 
-        private static IEnumerable<string> StoredParts(ConfigNode node) => node.GetNodes().SelectMany(child =>
-            child.name == "STOREDPART" ? new[] { child.GetValue("partName") } : StoredParts(child));
+        /// <summary>
+        /// KSP still reads the two older ways to store a part
+        /// </summary>
+        private static IEnumerable<string> StoredParts(ConfigNode node)
+        {
+            foreach (var child in node.GetNodes())
+            {
+                if (child.name == "STOREDPART") yield return child.GetValue("partName");
+                if (node.name == "STOREDPARTS" && child.name == "PART") yield return child.GetValue("name");
+                if (child.name == "MODULE" && child.GetValue("name") == nameof(ModuleInventoryPart))
+                    foreach (var name in (child.GetValue("inventory") ?? "").Split(',')) yield return name.Trim();
+                foreach (var name in StoredParts(child)) yield return name;
+            }
+        }
+
+        private static IEnumerable<string> CarriedParts(VesselCrewManifest crew) =>
+            (crew?.GetAllCrew(false) ?? new List<ProtoCrewMember>()).Where(kerbal => kerbal?.KerbalInventoryModule?.storedParts != null)
+                .SelectMany(kerbal => kerbal.KerbalInventoryModule.storedParts.Values).Select(part => part?.partName);
     }
 }

@@ -4,9 +4,11 @@ A player who misses a DLC does not see a vessel with its parts at all, and could
 `GeneralSettings.xml` which DLCs belong to the game: `DlcMakingHistory` and `DlcBreakingGround`, both `false` by default.
 
 - **`true`:** a player without the DLC cannot join and is told which one is missing.
-- **`false`:** a player who owns it cannot use it here. The editor hides its parts, a craft that contains one (also as cargo) does not
-  launch, kerbals wear the normal suit, and the launch sites of Making History are closed. A vessel with such a part that
-  is already in the universe is not shown to anybody. It stays on the server and is back when the setting is `true` again.
+- **`false`:** a player who owns it cannot use it here. The editor hides its parts, a craft that contains one (also as cargo or in a
+  kerbal's pocket) does not launch, kerbals wear the normal suit, and the launch sites of Making History are closed.
+
+Choose before the first launch. Parts that are already in the universe when a DLC is switched off stay there: owners see and use
+them, others do not see those vessels.
 
 This does not depend on mod control. A DLC listed under `RequiredExpansions` in `LMPModControl.xml` counts as `true`.
 
@@ -24,4 +26,4 @@ This does not depend on mod control. A DLC listed under `RequiredExpansions` in 
 
 - Breaking Ground puts stones and craters on the planets. Owners see them, others do not.
 - A contract can ask to test a part of a DLC when an owner's game made the contract. Decline it.
-- Parts that a kerbal already carries from before the setting was changed.
+- Kerbal Konstructs has its own window for launch sites. Whether it offers those of Making History is not known.

@@ -586,8 +586,10 @@ def dlc(games):
     """A has a part of a DLC. The server plays without DLCs, so A cannot use it. When the server plays with that DLC, nobody
     without it can join."""
     owner = games[0]
-    for craft in ("LmpDlcPart", "LmpDlcCargo"):
+    for craft, pocket in (("LmpDlcPart", False), ("LmpDlcCargo", False), ("Jumping Flea", True)):
         to_space_center(owner)
+        if pocket:
+            owner.send("pocket", DLC_PART)
         owner.send("launch", f"VAB/{craft}.craft", "LaunchPad")
         time.sleep(3)
         owner.until("back at the space center", 60, in_space_center)
@@ -595,6 +597,7 @@ def dlc(games):
         print(f"     {craft}: {refused}")
         if len(refused or []) != 1 or "(DLC)" not in refused[0]:
             raise AssertionError("the part was not refused")
+    owner.send("pocket")
     owner.send("editor")
     owner.until("editor", 60, lambda s: s["scene"] == "EDITOR")
     time.sleep(3)
