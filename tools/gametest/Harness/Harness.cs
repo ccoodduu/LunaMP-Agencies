@@ -69,7 +69,7 @@ namespace LmpTestHarness
             _verbs["transfer"] = VesselCommands.Transfer;
             _verbs["fly"] = VesselCommands.Fly;
             _verbs["toggle"] = VesselCommands.Toggle;
-            _verbs["board"] = VesselCommands.Board;
+            _verbs["sitdown"] = VesselCommands.Board;
             _verbs["leaveseat"] = VesselCommands.LeaveSeat;
             _verbs["seated"] = _ => VesselCommands.Seated();
             _verbs["type"] = a => FlightGlobals.ActiveVessel.vesselType = (VesselType)Enum.Parse(typeof(VesselType), a[0]);

@@ -1067,7 +1067,7 @@ def seat(games):
     wait("the kerbal stands beside the rover", 30, standing, walker)
     parts = vessels(walker)[rover]["parts"]
     taken = [game.send("seated") for game in games]
-    walker.send("board", rover)
+    walker.send("sitdown", rover)
 
     def everybody(kerbals, rover_parts):
         return all(sorted(game.send("seated")) == sorted(taken[0] + kerbals) and vessels(game)[rover]["parts"] == rover_parts for game in games)
