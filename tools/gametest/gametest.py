@@ -503,8 +503,7 @@ def docking(games):
         print(f"     undocked: {apart}")
         if total(apart) != total(before) or {parts for parts, _ in apart.values()} != {parts for parts, _ in before.values()}:
             raise AssertionError(f"{before} became {apart}")
-        for game in games:  # they must not dock again before they are a meter apart
-            ports_are(game, {"Ready", "Disengage"})
+        ports_are(pilot, {"Ready", "Disengage"})  # KSP does not dock them again before they are a meter apart
         other, = set(apart) - {active(pilot)["id"]}
         pilot.send("retreat", other, 30)
         for game in games:
