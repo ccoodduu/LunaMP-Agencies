@@ -13,8 +13,8 @@ ladder shows as holding on.
 **Who decides.** The player who has the update lock of the kerbal, the same player who sends its position. KSP's state
 machine runs only there. On the other computers `Update`, `FixedUpdate`, `LateUpdate` and `OnCollisionEnter` of
 `KerbalEVA` are skipped, the state machine waits in a state without events, and `RemoteKerbal` plays what was sent.
-When the lock comes to us, or nobody has it, KSP's state machine starts again in the state that fits the place: on a
-ladder, standing, swimming or floating.
+When the lock comes to us, or nobody has it, KSP's state machine starts again in the state that fits: in a claw, on a
+parachute or ladder, standing, swimming or floating. The parachute itself opens by its own synchronized state.
 
 **Which messages.** One new vessel message, `Eva`: pose, gear, thruster directions, side step and speed, 5 bytes and
 the usual vessel header. The owner sends it when something changes, at most every 50 ms, and repeats it every 3
@@ -35,6 +35,7 @@ contacts and ladders in reach, which differ on the other computer, and some stat
 
 The button *Walk around* in LMP's status window at the space center puts a kerbal on foot on the road to the launch
 pad and starts the flight. The server's kerbal lock makes sure that nobody else uses the kerbal. The client remembers
-it, so the next walk goes on with the same one, also when it still stands outside. It is an ordinary EVA vessel: the
-other players get it like any launched vessel, no new message or saved data. With tooling on, the button is off,
-because that server only accepts vessels that were paid for in the editor.
+it and its vessel, so the next walk goes on with the same one, also when it still stands outside. The others hear that
+the kerbal is outside together with the vessel. The safety bubble around the launch sites does not hide kerbals. It is
+an ordinary EVA vessel: the other players get it like any launched vessel, no new message or saved data. With tooling
+on, the button is off, because that server only accepts vessels that were paid for in the editor.

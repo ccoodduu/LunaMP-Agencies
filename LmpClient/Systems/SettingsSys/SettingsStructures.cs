@@ -23,6 +23,8 @@ namespace LmpClient.Systems.SettingsSys
         public string SelectedFlag { get; set; } = "Squad/Flags/default";
         /// <summary>The kerbal this player walked with last at the space center.</summary>
         public string WalkingKerbal { get; set; } = "";
+        /// <summary>Its vessel. Another player may have put a kerbal with the same name outside meanwhile.</summary>
+        public Guid WalkingVessel { get; set; }
         public List<ServerEntry> Servers { get; set; } = new List<ServerEntry>();
         public int InitialConnectionSyncTimeRequests { get; set; } = 10;
         public bool RevertEnabled { get; set; }

@@ -1,5 +1,6 @@
 using LmpClient.Base;
 using LmpClient.Systems.Agency;
+using LmpClient.Systems.KerbalSys;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
 using System;
@@ -34,11 +35,13 @@ namespace LmpClient.Systems.KscWalk
         {
             base.OnEnabled();
             SetupRoutine(new RoutineDefinition(0, RoutineExecution.Update, StartWhenKerbalIsOurs));
+            GameEvents.onFlightReady.Add(SendWalkingKerbal);
         }
 
         protected override void OnDisabled()
         {
             base.OnDisabled();
+            GameEvents.onFlightReady.Remove(SendWalkingKerbal);
             _kerbal = null;
         }
 
@@ -82,12 +85,18 @@ namespace LmpClient.Systems.KscWalk
             var kerbal = _kerbal;
             if (LockSystem.LockQuery.KerbalLockBelongsToPlayer(kerbal, SettingsSystem.CurrentSettings.PlayerName))
             {
-                _kerbal = null;
-                if (HighLogic.LoadedScene != GameScenes.SPACECENTER) return;
+                if (HighLogic.LoadedScene != GameScenes.SPACECENTER)
+                {
+                    GiveUp();
+                    return;
+                }
 
+                _kerbal = null;
+                var vessel = PutOnFoot(HighLogic.CurrentGame.CrewRoster[kerbal]);
                 SettingsSystem.CurrentSettings.WalkingKerbal = kerbal;
+                SettingsSystem.CurrentSettings.WalkingVessel = vessel.id;
                 SettingsSystem.SaveSettings();
-                Fly(PutOnFoot(HighLogic.CurrentGame.CrewRoster[kerbal]));
+                Fly(vessel);
             }
             else if (IsUsedByOther(kerbal))
             {
@@ -96,9 +105,26 @@ namespace LmpClient.Systems.KscWalk
             }
             else if (Time.realtimeSinceStartup - _askedAt > SecondsToGetKerbal)
             {
-                _kerbal = null;
+                GiveUp();
                 LunaScreenMsg.PostScreenMessage("The server did not answer. Try again.", 5, ScreenMessageStyle.UPPER_CENTER);
             }
+        }
+
+        private void GiveUp()
+        {
+            LockSystem.Singleton.ReleaseKerbalLock(_kerbal, 0);
+            _kerbal = null;
+        }
+
+        /// <summary>
+        /// The other players hear that the kerbal is outside together with the vessel. If they heard it before and this game
+        /// crashed, KSP would call the kerbal missing everywhere.
+        /// </summary>
+        private static void SendWalkingKerbal()
+        {
+            var vessel = FlightGlobals.ActiveVessel;
+            if (vessel && vessel.id == SettingsSystem.CurrentSettings.WalkingVessel)
+                KerbalSystem.Singleton.MessageSender.SendKerbal(vessel.GetVesselCrew().FirstOrDefault());
         }
 
         private static bool IsUsedByOther(string kerbal) => LockSystem.LockQuery.KerbalLockExists(kerbal) &&
@@ -108,7 +134,7 @@ namespace LmpClient.Systems.KscWalk
         /// Or null. Whoever is near a kerbal that stands around has its kerbal lock, so only the control lock says that it is in use.
         /// </summary>
         private static Vessel OwnKerbalOutside() => FlightGlobals.Vessels.FirstOrDefault(v => v && v.isEVA
-            && v.vesselName == SettingsSystem.CurrentSettings.WalkingKerbal && v.LandedOrSplashed
+            && v.id == SettingsSystem.CurrentSettings.WalkingVessel && v.LandedOrSplashed
             && v.mainBody == FlightGlobals.GetHomeBody() && Vector3d.Distance(v.GetWorldPos3D(), LaunchPad().Position) < ReachMeters
             && !LockSystem.LockQuery.ControlLockExists(v.id)
             && (!AgencySystem.OwnershipEnabled || AgencySystem.Singleton.CanControlVessel(v.id)));
@@ -157,7 +183,7 @@ namespace LmpClient.Systems.KscWalk
             node.SetValue("rot", KSPUtil.WriteQuaternion(rotation));
             node.SetValue("nrm", KSPUtil.WriteVector(Vector3.up));
 
-            kerbal.rosterStatus = ProtoCrewMember.RosterStatus.Assigned;
+            KerbalSystem.Singleton.SetKerbalStatusWithoutTriggeringEvent(kerbal, ProtoCrewMember.RosterStatus.Assigned);
             return HighLogic.CurrentGame.AddVessel(node).vesselRef;
         }
 
