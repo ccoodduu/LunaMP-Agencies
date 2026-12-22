@@ -34,6 +34,20 @@ namespace LmpClient.Systems.Warp
         }
 
         /// <summary>
+        /// Sent directly, as the order counts
+        /// </summary>
+        public void SendSharedClockRequest(SharedClockAction action, int id, double rate, double target)
+        {
+            var msgData = NetworkMain.CliMsgFactory.CreateNewMessageData<SharedClockRequestMsgData>();
+            msgData.Action = action;
+            msgData.Id = id;
+            msgData.Rate = rate;
+            msgData.Target = target;
+
+            NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<WarpCliMsg>(msgData));
+        }
+
+        /// <summary>
         /// Sends the new subspace that we jumped into
         /// </summary>
         public void SendNewSubspace()

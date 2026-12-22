@@ -22,7 +22,8 @@ namespace LmpCommon.Message.Server
             [(ushort)WarpMessageType.SubspacesReply] = typeof(WarpSubspacesReplyMsgData),
             [(ushort)WarpMessageType.NewSubspace] = typeof(WarpNewSubspaceMsgData),
             [(ushort)WarpMessageType.ChangeSubspace] = typeof(WarpChangeSubspaceMsgData),
-            [(ushort)WarpMessageType.WarpingTime] = typeof(WarpingTimeMsgData)
+            [(ushort)WarpMessageType.WarpingTime] = typeof(WarpingTimeMsgData),
+            [(ushort)WarpMessageType.SharedClockState] = typeof(SharedClockStateMsgData)
         };
 
         public override ServerMessageType MessageType => ServerMessageType.Warp;

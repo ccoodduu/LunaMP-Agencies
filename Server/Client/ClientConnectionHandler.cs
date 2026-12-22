@@ -52,6 +52,7 @@ namespace Server.Client
                     LockSystem.ReleasePlayerLocks(client);
                     AboardSystem.Leave(client);
                     WarpSystem.RemoveSubspace(client.Subspace);
+                    SharedClockSystem.Leave(client);
                 }
 
                 try

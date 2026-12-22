@@ -4,6 +4,11 @@ Newest first. One entry per work session.
 
 ## 2026-12-22 — first cloud session
 
+- M2 shared clock works in the game (scenario `warp`): nobody warps before all have accepted, the slowest decides, anyone can
+  stop, "Warp here" ends 2.6 s after a target 100 days away, and the two games are 1 to 13 ms apart afterwards. A vessel left
+  Kerbin on the way. A player who joins during a warp gets the same time. New servers use this mode (`WarpMode` `Shared`),
+  see `docs/design/shared-clock.md`. Not proven: the window itself (graphics), three players, arriving at another planet.
+
 - The game tests run in Claude Code's cloud. It needed: Wine without `TMPDIR`, an X server also in batch mode, and two
   fixes in the client for a machine without IPv6 or without a readable network adapter. `connect`, `eva`, `freeiva` and
   `plume` pass there (about 4 minutes together).

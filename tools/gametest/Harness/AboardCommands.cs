@@ -1,9 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using HarmonyLib;
-using KSP.UI.Screens;
 using LmpClient.Systems.Aboard;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.VesselProtoSys;
@@ -16,24 +14,6 @@ namespace LmpTestHarness
     /// </summary>
     internal static class AboardCommands
     {
-        public static object Orbit(string[] args)
-        {
-            var body = Planetarium.fetch.Home;
-            FlightGlobals.fetch.SetShipOrbit(FlightGlobals.Bodies.IndexOf(body), 0,
-                body.Radius + double.Parse(args[0], CultureInfo.InvariantCulture) * 1000, 0, 0, 0, 0, 0);
-            return null;
-        }
-
-        /// <summary>
-        /// The Fly button of the tracking station
-        /// </summary>
-        public static object Fly(string[] args)
-        {
-            var station = UnityEngine.Object.FindObjectOfType<SpaceTracking>() ?? throw new InvalidOperationException("Not in the tracking station");
-            AccessTools.Method(typeof(SpaceTracking), "FlyVessel").Invoke(station, new object[] { FlightGlobals.Vessels.First(v => v.id == new Guid(args[0])) });
-            return null;
-        }
-
         /// <summary>
         /// KSP only puts a crew in the first part.
         /// </summary>

@@ -49,9 +49,18 @@ namespace LmpTestHarness
             _verbs["hold"] = Hold;
             _verbs["switch"] = a => FlightGlobals.SetActiveVessel(FlightGlobals.Vessels.First(v => v.id == new Guid(a[0])));
             _verbs["iva"] = _ => CameraManager.Instance.SetCameraIVA();
+            _verbs["orbit"] = VesselCommands.Orbit;
+            _verbs["escape"] = _ => VesselCommands.Escape();
+            _verbs["rendezvous"] = VesselCommands.Rendezvous;
+            _verbs["approach"] = VesselCommands.Approach;
+            _verbs["undock"] = VesselCommands.Undock;
+            _verbs["ports"] = _ => VesselCommands.Ports();
+            _verbs["transfer"] = VesselCommands.Transfer;
+            _verbs["fly"] = VesselCommands.Fly;
+            _verbs["rate"] = ClockCommands.Rate;
+            _verbs["warpto"] = ClockCommands.WarpTo;
+            _verbs["clock"] = _ => ClockCommands.Clock();
             _verbs["freeiva"] = FreeIvaCommands.Run;
-            _verbs["orbit"] = AboardCommands.Orbit;
-            _verbs["fly"] = AboardCommands.Fly;
             _verbs["aboard"] = _ => AboardCommands.Aboard();
             _verbs["control"] = AboardCommands.Control;
             _verbs["board"] = AboardCommands.Board;
@@ -131,6 +140,7 @@ namespace LmpTestHarness
                 ["loaded"] = vessel.loaded,
                 ["packed"] = vessel.packed,
                 ["situation"] = vessel.situation.ToString(),
+                ["body"] = vessel.mainBody.name,
                 ["lat"] = vessel.latitude,
                 ["lon"] = vessel.longitude,
                 ["alt"] = vessel.altitude,
@@ -138,6 +148,8 @@ namespace LmpTestHarness
                 ["sas"] = vessel.ActionGroups[KSPActionGroup.SAS],
                 ["turns"] = vessel.angularVelocity.magnitude * Mathf.Rad2Deg,
                 ["rotation"] = new[] { vessel.srfRelRotation.x, vessel.srfRelRotation.y, vessel.srfRelRotation.z, vessel.srfRelRotation.w },
+                ["parts"] = vessel.loaded ? vessel.parts.Count : vessel.protoVessel?.protoPartSnapshots.Count,
+                ["seats"] = VesselCommands.Seats(vessel),
                 ["crew"] = vessel.GetVesselCrew().Select(c => c.name).ToList(),
                 ["control"] = LockSystem.LockQuery.GetControlLockOwner(vessel.id),
             };
