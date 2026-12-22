@@ -397,7 +397,7 @@ def looks_the_same(owner, watcher, kerbal, what, **expected):
             if (seen[game.name]["clip"] or "").startswith("idle_"):  # KSP plays one now and then; the list of movements compares them
                 seen[game.name]["clip"] = "idle"
         mine, theirs = seen[owner.name], seen[watcher.name]
-        return mine == theirs and all(mine[look] in (value if isinstance(value, tuple) else (value,)) for look, value in expected.items())
+        return mine == theirs and all(mine[look] == value for look, value in expected.items())
 
     try:
         wait(what, 15, same, watcher)
@@ -507,12 +507,17 @@ def evamoves(games):
     delays.sort()
     print(f"     {len(delays)} movements in the same order, seen {delays[len(delays) // 2]:.2f} s later, {delays[-1]:.2f} s at most")
 
+    for game in games:
+        game.send("record")
     owner.send("stumble")
     wait(f"{watcher.name} sees the kerbal fall", 15, lambda: see(watcher, kerbal)["eva"]["clip"] == "suspended", watcher)
     if see(owner, kerbal)["eva"]["state"] != "Ragdoll" or see(watcher, kerbal)["eva"]["ragdoll"]:
         raise AssertionError("only the owner's kerbal may have loose limbs")
     with holding(owner, "EVA_forward"):
-        same("gets up", clip=("stUp_front", "stUp_back"))
+        same("gets up and walks", clip="wkC_forward")
+    up = [[clip for _, clip, _ in movements(game, kerbal) if clip.startswith("stUp_")] for game in games]
+    if len(up[0]) != 1 or up[1] != up[0]:
+        raise AssertionError(f"gets up differently: {up}")
     same("stands again", clip="idle")
 
     owner.send("switch", rocket)
