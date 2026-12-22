@@ -82,7 +82,7 @@ namespace LmpTestHarness
             return port.fsm.currentStateName;
         }
 
-        public static object Ports() => FlightGlobals.ActiveVessel.FindPartModulesImplementing<ModuleDockingNode>()
+        public static object Ports() => FlightGlobals.VesselsLoaded.SelectMany(v => v.FindPartModulesImplementing<ModuleDockingNode>())
             .Select(p => p.fsm?.currentStateName).ToList();
 
         /// <summary>
