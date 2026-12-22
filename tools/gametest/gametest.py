@@ -361,10 +361,10 @@ def to_space_center(game):
         time.sleep(2)
 
 
-def launch(game, craft, site):
-    """Launches from the space center. One player at a time, or both get the same kerbal."""
+def launch(game, craft, site, *crew):
+    """Launches from the space center. One player at a time, or both get the same kerbal. Optional: how many kerbals."""
     to_space_center(game)
-    crew = game.send("launch", craft, site)
+    crew = game.send("launch", craft, site, *crew)
     game.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
     # On a busy machine KSP needs a while to put the vessel down. Moving it before that destroys its orbit.
     wait(f"{game.name} has the vessel on the ground", 60, lambda: not active(game)["packed"], game)
@@ -896,7 +896,7 @@ def docking(games):
         print(f"     before the change of control: {seen[0]:.1f} m apart for {pilot.name}, {seen[1]:.1f} m for {passenger.name}")
         if abs(seen[0] - seen[1]) > 1:
             raise AssertionError("the players do not see the vessels in the same places")
-        wait(f"{passenger.name} may switch to the other vessel", 30, lambda: passenger.send("switch", other), passenger)
+        wait(f"{passenger.name} follows the own kerbal into the other vessel", 30, lambda: active(passenger)["id"] == other, passenger)
         wait(f"{passenger.name} controls it", 20, lambda: active(passenger)["control"] == f"Player{passenger.name}", passenger)
         time.sleep(3)
         apart = [game.send("distance", vessel) for game, vessel in ((pilot, other), (passenger, active(pilot)["id"]))]
@@ -1362,9 +1362,299 @@ def sharedbase(games):
         funds = after[0]
 
 
+def station_with_both(games):
+    """A brings a station with four kerbals to orbit, B flies to it from the tracking station. Waits until each has a kerbal."""
+    pilot, passenger = games
+    launch(pilot, STATION, "LaunchPad", 4)
+    pilot.send("orbit", 120)
+    wait("the station is in orbit", 30, lambda: active(pilot)["situation"] == "ORBITING" and not active(pilot)["packed"], pilot)
+    station = active(pilot)["id"]
+    passenger.send("scene", "TRACKSTATION")
+    passenger.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION")
+    wait("the passenger finds the station", 30, lambda: station in vessels(passenger), passenger)
+    time.sleep(2)
+    passenger.send("fly", station)
+    passenger.until("aboard", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"] and s["spectating"])
+
+    def each_has_a_kerbal():
+        kerbals = {f"Player{g.name}": g.send("aboard")["own"] for g in games}
+        others = [{k: v for k, v in kerbals.items() if k != f"Player{g.name}"} for g in games]
+        return len(set(kerbals.values()) - {None}) == len(games) and all(g.send("aboard")["others"] == o for g, o in zip(games, others))
+
+    wait("each player has a kerbal and knows the other's", 20, each_has_a_kerbal)
+    wait("every kerbal sits in a seat in both games", 10, lambda: all(
+        [c["inSeat"] for c in g.send("aboard")["crew"].values()] == [True] * 4 for g in games))
+    return station
+
+
+def apart(one, other):
+    """Meters and degrees between two places relative to the interior of the same part."""
+    if one is None or other is None or one["part"] != other["part"]:
+        return float("inf"), 180.0
+    cosine = min(1.0, abs(sum(a * b for a, b in zip(one["rotation"], other["rotation"]))))
+    return math.dist(one["position"], other["position"]), math.degrees(2 * math.acos(cosine))
+
+
+def walk(game, seconds):
+    """Leaves the seat, walks and waits until the kerbal stands still. Returns the first and the last place."""
+    if game.send("aboard")["camera"] is None:
+        game.send("iva")
+        time.sleep(1)
+    if game.send("freeiva", "state")["buckled"]:
+        game.send("freeiva", "unbuckle")
+    game.send("freeiva", "turn", 150)  # away from the instruments
+    start = game.send("aboard")["feet"]
+    game.send("freeiva", "walk", seconds)
+    time.sleep(seconds)
+    end = stands_still(game)
+    if apart(start, end)[0] < 0.1:
+        raise AssertionError(f"{game.name} did not get far: from {start} to {end}")
+    return start, end
+
+
+def stands_still(game):
+    path = [game.send("aboard")["feet"]]
+    try:
+        wait(f"{game.name} stands still", 15,
+             lambda: path.append(game.send("aboard")["feet"]) or len(path) > 3 and apart(path[-1], path[-2])[0] < 0.001, game)
+    except TimeoutError as error:
+        raise TimeoutError(f"{error}: {[p and p['position'] for p in path]}") from None
+    return path[-1]
+
+
+def stands_again(game, place):
+    try:
+        wait(f"{game.name} stands where it stood", 20, lambda: apart(game.send("aboard")["feet"], place)[0] < 0.3, game)
+    except TimeoutError as error:
+        now = {k: v for k, v in game.send("aboard").items() if k not in ("crew", "free")}
+        raise TimeoutError(f"{error}: {place} became {now}, {game.send('freeiva', 'state')}") from None
+
+
+def sees_the_other(states, owner, watcher):
+    mine, seen = states[owner.name], states[watcher.name]
+    body = seen["crew"][mine["own"]]
+    feet, eyes = apart(mine["feet"], body["body"]), apart(mine["eyes"], body["eyes"])
+    print(f"     {owner.name} is {mine['own']} ({mine['posture']}); {watcher.name} sees the body {feet[0] * 100:.1f} cm and "
+          f"{feet[1]:.0f} degrees off, the eyes {eyes[0] * 100:.1f} cm")
+    if mine["camera"] != mine["own"] or feet[0] > 0.03 or feet[1] > 5:
+        raise AssertionError(f"{watcher.name} does not see {owner.name} where it is: {mine} / {body}")
+
+
+def aboard(games):
+    """Both players walk around in one station, each with a kerbal of its own, and see each other. Needs --mods FreeIva,ModuleManager."""
+    pilot, passenger = games
+    station = station_with_both(games)
+    log = {"start": {g.name: g.send("aboard") for g in games}}
+    try:
+        for game in games:
+            log[f"path {game.name}"] = walk(game, 1.5)
+        time.sleep(1)
+        log["stands"] = {g.name: g.send("aboard") for g in games}
+        for owner, watcher in (games, games[::-1]):
+            sees_the_other(log["stands"], owner, watcher)
+        for game, other in (games, games[::-1]):
+            if not game.headless:
+                game.send("freeiva", "look", log["stands"][other.name]["own"])
+                game.shot("aboard")
+
+        log["hatches"] = {g.name: g.send("freeiva", "hatches") for g in games}
+        closed = [i for i, h in enumerate(log["hatches"][pilot.name]) if h["connected"] and not h["open"]]
+        pilot.send("freeiva", "open", closed[0])
+        wait("the hatch that the pilot opens is open for the passenger", 10,
+             lambda: all(g.send("freeiva", "hatches")[closed[0]]["open"] for g in games))
+
+        own, before = log["stands"][passenger.name]["own"], log["stands"][passenger.name]
+        part, seat = max(before["free"], key=lambda s: s[0] != before["crew"][own]["part"])
+        passenger.send("freeiva", "sit", part, seat)
+        wait("everybody sees the passenger in the new seat", 10, lambda: all(
+            (c["part"], c["seat"], c["inSeat"]) == (part, seat, True) for c in (g.send("aboard")["crew"][own] for g in games)))
+        log["sits"] = {g.name: g.send("aboard") for g in games}
+        seats = [{k: (c["part"], c["seat"], c["player"]) for k, c in log["sits"][g.name]["crew"].items()} for g in games]
+        print(f"     {passenger.name} sat down in {log['sits'][passenger.name]['crew'][own]['partName']}, {pilot.name} still walks: "
+              f"{log['sits'][pilot.name]['feet'] is not None}")
+        if seats[0] != seats[1] or log["sits"][pilot.name]["feet"] is None:
+            raise AssertionError(f"the players see other seats: {seats}")
+
+        # A kerbal without a player fills the pilot's part. Then a report comes that the passenger sits there.
+        other = next(k for k, c in before["crew"].items() if c["player"] is None)
+        cabin, old_seat = before["crew"][own]["part"], before["crew"][own]["seat"]
+        pilot.send("seat", other, cabin, old_seat)
+        parts = pilot.send("seat", own, cabin, old_seat)
+        print(f"     in a full part {own} and {other} change places: {parts[own] == cabin and parts[other] == part}, {len(parts)} kerbals aboard")
+        if (len(parts), parts[own], parts[other]) != (4, cabin, part):
+            raise AssertionError(f"{own} moved to the full part {cabin}: {parts}")
+        wait("everybody sees the passenger where it says", 10, lambda: all(
+            len(crew) == 4 and crew[own]["part"] == part and crew[other]["part"] == part for crew in (g.send("aboard")["crew"] for g in games)))
+
+        # Back to the part where the pilot is, without the seat there: the body leaves the part that it has a seat in.
+        passenger.send("freeiva", "unbuckle")
+        passenger.send("freeiva", "go", before["crew"][own]["part"], before["crew"][own]["seat"])
+        stands_still(passenger)
+        time.sleep(1)
+        log["visits"] = {g.name: g.send("aboard") for g in games}
+        sees_the_other(log["visits"], passenger, pilot)
+
+        rebuilt = f"[LMP]: Vessel {station} reloaded"
+        count = passenger.log.read_text(errors="replace").count(rebuilt)
+        place = passenger.send("aboard")["feet"]
+        pilot.send("rebuild")
+        wait("the passenger's game builds the station again", 20, lambda: passenger.log.read_text(errors="replace").count(rebuilt) > count, passenger)
+        stands_again(passenger, place)
+        time.sleep(3)
+        log["rebuilt"] = {g.name: g.send("aboard") for g in games}
+        print(f"     after a rebuild {passenger.name} stands {apart(log['rebuilt'][passenger.name]['feet'], place)[0] * 100:.0f} cm from the old place")
+        for owner, watcher in (games, games[::-1]):
+            sees_the_other(log["rebuilt"], owner, watcher)
+    finally:
+        (pilot.run_dir / "aboard.json").write_text(json.dumps(log, indent=1))
+
+
+def copilot(games):
+    """B asks A for the controls and gets them, the station turns on B's keys and not on A's, and A gets them back."""
+    pilot, passenger = games
+    station = station_with_both(games)
+
+    def rotation(game):
+        return vessels(game)[station]["rotation"]
+
+    def turned(one, other):
+        return math.degrees(2 * math.acos(min(1.0, abs(sum(a * b for a, b in zip(one, other))))))
+
+    def flies(player):
+        states = [(g.send("aboard")["pilot"], g.send("status")["spectating"]) for g in games]
+        return states == [(f"Player{player.name}", g is not player) for g in games]
+
+    def try_the_keys(player):
+        """How far the station turns in both games when the player holds a key, and how far the games differ after it stopped."""
+        still()
+        before = [rotation(g) for g in games]
+        player.send("hold", "PITCH_DOWN", 1.5)
+        time.sleep(2)
+        next(g for g in games if flies(g)).send("control", "halt")
+        still()
+        after = [rotation(g) for g in games]
+        return [round(turned(one, other)) for one, other in zip(before, after)], round(turned(*after))
+
+    def still():
+        """What the other player sees can be a few seconds late."""
+        seen = []
+        try:
+            wait("the station stops turning in both games", 40, lambda: seen.append([rotation(g) for g in games]) or time.sleep(1) or
+                 len(seen) > 1 and all(turned(*pair) < 0.5 for pair in zip(seen[-1], seen[-2])) and turned(*seen[-1]) < 5)
+        except TimeoutError as error:
+            path = [[round(turned(a, b), 1) for a, b in zip(seen[0], s)] + [round(turned(*s), 1)] for s in seen]
+            raise TimeoutError(f"{error}: turned since the start and difference {path}") from None
+
+    log = {"A flies, A": try_the_keys(pilot), "A flies, B": try_the_keys(passenger)}
+    passenger.send("control", "ask")
+    wait("the pilot is asked", 10, lambda: pilot.send("control", "state"), pilot)
+    pilot.send("control", "sas")
+    pilot.send("control", "press", "Keep")
+    time.sleep(2)
+    if not flies(pilot):
+        raise AssertionError("the pilot refused and lost the controls")
+    passenger.send("control", "ask")
+    wait("the pilot is asked again", 10, lambda: pilot.send("control", "state"), pilot)
+    pilot.send("control", "press", "Give")
+    wait("the passenger flies", 10, lambda: flies(passenger))
+    if not vessels(passenger)[station]["sas"]:
+        raise AssertionError("SAS went off when the passenger got the controls")
+    passenger.send("control", "sas")
+    time.sleep(2)
+    log |= {"B flies, B": try_the_keys(passenger), "B flies, A": try_the_keys(pilot)}
+    passenger.send("control", "give", f"Player{pilot.name}")
+    wait("the pilot flies again", 10, lambda: flies(pilot))
+    time.sleep(2)
+    log["A flies again, A"] = try_the_keys(pilot)
+    for name, (turns, differ) in log.items():
+        print(f"     {name} holds the key: turned {turns[0]} degrees for A, {turns[1]} for B, {differ} apart")
+    for name, (turns, differ) in log.items():
+        obeys = name.split()[0] == name[-1]
+        if obeys and (min(turns) < 10 or differ > 10) or not obeys and max(turns) > 3:
+            raise AssertionError(f"{name}: {turns}, {differ} degrees apart")
+
+
+def board(games):
+    """B's kerbal climbs from its own craft into A's while A walks in there. B stays that kerbal, and A is not thrown out."""
+    pilot, passenger = games
+    launch(pilot, STATION, "LaunchPad")
+    launch(passenger, "VAB/Jumping Flea.craft", "Runway")
+    target = active(pilot)["id"]
+    wait("the passenger loads the pilot's vessel", 60, lambda: vessels(passenger).get(target, {}).get("loaded"), passenger)
+    walk(pilot, 1)
+    outside = passenger.send("eva")
+    wait("the passenger is on EVA", 30, lambda: passenger.send("aboard")["own"] is not None
+         and active(passenger)["id"] == outside and not active(passenger)["packed"], passenger)
+    kerbal = passenger.send("aboard")["own"]
+    time.sleep(3)
+    # The pilot changes seats while the other player is near, but not aboard. Whoever boards sends the whole vessel to everybody.
+    before = pilot.send("aboard")
+    part, seat = max(before["free"], key=lambda s: s[0] != before["crew"][before["own"]]["part"])
+    pilot.send("freeiva", "sit", part, seat)
+    wait("the player outside sees the pilot's new seat", 10,
+         lambda: vessels(passenger)[target]["seats"][before["own"]].endswith(str(part)), passenger)
+    walk(pilot, 1)
+    place = pilot.send("aboard")["feet"]
+    passenger.send("tohatch", target)
+    time.sleep(1)
+    passenger.send("board", target)
+
+    def is_aboard():
+        states = [g.send("aboard") for g in games]
+        return passenger.send("status")["spectating"] and all(s["crew"].get(kerbal, {}).get("player") == f"Player{passenger.name}" for s in states)
+
+    wait("both see the passenger aboard with the same kerbal", 30, is_aboard)
+    stands_again(pilot, place)
+    walk(passenger, 1)
+    time.sleep(1)
+    states = {g.name: g.send("aboard") for g in games}
+    (pilot.run_dir / "board.json").write_text(json.dumps(states, indent=1))
+    if any(s["crew"][before["own"]]["part"] != part for s in states.values()):
+        raise AssertionError(f"boarding moved the pilot from part {part}: {states}")
+    print(f"     {passenger.name} boarded as {kerbal}, the pilot stands {apart(states[pilot.name]['feet'], place)[0] * 100:.0f} cm from the old place")
+    for owner, watcher in (games, games[::-1]):
+        sees_the_other(states, owner, watcher)
+
+
+def split(games):
+    """The part where B is leaves the station. B follows when there is room, still in the cabin at the same place, and flies it."""
+    pilot, passenger = games
+    station = station_with_both(games)
+    before = passenger.send("aboard")
+    own = before["own"]
+    part, seat = max(before["free"], key=lambda s: s[0] != before["crew"][own]["part"])
+    walk(passenger, 0.5)
+    passenger.send("freeiva", "sit", part, seat)
+    wait("the pilot sees the passenger in the other part", 10, lambda: pilot.send("aboard")["crew"][own]["part"] == part, pilot)
+    walk(passenger, 1)
+    place = passenger.send("aboard")["feet"]
+    pilot.send("decouple", part)
+    time.sleep(3)
+    mine = passenger.send("aboard")
+    if active(passenger)["id"] != station or mine["own"] != own:
+        raise AssertionError(f"the passenger does not wait for room between the vessels: {active(passenger)}, {mine['own']}")
+    other = next(k for k, v in vessels(pilot).items() if own in v["crew"])
+    pilot.send("retreat", other, 30)
+
+    def went_along():
+        status = active(passenger)
+        return status["id"] == other and status["control"] == f"Player{passenger.name}" and not passenger.send("status")["spectating"]
+
+    wait("the passenger flies the part that left", 15, went_along, passenger)
+    stands_again(passenger, place)
+    time.sleep(2)
+    mine, theirs = passenger.send("aboard"), pilot.send("aboard")
+    crews = agree(games, "both see the same crews", 15, lambda v: {k: sorted(v[k]["crew"]) for k in (station, other)})
+    print(f"     {passenger.name} is {mine['own']} and flies {active(passenger)['parts']} parts, {pilot.name} is {theirs['own']} "
+          f"with {active(pilot)['parts']} parts: {list(crews.values())}")
+    if mine["own"] != own or active(pilot)["id"] != station or sum(map(len, crews.values())) != 4 or own not in crews[other]:
+        raise AssertionError(f"{before} became {mine} and {theirs}")
+
+
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc,
-    docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, seat, action_groups)}
+    docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, seat, action_groups, aboard, copilot, board,
+    split)}
 
 
 def health(games):

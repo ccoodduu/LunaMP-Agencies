@@ -306,6 +306,16 @@
     <Compile Include="Localization\Structures\StatusWindowText.cs" />
     <Compile Include="LunaLog.cs" />
     <Compile Include="Base\MessageSystem.cs" />
+    <Compile Include="Harmony\CameraManager_SetCameraIVA.cs" />
+    <Compile Include="Harmony\FlightEVA_spawnEVA.cs" />
+    <Compile Include="Harmony\InternalModel_Initialize.cs" />
+    <Compile Include="Systems\Aboard\AboardMessageHandler.cs" />
+    <Compile Include="Systems\Aboard\AboardMessageSender.cs" />
+    <Compile Include="Systems\Aboard\AboardSystem.cs" />
+    <Compile Include="Systems\Aboard\CrewSeats.cs" />
+    <Compile Include="Systems\Aboard\IWalker.cs" />
+    <Compile Include="Systems\Aboard\KerbalBody.cs" />
+    <Compile Include="Systems\Aboard\PlayerAboard.cs" />
     <Compile Include="Systems\Admin\AdminMessageHandler.cs" />
     <Compile Include="Systems\Admin\AdminMessageSender.cs" />
     <Compile Include="Systems\Admin\AdminSystem.cs" />
@@ -998,4 +1008,7 @@
   <PropertyGroup>
     <PreBuildEvent Condition="'$(OS)' != 'Unix'">xcopy /Y /S "$(ProjectDir)..\External\Dependencies\*.dll" "$(TargetDir)"</PreBuildEvent>
   </PropertyGroup>
+  <Target Name="BuildLmpFreeIva" AfterTargets="CopyFilesToOutputDirectory" BeforeTargets="PostBuildEvent">
+    <MSBuild Projects="..\LmpFreeIva\LmpFreeIva.csproj" Properties="Configuration=$(Configuration)" />
+  </Target>
 </Project>

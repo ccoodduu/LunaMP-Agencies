@@ -1,10 +1,12 @@
 using Lidgren.Network;
 using LmpCommon;
+using LmpCommon.Aboard;
 using LmpCommon.Agency;
 using LmpCommon.Enums;
 using LmpCommon.Message;
 using LmpCommon.Message.Client;
 using LmpCommon.Message.Base;
+using LmpCommon.Message.Data.Aboard;
 using LmpCommon.Message.Data.Agency;
 using LmpCommon.Message.Data.Chat;
 using LmpCommon.Message.Data.Handshake;
@@ -71,6 +73,12 @@ internal sealed record SettingsSnapshot(int Generation, bool HideCraft, bool Rel
 internal sealed record ContractLockSnapshot(int Generation, string Player, bool Held) : BotSnapshot(Generation);
 internal sealed record ContractsSnapshot(int Generation, IReadOnlyList<Guid> Contracts) : BotSnapshot(Generation);
 internal sealed record ProgressSnapshot(int Generation, string Kind) : BotSnapshot(Generation);
+internal sealed record LocksSnapshot(int Generation, IReadOnlyList<string> Locks) : BotSnapshot(Generation);
+internal sealed record AvatarSnapshot(int Generation, string Kerbal, string Player, bool Taken) : BotSnapshot(Generation);
+internal sealed record AboardSnapshot(int Generation, Guid VesselId, string Player, string Kerbal, float X) : BotSnapshot(Generation);
+internal sealed record HatchSnapshot(int Generation, Guid VesselId, uint Part, bool Open) : BotSnapshot(Generation);
+internal sealed record ControlRequestSnapshot(int Generation, Guid VesselId, string Player) : BotSnapshot(Generation);
+internal sealed record ControlRefusedSnapshot(int Generation, Guid VesselId, string Player) : BotSnapshot(Generation);
 internal sealed record SharedClockSnapshot(int Generation, int Revision, SharedClockState State, int Id, string Proposer, string Slowest,
     SharedClockNotice Notice, IReadOnlyList<string> Missing, ClockSegment Segment) : BotSnapshot(Generation);
 internal sealed record SubspacesSnapshot(int Generation, IReadOnlyList<double> Times) : BotSnapshot(Generation);
@@ -204,6 +212,25 @@ internal sealed class BotClient : IAsyncDisposable
     {
         d.Lock = new LockDefinition(LockType.Control, Name, vessel);
         d.Force = force;
+    });
+    public void AcquireAvatar(string kerbal) => Send<LockCliMsg, LockAcquireMsgData>(d =>
+    {
+        d.Lock = new LockDefinition(LockType.Avatar, Name, kerbal);
+        d.Force = false;
+    });
+    public void RequestLocks() => Send<LockCliMsg, LockListRequestMsgData>(_ => { });
+    public void SendAboard(Guid vessel, string kerbal, float x) => Send<AboardCliMsg, AboardStateMsgData>(d =>
+    {
+        d.VesselId = vessel; d.PlayerName = Name; d.KerbalName = kerbal; d.Posture = AboardPosture.Walking; d.Position[0] = x;
+    });
+    public void MoveHatch(Guid vessel, uint part, bool open) => Send<AboardCliMsg, AboardHatchMsgData>(d =>
+    {
+        d.VesselId = vessel; d.PlayerName = Name; d.PartFlightId = part; d.Open = open;
+    });
+    public void RequestControl(Guid vessel) => Send<AboardCliMsg, AboardControlRequestMsgData>(d => { d.VesselId = vessel; d.PlayerName = Name; });
+    public void AnswerControl(Guid vessel, string player, bool granted) => Send<AboardCliMsg, AboardControlAnswerMsgData>(d =>
+    {
+        d.VesselId = vessel; d.PlayerName = player; d.Granted = granted;
     });
     public void UploadVessel(Guid vessel, string text) => Send<VesselCliMsg, VesselProtoMsgData>(d =>
     {
@@ -458,6 +485,13 @@ internal sealed class BotClient : IAsyncDisposable
         LockReleaseMsgData d when d.Lock.Type == LockType.Contract => new ContractLockSnapshot(generation, d.Lock.PlayerName, false),
         LockAcquireDeniedMsgData d when d.Lock.Type == LockType.Control => new ControlSnapshot(generation, d.Lock.VesselId, d.Lock.PlayerName, false, d.Reason),
         LockReleaseMsgData d when d.Lock.Type == LockType.Control => new ControlSnapshot(generation, d.Lock.VesselId, d.Lock.PlayerName, false, "released"),
+        LockAcquireMsgData d when d.Lock.Type == LockType.Avatar => new AvatarSnapshot(generation, d.Lock.KerbalName, d.Lock.PlayerName, true),
+        LockReleaseMsgData d when d.Lock.Type == LockType.Avatar => new AvatarSnapshot(generation, d.Lock.KerbalName, d.Lock.PlayerName, false),
+        LockListReplyMsgData d => new LocksSnapshot(generation, Array.AsReadOnly(d.Locks.Take(d.LocksCount).Select(l => l.ToString()).ToArray())),
+        AboardStateMsgData d => new AboardSnapshot(generation, d.VesselId, d.PlayerName, d.KerbalName, d.Position[0]),
+        AboardHatchMsgData d => new HatchSnapshot(generation, d.VesselId, d.PartFlightId, d.Open),
+        AboardControlRequestMsgData d => new ControlRequestSnapshot(generation, d.VesselId, d.PlayerName),
+        AboardControlAnswerMsgData d => new ControlRefusedSnapshot(generation, d.VesselId, d.PlayerName),
         AgencyVesselOwnershipResultMsgData d => new OwnershipResultSnapshot(generation, d.RequestId, d.VesselId, d.Success, d.Reason),
         AgencyDockStatusMsgData d => new DockStatusSnapshot(generation, d.RequestId, d.SourceVesselId, d.TargetVesselId, d.RequesterAgencyId, d.Status, d.ExpiresUtcTicks, d.Reason, d.OperationId, d.GrantId),
         AgencyVesselMapSyncMsgData d => new OwnershipMapSnapshot(generation, d.OwnershipSnapshotPresent, d.OwnershipRevision, Array.AsReadOnly(d.OwnershipSnapshotPresent ? d.OwnershipRecords.Select(CopyOwnership).ToArray() : d.VesselIds.Select((id, index) => new VesselOwnerSnapshot(id, d.AgencyIds[index], Array.Empty<Guid>(), VesselDockingPolicy.Nobody)).ToArray())),

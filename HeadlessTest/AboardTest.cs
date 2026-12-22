@@ -1,0 +1,166 @@
+using HeadlessTest.Infrastructure;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace HeadlessTest;
+
+/// <summary>
+/// Several players aboard one vessel: who is which kerbal, who hears where they are, and who flies.
+/// </summary>
+[TestClass]
+[DoNotParallelize]
+public class AboardTest
+{
+    private static readonly Guid Station = Guid.NewGuid();
+
+    public TestContext TestContext { get; set; }
+
+    [TestMethod]
+    public async Task AKerbalIsOnePlayerAndALaterJoinerKnowsWhoAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        var token = deadline.Token;
+        await using var server = await ServerProcess.StartAsync(TestContext, token);
+        await using var pilot = Bot("Pilot");
+        await using var passenger = Bot("Passenger");
+        await pilot.ConnectAsync(server.Port, token);
+        await passenger.ConnectAsync(server.Port, token);
+
+        pilot.AcquireAvatar("Jebediah Kerman");
+        await passenger.WaitForAsync<AvatarSnapshot>(s => s.Taken && s.Player == "Pilot" && s.Kerbal == "Jebediah Kerman", token);
+
+        passenger.AcquireAvatar("Jebediah Kerman");
+        await passenger.WaitForAsync<AvatarSnapshot>(s => s.Taken && s.Player == "Pilot" && s.Kerbal == "Jebediah Kerman", token);
+        passenger.AcquireAvatar("Bill Kerman");
+        await pilot.WaitForAsync<AvatarSnapshot>(s => s.Taken && s.Player == "Passenger" && s.Kerbal == "Bill Kerman", token);
+
+        // Taking another kerbal frees the old one.
+        pilot.AcquireAvatar("Bob Kerman");
+        await passenger.WaitForAsync<AvatarSnapshot>(s => s.Taken && s.Player == "Pilot" && s.Kerbal == "Bob Kerman", token);
+
+        await using var late = Bot("Late");
+        await late.ConnectAsync(server.Port, token);
+        late.RequestLocks();
+        var locks = (await late.WaitForAsync<LocksSnapshot>(_ => true, token)).Locks.Where(l => l.StartsWith("Avatar")).OrderBy(l => l);
+        Assert.AreEqual("Avatar - Bill Kerman - Passenger, Avatar - Bob Kerman - Pilot", string.Join(", ", locks));
+
+        await passenger.DisconnectForReconnectAsync(token);
+        await pilot.WaitForAsync<AvatarSnapshot>(s => !s.Taken && s.Kerbal == "Bill Kerman", token);
+    }
+
+    [TestMethod]
+    public async Task OnlyThoseAboardHearWhereAPlayerIsAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        var token = deadline.Token;
+        await using var server = await ServerProcess.StartAsync(TestContext, token);
+        await using var walker = Bot("Walker");
+        await using var aboard = Bot("Aboard");
+        await using var elsewhere = Bot("Elsewhere");
+        foreach (var bot in new[] { walker, aboard, elsewhere }) await bot.ConnectAsync(server.Port, token);
+
+        walker.AcquireAvatar("Bob Kerman");
+        aboard.AcquireAvatar("Bill Kerman");
+        await aboard.WaitForAsync<AvatarSnapshot>(s => s.Player == "Aboard", token);
+        await aboard.WaitForAsync<AvatarSnapshot>(s => s.Player == "Walker", token);
+        elsewhere.SendAboard(Guid.NewGuid(), "Valentina Kerman", 0);
+        var seen = await RepeatUntilSeenAsync(aboard, s => s.Player == "Walker", token,
+            () => aboard.SendAboard(Station, "Bill Kerman", 1), () => walker.SendAboard(Station, "Bob Kerman", 2.5f));
+        Assert.AreEqual((Station, "Bob Kerman", 2.5f), (seen.VesselId, seen.Kerbal, seen.X));
+
+        await RepeatUntilSeenAsync(walker, s => s.Player == "Aboard" && s.X == 1.5f, token, () => aboard.SendAboard(Station, "Bill Kerman", 1.5f));
+
+        // Nobody may move the kerbal of somebody else.
+        await RepeatUntilSeenAsync(aboard, s => s.Player == "Walker" && s.X == 4 && s.Kerbal == "", token, () => walker.SendAboard(Station, "Bill Kerman", 4));
+
+        walker.MoveHatch(Station, 7, true);
+        await aboard.WaitForAsync<HatchSnapshot>(s => s.VesselId == Station && s.Part == 7 && s.Open, token);
+
+        await walker.DisconnectForReconnectAsync(token);
+        await aboard.WaitForAsync<AboardSnapshot>(s => s.Player == "Walker" && s.VesselId == Guid.Empty, token);
+        Assert.IsFalse(elsewhere.Transcript.Contains(nameof(AboardSnapshot)) || elsewhere.Transcript.Contains(nameof(HatchSnapshot)), elsewhere.Transcript);
+    }
+
+    [TestMethod]
+    public async Task APlayerOfAnotherAgencyIsNobodyInTheVesselAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        var token = deadline.Token;
+        await using var server = await ServerProcess.StartAsync(TestContext, token, settings => settings.AgencyVesselOwnership = true);
+        await using var owner = Bot("Owner");
+        await using var guest = Bot("Guest");
+        await owner.ConnectAsync(server.Port, token);
+        await guest.ConnectAsync(server.Port, token);
+        var vessel = Guid.NewGuid();
+        owner.UploadVessel(vessel, AgencyVesselOwnershipTest.FixtureVessel(vessel, "Station of the owner", 1001));
+        await guest.WaitForAsync<OwnershipMapSnapshot>(s => s.Records.Any(r => r.VesselId == vessel), token);
+        owner.AcquireAvatar("Bob Kerman");
+        guest.AcquireAvatar("Bill Kerman");
+        await guest.WaitForAsync<AvatarSnapshot>(s => s.Player == "Owner", token);
+        await guest.WaitForAsync<AvatarSnapshot>(s => s.Player == "Guest", token);
+
+        var seen = await RepeatUntilSeenAsync(owner, s => s.Player == "Guest", token,
+            () => owner.SendAboard(vessel, "Bob Kerman", 0), () => guest.SendAboard(vessel, "Bill Kerman", 0));
+        Assert.AreEqual("", seen.Kerbal);
+        seen = await RepeatUntilSeenAsync(guest, s => s.Player == "Owner", token, () => owner.SendAboard(vessel, "Bob Kerman", 0));
+        Assert.AreEqual("Bob Kerman", seen.Kerbal);
+    }
+
+    [TestMethod]
+    public async Task ThePilotGivesTheControlsToAPlayerAboardAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        var token = deadline.Token;
+        await using var server = await ServerProcess.StartAsync(TestContext, token);
+        await using var pilot = Bot("Pilot");
+        await using var passenger = Bot("Passenger");
+        await using var stranger = Bot("Stranger");
+        foreach (var bot in new[] { pilot, passenger, stranger }) await bot.ConnectAsync(server.Port, token);
+        pilot.AcquireControl(Station);
+        await passenger.WaitForAsync<ControlSnapshot>(s => s.Granted && s.Player == "Pilot", token);
+        foreach (var (watcher, other) in new[] { (pilot, "Passenger"), (passenger, "Pilot") })
+            await RepeatUntilSeenAsync(watcher, s => s.Player == other, token,
+                () => pilot.SendAboard(Station, "Jebediah Kerman", 0), () => passenger.SendAboard(Station, "Bill Kerman", 0));
+
+        // Neither a stranger nor the passenger can take the controls by answering for the pilot, and a stranger cannot get them.
+        stranger.RequestControl(Station);
+        stranger.AnswerControl(Station, "Passenger", true);
+        passenger.AnswerControl(Station, "Passenger", true);
+        pilot.AnswerControl(Station, "Stranger", true);
+
+        passenger.RequestControl(Station);
+        await pilot.WaitForAsync<ControlRequestSnapshot>(s => s.Player == "Passenger" && s.VesselId == Station, token);
+        pilot.AnswerControl(Station, "Passenger", false);
+        await passenger.WaitForAsync<ControlRefusedSnapshot>(s => s.VesselId == Station, token);
+
+        passenger.RequestControl(Station);
+        await pilot.WaitForAsync<ControlRequestSnapshot>(s => s.Player == "Passenger", token);
+        pilot.AnswerControl(Station, "Passenger", true);
+        await stranger.WaitForAsync<ControlSnapshot>(s => s.Granted && s.Player == "Passenger", token);
+
+        // Giving them back needs no request.
+        passenger.AnswerControl(Station, "Pilot", true);
+        await stranger.WaitForAsync<ControlSnapshot>(s => s.Granted && s.Player == "Pilot", token);
+        Assert.IsFalse(pilot.Transcript.Contains("Player = Stranger"), pilot.Transcript);
+    }
+
+    /// <summary>
+    /// The messages can get lost and the server forgets those from before the receiver came aboard, so the client also repeats them.
+    /// </summary>
+    private static async Task<AboardSnapshot> RepeatUntilSeenAsync(BotClient by, Func<AboardSnapshot, bool> what, CancellationToken token, params Action[] send)
+    {
+        var seen = by.WaitForAsync(what, token);
+        while (!seen.IsCompleted)
+        {
+            foreach (var message in send) message();
+            await Task.WhenAny(seen, Task.Delay(100, token));
+        }
+
+        return await seen;
+    }
+
+    private static BotClient Bot(string name) => new(name, name + Guid.NewGuid().ToString("N"));
+}

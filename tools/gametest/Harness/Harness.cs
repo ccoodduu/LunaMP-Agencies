@@ -82,6 +82,13 @@ namespace LmpTestHarness
             _verbs["walk"] = _ => { Lmp("KscWalk.KscWalkSystem", "StartWalk"); return null; };
             _verbs["window"] = a => { MainSystem.ToolbarShowGui = bool.Parse(a[0]); return null; };
             _verbs["look"] = Look;
+            _verbs["aboard"] = _ => AboardCommands.Aboard();
+            _verbs["control"] = AboardCommands.Control;
+            _verbs["tohatch"] = AboardCommands.ToHatch;
+            _verbs["board"] = AboardCommands.Board;
+            _verbs["seat"] = AboardCommands.Seat;
+            _verbs["decouple"] = AboardCommands.Decouple;
+            _verbs["rebuild"] = _ => AboardCommands.Rebuild();
             _verbs["agency"] = _ => AgencyCommands.State();
             _verbs["clicksite"] = AgencyCommands.ClickLaunchSite;
             _verbs["editor"] = _ => DlcCommands.Editor();
@@ -170,6 +177,9 @@ namespace LmpTestHarness
                 ["lon"] = vessel.longitude,
                 ["alt"] = vessel.altitude,
                 ["srfSpeed"] = vessel.srfSpeed,
+                ["sas"] = vessel.ActionGroups[KSPActionGroup.SAS],
+                ["turns"] = vessel.angularVelocity.magnitude * Mathf.Rad2Deg,
+                ["rotation"] = new[] { vessel.srfRelRotation.x, vessel.srfRelRotation.y, vessel.srfRelRotation.z, vessel.srfRelRotation.w },
                 ["parts"] = vessel.loaded ? vessel.parts.Count : vessel.protoVessel?.protoPartSnapshots.Count,
                 ["seats"] = VesselCommands.Seats(vessel),
                 ["crew"] = vessel.GetVesselCrew().Select(c => c.name).ToList(),
@@ -238,7 +248,8 @@ namespace LmpTestHarness
             foreach (var old in ShipConstruction.FindVesselsLandedAt(HighLogic.CurrentGame.flightState, site))
                 ShipConstruction.RecoverVesselFromFlight(old, HighLogic.CurrentGame.flightState, true);
             var manifest = Crew(craft);
-            if (args.Length > 2) DlcCommands.Pocket(manifest, args[2]);
+            if (args.Length > 2 && int.TryParse(args[2], out var crew)) AboardCommands.FillSeats(manifest, crew);
+            else if (args.Length > 2) DlcCommands.Pocket(manifest, args[2]);
             FlightDriver.StartWithNewLaunch(craft, HighLogic.CurrentGame.flagURL, site, manifest);
             return manifest.GetAllCrew(false).Select(c => c.name).ToList();
         }

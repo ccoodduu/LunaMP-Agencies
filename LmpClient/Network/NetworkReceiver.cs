@@ -1,4 +1,5 @@
 ﻿using Lidgren.Network;
+using LmpClient.Systems.Aboard;
 using LmpClient.Systems.Admin;
 using LmpClient.Systems.Chat;
 using LmpClient.Systems.CraftLibrary;
@@ -294,6 +295,9 @@ namespace LmpClient.Network
                     break;
                 case ServerMessageType.Agency:
                     LmpClient.Systems.Agency.AgencySystem.Singleton.EnqueueMessage(msg);
+                    break;
+                case ServerMessageType.Aboard:
+                    AboardSystem.Singleton.EnqueueMessage(msg);
                     break;
                 default:
                     LunaLog.LogError($"[LMP]: Unhandled Message type {msg.MessageType}");

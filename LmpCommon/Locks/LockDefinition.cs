@@ -60,11 +60,11 @@ namespace LmpCommon.Locks
         }
 
         /// <summary>
-        /// Kerbal constructor
+        /// Kerbal/Avatar constructor
         /// </summary>
         public LockDefinition(LockType type, string playerName, string kerbalName)
         {
-            if (type != LockType.Kerbal) throw new Exception("This constructor is only for kerbal type!");
+            if (type != LockType.Kerbal && type != LockType.Avatar) throw new Exception("This constructor is only for Kerbal/Avatar type!");
 
             Type = type;
             PlayerName = playerName;

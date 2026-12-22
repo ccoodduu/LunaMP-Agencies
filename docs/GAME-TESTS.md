@@ -16,3 +16,7 @@ it has passed, and note the result in STATUS.md.
 6. **What a kerbal seldom does.** Parachute, flag, climbing onto a ledge and walking on the Mun, while the other player watches.
 7. **Real DLCs.** On the PC of somebody who owns both: with the settings at `false` the editor hides their parts and says so. With
    `true` a player without them cannot join, and robotic parts move the same on both screens.
+8. **Two players in one station with FreeIva**, on the ground and in orbit. The other's kerbal walks with moving legs and its feet on the
+   floor, goes smoothly through an open hatch, and sits normally again afterwards.
+9. **A shuttle with a passenger undocks** and moves away. At 20 m the passenger is back in the cabin and can fly it, without a jump
+   or damage.

@@ -43,12 +43,12 @@ namespace LmpClient.Systems.VesselCrewSys
         }
 
         /// <summary>
-        /// Crew in the vessel has been modified so send the vessel to the server
+        /// Crew in the vessel has been modified so send the vessel to the server. The others only move the kerbals.
         /// </summary>
         public void OnCrewModified(Vessel vessel)
         {
             if (!vessel.isEVA && LockSystem.LockQuery.UnloadedUpdateLockBelongsToPlayer(vessel.id, SettingsSystem.CurrentSettings.PlayerName))
-                VesselProtoSystem.Singleton.MessageSender.SendVesselMessage(vessel, true, "Crew modified");
+                VesselProtoSystem.Singleton.MessageSender.SendVesselMessage(vessel, false, "Crew modified");
         }
     }
 }

@@ -29,6 +29,18 @@ Newest first. One entry per work session.
   on a universe with progress (old balances came back, crews vanished); all are fixed. See `Documentation/Presets.md` and
   `docs/design/launch-site-claims.md`. Only tested with bots: `rivals`, switching presets, joining a group, a second player in an
   agency, launch sites of mods and DLC.
+- M1's scenarios pass, also in career: docking, undocking and docking again with the same ports, crew transfer, docking to a station
+  that nobody controls, rejoining while docked, a docked vessel that is removed, sitting down on another player's rover, rejoin and
+  server restart. More than ten faults are fixed. The worst: the owner of the larger vessel lost the connection when another player docked
+  to it, vessels could be doubled or lost when one clock is behind, and in orbit each player saw the other's vessel up to 3.6 m
+  from its place (now 0.1 m). Open: undocking within 0.1 s of a crew transfer can leave the passenger a vessel that accelerates
+  by itself; and if the passenger flies on before the two are 1 m apart, the ports dock again.
+- M4 works in the game (`aboard`, `board`, `split`, `copilot`): two players walk around in one station with FreeIva, each with a
+  kerbal of its own and visible to the other (0.0 cm off when standing), boarding from EVA, controls that are asked for and given, and
+  a passenger that keeps its kerbal when its part undocks. See `docs/design/shared-vessel.md`. Not proven: a player without
+  FreeIva, three players, walking through a hatch on foot, agencies with vessel ownership.
+- The server has a setting for each DLC (`dlc`, `docs/design/dlc.md`). Tested with a stock part in the folder of a DLC, as the test
+  installs have none.
 - M3 works in the game (`eva`, `evamoves`, `walkaround`): another player's kerbal moves like its own. 27 movements come in the same order,
   about 0.25 s later: ladder, walking, running, jumping, helmet and lamp, jetpack, falling, getting up, swimming, and an EVA
   parachute. "Walk around" in the status window puts a kerbal on foot at the space center, and players see each other's names there.
