@@ -2,6 +2,9 @@
 using LmpCommon.Locks;
 using Server.Client;
 using Server.Settings.Structures;
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace Server.System
@@ -10,6 +13,31 @@ namespace Server.System
     {
         private static readonly LockStore LockStore = new LockStore();
         public static readonly LockQuery LockQuery = new LockQuery(LockStore);
+
+        /// <summary>
+        /// The player of each agency who generates its contracts, when every agency has a pool of its own. LockStore has room for
+        /// one contract lock only.
+        /// </summary>
+        private static readonly ConcurrentDictionary<Guid, string> ContractHolders = new ConcurrentDictionary<Guid, string>();
+
+        public static bool IsAgencyContractLock(LockType type) => type == LockType.Contract && GeneralSettings.SettingsStore.AgencyContractsPoolPerAgency;
+
+        public static LockDefinition GetAgencyContractLock(Guid agencyId)
+            => ContractHolders.TryGetValue(agencyId, out var holder) ? new LockDefinition(LockType.Contract, holder) : null;
+
+        /// <summary>A player may have changed agency since taking the lock.</summary>
+        public static Guid AgencyOfContractHolder(string playerName) => ContractHolders.FirstOrDefault(entry => entry.Value == playerName).Key;
+
+        private static bool AcquireAgencyContractLock(string playerName, bool force, out bool repeatedAcquire)
+        {
+            var agencyId = ClientRetriever.GetClientByName(playerName)?.AgencyId ?? Guid.Empty;
+            var taken = ContractHolders.TryGetValue(agencyId, out var holder);
+            repeatedAcquire = taken && holder == playerName;
+            if (taken && !repeatedAcquire && !force) return false;
+
+            ContractHolders[agencyId] = playerName;
+            return true;
+        }
 
         public static bool AcquireLock(LockDefinition lockDef, bool force, out bool repeatedAcquire)
         {
@@ -34,6 +62,7 @@ namespace Server.System
         private static bool AcquireLocked(LockDefinition lockDef,bool force,out bool repeatedAcquire)
         {
             repeatedAcquire = false;
+            if (IsAgencyContractLock(lockDef.Type)) return AcquireAgencyContractLock(lockDef.PlayerName, force, out repeatedAcquire);
             if (lockDef.Type == LockType.Control && global::Server.Agency.VesselOwnershipSystem.Enabled && !global::Server.Agency.VesselOwnershipSystem.CanControl(ClientRetriever.GetClientByName(lockDef.PlayerName), lockDef.VesselId)) return false;
 
             //Player tried to acquire a lock that they already own
@@ -43,16 +72,7 @@ namespace Server.System
                 return true;
             }
 
-            // When the per-agency contracts pool is on, multiple players can
-            // hold a Contract lock simultaneously — each agency gets its own
-            // pool generator. Standard exclusivity is skipped for this lock
-            // type. The agency-scoped relay in LockSystemSender ensures
-            // other agencies are never told about it (so their clients keep
-            // thinking they can also acquire).
-            var contractsPerAgency = GeneralSettings.SettingsStore.AgencyContractsPoolPerAgency
-                                     && lockDef.Type == LockType.Contract;
-
-            if (force || contractsPerAgency || !LockQuery.LockExists(lockDef))
+            if (force || !LockQuery.LockExists(lockDef))
             {
                 if (lockDef.Type == LockType.Control)
                 {
@@ -76,6 +96,9 @@ namespace Server.System
 
         private static bool ReleaseLocked(LockDefinition lockDef)
         {
+            if (IsAgencyContractLock(lockDef.Type))
+                return ContractHolders.TryRemove(new KeyValuePair<Guid, string>(AgencyOfContractHolder(lockDef.PlayerName), lockDef.PlayerName));
+
             if (LockQuery.LockBelongsToPlayer(lockDef.Type, lockDef.VesselId, lockDef.KerbalName, lockDef.PlayerName))
             {
                 LockStore.RemoveLock(lockDef);
@@ -87,7 +110,8 @@ namespace Server.System
 
         public static void ReleasePlayerLocks(ClientStructure client)
         {
-            var removeList = LockQuery.GetAllPlayerLocks(client.PlayerName);
+            var removeList = LockQuery.GetAllPlayerLocks(client.PlayerName).ToList();
+            if (AgencyOfContractHolder(client.PlayerName) != Guid.Empty) removeList.Add(new LockDefinition(LockType.Contract, client.PlayerName));
 
             foreach (var lockToRemove in removeList)
             {

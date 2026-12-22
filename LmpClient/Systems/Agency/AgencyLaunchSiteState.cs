@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using LmpClient.Systems.SettingsSys;
 using LmpCommon.Agency;
 using LmpCommon.Message.Data.Agency;
 
@@ -35,7 +36,8 @@ namespace LmpClient.Systems.Agency
         public bool IsLaunchSiteAllowed(string siteId)
         {
             lock (launchSitesLock)
-                return AgencyLaunchSitePolicy.CanLaunch(LaunchSiteAccess.Enabled, launchSitesSnapshot.Ready, myAgencyId, siteId, launchSitesSnapshot.Assignments);
+                return AgencyLaunchSitePolicy.CanLaunch(LaunchSiteAccess.Enabled, launchSitesSnapshot.Ready, myAgencyId, siteId, launchSitesSnapshot.Assignments,
+                    SettingsSystem.ServerSettings.AgencyClaimLaunchSites);
         }
     }
 }

@@ -83,12 +83,26 @@ namespace Server.Agency
         public static (bool Success, string Message) Unassign(Guid agencyId, string siteId)
             => Mutate(agencyId, siteId, remove: true, deleteAgency: false);
 
+        public static bool ClaimsEnabled => GeneralSettings.SettingsStore.AgencyLaunchSitesPerAgency && GeneralSettings.SettingsStore.AgencyClaimLaunchSites;
+
+        /// <summary>
+        /// A craft standing ready for its launch makes a site nobody owns the property of an agency that has none. The server
+        /// knows no list of sites, so the player's choice is the only thing that names one.
+        /// </summary>
+        public static void ClaimAtLaunch(Guid agencyId, global::Server.System.Vessel.Classes.Vessel vessel)
+        {
+            if (!ClaimsEnabled || vessel.Fields.GetSingle("sit")?.Value != "PRELAUNCH") return;
+            var site = vessel.Fields.GetSingle("launchedFrom")?.Value;
+            if (Mutate(agencyId, site, remove: false, deleteAgency: false, claim: true).Success)
+                LunaLog.Normal($"[Agency] '{AgencySystem.GetAgency(agencyId)?.Name}' now owns the launch site '{site}': its first launch.");
+        }
+
         // Removal of agency membership and its assignments shares the mutation lock so a
         // concurrent assignment cannot re-add ownership in the gap before agency deletion.
         public static (bool Success, string Message) RemoveAgencyAndAssignments(Guid agencyId)
             => Mutate(agencyId, null, remove: true, deleteAgency: true);
 
-        private static (bool Success, string Message) Mutate(Guid agencyId, string siteId, bool remove, bool deleteAgency)
+        private static (bool Success, string Message) Mutate(Guid agencyId, string siteId, bool remove, bool deleteAgency, bool claim = false)
         {
             var changed = false;
             string result;
@@ -115,6 +129,7 @@ namespace Server.Agency
                 }
                 else
                 {
+                    if (claim && (candidate.ContainsKey(siteId) || candidate.ContainsValue(agencyId))) return (false, "Nothing to claim.");
                     if (candidate.TryGetValue(siteId, out var owner) && owner == agencyId) return (true, "Site is already assigned to that agency.");
                     if (!candidate.ContainsKey(siteId) && candidate.Count >= AgencyLaunchSitePolicy.MaxAssignments)
                         return (false, "Launch-site assignment limit reached.");
@@ -164,7 +179,7 @@ namespace Server.Agency
 
         public static void WarnUnassignedAgencies()
         {
-            if (!GeneralSettings.SettingsStore.AgencyLaunchSitesPerAgency) return;
+            if (!GeneralSettings.SettingsStore.AgencyLaunchSitesPerAgency || ClaimsEnabled) return;
             var owners = new HashSet<Guid>(GetSnapshot().Assignments.Values);
             foreach (var agency in AgencyStore.Agencies.Values)
                 if (!owners.Contains(agency.Id)) LunaLog.Warning($"[Agency] '{agency.Name}' ({agency.Id}) has no assigned launch sites; launches are blocked, including KSC LaunchPad and Runway.");
