@@ -101,13 +101,7 @@ def build(source):
             sys.exit(f"{project} does not build:\n" + "\n".join(sorted(errors)[:20]))
 
 
-def deploy(name, mods, source):
-    data = ROOT / name / "GameData"
-    for old in data.iterdir():
-        if old.name not in ("Squad", "SquadExpansion"):
-            shutil.rmtree(old) if old.is_dir() else old.unlink()
-    for mod in mods:
-        shutil.copytree(ROOT / "mods" / mod, data, dirs_exist_ok=True)
+def copy_client(source, data):
     luna = data / "LunaMultiplayer"
     shutil.copytree(source / "External/Dependencies/Harmony/000_Harmony", data / "000_Harmony", dirs_exist_ok=True)
     shutil.copytree(source / "LmpClient/bin/Release", luna / "Plugins", ignore=shutil.ignore_patterns("Harmony"))
@@ -117,6 +111,20 @@ def deploy(name, mods, source):
     (luna / "Button").mkdir()
     for png in (source / "LmpClient/Resources").glob("*.png"):
         shutil.copy2(png, luna / "Button")
+
+
+def deploy(name, mods, source, zips):
+    data = ROOT / name / "GameData"
+    for old in data.iterdir():
+        if old.name not in ("Squad", "SquadExpansion"):
+            shutil.rmtree(old) if old.is_dir() else old.unlink()
+    for mod in mods:
+        shutil.copytree(ROOT / "mods" / mod, data, dirs_exist_ok=True)
+    luna = data / "LunaMultiplayer"
+    if zips:
+        shutil.unpack_archive(next(zips.glob("*-Client-*.zip")), ROOT / name)
+    else:
+        copy_client(source, data)
     (data / "LmpTestHarness").mkdir(exist_ok=True)
     harness = REPO / "tools/gametest/Harness/bin/Release/net472"
     shutil.copy2(harness / "LmpTestHarness.dll", data / "LmpTestHarness")
@@ -152,9 +160,12 @@ def add_dlc_part(install):
 
 
 class Server:
-    def __init__(self, run_dir, source, game_mode, preset):
+    def __init__(self, run_dir, source, zips, game_mode, preset):
         self.data, self.log = run_dir / "server", run_dir / "server.log"
         self.folder = source / "Server/bin/Release/net10.0"
+        if zips:
+            shutil.unpack_archive(next(zips.glob("*-Server-*.zip")), run_dir / "unpacked")
+            self.folder = run_dir / "unpacked/LMPServer"
         (self.data / "Config").mkdir(parents=True)
         for kind, body in {
             "Connection": f"<ListenAddress>127.0.0.1</ListenAddress><Port>{PORT}</Port><Upnp>false</Upnp>",
@@ -1669,7 +1680,7 @@ def health(games):
     return report
 
 
-def run(names, instances, mods, headless, screenshots_of, source, game_mode, preset, rounds):
+def run(names, instances, mods, headless, screenshots_of, source, zips, game_mode, preset, rounds):
     run_dir = REPO / "tools/gametest/runs" / datetime.now().strftime("%Y%m%d-%H%M%S")
     run_dir.mkdir(parents=True)
     print("run", run_dir, flush=True)
@@ -1677,7 +1688,7 @@ def run(names, instances, mods, headless, screenshots_of, source, game_mode, pre
     lock = one_run_at_a_time()
     print("started", datetime.now().strftime("%H:%M:%S"), flush=True)
     for name in instances:
-        deploy(name, mods, source)
+        deploy(name, mods, source, zips)
     if not WINDOWS and os.geteuid() == 0:  # builds in other checkouts slow the games down until the connection times out
         os.nice(-10)
         if os.path.exists("/proc/self/autogroup"):  # otherwise the kernel gives every shell session the same share
@@ -1688,7 +1699,7 @@ def run(names, instances, mods, headless, screenshots_of, source, game_mode, pre
         display = subprocess.Popen(["Xvfb", ":99", "-screen", "0", "1280x1024x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         wait("the display starts", 10, Path("/tmp/.X11-unix/X99").exists)
     global server
-    server, games, failed = Server(run_dir, source, game_mode, preset), [], False
+    server, games, failed = Server(run_dir, source, zips, game_mode, preset), [], False
     try:
         for name in instances:
             games.append(Game(name, run_dir, headless and name != screenshots_of, name == screenshots_of))
@@ -1733,6 +1744,8 @@ def main():
     parser.add_argument("--instances", default="A,B")
     parser.add_argument("--mods", default="", help="folders in the test root's mods folder, comma-separated")
     parser.add_argument("--preset", help="start the server with this preset, see Documentation/Presets.md")
+    parser.add_argument("--zips", type=Path, metavar="DIR", help="install the client and the server from the zips in this folder, "
+                        "which Scripts/package.sh made of the same commit")
     parser.add_argument("--source", type=Path, default=REPO, metavar="DIR",
                         help="take the client and server from this checkout, for example plain LunaMultiplayer")
     parser.add_argument("--game-mode", choices=["Sandbox", "Science", "Career"], default="Sandbox")
@@ -1754,7 +1767,7 @@ def main():
     if not args.no_idle_check and idle_seconds() < IDLE_SECONDS:
         sys.exit(f"The PC was used {idle_seconds():.0f} s ago; not starting the game.")
     sys.exit(run(args.scenarios, instances, [m for m in args.mods.split(",") if m],
-                 args.headless or not WINDOWS, args.screenshots, args.source.resolve(), args.game_mode, args.preset, args.rounds))
+                 args.headless or not WINDOWS, args.screenshots, args.source.resolve(), args.zips and args.zips.resolve(), args.game_mode, args.preset, args.rounds))
 
 
 if __name__ == "__main__":

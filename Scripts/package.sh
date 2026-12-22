@@ -9,7 +9,7 @@ value() { sed -nE "s/.*const (int|string) $1 = \"?([^\";]+)\"?;.*/\2/p" LmpCommo
 tag="v$(value UpstreamVersion)-agencies.$(value Number)"
 out="Artifacts/$tag"
 frameworks="$PWD/External/Nuget/Microsoft.NETFramework.ReferenceAssemblies.net472.1.0.3/build"
-rm -rf "$out"
+rm -rf "$out" LmpClient/bin/Release # the latter may hold a DLL of another branch
 mkdir -p "$out"
 
 dotnet build LmpClient/LmpClient.csproj -c Release -v q -nologo "-p:TargetFrameworkRootPath=$frameworks" > /dev/null
