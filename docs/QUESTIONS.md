@@ -20,6 +20,9 @@ Each open question has the default we work with until it is answered. Answered o
    the two apart. There is no release here until one is requested.
 8. **Faster time in the atmosphere?** KSP can run at 2x to 4x while flying (physics warp). With one shared clock everybody would
    have to. **Default:** not possible with the shared clock.
+9. **More launch sites for separate bases?** Without DLC there are only the launch pad and the runway, both at the space center.
+   Kerbal Konstructs (free, everybody needs it) adds others; the fork has code for it that nobody has tried in the game.
+   **Default:** two bases share the space center, one with the pad and one with the runway.
 
 ## Answered
 

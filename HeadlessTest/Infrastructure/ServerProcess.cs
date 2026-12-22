@@ -22,7 +22,7 @@ namespace HeadlessTest.Infrastructure
         private readonly Queue<string> _tail = new Queue<string>();
         private readonly object _tailLock = new object();
         private readonly CancellationTokenSource _drainCancellation = new CancellationTokenSource();
-        private readonly TaskCompletionSource<bool> _ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        private TaskCompletionSource<bool> _ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly string _artifacts;
         private Process _process;
         private Task _stdout = Task.CompletedTask;
@@ -39,14 +39,14 @@ namespace HeadlessTest.Infrastructure
             Directory.CreateDirectory(_artifacts);
         }
 
-        public static async Task<ServerProcess> StartAsync(TestContext context, CancellationToken cancellationToken = default, Action<GeneralSettingsDefinition> configureGeneral = null)
+        public static async Task<ServerProcess> StartAsync(TestContext context, CancellationToken cancellationToken = default, Action<GeneralSettingsDefinition> configureGeneral = null, string preset = null)
         {
             for (var attempt = 1; attempt <= 3; attempt++)
             {
                 var server = new ServerProcess(context);
                 try
                 {
-                    await server.StartCoreAsync(cancellationToken, configureGeneral);
+                    await server.StartCoreAsync(cancellationToken, configureGeneral, preset);
                     return server;
                 }
                 catch (Exception e)
@@ -63,7 +63,7 @@ namespace HeadlessTest.Infrastructure
             throw new InvalidOperationException("Server startup attempts exhausted.");
         }
 
-        private async Task StartCoreAsync(CancellationToken cancellationToken, Action<GeneralSettingsDefinition> configureGeneral)
+        private async Task StartCoreAsync(CancellationToken cancellationToken, Action<GeneralSettingsDefinition> configureGeneral, string preset)
         {
             var runtime = Path.Combine(AppContext.BaseDirectory, "server");
             var entry = Path.Combine(runtime, "Server.dll");
@@ -83,14 +83,46 @@ namespace HeadlessTest.Infrastructure
             WriteSettings("MasterServerSettings.xml", new MasterServerSettingsDefinition { RegisterWithMasterServer = false });
             WriteSettings("WebsiteSettings.xml", new WebsiteSettingsDefinition { EnableWebsite = false });
             WriteSettings("DebugSettings.xml", new DebugSettingsDefinition { VerboseDiagnostics = true, CustomMasterServer = "127.0.0.1:9" });
+            await RunAsync(cancellationToken, preset);
+        }
+
+        /// <summary>
+        /// Ends the server after it saved everything, and starts it again with the same universe and settings.
+        /// </summary>
+        public async Task RestartAsync(string preset, CancellationToken cancellationToken)
+        {
+            await _process.StandardInput.WriteLineAsync("/backup now");
+            await _process.StandardInput.FlushAsync(cancellationToken);
+            while (!LogTail.Contains("Manual backup completed", StringComparison.Ordinal))
+            {
+                ThrowIfExited();
+                await Task.Delay(50, cancellationToken);
+            }
+            _process.Kill(entireProcessTree: true);
+            await _process.WaitForExitAsync(cancellationToken);
+            await Task.WhenAll(_stdout, _stderr).WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
+            _process.Dispose();
+            lock (_tailLock) _tail.Clear();
+            _ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            await RunAsync(cancellationToken, preset);
+        }
+
+        private async Task RunAsync(CancellationToken cancellationToken, string preset)
+        {
+            var runtime = Path.Combine(AppContext.BaseDirectory, "server");
             var start = new ProcessStartInfo(ResolveDotnetHost())
             {
                 WorkingDirectory = runtime, UseShellExecute = false, CreateNoWindow = true,
                 RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true
             };
-            start.ArgumentList.Add(entry);
+            start.ArgumentList.Add(Path.Combine(runtime, "Server.dll"));
             start.ArgumentList.Add("--data-directory");
             start.ArgumentList.Add(Root);
+            if (preset != null)
+            {
+                start.ArgumentList.Add("--preset");
+                start.ArgumentList.Add(preset);
+            }
             _process = Process.Start(start) ?? throw new InvalidOperationException("Could not start isolated server process.");
             _context.WriteLine($"Server pid={_process.Id} root={Root} port={Port} artifacts={_artifacts}");
             _stdout = DrainAsync(_process.StandardOutput, "stdout");
@@ -116,7 +148,7 @@ namespace HeadlessTest.Infrastructure
 
         private async Task DrainAsync(StreamReader reader, string stream)
         {
-            using var writer = new StreamWriter(Path.Combine(_artifacts, stream + ".log")) { AutoFlush = true };
+            using var writer = new StreamWriter(Path.Combine(_artifacts, stream + ".log"), append: true) { AutoFlush = true };
             var written = 0;
             while (true)
             {

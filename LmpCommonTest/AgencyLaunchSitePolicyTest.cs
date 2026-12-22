@@ -38,5 +38,36 @@ namespace LmpCommonTest
             Assert.IsFalse(AgencyLaunchSitePolicy.CanLaunch(true, true, mine, null, map));
             Assert.IsTrue(AgencyLaunchSitePolicy.CanLaunch(true, true, mine, "LaunchPad", map));
         }
+
+        [TestMethod]
+        public void FirstLaunchClaims_FreeSitesAreOpenAndOwnedSitesAreNot()
+        {
+            Guid mine = Guid.NewGuid(), other = Guid.NewGuid();
+            var map = new Dictionary<string, Guid>();
+            bool Can(Guid agency, string site) => AgencyLaunchSitePolicy.CanLaunch(true, true, agency, site, map, firstLaunchClaims: true);
+
+            Assert.IsTrue(Can(mine, "LaunchPad"), "The very first launch must not need an admin");
+            map["LaunchPad"] = other;
+            Assert.IsFalse(Can(mine, "LaunchPad"), "Another agency owns it and the Runway is still free");
+            Assert.IsTrue(Can(mine, "Runway"));
+            map["Runway"] = mine;
+            Assert.IsFalse(Can(mine, "LaunchPad"), "An agency with a site is nobody's guest");
+            Assert.IsFalse(Can(mine, null));
+            Assert.IsFalse(Can(Guid.Empty, "Runway"));
+        }
+
+        [TestMethod]
+        public void FirstLaunchClaims_AgencyWithoutASiteIsAGuestWhenTheSpaceCenterIsTaken()
+        {
+            Guid first = Guid.NewGuid(), second = Guid.NewGuid(), third = Guid.NewGuid();
+            var map = new Dictionary<string, Guid> { ["LaunchPad"] = first, ["Runway"] = second, ["Desert_Airfield"] = first };
+            bool Can(string site) => AgencyLaunchSitePolicy.CanLaunch(true, true, third, site, map, firstLaunchClaims: true);
+
+            Assert.IsTrue(Can("LaunchPad"));
+            Assert.IsTrue(Can("Runway"));
+            Assert.IsFalse(Can("Desert_Airfield"), "Not every player has this site, so nobody depends on it");
+            map["Woomerang_Launch_Site"] = third;
+            Assert.IsFalse(Can("LaunchPad"), "The guest found an own site");
+        }
     }
 }

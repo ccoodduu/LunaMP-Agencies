@@ -6,6 +6,7 @@ using Server.Settings.Structures;
 using Server.System;
 using System;
 using System.IO;
+using System.Linq;
 using System.Xml.Serialization;
 
 namespace ServerTest.Agency
@@ -47,6 +48,117 @@ namespace ServerTest.Agency
             AgencyKerbalStore.EnsureDefaultRoster(agency.Id);
             Assert.AreEqual(expectedCount, Directory.GetFiles(path).Length, "Later access and flag toggles must not reseed initialized rosters.");
         }
+
+        [TestMethod]
+        public void EachAgencyStartsWithKerbalsOfItsOwnName()
+        {
+            GeneralSettings.SettingsStore.AgencyKerbalsPerAgency = true;
+            GeneralSettings.SettingsStore.AgencyZeroStartingKerbals = false;
+            var agencies = Enumerable.Range(0, 25).Select(i => Create(i % 2 == 0)).ToArray();
+            AssertNoNameTwice(agencies);
+            Assert.IsTrue(File.Exists(AgencyKerbalStore.KerbalPath(agencies[0].Id, "Jebediah Kerman")));
+
+            var second = Directory.GetFiles(AgencyKerbalStore.KerbalsPath(agencies[1].Id)).Select(File.ReadAllText).ToArray();
+            CollectionAssert.AreEquivalent(new[] { "Pilot", "Engineer", "Scientist", "Pilot" }, second.Select(Trait).ToArray());
+            Assert.IsFalse(second.Any(text => text.Contains("Jebediah") || text.Contains("Bill") || text.Contains("Bob") || text.Contains("Valentina")));
+        }
+
+        private static void AssertNoNameTwice(params Server.Agency.Agency[] agencies)
+        {
+            var names = agencies.SelectMany(a => Directory.GetFiles(AgencyKerbalStore.KerbalsPath(a.Id))).Select(Path.GetFileNameWithoutExtension).ToArray();
+            foreach (var name in names)
+                Assert.AreEqual(1, names.Count(other => other.Contains(name.Replace(" Kerman", ""))), "KSP refuses a kerbal whose first name is in a known name: " + name);
+        }
+
+        /// <summary>The Default Agency of a new universe has the famous four, but its kerbals never fly.</summary>
+        [TestMethod]
+        public void TheFirstAgencyGetsTheFamousFourAndWhoLeavesItDoesNot()
+        {
+            GeneralSettings.SettingsStore.GameMode = LmpCommon.Enums.GameMode.Career;
+            GeneralSettings.SettingsStore.AgencyKerbalsPerAgency = true;
+            GeneralSettings.SettingsStore.AgencyZeroStartingKerbals = false;
+            GenerateGlobalKerbals();
+            AgencyMigration.RunIfNeeded();
+            AgencyKerbalStore.MigrateGlobalKerbalsIfNeeded();
+            var group = AgencySystem.CreateAgency("Group", "ann", "Ann").Agency;
+            Assert.IsTrue(File.Exists(AgencyKerbalStore.KerbalPath(group.Id, "Jebediah Kerman")));
+
+            Assert.IsTrue(AgencySystem.LeaveAgency("ann", "Ann").Success);
+            Assert.AreEqual(0, group.Members.Count);
+            AssertNoNameTwice(group, AgencySystem.GetAgencyForPlayer("ann"));
+        }
+
+        [TestMethod]
+        public void TheOldRosterGoesToOneAgencyAndTheCrewOfACraftToItsOwner()
+        {
+            GeneralSettings.SettingsStore.AgencyKerbalsPerAgency = false;
+            var small = Create(false);
+            var large = Create(false);
+            large.Members.Add(new Server.Agency.Agency.Member { UniqueId = "second", DisplayName = "Second" });
+            GenerateGlobalKerbals();
+            WriteGlobalKerbal();
+            VesselStoreSystem.CurrentVessels[Guid.NewGuid()] = CommonAgencyTest.Craft("Bill Kerman");
+            AgencyVesselMap.Set(VesselStoreSystem.CurrentVessels.Keys.Single(), small.Id);
+
+            GeneralSettings.SettingsStore.AgencyKerbalsPerAgency = true;
+            GeneralSettings.SettingsStore.AgencyZeroStartingKerbals = false;
+            AgencyKerbalStore.MigrateGlobalKerbalsIfNeeded();
+            Assert.IsTrue(File.Exists(AgencyKerbalStore.KerbalPath(small.Id, "Bill Kerman")));
+            CollectionAssert.AreEquivalent(new[] { "Jebediah Kerman", "Bob Kerman", "Valentina Kerman", "Veteran" },
+                Directory.GetFiles(AgencyKerbalStore.KerbalsPath(large.Id)).Select(Path.GetFileNameWithoutExtension).ToArray());
+            Assert.AreEqual(5, Directory.GetFiles(AgencyKerbalStore.KerbalsPath(small.Id)).Length, "Bill and four new ones");
+            AssertNoNameTwice(small, large);
+        }
+
+        [TestMethod]
+        public void OneRosterForEverybodyHasTheNewestStateOfEachKerbal()
+        {
+            GeneralSettings.SettingsStore.AgencyKerbalsPerAgency = true;
+            GeneralSettings.SettingsStore.AgencyZeroStartingKerbals = false;
+            GenerateGlobalKerbals();
+            var first = Create(true);
+            var second = Create(true);
+            AgencyKerbalStore.MigrateGlobalKerbalsIfNeeded();
+            File.WriteAllText(AgencyKerbalStore.KerbalPath(first.Id, "Jebediah Kerman"), "name = Jebediah Kerman\nstate = Assigned\n");
+
+            GeneralSettings.SettingsStore.AgencyKerbalsPerAgency = false;
+            AgencyKerbalStore.ReturnToGlobalRosterIfNeeded();
+            Assert.AreEqual(8, Directory.GetFiles(KerbalSystem.KerbalsPath).Length);
+            StringAssert.Contains(File.ReadAllText(Path.Combine(KerbalSystem.KerbalsPath, "Jebediah Kerman.txt")), "Assigned");
+            Assert.IsFalse(File.Exists(MarkerPath));
+            Assert.IsFalse(Directory.Exists(AgencyKerbalStore.KerbalsPath(first.Id)), "Otherwise the next change back would find old kerbals there");
+
+            File.WriteAllText(Path.Combine(KerbalSystem.KerbalsPath, "Jebediah Kerman.txt"), "changed since");
+            AgencyKerbalStore.ReturnToGlobalRosterIfNeeded();
+            Assert.AreEqual("changed since", File.ReadAllText(Path.Combine(KerbalSystem.KerbalsPath, "Jebediah Kerman.txt")), "Only the first start after the change does this");
+
+            GeneralSettings.SettingsStore.AgencyKerbalsPerAgency = true;
+            AgencyKerbalStore.MigrateGlobalKerbalsIfNeeded();
+            AssertNoNameTwice(first, second);
+        }
+
+        [TestMethod]
+        public void AKerbalThatCameToTheAgencyStaysUsable()
+        {
+            GeneralSettings.SettingsStore.AgencyKerbalsPerAgency = true;
+            var agency = Create(true);
+            var seenAsForeign = AgencyKerbalStore.AsForeign("name = Newcomer\ntype = Crew\nstate = Available\n");
+            Assert.IsFalse(AgencyKerbalStore.IsOwnTakenForForeign(agency.Id, "Newcomer", seenAsForeign), "Not a kerbal of this agency");
+            File.WriteAllText(AgencyKerbalStore.KerbalPath(agency.Id, "Newcomer"), "name = Newcomer\ntype = Crew\nstate = Assigned\n");
+            Assert.IsTrue(AgencyKerbalStore.IsOwnTakenForForeign(agency.Id, "Newcomer", seenAsForeign));
+            Assert.AreEqual("name = Newcomer\ntype = Crew\nstate = Available\n", AgencyKerbalStore.AsCrew(seenAsForeign));
+
+            File.WriteAllText(AgencyKerbalStore.KerbalPath(agency.Id, "Stranded"), "name = Stranded\ntype = Unowned\n");
+            Assert.IsFalse(AgencyKerbalStore.IsOwnTakenForForeign(agency.Id, "Stranded", "name = Stranded\ntype = Unowned\n"), "A rescue contract has kerbals nobody owns yet");
+        }
+
+        private static void GenerateGlobalKerbals()
+        {
+            Directory.CreateDirectory(KerbalSystem.KerbalsPath);
+            KerbalSystem.GenerateDefaultKerbals();
+        }
+
+        private static string Trait(string kerbal) => kerbal.Split('\n').Single(line => line.StartsWith("trait = ")).Substring("trait = ".Length).Trim();
 
         [DataTestMethod]
         [DataRow(true)]

@@ -299,6 +299,16 @@ namespace Server.Agency
                 default: throw new ArgumentException();
             }
         }
+        public static void MoveAgency(Guid from,Guid to)
+        {
+            lock(TransactionGate)
+            {
+                CheckReady(); var next=Copy();
+                foreach(var r in next.Records.Values.Concat(next.Constituents.Values.SelectMany(x=>x).Select(x=>x.Ownership)).Where(r=>r.OwnerAgencyId==from || r.CoOwnerAgencyIds.Contains(from)))
+                { if(r.OwnerAgencyId==from) r.OwnerAgencyId=to; r.CoOwnerAgencyIds=r.CoOwnerAgencyIds.Select(x=>x==from?to:x).Distinct().Where(x=>x!=r.OwnerAgencyId).ToArray(); r.Revision=next.Revision+1; }
+                Commit(next);
+            }
+        }
         public static void RemoveAgency(Guid agency)
         {
             lock(TransactionGate)

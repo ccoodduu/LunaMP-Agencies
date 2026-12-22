@@ -98,6 +98,7 @@ namespace Server.Agency
         public static bool TradeEnabled => GeneralSettings.SettingsStore.AgencyTrade;
         public static bool Enabled => ToolingEnabled || TradeEnabled;
         public static string FilePath => Path.Combine(ServerContext.UniverseDirectory, "AgencyEconomy.json");
+        private static string PausedPath => FilePath + ".paused";
         public static bool Ready { get { lock (AgencyVesselMap.TransactionGate) return _error == null && _document.Journal == null; } }
         private const int MaxOperations = 512;
         private static readonly HashSet<ClientStructure> PublicationBlocked = new HashSet<ClientStructure>(global::System.Collections.Generic.ReferenceEqualityComparer.Instance);
@@ -115,7 +116,11 @@ namespace Server.Agency
         public static void Load()
         {
             Initialized = false;
-            if (!Enabled) return;
+            if (!Enabled)
+            {
+                if (File.Exists(FilePath)) File.WriteAllText(PausedPath, "Without trade and tooling the balances in the agency files count, not those in AgencyEconomy.json.");
+                return;
+            }
             lock (AgencyVesselMap.TransactionGate)
             {
                 PublishedBalances.Clear();
@@ -131,6 +136,7 @@ namespace Server.Agency
                         if (new FileInfo(FilePath).Length > MaxFileBytes) throw new InvalidDataException("Economy file is too large.");
                         _document = JsonConvert.DeserializeObject<EconomyDocument>(File.ReadAllText(FilePath)) ?? throw new InvalidDataException();
                         Validate(_document);
+                        if (File.Exists(PausedPath)) TakeBalancesFromAgencies();
                     }
                     else
                     {
@@ -149,6 +155,7 @@ namespace Server.Agency
                             };
                         Persist(_document);
                     }
+                    File.Delete(PausedPath);
                     Sessions.Clear(); ClosedSessions.Clear();
                     Departures.Clear();
                     PublicationBlocked.Clear();
@@ -185,6 +192,18 @@ namespace Server.Agency
                 }
                 catch (Exception e) { _error = "Economy recovery required: " + e.GetType().Name; }
             }
+        }
+
+        private static void TakeBalancesFromAgencies()
+        {
+            foreach (var agency in AgencyStore.Agencies.Values)
+            {
+                if (!_document.Agencies.TryGetValue(agency.Id, out var saved)) continue;
+                if (double.IsFinite(agency.Funds)) saved.Funds = Math.Clamp(agency.Funds, -ToolingPolicy.MaxCost, ToolingPolicy.MaxCost);
+                if (float.IsFinite(agency.Science)) saved.Science = Math.Clamp(agency.Science, 0, ToolingPolicy.MaxCost);
+            }
+            Persist(_document);
+            LunaLog.Normal("[Agency] Took over the funds and science from the time without trade and tooling.");
         }
 
         private static void Validate(EconomyDocument document)

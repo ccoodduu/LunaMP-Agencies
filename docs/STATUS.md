@@ -23,6 +23,12 @@ Newest first. One entry per work session.
 - `Scripts/package.sh` builds the client and server zips on Linux; `docs/INSTALL.md` is the guide that goes into both. The zips
   have not been installed on another computer yet.
 - The update check looked at duzos' releases and would have replaced our build. It looks at this repository now (question 7).
+- M5 works in the game for two agencies of one player each (scenarios `bases` and `sharedbase`). A server preset sets everything:
+  `sharedbase` puts new players into one agency with one career; in `bases` each agency has its own funds, kerbals, contracts and
+  launch site, and is refused at the other's site. A fresh review found seven faults around switching presets and joining a group
+  on a universe with progress (old balances came back, crews vanished); all are fixed. See `Documentation/Presets.md` and
+  `docs/design/launch-site-claims.md`. Only tested with bots: `rivals`, switching presets, joining a group, a second player in an
+  agency, launch sites of mods and DLC.
 - The random failure of `HeadlessTest` is explained: the test bot reused a message from an earlier test with an old trade number
   in it, and the server refused that craft. It failed 8 of 8 times when the two tests ran together, and 0 of 12 after the
   fix. The real client clears those fields.
