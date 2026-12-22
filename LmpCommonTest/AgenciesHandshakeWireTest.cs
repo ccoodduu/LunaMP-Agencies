@@ -1,5 +1,6 @@
 using Lidgren.Network;
 using LmpCommon.Agency;
+using LmpCommon.Dlc;
 using LmpCommon.Enums;
 using LmpCommon.Message;
 using LmpCommon.Message.Data.Handshake;
@@ -127,6 +128,29 @@ namespace LmpCommonTest
             Assert.AreEqual("mod-file", parsed.ModFileData);
             Assert.AreEqual(3, parsed.ServerAgenciesBuild);
             Assert.IsTrue(source.GetMessageSize() >= output.LengthBytes, "the declared size must cover the new field");
+        }
+
+        [DataTestMethod]
+        [DataRow(0)]
+        [DataRow(1)]
+        public void PooledReplyReadsTheDlcsWithAndWithoutTheIdentityProtocol(int identityProtocol)
+        {
+            var peer = new NetClient(new NetPeerConfiguration("handshake-reply-dlc"));
+            var factory = new ServerMessageFactory();
+            var pooled = factory.CreateNewMessageData<HandshakeReplyMsgData>();
+            foreach (var dlcs in new[] { KspDlc.BreakingGround, KspDlc.None, KspDlc.All })
+            {
+                var source = Reply(factory, HandshakeReply.HandshookSuccessfully, 3);
+                source.AgencyIdentityProtocol = identityProtocol;
+                source.Dlcs = dlcs;
+                var output = peer.CreateMessage();
+                source.Serialize(output);
+                pooled.Deserialize(Incoming(peer, output));
+
+                Assert.AreEqual(dlcs, pooled.Dlcs);
+                Assert.AreEqual(identityProtocol, pooled.AgencyIdentityProtocol);
+                Assert.IsTrue(source.GetMessageSize() >= output.LengthBytes);
+            }
         }
 
         [TestMethod]

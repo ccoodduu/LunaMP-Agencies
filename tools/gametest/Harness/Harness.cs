@@ -75,6 +75,9 @@ namespace LmpTestHarness
             _verbs["look"] = Look;
             _verbs["agency"] = _ => AgencyCommands.State();
             _verbs["clicksite"] = AgencyCommands.ClickLaunchSite;
+            _verbs["editor"] = _ => DlcCommands.Editor();
+            _verbs["hiddenparts"] = _ => DlcCommands.HiddenParts();
+            _verbs["refusedparts"] = _ => DlcCommands.RefusedParts();
             _verbs["shot"] = Shot;
             _verbs["screen"] = Screenshot;
             _verbs["quit"] = _ => { Application.Quit(); return null; };
@@ -122,6 +125,7 @@ namespace LmpTestHarness
         {
             ["scene"] = HighLogic.LoadedScene.ToString(),
             ["lmp"] = MainSystem.NetworkState.ToString(),
+            ["lmpStatus"] = MainSystem.Singleton.Status,
             ["flightReady"] = HighLogic.LoadedSceneIsFlight && FlightGlobals.ready,
             ["activeVessel"] = HighLogic.LoadedSceneIsFlight ? FlightGlobals.ActiveVessel?.vesselName : null,
             ["ut"] = HighLogic.CurrentGame != null && Planetarium.fetch != null ? Planetarium.GetUniversalTime() : 0,
@@ -208,6 +212,7 @@ namespace LmpTestHarness
             foreach (var old in ShipConstruction.FindVesselsLandedAt(HighLogic.CurrentGame.flightState, site))
                 ShipConstruction.RecoverVesselFromFlight(old, HighLogic.CurrentGame.flightState, true);
             var manifest = Crew(craft);
+            if (args.Length > 2) DlcCommands.Pocket(manifest, args[2]);
             FlightDriver.StartWithNewLaunch(craft, HighLogic.CurrentGame.flagURL, site, manifest);
             return manifest.GetAllCrew(false).Select(c => c.name).ToList();
         }

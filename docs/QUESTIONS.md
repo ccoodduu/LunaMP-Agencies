@@ -4,9 +4,6 @@ Each open question has the default we work with until it is answered. Answered o
 
 ## Open (2026-12-22)
 
-3. **Shall the server refuse parts from a DLC?** One player has both DLCs (Making History 1.12.1, Breaking Ground 1.7.1), another most
-   likely has none, and would not see a vessel with their parts at all, only the message "missing part". Asked on 2026-12-22.
-   **Default:** the players agree to build without DLC parts and launch sites; the server does not check it.
 4. **Game mode?** **Default:** career. Science and sandbox must work too.
 5. **Who hosts?** **Default:** the server runs on the user's PC.
 6. **Quickload and revert?** **Default:** disabled while others are online.
@@ -21,6 +18,8 @@ Each open question has the default we work with until it is answered. Answered o
 
 ## Answered
 
+- 2026-12-22: the server has a setting for each DLC. A player without a DLC that the server plays with cannot join, and nobody can use
+  the parts of the others (`docs/design/dlc.md`). One player owns both DLCs, another most likely none, so both settings stay `false`.
 - 2026-12-22: `Sigma` is Sigma Replacements (`SigmaReplacements {}` in its settings): sky, suits and menu, visual only. Left out of
   the test installs.
 - 2026-12-22: `StockScattererConfigs` holds only `Planets`, `Sunflares` and `planetsList.cfg`. `scatterer` itself is not installed, so

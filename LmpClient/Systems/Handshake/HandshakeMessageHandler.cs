@@ -6,7 +6,9 @@ using LmpClient.Network;
 using LmpClient.Systems.AgenciesUpdate;
 using LmpClient.Systems.Mod;
 using LmpClient.Systems.TimeSync;
+using LmpClient.Windows.Mod;
 using LmpCommon.Agency;
+using LmpCommon.Dlc;
 using LmpCommon.Enums;
 using LmpCommon.Message.Data.Handshake;
 using LmpCommon.Message.Interface;
@@ -45,6 +47,15 @@ namespace LmpClient.Systems.Handshake
                 case HandshakeReply.HandshookSuccessfully:
                     ModSystem.Singleton.Clear();
                     ModSystem.Singleton.ModControl = data.ModControl;
+                    var missing = DlcRules.Titles(ServerDlcs.Join(data.Dlcs));
+                    if (missing != "")
+                    {
+                        ModSystem.Singleton.MissingExpansions.Add(missing);
+                        ModWindow.Singleton.Display = true;
+                        NetworkConnection.Disconnect($"This server plays with {missing}, which is not installed here");
+                        break;
+                    }
+
                     if (ModSystem.Singleton.ModControl)
                     {
                         if (ModSystem.Singleton.ModFileHandler.ParseModFile(ModFileParser.ReadModFileFromString(data.ModFileData)))

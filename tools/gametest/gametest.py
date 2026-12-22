@@ -15,6 +15,7 @@ import functools
 import json
 import math
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -124,10 +125,30 @@ def deploy(name, mods, source):
         shutil.copy2(harness / "Newtonsoft.Json.dll", data / "LmpTestHarness")
         for library in (REPO / "External/KSPRuntime").glob("*.dll"):
             shutil.copy2(library, data / "LmpTestHarness")
+    if name == "A":
+        add_dlc_part(ROOT / name)
     (luna / "Data").mkdir()
     (luna / "Data/settings.xml").write_text(
         f"<SettingStructure><PlayerName>Player{name}</PlayerName><DisclaimerAccepted>true</DisclaimerAccepted>"
         "</SettingStructure>")
+
+
+DLC_PART = "lmpTestDlcPart"
+
+
+def add_dlc_part(install):
+    """The test installs have no DLC. LMP recognizes the part of one by its folder, so A gets a fin in the folder of Breaking Ground,
+    a craft with that fin, and a craft that carries it as cargo."""
+    fin = (install / "GameData/Squad/Parts/Aero/basicFin/basicFin.cfg").read_text(encoding="utf-8-sig")
+    folder = install / "GameData/SquadExpansion/Serenity/Parts"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{DLC_PART}.cfg").write_text(
+        fin.replace("name = basicFin", f"name = {DLC_PART}").replace("mesh = basicFin.mu", "MODEL { model = Squad/Parts/Aero/basicFin/basicFin }"))
+    ships = install / "Ships/VAB"
+    craft = (ships / "Jumping Flea.craft").read_text(encoding="utf-8-sig")
+    (ships / "LmpDlcPart.craft").write_text(craft.replace("part = basicFin_", f"part = {DLC_PART}_"))
+    cargo = f"MODULE\n{{\nname = ModuleInventoryPart\nSTOREDPARTS\n{{\nSTOREDPART\n{{\npartName = {DLC_PART}\n}}\n}}\n}}\n"
+    (ships / "LmpDlcCargo.craft").write_text(craft.replace("\tMODULE\n", cargo + "\tMODULE\n", 1))
 
 
 class Server:
@@ -161,6 +182,18 @@ class Server:
         self.process.stdin.write(b"/clearvessels * * * *\n")
         self.process.stdin.flush()
         time.sleep(2)
+
+    def restart_with(self, **settings):
+        """Changes settings of GeneralSettings.xml"""
+        self.quit()
+        path = self.data / "Config/GeneralSettings.xml"
+        text = path.read_text(encoding="utf-8-sig")
+        for name, value in settings.items():
+            text, count = re.subn(f"<{name}>.*?</{name}>", f"<{name}>{value}</{name}>", text)
+            if count != 1:
+                raise AssertionError(f"{name} is {count} times in {path}")
+        path.write_text(text)
+        self.start()
 
     def quit(self):
         """Stops like an admin does. The backup is for Windows, where the signal ends the process at once."""
@@ -236,6 +269,10 @@ class Game:
         if self.process.poll() is None:
             self.process.kill()
             self.process.wait()
+        elif self.process.returncode:
+            # Unity writes the native stack of a crash only to this log. The whole file is too big to send.
+            lines = (self.run_dir / f"{self.name}.player.log").read_text(errors="replace").splitlines()
+            (self.run_dir / f"{self.name}.crash.log").write_text("\n".join(lines[-400:]))
         if self.log.exists():
             shutil.copy2(self.log, self.run_dir / f"{self.name}.KSP.log")
 
@@ -273,6 +310,14 @@ def idle_seconds():
 
 
 # --- scenarios: each gets the running games and leaves them connected ---
+
+def main_menu(game):
+    game.until("notices that the server is gone", 60, lambda s: s["lmp"] == "Disconnected")
+    if game.send("status")["scene"] != "MAINMENU":
+        game.send("scene", "MAINMENU")
+    game.until("main menu", 60, lambda s: s["scene"] == "MAINMENU")
+    time.sleep(3)
+
 
 def in_space_center(status):
     if status["lmp"] == "Disconnected":
@@ -855,9 +900,7 @@ def restart(games):
     server.quit()
     server.start()
     for game in games:
-        game.until("notices that the server is gone", 60, lambda s: s["lmp"] == "Disconnected")
-        if game.send("status")["scene"] != "MAINMENU":
-            game.send("scene", "MAINMENU")
+        main_menu(game)
         join(game)
     for game, vessel in zip(games, own):
         fly(game, vessel)
@@ -868,6 +911,41 @@ def restart(games):
         raise AssertionError(f"{before} became {after}")
     if min(times) < clock or max(times) - min(times) > 2:
         raise AssertionError("the clock went back or differs")
+
+
+def dlc(games):
+    """A has a part of a DLC. The server plays without DLCs, so A cannot use it. When the server plays with that DLC, nobody
+    without it can join."""
+    owner = games[0]
+    for craft, pocket in (("LmpDlcPart", False), ("LmpDlcCargo", False), ("Jumping Flea", True)):
+        to_space_center(owner)
+        owner.send("launch", f"VAB/{craft}.craft", "LaunchPad", *([DLC_PART] if pocket else []))
+        time.sleep(3)
+        owner.until("back at the space center", 60, in_space_center)
+        refused = owner.send("refusedparts")
+        print(f"     {craft}: {refused}")
+        if len(refused or []) != 1 or "(DLC)" not in refused[0]:
+            raise AssertionError("the part was not refused")
+    owner.send("editor")
+    owner.until("editor", 60, lambda s: s["scene"] == "EDITOR")
+    time.sleep(3)
+    hidden = owner.send("hiddenparts")
+    print(f"     hidden in the editor: {hidden}")
+    if set(hidden) != {DLC_PART, "PotatoRoid", "PotatoComet"}:  # KSP hides the asteroid and the comet
+        raise AssertionError("the editor hides other parts")
+    to_space_center(owner)
+    launch(owner, "VAB/Jumping Flea.craft", "LaunchPad")
+
+    for setting, title in (("DlcBreakingGround", "Breaking Ground"), ("DlcMakingHistory", "Making History")):
+        server.restart_with(**{"DlcBreakingGround": "false", "DlcMakingHistory": "false", setting: "true"})
+        for game in games:
+            main_menu(game)
+            game.send("connect", "127.0.0.1", PORT)
+            game.until(f"is refused without {title}", 60, lambda s: s["lmp"] == "Disconnected" and title in s["lmpStatus"])
+            print(f"     {game.name}: {game.send('status')['lmpStatus']}")
+    server.restart_with(DlcMakingHistory="false")
+    for game in games:
+        join(game)
 
 
 def warp(games):
@@ -1024,7 +1102,8 @@ def sharedbase(games):
         funds = after[0]
 
 
-SCENARIOS = {f.__name__: f for f in (connect, eva, freeiva, plume, docking, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround)}
+SCENARIOS = {f.__name__: f for f in (
+    connect, eva, freeiva, plume, docking, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc)}
 
 
 def health(games):
