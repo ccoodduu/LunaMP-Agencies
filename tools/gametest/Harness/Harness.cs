@@ -206,6 +206,8 @@ namespace LmpTestHarness
             if (eva.OnALadder) eva.fsm.RunEvent(eva.On_ladderLetGo);
             if (eva.isRagdoll) eva.fsm.RunEvent(eva.On_recover_start);
             eva.stumbleThreshold = float.MaxValue;
+            // KSP ties a kerbal that stands still to the ground, and it would jump back there.
+            AccessTools.Method(typeof(KerbalEVA), "RemoveRBAnchor").Invoke(eva, null);
 
             var up = (Vector3)vessel.upAxis;
             float Meters(int index) => args.Length > index ? float.Parse(args[index], System.Globalization.CultureInfo.InvariantCulture) : 0;

@@ -395,6 +395,9 @@ def evamoves(games):
     stand_up(watcher, spectator, 6)
     wait(f"{watcher.name} loads the rocket", 30, lambda: see(watcher, rocket) and see(watcher, rocket)["loaded"], watcher)
     stand_up(watcher, spectator, 4, 6, rocket)
+    beside = meters(see(watcher, spectator), see(watcher, rocket))
+    if beside > 20:
+        raise AssertionError(f"the kerbal that watches is {beside:.0f} m away")
     kerbal = owner.send("eva")
     wait(f"{watcher.name} sees the kerbal", 15, lambda: see(watcher, kerbal) and see(watcher, kerbal)["loaded"], watcher)
     same = functools.partial(looks_the_same, owner, watcher, kerbal)
@@ -583,11 +586,10 @@ def walkaround(games):
             watcher.send("look", kerbal, 5)
             watcher.shot("walkaround", whole_screen=True)
         looks_the_same(walker, watcher, kerbal, f"{watcher.name} sees {walker.name} stand", clip="idle")
-        time.sleep(1)
+        # Taking a picture stops the game of the watcher for seconds, and then it catches up.
+        wait("both see the kerbal at the same place", 10, lambda: meters(see(walker, kerbal), see(watcher, kerbal)) < 0.1, watcher)
         ends = [see(game, kerbal) for game in (walker, watcher)]
         print(f"     {meters(*ends):.2f} m apart, name tag {ends[1]['tag']}")
-        if meters(*ends) > 0.5:
-            raise AssertionError("the games disagree about the place")
         if not ends[1]["tag"] or ends[1]["tag"]["player"] != f"Player{walker.name}":
             raise AssertionError(f"no name above the kerbal of {walker.name}")
 
