@@ -9,6 +9,7 @@ saves stay untouched. The games start only when the PC has been idle for ten min
 import argparse
 import ctypes
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -35,6 +36,8 @@ SYNC_VBL = 0
 MASTER_VOLUME = 0
 CHECK_FOR_UPDATES = False
 SIMULATE_IN_BACKGROUND = True
+SHOW_WHATSNEW_DIALOG = False
+SHOW_WHATSNEW_DIALOG_VersionsShown = 1.12.5
 """
 
 
@@ -200,35 +203,77 @@ def connect(games):
         game.shot("connected")
 
 
+def meters(a, b):
+    """Distance along the ground of Kerbin (radius 600 km) between two vessels of a dump."""
+    degree = 600_000 * math.pi / 180
+    return math.hypot((a["lat"] - b["lat"]) * degree, (a["lon"] - b["lon"]) * degree * math.cos(math.radians(a["lat"])))
+
+
+def launch(game, craft, site):
+    """Launches from the space center. One player at a time, or both get the same kerbal."""
+    if game.send("status")["scene"] != "SPACECENTER":
+        game.send("scene", "SPACECENTER")
+        game.until("space center", 60, in_space_center)
+        time.sleep(2)
+    crew = game.send("launch", craft, site)
+    game.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+    time.sleep(2)
+    return crew
+
+
 def eva(games):
-    """B stands on the pad and watches A's kerbal walk. Records whether the kerbal also animates on B's screen."""
+    """A's kerbal walks on the ground; B must see it at the same place. Prints whether it also animates on B's screen."""
     walker, watcher = games
-    watcher.send("launch", "VAB/Jumping Flea.craft", "Runway")
-    walker.send("launch", "VAB/Jumping Flea.craft", "LaunchPad")
-    for game in games:
-        game.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+    crews = [launch(watcher, "VAB/Jumping Flea.craft", "Runway"), launch(walker, "VAB/Jumping Flea.craft", "LaunchPad")]
+    print(f"     crews: {crews}")
     kerbal = walker.send("eva")
-    time.sleep(5)
+
+    def see(game):
+        return next((v for v in game.send("dump")["vessels"] if v["id"] == kerbal), None)
+
+    time.sleep(3)
+    states = []
+
+    def on_the_ground():
+        states.append(see(walker)["eva"]["state"] or "")
+        if states[-1].startswith("Ladder"):
+            walker.send("hold", "EVA_Jump", 0.2)
+            time.sleep(1)
+        return states[-1].startswith("Idle")
+
+    try:
+        wait("the kerbal stands on the ground", 30, on_the_ground, walker)
+    except TimeoutError as error:
+        raise TimeoutError(f"{error}, states: {list(dict.fromkeys(states))}") from None
+    time.sleep(1)
+    wait(f"{watcher.name} sees the kerbal", 15, lambda: see(watcher) and see(watcher)["loaded"], watcher)
+    walker.send("hold", "EVA_forward", 6)
     samples = []
-    walker.send("hold", "EVA_forward", 8)
     for _ in range(12):
-        time.sleep(0.5)
-        samples.append({g.name: next((v for v in g.send("dump")["vessels"] if v["id"] == kerbal), None) for g in games})
+        time.sleep(0.4)
+        samples.append((see(walker), see(watcher)))
     for game in games:
         game.shot("eva")
+    time.sleep(3)
+    samples.append((see(walker), see(watcher)))
     (walker.run_dir / "eva.json").write_text(json.dumps(samples, indent=1))
-    if not any(s[watcher.name] for s in samples):
-        raise AssertionError(f"{watcher.name} never saw the kerbal")
+
+    walked = meters(samples[0][0], samples[-1][0])
+    apart = meters(*samples[-1])
+    print(f"     walked {walked:.1f} m, {apart:.2f} m apart after stopping")
+    for index, name in enumerate((walker.name, watcher.name)):
+        print(f"     {name} plays: {sorted({clip for pair in samples for clip in pair[index]['eva']['playing'] or {}})}")
+    if walked < 2:
+        raise AssertionError(f"the kerbal only walked {walked:.1f} m")
+    if apart > 0.5:
+        raise AssertionError(f"the two games disagree by {apart:.1f} m")
 
 
 def freeiva(games):
     """B boards A's vessel as a spectator, leaves the seat and walks. Needs --mods FreeIva,ModuleManager."""
     pilot, passenger = games
-    for game, craft, site in ((pilot, "SPH/Dynawing.craft", "Runway"), (passenger, "VAB/Jumping Flea.craft", "LaunchPad")):
-        if not (game.install / "Ships" / craft).exists():
-            craft = "VAB/" + craft.split("/")[1]
-        game.send("launch", craft, site)
-        game.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+    launch(pilot, "VAB/Dynawing.craft", "Runway")
+    launch(passenger, "VAB/Jumping Flea.craft", "LaunchPad")
     target = next(v["id"] for v in pilot.send("dump")["vessels"] if v["active"])
     wait("the passenger loads the pilot's vessel", 60,
          lambda: any(v["id"] == target and v["loaded"] for v in passenger.send("dump")["vessels"]), passenger)
@@ -274,7 +319,8 @@ def run(names, instances, mods):
             except Exception as error:
                 failed = True
                 print(f"FAIL {name} {time.time() - started:.0f} s: {error}", flush=True)
-                break
+                if name == "connect" or any(game.process.poll() is not None for game in games):
+                    break
     finally:
         for game in games:
             game.stop()

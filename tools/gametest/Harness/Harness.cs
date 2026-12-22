@@ -23,7 +23,7 @@ namespace LmpTestHarness
     public class Harness : MonoBehaviour
     {
         private static readonly string Dir = Path.Combine(KSPUtil.ApplicationRootPath, "harness");
-        private static readonly Dictionary<KeyBinding, float> Held = new Dictionary<KeyBinding, float>();
+        private static readonly Dictionary<KeyBinding, (float From, float Until)> Held = new Dictionary<KeyBinding, (float, float)>();
         private readonly Dictionary<string, Func<string[], object>> _verbs = new Dictionary<string, Func<string[], object>>();
         private float _nextPoll;
 
@@ -44,7 +44,7 @@ namespace LmpTestHarness
             _verbs["switch"] = a => { FlightGlobals.SetActiveVessel(FlightGlobals.Vessels.First(v => v.id == new Guid(a[0]))); return null; };
             _verbs["iva"] = _ => CameraManager.Instance.SetCameraIVA();
             _verbs["freeiva"] = FreeIvaCommands.Run;
-            _verbs["shot"] = a => { ScreenCapture.CaptureScreenshot(Path.Combine(Dir, a[0] + ".png")); return null; };
+            _verbs["shot"] = Shot;
             _verbs["quit"] = _ => { Application.Quit(); return null; };
 
             new HarmonyLib.Harmony("LmpTestHarness").PatchAll(typeof(Harness).Assembly);
@@ -147,6 +147,8 @@ namespace LmpTestHarness
         {
             var craft = Path.Combine(KSPUtil.ApplicationRootPath, "Ships", args[0]);
             var site = args.Length > 1 ? args[1] : "LaunchPad";
+            foreach (var old in ShipConstruction.FindVesselsLandedAt(HighLogic.CurrentGame.flightState, site))
+                ShipConstruction.RecoverVesselFromFlight(old, HighLogic.CurrentGame.flightState, true);
             var manifest = HighLogic.CurrentGame.CrewRoster.DefaultCrewForVessel(ConfigNode.Load(craft), null, true, false);
             FlightDriver.StartWithNewLaunch(craft, HighLogic.CurrentGame.flagURL, site, manifest);
             return manifest.GetAllCrew(false).Select(c => c.name).ToList();
@@ -159,11 +161,36 @@ namespace LmpTestHarness
             return eva == null ? throw new InvalidOperationException("KSP refused the EVA") : eva.vessel.id.ToString();
         }
 
+        /// <summary>
+        /// Renders the cameras to a file. A normal screenshot is black while the monitor is off. The UI is not in it.
+        /// </summary>
+        private static object Shot(string[] args)
+        {
+            var target = new RenderTexture(1280, 720, 24);
+            foreach (var camera in Camera.allCameras.Where(c => c.targetTexture == null).OrderBy(c => c.depth))
+            {
+                camera.targetTexture = target;
+                camera.Render();
+                camera.targetTexture = null;
+            }
+
+            var active = RenderTexture.active;
+            RenderTexture.active = target;
+            var image = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
+            RenderTexture.active = active;
+            File.WriteAllBytes(Path.Combine(Dir, args[0] + ".png"), image.EncodeToPNG());
+            Destroy(image);
+            target.Release();
+            return null;
+        }
+
         private static object Hold(string[] args)
         {
             var field = typeof(GameSettings).GetField(args[0], BindingFlags.Public | BindingFlags.Static)
                         ?? throw new ArgumentException("No key binding named " + args[0]);
-            Held[(KeyBinding)field.GetValue(null)] = Time.unscaledTime + float.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture);
+            Held[(KeyBinding)field.GetValue(null)] =
+                (Time.unscaledTime, Time.unscaledTime + float.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture));
             return null;
         }
 
@@ -171,7 +198,14 @@ namespace LmpTestHarness
         private static class HeldKeys
         {
             private static void Postfix(KeyBinding __instance, ref bool __result) =>
-                __result |= Held.TryGetValue(__instance, out var until) && Time.unscaledTime < until;
+                __result |= Held.TryGetValue(__instance, out var hold) && Time.unscaledTime < hold.Until;
+        }
+
+        [HarmonyPatch(typeof(KeyBinding), nameof(KeyBinding.GetKeyDown))]
+        private static class PressedKeys
+        {
+            private static void Postfix(KeyBinding __instance, ref bool __result) =>
+                __result |= Held.TryGetValue(__instance, out var hold) && Time.unscaledTime < hold.From + 0.1f;
         }
     }
 }
