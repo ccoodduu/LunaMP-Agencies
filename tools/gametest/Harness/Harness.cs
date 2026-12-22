@@ -7,6 +7,7 @@ using HarmonyLib;
 using LmpClient;
 using LmpClient.Network;
 using LmpClient.Systems.Lock;
+using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.Status;
 using LmpClient.VesselUtilities;
 using LmpCommon.Enums;
@@ -37,7 +38,7 @@ namespace LmpTestHarness
 
             _verbs["status"] = _ => Status();
             _verbs["dump"] = _ => Dump();
-            _verbs["connect"] = a => { NetworkConnection.ConnectToServer(a[0], int.Parse(a[1]), ""); return null; };
+            _verbs["connect"] = Connect;
             _verbs["disconnect"] = _ => { MainSystem.Singleton.DisconnectFromGame(); return null; };
             _verbs["scene"] = a => { HighLogic.LoadScene((GameScenes)Enum.Parse(typeof(GameScenes), a[0])); return null; };
             _verbs["launch"] = Launch;
@@ -155,6 +156,15 @@ namespace LmpTestHarness
             }
 
             return info;
+        }
+
+        private static object Connect(string[] args)
+        {
+            // Both players run on one machine, so LMP would take them for the same person and give them one agency.
+            AccessTools.PropertySetter(typeof(MainSystem), nameof(MainSystem.UniqueIdentifier))
+                .Invoke(null, new object[] { "gametest-" + SettingsSystem.CurrentSettings.PlayerName });
+            NetworkConnection.ConnectToServer(args[0], int.Parse(args[1]), "");
+            return null;
         }
 
         private static object Launch(string[] args)

@@ -6,6 +6,7 @@ using Server.Settings.Structures;
 using Server.System;
 using System;
 using System.IO;
+using System.Linq;
 using System.Xml.Serialization;
 
 namespace ServerTest.Agency
@@ -47,6 +48,29 @@ namespace ServerTest.Agency
             AgencyKerbalStore.EnsureDefaultRoster(agency.Id);
             Assert.AreEqual(expectedCount, Directory.GetFiles(path).Length, "Later access and flag toggles must not reseed initialized rosters.");
         }
+
+        [TestMethod]
+        public void EachAgencyStartsWithKerbalsOfItsOwnName()
+        {
+            GeneralSettings.SettingsStore.AgencyKerbalsPerAgency = true;
+            GeneralSettings.SettingsStore.AgencyZeroStartingKerbals = false;
+            var agencies = Enumerable.Range(0, 8).Select(i => Create(i % 2 == 0)).ToArray();
+            var names = agencies.SelectMany(a => Directory.GetFiles(AgencyKerbalStore.KerbalsPath(a.Id))).Select(Path.GetFileNameWithoutExtension).ToArray();
+            Assert.AreEqual(32, names.Distinct().Count());
+            Assert.IsTrue(File.Exists(AgencyKerbalStore.KerbalPath(agencies[0].Id, "Jebediah Kerman")));
+            foreach (var name in names)
+                Assert.AreEqual(1, names.Count(other => other.Contains(name.Replace(" Kerman", ""))), "KSP refuses a kerbal whose first name is in a known name: " + name);
+
+            var second = Directory.GetFiles(AgencyKerbalStore.KerbalsPath(agencies[1].Id)).Select(File.ReadAllText).ToArray();
+            CollectionAssert.AreEquivalent(new[] { "Pilot", "Engineer", "Scientist", "Pilot" }, second.Select(Trait).ToArray());
+            Assert.IsFalse(second.Any(text => text.Contains("Jebediah") || text.Contains("Bill") || text.Contains("Bob") || text.Contains("Valentina")));
+
+            Assert.IsTrue(AgencySystem.DeleteAgency(agencies[1].Id, "console", isAdmin: true, force: true).Success);
+            Assert.IsTrue(File.Exists(Path.Combine(AgencyKerbalStore.KerbalsPath(AgencySystem.GetAgencyForPlayer(agencies[1].OwnerUniqueId).Id), "Merfrey Kerman.txt")),
+                "The names of a dissolved agency are free again");
+        }
+
+        private static string Trait(string kerbal) => kerbal.Split('\n').Single(line => line.StartsWith("trait = ")).Substring("trait = ".Length).Trim();
 
         [DataTestMethod]
         [DataRow(true)]

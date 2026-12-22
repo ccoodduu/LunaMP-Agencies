@@ -77,6 +77,7 @@ public class ServerPresetsTest
         Assert.IsTrue((await a.WaitForAsync<EconomyStateBot>(_ => true, token)).State.Ready, "Trade needs the server's economy");
 
         Assert.IsFalse(await RecruitReachesAsync(a, b, token), "Each agency has its own kerbals");
+        await AssertKerbalsDoNotCollideAsync(a, b, token);
         Assert.IsFalse(await ContractReachesAsync(a, b, token), "Each agency has its own contracts");
         Assert.AreEqual(!rivals, await ExperimentReachesAsync(a, b, server.Port, token), "Only rivals repeat each other's experiments");
         b.RequestSettings();
@@ -134,8 +135,25 @@ public class ServerPresetsTest
         from.SendKerbal("Preset Kerman", "{\nname = Preset Kerman\ntype = Crew\nstate = Available\ntrait = Pilot\n}\n");
         Assert.IsTrue((await RosterAsync(from, token)).Kerbals.Any(k => k.Name == "Preset Kerman"));
         var roster = await RosterAsync(to, token);
-        Assert.IsTrue(roster.Kerbals.Any(k => k.Name == "Jebediah Kerman"), "Everybody starts with the four kerbals");
-        return roster.Kerbals.Any(k => k.Name == "Preset Kerman");
+        Assert.IsTrue(roster.Kerbals.Count(k => !k.Foreign) >= 4, "Everybody starts with four kerbals");
+        return !roster.Kerbals.Single(k => k.Name == "Preset Kerman").Foreign;
+    }
+
+    /// <summary>
+    /// KSP and the locks know a kerbal by the name. Everybody must see who flies the other agency's craft, but not use them.
+    /// </summary>
+    private static async Task AssertKerbalsDoNotCollideAsync(BotClient a, BotClient b, CancellationToken token)
+    {
+        var rosters = new[] { await RosterAsync(a, token), await RosterAsync(b, token) };
+        var own = rosters.Select(r => r.Kerbals.Where(k => !k.Foreign).Select(k => k.Name).ToArray()).ToArray();
+        var foreign = rosters.Select(r => r.Kerbals.Where(k => k.Foreign).Select(k => k.Name).ToArray()).ToArray();
+        Assert.AreEqual(0, own[0].Intersect(own[1]).Count(), "Two agencies must not have a kerbal with the same name");
+        CollectionAssert.AreEquivalent(own[0], foreign[1]);
+        CollectionAssert.AreEquivalent(own[1], foreign[0]);
+
+        // KSP reports a change when the craft of the other agency unloads.
+        b.SendKerbal(own[0][0], $"name = {own[0][0]}\ntype = Unowned\nstate = Missing\n");
+        Assert.IsFalse((await RosterAsync(b, token)).Kerbals.Single(k => k.Name == own[0][0]).ConfigNodeText.Contains("Missing"));
     }
 
     private static async Task<KerbalRosterSnapshot> RosterAsync(BotClient bot, CancellationToken token)

@@ -48,7 +48,11 @@ internal sealed record AgencyReplySnapshot(int Generation, bool Success, string 
 internal sealed record JoinRequestSnapshot(int Generation, Guid AgencyId, string PlayerIdentity) : BotSnapshot(Generation);
 internal sealed record ChatSnapshot(int Generation, string From, string Text, ChatChannel Channel, Guid AgencyId) : BotSnapshot(Generation);
 
-internal sealed record KerbalSnapshot(string Name, string ConfigNodeText);
+internal sealed record KerbalSnapshot(string Name, string ConfigNodeText)
+{
+    /// <summary>Crew of another agency: the game shows it in that agency's craft, but nobody can use it.</summary>
+    public bool Foreign => ConfigNodeText.Contains("type = Unowned", StringComparison.Ordinal);
+}
 internal sealed record KerbalRosterSnapshot(int Generation, IReadOnlyList<KerbalSnapshot> Kerbals) : BotSnapshot(Generation);
 internal sealed record KerbalProtoSnapshot(int Generation, KerbalSnapshot Kerbal) : BotSnapshot(Generation);
 internal sealed record ControlSnapshot(int Generation, Guid VesselId, string Player, bool Granted, string Reason) : BotSnapshot(Generation);
