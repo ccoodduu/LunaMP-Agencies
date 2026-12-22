@@ -60,6 +60,8 @@ namespace LmpClient.Systems.VesselCoupleSys
             }
             else
             {
+                //Undocking, resources and part changes look up the part in the proto vessel
+                vessel.BackupVessel();
                 JumpIfVesselOwnerIsInFuture(vessel.id);
             }
 

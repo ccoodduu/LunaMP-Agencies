@@ -227,14 +227,14 @@ namespace LmpClient.VesselUtilities
 
             if (!IsInDockedState(dockerNode))
             {
-                dockerNode.fsm.StartFSM(dockerState);
+                StartState(dockerNode, dockerState);
                 LunaLog.Log($"[LMP]: Docker {dockerNode.part?.partName}({dockerNode.part?.flightID}) " +
                     $"FSM → '{dockerNode.fsm.currentStateName}'");
             }
 
             if (!IsInDockedState(dockeeNode))
             {
-                dockeeNode.fsm.StartFSM(dockeeState);
+                StartState(dockeeNode, dockeeState);
                 LunaLog.Log($"[LMP]: Dockee {dockeeNode.part?.partName}({dockeeNode.part?.flightID}) " +
                     $"FSM → '{dockeeNode.fsm.currentStateName}'");
             }
@@ -258,9 +258,22 @@ namespace LmpClient.VesselUtilities
         /// </summary>
         public static void SetUndocked(ModuleDockingNode node)
         {
-            var other = node.otherNode;
-            node.fsm.RunEvent(node.on_undock);
-            if (other) other.fsm.RunEvent(other.on_undock);
+            var other = node.otherNode ? node.otherNode : FindPartnerByUId(node.dockedPartUId);
+            foreach (var port in new[] { node, other })
+            {
+                if (!port) continue;
+                if (port.fsm.Started) port.fsm.RunEvent(port.on_undock);
+                else StartState(port, "Disengage");
+            }
+        }
+
+        /// <summary>
+        /// Some frames after a vessel is loaded, KSP adds the states and starts in the saved one. Starting earlier throws.
+        /// </summary>
+        private static void StartState(ModuleDockingNode node, string stateName)
+        {
+            if (node.fsm.Started) node.fsm.StartFSM(stateName);
+            else node.state = stateName;
         }
 
         /// <summary>
@@ -299,7 +312,8 @@ namespace LmpClient.VesselUtilities
                 return false;
             }
 
-            if (IsInDockedState(node))
+            // Without states there is nothing to recover, see StartState
+            if (!node.fsm.Started || IsInDockedState(node))
                 return true;
 
             if (IsInRecoverableTransientState(node))
@@ -409,7 +423,8 @@ namespace LmpClient.VesselUtilities
 
             foreach (var node in dockingNodes)
             {
-                if (node?.fsm == null) continue;
+                // Right after loading, KSP has not set up the states yet. It then starts in the saved state.
+                if (node?.fsm == null || !node.fsm.Started) continue;
 
                 // Some broken ports are stuck in a docked FSM state even though
                 // they have no physical partner (ghost "Undock" button).
@@ -493,6 +508,9 @@ namespace LmpClient.VesselUtilities
                 // it up so the port is fully available for re-docking.
                 if (node.dockedPartUId != 0 && FindPartnerByUId(node.dockedPartUId) != null)
                 {
+                    // KSP keeps just undocked ports in this state until they are a meter apart, or they would dock again at once.
+                    if (fsmState == "Disengage") continue;
+
                     LunaLog.Log($"[LMP]: Clearing stale cross-vessel dockedPartUId={node.dockedPartUId}" +
                         $" on {vessel.vesselName} part {node.part?.partName}" +
                         $" (flightID {node.part?.flightID})");

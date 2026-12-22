@@ -2,6 +2,7 @@
 using LmpClient.Extensions;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
+using LmpClient.Systems.VesselProtoSys;
 using LmpClient.Systems.VesselRemoveSys;
 using LmpClient.VesselUtilities;
 using LmpCommon.Enums;
@@ -140,7 +141,15 @@ namespace LmpClient.Systems.VesselCoupleSys
                     }
                     var coupled = coupledProtoPart.partRef.vessel == protoPart.partRef.vessel;
                     if (coupled && LockSystem.LockQuery.UpdateLockBelongsToPlayer(vesselId, SettingsSystem.CurrentSettings.PlayerName))
+                    {
                         LockSystem.Singleton.AcquireKerbalLock(_dominantVessel, true);
+                        VesselProtoSystem.Singleton.MessageSender.SendVesselMessage(_dominantVessel, reason: "Parts coupled");
+                    }
+                    else if (coupled)
+                    {
+                        //Undocking, resources and part changes look up the part in the proto vessel
+                        _dominantVessel.BackupVessel();
+                    }
                     return coupled;
                     }
                     finally { VesselCoupleSystem.Singleton.IgnoreEvents = previousIgnore; }
