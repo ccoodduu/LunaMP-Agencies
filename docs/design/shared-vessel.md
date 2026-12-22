@@ -1,0 +1,56 @@
+# Shared vessel (M4)
+
+Several players aboard one vessel, each with a kerbal of their own. They see each other, and the controls can change hands.
+
+## What the player sees
+
+- You come aboard as today: switch to the vessel, fly to it from the tracking station, or board it with your kerbal.
+  You get a kerbal there: the one you boarded with, else the first one that nobody has. The camera key takes you to
+  another free kerbal, never to one that another player has. The pilot cannot send another player's kerbal on EVA.
+- With FreeIva you leave the seat and walk. The others see your kerbal walk, in the same place of the same part. When you
+  sit down somewhere else, your kerbal has that seat for everybody.
+- The status window has a button next to each player aboard: "Ask for the controls" next to the pilot, "Give the
+  controls" for the pilot. The pilot gets a question and says yes or no. When the pilot leaves, the next one aboard flies.
+- More players than kerbals: you look through the eyes of somebody else and cannot leave the seat. You get the first
+  kerbal that becomes free.
+
+## Who decides
+
+| What | Who | How |
+|---|---|---|
+| Which player is which kerbal | Server, first come | New lock type `Avatar`: one player per kerbal, one kerbal per player |
+| Life and roster state of a kerbal | The pilot, as today | Kerbal lock, unchanged |
+| Position and seat of a player's kerbal | That player | Nobody else moves it, also not a received vessel |
+| Seat of a kerbal without a player | The pilot | Crew in the vessel, as today |
+| Who flies | The pilot; the server checks | Control lock |
+
+When only the crew of a received vessel changed, the kerbals change seats in place. Until now the vessel was destroyed
+and built again, which throws everybody aboard out of their seat. If a rebuild is needed, you are put back where you were.
+
+## Messages
+
+A new message group `Aboard`:
+
+- `State`: vessel, player, kerbal, part, seat or walking, position and rotation of the kerbal's feet relative to the interior of
+  the part. Ten times a second while walking, once a second in a seat, unreliable and sequenced: the next one repairs a
+  lost one. The server sends it only to players who reported to be aboard the same vessel. The receiver moves the body to
+  the newest place within one send interval.
+- `ControlRequest`: from a player aboard, passed on to the pilot.
+- `ControlAnswer`: from the pilot, yes or no; yes also without a request. The server checks that the sender has the control lock,
+  that the other player is aboard and may control the vessel (agency rules), moves the lock and tells everybody as with any
+  lock. A no goes to the one who asked.
+
+## What a later joiner gets
+
+The list of all locks, as today, so also who is which kerbal. Places arrive within a second after coming aboard, because
+everybody repeats them. The seats are saved with the vessel, a place on foot is not: who leaves while walking is in the seat again.
+
+## A player without FreeIva
+
+Has their own kerbal and stays in the seat. The bodies are drawn by LmpClient with KSP's own kerbals, so this player sees
+the others walk in every part whose interior the game has loaded, and otherwise in their seat. The code that reads FreeIva is in
+`LmpFreeIva.dll`. KSP loads it only when FreeIva is there. It finds FreeIva's members by name, so it builds without FreeIva.
+
+## Not in this step
+
+Hatches open only for the player who opens them. A passenger cannot start an EVA. Props held in FreeIva are not shown.
