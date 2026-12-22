@@ -1701,6 +1701,8 @@ def run(names, instances, mods, headless, screenshots_of, source, game_mode, pre
                     for game in games:
                         to_space_center(game)
                     server.clear()
+                    for game in games:
+                        game.send("crewhome")
                 SCENARIOS[name](games)
                 print(f"PASS {name} {time.time() - started:.0f} s{health(games) if rounds > 1 else ''}", flush=True)
             except Exception as error:

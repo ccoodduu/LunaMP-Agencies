@@ -42,6 +42,7 @@ namespace LmpTestHarness
             _verbs["disconnect"] = _ => { MainSystem.Singleton.DisconnectFromGame(); return null; };
             _verbs["scene"] = LoadScene;
             _verbs["launch"] = Launch;
+            _verbs["crewhome"] = _ => { SendCrewHome(); return null; };
             _verbs["eva"] = _ => Eva();
             _verbs["stand"] = Stand;
             _verbs["gravity"] = Gravity;
@@ -256,11 +257,18 @@ namespace LmpTestHarness
 
         internal static VesselCrewManifest Crew(string craft)
         {
-            // Vessels removed between scenarios keep their crew assigned, and the next craft would launch empty.
+            SendCrewHome();
+            return HighLogic.CurrentGame.CrewRoster.DefaultCrewForVessel(ConfigNode.Load(craft), null, true, false);
+        }
+
+        /// <summary>
+        /// The crew of a vessel that an admin removes stays assigned, so the next craft would launch empty and nobody could walk around.
+        /// </summary>
+        private static void SendCrewHome()
+        {
             var aboard = HighLogic.CurrentGame.flightState.protoVessels.SelectMany(v => v.GetVesselCrew()).Select(c => c.name).ToList();
             foreach (var kerbal in HighLogic.CurrentGame.CrewRoster.Crew.Where(c => !aboard.Contains(c.name)))
                 kerbal.rosterStatus = ProtoCrewMember.RosterStatus.Available;
-            return HighLogic.CurrentGame.CrewRoster.DefaultCrewForVessel(ConfigNode.Load(craft), null, true, false);
         }
 
         private static object Eva()
