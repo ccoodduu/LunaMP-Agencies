@@ -28,6 +28,7 @@ namespace LmpTestHarness
                 pocket.ClearPartAtSlot(0);
                 var part = args.Length > 0 ? args[0] : Before.TryGetValue(kerbal.name, out var before) ? before : null;
                 if (part != null && !pocket.StoreCargoPartAtSlot(part, 0)) throw new InvalidOperationException($"{kerbal.name} cannot carry {part}");
+                kerbal.SaveInventory(pocket);
             }
             return null;
         }

@@ -53,7 +53,7 @@ namespace LmpClient.Systems.Mod
         }
 
         private static IEnumerable<string> CarriedParts(VesselCrewManifest crew) =>
-            (crew?.GetAllCrew(false) ?? new List<ProtoCrewMember>()).Where(kerbal => kerbal?.KerbalInventoryModule?.storedParts != null)
-                .SelectMany(kerbal => kerbal.KerbalInventoryModule.storedParts.Values).Select(part => part?.partName);
+            (crew?.GetAllCrew(false) ?? new List<ProtoCrewMember>()).Where(kerbal => kerbal?.InventoryNode != null)
+                .SelectMany(kerbal => StoredParts(kerbal.InventoryNode));
     }
 }
