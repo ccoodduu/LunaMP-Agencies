@@ -46,6 +46,14 @@ SHOW_WHATSNEW_DIALOG_VersionsShown = 1.12.5
 """
 
 
+def game_environment():
+    """Wine 9.0 crashes when TMPDIR is set, and a cloud session's tokens do not belong in the game's logs."""
+    if WINDOWS:
+        return dict(os.environ)
+    return {name: value for name, value in os.environ.items()
+            if name in ("HOME", "PATH", "DISPLAY", "LANG") or name.startswith("HARNESS_")}
+
+
 def link_tree(source, target):
     for path in source.rglob("*"):
         if path.is_file():
@@ -152,7 +160,7 @@ class Game:
              "-screen-height", "720", "-logFile", str(run_dir / f"{name}.player.log"),
              *(["-batchmode", "-nographics"] if headless else []), *(["-force-glcore"] if only_screenshots else [])],
             cwd=self.install, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            env={**os.environ, "WINEDEBUG": "-all", "HARNESS_ONLY_SCREENSHOTS": str(int(only_screenshots))})
+            env={**game_environment(), "WINEDEBUG": "-all", "HARNESS_ONLY_SCREENSHOTS": str(int(only_screenshots))})
 
     def send(self, verb, *args, timeout=60):
         self.seq += 1
@@ -365,7 +373,7 @@ def run(names, instances, mods, headless, screenshots_of):
     for name in instances:
         deploy(name, mods)
     display = None
-    if screenshots_of and not WINDOWS:
+    if not WINDOWS:  # KSP wants a window even in batch mode
         os.environ["DISPLAY"] = ":99"
         display = subprocess.Popen(["Xvfb", ":99", "-screen", "0", "1280x1024x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     server, games, failed = Server(run_dir), [], False
@@ -393,7 +401,7 @@ def run(names, instances, mods, headless, screenshots_of):
             game.stop()
         server.stop()
         if not WINDOWS:
-            subprocess.run(["wineserver", "-k"])
+            subprocess.run(["wineserver", "-k"], env=game_environment())
         if display:
             display.kill()
     return failed
