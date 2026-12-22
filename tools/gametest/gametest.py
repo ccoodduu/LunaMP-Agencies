@@ -421,18 +421,30 @@ def apart(one, other):
 
 
 def walk(game, seconds):
-    """Leaves the seat, walks forward and waits until the kerbal stands still. Returns the places on the way."""
+    """Leaves the seat, walks and waits until the kerbal stands still. Returns the first and the last place."""
     if game.send("aboard")["camera"] is None:
         game.send("iva")
         time.sleep(1)
     if game.send("freeiva", "state")["buckled"]:
         game.send("freeiva", "unbuckle")
     game.send("freeiva", "turn", 150)  # away from the instruments
-    path = [game.send("aboard")["feet"]]
+    start = game.send("aboard")["feet"]
     game.send("freeiva", "walk", seconds)
-    wait(f"{game.name} walks and stops", seconds + 15,
-         lambda: path.append(game.send("aboard")["feet"]) or len(path) > 4 and apart(path[-1], path[-2])[0] < 0.001 and apart(path[-1], path[0])[0] > 0.1, game)
-    return path
+    time.sleep(seconds)
+    end = stands_still(game)
+    if apart(start, end)[0] < 0.1:
+        raise AssertionError(f"{game.name} did not get far: from {start} to {end}")
+    return start, end
+
+
+def stands_still(game):
+    path = [game.send("aboard")["feet"]]
+    try:
+        wait(f"{game.name} stands still", 15,
+             lambda: path.append(game.send("aboard")["feet"]) or len(path) > 3 and apart(path[-1], path[-2])[0] < 0.001, game)
+    except TimeoutError as error:
+        raise TimeoutError(f"{error}: {[p and p['position'] for p in path]}") from None
+    return path[-1]
 
 
 def sees_the_other(states, owner, watcher):
@@ -477,7 +489,7 @@ def aboard(games):
         # Back to the part where the pilot is, without the seat there: the body leaves the part that it has a seat in.
         passenger.send("freeiva", "unbuckle")
         passenger.send("freeiva", "go", before["crew"][own]["part"], before["crew"][own]["seat"])
-        walk(passenger, 0.3)
+        stands_still(passenger)
         time.sleep(1)
         log["visits"] = {g.name: g.send("aboard") for g in games}
         sees_the_other(log["visits"], passenger, pilot)
@@ -513,17 +525,26 @@ def copilot(games):
         return states == [(f"Player{player.name}", g is not player) for g in games]
 
     def try_the_keys(player):
-        """How far the station turns in both games while the player holds a key, and how far the games differ then."""
+        """How far the station turns in both games when the player holds a key, and how far the games differ after it stopped."""
+        still()
         before = [rotation(g) for g in games]
-        player.send("hold", "PITCH_DOWN", 3)
-        time.sleep(5)
+        player.send("hold", "PITCH_DOWN", 1.5)
+        time.sleep(2)
+        still()
         after = [rotation(g) for g in games]
-        turns = [turned(one, other) for one, other in zip(before, after)]
-        # Brake with the opposite key, so the next turn starts from rest.
-        player.send("hold", "PITCH_UP", 3)
-        time.sleep(4)
-        return [round(t) for t in turns], round(turned(*after))
+        return [round(turned(one, other)) for one, other in zip(before, after)], round(turned(*after))
 
+    def still():
+        """SAS stops the turn, and what the other player sees is up to a few seconds late."""
+        seen = []
+        try:
+            wait("the station stops turning in both games", 40, lambda: seen.append([rotation(g) for g in games]) or time.sleep(1) or
+                 len(seen) > 1 and all(turned(*pair) < 0.5 for pair in zip(seen[-1], seen[-2])) and turned(*seen[-1]) < 5)
+        except TimeoutError as error:
+            path = [[round(turned(a, b), 1) for a, b in zip(seen[0], s)] + [round(turned(*s), 1)] for s in seen]
+            raise TimeoutError(f"{error}: turned since the start and difference {path}") from None
+
+    pilot.send("control", "sas")
     log = {"A flies, A": try_the_keys(pilot), "A flies, B": try_the_keys(passenger)}
     passenger.send("control", "ask")
     wait("the pilot is asked", 10, lambda: pilot.send("control", "state"), pilot)
@@ -552,8 +573,8 @@ def copilot(games):
 def board(games):
     """B's kerbal climbs from its own craft into A's while A walks in there. B stays that kerbal, and A is not thrown out."""
     pilot, passenger = games
-    launch(pilot, "VAB/Dynawing.craft", "Runway", 2)
-    launch(passenger, "VAB/Jumping Flea.craft", "LaunchPad")
+    launch(pilot, "VAB/Space Station Core.craft", "LaunchPad")
+    launch(passenger, "VAB/Jumping Flea.craft", "Runway")
     target = next(v["id"] for v in pilot.send("dump")["vessels"] if v["active"])
     wait("the passenger loads the pilot's vessel", 60,
          lambda: any(v["id"] == target and v["loaded"] for v in passenger.send("dump")["vessels"]), passenger)

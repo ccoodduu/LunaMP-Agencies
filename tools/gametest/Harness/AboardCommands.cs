@@ -86,7 +86,7 @@ namespace LmpTestHarness
         }
 
         /// <summary>
-        /// ask, give &lt;player&gt;, press &lt;button of the question&gt;, state. Returns the question that the pilot sees.
+        /// ask, give &lt;player&gt;, press &lt;button of the question&gt;, sas, state. Returns the question that the pilot sees.
         /// </summary>
         public static object Control(string[] args)
         {
@@ -95,6 +95,7 @@ namespace LmpTestHarness
             {
                 case "ask": AboardSystem.Singleton.AskForControl(); break;
                 case "give": AboardSystem.Singleton.AnswerControl(args[1], true); break;
+                case "sas": FlightGlobals.ActiveVessel.ActionGroups.SetGroup(KSPActionGroup.SAS, true); break;
                 case "press": question.dialogToDisplay.Options.OfType<DialogGUIButton>().First(b => b.OptionText == args[1]).OptionSelected(); break;
             }
 
