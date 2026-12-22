@@ -23,6 +23,9 @@ Newest first. One entry per work session.
 - `Scripts/package.sh` builds the client and server zips on Linux; `docs/INSTALL.md` is the guide that goes into both. The zips
   have not been installed on another computer yet.
 - The update check looked at duzos' releases and would have replaced our build. It looks at this repository now (question 7).
+- The random failure of `HeadlessTest` is explained: the test bot reused a message from an earlier test with an old trade number
+  in it, and the server refused that craft. It failed 8 of 8 times when the two tests ran together, and 0 of 12 after the
+  fix. The real client clears those fields.
 - `LmpMasterServerTest` needs ipapi.co or iplocate.io and is skipped where the network blocks both.
 
 ## 2026-12-22 — KSP on Linux and the first tests in the game (`test/game-harness`)
