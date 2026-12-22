@@ -14,18 +14,21 @@ frameworks="$PWD/External/Nuget/Microsoft.NETFramework.ReferenceAssemblies.net47
 run() {
     local name=$1; shift
     if "$@" > "$logs/$name.log" 2>&1; then
-        echo "ok    $name  $(grep -ohE 'Passed: +[0-9]+' "$logs/$name.log" | head -1)"
+        echo "ok    $name  $(grep -oiE 'Passed: +[0-9]+' "$logs/$name.log" | head -1)"
     else
         echo "FAIL  $name  ($logs/$name.log)"
-        grep -E 'error |Failed ' "$logs/$name.log" | sort -u | head -20 || true
+        grep -E 'error |^ +Failed ' -A 8 "$logs/$name.log" | head -40 || true
         tail -5 "$logs/$name.log"
         return 1
     fi
 }
 
+skip_runtime=true
+[ -f External/KSPRuntime/System.Data.dll ] && skip_runtime=false
+
 failed=0
 run LmpClient dotnet build LmpClient/LmpClient.csproj -c Release -v q -nologo \
-    -p:SkipKspRuntime=true "-p:TargetFrameworkRootPath=$frameworks" || failed=1
+    -p:SkipKspRuntime=$skip_runtime "-p:TargetFrameworkRootPath=$frameworks" || failed=1
 for project in "${projects[@]}"; do
     run "$project.build" dotnet build "$project/$project.csproj" -c Release -v q -nologo || failed=1
 done
@@ -33,7 +36,8 @@ done
 
 pids=()
 for project in "${projects[@]}"; do
-    run "$project" dotnet test "$project/$project.csproj" -c Release --no-build -v q -nologo & pids+=($!)
+    run "$project" dotnet test "$project/$project.csproj" -c Release --no-build -v q -nologo \
+        --logger "console;verbosity=normal" & pids+=($!)
 done
 for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
 exit $failed

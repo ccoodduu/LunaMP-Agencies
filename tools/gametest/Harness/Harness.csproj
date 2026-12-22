@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <AssemblyName>LmpTestHarness</AssemblyName>
+    <RootNamespace>LmpTestHarness</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <Libs>$(MSBuildProjectDirectory)/../../../External/KSPLibraries</Libs>
+    <Client>$(MSBuildProjectDirectory)/../../../LmpClient/bin/Release</Client>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(Libs)/Assembly-CSharp.dll;$(Libs)/Assembly-CSharp-firstpass.dll;$(Libs)/UnityEngine.dll;$(Libs)/UnityEngine.CoreModule.dll;$(Libs)/UnityEngine.AnimationModule.dll;$(Libs)/UnityEngine.PhysicsModule.dll;$(Libs)/UnityEngine.InputLegacyModule.dll;$(Libs)/UnityEngine.ImageConversionModule.dll" Private="false" />
+    <Reference Include="$(Client)/LmpClient.dll;$(Client)/LmpCommon.dll;$(Client)/Newtonsoft.Json.dll" Private="false" />
+    <Reference Include="../../../External/Dependencies/Harmony/000_Harmony/0Harmony.dll" Private="false" />
+  </ItemGroup>
+</Project>

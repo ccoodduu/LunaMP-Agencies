@@ -12,6 +12,8 @@ using LmpCommon.Message.Data.Kerbal;
 using LmpCommon.Message.Data.Lock;
 using LmpCommon.Message.Data.Vessel;
 using LmpCommon.Message.Data.PlayerConnection;
+using LmpCommon.Message.Data.Scenario;
+using LmpCommon.Message.Data.ShareProgress;
 using LmpCommon.Locks;
 using LmpCommon.Message.Interface;
 using LmpCommon.Message.Types;
@@ -55,6 +57,8 @@ internal sealed record DockStatusSnapshot(int Generation, Guid RequestId, Guid S
 internal sealed record VesselProtoSnapshot(int Generation, Guid VesselId, string Text) : BotSnapshot(Generation);
 internal sealed record VesselOwnerSnapshot(Guid VesselId, Guid OwnerAgencyId, IReadOnlyList<Guid> CoOwners, VesselDockingPolicy Policy);
 internal sealed record OwnershipMapSnapshot(int Generation, bool Ready, long Revision, IReadOnlyList<VesselOwnerSnapshot> Records) : BotSnapshot(Generation);
+internal sealed record ScenarioSnapshot(int Generation, int Count) : BotSnapshot(Generation);
+internal sealed record ProgressSnapshot(int Generation, string Kind) : BotSnapshot(Generation);
 internal sealed record PlayerLeftSnapshot(int Generation, string Player) : BotSnapshot(Generation);
 
 /// <summary>Real protocol client. All retained state is copied before pooled messages are recycled.</summary>
@@ -155,6 +159,8 @@ internal sealed class BotClient : IAsyncDisposable
     public Task<StatusSnapshot> WaitForDisconnectAsync(CancellationToken cancellationToken = default)
         => WaitForAsync<StatusSnapshot>(s => s.Status == NetConnectionStatus.Disconnected, cancellationToken);
 
+    public void RequestScenarios() => Send<ScenarioCliMsg, ScenarioRequestMsgData>(_ => { });
+    public IReadOnlyList<string> ProgressKinds { get { lock (_gate) { ThrowIfFaulted(); return _pending.OfType<ProgressSnapshot>().Select(p => p.Kind).ToArray(); } } }
     public void RequestKerbals() => Send<KerbalCliMsg, KerbalsRequestMsgData>(_ => { });
     public void RequestVessels() => Send<VesselCliMsg, VesselSyncMsgData>(d => { d.VesselIds = Array.Empty<Guid>(); d.VesselsCount = 0; });
     public void AcquireControl(Guid vessel, bool force = false) => Send<LockCliMsg, LockAcquireMsgData>(d =>
@@ -396,6 +402,10 @@ internal sealed class BotClient : IAsyncDisposable
         AgencyEconomyResultMsgData d => new EconomyResultBot(generation, CopyEconomy(d.Result)),
         AgencyVisibilitySnapshotMsgData d => new VisibilityStateBot(generation, CopyEconomy(new VisibilitySnapshot { Ready = d.Ready, Revision = d.Revision, Endpoints = d.Endpoints, AgencyGrants = d.AgencyGrants, CraftOverrides = d.CraftOverrides })),
         AgencyVisibilityResultMsgData d => new VisibilityResultBot(generation, d.RequestId, d.Success, d.Reason),
+        ScenarioDataMsgData d => new ScenarioSnapshot(generation, d.ScenarioCount),
+        ShareProgressFundsMsgData _ => new ProgressSnapshot(generation, "funds"),
+        ShareProgressScienceMsgData _ => new ProgressSnapshot(generation, "science"),
+        ShareProgressReputationMsgData _ => new ProgressSnapshot(generation, "reputation"),
         PlayerConnectionLeaveMsgData d => new PlayerLeftSnapshot(generation, d.PlayerName),
         LockAcquireMsgData d when d.Lock.Type == LockType.Control => new ControlSnapshot(generation, d.Lock.VesselId, d.Lock.PlayerName, true, string.Empty),
         LockAcquireDeniedMsgData d when d.Lock.Type == LockType.Control => new ControlSnapshot(generation, d.Lock.VesselId, d.Lock.PlayerName, false, d.Reason),

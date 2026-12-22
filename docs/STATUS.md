@@ -2,6 +2,24 @@
 
 Newest first. One entry per work session.
 
+## 2026-12-22 — KSP on Linux and the first tests in the game (`test/game-harness`)
+
+- `tools/gametest` runs two isolated KSP installs with a harness plugin. `connect`, `eva` and `freeiva` pass on Windows
+  and on a clean Ubuntu 24.04 in Wine without graphics (4 cores, 8 GB, about 3 minutes together, 2.3 to 2.6 GB per game).
+- Fixed: nobody could join a sandbox or science server (`GameModeProgressTest`); `-lmp lmp://host:port` threw.
+- M3 baseline: position is exact (0.00 m apart), but the other player's kerbal keeps an old pose. While A plays
+  `wkC_forward`, B shows `idle` or even `ladder_idle` after A left the ladder.
+- M4 baseline: a spectator aboard can enter IVA, unbuckle and walk with FreeIva 0.2.20.2. Pilot and passenger both used
+  the same kerbal.
+- In Wine `eva.playing` is empty for the player's own kerbal; compare `eva.state` there.
+- Screenshots work without a graphics card (`--screenshots B`), also with Waterfall, Stock Waterfall Effects, B9PartSwitch
+  and Firefly installed. No effect has been seen in one yet.
+- Open: scenario `plume` fails. A's booster is ignited, but B's copy of the vessel does not show `EngineIgnited` within
+  10 s. Not known yet whether LMP does not send it or the scenario starts the engine in a way LMP does not notice.
+- KSP crashed without graphics when a kerbal went on EVA: the crew portrait camera. The harness turns portraits off.
+- `HeadlessTest` failed again in the first run on a fresh machine (1 of 18) and passed in the three runs after that.
+  Unexplained; `check.sh` now prints the failing test.
+
 ## 2026-12-22 — project setup (`chore/project-setup`)
 
 - Forked duzos/LunaMP-Agencies at `a1ed6de5`. Remotes: `upstream` (duzos), `lmp` (LunaMultiplayer, 16 commits ahead of
@@ -12,6 +30,5 @@ Newest first. One entry per work session.
   (about 45 s). Tried on Ubuntu 24.04 in WSL. The `apt` path for the SDK, used when the script runs as root, is not
   tried yet.
 - `HeadlessTest` failed once, in the first parallel run on Linux; the log was lost. It passed in the six runs after
-  that, five of them parallel. Unexplained. `check.sh` now keeps its logs in `TestResults/check`.
+  that, five of them parallel. `check.sh` now keeps its logs in `TestResults/check`.
 - OpenSpec is dropped, see WORKFLOW.md.
-- KSP is not installed on the PC yet, so nothing has been tried in the game.

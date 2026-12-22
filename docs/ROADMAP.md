@@ -22,8 +22,8 @@ visual mods and FreeIva installed.
 | M5 | Separate bases: one agency and launch site each, presets for co-op and competition | Two groups with their own economy and site in one universe |
 | M6 | Release: soak run with the full mod set, client and server zips, install guide | A friend can install and join without help |
 
-M4 carries the largest risk and starts with a spike: can FreeIva run for a player whom LMP treats as a spectator of
-the vessel?
+M4's largest risk is settled: a spectator of a vessel can leave the seat and walk with FreeIva (scenario `freeiva`).
+Missing: a kerbal of one's own for each player (today both use the same one), and seeing each other.
 
 ## Mod set
 
@@ -48,9 +48,11 @@ See [WORKFLOW.md](WORKFLOW.md). The game starts only after 10 minutes without mo
 
 ## Order for cloud work
 
-1. Merge LunaMultiplayer's newer commits (`lmp/master`) into `main`.
-2. M2 shared clock: rules in `LmpCommon`, server, bots, then the client.
-3. M3: message and state for a kerbal on EVA (animation, jetpack, helmet, lamp), server relay, late join.
-4. M4: message and state for who is where inside a vessel, server relay, late join. No FreeIva code before the test in
-   `GAME-TESTS.md`.
-5. Bots that can play the other player for test level 3.
+1. Settle the open point in STATUS.md (`plume`).
+2. Finish M0: run `connect` and `eva` on plain LunaMultiplayer too, and note the comparison in STATUS.md.
+3. Merge LunaMultiplayer's newer commits (`lmp/master`) into `main`.
+4. M1: scenarios for docking, crew transfer, rejoin and server restart; fix what fails.
+5. M2 shared clock: rules in `LmpCommon`, server, bots, client, scenario.
+6. M3 kerbal on EVA: today the other player sees a stale pose, see STATUS.md.
+7. M4 shared vessel: one kerbal per player aboard, FreeIva positions, co-pilot. Code against FreeIva in its own DLL.
+8. M5 and M6 as far as they go without the PC.

@@ -1,11 +1,9 @@
-# Tests that need the game
+# Tests that need the PC
 
-Work waiting for a machine with KSP. Each entry says what to do and what must be seen. Delete an entry when it has
-passed, and note the result in STATUS.md.
+Work waiting for a machine with a graphics card. Each entry says what to do and what must be seen. Delete an entry when
+it has passed, and note the result in STATUS.md.
 
-1. **Client build with KSP's own DLLs.** `Scripts/Prepare-KspRuntime.ps1`, then a normal build. The plugin loads and the
-   LMP window appears in the main menu.
-2. **Connect.** The game joins a local server. A second player joins, and both see each other in the player list.
-3. **Remote kerbal on EVA.** Does another player's walking kerbal slide, or does it animate? Decides the size of M3.
-4. **FreeIva as spectator.** With FreeIva installed, can the second player aboard a vessel leave the seat while LMP
-   treats that player as a spectator? Decides the design of M4.
+1. **The mod set together, in motion.** The game starts with every mod from ROADMAP.md, LMP's windows still work, and the
+   frame rate is playable. Screenshots of single mods can be taken in the cloud first.
+2. **Effects on the other player's vessel in motion.** Waterfall plumes, Firefly reentry and VaporCones follow a vessel
+   that another player flies.

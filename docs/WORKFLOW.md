@@ -31,39 +31,41 @@ before the code. Everything else goes straight to a test and code.
 |---|---|---|---|
 | 1 | `Scripts/check.sh --fast`: client build and unit tests | under a minute | After every change |
 | 2 | `Scripts/check.sh`: also a real server with bot clients | about 45 s | Before every commit |
-| 3 | One KSP that stays open; the other players are bots | minutes | A batch from `docs/GAME-TESTS.md` |
-| 4 | Two KSP instances | slow | Before a playtest or release, and for what a bot cannot show |
+| 3 | `gametest.py run ...`: two KSP instances without graphics, on Linux or Windows | about 1.5 min to connect, then under a minute per scenario | After a change in the client, only the scenarios that cover it |
+| 4 | The same on the PC with graphics and the mod set | minutes | Anything that must be seen, before a playtest or release |
+
+Level 3 is `python3 tools/gametest/gametest.py run connect eva` (see the top of that file), after `Scripts/setup-game.sh`
+on Linux. Add `--mods FreeIva,ModuleManager` for scenarios that need mods.
 
 Rules that keep it fast:
 
 - Logic goes into `LmpCommon` or `Server` without KSP types, so levels 1 and 2 can prove it. Code in `LmpClient` only
   reads from and writes to the game.
 - A scenario never restarts the game. It resets the state and goes on with the next one.
-- The other player is a bot with a script or a recorded message stream, not a second game.
+- The other player can be a bot when the test only needs its messages. That halves the memory and load time.
 - A bug found at level 3 or 4 gets a test at level 1 or 2 when the cause can be shown there.
 - Only scenarios that cover the changed code run. There is no full regression after every merge.
 - A flaky test is a bug: find the cause or delete the test. Never rerun until green.
 - One long soak run before a release, none in between.
 
-Level 3 and 4 are not built yet.
-
 ## Where work runs
 
-| Cloud session (the PC is off) | The PC |
+| Cloud session | The PC |
 |---|---|
-| Server, shared logic, client code, levels 1 and 2, design notes, reviews | Levels 3 and 4, anything visible in the game |
+| Everything on levels 1 to 3, and screenshots | Level 4: how it looks in motion, frame rate |
 
-KSP itself does not run in the cloud. The client compiles there against KSPModdingLibs' stripped DLLs, which hold no
-game code. Client behavior that only the game can show is never reported as working: it goes on the list in
-`docs/GAME-TESTS.md`.
+KSP runs in the cloud in Wine without graphics, with files from a private repository. The harness reads positions,
+animation states, crew and locks from the game.
 
-To keep that list short, prefer work that levels 1 and 2 can prove, and do not build a second client feature on top of
-one that has not been seen in the game.
+With `--screenshots B` the CPU draws the screenshots that a scenario takes of player B, and nothing in between, so the game
+keeps its speed. Look at the pictures: they end up in the run folder. Let only one instance draw: two of them need more
+than 8 GB. Drawing every frame gives one image every seven seconds in flight, so smooth motion can only be judged on
+the PC.
 
 ## Git
 
 - `main` is our branch. `master` follows duzos/LunaMP-Agencies and is left alone.
-- One branch per change, merged into `main` when level 2 passes. Push after every commit, since a cloud machine can
+- One branch per change, merged into `main` when level 2 passes, and level 3 for client changes. Push after every commit, since a cloud machine can
   disappear.
 - Conventional commits (`feat`, `fix`, `test`, `docs`, `chore`). No links to Claude sessions in commits or pull requests.
 - No comments in code unless a specific token makes a reader ask why. Tests say what they test and why.

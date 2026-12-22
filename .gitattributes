@@ -4,3 +4,4 @@
 *.cs     diff=csharp
 Scripts/setup-dev.sh text eol=lf
 Scripts/check.sh     text eol=lf
+Scripts/setup-game.sh text eol=lf
