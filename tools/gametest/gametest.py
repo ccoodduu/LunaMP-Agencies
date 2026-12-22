@@ -81,18 +81,19 @@ def setup(names):
         print(f"{name}: {install}")
 
 
-def build():
-    frameworks = REPO / "External/Nuget/Microsoft.NETFramework.ReferenceAssemblies.net472.1.0.3/build"
-    for project, options in {"Server/Server.csproj": [], "LmpClient/LmpClient.csproj": [f"-p:TargetFrameworkRootPath={frameworks}"],
-                             "tools/gametest/Harness/Harness.csproj": []}.items():
-        result = subprocess.run(["dotnet", "build", project, "-c", "Release", "-v", "q", "-nologo", *options], cwd=REPO,
+def build(source):
+    frameworks = source / "External/Nuget/Microsoft.NETFramework.ReferenceAssemblies.net472.1.0.3/build"
+    for project, options in {source / "Server/Server.csproj": [],
+                             source / "LmpClient/LmpClient.csproj": [f"-p:TargetFrameworkRootPath={frameworks}"],
+                             REPO / "tools/gametest/Harness/Harness.csproj": [f"-p:Client={source / 'LmpClient/bin/Release'}"]}.items():
+        result = subprocess.run(["dotnet", "build", str(project), "-c", "Release", "-v", "q", "-nologo", *options], cwd=source,
                                 capture_output=True, text=True)
         if result.returncode:
             errors = {line.strip() for line in result.stdout.splitlines() if " error " in line}
             sys.exit(f"{project} does not build:\n" + "\n".join(sorted(errors)[:20]))
 
 
-def deploy(name, mods):
+def deploy(name, mods, source):
     data = ROOT / name / "GameData"
     for old in data.iterdir():
         if old.name not in ("Squad", "SquadExpansion"):
@@ -100,13 +101,13 @@ def deploy(name, mods):
     for mod in mods:
         shutil.copytree(ROOT / "mods" / mod, data, dirs_exist_ok=True)
     luna = data / "LunaMultiplayer"
-    shutil.copytree(REPO / "External/Dependencies/Harmony/000_Harmony", data / "000_Harmony", dirs_exist_ok=True)
-    shutil.copytree(REPO / "LmpClient/bin/Release", luna / "Plugins", ignore=shutil.ignore_patterns("Harmony"))
-    for source, target in {"Resources/Icons": "Icons", "Resources/Flags": "Flags", "Localization/XML": "Localization",
+    shutil.copytree(source / "External/Dependencies/Harmony/000_Harmony", data / "000_Harmony", dirs_exist_ok=True)
+    shutil.copytree(source / "LmpClient/bin/Release", luna / "Plugins", ignore=shutil.ignore_patterns("Harmony"))
+    for folder, target in {"Resources/Icons": "Icons", "Resources/Flags": "Flags", "Localization/XML": "Localization",
                            "ModuleStore/XML": "PartSync"}.items():
-        shutil.copytree(REPO / "LmpClient" / source, luna / target)
+        shutil.copytree(source / "LmpClient" / folder, luna / target)
     (luna / "Button").mkdir()
-    for png in (REPO / "LmpClient/Resources").glob("*.png"):
+    for png in (source / "LmpClient/Resources").glob("*.png"):
         shutil.copy2(png, luna / "Button")
     (data / "LmpTestHarness").mkdir(exist_ok=True)
     shutil.copy2(REPO / "tools/gametest/Harness/bin/Release/net472/LmpTestHarness.dll", data / "LmpTestHarness")
@@ -117,7 +118,7 @@ def deploy(name, mods):
 
 
 class Server:
-    def __init__(self, run_dir):
+    def __init__(self, run_dir, source):
         data = run_dir / "server"
         (data / "Config").mkdir(parents=True)
         for kind, body in {
@@ -133,8 +134,8 @@ class Server:
                 f"<{kind}SettingsDefinition>{body}</{kind}SettingsDefinition>")
         self.log = run_dir / "server.log"
         self.process = subprocess.Popen(
-            ["dotnet", str(REPO / "Server/bin/Release/net10.0/Server.dll"), "--data-directory", str(data)],
-            cwd=REPO / "Server/bin/Release/net10.0", stdin=subprocess.PIPE,
+            ["dotnet", str(source / "Server/bin/Release/net10.0/Server.dll"), "--data-directory", str(data)],
+            cwd=source / "Server/bin/Release/net10.0", stdin=subprocess.PIPE,
             stdout=self.log.open("w"), stderr=subprocess.STDOUT)
         wait("server start", 60, lambda: "All systems up and running" in self.log.read_text(errors="replace"))
 
@@ -365,18 +366,18 @@ def plume(games):
 SCENARIOS = {f.__name__: f for f in (connect, eva, freeiva, plume)}
 
 
-def run(names, instances, mods, headless, screenshots_of):
+def run(names, instances, mods, headless, screenshots_of, source):
     run_dir = REPO / "tools/gametest/runs" / datetime.now().strftime("%Y%m%d-%H%M%S")
     run_dir.mkdir(parents=True)
     print("run", run_dir)
-    build()
+    build(source)
     for name in instances:
-        deploy(name, mods)
+        deploy(name, mods, source)
     display = None
     if not WINDOWS:  # KSP wants a window even in batch mode
         os.environ["DISPLAY"] = ":99"
         display = subprocess.Popen(["Xvfb", ":99", "-screen", "0", "1280x1024x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    server, games, failed = Server(run_dir), [], False
+    server, games, failed = Server(run_dir, source), [], False
     try:
         for name in instances:
             games.append(Game(name, run_dir, headless and name != screenshots_of, name == screenshots_of))
@@ -413,6 +414,8 @@ def main():
     parser.add_argument("scenarios", nargs="*")
     parser.add_argument("--instances", default="A,B")
     parser.add_argument("--mods", default="", help="folders in the test root's mods folder, comma-separated")
+    parser.add_argument("--source", type=Path, default=REPO, metavar="DIR",
+                        help="take the client and server from this checkout, for example plain LunaMultiplayer")
     parser.add_argument("--headless", action="store_true", help="no window and no graphics device; skips screenshots")
     parser.add_argument("--screenshots", metavar="NAME", help="for a machine without a graphics card: this instance draws, "
                                                               "but only its screenshots. Choose the one that watches (B)")
@@ -428,8 +431,8 @@ def main():
         time.sleep(10)
     if not args.no_idle_check and idle_seconds() < IDLE_SECONDS:
         sys.exit(f"The PC was used {idle_seconds():.0f} s ago; not starting the game.")
-    sys.exit(run(args.scenarios, instances, [m for m in args.mods.split(",") if m], 
-                 args.headless or not WINDOWS, args.screenshots))
+    sys.exit(run(args.scenarios, instances, [m for m in args.mods.split(",") if m],
+                 args.headless or not WINDOWS, args.screenshots, args.source.resolve()))
 
 
 if __name__ == "__main__":
