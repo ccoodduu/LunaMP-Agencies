@@ -497,6 +497,9 @@ def docking(games):
         seat = pilot.send("transfer", kerbal)
         agree(games, "both see the kerbal in the new seat", 20,
               lambda v: any(x["seats"].get(kerbal, "").endswith(str(seat)) for x in v.values()))
+        # The passenger's game loads the vessel again after the transfer. Undocking during that is faster than a player can click,
+        # and leaves the passenger a vessel that accelerates by itself.
+        time.sleep(3)
 
         pilot.send("undock")
         apart = agree(games, "both see two vessels", 30, two_vessels)
@@ -510,9 +513,11 @@ def docking(games):
             ports_are(game, {"Ready"})
         wait(f"{passenger.name} may switch to the other vessel", 30, lambda: passenger.send("switch", other), passenger)
         wait(f"{passenger.name} controls it", 20, lambda: active(passenger)["control"] == f"Player{passenger.name}", passenger)
-        time.sleep(2)
-        print("     distance: " + ", ".join(f"{game.send('distance', vessel):.1f} m for {game.name}"
-                                            for game, vessel in ((pilot, other), (passenger, active(pilot)["id"]))))
+        time.sleep(3)
+        apart = [game.send("distance", vessel) for game, vessel in ((pilot, other), (passenger, active(pilot)["id"]))]
+        print(f"     {apart[0]:.1f} m apart for {pilot.name}, {apart[1]:.1f} m for {passenger.name}")
+        if any(abs(meters - 37) > 6 for meters in apart):  # 30 m and the 7 m between the middles of two docked vessels
+            raise AssertionError("the vessels did not stay where they were")
 
 
 def ports_are(game, states):
