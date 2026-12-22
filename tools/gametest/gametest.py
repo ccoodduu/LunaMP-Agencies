@@ -55,17 +55,19 @@ def game_environment():
             if name in ("HOME", "PATH", "DISPLAY", "LANG") or name.startswith("HARNESS_")}
 
 
-def link_tree(source, target):
+def link_tree(source, target, link):
     for path in source.rglob("*"):
         if path.is_file():
             dest = target / path.relative_to(source)
             if not dest.exists():
                 dest.parent.mkdir(parents=True, exist_ok=True)
-                os.link(path, dest)
+                link(path, dest)
 
 
 def setup(names):
     for name in names:
+        # In Wine two games that read the same file at the same moment get a sharing violation, and parts go missing.
+        link = os.link if WINDOWS or name == names[0] else shutil.copy2
         install = ROOT / name
         install.mkdir(parents=True, exist_ok=True)
         for entry in STEAM.iterdir():
@@ -74,9 +76,9 @@ def setup(names):
             if entry.is_dir() and entry.name in COPIED:
                 shutil.copytree(entry, install / entry.name, dirs_exist_ok=True)
             elif entry.is_dir():
-                link_tree(entry, install / entry.name)
+                link_tree(entry, install / entry.name, link)
             elif not (install / entry.name).exists():
-                shutil.copy2(entry, install / entry.name) if entry.name in COPIED else os.link(entry, install / entry.name)
+                (shutil.copy2 if entry.name in COPIED else link)(entry, install / entry.name)
         (install / "saves").mkdir(exist_ok=True)
         (install / "settings.cfg").write_text(SETTINGS)
         print(f"{name}: {install}")
@@ -115,6 +117,8 @@ def deploy(name, mods, source):
     shutil.copy2(harness / "LmpTestHarness.dll", data / "LmpTestHarness")
     if not (luna / "Plugins/Newtonsoft.Json.dll").exists():  # plain LunaMultiplayer
         shutil.copy2(harness / "Newtonsoft.Json.dll", data / "LmpTestHarness")
+        for library in (REPO / "External/KSPRuntime").glob("*.dll"):
+            shutil.copy2(library, data / "LmpTestHarness")
     (luna / "Data").mkdir()
     (luna / "Data/settings.xml").write_text(
         f"<SettingStructure><PlayerName>Player{name}</PlayerName><DisclaimerAccepted>true</DisclaimerAccepted>"
@@ -291,6 +295,7 @@ def launch(game, craft, site):
     to_space_center(game)
     crew = game.send("launch", craft, site)
     game.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+    wait(f"{game.name} has the vessel on the ground", 60, lambda: not active(game)["packed"], game)
     time.sleep(2)
     return crew
 
@@ -611,9 +616,9 @@ def run(names, instances, mods, headless, screenshots_of, source, game_mode):
             Path("/proc/self/autogroup").write_text("-10")
     display = None
     if not WINDOWS:  # KSP wants a window even in batch mode
-        display = subprocess.Popen(["Xvfb", "-displayfd", "1", "-screen", "0", "1280x1024x24"], stdout=subprocess.PIPE,
-                                   stderr=subprocess.DEVNULL, text=True)
-        os.environ["DISPLAY"] = ":" + display.stdout.readline().strip()
+        os.environ["DISPLAY"] = ":99"
+        display = subprocess.Popen(["Xvfb", ":99", "-screen", "0", "1280x1024x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        wait("the display starts", 10, Path("/tmp/.X11-unix/X99").exists)
     global server
     server, games, failed = Server(run_dir, source, game_mode), [], False
     try:
@@ -640,10 +645,12 @@ def run(names, instances, mods, headless, screenshots_of, source, game_mode):
             game.stop()
         server.stop()
         if not WINDOWS:
+            # The next run starts as soon as the lock is free, so nothing of this one may be left.
             subprocess.run(["wineserver", "-k"], env=game_environment())
+            subprocess.run(["wineserver", "-w"], env=game_environment(), timeout=30)
         if display:
             display.terminate()
-            display.wait()
+            display.wait(10)
         if lock:
             lock.close()
     return failed

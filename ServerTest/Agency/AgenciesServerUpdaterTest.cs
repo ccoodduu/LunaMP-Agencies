@@ -489,7 +489,7 @@ namespace ServerTest.Agency
             File.WriteAllText(Path.Combine(backup, "Server.dll"), "previous server dll");
             File.WriteAllText(Path.Combine(backup, "Config", "kept.xml"), "kept");
             var failedFile = FailedBuildPath;
-            File.WriteAllText(failedFile, "99");
+            File.WriteAllText(failedFile, Newer.ToString());
 
             Assert.IsFalse(await Boot(Release(AgenciesBuild.Number)));
 
@@ -497,7 +497,7 @@ namespace ServerTest.Agency
             Assert.IsTrue(Directory.Exists(current), "the running build's folder holds the helper that may still be exiting");
             Assert.AreEqual("previous server dll", File.ReadAllText(Path.Combine(backup, "Server.dll")));
             Assert.AreEqual("kept", File.ReadAllText(Path.Combine(backup, "Config", "kept.xml")));
-            Assert.AreEqual("99", File.ReadAllText(failedFile), "failed-build.txt is memory, not staging");
+            Assert.AreEqual(Newer.ToString(), File.ReadAllText(failedFile), "failed-build.txt is memory, not staging");
         }
 
         [TestMethod]
@@ -551,9 +551,9 @@ namespace ServerTest.Agency
         [TestMethod]
         public async Task HttpFetchRefusesNonHttpsUrlsBeforeTouchingTheNetwork()
         {
-            await Assert.ThrowsExceptionAsync<ArgumentException>(() => AgenciesServerUpdater.HttpFetch("http://github.com/duzos/LunaMP-Agencies/releases/download/x/y.zip"));
+            await Assert.ThrowsExceptionAsync<ArgumentException>(() => AgenciesServerUpdater.HttpFetch("http://github.com/ccoodduu/LunaMP-Agencies/releases/download/x/y.zip"));
             await Assert.ThrowsExceptionAsync<ArgumentException>(() => AgenciesServerUpdater.HttpFetch("file:///C:/Windows/win.ini"));
-            await Assert.ThrowsExceptionAsync<ArgumentException>(() => AgenciesServerUpdater.HttpFetch("https://example.com/duzos/LunaMP-Agencies/releases/download/x/y.zip"));
+            await Assert.ThrowsExceptionAsync<ArgumentException>(() => AgenciesServerUpdater.HttpFetch("https://example.com/ccoodduu/LunaMP-Agencies/releases/download/x/y.zip"));
             await Assert.ThrowsExceptionAsync<ArgumentException>(() => AgenciesServerUpdater.HttpFetch("https://api.github.com/repos/someone-else/LunaMP-Agencies/releases/latest"));
             await Assert.ThrowsExceptionAsync<ArgumentException>(() => AgenciesServerUpdater.HttpFetch(null));
         }
@@ -566,7 +566,7 @@ namespace ServerTest.Agency
             var comment = typeof(GeneralSettingsDefinition).GetProperty("AgencyAutoUpdate").GetCustomAttribute<XmlCommentAttribute>();
             Assert.IsNotNull(comment);
             Assert.AreEqual(
-                "If true, the server checks duzos/LunaMP-Agencies releases at startup on Windows and installs a newer agencies build before accepting players. " +
+                "If true, the server checks ccoodduu/LunaMP-Agencies releases at startup on Windows and installs a newer agencies build before accepting players. " +
                 "Only files in the release package are replaced; Universe/Config/logs/Plugins are never touched; replaced files are backed up in update-staging/backup.",
                 comment.Value);
 
