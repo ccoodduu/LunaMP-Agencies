@@ -520,8 +520,11 @@ def copilot(games):
     pilot, passenger = games
     station = station_with_both(games)
 
+    def station_of(game):
+        return next(v for v in game.send("dump")["vessels"] if v["id"] == station)
+
     def rotation(game):
-        return next(v["rotation"] for v in game.send("dump")["vessels"] if v["id"] == station)
+        return station_of(game)["rotation"]
 
     def turned(one, other):
         return math.degrees(2 * math.acos(min(1.0, abs(sum(a * b for a, b in zip(one, other))))))
@@ -536,12 +539,13 @@ def copilot(games):
         before = [rotation(g) for g in games]
         player.send("hold", "PITCH_DOWN", 1.5)
         time.sleep(2)
+        next(g for g in games if flies(g)).send("control", "halt")
         still()
         after = [rotation(g) for g in games]
         return [round(turned(one, other)) for one, other in zip(before, after)], round(turned(*after))
 
     def still():
-        """SAS stops the turn, and what the other player sees is up to a few seconds late."""
+        """What the other player sees can be a few seconds late."""
         seen = []
         try:
             wait("the station stops turning in both games", 40, lambda: seen.append([rotation(g) for g in games]) or time.sleep(1) or
@@ -550,10 +554,10 @@ def copilot(games):
             path = [[round(turned(a, b), 1) for a, b in zip(seen[0], s)] + [round(turned(*s), 1)] for s in seen]
             raise TimeoutError(f"{error}: turned since the start and difference {path}") from None
 
-    pilot.send("control", "sas")
     log = {"A flies, A": try_the_keys(pilot), "A flies, B": try_the_keys(passenger)}
     passenger.send("control", "ask")
     wait("the pilot is asked", 10, lambda: pilot.send("control", "state"), pilot)
+    pilot.send("control", "sas")
     pilot.send("control", "press", "Keep")
     time.sleep(2)
     if not flies(pilot):
@@ -562,6 +566,9 @@ def copilot(games):
     wait("the pilot is asked again", 10, lambda: pilot.send("control", "state"), pilot)
     pilot.send("control", "press", "Give")
     wait("the passenger flies", 10, lambda: flies(passenger))
+    if not station_of(passenger)["sas"]:
+        raise AssertionError("SAS went off when the passenger got the controls")
+    passenger.send("control", "sas")
     time.sleep(2)
     log |= {"B flies, B": try_the_keys(passenger), "B flies, A": try_the_keys(pilot)}
     passenger.send("control", "give", f"Player{pilot.name}")
