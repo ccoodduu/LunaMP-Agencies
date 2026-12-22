@@ -4,17 +4,25 @@ Each open question has the default we work with until it is answered. Answered o
 
 ## Open (2026-12-22)
 
-1. **Which mod is the `Sigma` folder?** The name covers several mods; one that rescales planets would affect
-   gameplay. **Default:** treated as visual only and left out of the test installs.
-2. **Is `scatterer` itself installed?** The mod list has `StockScattererConfigs` but no `scatterer` folder.
-   **Default:** yes, it is installed for the tests with the mod set.
-3. **Which DLCs does everyone own?** **Default:** parts from a DLC that not everyone owns are avoided.
+1. **Which mod is the `Sigma` folder?** Several mods share it. It cannot be the one that rescales planets, as that needs
+   Kopernicus, which is not installed; probably it is Sigma Replacements (sky and textures only). **Default:** visual only,
+   left out of the test installs.
+2. **Is `scatterer` itself installed?** No, a list of the folders shows only `StockScattererConfigs`, which is a part of
+   Scatterer's own download. AstronomersVisualPack also asks for TextureReplacer, which is missing too. **Default:** the
+   tests on the PC use both, as the visual pack is meant to work with them.
+3. **Which DLCs does everyone own?** At least one player has a `SquadExpansion` folder, another probably owns none.
+   **Default:** no parts and launch sites from a DLC.
 4. **Game mode?** **Default:** career. Science and sandbox must work too.
 5. **Who hosts?** **Default:** the server runs on the user's PC.
 6. **Quickload and revert?** **Default:** disabled while others are online.
 7. **Where do updates come from?** LMP offers the latest release of duzos/LunaMP-Agencies in the game, which would not fit our
    server any more. **Default:** it looks at this repository instead, and our builds count from 100, so a server can tell
    the two apart. There is no release here until one is requested.
+8. **Faster time in the atmosphere?** KSP can run at 2x to 4x while flying (physics warp). With one shared clock everybody would
+   have to. **Default:** not possible with the shared clock.
+9. **More launch sites for separate bases?** Without DLC there are only the launch pad and the runway, both at the space center.
+   Kerbal Konstructs (free, everybody needs it) adds others; the fork has code for it that nobody has tried in the game.
+   **Default:** two bases share the space center, one with the pad and one with the runway.
 
 ## Answered
 

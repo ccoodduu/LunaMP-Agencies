@@ -14,6 +14,7 @@ import json
 import math
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -125,9 +126,10 @@ def deploy(name, mods, source):
 
 
 class Server:
-    def __init__(self, run_dir, source):
-        data = run_dir / "server"
-        (data / "Config").mkdir(parents=True)
+    def __init__(self, run_dir, source, preset):
+        self.data, self.log = run_dir / "server", run_dir / "server.log"
+        self.folder = source / "Server/bin/Release/net10.0"
+        (self.data / "Config").mkdir(parents=True)
         for kind, body in {
             "Connection": f"<ListenAddress>127.0.0.1</ListenAddress><Port>{PORT}</Port><Upnp>false</Upnp>",
             "MasterServer": "<RegisterWithMasterServer>false</RegisterWithMasterServer>",
@@ -137,20 +139,31 @@ class Server:
                        "<SafetyBubbleDistance>0</SafetyBubbleDistance><TerrainQuality>Default</TerrainQuality><NumberOfAsteroids>0</NumberOfAsteroids>"
                        "<NumberOfComets>0</NumberOfComets>",
         }.items():
-            (data / "Config" / f"{kind}Settings.xml").write_text(
+            (self.data / "Config" / f"{kind}Settings.xml").write_text(
                 f"<{kind}SettingsDefinition>{body}</{kind}SettingsDefinition>")
-        self.log = run_dir / "server.log"
+        self.start(*(["--preset", preset] if preset else []))
+
+    def start(self, *options):
+        ready = "All systems up and running"
+        before = self.log.read_text(errors="replace").count(ready) if self.log.exists() else 0
         self.process = subprocess.Popen(
-            ["dotnet", str(source / "Server/bin/Release/net10.0/Server.dll"), "--data-directory", str(data)],
-            cwd=source / "Server/bin/Release/net10.0", stdin=subprocess.PIPE,
-            stdout=self.log.open("w"), stderr=subprocess.STDOUT)
-        wait("server start", 60, lambda: "All systems up and running" in self.log.read_text(errors="replace"))
+            ["dotnet", str(self.folder / "Server.dll"), "--data-directory", str(self.data), *options],
+            cwd=self.folder, stdin=subprocess.PIPE, stdout=self.log.open("a"), stderr=subprocess.STDOUT)
+        wait("server start", 60, lambda: self.log.read_text(errors="replace").count(ready) > before)
 
     def clear(self):
-        """Removes every vessel around the space center, so the next scenario finds the launch sites empty."""
-        self.process.stdin.write(b"/nukeksc\n")
+        """Removes every vessel, so the next scenario starts with empty launch sites and an empty sky."""
+        self.process.stdin.write(b"/clearvessels * * * *\n")
         self.process.stdin.flush()
         time.sleep(2)
+
+    def quit(self):
+        """Stops like an admin does. The backup is for Windows, where the signal ends the process at once."""
+        self.process.stdin.write(b"/backup now\n")
+        self.process.stdin.flush()
+        time.sleep(1)
+        self.process.send_signal(signal.SIGTERM)
+        self.process.wait(30)
 
     def stop(self):
         self.process.kill()
@@ -245,14 +258,18 @@ def in_space_center(status):
     return status["scene"] == "SPACECENTER" and status["lmp"] == "Running"
 
 
+def join(game):
+    game.until("main menu", 300, lambda s: s["scene"] == "MAINMENU" and s["lmp"] == "Disconnected")
+    time.sleep(3)
+    game.send("connect", "127.0.0.1", PORT)
+    time.sleep(3)
+    game.until("space center", 120, in_space_center)
+
+
 def connect(games):
     """Every game joins the server and sees the other players."""
     for game in games:
-        game.until("main menu", 300, lambda s: s["scene"] == "MAINMENU")
-        time.sleep(3)
-        game.send("connect", "127.0.0.1", PORT)
-        time.sleep(3)
-        game.until("space center", 120, in_space_center)
+        join(game)
     everyone = {f"Player{g.name}" for g in games}
     for game in games:
         game.until("sees the others", 30, lambda s: everyone - {f"Player{game.name}"} <= set(s["players"]))
@@ -278,6 +295,8 @@ def launch(game, craft, site):
     to_space_center(game)
     crew = game.send("launch", craft, site)
     game.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+    # On a busy machine KSP needs a while to put the vessel down. Moving it before that destroys its orbit.
+    wait(f"{game.name} has the vessel on the ground", 60, lambda: not active(game)["packed"], game)
     time.sleep(2)
     return crew
 
@@ -380,7 +399,302 @@ def plume(games):
     print(f"     {watcher.name} sees: {engines(watcher)}")
 
 
-SCENARIOS = {f.__name__: f for f in (connect, eva, freeiva, plume)}
+STATION = "VAB/Space Station Core.craft"
+
+
+def vessels(game):
+    return {v["id"]: v for v in game.send("dump")["vessels"]}
+
+
+def active(game):
+    return next(v for v in vessels(game).values() if v["active"])
+
+
+def agree(games, what, timeout, view):
+    """Waits until view(vessels of a game) is the same and not empty in every game."""
+    seen = []
+
+    def same():
+        seen[:] = [view(vessels(game)) for game in games]
+        return seen[0] and all(other == seen[0] for other in seen)
+
+    try:
+        wait(what, timeout, same)
+    except TimeoutError as error:
+        raise TimeoutError(f"{error}: {dict(zip((g.name for g in games), seen))}") from None
+    return seen[0]
+
+
+def to_orbit(game, kilometers):
+    launch(game, STATION, "LaunchPad")
+    game.send("orbit", kilometers)
+    wait(f"{game.name} is in orbit", 30, lambda: active(game)["situation"] == "ORBITING" and not active(game)["packed"], game)
+
+
+def meet(host, guest):
+    """Both players are in orbit, 60 m apart, and see each other's vessel."""
+    to_orbit(host, 120)
+    to_orbit(guest, 120)
+    target, own = active(host)["id"], active(guest)["id"]
+    wait("the guest knows the host's vessel", 30, lambda: target in vessels(guest), guest)
+    guest.send("rendezvous", target, 60)
+
+    def loaded(game, other):
+        there = vessels(game)
+        return all(v in there and there[v]["loaded"] and not there[v]["packed"] for v in (target, own))
+
+    for game, other in ((host, own), (guest, target)):
+        wait(f"{game.name} loads the other vessel", 40, lambda: loaded(game, other), game)
+    return target, own
+
+
+def crew_and_parts(all_vessels):
+    return {name: (v["parts"], sorted(v["seats"].items())) for name, v in all_vessels.items() if v["type"] != "Debris"}
+
+
+def dock(host, guest):
+    target, own = meet(host, guest)
+    print(f"     ports: {guest.send('approach', target, 0.4, 0.15)}")
+
+    def docked():
+        return any(state.startswith("Docked (dock") for state in guest.send("ports"))
+
+    wait("KSP docks the vessels", 30, docked, guest)
+    return target, own
+
+
+def docking(games):
+    """B docks to A's vessel in orbit, moves a kerbal over, and undocks. Both must see the same parts and seats each time."""
+    host, guest = games
+    before = dock(host, guest)
+    after = agree(games, "both see one vessel", 20, lambda v: len(crew_and_parts(v)) == 1 and crew_and_parts(v))
+    (parts, seats), = after.values()
+    print(f"     docked: {parts} parts, {seats}")
+    if parts != 50 or len(seats) != 2:
+        raise AssertionError(f"{before} became {after}")
+
+    kerbal = seats[0][0]
+    seat = guest.send("transfer", kerbal, "crewCabin")
+    agree(games, "both see the kerbal in the new seat", 20,
+          lambda v: any(x["seats"].get(kerbal, "").endswith(str(seat)) for x in v.values()))
+
+    mover = guest if active(guest)["control"] == f"Player{guest.name}" else host
+    mover.send("undock")
+    apart = agree(games, "both see two vessels", 30, lambda v: len(crew_and_parts(v)) == 2 and crew_and_parts(v))
+    print(f"     undocked: {apart}")
+    if sum(parts for parts, _ in apart.values()) != 50 or sum(len(seats) for _, seats in apart.values()) != 2:
+        raise AssertionError(f"parts or kerbals were lost: {apart}")
+
+
+def rejoin(games):
+    """A leaves in flight and comes back; the vessel and its crew are still there for both, and A can fly it again."""
+    leaver, stayer = games
+    launch(stayer, "VAB/Jumping Flea.craft", "Runway")
+    crew = launch(leaver, "VAB/Jumping Flea.craft", "LaunchPad")
+    own = active(leaver)["id"]
+    agree(games, "both see both vessels", 30, lambda v: len(crew_and_parts(v)) == 2 and crew_and_parts(v))
+    leaver.send("disconnect")
+    stayer.until("sees the player leave", 30, lambda s: f"Player{leaver.name}" not in s["players"])
+    if vessels(stayer).get(own, {}).get("crew") != crew:
+        raise AssertionError(f"the vessel lost its crew when the player left: {vessels(stayer).get(own)}")
+    join(leaver)
+    fly(leaver, own)
+    agree(games, "both see both vessels again", 30, lambda v: len(crew_and_parts(v)) == 2 and crew_and_parts(v))
+    if active(leaver)["crew"] != crew or active(leaver)["control"] != f"Player{leaver.name}":
+        raise AssertionError(f"the player does not control the vessel: {active(leaver)}")
+
+
+def fly(game, vessel):
+    game.send("scene", "TRACKSTATION")
+    game.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION")
+    wait(f"{game.name} finds the vessel", 30, lambda: vessel in vessels(game), game)
+    time.sleep(2)
+    game.send("fly", vessel)
+    game.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+    time.sleep(3)
+
+
+def restart(games):
+    """The server restarts during a flight. Everybody can join again; vessels, crew and time go on."""
+    launch(games[1], "VAB/Jumping Flea.craft", "Runway")
+    launch(games[0], "VAB/Jumping Flea.craft", "LaunchPad")
+    before = agree(games, "both see both vessels", 30, lambda v: len(crew_and_parts(v)) == 2 and crew_and_parts(v))
+    own = [active(game)["id"] for game in games]
+    clock = games[0].send("status")["ut"]
+    time.sleep(3)
+    server.quit()
+    server.start()
+    for game in games:
+        game.until("notices that the server is gone", 60, lambda s: s["lmp"] == "Disconnected")
+        if game.send("status")["scene"] != "MAINMENU":
+            game.send("scene", "MAINMENU")
+        join(game)
+    for game, vessel in zip(games, own):
+        fly(game, vessel)
+    after = agree(games, "both see both vessels again", 30, lambda v: len(crew_and_parts(v)) == 2 and crew_and_parts(v))
+    times = [game.send("status")["ut"] for game in games]
+    print(f"     clock: {clock:.0f} s before, {[round(t) for t in times]} s after")
+    if after != before:
+        raise AssertionError(f"{before} became {after}")
+    if min(times) < clock or max(times) - min(times) > 2:
+        raise AssertionError("the clock went back or differs")
+
+
+def warp(games):
+    """A proposes a warp, B accepts, the slowest decides, "warp here" ends at its target, and both always have the same time."""
+    first, second = games
+    for game in games:
+        to_orbit(game, 3000)
+
+    def clocks():
+        return [game.send("clock") for game in games]
+
+    def until_clocks(what, timeout, condition):
+        seen = []
+
+        def met():
+            seen[:] = clocks()
+            return condition(seen)
+        try:
+            wait(what, timeout, met)
+        except TimeoutError as error:
+            raise TimeoutError(f"{error}: {seen}") from None
+        return seen
+
+    def same_time(label):
+        time.sleep(1.5)
+        seen = clocks()
+        apart = abs(seen[0]["difference"] - seen[1]["difference"])
+        print(f"     {label}: {apart * 1000:.0f} ms apart")
+        if apart > 0.1 or any(c["rate"] != 1 or c["subspace"] == -1 for c in seen):
+            raise AssertionError(f"not the same time after {label}: {seen}")
+        return seen[0]["ut"]
+
+    same_time("before")
+    first.send("rate", 4)
+    until_clocks("B is asked", 5, lambda c: c[1]["state"] == "Proposed" and c[1]["missing"] == [f"Player{second.name}"])
+    if any(c["rate"] != 1 for c in clocks()):
+        raise AssertionError(f"the time runs before B has accepted: {clocks()}")
+    second.send("rate", 1)
+    until_clocks("both warp at 100x", 5, lambda c: all(x["state"] == "Warping" and x["rate"] == 100 for x in c))
+    behind = max(abs(x["planned"]) for _ in range(10) for x in clocks())
+    print(f"     at 100x: at most {behind:.1f} s behind the plan")
+    if behind > 100 * 0.2:
+        raise AssertionError("a game does not follow the plan")
+
+    second.send("rate", 2)
+    until_clocks("both at 10x, because B slowed down", 5, lambda c: all(x["rate"] == 10 and x["slowest"] == f"Player{second.name}" for x in c))
+    second.send("rate", 0)
+    until_clocks("B stopped it for both", 5, lambda c: all(x["state"] == "Idle" and x["index"] == 0 for x in c))
+    same_time("a stop")
+
+    first.send("escape")
+    time.sleep(3)
+    days = 100 * 6 * 3600
+    target = clocks()[0]["ut"] + days
+    first.send("warpto", target)
+    until_clocks("B is asked again", 5, lambda c: c[1]["state"] == "Proposed")
+    second.send("rate", 1)
+    until_clocks("the warp of 100 days ends", 90, lambda c: all(x["notice"] == "Arrived" and x["index"] == 0 for x in c))
+    past = same_time("100 days") - target
+    print(f"     {past:.1f} s after the target")
+    if not 0 < past < 10:
+        raise AssertionError(f"the warp ended {past} s after its target")
+
+    ship = active(first)["id"]
+    if vessels(first)[ship]["body"] != "Sun":
+        raise AssertionError(f"A's vessel did not leave Kerbin: {vessels(first)[ship]}")
+    wait("B sees A's vessel around the Sun", 20, lambda: vessels(second)[ship]["body"] == "Sun", second)
+
+    second.send("rate", 3)
+    until_clocks("A is asked", 5, lambda c: c[0]["state"] == "Proposed")
+    first.send("hold", "TIME_WARP_STOP", 0.2)
+    until_clocks("A declines", 5, lambda c: all(x["state"] == "Idle" and x["notice"] == "Declined" for x in c))
+
+    second.send("disconnect")
+    first.until("B is gone", 30, lambda s: f"Player{second.name}" not in s["players"])
+    first.send("rate", 3)
+    wait("A alone warps at once", 5, lambda: first.send("clock")["rate"] == 50, first)
+    join(second)
+    until_clocks("the newcomer warps along", 10, lambda c: all(x["rate"] == 50 for x in c))
+    first.send("rate", 0)
+    until_clocks("the warp ends for both", 5, lambda c: all(x["state"] == "Idle" for x in c))
+    same_time("joining during a warp")
+
+
+def same_funds(game, other, agency_id):
+    """The money in the game of a player is what the server says, and the other player's game knows it."""
+    mine = game.send("agency")["funds"]
+    return all(abs(mine - g.send("agency")["fundsOnServer"][agency_id]) < 1 for g in (game, other))
+
+
+def bases(games):
+    """Two agencies: each launches from an own site, is refused on the other's and pays for itself. Needs --preset bases (or rivals)."""
+    flea = "VAB/Jumping Flea.craft"
+    start = {game.name: game.send("agency") for game in games}
+    agency = {name: state["id"] for name, state in start.items()}
+    if len(set(agency.values())) != len(games):
+        raise AssertionError(f"the players are not in agencies of their own: {agency}")
+    for game, other, site in ((*games, "LaunchPad"), (*reversed(games), "Runway")):
+        others_funds = other.send("agency")["funds"]
+        refused = game.send("clicksite", flea, site)
+        if refused:
+            raise AssertionError(f"{game.name} may not launch from the free {site}: {refused}")
+        game.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+        for g in games:
+            wait(f"{g.name} sees that {game.name}'s agency owns the {site}", 15,
+                 lambda: g.send("agency")["sites"].get(site) == agency[game.name], g)
+        wait("the server knows the funds after the launch", 15, lambda: same_funds(game, other, agency[game.name]), game)
+        funds = game.send("agency")["funds"]
+        print(f"     {game.name} launched from the {site}: {start[game.name]['funds']:.0f} -> {funds:.0f} funds")
+        if funds >= start[game.name]["funds"]:
+            raise AssertionError(f"{game.name}'s agency did not pay for the launch")
+        if other.send("agency")["funds"] != others_funds:
+            raise AssertionError(f"{other.name}'s funds changed from {others_funds} to {other.send('agency')['funds']}")
+        if game is games[0]:
+            refused_everywhere(other, flea, site)
+    crews = {game.name: {v["id"]: v["crew"] for v in game.send("dump")["vessels"]} for game in games}
+    print(f"     crews: {list(crews[games[0].name].values())}")
+    if crews[games[0].name] != crews[games[1].name] or not all(crews[games[0].name].values()):
+        raise AssertionError(f"both must see who flies the craft of the other agency: {crews}")
+    to_space_center(games[0])
+    refused_everywhere(games[0], flea, "Runway")
+    offered = [set(game.send("agency")["contracts"]) for game in games]
+    print(f"     offered contracts: {[len(o) for o in offered]}, kerbals: {[game.send('agency')['kerbals'] for game in games]}")
+    if not all(offered) or offered[0] & offered[1]:
+        raise AssertionError("each agency needs contracts of its own")
+
+
+def refused_everywhere(game, craft, site):
+    """The click in the space center is refused, and so is the last step, which every way to launch ends in."""
+    print(f"     {game.name} is told: {game.send('clicksite', craft, site)}")
+    game.send("launch", craft, site)
+    time.sleep(5)
+    if game.send("status")["scene"] != "SPACECENTER":
+        raise AssertionError(f"{game.name} launched from the {site} of the other agency")
+
+
+def sharedbase(games):
+    """One agency: whoever launches, both have the same funds afterwards. Needs --preset sharedbase."""
+    agency = {game.name: game.send("agency") for game in games}
+    if len({state["id"] for state in agency.values()}) != 1:
+        raise AssertionError(f"the players are in different agencies: {[state['id'] for state in agency.values()]}")
+    funds = agency[games[0].name]["funds"]
+    for game, site in zip(games, ("LaunchPad", "Runway")):
+        refused = game.send("clicksite", "VAB/Jumping Flea.craft", site)
+        if refused:
+            raise AssertionError(f"{game.name} may not launch from the {site}: {refused}")
+        game.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+        for g in games:
+            wait(f"{g.name} sees the launch of {game.name} in the funds", 15, lambda: g.send("agency")["funds"] < funds - 1, g)
+        after = [g.send("agency")["funds"] for g in games]
+        print(f"     {game.name} launched from the {site}: {funds:.0f} -> {after} funds")
+        if abs(after[0] - after[1]) > 1:
+            raise AssertionError(f"the funds differ: {after}")
+        funds = after[0]
+
+
+SCENARIOS = {f.__name__: f for f in (connect, eva, freeiva, plume, docking, rejoin, restart, warp, bases, sharedbase)}
 
 
 def health(games):
@@ -395,7 +709,7 @@ def health(games):
     return report
 
 
-def run(names, instances, mods, headless, screenshots_of, source, rounds):
+def run(names, instances, mods, headless, screenshots_of, source, preset, rounds):
     run_dir = REPO / "tools/gametest/runs" / datetime.now().strftime("%Y%m%d-%H%M%S")
     run_dir.mkdir(parents=True)
     print("run", run_dir, flush=True)
@@ -409,7 +723,8 @@ def run(names, instances, mods, headless, screenshots_of, source, rounds):
         os.environ["DISPLAY"] = ":99"
         display = subprocess.Popen(["Xvfb", ":99", "-screen", "0", "1280x1024x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         wait("the display starts", 10, Path("/tmp/.X11-unix/X99").exists)
-    server, games, failed = Server(run_dir, source), [], False
+    global server
+    server, games, failed = Server(run_dir, source, preset), [], False
     try:
         for name in instances:
             games.append(Game(name, run_dir, headless and name != screenshots_of, name == screenshots_of))
@@ -451,6 +766,7 @@ def main():
     parser.add_argument("scenarios", nargs="*")
     parser.add_argument("--instances", default="A,B")
     parser.add_argument("--mods", default="", help="folders in the test root's mods folder, comma-separated")
+    parser.add_argument("--preset", help="start the server with this preset, see Documentation/Presets.md")
     parser.add_argument("--source", type=Path, default=REPO, metavar="DIR",
                         help="take the client and server from this checkout, for example plain LunaMultiplayer")
     parser.add_argument("--headless", action="store_true", help="no window and no graphics device; skips screenshots")
@@ -471,7 +787,7 @@ def main():
     if not args.no_idle_check and idle_seconds() < IDLE_SECONDS:
         sys.exit(f"The PC was used {idle_seconds():.0f} s ago; not starting the game.")
     sys.exit(run(args.scenarios, instances, [m for m in args.mods.split(",") if m],
-                 args.headless or not WINDOWS, args.screenshots, args.source.resolve(), args.rounds))
+                 args.headless or not WINDOWS, args.screenshots, args.source.resolve(), args.preset, args.rounds))
 
 
 if __name__ == "__main__":

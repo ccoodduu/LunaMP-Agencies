@@ -4,6 +4,7 @@ using Server.Agency;
 using Server.Client;
 using Server.Log;
 using Server.Server;
+using Server.Settings.Structures;
 using System;
 
 namespace Server.System
@@ -11,8 +12,8 @@ namespace Server.System
     /// <summary>
     /// Server-side contract handler with per-agency ownership.
     ///
-    /// Contracts remain globally visible so any player can see the full list,
-    /// but each contract is locked to exactly one agency the first time one of
+    /// Unless each agency has its own pool, contracts remain globally visible so
+    /// any player can see the full list, but each contract is locked to exactly one agency the first time one of
     /// its members accepts it. Subsequent accept attempts by another agency
     /// are rejected. Rewards/penalties apply only to the owning agency's
     /// scenario store.
@@ -55,10 +56,12 @@ namespace Server.System
             // Persist into the owning agency's contract scenario.
             AgencyContractStore.WriteContracts(agency.Id, data);
 
-            // Broadcast to ALL authenticated clients so every agency sees
-            // the ownership flag in their UI — the flag is public even
-            // though the contract's rewards are not.
-            MessageQueuer.SendToAllClients<ShareProgressSrvMsg>(data);
+            // A client adds every contract it receives to its own list and earns
+            // the reward when it completes one, whoever owns it.
+            if (GeneralSettings.SettingsStore.AgencyContractsPoolPerAgency)
+                MessageQueuer.SendMessageToAgency<ShareProgressSrvMsg>(agency.Id, data);
+            else
+                MessageQueuer.SendToAllClients<ShareProgressSrvMsg>(data);
         }
     }
 }

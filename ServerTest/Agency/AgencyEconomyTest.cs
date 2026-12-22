@@ -129,6 +129,34 @@ namespace ServerTest.Agency
             }
         }
         [TestMethod]
+        public void PlayingWithoutTradeAndToolingInBetweenKeepsTheNewBalances()
+        {
+            using (var f = new Fixture())
+            {
+                var agency = AgencyStore.Agencies[f.Client.AgencyId];
+                AgencySystem.SetAgencyFunds(agency, 100, "enabled");
+                agency.Funds = 1;
+                AgencyEconomyStore.Load();
+                Assert.AreEqual(100d, agency.Funds, "After a crash the economy file counts, not the agency file");
+
+                GeneralSettings.SettingsStore.AgencyTooling = false;
+                AgencyEconomyStore.Load();
+                AgencySystem.SetAgencyFunds(agency, 70000, "disabled");
+                AgencySystem.SetAgencyScience(agency, 42, "disabled");
+                AgencyEconomyStore.Load();
+
+                GeneralSettings.SettingsStore.AgencyTooling = true;
+                AgencyEconomyStore.Load();
+                Assert.IsTrue(AgencyEconomyStore.Ready);
+                Assert.AreEqual(70000d, f.Snapshot.Funds); Assert.AreEqual(42d, f.Snapshot.Science); Assert.AreEqual(70000d, agency.Funds);
+
+                AgencySystem.SetAgencyFunds(agency, 500, "enabled again");
+                agency.Funds = 1;
+                AgencyEconomyStore.Load();
+                Assert.AreEqual(500d, agency.Funds, "The change of mode counts only once");
+            }
+        }
+        [TestMethod]
         public void RetiredOperationsCannotReplayAndDoNotExhaustEconomy()
         {
             using (var f = new Fixture())

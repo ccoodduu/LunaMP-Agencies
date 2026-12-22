@@ -9,8 +9,8 @@ namespace LmpCommonTest
     [TestClass]
     public class AgencySettingsSerializationTest
     {
-        // The stock settings tail (a double and an int) is appended after the active detection multiplier; truncation fixtures for older tails skip it.
-        private const int StockTailBits = 96;
+        // The stock settings tail (a double, an int and the flag AgencyClaimLaunchSites) is appended after the active detection multiplier; truncation fixtures for older tails skip it.
+        private const int StockTailBits = 97;
         [DataTestMethod]
         [DataRow(0)]
         [DataRow(1)]
@@ -309,7 +309,7 @@ namespace LmpCommonTest
             var settings = factory.CreateNewMessageData<SettingsReplyMsgData>();
             settings.ConsoleIdentifier = "Size";
             var outgoing = peer.CreateMessage(); settings.Serialize(outgoing);
-            // The estimate counts each of the 35 bool flags as a whole byte but the wire spends one bit on them, so a complete estimate sits 30+ bytes above the real size.
+            // The estimate counts each of the 36 bool flags as a whole byte but the wire spends one bit on them, so a complete estimate sits 30+ bytes above the real size.
             // Leaving the fourth double out of it costs 8 of those bytes, which this bound catches.
             Assert.IsTrue(settings.GetMessageSize() - outgoing.LengthBytes >= 30, "estimate " + settings.GetMessageSize() + " vs wire " + outgoing.LengthBytes);
         }
@@ -338,8 +338,26 @@ namespace LmpCommonTest
         }
 
         [DataTestMethod]
-        [DataRow(1)]
-        [DataRow(32)]
+        [DataRow(0, true)]
+        [DataRow(1, false)]
+        public void ClaimLaunchSitesIsTheLastFlagAndOffWhenTheServerDoesNotSendIt(int missingBits, bool expected)
+        {
+            var factory = new ServerMessageFactory(); var peer = new NetClient(new NetPeerConfiguration("ClaimSettings"));
+            var source = factory.CreateNewMessageData<SettingsReplyMsgData>();
+            source.AgencyClaimLaunchSites = true; source.StockFullDiscountUnits = 25;
+            var outgoing = peer.CreateMessage(); source.Serialize(outgoing);
+            var incoming = peer.CreateIncomingMessage(NetIncomingMessageType.Data, outgoing.ReadBytes(outgoing.LengthBytes));
+            incoming.LengthBits = outgoing.LengthBits - missingBits;
+            var parsed = factory.CreateNewMessageData<SettingsReplyMsgData>();
+            parsed.AgencyClaimLaunchSites = true;
+            parsed.Deserialize(incoming);
+            Assert.AreEqual(expected, parsed.AgencyClaimLaunchSites);
+            Assert.AreEqual(25, parsed.StockFullDiscountUnits);
+        }
+
+        [DataTestMethod]
+        [DataRow(2)]
+        [DataRow(33)]
         [DataRow(StockTailBits)]
         public void PayloadEndingAfterTheActiveMultiplierGetsStockDefaults(int missingBits)
         {

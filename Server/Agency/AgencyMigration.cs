@@ -21,6 +21,7 @@ namespace Server.Agency
     public static class AgencyMigration
     {
         public const string DefaultAgencyName = "Default Agency";
+        public const string ServerOwnerId = "server-default";
 
         public static void RunIfNeeded()
         {
@@ -45,7 +46,7 @@ namespace Server.Agency
             {
                 Id = Guid.NewGuid(),
                 Name = DefaultAgencyName,
-                OwnerUniqueId = "server-default",
+                OwnerUniqueId = ServerOwnerId,
                 OwnerDisplayName = "server",
                 CreatedUtcTicks = DateTime.UtcNow.Ticks,
                 IsSolo = false,

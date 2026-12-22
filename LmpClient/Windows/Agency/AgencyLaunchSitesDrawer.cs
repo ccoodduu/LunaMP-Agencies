@@ -26,7 +26,9 @@ namespace LmpClient.Windows.Agency
                 var sites = snapshot.Assignments.Where(pair => pair.Value == agencyId)
                     .Select(pair => pair.Key).OrderBy(id => id, StringComparer.Ordinal).ToArray();
                 if (sites.Length == 0)
-                    GUILayout.Label("No launch sites assigned. Ask an admin to assign a site before launching.", _allowedSitesText);
+                    GUILayout.Label(SettingsSystem.ServerSettings.AgencyClaimLaunchSites
+                        ? "None yet. The first launch site you launch from becomes yours, if nobody owns it."
+                        : "No launch sites assigned. Ask an admin to assign a site before launching.", _allowedSitesText);
                 else
                 {
                     GUILayout.Label(sites.Length + (sites.Length == 1 ? " assigned site" : " assigned sites"));

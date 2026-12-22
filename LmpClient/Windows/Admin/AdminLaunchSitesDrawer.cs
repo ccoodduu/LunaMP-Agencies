@@ -42,7 +42,9 @@ namespace LmpClient.Windows.Admin
 
             GUILayout.Label("Launch-site assignments", _launchHeading);
             GUILayout.Label(SettingsSystem.ServerSettings.AgencyLaunchSitesPerAgency
-                ? "One agency per site. Agencies with no assignments cannot launch, including at KSC."
+                ? SettingsSystem.ServerSettings.AgencyClaimLaunchSites
+                    ? "One agency per site. An agency without a site gets the first free one it launches from."
+                    : "One agency per site. Agencies with no assignments cannot launch, including at KSC."
                 : "Enforcement is off. You can prepare assignments here; normal launch access still applies.", _launchText);
             if (!snapshot.Ready)
             {

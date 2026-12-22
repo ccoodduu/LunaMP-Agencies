@@ -7,6 +7,7 @@ using HarmonyLib;
 using LmpClient;
 using LmpClient.Network;
 using LmpClient.Systems.Lock;
+using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.Status;
 using LmpClient.VesselUtilities;
 using LmpCommon.Enums;
@@ -37,7 +38,7 @@ namespace LmpTestHarness
 
             _verbs["status"] = _ => Status();
             _verbs["dump"] = _ => Dump();
-            _verbs["connect"] = a => { NetworkConnection.ConnectToServer(a[0], int.Parse(a[1]), ""); return null; };
+            _verbs["connect"] = Connect;
             _verbs["disconnect"] = _ => { MainSystem.Singleton.DisconnectFromGame(); return null; };
             _verbs["scene"] = a => { HighLogic.LoadScene((GameScenes)Enum.Parse(typeof(GameScenes), a[0])); return null; };
             _verbs["launch"] = Launch;
@@ -49,7 +50,20 @@ namespace LmpTestHarness
             _verbs["hold"] = Hold;
             _verbs["switch"] = a => FlightGlobals.SetActiveVessel(FlightGlobals.Vessels.First(v => v.id == new Guid(a[0])));
             _verbs["iva"] = _ => CameraManager.Instance.SetCameraIVA();
+            _verbs["orbit"] = VesselCommands.Orbit;
+            _verbs["escape"] = _ => VesselCommands.Escape();
+            _verbs["rendezvous"] = VesselCommands.Rendezvous;
+            _verbs["approach"] = VesselCommands.Approach;
+            _verbs["undock"] = VesselCommands.Undock;
+            _verbs["ports"] = _ => VesselCommands.Ports();
+            _verbs["transfer"] = VesselCommands.Transfer;
+            _verbs["fly"] = VesselCommands.Fly;
+            _verbs["rate"] = ClockCommands.Rate;
+            _verbs["warpto"] = ClockCommands.WarpTo;
+            _verbs["clock"] = _ => ClockCommands.Clock();
             _verbs["freeiva"] = FreeIvaCommands.Run;
+            _verbs["agency"] = _ => AgencyCommands.State();
+            _verbs["clicksite"] = AgencyCommands.ClickLaunchSite;
             _verbs["shot"] = Shot;
             _verbs["quit"] = _ => { Application.Quit(); return null; };
 
@@ -125,10 +139,13 @@ namespace LmpTestHarness
                 ["loaded"] = vessel.loaded,
                 ["packed"] = vessel.packed,
                 ["situation"] = vessel.situation.ToString(),
+                ["body"] = vessel.mainBody.name,
                 ["lat"] = vessel.latitude,
                 ["lon"] = vessel.longitude,
                 ["alt"] = vessel.altitude,
                 ["srfSpeed"] = vessel.srfSpeed,
+                ["parts"] = vessel.loaded ? vessel.parts.Count : vessel.protoVessel?.protoPartSnapshots.Count,
+                ["seats"] = VesselCommands.Seats(vessel),
                 ["crew"] = vessel.GetVesselCrew().Select(c => c.name).ToList(),
                 ["control"] = LockSystem.LockQuery.GetControlLockOwner(vessel.id),
             };
@@ -155,19 +172,33 @@ namespace LmpTestHarness
             return info;
         }
 
+        private static object Connect(string[] args)
+        {
+            // Both players run on one machine, so LMP would take them for the same person and give them one agency.
+            AccessTools.PropertySetter(typeof(MainSystem), nameof(MainSystem.UniqueIdentifier))
+                .Invoke(null, new object[] { "gametest-" + SettingsSystem.CurrentSettings.PlayerName });
+            NetworkConnection.ConnectToServer(args[0], int.Parse(args[1]), "");
+            return null;
+        }
+
         private static object Launch(string[] args)
         {
             var craft = Path.Combine(KSPUtil.ApplicationRootPath, "Ships", args[0]);
             var site = args.Length > 1 ? args[1] : "LaunchPad";
             foreach (var old in ShipConstruction.FindVesselsLandedAt(HighLogic.CurrentGame.flightState, site))
                 ShipConstruction.RecoverVesselFromFlight(old, HighLogic.CurrentGame.flightState, true);
+            var manifest = Crew(craft);
+            FlightDriver.StartWithNewLaunch(craft, HighLogic.CurrentGame.flagURL, site, manifest);
+            return manifest.GetAllCrew(false).Select(c => c.name).ToList();
+        }
+
+        internal static VesselCrewManifest Crew(string craft)
+        {
             // Vessels removed between scenarios keep their crew assigned, and the next craft would launch empty.
             var aboard = HighLogic.CurrentGame.flightState.protoVessels.SelectMany(v => v.GetVesselCrew()).Select(c => c.name).ToList();
             foreach (var kerbal in HighLogic.CurrentGame.CrewRoster.Crew.Where(c => !aboard.Contains(c.name)))
                 kerbal.rosterStatus = ProtoCrewMember.RosterStatus.Available;
-            var manifest = HighLogic.CurrentGame.CrewRoster.DefaultCrewForVessel(ConfigNode.Load(craft), null, true, false);
-            FlightDriver.StartWithNewLaunch(craft, HighLogic.CurrentGame.flagURL, site, manifest);
-            return manifest.GetAllCrew(false).Select(c => c.name).ToList();
+            return HighLogic.CurrentGame.CrewRoster.DefaultCrewForVessel(ConfigNode.Load(craft), null, true, false);
         }
 
         private static object Eva()

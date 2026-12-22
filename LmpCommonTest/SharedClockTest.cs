@@ -1,0 +1,230 @@
+using LmpCommon.Time;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace LmpCommonTest
+{
+    /// <summary>
+    /// One player proposes a warp, the others accept, the slowest decides, and everybody has the same time all along.
+    /// </summary>
+    [TestClass]
+    public class SharedClockTest
+    {
+        private const double Lead = SharedClock.LeadSeconds;
+        private readonly SharedClock _clock = new SharedClock(5000);
+
+        [TestInitialize]
+        public void ThreePlayers()
+        {
+            foreach (var player in new[] { "A", "B", "C" }) _clock.Join(player);
+        }
+
+        private void Warp(double target = 0)
+        {
+            _clock.Propose("A", 1000, target, 100);
+            _clock.Accept("B", _clock.Id, 100);
+            _clock.Accept("C", _clock.Id, 100);
+            Assert.AreEqual(SharedClockState.Warping, _clock.State);
+        }
+
+        [TestMethod]
+        public void TheWarpStartsWhenTheLastPlayerAccepts()
+        {
+            Assert.IsTrue(_clock.Propose("A", 1000, 0, 100));
+            CollectionAssert.AreEqual(new[] { "B", "C" }, _clock.Missing);
+            _clock.Accept("C", _clock.Id, 101);
+            Assert.AreEqual(SharedClockState.Proposed, _clock.State);
+            Assert.AreEqual(1, _clock.Plan.RateAt(200));
+            _clock.Accept("B", _clock.Id, 101);
+            Assert.AreEqual(SharedClockState.Warping, _clock.State);
+            Assert.AreEqual(5101 + Lead, _clock.Plan.TimeAt(101 + Lead), 1e-6, "the time does not jump at the start");
+            Assert.AreEqual(5101 + Lead + 2000, _clock.Plan.TimeAt(103 + Lead), 1e-6);
+        }
+
+        [TestMethod]
+        public void APlayerAloneWarpsAtOnce()
+        {
+            _clock.Leave("B", 0);
+            _clock.Leave("C", 0);
+            _clock.Propose("A", 50, 0, 0);
+            Assert.AreEqual(50, _clock.Plan.RateAt(1));
+        }
+
+        [TestMethod]
+        public void ADeclineEndsTheProposalAndNamesThePlayer()
+        {
+            _clock.Propose("A", 1000, 0, 100);
+            Assert.IsTrue(_clock.Decline("C", _clock.Id, 101));
+            Assert.AreEqual(SharedClockState.Idle, _clock.State);
+            Assert.AreEqual(SharedClockNotice.Declined, _clock.Notice);
+            CollectionAssert.AreEqual(new[] { "C" }, _clock.NoticePlayers);
+        }
+
+        [TestMethod]
+        public void AProposalWithoutAnAnswerEnds()
+        {
+            _clock.Propose("A", 1000, 0, 100);
+            _clock.Accept("B", _clock.Id, 101);
+            Assert.IsFalse(_clock.Tick(99 + SharedClock.AnswerSeconds));
+            Assert.IsTrue(_clock.Tick(100 + SharedClock.AnswerSeconds));
+            Assert.AreEqual(SharedClockNotice.NoAnswer, _clock.Notice);
+            CollectionAssert.AreEqual(new[] { "C" }, _clock.NoticePlayers);
+        }
+
+        [TestMethod]
+        public void AnAnswerToAnOlderProposalCountsForNothing()
+        {
+            _clock.Propose("A", 1000, 0, 100);
+            var old = _clock.Id;
+            _clock.Decline("B", old, 101);
+            _clock.Propose("C", 100, 0, 105);
+            Assert.IsFalse(_clock.Accept("A", old, 106));
+            Assert.IsFalse(_clock.Decline("A", old, 106));
+            Assert.AreEqual(SharedClockState.Proposed, _clock.State);
+        }
+
+        [TestMethod]
+        public void AskingToWarpAcceptsAnotherPlayersProposal()
+        {
+            _clock.Propose("A", 1000, 0, 100);
+            _clock.Propose("B", 5, 0, 101);
+            _clock.Accept("C", _clock.Id, 101);
+            Assert.AreEqual("A", _clock.Proposer);
+            Assert.AreEqual(1000, _clock.Plan.RateAt(102), "B only pressed the key once to say yes");
+        }
+
+        [TestMethod]
+        public void TheProposerMayRaiseTheRateWhileTheOthersThink()
+        {
+            _clock.Propose("A", 5, 0, 100);
+            var id = _clock.Id;
+            _clock.Propose("A", 10, 0, 100.2);
+            Assert.AreEqual(id, _clock.Id, "an answer that is on its way still counts");
+            _clock.Accept("B", id, 101);
+            _clock.Accept("C", id, 101);
+            Assert.AreEqual(10, _clock.Plan.RateAt(102));
+        }
+
+        [TestMethod]
+        public void TheSlowestDecidesTheRate()
+        {
+            Warp();
+            Assert.IsTrue(_clock.Limit("B", 50, 110));
+            Assert.AreEqual(50, _clock.Plan.RateAt(111));
+            Assert.AreEqual("B", _clock.Slowest);
+            Assert.IsFalse(_clock.Wish("C", 100, 112), "B is slower, so nothing changes for the players");
+            Assert.IsTrue(_clock.Limit("B", 100000, 113));
+            Assert.AreEqual(100, _clock.Plan.RateAt(114));
+            Assert.AreEqual("C", _clock.Slowest);
+        }
+
+        [TestMethod]
+        public void AVesselThatCannotWarpHoldsTheClockButKeepsTheConsent()
+        {
+            _clock.Limit("B", 1, 90);
+            Warp();
+            Assert.AreEqual(1, _clock.Plan.RateAt(105));
+            Assert.AreEqual("B", _clock.Slowest);
+            _clock.Limit("B", 1000, 110);
+            Assert.AreEqual(1000, _clock.Plan.RateAt(111));
+        }
+
+        [TestMethod]
+        public void OnePlayerStopsAllWithoutAJumpInTime()
+        {
+            Warp();
+            var before = _clock.Plan.TimeAt(110 + Lead);
+            Assert.IsTrue(_clock.Stop("B", _clock.Id, 110));
+            Assert.AreEqual(SharedClockState.Idle, _clock.State);
+            Assert.AreEqual(before, _clock.Plan.TimeAt(110 + Lead), 1e-6);
+            Assert.AreEqual(before + 10, _clock.Plan.TimeAt(120 + Lead), 1e-6, "normal speed again");
+            CollectionAssert.AreEqual(new[] { "B" }, _clock.NoticePlayers);
+        }
+
+        [TestMethod]
+        public void TheWarpEndsExactlyAtItsTarget()
+        {
+            Warp(7000);
+            var arrival = 100 + Lead + (7000 - (5100 + Lead)) / 1000;
+            Assert.AreEqual(7000, _clock.Plan.TimeAt(arrival), 1e-6);
+            Assert.AreEqual(7001, _clock.Plan.TimeAt(arrival + 1), 1e-6);
+            Assert.AreEqual(1, _clock.Plan.RateAt(arrival + 0.01));
+            Assert.IsFalse(_clock.Tick(arrival - 0.1));
+            Assert.IsTrue(_clock.Tick(arrival + 0.1));
+            Assert.AreEqual(SharedClockNotice.Arrived, _clock.Notice);
+            Assert.AreEqual(7010, _clock.Plan.TimeAt(arrival + 10), 1e-6);
+        }
+
+        [TestMethod]
+        public void TwoChangesInQuickSuccessionStayInOrder()
+        {
+            Warp();
+            _clock.Limit("B", 50, 110);
+            _clock.Limit("C", 10, 110.1);
+            var last = _clock.Plan.TimeAt(108.99);
+            for (var clock = 109.0; clock < 112; clock += 0.01)
+            {
+                var time = _clock.Plan.TimeAt(clock);
+                Assert.IsTrue(time > last && time - last < 11, $"{last} to {time} at {clock}");
+                last = time;
+            }
+
+            Assert.AreEqual(10, _clock.Plan.RateAt(111));
+        }
+
+        [TestMethod]
+        public void APlayerWhoOnlyKnowsTheLatestSegmentHasTheSameTime()
+        {
+            Warp();
+            _clock.Limit("B", 50, 110);
+            var newcomer = new ClockPlan(_clock.Plan.Latest);
+            Assert.AreEqual(_clock.Plan.TimeAt(111), newcomer.TimeAt(111), 1e-6);
+        }
+
+        [TestMethod]
+        public void ANewcomerDuringAWarpDoesNotStopIt()
+        {
+            Warp();
+            _clock.Join("D");
+            Assert.AreEqual(1000, _clock.Plan.RateAt(120));
+            _clock.Limit("D", 1, 120);
+            Assert.AreEqual(1, _clock.Plan.RateAt(121));
+        }
+
+        [TestMethod]
+        public void ThePlayerWhoLeavesNoLongerHoldsTheOthersBack()
+        {
+            _clock.Propose("A", 1000, 0, 100);
+            _clock.Accept("B", _clock.Id, 101);
+            _clock.Leave("C", 102);
+            Assert.AreEqual(SharedClockState.Warping, _clock.State);
+            _clock.Limit("B", 5, 103);
+            _clock.Leave("B", 104);
+            Assert.AreEqual(1000, _clock.Plan.RateAt(105));
+            _clock.Leave("A", 106);
+            Assert.AreEqual(SharedClockState.Idle, _clock.State);
+            Assert.AreEqual(1, _clock.Plan.RateAt(107), "nobody is left to warp");
+        }
+
+        [TestMethod]
+        public void TheProposalEndsWhenItsPlayerLeaves()
+        {
+            _clock.Propose("A", 1000, 0, 100);
+            _clock.Leave("A", 101);
+            Assert.AreEqual(SharedClockState.Idle, _clock.State);
+            Assert.AreEqual(SharedClockNotice.Withdrawn, _clock.Notice);
+        }
+
+        [TestMethod]
+        public void ARequestOutsideTheRulesIsIgnored()
+        {
+            Assert.IsFalse(_clock.Propose("A", 1, 0, 100), "normal speed is not a warp");
+            Assert.IsFalse(_clock.Propose("X", 10, 0, 100), "an unknown player");
+            Assert.IsFalse(_clock.Propose("A", 10, 5000, 100), "a target in the past");
+            Assert.IsFalse(_clock.Wish("A", 1, 100), "nobody warps");
+            Warp();
+            Assert.IsFalse(_clock.Limit("A", double.NaN, 101));
+            Assert.IsFalse(_clock.Wish("A", 0, 101));
+            Assert.AreEqual(1000, _clock.Plan.RateAt(102));
+        }
+    }
+}
