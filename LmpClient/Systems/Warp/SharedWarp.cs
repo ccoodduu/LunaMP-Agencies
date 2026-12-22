@@ -30,6 +30,8 @@ namespace LmpClient.Systems.Warp
         private int _askedIndex;
         private double _sentLimit;
         private int _subspace;
+        private int _setIndex;
+        private float _refusedUntil;
 
         public static bool Enabled => SettingsSystem.ServerSettings.WarpMode == WarpMode.Shared && MainSystem.NetworkState >= ClientState.Running;
 
@@ -126,8 +128,11 @@ namespace LmpClient.Systems.Warp
             if (rate > 1)
             {
                 if (!System.CurrentlyWarping) Begin();
-                var onRails = SetRate(rate);
-                if (onRails) SetTime(clock);
+                if (SetRate(rate))
+                {
+                    SetTime(clock);
+                    IgnoreAcceleration();
+                }
             }
             else if (System.CurrentlyWarping)
             {
@@ -200,11 +205,13 @@ namespace LmpClient.Systems.Warp
         private void Begin()
         {
             _subspace = System.CurrentSubspace;
+            _setIndex = 0;
             System.SetSubspaceSilently(-1);
         }
 
         private void End(double clock)
         {
+            IgnoreAcceleration();
             SetTime(clock);
             SetRate(1);
             System.Subspaces[_subspace] = _plan.TimeAt(clock) - clock;
@@ -231,6 +238,16 @@ namespace LmpClient.Systems.Warp
         }
 
         /// <summary>
+        /// KSP calculates the acceleration from its own time steps. The steps of the plan differ a little, which looks like an
+        /// engine that is on, and KSP would refuse to warp.
+        /// </summary>
+        private static void IgnoreAcceleration()
+        {
+            if (!HighLogic.LoadedSceneIsFlight) return;
+            foreach (var vessel in FlightGlobals.VesselsLoaded) vessel.IgnoreGForces(5);
+        }
+
+        /// <summary>
         /// Puts KSP on the highest step that the rate and the own vessel allow. Returns whether the time may run faster here.
         /// </summary>
         private bool SetRate(double rate)
@@ -242,6 +259,11 @@ namespace LmpClient.Systems.Warp
             var index = 0;
             while (index + 1 < warp.warpRates.Length && warp.warpRates[index + 1] <= rate) index++;
             if (index > 0) index = OnRails(warp, index);
+
+            // KSP lowered the rate itself. Raising it at once would put the vessel on and off its rails in every frame.
+            if (TimeWarp.CurrentRateIndex < _setIndex) _refusedUntil = UnityEngine.Time.unscaledTime + 1;
+            if (index > TimeWarp.CurrentRateIndex && UnityEngine.Time.unscaledTime < _refusedUntil) index = TimeWarp.CurrentRateIndex;
+            _setIndex = index;
             if (index != TimeWarp.CurrentRateIndex)
             {
                 Applying = true;
