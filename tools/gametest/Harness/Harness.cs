@@ -25,6 +25,8 @@ namespace LmpTestHarness
         private static readonly string Dir = Path.Combine(KSPUtil.ApplicationRootPath, "harness");
         private static readonly Dictionary<KeyBinding, (float From, float Until)> Held = new Dictionary<KeyBinding, (float, float)>();
         private readonly Dictionary<string, Func<string[], object>> _verbs = new Dictionary<string, Func<string[], object>>();
+        private static readonly bool OnlyScreenshots = Environment.GetEnvironmentVariable("HARNESS_ONLY_SCREENSHOTS") == "1";
+        private static readonly int ShotWidth = int.Parse(Environment.GetEnvironmentVariable("HARNESS_SHOT_WIDTH") ?? "1280");
         private float _nextPoll;
 
         public void Awake()
@@ -40,12 +42,17 @@ namespace LmpTestHarness
             _verbs["scene"] = a => { HighLogic.LoadScene((GameScenes)Enum.Parse(typeof(GameScenes), a[0])); return null; };
             _verbs["launch"] = Launch;
             _verbs["eva"] = _ => Eva();
+            _verbs["stand"] = Stand;
+            _verbs["ignite"] = Ignite;
             _verbs["hold"] = Hold;
             _verbs["switch"] = a => FlightGlobals.SetActiveVessel(FlightGlobals.Vessels.First(v => v.id == new Guid(a[0])));
             _verbs["iva"] = _ => CameraManager.Instance.SetCameraIVA();
             _verbs["freeiva"] = FreeIvaCommands.Run;
             _verbs["shot"] = Shot;
             _verbs["quit"] = _ => { Application.Quit(); return null; };
+
+            // On a CPU one frame takes seconds. The game itself keeps its speed when only screenshots are drawn.
+            if (OnlyScreenshots) UnityEngine.Rendering.OnDemandRendering.renderFrameInterval = int.MaxValue;
 
             new HarmonyLib.Harmony("LmpTestHarness").PatchAll(typeof(Harness).Assembly);
         }
@@ -124,6 +131,9 @@ namespace LmpTestHarness
                 ["control"] = LockSystem.LockQuery.GetControlLockOwner(vessel.id),
             };
 
+            info["engines"] = !vessel.loaded ? null : vessel.FindPartModulesImplementing<ModuleEngines>()
+                .Select(e => new Dictionary<string, object> { ["ignited"] = e.EngineIgnited, ["throttle"] = e.currentThrottle }).ToList();
+
             var eva = vessel.loaded ? vessel.FindPartModuleImplementing<KerbalEVA>() : null;
             if (eva != null)
             {
@@ -149,6 +159,10 @@ namespace LmpTestHarness
             var site = args.Length > 1 ? args[1] : "LaunchPad";
             foreach (var old in ShipConstruction.FindVesselsLandedAt(HighLogic.CurrentGame.flightState, site))
                 ShipConstruction.RecoverVesselFromFlight(old, HighLogic.CurrentGame.flightState, true);
+            // Vessels removed between scenarios keep their crew assigned, and the next craft would launch empty.
+            var aboard = HighLogic.CurrentGame.flightState.protoVessels.SelectMany(v => v.GetVesselCrew()).Select(c => c.name).ToList();
+            foreach (var kerbal in HighLogic.CurrentGame.CrewRoster.Crew.Where(c => !aboard.Contains(c.name)))
+                kerbal.rosterStatus = ProtoCrewMember.RosterStatus.Available;
             var manifest = HighLogic.CurrentGame.CrewRoster.DefaultCrewForVessel(ConfigNode.Load(craft), null, true, false);
             FlightDriver.StartWithNewLaunch(craft, HighLogic.CurrentGame.flagURL, site, manifest);
             return manifest.GetAllCrew(false).Select(c => c.name).ToList();
@@ -159,9 +173,40 @@ namespace LmpTestHarness
             var part = FlightGlobals.ActiveVessel.parts.First(p => p.protoModuleCrew.Count > 0 && p.airlock != null);
             var eva = FlightEVA.fetch.spawnEVA(part.protoModuleCrew[0], part, part.airlock, true);
             if (eva == null) throw new InvalidOperationException("KSP refused the EVA");
-            // Otherwise the drop from the hatch makes the kerbal tumble, and how long it stays down varies.
-            eva.stumbleThreshold = float.MaxValue;
             return eva.vessel.id.ToString();
+        }
+
+        /// <summary>
+        /// Puts the active kerbal upright on the ground beside the vessel. A drop from the hatch often ends in a long ragdoll.
+        /// </summary>
+        private static object Stand(string[] args)
+        {
+            const int scenery = 1 << 15;
+            var vessel = FlightGlobals.ActiveVessel;
+            var eva = vessel.FindPartModuleImplementing<KerbalEVA>();
+            if (eva.OnALadder) eva.fsm.RunEvent(eva.On_ladderLetGo);
+            if (eva.isRagdoll) eva.fsm.RunEvent(eva.On_recover_start);
+            eva.stumbleThreshold = float.MaxValue;
+
+            var up = (Vector3)vessel.upAxis;
+            var beside = vessel.transform.position + (Vector3)vessel.north * float.Parse(args[0], System.Globalization.CultureInfo.InvariantCulture);
+            if (!Physics.Raycast(beside + up * 50, -up, out var ground, 200, scenery)) throw new InvalidOperationException("No ground there");
+            vessel.SetRotation(Quaternion.LookRotation(vessel.north, up));
+            vessel.SetPosition(ground.point + up * 0.4f);
+            vessel.SetWorldVelocity(Vector3d.zero);
+            return eva.fsm.currentStateName;
+        }
+
+        private static object Ignite(string[] args)
+        {
+            FlightInputHandler.state.mainThrottle = 1;
+            foreach (var engine in FlightGlobals.ActiveVessel.FindPartModulesImplementing<ModuleEngines>())
+            {
+                engine.part.force_activate();
+                engine.Activate();
+            }
+
+            return null;
         }
 
         /// <summary>
@@ -169,7 +214,7 @@ namespace LmpTestHarness
         /// </summary>
         private static object Shot(string[] args)
         {
-            var target = new RenderTexture(1280, 720, 24);
+            var target = new RenderTexture(ShotWidth, ShotWidth * 9 / 16, 24);
             foreach (var camera in Camera.allCameras.Where(c => c.targetTexture == null).OrderBy(c => c.depth))
             {
                 camera.targetTexture = target;
@@ -197,8 +242,14 @@ namespace LmpTestHarness
             return null;
         }
 
+        [HarmonyPatch(typeof(WhatsNewDialog), nameof(WhatsNewDialog.Create))]
+        private static class NoNews
+        {
+            private static bool Prefix() => false;
+        }
+
         /// <summary>
-        /// Without a graphics device, rendering a crew portrait crashes the game (seen on Linux with Wine).
+        /// Without a graphics device, rendering a crew portrait crashes the game (seen on Linux with Wine). On a CPU it is slow.
         /// </summary>
         [HarmonyPatch]
         private static class NoPortraitsWithoutGraphics
@@ -208,7 +259,7 @@ namespace LmpTestHarness
 
             private static bool Prefix(ref System.Collections.IEnumerator __result)
             {
-                if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null) return true;
+                if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null && !OnlyScreenshots) return true;
                 __result = new object[0].GetEnumerator();
                 return false;
             }

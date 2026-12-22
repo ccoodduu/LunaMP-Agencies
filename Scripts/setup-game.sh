@@ -11,7 +11,8 @@ root=${KSP_TEST_ROOT:-$HOME/KSP-TestInstalls}
 if ! command -v wine > /dev/null; then
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -qq
-    apt-get install -y -qq --no-install-recommends wine wine64 zstd > /dev/null
+    apt-get install -y -qq --no-install-recommends wine wine64 zstd \
+        xvfb libgl1 libgl1-mesa-dri libglx-mesa0 > /dev/null
 fi
 
 [ -f "$root/ksp/KSP_x64.exe" ] || bash "$files/unpack.sh" "$root"

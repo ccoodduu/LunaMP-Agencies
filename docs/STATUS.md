@@ -12,6 +12,10 @@ Newest first. One entry per work session.
 - M4 baseline: a spectator aboard can enter IVA, unbuckle and walk with FreeIva 0.2.20.2. Pilot and passenger both used
   the same kerbal.
 - In Wine `eva.playing` is empty for the player's own kerbal; compare `eva.state` there.
+- Screenshots work without a graphics card (`--screenshots B`), also with Waterfall, Stock Waterfall Effects, B9PartSwitch
+  and Firefly installed. No effect has been seen in one yet.
+- Open: scenario `plume` fails. A's booster is ignited, but B's copy of the vessel does not show `EngineIgnited` within
+  10 s. Not known yet whether LMP does not send it or the scenario starts the engine in a way LMP does not notice.
 - KSP crashed without graphics when a kerbal went on EVA: the crew portrait camera. The harness turns portraits off.
 - `HeadlessTest` failed again in the first run on a fresh machine (1 of 18) and passed in the three runs after that.
   Unexplained; `check.sh` now prints the failing test.

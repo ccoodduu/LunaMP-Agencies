@@ -52,11 +52,15 @@ Rules that keep it fast:
 
 | Cloud session | The PC |
 |---|---|
-| Everything on levels 1 to 3 | Level 4: how it looks, and graphics mods |
+| Everything on levels 1 to 3, and screenshots | Level 4: how it looks in motion, frame rate |
 
 KSP runs in the cloud in Wine without graphics, with files from a private repository. The harness reads positions,
-animation states, crew and locks from the game. It cannot show whether something looks right: that goes on the list in
-`docs/GAME-TESTS.md`. Rendering on the CPU works but gives one image every seven seconds in flight.
+animation states, crew and locks from the game.
+
+With `--screenshots B` the CPU draws the screenshots that a scenario takes of player B, and nothing in between, so the game
+keeps its speed. Look at the pictures: they end up in the run folder. Let only one instance draw: two of them need more
+than 8 GB. Drawing every frame gives one image every seven seconds in flight, so smooth motion can only be judged on
+the PC.
 
 ## Git
 

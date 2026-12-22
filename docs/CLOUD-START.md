@@ -14,6 +14,8 @@ duzos/LunaMP-Agencies and stays untouched.
    If it is not there or cannot be cloned, tell the user in one line, go on with test levels 1 and 2, and add what the
    game must prove to STATUS.md.
 
+   ModuleManager, FreeIva, Waterfall, StockWaterfallEffects, B9PartSwitch, Firefly and FireflyAPI are in its `mods` folder.
+
 The setup was tried on a clean Ubuntu 24.04, not yet in a real cloud session. Fix the scripts if they fail here.
 
 ## Work

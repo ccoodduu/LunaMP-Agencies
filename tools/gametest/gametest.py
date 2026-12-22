@@ -5,7 +5,8 @@
 
 Windows: the installs are hard links to the Steam install plus real copies of everything KSP writes, so the Steam install
 and its saves stay untouched. The games start only when the PC has been idle for ten minutes (--no-idle-check to override).
-Linux: Scripts/setup-game.sh prepares everything. The Windows game runs in Wine without graphics, so no screenshots.
+Linux: Scripts/setup-game.sh prepares everything. The Windows game runs in Wine without graphics. With --screenshots B
+the CPU draws the screenshots of B.
 """
 import argparse
 import ctypes
@@ -140,7 +141,7 @@ class Server:
 
 
 class Game:
-    def __init__(self, name, run_dir, headless=False):
+    def __init__(self, name, run_dir, headless=False, only_screenshots=False):
         self.name, self.run_dir, self.seq, self.headless = name, run_dir, 0, headless
         self.install = ROOT / name
         self.harness = self.install / "harness"
@@ -149,9 +150,9 @@ class Game:
         self.process = subprocess.Popen(
             [*WINE, str(self.install / "KSP_x64.exe"), "-popupwindow", "-screen-fullscreen", "0", "-screen-width", "1280",
              "-screen-height", "720", "-logFile", str(run_dir / f"{name}.player.log"),
-             *(["-batchmode", "-nographics"] if headless else []), *os.environ.get("KSP_ARGS", "").split()],
+             *(["-batchmode", "-nographics"] if headless else []), *(["-force-glcore"] if only_screenshots else [])],
             cwd=self.install, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            env={**os.environ, "WINEDEBUG": "-all"})
+            env={**os.environ, "WINEDEBUG": "-all", "HARNESS_ONLY_SCREENSHOTS": str(int(only_screenshots))})
 
     def send(self, verb, *args, timeout=60):
         self.seq += 1
@@ -173,7 +174,7 @@ class Game:
         if self.headless:
             return
         name = f"{self.name}_{label}"
-        self.send("shot", name)
+        self.send("shot", name, timeout=180)
         source = self.harness / f"{name}.png"
         wait(f"{self.name} screenshot", 20, lambda: source.exists() and source.stat().st_size > 0, self)
         time.sleep(0.5)
@@ -229,6 +230,7 @@ def connect(games):
     everyone = {f"Player{g.name}" for g in games}
     for game in games:
         game.until("sees the others", 30, lambda s: everyone - {f"Player{game.name}"} <= set(s["players"]))
+        time.sleep(3)
         game.shot("connected")
 
 
@@ -268,10 +270,10 @@ def eva(games):
     states = []
 
     def on_the_ground():
+        if len(states) % 12 == 0:
+            walker.send("stand", 6 if not states else 0)
+            time.sleep(0.5)
         states.append(see(walker)["eva"]["state"] or "")
-        if states[-1].startswith("Ladder"):
-            walker.send("hold", "EVA_Jump", 0.2)
-            time.sleep(1)
         return states[-1].startswith("Idle")
 
     try:
@@ -330,20 +332,46 @@ def freeiva(games):
             raise AssertionError(f"{game.name} did not walk: {states[game.name]}")
 
 
-SCENARIOS = {f.__name__: f for f in (connect, eva, freeiva)}
+def plume(games):
+    """B watches A's booster burn. The screenshots show whether effects also appear on another player's vessel."""
+    pilot, watcher = games
+    launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad")
+    launch(watcher, "VAB/Jumping Flea.craft", "Runway")
+    target = next(v["id"] for v in pilot.send("dump")["vessels"] if v["active"])
+
+    def engines(game):
+        return next((v["engines"] for v in game.send("dump")["vessels"] if v["id"] == target), None)
+
+    wait("the watcher loads the vessel", 60, lambda: engines(watcher), watcher)
+    wait("the watcher may leave the own vessel", 30, lambda: watcher.send("switch", target), watcher)
+    time.sleep(2)
+    pilot.send("ignite")
+    wait("the engine burns", 10, lambda: any(e["ignited"] for e in engines(pilot)), pilot)
+    wait("the watcher sees the engine burn", 10, lambda: any(e["ignited"] for e in engines(watcher)), watcher)
+    time.sleep(1)
+    for game in games:
+        game.shot("plume")
+    print(f"     {watcher.name} sees: {engines(watcher)}")
 
 
-def run(names, instances, mods, headless):
+SCENARIOS = {f.__name__: f for f in (connect, eva, freeiva, plume)}
+
+
+def run(names, instances, mods, headless, screenshots_of):
     run_dir = REPO / "tools/gametest/runs" / datetime.now().strftime("%Y%m%d-%H%M%S")
     run_dir.mkdir(parents=True)
     print("run", run_dir)
     build()
     for name in instances:
         deploy(name, mods)
+    display = None
+    if screenshots_of and not WINDOWS:
+        os.environ["DISPLAY"] = ":99"
+        display = subprocess.Popen(["Xvfb", ":99", "-screen", "0", "1280x1024x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     server, games, failed = Server(run_dir), [], False
     try:
         for name in instances:
-            games.append(Game(name, run_dir, headless))
+            games.append(Game(name, run_dir, headless and name != screenshots_of, name == screenshots_of))
             # Two instances that read the same hard-linked DLL at the same moment get a sharing violation.
             time.sleep(4)
         for name in names:
@@ -366,6 +394,8 @@ def run(names, instances, mods, headless):
         server.stop()
         if not WINDOWS:
             subprocess.run(["wineserver", "-k"])
+        if display:
+            display.kill()
     return failed
 
 
@@ -376,6 +406,8 @@ def main():
     parser.add_argument("--instances", default="A,B")
     parser.add_argument("--mods", default="", help="folders in the test root's mods folder, comma-separated")
     parser.add_argument("--headless", action="store_true", help="no window and no graphics device; skips screenshots")
+    parser.add_argument("--screenshots", metavar="NAME", help="for a machine without a graphics card: this instance draws, "
+                                                              "but only its screenshots. Choose the one that watches (B)")
     parser.add_argument("--no-idle-check", action="store_true")
     parser.add_argument("--wait-idle", type=float, default=0, metavar="HOURS", help="wait this long for the PC to be idle")
     args = parser.parse_args()
@@ -388,7 +420,8 @@ def main():
         time.sleep(10)
     if not args.no_idle_check and idle_seconds() < IDLE_SECONDS:
         sys.exit(f"The PC was used {idle_seconds():.0f} s ago; not starting the game.")
-    sys.exit(run(args.scenarios, instances, [m for m in args.mods.split(",") if m], args.headless or not WINDOWS))
+    sys.exit(run(args.scenarios, instances, [m for m in args.mods.split(",") if m], 
+                 args.headless or not WINDOWS, args.screenshots))
 
 
 if __name__ == "__main__":
