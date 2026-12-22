@@ -7,3 +7,5 @@ it has passed, and note the result in STATUS.md.
    frame rate is playable. Screenshots of single mods can be taken in the cloud first.
 2. **Effects on the other player's vessel in motion.** Waterfall plumes, Firefly reentry and VaporCones follow a vessel
    that another player flies.
+3. **The window "Warp together".** One player presses the warp key. The other sees who asks, at which rate, and can accept or
+   decline with the mouse and with the keys. Both see who sets the rate, and can stop.
