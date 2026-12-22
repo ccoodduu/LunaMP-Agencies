@@ -588,16 +588,13 @@ def dlc(games):
     owner = games[0]
     for craft, pocket in (("LmpDlcPart", False), ("LmpDlcCargo", False), ("Jumping Flea", True)):
         to_space_center(owner)
-        if pocket:
-            owner.send("pocket", DLC_PART)
-        owner.send("launch", f"VAB/{craft}.craft", "LaunchPad")
+        owner.send("launch", f"VAB/{craft}.craft", "LaunchPad", *([DLC_PART] if pocket else []))
         time.sleep(3)
         owner.until("back at the space center", 60, in_space_center)
         refused = owner.send("refusedparts")
         print(f"     {craft}: {refused}")
         if len(refused or []) != 1 or "(DLC)" not in refused[0]:
             raise AssertionError("the part was not refused")
-    owner.send("pocket")
     owner.send("editor")
     owner.until("editor", 60, lambda s: s["scene"] == "EDITOR")
     time.sleep(3)

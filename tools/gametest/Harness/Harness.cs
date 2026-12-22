@@ -64,7 +64,6 @@ namespace LmpTestHarness
             _verbs["freeiva"] = FreeIvaCommands.Run;
             _verbs["agency"] = _ => AgencyCommands.State();
             _verbs["clicksite"] = AgencyCommands.ClickLaunchSite;
-            _verbs["pocket"] = DlcCommands.Pocket;
             _verbs["editor"] = _ => DlcCommands.Editor();
             _verbs["hiddenparts"] = _ => DlcCommands.HiddenParts();
             _verbs["refusedparts"] = _ => DlcCommands.RefusedParts();
@@ -193,6 +192,7 @@ namespace LmpTestHarness
             foreach (var old in ShipConstruction.FindVesselsLandedAt(HighLogic.CurrentGame.flightState, site))
                 ShipConstruction.RecoverVesselFromFlight(old, HighLogic.CurrentGame.flightState, true);
             var manifest = Crew(craft);
+            if (args.Length > 2) DlcCommands.Pocket(manifest, args[2]);
             FlightDriver.StartWithNewLaunch(craft, HighLogic.CurrentGame.flagURL, site, manifest);
             return manifest.GetAllCrew(false).Select(c => c.name).ToList();
         }
