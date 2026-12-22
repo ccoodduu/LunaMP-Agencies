@@ -1,4 +1,5 @@
-﻿using LmpClient.Systems.Agency;
+﻿using LmpClient.Systems.Aboard;
+using LmpClient.Systems.Agency;
 using LmpClient.Systems.Chat;
 using LmpClient.Systems.CraftLibrary;
 using LmpClient.Systems.PlayerColorSys;
@@ -168,8 +169,24 @@ namespace LmpClient.Windows.Status
             if (agenciesOn) AgencyBadge.DrawFlag(agency, 20, 12, true, entry.Style);
             GUILayout.Label(playerStatus.PlayerName, entry.Style);
             GUILayout.FlexibleSpace();
+            DrawControlButton(playerStatus.PlayerName);
             GUILayout.Label(playerStatus.DisplayText, _stateTextStyle);
             GUILayout.EndHorizontal();
+        }
+
+        private static void DrawControlButton(string playerName)
+        {
+            var aboard = AboardSystem.Singleton;
+            if (!aboard.Others.ContainsKey(playerName)) return;
+
+            if (aboard.IsPilot)
+            {
+                if (GUILayout.Button(StatusTexts.GiveControlsBtnTxt)) aboard.AnswerControl(playerName, true);
+            }
+            else if (aboard.Pilot == playerName && GUILayout.Button(StatusTexts.AskForControlsBtnTxt))
+            {
+                aboard.AskForControl();
+            }
         }
 
         #endregion

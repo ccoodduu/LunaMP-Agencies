@@ -1,0 +1,126 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using HarmonyLib;
+using KSP.UI.Screens;
+using LmpClient.Systems.Aboard;
+using LmpClient.Systems.Lock;
+using LmpClient.Systems.VesselProtoSys;
+using UnityEngine;
+
+namespace LmpTestHarness
+{
+    /// <summary>
+    /// Several players aboard one vessel.
+    /// </summary>
+    internal static class AboardCommands
+    {
+        public static object Orbit(string[] args)
+        {
+            var body = Planetarium.fetch.Home;
+            FlightGlobals.fetch.SetShipOrbit(FlightGlobals.Bodies.IndexOf(body), 0,
+                body.Radius + double.Parse(args[0], CultureInfo.InvariantCulture) * 1000, 0, 0, 0, 0, 0);
+            return null;
+        }
+
+        /// <summary>
+        /// The Fly button of the tracking station
+        /// </summary>
+        public static object Fly(string[] args)
+        {
+            var station = UnityEngine.Object.FindObjectOfType<SpaceTracking>() ?? throw new InvalidOperationException("Not in the tracking station");
+            AccessTools.Method(typeof(SpaceTracking), "FlyVessel").Invoke(station, new object[] { FlightGlobals.Vessels.First(v => v.id == new Guid(args[0])) });
+            return null;
+        }
+
+        /// <summary>
+        /// KSP only puts a crew in the first part.
+        /// </summary>
+        public static void FillSeats(VesselCrewManifest manifest, int crew)
+        {
+            var available = HighLogic.CurrentGame.CrewRoster.Crew.Where(k => k.rosterStatus == ProtoCrewMember.RosterStatus.Available).ToList();
+            foreach (var part in manifest.PartManifests)
+                for (var seat = 0; seat < part.GetPartCrew().Length && manifest.CrewCount < crew; seat++)
+                {
+                    if (part.GetPartCrew()[seat] != null) continue;
+                    var next = available.FirstOrDefault(k => !manifest.Contains(k));
+                    if (next != null) part.AddCrewToSeat(next, seat);
+                }
+        }
+
+        /// <summary>
+        /// Every kerbal aboard: who it is, its seat, and where its body really is, relative to the interior of its part.
+        /// </summary>
+        public static object Aboard()
+        {
+            var own = AboardSystem.Singleton.OwnKerbal;
+            var walking = AboardSystem.TryGetFeet(out var part, out var posture, out var feet, out var rotation);
+            return new Dictionary<string, object>
+            {
+                ["own"] = own,
+                ["others"] = AboardSystem.Singleton.Others.Values.ToDictionary(o => o.PlayerName, o => o.KerbalName),
+                ["camera"] = CameraManager.Instance.currentCameraMode == CameraManager.CameraMode.IVA
+                    ? CameraManager.Instance.IVACameraActiveKerbal?.crewMemberName : null,
+                ["pilot"] = AboardSystem.Singleton.Pilot,
+                ["feet"] = walking ? Place(part, part.internalModel.transform.TransformPoint(feet), part.internalModel.transform.rotation * rotation) : null,
+                ["eyes"] = walking ? Place(part, InternalCamera.Instance.transform.position, InternalCamera.Instance.transform.rotation) : null,
+                ["posture"] = posture.ToString(),
+                ["crew"] = FlightGlobals.ActiveVessel.parts.SelectMany(p => p.protoModuleCrew.Select(k => new { Part = p, Kerbal = k }))
+                    .ToDictionary(c => c.Kerbal.name, c => Describe(c.Part, c.Kerbal)),
+            };
+        }
+
+        public static object Control(string[] args)
+        {
+            switch (args[0])
+            {
+                case "ask": AboardSystem.Singleton.AskForControl(); break;
+                case "give": AboardSystem.Singleton.AnswerControl(args[1], true); break;
+                case "keep": AboardSystem.Singleton.AnswerControl(args[1], false); break;
+            }
+
+            var question = UnityEngine.Object.FindObjectsOfType<PopupDialog>().FirstOrDefault(d => d.dialogToDisplay?.name == "LmpControlRequest");
+            return question?.dialogToDisplay.message;
+        }
+
+        /// <summary>
+        /// Sends our vessel in the way that makes every other player destroy and build it again.
+        /// </summary>
+        public static object Rebuild()
+        {
+            VesselProtoSystem.Singleton.MessageSender.SendVesselMessage(FlightGlobals.ActiveVessel, true, "test");
+            return null;
+        }
+
+        private static object Describe(Part part, ProtoCrewMember kerbal)
+        {
+            var body = kerbal.KerbalRef;
+            // A body out of its seat is a child of the part it is in.
+            var interior = body == null ? null : body.GetComponentInParent<InternalModel>();
+            return new Dictionary<string, object>
+            {
+                ["player"] = LockSystem.LockQuery.GetAvatarPlayer(kerbal.name),
+                ["part"] = part.flightID,
+                ["partName"] = part.partInfo.name,
+                ["seat"] = kerbal.seatIdx,
+                ["inSeat"] = body != null && kerbal.seat != null && body.transform.IsChildOf(kerbal.seat.seatTransform),
+                ["body"] = interior == null ? null : Place(interior.part, body.transform.position, body.transform.rotation),
+                ["eyes"] = interior == null ? null : Place(interior.part, body.transform.TransformPoint(body.eyeInitialPos), body.transform.rotation),
+            };
+        }
+
+        private static object Place(Part part, Vector3 position, Quaternion rotation)
+        {
+            var interior = part.internalModel.transform;
+            var local = interior.InverseTransformPoint(position);
+            var turn = Quaternion.Inverse(interior.rotation) * rotation;
+            return new Dictionary<string, object>
+            {
+                ["part"] = part.flightID,
+                ["position"] = new[] { local.x, local.y, local.z },
+                ["rotation"] = new[] { turn.x, turn.y, turn.z, turn.w },
+            };
+        }
+    }
+}

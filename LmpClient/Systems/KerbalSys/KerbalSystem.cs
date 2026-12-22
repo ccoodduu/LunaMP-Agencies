@@ -330,8 +330,8 @@ namespace LmpClient.Systems.KerbalSys
             existingProtoCrew.isBadass = newProtoCrew.isBadass;
             existingProtoCrew.inactiveTimeEnd = newProtoCrew.inactiveTimeEnd;
             existingProtoCrew.outDueToG = newProtoCrew.outDueToG;
-            existingProtoCrew.seat = newProtoCrew.seat;
-            existingProtoCrew.seatIdx = newProtoCrew.seatIdx;
+            // The seat of a kerbal in a loaded vessel is what we see, not what the sender had.
+            if (existingProtoCrew.seat == null) existingProtoCrew.seatIdx = newProtoCrew.seatIdx;
             existingProtoCrew.stupidity = newProtoCrew.stupidity;
             existingProtoCrew.trait = newProtoCrew.trait;
             existingProtoCrew.UTaR = newProtoCrew.UTaR;

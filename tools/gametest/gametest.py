@@ -273,10 +273,10 @@ def to_space_center(game):
         time.sleep(2)
 
 
-def launch(game, craft, site):
-    """Launches from the space center. One player at a time, or both get the same kerbal."""
+def launch(game, craft, site, *crew):
+    """Launches from the space center. One player at a time, or both get the same kerbal. Optional: how many kerbals."""
     to_space_center(game)
-    crew = game.send("launch", craft, site)
+    crew = game.send("launch", craft, site, *crew)
     game.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
     time.sleep(2)
     return crew
@@ -380,7 +380,80 @@ def plume(games):
     print(f"     {watcher.name} sees: {engines(watcher)}")
 
 
-SCENARIOS = {f.__name__: f for f in (connect, eva, freeiva, plume)}
+def station_with_both(games):
+    """A brings a station with four kerbals to orbit, B flies to it from the tracking station. Waits until each has a kerbal."""
+    pilot, passenger = games
+    launch(pilot, "VAB/Space Station Core.craft", "LaunchPad", 4)
+    pilot.send("orbit", 120)
+
+    def own_vessel():
+        return next(v for v in pilot.send("dump")["vessels"] if v["active"])
+
+    wait("the station is in orbit", 30, lambda: own_vessel()["situation"] == "ORBITING" and not own_vessel()["packed"], pilot)
+    station = own_vessel()["id"]
+    passenger.send("scene", "TRACKSTATION")
+    passenger.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION")
+    wait("the passenger finds the station", 30, lambda: any(v["id"] == station for v in passenger.send("dump")["vessels"]), passenger)
+    time.sleep(2)
+    passenger.send("fly", station)
+    passenger.until("aboard", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"] and s["spectating"])
+
+    def each_has_a_kerbal():
+        kerbals = {f"Player{g.name}": g.send("aboard")["own"] for g in games}
+        others = [{k: v for k, v in kerbals.items() if k != f"Player{g.name}"} for g in games]
+        return len(set(kerbals.values()) - {None}) == len(games) and all(g.send("aboard")["others"] == o for g, o in zip(games, others))
+
+    wait("each player has a kerbal and knows the other's", 20, each_has_a_kerbal)
+    return station
+
+
+def apart(one, other):
+    """Meters and degrees between two places relative to the interior of the same part."""
+    if one is None or other is None or one["part"] != other["part"]:
+        return float("inf"), 180.0
+    cosine = min(1.0, abs(sum(a * b for a, b in zip(one["rotation"], other["rotation"]))))
+    return math.dist(one["position"], other["position"]), math.degrees(2 * math.acos(cosine))
+
+
+def walk(game, seconds):
+    """Leaves the seat, walks forward and waits until the kerbal stands still. Returns the places on the way."""
+    if game.send("aboard")["camera"] is None:
+        game.send("iva")
+        time.sleep(1)
+    if game.send("freeiva", "state")["buckled"]:
+        game.send("freeiva", "unbuckle")
+    path = [game.send("aboard")["feet"]]
+    game.send("freeiva", "walk", seconds)
+    wait(f"{game.name} walks and stops", seconds + 15,
+         lambda: path.append(game.send("aboard")["feet"]) or len(path) > 4 and apart(path[-1], path[-2])[0] < 0.001 and apart(path[-1], path[0])[0] > 0.1, game)
+    return path
+
+
+def aboard(games):
+    """Both players walk around in one station, each with a kerbal of its own, and see each other. Needs --mods FreeIva,ModuleManager."""
+    pilot, passenger = games
+    station = station_with_both(games)
+    log = {"start": {g.name: g.send("aboard") for g in games}}
+    try:
+        for game in games:
+            log[f"path {game.name}"] = walk(game, 1.5)
+        time.sleep(1)
+        log["stands"] = {g.name: g.send("aboard") for g in games}
+        for owner, watcher in (games, games[::-1]):
+            mine, seen = log["stands"][owner.name], log["stands"][watcher.name]
+            body = seen["crew"][mine["own"]]
+            feet, eyes = apart(mine["feet"], body["body"]), apart(mine["eyes"], body["eyes"])
+            print(f"     {owner.name} is {mine['own']} ({mine['posture']}); {watcher.name} sees the body {feet[0] * 100:.1f} cm and "
+                  f"{feet[1]:.0f} degrees off, the eyes {eyes[0] * 100:.1f} cm")
+            if mine["camera"] != mine["own"] or feet[0] > 0.03 or feet[1] > 5:
+                raise AssertionError(f"{watcher.name} does not see {owner.name} where it is: {mine} / {body}")
+        for game in games:
+            game.shot("aboard")
+    finally:
+        (pilot.run_dir / "aboard.json").write_text(json.dumps(log, indent=1))
+
+
+SCENARIOS = {f.__name__: f for f in (connect, eva, freeiva, plume, aboard)}
 
 
 def run(names, instances, mods, headless, screenshots_of, source):

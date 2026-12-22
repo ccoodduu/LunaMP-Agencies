@@ -1,0 +1,53 @@
+using LmpClient.Base;
+using LmpClient.Base.Interface;
+using LmpClient.Network;
+using LmpClient.Systems.SettingsSys;
+using LmpCommon.Aboard;
+using LmpCommon.Message.Client;
+using LmpCommon.Message.Data.Aboard;
+using LmpCommon.Message.Interface;
+using System;
+using UnityEngine;
+
+namespace LmpClient.Systems.Aboard
+{
+    public class AboardMessageSender : SubSystem<AboardSystem>, IMessageSender
+    {
+        public void SendMessage(IMessageData msg)
+        {
+            NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<AboardCliMsg>(msg));
+        }
+
+        public void SendState(Guid vesselId, string kerbalName, CrewSeat seat, AboardPosture posture, Vector3 position, Quaternion rotation)
+        {
+            var state = Create<AboardStateMsgData>(vesselId);
+            state.KerbalName = kerbalName ?? string.Empty;
+            state.PartFlightId = seat.Part;
+            state.SeatIndex = seat.Index;
+            state.Posture = posture;
+            for (var i = 0; i < 3; i++) state.Position[i] = position[i];
+            for (var i = 0; i < 4; i++) state.Rotation[i] = rotation[i];
+            SendMessage(state);
+        }
+
+        public void SendLeft() => SendState(Guid.Empty, null, new CrewSeat(0, -1), AboardPosture.Seated, Vector3.zero, Quaternion.identity);
+
+        public void SendControlRequest(Guid vesselId) => SendMessage(Create<AboardControlRequestMsgData>(vesselId));
+
+        public void SendControlAnswer(Guid vesselId, string playerName, bool granted)
+        {
+            var answer = Create<AboardControlAnswerMsgData>(vesselId);
+            answer.PlayerName = playerName;
+            answer.Granted = granted;
+            SendMessage(answer);
+        }
+
+        private static T Create<T>(Guid vesselId) where T : AboardBaseMsgData
+        {
+            var data = NetworkMain.CliMsgFactory.CreateNewMessageData<T>();
+            data.VesselId = vesselId;
+            data.PlayerName = SettingsSystem.CurrentSettings.PlayerName;
+            return data;
+        }
+    }
+}

@@ -6,7 +6,7 @@ using UnityEngine;
 namespace LmpTestHarness
 {
     /// <summary>
-    /// Drives FreeIva through reflection, so the harness also loads without it: unbuckle, walk &lt;seconds&gt;, state.
+    /// Drives FreeIva through reflection, so the harness also loads without it: unbuckle, walk &lt;seconds&gt;, sit &lt;part&gt; &lt;seat&gt;, state.
     /// </summary>
     internal static class FreeIvaCommands
     {
@@ -25,6 +25,11 @@ namespace LmpTestHarness
                 case "walk":
                     PatchInput(addon);
                     _walkUntil = Time.unscaledTime + float.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture);
+                    break;
+                case "sit":
+                    var seat = FlightGlobals.ActiveVessel.parts.Find(p => p.flightID == uint.Parse(args[1])).internalModel.seats[int.Parse(args[2])];
+                    AccessTools.Field(addon, "TargetedSeat").SetValue(instance, seat);
+                    AccessTools.Method(addon, "Buckle").Invoke(instance, null);
                     break;
             }
 

@@ -50,6 +50,11 @@ namespace LmpTestHarness
             _verbs["switch"] = a => FlightGlobals.SetActiveVessel(FlightGlobals.Vessels.First(v => v.id == new Guid(a[0])));
             _verbs["iva"] = _ => CameraManager.Instance.SetCameraIVA();
             _verbs["freeiva"] = FreeIvaCommands.Run;
+            _verbs["orbit"] = AboardCommands.Orbit;
+            _verbs["fly"] = AboardCommands.Fly;
+            _verbs["aboard"] = _ => AboardCommands.Aboard();
+            _verbs["control"] = AboardCommands.Control;
+            _verbs["rebuild"] = _ => AboardCommands.Rebuild();
             _verbs["shot"] = Shot;
             _verbs["quit"] = _ => { Application.Quit(); return null; };
 
@@ -129,6 +134,7 @@ namespace LmpTestHarness
                 ["lon"] = vessel.longitude,
                 ["alt"] = vessel.altitude,
                 ["srfSpeed"] = vessel.srfSpeed,
+                ["rotation"] = new[] { vessel.srfRelRotation.x, vessel.srfRelRotation.y, vessel.srfRelRotation.z, vessel.srfRelRotation.w },
                 ["crew"] = vessel.GetVesselCrew().Select(c => c.name).ToList(),
                 ["control"] = LockSystem.LockQuery.GetControlLockOwner(vessel.id),
             };
@@ -166,6 +172,7 @@ namespace LmpTestHarness
             foreach (var kerbal in HighLogic.CurrentGame.CrewRoster.Crew.Where(c => !aboard.Contains(c.name)))
                 kerbal.rosterStatus = ProtoCrewMember.RosterStatus.Available;
             var manifest = HighLogic.CurrentGame.CrewRoster.DefaultCrewForVessel(ConfigNode.Load(craft), null, true, false);
+            if (args.Length > 2) AboardCommands.FillSeats(manifest, int.Parse(args[2]));
             FlightDriver.StartWithNewLaunch(craft, HighLogic.CurrentGame.flagURL, site, manifest);
             return manifest.GetAllCrew(false).Select(c => c.name).ToList();
         }

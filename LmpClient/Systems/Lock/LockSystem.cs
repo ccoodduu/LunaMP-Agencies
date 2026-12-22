@@ -102,6 +102,14 @@ namespace LmpClient.Systems.Lock
         }
 
         /// <summary>
+        /// Become the given kerbal, if no other player is
+        /// </summary>
+        public void AcquireAvatarLock(string kerbalName)
+        {
+            AcquireLock(new LockDefinition(LockType.Avatar, SettingsSystem.CurrentSettings.PlayerName, kerbalName));
+        }
+
+        /// <summary>
         /// Acquire the update lock on the given vessel
         /// </summary>
         public void AcquireUpdateLock(Guid vesselId, bool force = false, bool immediate = false)
@@ -184,6 +192,14 @@ namespace LmpClient.Systems.Lock
             {
                 ReleaseLock(new LockDefinition(LockType.Kerbal, SettingsSystem.CurrentSettings.PlayerName, kerbalName));
             }
+        }
+
+        /// <summary>
+        /// Stop being any kerbal
+        /// </summary>
+        public void ReleaseAvatarLock()
+        {
+            ReleaseAllPlayerSpecifiedLocks(LockType.Avatar);
         }
 
         /// <summary>
