@@ -33,7 +33,7 @@ that loses its last player this way disappears, with its funds and science.
   SPH); Making History adds three more. If both are taken, an agency without a site may use them as a guest.
   To change an owner: `/assignlaunchsite "Agency" "LaunchPad"`, or the admin window.
 - **From the shared base to separate bases.** Apply `bases` and restart. The players stay in the shared agency until they create
-  or join another one; the shared agency keeps its funds, craft and kerbals, a new one starts from scratch.
+  or join another one; the shared agency keeps its funds, craft and kerbals, a new one starts from scratch with four kerbals.
 
 More about each part: [launch sites](AgencyLaunchSites.md), [craft ownership](AgencyVesselOwnership.md), [trade](AgencyTrade.md),
 [relays](AgencyCommNet.md), [hidden craft](AgencyVisibility.md).

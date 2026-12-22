@@ -413,7 +413,9 @@ def bases(games):
         if game is games[0]:
             refused_everywhere(other, flea, site)
     crews = {game.name: {v["id"]: v["crew"] for v in game.send("dump")["vessels"]} for game in games}
-    print(f"     crews: {crews}")
+    print(f"     crews: {list(crews[games[0].name].values())}")
+    if crews[games[0].name] != crews[games[1].name] or not all(crews[games[0].name].values()):
+        raise AssertionError(f"both must see who flies the craft of the other agency: {crews}")
     to_space_center(games[0])
     refused_everywhere(games[0], flea, "Runway")
     offered = [set(game.send("agency")["contracts"]) for game in games]

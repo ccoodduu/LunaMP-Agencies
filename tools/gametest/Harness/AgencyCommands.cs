@@ -39,9 +39,9 @@ namespace LmpTestHarness
         /// </summary>
         public static object ClickLaunchSite(string[] args)
         {
-            var craft = Path.Combine(KSPUtil.ApplicationRootPath, "Ships", args[0]);
             var type = args[1] == "Runway" ? EditorFacility.SPH : EditorFacility.VAB;
             var facility = UnityEngine.Object.FindObjectsOfType<LaunchSiteFacility>().First(f => f.facilityType == type);
+            var craft = SaveCraft(args[0], type);
 
             var opened = false;
             EventData<GameEvents.VesselSpawnInfo>.OnEvent open = _ => opened = true;
@@ -50,14 +50,28 @@ namespace LmpTestHarness
             GameEvents.onGUILaunchScreenSpawn.Remove(open);
             if (!opened)
                 return AccessTools.Method(AccessTools.TypeByName("LmpClient.Systems.Agency.LaunchSiteAccess"), "GetBlockReason").Invoke(null, new object[] { args[1] })
-                       ?? throw new InvalidOperationException("KSP did not open the launch dialog");
+                       ?? throw new InvalidOperationException("KSP did not open the launch dialog" + Questions());
 
             GameEvents.onGUILaunchScreenDespawn.Fire();
             if (facility.launchSiteName != args[1]) throw new InvalidOperationException("The dialog would launch from " + facility.launchSiteName);
+            FlightDriver.LaunchSiteName = null;
             AccessTools.Method(typeof(LaunchSiteFacility), "shipSelected").Invoke(facility, new object[] { craft, HighLogic.CurrentGame.flagURL, Harness.Crew(craft) });
-            var questions = UnityEngine.Object.FindObjectsOfType<PopupDialog>().Select(d => d.name).ToList();
-            if (questions.Count > 0) throw new InvalidOperationException("KSP's checks before the launch ask: " + string.Join(", ", questions));
+            if (FlightDriver.LaunchSiteName != args[1]) throw new InvalidOperationException("KSP's checks before the launch stopped it" + Questions());
             return null;
+        }
+
+        private static string Questions() => ": " + string.Join(", ", UnityEngine.Object.FindObjectsOfType<PopupDialog>().Select(d => d.name));
+
+        /// <summary>
+        /// The dialog only offers what the player built, and warns when it is not made for the site.
+        /// </summary>
+        private static string SaveCraft(string craft, EditorFacility type)
+        {
+            var folder = Path.Combine(KSPUtil.ApplicationRootPath, "saves", HighLogic.SaveFolder, "Ships", type.ToString());
+            Directory.CreateDirectory(folder);
+            var saved = Path.Combine(folder, Path.GetFileName(craft));
+            File.WriteAllText(saved, File.ReadAllText(Path.Combine(KSPUtil.ApplicationRootPath, "Ships", craft)).Replace("type = VAB", "type = " + type));
+            return saved;
         }
     }
 }
