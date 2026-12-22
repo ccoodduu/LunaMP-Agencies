@@ -192,10 +192,17 @@ namespace LmpClient.Systems.Aboard
 
         public void PlayerMoved(AboardStateMsgData state)
         {
-            if (CurrentVessel != null && state.VesselId == CurrentVessel.id)
-                _others[state.PlayerName] = new PlayerAboard(state);
-            else
+            var vessel = CurrentVessel;
+            if (vessel == null || state.VesselId != vessel.id)
+            {
                 _others.Remove(state.PlayerName);
+                return;
+            }
+
+            _others[state.PlayerName] = new PlayerAboard(state);
+            var kerbal = vessel.GetVesselCrew().FirstOrDefault(k => k.name == state.KerbalName);
+            if (kerbal != null && state.KerbalName != OwnKerbal && state.Posture == AboardPosture.Seated)
+                CrewSeats.Seat(vessel, kerbal, new CrewSeat(state.PartFlightId, state.SeatIndex));
         }
 
         private void ShowOthers()
@@ -212,15 +219,10 @@ namespace LmpClient.Systems.Aboard
                 _others.Remove(gone.PlayerName);
 
             var crew = vessel.GetVesselCrew();
-            foreach (var other in _others.Values)
+            foreach (var other in _others.Values.Where(o => o.Posture != AboardPosture.Seated && o.KerbalName != OwnKerbal))
             {
                 var kerbal = crew.FirstOrDefault(k => k.name == other.KerbalName);
-                if (kerbal == null || other.KerbalName == OwnKerbal) continue;
-
-                if (other.Posture == AboardPosture.Seated)
-                    CrewSeats.Seat(vessel, kerbal, new CrewSeat(other.PartFlightId, other.SeatIndex));
-                else
-                    ShowWalking(vessel, kerbal, other);
+                if (kerbal != null) ShowWalking(vessel, kerbal, other);
             }
 
             foreach (var name in _bodies.Keys.Where(k => !_others.Values.Any(o => o.KerbalName == k && o.Posture != AboardPosture.Seated)).ToList())

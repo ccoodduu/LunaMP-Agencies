@@ -42,12 +42,15 @@ namespace LmpClient.Systems.Aboard
         }
 
         /// <summary>
-        /// Puts a kerbal that is aboard in the given seat.
+        /// Puts the kerbal of another player in the seat which that player reports. A kerbal without a player makes room.
         /// </summary>
         public static void Seat(Vessel vessel, ProtoCrewMember kerbal, CrewSeat seat)
         {
             var part = FindPart(vessel, seat.Part);
             if (part == null || !Of(vessel).TryGetValue(kerbal.name, out var now) || now.SameAs(seat)) return;
+
+            var occupant = SeatAt(part, seat.Index)?.crew;
+            if (occupant != null && LockSystem.LockQuery.GetAvatarPlayer(occupant.name) != null) return;
 
             Move(vessel, kerbal, part, seat.Index);
             Vessel.CrewWasModified(vessel);
@@ -79,26 +82,43 @@ namespace LmpClient.Systems.Aboard
         private static void Move(Vessel vessel, ProtoCrewMember kerbal, Part to, int seatIndex)
         {
             var from = vessel.parts.FirstOrDefault(p => p.protoModuleCrew.Contains(kerbal));
-            var body = kerbal.KerbalRef;
-            // KSP destroys the body of a kerbal that leaves a seat, unless the seat does not know it.
-            if (kerbal.seat != null) kerbal.seat.kerbalRef = null;
-
-            if (from != null && from == to)
-            {
-                if (to.internalModel == null) return;
-                to.internalModel.UnseatKerbal(kerbal);
-            }
-            else
+            StandUp(kerbal);
+            if (from != to)
             {
                 from?.RemoveCrewmember(kerbal);
-                if (to != null && !to.AddCrewmemberAt(kerbal, seatIndex)) to.AddCrewmember(kerbal);
+                to?.AddCrewmember(kerbal);
+                StandUp(kerbal);
             }
 
-            var interior = to?.internalModel;
-            if (interior != null && kerbal.seat == null &&
-                !(seatIndex >= 0 && seatIndex < interior.seats.Count && interior.SitKerbalAt(kerbal, interior.seats[seatIndex])))
-                interior.SitKerbalAt(kerbal, interior.GetNextAvailableSeat());
+            var seat = SeatAt(to, seatIndex);
+            var occupant = seat?.crew;
+            if (occupant != null) StandUp(occupant);
+            SitDown(kerbal, to, seat);
+            if (occupant != null) SitDown(occupant, to, null);
+            if (kerbal.seat == null) kerbal.seatIdx = seatIndex;
+        }
 
+        private static InternalSeat SeatAt(Part part, int index)
+        {
+            var seats = part?.internalModel?.seats;
+            return seats != null && index >= 0 && index < seats.Count ? seats[index] : null;
+        }
+
+        private static void StandUp(ProtoCrewMember kerbal)
+        {
+            var seat = kerbal.seat;
+            if (seat == null) return;
+            // KSP destroys the body of a kerbal that leaves a seat, unless the seat does not know it.
+            seat.kerbalRef = null;
+            seat.internalModel.UnseatKerbalAt(seat);
+        }
+
+        private static void SitDown(ProtoCrewMember kerbal, Part part, InternalSeat seat)
+        {
+            var interior = part?.internalModel;
+            if (interior != null) interior.SitKerbalAt(kerbal, seat ?? interior.GetNextAvailableSeat());
+
+            var body = kerbal.KerbalRef;
             if (kerbal.seat == null)
             {
                 if (body != null) Object.Destroy(body.gameObject);

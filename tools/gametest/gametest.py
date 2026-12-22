@@ -453,7 +453,59 @@ def aboard(games):
         (pilot.run_dir / "aboard.json").write_text(json.dumps(log, indent=1))
 
 
-SCENARIOS = {f.__name__: f for f in (connect, eva, freeiva, plume, aboard)}
+def copilot(games):
+    """B asks A for the controls and gets them, the station turns on B's keys and not on A's, and A gets them back."""
+    pilot, passenger = games
+    station = station_with_both(games)
+
+    def rotation(game):
+        return next(v["rotation"] for v in game.send("dump")["vessels"] if v["id"] == station)
+
+    def turned(one, other):
+        return math.degrees(2 * math.acos(min(1.0, abs(sum(a * b for a, b in zip(one, other))))))
+
+    def flies(player):
+        states = [(g.send("aboard")["pilot"], g.send("status")["spectating"]) for g in games]
+        return states == [(f"Player{player.name}", g is not player) for g in games]
+
+    def try_the_keys(player):
+        """How far the station turns in both games while the player holds a key, and how far the games differ then."""
+        before = [rotation(g) for g in games]
+        player.send("hold", "PITCH_DOWN", 3)
+        time.sleep(5)
+        after = [rotation(g) for g in games]
+        turns = [turned(one, other) for one, other in zip(before, after)]
+        # Brake with the opposite key, so the next turn starts from rest.
+        player.send("hold", "PITCH_UP", 3)
+        time.sleep(4)
+        return [round(t) for t in turns], round(turned(*after))
+
+    log = {"A flies, A": try_the_keys(pilot), "A flies, B": try_the_keys(passenger)}
+    passenger.send("control", "ask")
+    wait("the pilot is asked", 10, lambda: pilot.send("control", "state"), pilot)
+    pilot.send("control", "press", "Keep")
+    time.sleep(2)
+    if not flies(pilot):
+        raise AssertionError("the pilot refused and lost the controls")
+    passenger.send("control", "ask")
+    wait("the pilot is asked again", 10, lambda: pilot.send("control", "state"), pilot)
+    pilot.send("control", "press", "Give")
+    wait("the passenger flies", 10, lambda: flies(passenger))
+    time.sleep(2)
+    log |= {"B flies, B": try_the_keys(passenger), "B flies, A": try_the_keys(pilot)}
+    passenger.send("control", "give", f"Player{pilot.name}")
+    wait("the pilot flies again", 10, lambda: flies(pilot))
+    time.sleep(2)
+    log["A flies again, A"] = try_the_keys(pilot)
+    for name, (turns, differ) in log.items():
+        print(f"     {name} holds the key: turned {turns[0]} degrees for A, {turns[1]} for B, {differ} apart")
+    for name, (turns, differ) in log.items():
+        obeys = name.split()[0] == name[-1]
+        if obeys and (min(turns) < 10 or differ > 10) or not obeys and max(turns) > 3:
+            raise AssertionError(f"{name}: {turns}, {differ} degrees apart")
+
+
+SCENARIOS = {f.__name__: f for f in (connect, eva, freeiva, plume, aboard, copilot)}
 
 
 def run(names, instances, mods, headless, screenshots_of, source):
