@@ -40,7 +40,7 @@ namespace LmpTestHarness
             _verbs["dump"] = _ => Dump();
             _verbs["connect"] = Connect;
             _verbs["disconnect"] = _ => { MainSystem.Singleton.DisconnectFromGame(); return null; };
-            _verbs["scene"] = a => { HighLogic.LoadScene((GameScenes)Enum.Parse(typeof(GameScenes), a[0])); return null; };
+            _verbs["scene"] = LoadScene;
             _verbs["launch"] = Launch;
             _verbs["eva"] = _ => Eva();
             _verbs["stand"] = Stand;
@@ -182,6 +182,21 @@ namespace LmpTestHarness
             }
 
             return info;
+        }
+
+        /// <summary>
+        /// Leaves a flight like the pause menu does. The next scene loads the saved game, so without it old vessels come back.
+        /// </summary>
+        private static object LoadScene(string[] args)
+        {
+            if (HighLogic.LoadedSceneIsFlight)
+            {
+                AccessTools.Method(typeof(FlightGlobals), "ClearpersistentIdDictionaries").Invoke(null, null);
+                GamePersistence.SaveGame(HighLogic.CurrentGame.Updated(), "persistent", HighLogic.SaveFolder, SaveMode.OVERWRITE);
+            }
+
+            HighLogic.LoadScene((GameScenes)Enum.Parse(typeof(GameScenes), args[0]));
+            return null;
         }
 
         private static object Connect(string[] args)
