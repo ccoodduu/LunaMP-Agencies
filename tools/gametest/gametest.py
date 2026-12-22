@@ -364,6 +364,8 @@ def looks_the_same(owner, watcher, kerbal, what, **expected):
     def same():
         for game in (owner, watcher):
             seen[game.name] = {look: see(game, kerbal)["eva"][look] for look in LOOKS}
+            if (seen[game.name]["clip"] or "").startswith("idle_"):  # KSP plays one now and then; the list of movements compares them
+                seen[game.name]["clip"] = "idle"
         mine, theirs = seen[owner.name], seen[watcher.name]
         return mine == theirs and all(mine[look] in (value if isinstance(value, tuple) else (value,)) for look, value in expected.items())
 
