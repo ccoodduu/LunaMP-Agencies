@@ -99,7 +99,7 @@ class Server:
             "Website": "<EnableWebsite>false</EnableWebsite>",
             # Vessels inside the safety bubble around a launch site are not sent to the other players.
             "General": "<ServerName>gametest</ServerName><ModControl>false</ModControl>"
-                       "<SafetyBubbleDistance>0</SafetyBubbleDistance><NumberOfAsteroids>0</NumberOfAsteroids>"
+                       "<SafetyBubbleDistance>0</SafetyBubbleDistance><TerrainQuality>Default</TerrainQuality><NumberOfAsteroids>0</NumberOfAsteroids>"
                        "<NumberOfComets>0</NumberOfComets>",
         }.items():
             (data / "Config" / f"{kind}Settings.xml").write_text(
@@ -180,13 +180,20 @@ def idle_seconds():
 
 # --- scenarios: each gets the running games and leaves them connected ---
 
+def in_space_center(status):
+    if status["lmp"] == "Disconnected":
+        raise RuntimeError("the connection ended, see server.log for the reason")
+    return status["scene"] == "SPACECENTER" and status["lmp"] == "Running"
+
+
 def connect(games):
     """Every game joins the server and sees the other players."""
     for game in games:
         game.until("main menu", 300, lambda s: s["scene"] == "MAINMENU")
         time.sleep(3)
         game.send("connect", "127.0.0.1", PORT)
-        game.until("space center", 120, lambda s: s["scene"] == "SPACECENTER" and s["lmp"] == "Running")
+        time.sleep(3)
+        game.until("space center", 120, in_space_center)
     everyone = {f"Player{g.name}" for g in games}
     for game in games:
         game.until("sees the others", 30, lambda s: everyone - {f"Player{game.name}"} <= set(s["players"]))
@@ -255,7 +262,10 @@ def run(names, instances, mods):
         deploy(name, mods)
     server, games, failed = Server(run_dir), [], False
     try:
-        games = [Game(name, run_dir) for name in instances]
+        for name in instances:
+            games.append(Game(name, run_dir))
+            # Two instances that read the same hard-linked DLL at the same moment get a sharing violation.
+            time.sleep(4)
         for name in names:
             started = time.time()
             try:
