@@ -402,7 +402,8 @@ def looks_the_same(owner, watcher, kerbal, what, **expected):
     try:
         wait(what, 15, same, watcher)
     except TimeoutError as error:
-        raise TimeoutError(f"{error}: expected {expected}, seen {json.dumps(seen)}") from None
+        place = {name: see(owner, kerbal)[name] for name in ("lat", "lon", "alt", "situation")}
+        raise TimeoutError(f"{error}: expected {expected}, seen {json.dumps(seen)}, at {place}") from None
     print(f"     {what}: {seen[watcher.name]['clip']}", flush=True)
 
 
@@ -481,6 +482,10 @@ def evamoves(games):
         with holding(owner, "EVA_right"):
             same("side step with the jetpack", clip="jp_wkC_sideRight")
         same("stops", clip="jp_idle")
+        # Where it walked depends on how fast the machine is. Under a fin of the rocket it cannot rise.
+        ship, foot = see(owner, rocket), see(owner, kerbal)
+        degree = 600_000 * math.pi / 180
+        stand_up(owner, kerbal, 15 - (foot["lat"] - ship["lat"]) * degree, -(foot["lon"] - ship["lon"]) * degree)
         for game in games:  # the jetpack is too weak for Kerbin
             game.send("gravity", 0.16)
         with holding(owner, "EVA_Pack_up"):
@@ -640,6 +645,9 @@ def walkaround(games):
         print(f"     on foot: { {name: kerbal['name'] for name, kerbal in first.items()} }")
         if len({kerbal["id"] for kerbal in first.values()}) != len(games) or any(k["type"] != "EVA" for k in first.values()):
             raise AssertionError(f"not a kerbal for each player: {first}")
+        for name in [kerbal["name"] for kerbal in first.values()]:
+            files = list((games[0].run_dir / "server").rglob(f"{name}.txt"))
+            wait(f"the server knows that {name} is outside", 15, lambda: any("state = Assigned" in f.read_text(errors="replace") for f in files))
 
         for game, other in zip(games, reversed(games)):
             kerbal = first[other.name]["id"]

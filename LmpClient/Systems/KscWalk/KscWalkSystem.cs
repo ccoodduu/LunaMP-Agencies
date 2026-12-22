@@ -120,7 +120,7 @@ namespace LmpClient.Systems.KscWalk
         /// The other players hear that the kerbal is outside together with the vessel. If they heard it before and this game
         /// crashed, KSP would call the kerbal missing everywhere.
         /// </summary>
-        private static void SendWalkingKerbal()
+        private void SendWalkingKerbal() // KSP events do not take a static method
         {
             var vessel = FlightGlobals.ActiveVessel;
             if (vessel && vessel.id == SettingsSystem.CurrentSettings.WalkingVessel)
