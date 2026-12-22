@@ -1,0 +1,262 @@
+"""Runs scenarios in real KSP instances against a local LMP server (test levels 3 and 4 in docs/WORKFLOW.md).
+
+    python tools/gametest/gametest.py setup            create the test installs A and B
+    python tools/gametest/gametest.py run connect eva  start server and games once, run the scenarios in that order
+
+The installs are hard links to the Steam install plus real copies of everything KSP writes, so the Steam install and its
+saves stay untouched. The games start only when the PC has been idle for ten minutes (--no-idle-check to override).
+"""
+import argparse
+import ctypes
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+STEAM = Path(os.environ.get("KSP_DIR", r"C:\Program Files (x86)\Steam\steamapps\common\Kerbal Space Program"))
+ROOT = Path(os.environ.get("KSP_TEST_ROOT", Path.home() / "KSP-TestInstalls"))
+PORT = 8931
+IDLE_SECONDS = 600
+
+# KSP rewrites these, and writing through a hard link would change the Steam install.
+COPIED = {"PartDatabase.cfg", "Physics.cfg", "settings.cfg", "buildID64.txt", "Ships"}
+SKIPPED = {"saves", "Logs", "Screenshots", "KSP.log", "Launcher.exe", "Launcher_Data", "harness"}
+
+SETTINGS = """SCREEN_RESOLUTION_WIDTH = 1280
+SCREEN_RESOLUTION_HEIGHT = 720
+FULLSCREEN = False
+FRAMERATE_LIMIT = 60
+SYNC_VBL = 0
+MASTER_VOLUME = 0
+CHECK_FOR_UPDATES = False
+SIMULATE_IN_BACKGROUND = True
+"""
+
+
+def link_tree(source, target):
+    for path in source.rglob("*"):
+        if path.is_file():
+            dest = target / path.relative_to(source)
+            if not dest.exists():
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                os.link(path, dest)
+
+
+def setup(names):
+    for name in names:
+        install = ROOT / name
+        install.mkdir(parents=True, exist_ok=True)
+        for entry in STEAM.iterdir():
+            if entry.name in SKIPPED:
+                continue
+            if entry.is_dir() and entry.name in COPIED:
+                shutil.copytree(entry, install / entry.name, dirs_exist_ok=True)
+            elif entry.is_dir():
+                link_tree(entry, install / entry.name)
+            elif not (install / entry.name).exists():
+                shutil.copy2(entry, install / entry.name) if entry.name in COPIED else os.link(entry, install / entry.name)
+        (install / "saves").mkdir(exist_ok=True)
+        (install / "settings.cfg").write_text(SETTINGS)
+        print(f"{name}: {install}")
+
+
+def deploy(name):
+    data = ROOT / name / "GameData"
+    luna = data / "LunaMultiplayer"
+    shutil.rmtree(luna, ignore_errors=True)
+    shutil.copytree(REPO / "External/Dependencies/Harmony/000_Harmony", data / "000_Harmony", dirs_exist_ok=True)
+    shutil.copytree(REPO / "LmpClient/bin/Release", luna / "Plugins", ignore=shutil.ignore_patterns("Harmony"))
+    for source, target in {"Resources/Icons": "Icons", "Resources/Flags": "Flags", "Localization/XML": "Localization",
+                           "ModuleStore/XML": "PartSync"}.items():
+        shutil.copytree(REPO / "LmpClient" / source, luna / target)
+    (luna / "Button").mkdir()
+    for png in (REPO / "LmpClient/Resources").glob("*.png"):
+        shutil.copy2(png, luna / "Button")
+    (data / "LmpTestHarness").mkdir(exist_ok=True)
+    shutil.copy2(REPO / "tools/gametest/Harness/bin/Release/net472/LmpTestHarness.dll", data / "LmpTestHarness")
+    (luna / "Data").mkdir()
+    (luna / "Data/settings.xml").write_text(
+        f"<SettingStructure><PlayerName>Player{name}</PlayerName><DisclaimerAccepted>true</DisclaimerAccepted>"
+        "</SettingStructure>")
+
+
+class Server:
+    def __init__(self, run_dir):
+        data = run_dir / "server"
+        (data / "Config").mkdir(parents=True)
+        for kind, body in {
+            "Connection": f"<ListenAddress>127.0.0.1</ListenAddress><Port>{PORT}</Port><Upnp>false</Upnp>",
+            "MasterServer": "<RegisterWithMasterServer>false</RegisterWithMasterServer>",
+            "Website": "<EnableWebsite>false</EnableWebsite>",
+            # Vessels inside the safety bubble around a launch site are not sent to the other players.
+            "General": "<ServerName>gametest</ServerName><ModControl>false</ModControl>"
+                       "<SafetyBubbleDistance>0</SafetyBubbleDistance><NumberOfAsteroids>0</NumberOfAsteroids>"
+                       "<NumberOfComets>0</NumberOfComets>",
+        }.items():
+            (data / "Config" / f"{kind}Settings.xml").write_text(
+                f"<{kind}SettingsDefinition>{body}</{kind}SettingsDefinition>")
+        self.log = run_dir / "server.log"
+        self.process = subprocess.Popen(
+            ["dotnet", str(REPO / "Server/bin/Release/net10.0/Server.dll"), "--data-directory", str(data)],
+            cwd=REPO / "Server/bin/Release/net10.0", stdin=subprocess.PIPE,
+            stdout=self.log.open("w"), stderr=subprocess.STDOUT)
+        wait("server start", 60, lambda: "All systems up and running" in self.log.read_text(errors="replace"))
+
+    def stop(self):
+        self.process.kill()
+
+
+class Game:
+    def __init__(self, name, run_dir):
+        self.name, self.run_dir, self.seq = name, run_dir, 0
+        self.install = ROOT / name
+        self.harness = self.install / "harness"
+        shutil.rmtree(self.harness, ignore_errors=True)
+        self.harness.mkdir()
+        self.process = subprocess.Popen(
+            [str(self.install / "KSP_x64.exe"), "-popupwindow", "-screen-fullscreen", "0", "-screen-width", "1280",
+             "-screen-height", "720", "-logFile", str(run_dir / f"{name}.player.log")], cwd=self.install)
+
+    def send(self, verb, *args, timeout=60):
+        self.seq += 1
+        reply = self.harness / f"reply_{self.seq}.json"
+        command = self.harness / "command.txt"
+        temp = self.harness / "command.tmp"
+        temp.write_text("\t".join([str(self.seq), verb, *map(str, args)]))
+        temp.replace(command)
+        wait(f"{self.name} answers {verb}", timeout, reply.exists, self)
+        answer = json.loads(reply.read_text())
+        if not answer["ok"]:
+            raise RuntimeError(f"{self.name} {verb}: {answer['error']}")
+        return answer["result"]
+
+    def until(self, what, timeout, condition):
+        wait(f"{self.name}: {what}", timeout, lambda: condition(self.send("status")), self)
+
+    def shot(self, label):
+        name = f"{self.name}_{label}"
+        self.send("shot", name)
+        source = self.harness / f"{name}.png"
+        wait(f"{self.name} screenshot", 20, lambda: source.exists() and source.stat().st_size > 0, self)
+        time.sleep(0.5)
+        shutil.copy2(source, self.run_dir)
+
+    def stop(self):
+        if self.process.poll() is None:
+            self.process.kill()
+            self.process.wait()
+        log = self.install / "KSP.log"
+        if log.exists():
+            shutil.copy2(log, self.run_dir / f"{self.name}.KSP.log")
+
+
+def wait(what, timeout, condition, game=None):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if condition():
+            return
+        if game and game.process.poll() is not None:
+            raise RuntimeError(f"{what}: the game exited with code {game.process.returncode}")
+        time.sleep(0.25)
+    raise TimeoutError(f"{what}: not within {timeout} s")
+
+
+def idle_seconds():
+    class Info(ctypes.Structure):
+        _fields_ = [("size", ctypes.c_uint), ("time", ctypes.c_uint)]
+    info = Info(ctypes.sizeof(Info), 0)
+    ctypes.windll.user32.GetLastInputInfo(ctypes.byref(info))
+    return ((ctypes.windll.kernel32.GetTickCount() - info.time) & 0xFFFFFFFF) / 1000
+
+
+# --- scenarios: each gets the running games and leaves them connected ---
+
+def connect(games):
+    """Every game joins the server and sees the other players."""
+    for game in games:
+        game.until("main menu", 300, lambda s: s["scene"] == "MAINMENU")
+        time.sleep(3)
+        game.send("connect", "127.0.0.1", PORT)
+        game.until("space center", 120, lambda s: s["scene"] == "SPACECENTER" and s["lmp"] == "Running")
+    everyone = {f"Player{g.name}" for g in games}
+    for game in games:
+        game.until("sees the others", 30, lambda s: everyone - {f"Player{game.name}"} <= set(s["players"]))
+        game.shot("connected")
+
+
+def eva(games):
+    """B stands on the pad and watches A's kerbal walk. Records whether the kerbal also animates on B's screen."""
+    walker, watcher = games
+    watcher.send("launch", "VAB/Jumping Flea.craft", "Runway")
+    walker.send("launch", "VAB/Jumping Flea.craft", "LaunchPad")
+    for game in games:
+        game.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+    kerbal = walker.send("eva")
+    time.sleep(5)
+    samples = []
+    walker.send("hold", "EVA_forward", 8)
+    for _ in range(12):
+        time.sleep(0.5)
+        samples.append({g.name: next((v for v in g.send("dump")["vessels"] if v["id"] == kerbal), None) for g in games})
+    for game in games:
+        game.shot("eva")
+    (walker.run_dir / "eva.json").write_text(json.dumps(samples, indent=1))
+    if not any(s[watcher.name] for s in samples):
+        raise AssertionError(f"{watcher.name} never saw the kerbal")
+
+
+SCENARIOS = {f.__name__: f for f in (connect, eva)}
+
+
+def run(names, instances):
+    run_dir = REPO / "tools/gametest/runs" / datetime.now().strftime("%Y%m%d-%H%M%S")
+    run_dir.mkdir(parents=True)
+    print("run", run_dir)
+    for name in instances:
+        deploy(name)
+    server, games, failed = Server(run_dir), [], False
+    try:
+        games = [Game(name, run_dir) for name in instances]
+        for name in names:
+            started = time.time()
+            try:
+                SCENARIOS[name](games)
+                print(f"PASS {name} {time.time() - started:.0f} s", flush=True)
+            except Exception as error:
+                failed = True
+                print(f"FAIL {name} {time.time() - started:.0f} s: {error}", flush=True)
+                break
+    finally:
+        for game in games:
+            game.stop()
+        server.stop()
+    return failed
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("command", choices=["setup", "run"])
+    parser.add_argument("scenarios", nargs="*")
+    parser.add_argument("--instances", default="A,B")
+    parser.add_argument("--no-idle-check", action="store_true")
+    parser.add_argument("--wait-idle", type=float, default=0, metavar="HOURS", help="wait this long for the PC to be idle")
+    args = parser.parse_args()
+    instances = args.instances.split(",")
+    if args.command == "setup":
+        setup(instances)
+        return
+    deadline = time.time() + args.wait_idle * 3600
+    while not args.no_idle_check and idle_seconds() < IDLE_SECONDS and time.time() < deadline:
+        time.sleep(10)
+    if not args.no_idle_check and idle_seconds() < IDLE_SECONDS:
+        sys.exit(f"The PC was used {idle_seconds():.0f} s ago; not starting the game.")
+    sys.exit(run(args.scenarios, instances))
+
+
+if __name__ == "__main__":
+    main()
