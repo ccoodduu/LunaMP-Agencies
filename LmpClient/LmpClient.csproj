@@ -262,6 +262,7 @@
     <Compile Include="Harmony\UiFaultPolicy.cs" />
     <Compile Include="Harmony\TimeWarp_setMode.cs" />
     <Compile Include="Harmony\TimeWarp_setRate.cs" />
+    <Compile Include="Harmony\SharedWarpPatches.cs" />
     <Compile Include="Harmony\TrackingStationWidget_Update.cs" />
     <Compile Include="Harmony\ModuleWheelDamage_FixedUpdate.cs" />
     <Compile Include="Harmony\VesselLabels_ProcessLabel.cs" />
@@ -653,6 +654,7 @@
     <Compile Include="Windows\Systems\SystemsWindow.cs" />
     <Compile Include="Utilities\InstallChecker.cs" />
     <Compile Include="Systems\Warp\WarpSystem.cs" />
+    <Compile Include="Systems\Warp\SharedWarp.cs" />
     <Compile Include="Windows\Debug\DebugDrawer.cs" />
     <Compile Include="Windows\Debug\DebugWindow.cs" />
     <Compile Include="Windows\Mod\ModDrawer.cs" />
@@ -678,6 +680,7 @@
     <Compile Include="Windows\Vessels\Structures\VesselDisplay.cs" />
     <Compile Include="Windows\WindowUtil.cs" />
     <Compile Include="Windows\WindowsHandler.cs" />
+    <Compile Include="Windows\WarpTogether\WarpTogetherWindow.cs" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="Localization\XML\Danish\AdminWindowText.xml" />

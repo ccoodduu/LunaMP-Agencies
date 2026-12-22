@@ -13,6 +13,8 @@ namespace LmpClient.Systems.Warp
         /// </summary>
         public void OnTimeWarpChanged()
         {
+            if (SharedWarp.Enabled) return;
+
             if (TimeWarp.CurrentRateIndex > 0)
             {
                 if (!System.WarpValidation() || VesselCommon.IsSpectating)
@@ -37,6 +39,7 @@ namespace LmpClient.Systems.Warp
                 System.CurrentSubspace = System.LatestSubspace;
                 System.SyncedToLastSubspace = true;
                 System.ProcessNewSubspace();
+                if (SharedWarp.Enabled) System.SharedWarp.Ready();
             }
 
             if (SettingsSystem.ServerSettings.WarpMode == WarpMode.None)

@@ -50,6 +50,7 @@ namespace LmpTestHarness
             _verbs["switch"] = a => FlightGlobals.SetActiveVessel(FlightGlobals.Vessels.First(v => v.id == new Guid(a[0])));
             _verbs["iva"] = _ => CameraManager.Instance.SetCameraIVA();
             _verbs["orbit"] = VesselCommands.Orbit;
+            _verbs["escape"] = _ => VesselCommands.Escape();
             _verbs["rendezvous"] = VesselCommands.Rendezvous;
             _verbs["approach"] = VesselCommands.Approach;
             _verbs["undock"] = VesselCommands.Undock;
@@ -60,6 +61,9 @@ namespace LmpTestHarness
             _verbs["fly"] = VesselCommands.Fly;
             _verbs["toggle"] = VesselCommands.Toggle;
             _verbs["type"] = a => FlightGlobals.ActiveVessel.vesselType = (VesselType)Enum.Parse(typeof(VesselType), a[0]);
+            _verbs["rate"] = ClockCommands.Rate;
+            _verbs["warpto"] = ClockCommands.WarpTo;
+            _verbs["clock"] = _ => ClockCommands.Clock();
             _verbs["freeiva"] = FreeIvaCommands.Run;
             _verbs["shot"] = Shot;
             _verbs["quit"] = _ => { Application.Quit(); return null; };
@@ -136,6 +140,7 @@ namespace LmpTestHarness
                 ["loaded"] = vessel.loaded,
                 ["packed"] = vessel.packed,
                 ["situation"] = vessel.situation.ToString(),
+                ["body"] = vessel.mainBody.name,
                 ["lat"] = vessel.latitude,
                 ["lon"] = vessel.longitude,
                 ["alt"] = vessel.altitude,

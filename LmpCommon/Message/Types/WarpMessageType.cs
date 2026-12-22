@@ -6,6 +6,8 @@
         SubspacesReply = 2,
         NewSubspace = 3,
         ChangeSubspace = 4,
-        WarpingTime = 5
+        WarpingTime = 5,
+        SharedClockRequest = 6,
+        SharedClockState = 7
     }
 }
