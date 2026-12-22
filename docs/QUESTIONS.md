@@ -4,9 +4,9 @@ Each open question has the default we work with until it is answered. Answered o
 
 ## Open (2026-12-22)
 
-3. **Does every player own both DLCs?** One player has Making History 1.12.1 and Breaking Ground 1.7.1, another probably has none.
-   A player without a DLC does not see a vessel with its parts at all, only the message "missing part". **Default:** no parts
-   and launch sites from a DLC.
+3. **Shall the server refuse parts from a DLC?** One player has both DLCs (Making History 1.12.1, Breaking Ground 1.7.1), another most
+   likely has none, and would not see a vessel with their parts at all, only the message "missing part". Asked on 2026-12-22.
+   **Default:** the players agree to build without DLC parts and launch sites; the server does not check it.
 4. **Game mode?** **Default:** career. Science and sandbox must work too.
 5. **Who hosts?** **Default:** the server runs on the user's PC.
 6. **Quickload and revert?** **Default:** disabled while others are online.
