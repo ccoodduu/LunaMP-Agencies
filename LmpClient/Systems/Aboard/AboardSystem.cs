@@ -183,7 +183,12 @@ namespace LmpClient.Systems.Aboard
             var itsPosition = Vector3.zero;
             var itsRotation = Quaternion.identity;
             var walking = false;
-            WithWalker(w => walking = w.TryGetFeet(out itsPart, out itsPosture, out itsPosition, out itsRotation));
+            if (!WithWalker(w => walking = w.TryGetFeet(out itsPart, out itsPosture, out itsPosition, out itsRotation)))
+            {
+                LunaLog.LogError("[LMP]: The others will not see you walk inside vessels.");
+                Walker = null;
+            }
+
             part = itsPart;
             posture = itsPosture;
             position = itsPosition;
@@ -194,17 +199,18 @@ namespace LmpClient.Systems.Aboard
         /// <summary>
         /// An error in a system ends the connection, but a new version of another mod is no reason for that.
         /// </summary>
-        private static void WithWalker(Action<IWalker> action)
+        private static bool WithWalker(Action<IWalker> action)
         {
-            if (Walker == null) return;
+            if (Walker == null) return true;
             try
             {
                 action(Walker);
+                return true;
             }
             catch (Exception e)
             {
-                LunaLog.LogError($"[LMP]: Walking inside vessels is switched off: {e}");
-                Walker = null;
+                LunaLog.LogError($"[LMP]: Error in the mod for walking inside vessels: {e}");
+                return false;
             }
         }
 
@@ -305,7 +311,8 @@ namespace LmpClient.Systems.Aboard
             foreach (var hatch in _hatches.ToList())
             {
                 var part = CrewSeats.FindPart(CurrentVessel, hatch.Key.Key);
-                if (part != null && part.internalModel != null) WithWalker(w => w.MoveHatch(part, hatch.Key.Value, hatch.Value));
+                if (part != null && part.internalModel != null && !WithWalker(w => w.MoveHatch(part, hatch.Key.Value, hatch.Value)))
+                    _hatches.Remove(hatch.Key);
             }
         }
 
@@ -366,7 +373,7 @@ namespace LmpClient.Systems.Aboard
                 if (!walking) return;
                 CoroutineUtil.StartConditionRoutine("StandUpAfterRebuild",
                     () => WithWalker(w => w.StandUpAt(CrewSeats.FindPart(CurrentVessel, partId), position, rotation)),
-                    () => Walker != null && CurrentVessel != null && CrewSeats.FindPart(CurrentVessel, partId)?.internalModel != null, 300);
+                    () => Walker != null && CurrentVessel != null && !CurrentVessel.packed && CrewSeats.FindPart(CurrentVessel, partId)?.internalModel != null, 1000);
             };
         }
 
