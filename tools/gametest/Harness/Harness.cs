@@ -43,6 +43,9 @@ namespace LmpTestHarness
             _verbs["launch"] = Launch;
             _verbs["eva"] = _ => Eva();
             _verbs["stand"] = Stand;
+            _verbs["gravity"] = Gravity;
+            _verbs["sea"] = _ => Sea();
+            _verbs["stumble"] = _ => { var eva = FlightGlobals.ActiveVessel.evaController; eva.fsm.RunEvent(eva.On_stumble); return null; };
             _verbs["record"] = _ => { EvaRecorder.Clear(); return null; };
             _verbs["recorded"] = _ => EvaRecorder.Changes;
             _verbs["ignite"] = Ignite;
@@ -211,6 +214,34 @@ namespace LmpTestHarness
             vessel.SetPosition(ground.point + up * 0.4f);
             vessel.SetWorldVelocity(Vector3d.zero);
             return eva.fsm.currentStateName;
+        }
+
+        /// <summary>
+        /// Makes Kerbin pull like a smaller body, in Kerbin's own gravity. KSP picks the way a kerbal walks by it.
+        /// </summary>
+        private static object Gravity(string[] args)
+        {
+            var gees = float.Parse(args[0], System.Globalization.CultureInfo.InvariantCulture);
+            FlightGlobals.GetHomeBody().GeeASL = gees;
+            PhysicsGlobals.GraviticForceMultiplier = gees;
+            return null;
+        }
+
+        /// <summary>
+        /// Puts the active kerbal into the sea east of the space center. Answers how many meters it moved.
+        /// </summary>
+        private static object Sea()
+        {
+            var vessel = FlightGlobals.ActiveVessel;
+            var body = vessel.mainBody;
+            var degreesPerMeter = 180 / (Math.PI * body.Radius);
+            var longitude = vessel.longitude;
+            while (body.TerrainAltitude(vessel.latitude, longitude, true) > -5) longitude += 20 * degreesPerMeter;
+
+            var meters = (longitude - vessel.longitude) / degreesPerMeter;
+            vessel.SetPosition(body.GetWorldSurfacePosition(vessel.latitude, longitude, 0));
+            vessel.SetWorldVelocity(Vector3d.zero);
+            return Math.Round(meters);
         }
 
         private static object Ignite(string[] args)

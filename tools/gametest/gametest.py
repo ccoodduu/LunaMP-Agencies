@@ -441,6 +441,14 @@ def evamoves(games):
         wait("the kerbal is down again", 30, lambda: see(owner, kerbal)["eva"]["state"].startswith("Idle (Grounded)"), owner)
         owner.send("hold", "EVA_TogglePack", 0.1)
         same("jetpack in", clip="idle", jetpack=False)
+
+        for game in games:
+            game.send("gravity", 0.16)
+        with holding(owner, "EVA_forward"):
+            same("walks in low gravity", clip="wkC_loG_forward")
+        for game in games:
+            game.send("gravity", 1)
+        same("stands in normal gravity", clip="idle")
     finally:
         played = [movements(game, kerbal, 0) for game in games]
         (owner.run_dir / "evamoves.json").write_text(json.dumps(dict(zip([g.name for g in games], played)), indent=1))
@@ -453,6 +461,14 @@ def evamoves(games):
         raise AssertionError(f"other movements or another order, see evamoves.json:\n{mine}\n{theirs}")
     delays = [seen - done for (done, _), (seen, _) in zip(mine[1:], theirs[1:])]
     print(f"     {len(mine)} movements in the same order, seen {min(delays):.2f} to {max(delays):.2f} s later")
+
+    owner.send("stumble")
+    wait(f"{watcher.name} sees the kerbal fall", 15, lambda: see(watcher, kerbal)["eva"]["clip"] == "suspended", watcher)
+    if see(owner, kerbal)["eva"]["state"] != "Ragdoll" or see(watcher, kerbal)["eva"]["ragdoll"]:
+        raise AssertionError("only the owner's kerbal may have loose limbs")
+    with holding(owner, "EVA_forward"):
+        same("gets up", clip=("stUp_front", "stUp_back"))
+    same("stands again", clip="idle")
 
     owner.send("switch", rocket)
     wait("the watcher may leave the own kerbal", 30, lambda: watcher.send("switch", kerbal), watcher)
@@ -468,6 +484,11 @@ def evamoves(games):
     print(f"     walked {meters(start, ends[1]):.1f} m for {watcher.name}, {meters(*ends):.2f} m apart")
     if meters(start, ends[1]) < 1 or meters(*ends) > 0.5:
         raise AssertionError("the kerbal did not walk for the new owner, or the games disagree")
+
+    print(f"     swims {watcher.send('sea')} m away")
+    same("swims on the spot", clip="swim_idle")
+    with holding(watcher, "EVA_forward"):
+        same("swims", clip="swim_forward")
 
 
 def freeiva(games):
