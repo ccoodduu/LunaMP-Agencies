@@ -615,7 +615,39 @@ def board(games):
         sees_the_other(states, owner, watcher)
 
 
-SCENARIOS = {f.__name__: f for f in (connect, eva, freeiva, plume, aboard, copilot, board)}
+def tmp_sas(games):
+    pilot, passenger = games
+    station = station_with_both(games)
+    start = time.time()
+    first = []
+
+    def sample(label, seconds):
+        until = time.time() + seconds
+        while time.time() < until:
+            row = []
+            for g in games:
+                v = next(v for v in g.send("dump")["vessels"] if v["id"] == station)
+                first.append(v["rotation"]) if len(first) < 2 else None
+                angle = math.degrees(2 * math.acos(min(1.0, abs(sum(a * b for a, b in zip(v["rotation"], first[0]))))))
+                row += [v["sas"], round(v["turns"], 2), round(angle, 1)]
+            print("    ", label, round(time.time() - start, 1), *row, flush=True)
+            time.sleep(0.4)
+
+    sample("idle", 2)
+    pilot.send("hold", "PITCH_DOWN", 1.5)
+    sample("hold", 3)
+    pilot.send("control", "halt")
+    sample("halt", 3)
+    pilot.send("control", "sas")
+    sample("sas", 5)
+    pilot.send("hold", "PITCH_DOWN", 1.5)
+    sample("sas+hold", 8)
+    pilot.send("control", "sas")
+    pilot.send("control", "halt")
+    sample("off+halt", 4)
+
+
+SCENARIOS = {f.__name__: f for f in (connect, eva, freeiva, plume, aboard, copilot, board, tmp_sas)}
 
 
 def run(names, instances, mods, headless, screenshots_of, source):
