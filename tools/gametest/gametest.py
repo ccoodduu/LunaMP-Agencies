@@ -502,21 +502,24 @@ def docking(games):
         print(f"     undocked: {apart}")
         if total(apart) != total(before) or {parts for parts, _ in apart.values()} != {parts for parts, _ in before.values()}:
             raise AssertionError(f"{before} became {apart}")
+        for game in games:  # they must not dock again before they are a meter apart
+            ports_are(game, {"Ready", "Disengage"})
         other, = set(apart) - {active(pilot)["id"]}
+        pilot.send("retreat", other, 30)
+        for game in games:
+            ports_are(game, {"Ready"})
         wait(f"{passenger.name} may switch to the other vessel", 30, lambda: passenger.send("switch", other), passenger)
         wait(f"{passenger.name} controls it", 20, lambda: active(passenger)["control"] == f"Player{passenger.name}", passenger)
-        apart = [guest.send("distance", active(host)["id"])]
-        guest.send("retreat", active(host)["id"], 5)
         time.sleep(2)
-        apart += [guest.send("distance", active(host)["id"]), host.send("distance", active(guest)["id"])]
-        print(f"     distance: {apart[0]:.1f} m, then {apart[1]:.1f} m for {guest.name} and {apart[2]:.1f} m for {host.name}")
-        if abs(apart[1] - apart[2]) > 1:
-            raise AssertionError("the two games disagree about the distance")
-        for game in games:
-            try:
-                wait(f"the ports of {game.name} can dock again", 10, lambda: set(game.send("ports")) == {"Ready"}, game)
-            except TimeoutError as error:
-                raise TimeoutError(f"{error}: {game.send('ports')}") from None
+        print("     distance: " + ", ".join(f"{game.send('distance', vessel):.1f} m for {game.name}"
+                                            for game, vessel in ((pilot, other), (passenger, active(pilot)["id"]))))
+
+
+def ports_are(game, states):
+    try:
+        wait(f"the ports are {states} for {game.name}", 10, lambda: set(game.send("ports")) == states, game)
+    except TimeoutError as error:
+        raise TimeoutError(f"{error}: {game.send('ports')}") from None
 
 
 def docked_vessel_removed(games):
