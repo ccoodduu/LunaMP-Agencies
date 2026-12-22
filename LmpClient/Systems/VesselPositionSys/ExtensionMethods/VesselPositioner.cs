@@ -59,7 +59,7 @@ namespace LmpClient.Systems.VesselPositionSys.ExtensionMethods
             var rotation = (Quaternion)lerpedBody.rotation * currentSurfaceRelRotation;
             var position = vessel.situation <= Vessel.Situations.FLYING ?
                 lerpedBody.GetWorldSurfacePosition(vessel.latitude, vessel.longitude, vessel.altitude) :
-                vessel.orbit.getPositionAtUT(TimeSyncSystem.UniversalTime);
+                vessel.orbit.getPositionAtUT(TimeSyncSystem.UniversalTime) - rotation * vessel.localCoM; //The orbit is that of the center of mass
 
             SetVesselPositionAndRotation(vessel, position, rotation);
         }
