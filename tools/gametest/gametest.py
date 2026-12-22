@@ -85,10 +85,12 @@ def setup(names):
 
 
 def build(source):
+    shutil.rmtree(source / "LmpClient/bin/Release", ignore_errors=True)  # may hold a DLL of another branch
     frameworks = source / "External/Nuget/Microsoft.NETFramework.ReferenceAssemblies.net472.1.0.3/build"
     for project, options in {source / "Server/Server.csproj": [],
                              source / "LmpClient/LmpClient.csproj": [f"-p:TargetFrameworkRootPath={frameworks}"],
-                             REPO / "tools/gametest/Harness/Harness.csproj": [f"-p:Client={source / 'LmpClient/bin/Release'}"]}.items():
+                             REPO / "tools/gametest/Harness/Harness.csproj": [f"-p:Client={source / 'LmpClient/bin/Release'}"],
+                             REPO / "tools/gametest/BrokenMod/BrokenMod.csproj": [f"-p:TargetFrameworkRootPath={frameworks}"]}.items():
         result = subprocess.run(["dotnet", "build", str(project), "-c", "Release", "-v", "q", "-nologo", *options], cwd=source,
                                 capture_output=True, text=True)
         if result.returncode:
@@ -115,6 +117,7 @@ def deploy(name, mods, source):
     (data / "LmpTestHarness").mkdir(exist_ok=True)
     harness = REPO / "tools/gametest/Harness/bin/Release/net472"
     shutil.copy2(harness / "LmpTestHarness.dll", data / "LmpTestHarness")
+    shutil.copy2(REPO / "tools/gametest/BrokenMod/bin/Release/net472/LmpBrokenMod.dll", data / "LmpTestHarness")
     if not (luna / "Plugins/Newtonsoft.Json.dll").exists():  # plain LunaMultiplayer
         shutil.copy2(harness / "Newtonsoft.Json.dll", data / "LmpTestHarness")
         for library in (REPO / "External/KSPRuntime").glob("*.dll"):
@@ -135,7 +138,7 @@ class Server:
             "MasterServer": "<RegisterWithMasterServer>false</RegisterWithMasterServer>",
             "Website": "<EnableWebsite>false</EnableWebsite>",
             # Vessels inside the safety bubble around a launch site are not sent to the other players.
-            "General": "<ServerName>gametest</ServerName><ModControl>false</ModControl>"
+            "General": "<ServerName>gametest</ServerName>"
                        "<SafetyBubbleDistance>0</SafetyBubbleDistance><TerrainQuality>Default</TerrainQuality><NumberOfAsteroids>0</NumberOfAsteroids>"
                        "<NumberOfComets>0</NumberOfComets>",
         }.items():
