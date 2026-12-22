@@ -373,6 +373,17 @@ def holding(game, *keys):
             game.send("hold", key, 0)
 
 
+def picture_of(game, vessel, label):
+    """The whole screen, with the camera close to a vessel. KSP hangs the camera on what it looks at, and it would be gone with
+    a vessel that LMP loads again, so it goes back at once."""
+    if game.headless:
+        return
+    own = next(v["id"] for v in game.send("dump")["vessels"] if v["active"])
+    game.send("look", vessel, 4)
+    game.shot(label, whole_screen=True)
+    game.send("look", own, 10)
+
+
 LOOKS = ("clip", "jetpack", "thrusters", "lamp", "helmet", "neckRing", "visor")
 
 
@@ -416,8 +427,7 @@ def evamoves(games):
 
     try:
         same("holds on to the ladder", clip="ladder_idle")
-        watcher.send("look", kerbal, 4)
-        watcher.shot("evaladder", whole_screen=True)
+        picture_of(watcher, kerbal, "evaladder")
         for key in ("EVA_back", "EVA_forward"):
             owner.send("hold", key, 0.5)
             time.sleep(1.5)
@@ -438,7 +448,7 @@ def evamoves(games):
         same("lamp on", lamp=True)
         owner.send("hold", "EVA_Helmet", 0.1)
         same("helmet off", helmet=False)
-        watcher.shot("evahelmet")
+        picture_of(watcher, kerbal, "evahelmet")
         owner.send("hold", "EVA_Helmet", 0.1)
         same("helmet on", helmet=True)
         owner.send("hold", "EVA_Lights", 0.1)
@@ -446,7 +456,7 @@ def evamoves(games):
 
         owner.send("hold", "EVA_TogglePack", 0.1)
         same("jetpack out", clip="jp_idle", jetpack=True)
-        watcher.shot("evajetpack")
+        picture_of(watcher, kerbal, "evajetpack")
         with holding(owner, "EVA_back"):
             same("walks back with the jetpack", clip="jp_wkC_backwards")
         same("stops", clip="jp_idle")
@@ -597,8 +607,7 @@ def walkaround(games):
         kerbal = first[walker.name]["id"]
         with holding(walker, "EVA_forward"):
             looks_the_same(walker, watcher, kerbal, f"{watcher.name} sees {walker.name} walk", clip="wkC_forward")
-            watcher.send("look", kerbal, 5)
-            watcher.shot("walkaround", whole_screen=True)
+            picture_of(watcher, kerbal, "walkaround")
         looks_the_same(walker, watcher, kerbal, f"{watcher.name} sees {walker.name} stand", clip="idle")
         # Taking a picture stops the game of the watcher for seconds, and then it catches up.
         wait("both see the kerbal at the same place", 10, lambda: meters(see(walker, kerbal), see(watcher, kerbal)) < 0.1, watcher)

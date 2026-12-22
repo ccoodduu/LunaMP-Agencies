@@ -43,23 +43,28 @@ namespace LmpClient.Systems.KscWalk
         }
 
         /// <summary>
-        /// Asks the server for a kerbal. The walk starts when the server confirms that nobody else uses it.
+        /// Goes on with the kerbal of the last walk if it still stands outside, or every walk would leave one behind. A new one
+        /// starts when the server confirms that nobody else uses it.
         /// </summary>
         public void StartWalk()
         {
             if (!Available) return;
+
+            var outside = OwnKerbalOutside();
+            if (outside)
+            {
+                Fly(outside);
+                return;
+            }
+
             _taken.Clear();
             AskForNextKerbal();
         }
 
-        /// <summary>
-        /// The kerbal of the last walk goes first, also when it still stands outside, or every walk would leave one behind.
-        /// </summary>
         private void AskForNextKerbal()
         {
-            var own = SettingsSystem.CurrentSettings.WalkingKerbal;
-            var outside = _taken.Contains(own) ? null : Outside(own);
-            _kerbal = outside ? own : KerbalsAtHome().Where(k => !_taken.Contains(k) && !IsUsedByOther(k)).OrderByDescending(k => k == own).FirstOrDefault();
+            _kerbal = KerbalsAtHome().Where(k => !_taken.Contains(k) && !IsUsedByOther(k))
+                .OrderByDescending(k => k == SettingsSystem.CurrentSettings.WalkingKerbal).FirstOrDefault();
             if (_kerbal == null)
             {
                 LunaScreenMsg.PostScreenMessage("Every kerbal is in use. Hire one in the Astronaut Complex.", 5, ScreenMessageStyle.UPPER_CENTER);
@@ -67,9 +72,7 @@ namespace LmpClient.Systems.KscWalk
             }
 
             _askedAt = Time.realtimeSinceStartup;
-            // Whoever is near a kerbal that stands around has its kerbal lock. Only the control lock says that it is in use.
-            if (outside) LockSystem.Singleton.AcquireControlLock(outside.id);
-            else LockSystem.Singleton.AcquireKerbalLock(_kerbal);
+            LockSystem.Singleton.AcquireKerbalLock(_kerbal);
         }
 
         private void StartWhenKerbalIsOurs()
@@ -77,14 +80,16 @@ namespace LmpClient.Systems.KscWalk
             if (_kerbal == null) return;
 
             var kerbal = _kerbal;
-            var outside = Outside(kerbal, true);
-            var owner = outside ? LockSystem.LockQuery.GetControlLockOwner(outside.id) : LockSystem.LockQuery.GetKerbalLockOwner(kerbal);
-            if (owner == SettingsSystem.CurrentSettings.PlayerName)
+            if (LockSystem.LockQuery.KerbalLockBelongsToPlayer(kerbal, SettingsSystem.CurrentSettings.PlayerName))
             {
                 _kerbal = null;
-                if (HighLogic.LoadedScene == GameScenes.SPACECENTER) Walk(kerbal, outside);
+                if (HighLogic.LoadedScene != GameScenes.SPACECENTER) return;
+
+                SettingsSystem.CurrentSettings.WalkingKerbal = kerbal;
+                SettingsSystem.SaveSettings();
+                Fly(PutOnFoot(HighLogic.CurrentGame.CrewRoster[kerbal]));
             }
-            else if (!string.IsNullOrEmpty(owner))
+            else if (IsUsedByOther(kerbal))
             {
                 _taken.Add(kerbal);
                 AskForNextKerbal();
@@ -100,13 +105,13 @@ namespace LmpClient.Systems.KscWalk
             !LockSystem.LockQuery.KerbalLockBelongsToPlayer(kerbal, SettingsSystem.CurrentSettings.PlayerName);
 
         /// <summary>
-        /// The kerbal as it stands around the space center, or null. Without <paramref name="alsoInUse"/> only when nobody moves it.
+        /// Or null. Whoever is near a kerbal that stands around has its kerbal lock, so only the control lock says that it is in use.
         /// </summary>
-        private static Vessel Outside(string kerbal, bool alsoInUse = false) => FlightGlobals.Vessels.FirstOrDefault(v => v && v.isEVA
-            && v.vesselName == kerbal && v.LandedOrSplashed && v.mainBody == FlightGlobals.GetHomeBody()
-            && (alsoInUse || !LockSystem.LockQuery.ControlLockExists(v.id))
-            && (!AgencySystem.OwnershipEnabled || AgencySystem.Singleton.CanControlVessel(v.id))
-            && Vector3d.Distance(v.GetWorldPos3D(), LaunchPad().Position) < ReachMeters);
+        private static Vessel OwnKerbalOutside() => FlightGlobals.Vessels.FirstOrDefault(v => v && v.isEVA
+            && v.vesselName == SettingsSystem.CurrentSettings.WalkingKerbal && v.LandedOrSplashed
+            && v.mainBody == FlightGlobals.GetHomeBody() && Vector3d.Distance(v.GetWorldPos3D(), LaunchPad().Position) < ReachMeters
+            && !LockSystem.LockQuery.ControlLockExists(v.id)
+            && (!AgencySystem.OwnershipEnabled || AgencySystem.Singleton.CanControlVessel(v.id)));
 
         private static IEnumerable<string> KerbalsAtHome()
         {
@@ -115,12 +120,8 @@ namespace LmpClient.Systems.KscWalk
                 .Where(c => c.rosterStatus == ProtoCrewMember.RosterStatus.Available && !c.inactive && !aboard.Contains(c.name)).Select(c => c.name);
         }
 
-        private static void Walk(string kerbal, Vessel outside)
+        private static void Fly(Vessel vessel)
         {
-            SettingsSystem.CurrentSettings.WalkingKerbal = kerbal;
-            SettingsSystem.SaveSettings();
-
-            var vessel = outside ? outside : PutOnFoot(HighLogic.CurrentGame.CrewRoster[kerbal]);
             GamePersistence.SaveGame("persistent", HighLogic.SaveFolder, SaveMode.OVERWRITE);
             FlightDriver.StartAndFocusVessel("persistent", FlightGlobals.Vessels.IndexOf(vessel));
         }
