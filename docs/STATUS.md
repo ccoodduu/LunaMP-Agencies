@@ -10,6 +10,11 @@ Newest first. One entry per work session.
 - `plume` settled: LMP does send that an engine starts, but the receiver only stored it in the saved vessel. The engine on
   the other screen stayed off until the vessel was loaded again. Same for parachutes. Both now start there at once;
   only the engine is proven in the game.
+- M0 is finished. Plain LunaMultiplayer (71519447) went through the same scenarios with `--source`: `connect` and `eva` pass
+  with the same numbers and the same stale pose, `plume` fails for the reason above. So the fork does not lose anything in
+  the basics, and stays the base project. Plain LunaMultiplayer needed the two network fixes to run here at all.
+- `main` contains LunaMultiplayer's commits up to 71519447; `connect`, `eva` and `plume` pass on it.
+- The second test install has its own files now. With shared files, parts went missing at random in Wine.
 - `LmpMasterServerTest` needs ipapi.co or iplocate.io and is skipped where the network blocks both.
 
 ## 2026-12-22 — KSP on Linux and the first tests in the game (`test/game-harness`)
