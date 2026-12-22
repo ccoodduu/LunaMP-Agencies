@@ -600,7 +600,7 @@ def dlc(games):
     time.sleep(3)
     hidden = owner.send("hiddenparts")
     print(f"     hidden in the editor: {hidden}")
-    if hidden != [DLC_PART]:
+    if set(hidden) != {DLC_PART, "PotatoRoid", "PotatoComet"}:  # KSP hides the asteroid and the comet
         raise AssertionError("the editor hides other parts")
     to_space_center(owner)
     launch(owner, "VAB/Jumping Flea.craft", "LaunchPad")
