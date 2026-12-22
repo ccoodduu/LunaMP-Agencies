@@ -12,7 +12,9 @@ Several players aboard one vessel, each with a kerbal of their own. They see eac
 - A hatch that one player opens is open for everybody aboard.
 - The status window has a button next to each player aboard: "Ask for the controls" next to the pilot, "Give the
   controls" for the pilot. The pilot gets a question and says yes or no. When the pilot leaves, the next one aboard flies.
-- When the part with your seat undocks or decouples, you go with it. Nobody flies it yet, so you do.
+- When the part with your seat undocks or decouples, you stay that kerbal and follow when the vessels are 20 m apart. Nobody
+  flies the part yet, so you do. Earlier the vessels could be inside each other, because two games never have them at exactly
+  the same distance. With KSP's key for the next vessel you can go there at once.
 - In a vessel of another agency you get no kerbal and look through the eyes of its crew.
 - More players than kerbals: you look through the eyes of somebody else and cannot leave the seat. You get the first
   kerbal that becomes free.

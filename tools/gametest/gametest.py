@@ -953,7 +953,7 @@ def board(games):
 
 
 def split(games):
-    """The part where B is leaves the station. B goes with it, still in the cabin at the same place, and flies it."""
+    """The part where B is leaves the station. B follows when there is room, still in the cabin at the same place, and flies it."""
     pilot, passenger = games
     station = station_with_both(games)
     before = passenger.send("aboard")
@@ -965,19 +965,25 @@ def split(games):
     walk(passenger, 1)
     place = passenger.send("aboard")["feet"]
     pilot.send("decouple", part)
+    time.sleep(3)
+    mine = passenger.send("aboard")
+    if active(passenger)["id"] != station or mine["own"] != own:
+        raise AssertionError(f"the passenger does not wait for room between the vessels: {active(passenger)}, {mine['own']}")
+    other = next(k for k, v in vessels(pilot).items() if own in v["crew"])
+    pilot.send("retreat", other, 30)
 
     def went_along():
         status = active(passenger)
-        return status["id"] != station and status["control"] == f"Player{passenger.name}" and not passenger.send("status")["spectating"]
+        return status["id"] == other and status["control"] == f"Player{passenger.name}" and not passenger.send("status")["spectating"]
 
     wait("the passenger flies the part that left", 15, went_along, passenger)
     stands_again(passenger, place)
     time.sleep(2)
     mine, theirs = passenger.send("aboard"), pilot.send("aboard")
-    crews = agree(games, "both see the same crews", 15, lambda v: {k: sorted(x["crew"]) for k, x in v.items() if x["crew"]})
+    crews = agree(games, "both see the same crews", 15, lambda v: {k: sorted(v[k]["crew"]) for k in (station, other)})
     print(f"     {passenger.name} is {mine['own']} and flies {active(passenger)['parts']} parts, {pilot.name} is {theirs['own']} "
           f"with {active(pilot)['parts']} parts: {list(crews.values())}")
-    if mine["own"] != own or active(pilot)["id"] != station or sum(map(len, crews.values())) != 4 or len(crews) != 2:
+    if mine["own"] != own or active(pilot)["id"] != station or sum(map(len, crews.values())) != 4 or own not in crews[other]:
         raise AssertionError(f"{before} became {mine} and {theirs}")
 
 

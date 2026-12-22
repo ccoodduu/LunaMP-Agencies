@@ -33,6 +33,12 @@ namespace LmpClient.Systems.Aboard
         /// </summary>
         private const float WaitForKerbal = 3f;
 
+        /// <summary>
+        /// Two games never have two vessels at exactly the same distance. Closer than this, the vessels could be inside each other
+        /// when another player begins to fly one of them.
+        /// </summary>
+        private const float SafeGap = 20f;
+
         private readonly Dictionary<string, PlayerAboard> _others = new Dictionary<string, PlayerAboard>();
         private readonly Dictionary<string, KerbalBody> _bodies = new Dictionary<string, KerbalBody>();
 
@@ -157,7 +163,13 @@ namespace LmpClient.Systems.Aboard
             }
 
             var vessel = CurrentVessel;
-            if (vessel == null || KerbalWentAway(vessel, own)) return;
+            if (vessel == null) return;
+            if (KerbalIsAway(vessel, own))
+            {
+                if (vessel == CurrentVessel)
+                    LunaScreenMsg.PostScreenMessage($"{own} is in the part that left. You follow when it is {SafeGap} m away.", 1f, ScreenMessageStyle.UPPER_CENTER);
+                return;
+            }
 
             var camera = KerbalOfCamera?.protoCrewMember.name;
             var wanted = AvatarPolicy.Choose(vessel.GetVesselCrew().Select(k => k.name).Where(MayBe), camera != null && IsFree(camera) ? camera : own,
@@ -177,10 +189,10 @@ namespace LmpClient.Systems.Aboard
         }
 
         /// <summary>
-        /// When our kerbal is in the part of the vessel that undocks, we go with it. True while we look for it.
+        /// When our kerbal is in the part of the vessel that undocks, we follow it as soon as that is safe. Until then it stays our kerbal.
         /// The pilot stays where KSP leaves the pilot.
         /// </summary>
-        private bool KerbalWentAway(Vessel vessel, string own)
+        private bool KerbalIsAway(Vessel vessel, string own)
         {
             if (own == null) return false;
             if (IsCrew(vessel, own))
@@ -198,6 +210,8 @@ namespace LmpClient.Systems.Aboard
                 return Time.realtimeSinceStartup < _kerbalLeftAt + WaitForKerbal;
             }
 
+            if (!LockSystem.LockQuery.ControlLockExists(other.id) && Gap(vessel, other) < SafeGap) return true;
+
             LunaLog.Log($"[LMP]: {own} left with vessel {other.id}, following");
             if (KerbalOfCamera != null) CameraManager.Instance.SetCameraFlight();
             _afterRebuild = _place is Place place ? () => BackToCabin(place) : (Action)null;
@@ -207,6 +221,9 @@ namespace LmpClient.Systems.Aboard
             AfterRebuild();
             return true;
         }
+
+        private static float Gap(Vessel one, Vessel other) => Mathf.Sqrt(one.parts.Min(p =>
+            other.parts.Min(o => (p.transform.position - o.transform.position).sqrMagnitude)));
 
         private static bool IsCrew(Vessel vessel, string kerbalName) => vessel.GetVesselCrew().Any(k => k.name == kerbalName);
 
@@ -224,10 +241,11 @@ namespace LmpClient.Systems.Aboard
             }
 
             var own = OwnKerbal;
-            if (KerbalWentAway(vessel, own)) return;
+            var away = KerbalIsAway(vessel, own);
+            if (vessel != CurrentVessel) return;
 
-            _place = PlaceInCabin();
-            var place = own == null ? new Place() : _place.GetValueOrDefault();
+            if (!away) _place = PlaceInCabin();
+            var place = own == null || away ? new Place() : _place.GetValueOrDefault();
             var posture = place.Walking ? place.Posture : AboardPosture.Seated;
             var seat = CrewSeats.Of(vessel, own);
             if (place.Walking) seat = new CrewSeat(place.Part, seat.Index);
