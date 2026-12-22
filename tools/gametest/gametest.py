@@ -65,10 +65,14 @@ def setup(names):
         print(f"{name}: {install}")
 
 
-def deploy(name):
+def deploy(name, mods):
     data = ROOT / name / "GameData"
+    for old in data.iterdir():
+        if old.name not in ("Squad", "SquadExpansion"):
+            shutil.rmtree(old) if old.is_dir() else old.unlink()
+    for mod in mods:
+        shutil.copytree(ROOT / "mods" / mod, data, dirs_exist_ok=True)
     luna = data / "LunaMultiplayer"
-    shutil.rmtree(luna, ignore_errors=True)
     shutil.copytree(REPO / "External/Dependencies/Harmony/000_Harmony", data / "000_Harmony", dirs_exist_ok=True)
     shutil.copytree(REPO / "LmpClient/bin/Release", luna / "Plugins", ignore=shutil.ignore_patterns("Harmony"))
     for source, target in {"Resources/Icons": "Icons", "Resources/Flags": "Flags", "Localization/XML": "Localization",
@@ -210,15 +214,45 @@ def eva(games):
         raise AssertionError(f"{watcher.name} never saw the kerbal")
 
 
-SCENARIOS = {f.__name__: f for f in (connect, eva)}
+def freeiva(games):
+    """B boards A's vessel as a spectator, leaves the seat and walks. Needs --mods FreeIva,ModuleManager."""
+    pilot, passenger = games
+    for game, craft, site in ((pilot, "SPH/Dynawing.craft", "Runway"), (passenger, "VAB/Jumping Flea.craft", "LaunchPad")):
+        if not (game.install / "Ships" / craft).exists():
+            craft = "VAB/" + craft.split("/")[1]
+        game.send("launch", craft, site)
+        game.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+    target = next(v["id"] for v in pilot.send("dump")["vessels"] if v["active"])
+    wait("the passenger loads the pilot's vessel", 60,
+         lambda: any(v["id"] == target and v["loaded"] for v in passenger.send("dump")["vessels"]), passenger)
+    passenger.send("switch", target)
+    passenger.until("spectating", 30, lambda s: s["spectating"])
+    states = {}
+    for game in games:
+        game.send("iva")
+        time.sleep(2)
+        states[game.name] = [game.send("freeiva", "unbuckle")]
+        game.send("freeiva", "walk", 3)
+        for _ in range(4):
+            time.sleep(1)
+            states[game.name].append(game.send("freeiva", "state"))
+        game.shot("freeiva")
+    (pilot.run_dir / "freeiva.json").write_text(json.dumps({"states": states, "status": [g.send("status") for g in games]}, indent=1))
+    for game in games:
+        path = [s["position"] for s in states[game.name] if not s["buckled"]]
+        if len(path) < 2 or max(abs(a - b) for a, b in zip(path[0], path[-1])) < 0.1:
+            raise AssertionError(f"{game.name} did not walk: {states[game.name]}")
 
 
-def run(names, instances):
+SCENARIOS = {f.__name__: f for f in (connect, eva, freeiva)}
+
+
+def run(names, instances, mods):
     run_dir = REPO / "tools/gametest/runs" / datetime.now().strftime("%Y%m%d-%H%M%S")
     run_dir.mkdir(parents=True)
     print("run", run_dir)
     for name in instances:
-        deploy(name)
+        deploy(name, mods)
     server, games, failed = Server(run_dir), [], False
     try:
         games = [Game(name, run_dir) for name in instances]
@@ -243,6 +277,7 @@ def main():
     parser.add_argument("command", choices=["setup", "run"])
     parser.add_argument("scenarios", nargs="*")
     parser.add_argument("--instances", default="A,B")
+    parser.add_argument("--mods", default="", help="folders in the test root's mods folder, comma-separated")
     parser.add_argument("--no-idle-check", action="store_true")
     parser.add_argument("--wait-idle", type=float, default=0, metavar="HOURS", help="wait this long for the PC to be idle")
     args = parser.parse_args()
@@ -255,7 +290,7 @@ def main():
         time.sleep(10)
     if not args.no_idle_check and idle_seconds() < IDLE_SECONDS:
         sys.exit(f"The PC was used {idle_seconds():.0f} s ago; not starting the game.")
-    sys.exit(run(args.scenarios, instances))
+    sys.exit(run(args.scenarios, instances, [m for m in args.mods.split(",") if m]))
 
 
 if __name__ == "__main__":

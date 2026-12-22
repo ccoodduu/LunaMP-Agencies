@@ -8,6 +8,7 @@ using LmpClient;
 using LmpClient.Network;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.Status;
+using LmpClient.VesselUtilities;
 using LmpCommon.Enums;
 using Newtonsoft.Json;
 using UnityEngine;
@@ -40,6 +41,9 @@ namespace LmpTestHarness
             _verbs["launch"] = Launch;
             _verbs["eva"] = _ => Eva();
             _verbs["hold"] = Hold;
+            _verbs["switch"] = a => { FlightGlobals.SetActiveVessel(FlightGlobals.Vessels.First(v => v.id == new Guid(a[0]))); return null; };
+            _verbs["iva"] = _ => CameraManager.Instance.SetCameraIVA();
+            _verbs["freeiva"] = FreeIvaCommands.Run;
             _verbs["shot"] = a => { ScreenCapture.CaptureScreenshot(Path.Combine(Dir, a[0] + ".png")); return null; };
             _verbs["quit"] = _ => { Application.Quit(); return null; };
 
@@ -85,6 +89,8 @@ namespace LmpTestHarness
             ["flightReady"] = HighLogic.LoadedSceneIsFlight && FlightGlobals.ready,
             ["activeVessel"] = HighLogic.LoadedSceneIsFlight ? FlightGlobals.ActiveVessel?.vesselName : null,
             ["ut"] = HighLogic.CurrentGame != null && Planetarium.fetch != null ? Planetarium.GetUniversalTime() : 0,
+            ["spectating"] = VesselCommon.IsSpectating,
+            ["camera"] = HighLogic.LoadedSceneIsFlight ? CameraManager.Instance?.currentCameraMode.ToString() : null,
             ["players"] = MainSystem.NetworkState >= ClientState.Running
                 ? StatusSystem.Singleton.PlayerStatusList.Keys.OrderBy(n => n).ToList()
                 : new List<string>(),
