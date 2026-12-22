@@ -47,6 +47,8 @@ namespace LmpTestHarness
                     var next = available.FirstOrDefault(k => !manifest.Contains(k));
                     if (next != null) part.AddCrewToSeat(next, seat);
                 }
+
+            if (manifest.CrewCount < crew) throw new InvalidOperationException($"Only {manifest.CrewCount} kerbals can come");
         }
 
         /// <summary>
@@ -66,9 +68,21 @@ namespace LmpTestHarness
                 ["feet"] = walking ? Place(part, part.internalModel.transform.TransformPoint(feet), part.internalModel.transform.rotation * rotation) : null,
                 ["eyes"] = walking ? Place(part, InternalCamera.Instance.transform.position, InternalCamera.Instance.transform.rotation) : null,
                 ["posture"] = posture.ToString(),
+                ["free"] = FlightGlobals.ActiveVessel.parts.Where(p => p.internalModel != null && p.protoModuleCrew.Count < p.CrewCapacity)
+                    .SelectMany(p => p.internalModel.seats.Where(s => !s.taken).Select(s => new object[] { p.flightID, p.internalModel.seats.IndexOf(s) })).ToList(),
                 ["crew"] = FlightGlobals.ActiveVessel.parts.SelectMany(p => p.protoModuleCrew.Select(k => new { Part = p, Kerbal = k }))
                     .ToDictionary(c => c.Kerbal.name, c => Describe(c.Part, c.Kerbal)),
             };
+        }
+
+        /// <summary>
+        /// The kerbal on EVA climbs into another vessel, wherever it is.
+        /// </summary>
+        public static object Board(string[] args)
+        {
+            var part = FlightGlobals.Vessels.First(v => v.id == new Guid(args[0])).parts.First(p => p.airlock != null && p.protoModuleCrew.Count < p.CrewCapacity);
+            AccessTools.Method(typeof(KerbalEVA), "proceedAndBoard").Invoke(FlightGlobals.ActiveVessel.evaController, new object[] { part });
+            return part.flightID;
         }
 
         /// <summary>

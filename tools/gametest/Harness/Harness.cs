@@ -54,6 +54,7 @@ namespace LmpTestHarness
             _verbs["fly"] = AboardCommands.Fly;
             _verbs["aboard"] = _ => AboardCommands.Aboard();
             _verbs["control"] = AboardCommands.Control;
+            _verbs["board"] = AboardCommands.Board;
             _verbs["rebuild"] = _ => AboardCommands.Rebuild();
             _verbs["shot"] = Shot;
             _verbs["quit"] = _ => { Application.Quit(); return null; };

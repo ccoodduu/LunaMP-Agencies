@@ -1,12 +1,14 @@
 using System;
 using System.Collections.Generic;
 using HarmonyLib;
+using LmpClient.Systems.Aboard;
 using UnityEngine;
 
 namespace LmpTestHarness
 {
     /// <summary>
-    /// Drives FreeIva through reflection, so the harness also loads without it: unbuckle, walk &lt;seconds&gt;, sit &lt;part&gt; &lt;seat&gt;, state.
+    /// Drives FreeIva through reflection, so the harness also loads without it: unbuckle, walk &lt;seconds&gt;, turn &lt;degrees&gt;,
+    /// sit &lt;part&gt; &lt;seat&gt;, go &lt;part&gt; &lt;seat&gt; (stands where that seat is, as if it had walked there), state.
     /// </summary>
     internal static class FreeIvaCommands
     {
@@ -26,10 +28,18 @@ namespace LmpTestHarness
                     PatchInput(addon);
                     _walkUntil = Time.unscaledTime + float.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture);
                     break;
+                case "turn":
+                    var controller = AccessTools.Field(addon, "KerbalIva").GetValue(instance);
+                    AccessTools.Method(controller.GetType(), "SetCameraOrientation").Invoke(controller,
+                        new object[] { InternalCamera.Instance.transform.rotation * Quaternion.Euler(0, float.Parse(args[1]), 0) });
+                    break;
                 case "sit":
-                    var seat = FlightGlobals.ActiveVessel.parts.Find(p => p.flightID == uint.Parse(args[1])).internalModel.seats[int.Parse(args[2])];
-                    AccessTools.Field(addon, "TargetedSeat").SetValue(instance, seat);
+                    AccessTools.Field(addon, "TargetedSeat").SetValue(instance, Seat(args));
                     AccessTools.Method(addon, "Buckle").Invoke(instance, null);
+                    break;
+                case "go":
+                    var seat = Seat(args);
+                    AboardSystem.Walker.StandUpAt(seat.internalModel.part, seat.internalModel.transform.InverseTransformPoint(seat.seatTransform.position), Quaternion.identity);
                     break;
             }
 
@@ -43,6 +53,9 @@ namespace LmpTestHarness
                 ["position"] = new[] { local.x, local.y, local.z },
             };
         }
+
+        private static InternalSeat Seat(string[] args) =>
+            FlightGlobals.ActiveVessel.parts.Find(p => p.flightID == uint.Parse(args[1])).internalModel.seats[int.Parse(args[2])];
 
         private static void PatchInput(Type addon)
         {
