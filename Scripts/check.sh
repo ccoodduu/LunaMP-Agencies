@@ -14,10 +14,10 @@ frameworks="$PWD/External/Nuget/Microsoft.NETFramework.ReferenceAssemblies.net47
 run() {
     local name=$1; shift
     if "$@" > "$logs/$name.log" 2>&1; then
-        echo "ok    $name  $(grep -oiE '(Passed|Skipped): +[0-9]+' "$logs/$name.log" | xargs)"
+        echo "ok    $name  $(grep -aoiE '(Passed|Skipped): +[0-9]+' "$logs/$name.log" | xargs)"
     else
         echo "FAIL  $name  ($logs/$name.log)"
-        grep -E 'error |^ +Failed ' -A 8 "$logs/$name.log" | head -40 || true
+        grep -aE 'error |^ +Failed ' -A 8 "$logs/$name.log" | head -40 || true
         tail -5 "$logs/$name.log"
         return 1
     fi

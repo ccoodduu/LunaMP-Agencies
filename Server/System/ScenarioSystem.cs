@@ -10,6 +10,7 @@ using Server.Properties;
 using Server.Server;
 using Server.Settings.Structures;
 using Server.System.Scenario;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -83,68 +84,75 @@ namespace Server.System
 
         public static void SendScenarioModules(ClientStructure client)
         {
-            // Deduplicate module names: take the agency's copy when available,
-            // fall back to the global copy otherwise.
-            var agencyDict = client.AgencyId != global::System.Guid.Empty
-                ? AgencyScenarioStore.GetOrCreateDict(client.AgencyId)
-                : null;
-
-            // Re-read the active set on every send so config flags toggled
-            // mid-server-life take effect on the next client connect.
-            var agencyScoped = AgencyMigration.GetActiveAgencyScopedModules();
-
-            var names = new HashSet<string>(ScenarioStoreSystem.CurrentScenarios.Keys);
-            if (agencyDict != null)
+            try
             {
-                foreach (var k in agencyDict.Keys) names.Add(k);
-            }
+                // Deduplicate module names: take the agency's copy when available,
+                // fall back to the global copy otherwise.
+                var agencyDict = client.AgencyId != global::System.Guid.Empty
+                    ? AgencyScenarioStore.GetOrCreateDict(client.AgencyId)
+                    : null;
 
-            var list = new List<ScenarioInfo>(names.Count);
-            foreach (var moduleName in names)
-            {
-                string text = null;
+                // Re-read the active set on every send so config flags toggled
+                // mid-server-life take effect on the next client connect.
+                var agencyScoped = AgencyMigration.GetActiveAgencyScopedModules();
 
-                if (agencyDict != null && agencyScoped.Contains(moduleName)
-                    && agencyDict.TryGetValue(moduleName, out var agencyNode) && agencyNode != null)
+                var names = new HashSet<string>(ScenarioStoreSystem.CurrentScenarios.Keys);
+                if (agencyDict != null)
                 {
-                    text = agencyNode.ToString();
-                    PlaytestDiagnostics.Write("scenario.send", () => $"{PlaytestDiagnostics.Client(client)} module={moduleName} route=agency root={AgencyScenarioStore.AgencyScenariosPath(client.AgencyId)}", true);
-                }
-                else
-                {
-                    text = ScenarioStoreSystem.GetScenarioInConfigNodeFormat(moduleName);
-                    PlaytestDiagnostics.Write("scenario.send", () => $"{PlaytestDiagnostics.Client(client)} module={moduleName} route=global root={ScenariosPath}", true);
+                    foreach (var k in agencyDict.Keys) names.Add(k);
                 }
 
-                if (string.IsNullOrEmpty(text)) continue;
-
-                var serializedData = Encoding.UTF8.GetBytes(text);
-                list.Add(new ScenarioInfo
+                var list = new List<ScenarioInfo>(names.Count);
+                foreach (var moduleName in names)
                 {
-                    Data = serializedData,
-                    NumBytes = serializedData.Length,
-                    Module = Path.GetFileNameWithoutExtension(moduleName),
-                });
+                    string text = null;
+
+                    if (agencyDict != null && agencyScoped.Contains(moduleName)
+                        && agencyDict.TryGetValue(moduleName, out var agencyNode) && agencyNode != null)
+                    {
+                        text = agencyNode.ToString();
+                        PlaytestDiagnostics.Write("scenario.send", () => $"{PlaytestDiagnostics.Client(client)} module={moduleName} route=agency root={AgencyScenarioStore.AgencyScenariosPath(client.AgencyId)}", true);
+                    }
+                    else
+                    {
+                        text = ScenarioStoreSystem.GetScenarioInConfigNodeFormat(moduleName);
+                        PlaytestDiagnostics.Write("scenario.send", () => $"{PlaytestDiagnostics.Client(client)} module={moduleName} route=global root={ScenariosPath}", true);
+                    }
+
+                    if (string.IsNullOrEmpty(text)) continue;
+
+                    var serializedData = Encoding.UTF8.GetBytes(text);
+                    list.Add(new ScenarioInfo
+                    {
+                        Data = serializedData,
+                        NumBytes = serializedData.Length,
+                        Module = Path.GetFileNameWithoutExtension(moduleName),
+                    });
+                }
+
+                var msgData = ServerContext.ServerMessageFactory.CreateNewMessageData<ScenarioDataMsgData>();
+                msgData.ScenariosData = list.ToArray();
+                msgData.ScenarioCount = list.Count;
+
+                LunaLog.Info($"[Agency] Sending {list.Count} scenario modules to {client.PlayerName} agency={client.AgencyId}");
+                MessageQueuer.SendToClient<ScenarioSrvMsg>(client, msgData);
+
+                // KSP's scenario-load path is additive: HighLogic.CurrentGame.scenarios.Add
+                // on the client does not displace any existing module KSP loaded from
+                // persistent.sfs, so Funding.Instance can keep a stale local value after
+                // reconnect. Push the agency's career state as ShareProgress* deltas in
+                // addition — the client handler calls Funding.Instance.SetFunds(...) which
+                // is authoritative regardless of what the scenario loader produced.
+                var agency = AgencySystem.GetAgency(client.AgencyId);
+                if (agency != null)
+                {
+                    AgencyFanout.PushCareerToClient(client, agency);
+                    LunaLog.Info($"[Agency] Pushed career-state delta to {client.PlayerName}: funds={agency.Funds} sci={agency.Science} rep={agency.Reputation}");
+                }
             }
-
-            var msgData = ServerContext.ServerMessageFactory.CreateNewMessageData<ScenarioDataMsgData>();
-            msgData.ScenariosData = list.ToArray();
-            msgData.ScenarioCount = list.Count;
-
-            LunaLog.Info($"[Agency] Sending {list.Count} scenario modules to {client.PlayerName} agency={client.AgencyId}");
-            MessageQueuer.SendToClient<ScenarioSrvMsg>(client, msgData);
-
-            // KSP's scenario-load path is additive: HighLogic.CurrentGame.scenarios.Add
-            // on the client does not displace any existing module KSP loaded from
-            // persistent.sfs, so Funding.Instance can keep a stale local value after
-            // reconnect. Push the agency's career state as ShareProgress* deltas in
-            // addition — the client handler calls Funding.Instance.SetFunds(...) which
-            // is authoritative regardless of what the scenario loader produced.
-            var agency = AgencySystem.GetAgency(client.AgencyId);
-            if (agency != null)
+            catch (Exception e)
             {
-                AgencyFanout.PushCareerToClient(client, agency);
-                LunaLog.Info($"[Agency] Pushed career-state delta to {client.PlayerName}: funds={agency.Funds} sci={agency.Science} rep={agency.Reputation}");
+                LunaLog.Error($"Failed to send scenario modules to {client.PlayerName}: {e}");
             }
         }
 

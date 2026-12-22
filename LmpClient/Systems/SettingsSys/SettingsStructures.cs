@@ -32,6 +32,11 @@ namespace LmpClient.Systems.SettingsSys
         public float TimeoutSeconds { get; set; } = 15;
         public ServerFilters ServerFilters { get; set; } = new ServerFilters();
 
+        /// <summary>
+        /// Ids of the servers the user marked as favorite (star column) in the server list
+        /// </summary>
+        public List<long> FavoriteServers { get; set; } = new List<long>();
+
         public string CustomMasterServer { get; set; } = "";
 
         public bool AgenciesAutoUpdate { get; set; } = false;
@@ -69,6 +74,14 @@ namespace LmpClient.Systems.SettingsSys
         public bool AgencyChatPlayerList { get; set; } = true;
         /// <summary>Show agency flags in the agency window (leaderboards, trade offers, bought designs).</summary>
         public bool AgencyWindowFlags { get; set; } = true;
+
+        /// <summary>
+        /// Debug switch for the scenario-sync trace at <c>{KspPath}/ScenarioSyncDebug.log</c> (see
+        /// <see cref="LmpClient.Diagnostics.ScenarioSyncDiagnostics"/>). Off by default because
+        /// it dumps the full scenario/assembly inventory on every connect. Turn it on in settings.xml
+        /// when investigating a "Syncing scenarios" hang or scenarios that stop syncing.
+        /// </summary>
+        public bool ScenarioSyncDiagnosticsEnabled { get; set; } = false;
 
         /*
          * You can use this debug switches for testing purposes.

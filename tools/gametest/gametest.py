@@ -110,7 +110,10 @@ def deploy(name, mods, source):
     for png in (source / "LmpClient/Resources").glob("*.png"):
         shutil.copy2(png, luna / "Button")
     (data / "LmpTestHarness").mkdir(exist_ok=True)
-    shutil.copy2(REPO / "tools/gametest/Harness/bin/Release/net472/LmpTestHarness.dll", data / "LmpTestHarness")
+    harness = REPO / "tools/gametest/Harness/bin/Release/net472"
+    shutil.copy2(harness / "LmpTestHarness.dll", data / "LmpTestHarness")
+    if not (luna / "Plugins/Newtonsoft.Json.dll").exists():  # plain LunaMultiplayer
+        shutil.copy2(harness / "Newtonsoft.Json.dll", data / "LmpTestHarness")
     (luna / "Data").mkdir()
     (luna / "Data/settings.xml").write_text(
         f"<SettingStructure><PlayerName>Player{name}</PlayerName><DisclaimerAccepted>true</DisclaimerAccepted>"
@@ -196,6 +199,16 @@ class Game:
         log = self.install / "KSP.log"
         if log.exists():
             shutil.copy2(log, self.run_dir / f"{self.name}.KSP.log")
+
+
+def one_run_at_a_time():
+    """Several checkouts share the test installs. The lock ends with this process."""
+    if WINDOWS:
+        return None
+    import fcntl
+    lock = (ROOT / "run.lock").open("w")
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    return lock
 
 
 def wait(what, timeout, condition, game=None):
@@ -369,8 +382,10 @@ SCENARIOS = {f.__name__: f for f in (connect, eva, freeiva, plume)}
 def run(names, instances, mods, headless, screenshots_of, source):
     run_dir = REPO / "tools/gametest/runs" / datetime.now().strftime("%Y%m%d-%H%M%S")
     run_dir.mkdir(parents=True)
-    print("run", run_dir)
+    print("run", run_dir, flush=True)
     build(source)
+    lock = one_run_at_a_time()
+    print("started", datetime.now().strftime("%H:%M:%S"), flush=True)
     for name in instances:
         deploy(name, mods, source)
     display = None
@@ -405,6 +420,8 @@ def run(names, instances, mods, headless, screenshots_of, source):
             subprocess.run(["wineserver", "-k"], env=game_environment())
         if display:
             display.kill()
+        if lock:
+            lock.close()
     return failed
 
 
