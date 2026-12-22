@@ -1,35 +1,38 @@
 # Kerbals on EVA: the same animation on every screen
 
-Today the position is exact, but the other player's kerbal keeps an old pose. On that screen KSP's own state machine for
-the kerbal still runs: it waits for keys, falls and lands by itself, and never learns what the owner does.
+Today the position is exact, but the other player's kerbal keeps an old pose. On that screen KSP's own state machine
+for the kerbal still runs: it waits for keys, falls and lands by itself, and never learns what the owner does.
 
-**What the player sees.** Another player's kerbal walks, runs, turns, jumps, climbs, swims, floats and gets up with the same
-KSP animation as on the owner's screen, and shows the jetpack arms, thruster puffs, lamp, helmet, neck ring and visor. The
-animation is delayed as much as the position, so a jump starts when the kerbal rises. Kerbals have one speed per gait, so the
-animation speed is fixed; only the long steps in low gravity send theirs. A ragdoll shows as a limp, floating kerbal at the
-right place, because its limbs are physics and not an animation. Leaning sideways on a ladder shows as holding on.
+**What the player sees.** Another player's kerbal walks, runs, turns, jumps, climbs, swims, floats and gets up with
+the same KSP animation as on the owner's screen, and shows the jetpack arms, thruster puffs, lamp, helmet, neck ring
+and visor. The animation is delayed as much as the position, so a jump starts when the kerbal rises. Kerbals have one
+speed per gait, so the animation speed is fixed; only the long steps in low gravity send theirs. A ragdoll shows as a
+limp, floating kerbal at the right place, because its limbs are physics and not an animation. Leaning sideways on a
+ladder shows as holding on.
 
 **Who decides.** The player who has the update lock of the kerbal, the same player who sends its position. KSP's state
-machine runs only there. On the other computers `Update`, `FixedUpdate`, `LateUpdate` and `OnCollisionEnter` of `KerbalEVA` are
-skipped and `RemoteKerbal` plays what was sent. When the lock comes to us, or nobody has it, KSP's state machine starts
-again in the state that fits the place: on a ladder, standing, swimming or floating.
+machine runs only there. On the other computers `Update`, `FixedUpdate`, `LateUpdate` and `OnCollisionEnter` of
+`KerbalEVA` are skipped, the state machine waits in a state without events, and `RemoteKerbal` plays what was sent.
+When the lock comes to us, or nobody has it, KSP's state machine starts again in the state that fits the place: on a
+ladder, standing, swimming or floating.
 
-**Which messages.** One new vessel message, `Eva`: pose, gear, thruster directions, side step and speed, 5 bytes and the
-usual vessel header. The owner sends it when something changes, at most every 50 ms, and repeats it every 3 seconds. It is
-reliable and ordered. The server relays it and stores nothing. The mapping from KSP's states to poses is in
-`LmpCommon/Eva`, without KSP types.
+**Which messages.** One new vessel message, `Eva`: pose, gear, thruster directions, side step and speed, 5 bytes and
+the usual vessel header. The owner sends it when something changes, at most every 50 ms, and repeats it every 3
+seconds. It is reliable and ordered. The server relays it and stores nothing. The mapping from KSP's states to poses
+is in `LmpCommon/Eva`, without KSP types.
 
-**Who joins later.** Gets the kerbal's vessel from the server as before, with jetpack and lamp, and the pose with the next
-repeat, after 3 seconds at most. If the owner is gone, nobody repeats; the kerbal then belongs to the one who sees it, and KSP
-lets it stand, swim or float.
+**Who joins later.** Gets the kerbal's vessel from the server as before, with jetpack and lamp, and the pose with the
+next repeat, after 3 seconds at most. If the owner is gone, nobody repeats; the kerbal then belongs to the one who
+sees it, and KSP lets it stand, swim or float.
 
-**Optional mods.** None are involved. A pose number that a client does not know shows as standing. A state that a mod adds
-shows as standing, swimming or floating.
+**Optional mods.** None are involved. A pose number that a client does not know shows as standing. A state that a mod
+adds shows as standing, swimming or floating.
 
-Not chosen: sending KSP's events and running the state machine on both sides. Its conditions read the keyboard, contacts and
-ladders in reach, which differ on the other computer, and some states create flags or lock the controls.
+Not chosen: sending KSP's events and running the state machine on both sides. Its conditions read the keyboard,
+contacts and ladders in reach, which differ on the other computer, and some states create flags or lock the controls.
 
 ## Walking around the space center
 
-The button *Walk around* in LMP's status window at the space center puts a kerbal on foot beside the launch pad and starts
-the flight. It is an ordinary EVA vessel: the other players get it like any launched vessel, no new message or saved data.
+The button *Walk around* in LMP's status window at the space center puts a kerbal on foot beside the launch pad and
+starts the flight. It is an ordinary EVA vessel: the other players get it like any launched vessel, no new message or
+saved data.

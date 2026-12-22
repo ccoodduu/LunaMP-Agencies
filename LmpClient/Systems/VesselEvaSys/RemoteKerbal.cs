@@ -73,7 +73,7 @@ namespace LmpClient.Systems.VesselEvaSys
             {
                 _kerbal.JetpackDeployed = look.Has(EvaGear.Jetpack);
                 ShowGear(look);
-                StartPose(look.Pose);
+                StartPose(look.Pose, PlayMode.StopAll);
                 AdjustPose(look);
             }
             else if (!_shown.Value.Equals(look))
@@ -86,7 +86,8 @@ namespace LmpClient.Systems.VesselEvaSys
 
                 if (before.Pose != look.Pose) EndPose(before.Pose);
                 if (before.Gear != look.Gear) ShowGear(look);
-                if (before.Pose != look.Pose || newArms) StartPose(look.Pose);
+                if (before.Pose != look.Pose || newArms)
+                    StartPose(look.Pose, EvaPoses.ClipOf(look.Pose).StopsOthers ? PlayMode.StopAll : PlayMode.StopSameLayer);
                 AdjustPose(look);
             }
 
@@ -104,12 +105,12 @@ namespace LmpClient.Systems.VesselEvaSys
             if (!clip.RunsOut) _animation.Blend(AnimationOf(pose), 0, 0.3f);
         }
 
-        private void StartPose(EvaPose pose)
+        private void StartPose(EvaPose pose, PlayMode others)
         {
             var clip = EvaPoses.ClipOf(pose);
             var animation = AnimationOf(pose);
             if (clip.StartSeconds.HasValue) animation.State.time = clip.StartSeconds.Value;
-            _animation.CrossFade(animation, clip.FadeSeconds, clip.StopsOthers ? PlayMode.StopAll : PlayMode.StopSameLayer);
+            _animation.CrossFade(animation, clip.FadeSeconds, others);
         }
 
         private void AdjustPose(in EvaLook look)
