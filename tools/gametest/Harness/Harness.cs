@@ -194,29 +194,31 @@ namespace LmpTestHarness
         }
 
         /// <summary>
-        /// Puts the active kerbal upright on the ground, the given meters north and east of where it is, or of a given vessel.
-        /// A drop from the hatch often ends in a long ragdoll.
+        /// Puts the active kerbal upright on the ground beside the vessel. A drop from the hatch often ends in a long ragdoll.
         /// </summary>
         private static object Stand(string[] args)
         {
             const int scenery = 1 << 15;
             var vessel = FlightGlobals.ActiveVessel;
-            var origin = args.Length > 2 ? FlightGlobals.Vessels.First(v => v.id == new Guid(args[2])) : vessel;
             var eva = vessel.FindPartModuleImplementing<KerbalEVA>();
             if (eva.OnALadder) eva.fsm.RunEvent(eva.On_ladderLetGo);
             if (eva.isRagdoll) eva.fsm.RunEvent(eva.On_recover_start);
             eva.stumbleThreshold = float.MaxValue;
-            // KSP ties a kerbal that stands still to the ground, and it would jump back there.
-            AccessTools.Method(typeof(KerbalEVA), "RemoveRBAnchor").Invoke(eva, null);
 
             var up = (Vector3)vessel.upAxis;
-            float Meters(int index) => args.Length > index ? float.Parse(args[index], System.Globalization.CultureInfo.InvariantCulture) : 0;
-            var beside = origin.transform.position + (Vector3)vessel.north * Meters(0) + (Vector3)vessel.east * Meters(1);
+            var beside = vessel.transform.position + (Vector3)vessel.north * float.Parse(args[0], System.Globalization.CultureInfo.InvariantCulture);
             if (!Physics.Raycast(beside + up * 50, -up, out var ground, 200, scenery)) throw new InvalidOperationException("No ground there");
             vessel.SetRotation(Quaternion.LookRotation(vessel.north, up));
-            vessel.SetPosition(ground.point + up * 0.4f);
-            vessel.SetWorldVelocity(Vector3d.zero);
+            Move(eva, ground.point + up * 0.4f);
             return eva.fsm.currentStateName;
+        }
+
+        private static void Move(KerbalEVA eva, Vector3d position)
+        {
+            // KSP ties a kerbal that stands still to the ground, and it would jump back there.
+            AccessTools.Method(typeof(KerbalEVA), "RemoveRBAnchor").Invoke(eva, null);
+            eva.vessel.SetPosition(position);
+            eva.vessel.SetWorldVelocity(Vector3d.zero);
         }
 
         /// <summary>
@@ -242,8 +244,7 @@ namespace LmpTestHarness
             while (body.TerrainAltitude(vessel.latitude, longitude, true) > -5) longitude += 20 * degreesPerMeter;
 
             var meters = (longitude - vessel.longitude) / degreesPerMeter;
-            vessel.SetPosition(body.GetWorldSurfacePosition(vessel.latitude, longitude, 0));
-            vessel.SetWorldVelocity(Vector3d.zero);
+            Move(vessel.evaController, body.GetWorldSurfacePosition(vessel.latitude, longitude, 0));
             return Math.Round(meters);
         }
 

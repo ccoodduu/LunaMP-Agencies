@@ -290,14 +290,14 @@ def see(game, vessel):
     return next((v for v in game.send("dump")["vessels"] if v["id"] == vessel), None)
 
 
-def stand_up(game, kerbal, north, east=0, beside=None):
-    """Puts the active kerbal on the ground, beside itself or another vessel."""
+def stand_up(game, kerbal, north):
+    """Puts the active kerbal on the ground, the given meters to the north."""
     wait("physics starts for the kerbal", 60, lambda: not see(game, kerbal)["packed"], game)
     states = []
 
     def on_the_ground():
         if len(states) % 12 == 0:
-            game.send("stand", *((north, east, beside or kerbal) if not states else (0, 0)))
+            game.send("stand", 0 if states else north)
             time.sleep(0.5)
         states.append(see(game, kerbal)["eva"]["state"] or "")
         return states[-1].startswith("Idle (Grounded)")
@@ -384,20 +384,13 @@ def movements(game, kerbal, shortest):
 
 
 def evamoves(games):
-    """A's kerbal does what a kerbal can do at a launch pad, and B's kerbal stands beside it and sees the same.
+    """A's kerbal does what a kerbal can do at a launch pad. B's kerbal stands on the road to the pad and sees the same.
     Then B takes over the kerbal, and A sees it walk."""
     owner, watcher = games
-    launch(watcher, "VAB/Jumping Flea.craft", "Runway")
+    walk_from_space_center([watcher])
     launch(owner, "VAB/Jumping Flea.craft", "LaunchPad")
     rocket = next(v["id"] for v in owner.send("dump")["vessels"] if v["active"])
-    spectator = watcher.send("eva")
-    time.sleep(2)
-    stand_up(watcher, spectator, 6)
     wait(f"{watcher.name} loads the rocket", 30, lambda: see(watcher, rocket) and see(watcher, rocket)["loaded"], watcher)
-    stand_up(watcher, spectator, 4, 6, rocket)
-    beside = meters(see(watcher, spectator), see(watcher, rocket))
-    if beside > 20:
-        raise AssertionError(f"the kerbal that watches is {beside:.0f} m away")
     kerbal = owner.send("eva")
     wait(f"{watcher.name} sees the kerbal", 15, lambda: see(watcher, kerbal) and see(watcher, kerbal)["loaded"], watcher)
     same = functools.partial(looks_the_same, owner, watcher, kerbal)

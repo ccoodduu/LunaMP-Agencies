@@ -69,7 +69,9 @@ namespace LmpClient.Systems.Label
             player = LockSystem.LockQuery.GetControlLockOwner(vessel.id);
             if (string.IsNullOrEmpty(player) || !VisibilityClient.CanSee(vessel)) return false;
 
-            var camera = FlightCamera.fetch.mainCamera;
+            var camera = FlightCamera.fetch ? FlightCamera.fetch.mainCamera : null;
+            if (!camera) return false;
+
             var center = camera.WorldToScreenPoint(body);
             if (center.z <= 0) return false;
 
