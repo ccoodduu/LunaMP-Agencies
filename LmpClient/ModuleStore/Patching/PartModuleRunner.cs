@@ -1,4 +1,5 @@
-﻿using System;
+﻿using LmpClient.Extensions;
+using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -24,7 +25,7 @@ namespace LmpClient.ModuleStore.Patching
 
             _awakeTask = Task.Run(() =>
             {
-                var partModules = AppDomain.CurrentDomain.GetAssemblies().SelectMany(a => a.GetTypes()
+                var partModules = AppDomain.CurrentDomain.GetAssemblies().SelectMany(a => a.GetLoadableTypes()
                     .Where(myType => myType.IsClass && myType.IsSubclassOf(typeof(PartModule))))
                     .ToArray();
 
@@ -42,7 +43,7 @@ namespace LmpClient.ModuleStore.Patching
                 });
             });
 
-            _awakeTask.ConfigureAwait(false);
+            _awakeTask.ContinueWith(t => LunaLog.LogError($"[LMP]: Part changes will not be synchronized: {t.Exception}"), TaskContinuationOptions.OnlyOnFaulted);
         }
 
         /// <summary>
