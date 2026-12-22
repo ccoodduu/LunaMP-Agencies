@@ -47,10 +47,10 @@ public class AgencyZeroRosterTest
             Assert.AreEqual(1, saved.Kerbals.Count);
             Assert.AreEqual(recruit, saved.Kerbals[0].Name);
             Assert.AreEqual(payload, saved.Kerbals[0].ConfigNodeText);
-            Assert.AreEqual(0, (await RosterAsync(b, token)).Kerbals.Count, "A's recruit must not enter B's roster");
+            Assert.IsTrue((await RosterAsync(b, token)).Kerbals.All(k => k.Foreign), "A's recruit must not enter B's roster");
             // A's saved reply proves the proto handler finished; B's later channel-7 reply
             // advances B beyond any erroneously relayed proto from that handler.
-            Assert.IsFalse(b.KerbalProtos.Any(proto => proto.Kerbal.Name == recruit), "A's recruit must not be relayed to B");
+            Assert.IsTrue(b.KerbalProtos.Single(proto => proto.Kerbal.Name == recruit).Kerbal.Foreign, "B only learns who sits in A's craft");
 
             var oldGeneration = a.Generation;
             await a.DisconnectForReconnectAsync(token);
@@ -61,7 +61,7 @@ public class AgencyZeroRosterTest
             Assert.AreEqual(1, restored.Kerbals.Count);
             Assert.AreEqual(recruit, restored.Kerbals[0].Name);
             Assert.AreEqual(payload, restored.Kerbals[0].ConfigNodeText);
-            Assert.AreEqual(0, (await RosterAsync(b, token)).Kerbals.Count);
+            Assert.IsTrue((await RosterAsync(b, token)).Kerbals.All(k => k.Foreign));
             server.ThrowIfExited();
             succeeded = true;
         }

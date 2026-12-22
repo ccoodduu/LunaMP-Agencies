@@ -126,7 +126,7 @@ def deploy(name, mods, source):
 
 
 class Server:
-    def __init__(self, run_dir, source):
+    def __init__(self, run_dir, source, preset):
         self.data, self.log = run_dir / "server", run_dir / "server.log"
         self.folder = source / "Server/bin/Release/net10.0"
         (self.data / "Config").mkdir(parents=True)
@@ -141,13 +141,13 @@ class Server:
         }.items():
             (self.data / "Config" / f"{kind}Settings.xml").write_text(
                 f"<{kind}SettingsDefinition>{body}</{kind}SettingsDefinition>")
-        self.start()
+        self.start(*(["--preset", preset] if preset else []))
 
-    def start(self):
+    def start(self, *options):
         ready = "All systems up and running"
         before = self.log.read_text(errors="replace").count(ready) if self.log.exists() else 0
         self.process = subprocess.Popen(
-            ["dotnet", str(self.folder / "Server.dll"), "--data-directory", str(self.data)],
+            ["dotnet", str(self.folder / "Server.dll"), "--data-directory", str(self.data), *options],
             cwd=self.folder, stdin=subprocess.PIPE, stdout=self.log.open("a"), stderr=subprocess.STDOUT)
         wait("server start", 60, lambda: self.log.read_text(errors="replace").count(ready) > before)
 
@@ -622,10 +622,82 @@ def warp(games):
     same_time("joining during a warp")
 
 
-SCENARIOS = {f.__name__: f for f in (connect, eva, freeiva, plume, docking, rejoin, restart, warp)}
+def same_funds(game, other, agency_id):
+    """The money in the game of a player is what the server says, and the other player's game knows it."""
+    mine = game.send("agency")["funds"]
+    return all(abs(mine - g.send("agency")["fundsOnServer"][agency_id]) < 1 for g in (game, other))
 
 
-def run(names, instances, mods, headless, screenshots_of, source):
+def bases(games):
+    """Two agencies: each launches from an own site, is refused on the other's and pays for itself. Needs --preset bases (or rivals)."""
+    flea = "VAB/Jumping Flea.craft"
+    start = {game.name: game.send("agency") for game in games}
+    agency = {name: state["id"] for name, state in start.items()}
+    if len(set(agency.values())) != len(games):
+        raise AssertionError(f"the players are not in agencies of their own: {agency}")
+    for game, other, site in ((*games, "LaunchPad"), (*reversed(games), "Runway")):
+        others_funds = other.send("agency")["funds"]
+        refused = game.send("clicksite", flea, site)
+        if refused:
+            raise AssertionError(f"{game.name} may not launch from the free {site}: {refused}")
+        game.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+        for g in games:
+            wait(f"{g.name} sees that {game.name}'s agency owns the {site}", 15,
+                 lambda: g.send("agency")["sites"].get(site) == agency[game.name], g)
+        wait("the server knows the funds after the launch", 15, lambda: same_funds(game, other, agency[game.name]), game)
+        funds = game.send("agency")["funds"]
+        print(f"     {game.name} launched from the {site}: {start[game.name]['funds']:.0f} -> {funds:.0f} funds")
+        if funds >= start[game.name]["funds"]:
+            raise AssertionError(f"{game.name}'s agency did not pay for the launch")
+        if other.send("agency")["funds"] != others_funds:
+            raise AssertionError(f"{other.name}'s funds changed from {others_funds} to {other.send('agency')['funds']}")
+        if game is games[0]:
+            refused_everywhere(other, flea, site)
+    crews = {game.name: {v["id"]: v["crew"] for v in game.send("dump")["vessels"]} for game in games}
+    print(f"     crews: {list(crews[games[0].name].values())}")
+    if crews[games[0].name] != crews[games[1].name] or not all(crews[games[0].name].values()):
+        raise AssertionError(f"both must see who flies the craft of the other agency: {crews}")
+    to_space_center(games[0])
+    refused_everywhere(games[0], flea, "Runway")
+    offered = [set(game.send("agency")["contracts"]) for game in games]
+    print(f"     offered contracts: {[len(o) for o in offered]}, kerbals: {[game.send('agency')['kerbals'] for game in games]}")
+    if not all(offered) or offered[0] & offered[1]:
+        raise AssertionError("each agency needs contracts of its own")
+
+
+def refused_everywhere(game, craft, site):
+    """The click in the space center is refused, and so is the last step, which every way to launch ends in."""
+    print(f"     {game.name} is told: {game.send('clicksite', craft, site)}")
+    game.send("launch", craft, site)
+    time.sleep(5)
+    if game.send("status")["scene"] != "SPACECENTER":
+        raise AssertionError(f"{game.name} launched from the {site} of the other agency")
+
+
+def sharedbase(games):
+    """One agency: whoever launches, both have the same funds afterwards. Needs --preset sharedbase."""
+    agency = {game.name: game.send("agency") for game in games}
+    if len({state["id"] for state in agency.values()}) != 1:
+        raise AssertionError(f"the players are in different agencies: {[state['id'] for state in agency.values()]}")
+    funds = agency[games[0].name]["funds"]
+    for game, site in zip(games, ("LaunchPad", "Runway")):
+        refused = game.send("clicksite", "VAB/Jumping Flea.craft", site)
+        if refused:
+            raise AssertionError(f"{game.name} may not launch from the {site}: {refused}")
+        game.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+        for g in games:
+            wait(f"{g.name} sees the launch of {game.name} in the funds", 15, lambda: g.send("agency")["funds"] < funds - 1, g)
+        after = [g.send("agency")["funds"] for g in games]
+        print(f"     {game.name} launched from the {site}: {funds:.0f} -> {after} funds")
+        if abs(after[0] - after[1]) > 1:
+            raise AssertionError(f"the funds differ: {after}")
+        funds = after[0]
+
+
+SCENARIOS = {f.__name__: f for f in (connect, eva, freeiva, plume, docking, rejoin, restart, warp, bases, sharedbase)}
+
+
+def run(names, instances, mods, headless, screenshots_of, source, preset):
     run_dir = REPO / "tools/gametest/runs" / datetime.now().strftime("%Y%m%d-%H%M%S")
     run_dir.mkdir(parents=True)
     print("run", run_dir, flush=True)
@@ -640,7 +712,7 @@ def run(names, instances, mods, headless, screenshots_of, source):
         display = subprocess.Popen(["Xvfb", ":99", "-screen", "0", "1280x1024x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         wait("the display starts", 10, Path("/tmp/.X11-unix/X99").exists)
     global server
-    server, games, failed = Server(run_dir, source), [], False
+    server, games, failed = Server(run_dir, source, preset), [], False
     try:
         for name in instances:
             games.append(Game(name, run_dir, headless and name != screenshots_of, name == screenshots_of))
@@ -682,6 +754,7 @@ def main():
     parser.add_argument("scenarios", nargs="*")
     parser.add_argument("--instances", default="A,B")
     parser.add_argument("--mods", default="", help="folders in the test root's mods folder, comma-separated")
+    parser.add_argument("--preset", help="start the server with this preset, see Documentation/Presets.md")
     parser.add_argument("--source", type=Path, default=REPO, metavar="DIR",
                         help="take the client and server from this checkout, for example plain LunaMultiplayer")
     parser.add_argument("--headless", action="store_true", help="no window and no graphics device; skips screenshots")
@@ -700,7 +773,7 @@ def main():
     if not args.no_idle_check and idle_seconds() < IDLE_SECONDS:
         sys.exit(f"The PC was used {idle_seconds():.0f} s ago; not starting the game.")
     sys.exit(run(args.scenarios, instances, [m for m in args.mods.split(",") if m],
-                 args.headless or not WINDOWS, args.screenshots, args.source.resolve()))
+                 args.headless or not WINDOWS, args.screenshots, args.source.resolve(), args.preset))
 
 
 if __name__ == "__main__":

@@ -25,8 +25,8 @@ namespace Server.Message
         {
             var messageData = message.Data as VesselBaseMsgData;
             _answeredSplit = Guid.Empty; // every path below, including these early refusals, answers a split at most once
-            if (!AgencyEconomyStore.MayPublish(client)) { RejectSplit(client, messageData, "Publication is blocked."); return; }
-            if ((VesselOwnershipSystem.Enabled || AgencyEconomyStore.ToolingEnabled) && (VesselOwnershipSystem.IsRejected(client) || !AgencyVesselMap.Ready || (messageData != null && AgencyVesselMap.IsAbsorbed(messageData.VesselId) && messageData.VesselMessageType != VesselMessageType.Couple))) { RejectSplit(client, messageData, "Split was rejected by the server."); return; }
+            if (!AgencyEconomyStore.MayPublish(client)) { DropVessel(client, messageData, "Publication is blocked."); return; }
+            if ((VesselOwnershipSystem.Enabled || AgencyEconomyStore.ToolingEnabled) && (VesselOwnershipSystem.IsRejected(client) || !AgencyVesselMap.Ready || (messageData != null && AgencyVesselMap.IsAbsorbed(messageData.VesselId) && messageData.VesselMessageType != VesselMessageType.Couple))) { DropVessel(client, messageData, "Split was rejected by the server."); return; }
             switch (messageData?.VesselMessageType)
             {
                 case VesselMessageType.Sync:
@@ -128,6 +128,13 @@ namespace Server.Message
             AnswerSplit(client, msgData, new EconomyResult { Success = false, RecoveryRequired = true, Reason = reason });
         }
 
+        private static void DropVessel(ClientStructure client, VesselBaseMsgData message, string reason)
+        {
+            // Nobody else sees this craft from now on.
+            if (message is VesselProtoMsgData) LunaLog.Warning($"Dropped vessel {message.VesselId} from {client.PlayerName}: {reason}");
+            RejectSplit(client, message, reason);
+        }
+
         private static void HandleVesselProtoAnswered(ClientStructure client, VesselBaseMsgData message)
         {
             var msgData = (VesselProtoMsgData)message;
@@ -151,7 +158,7 @@ namespace Server.Message
             if (AgencyVesselMap.IsDeleted(msgData.VesselId) || VesselContext.RemovedVessels.ContainsKey(msgData.VesselId))
             {
                 PlaytestDiagnostics.Write("vessel.proto.reject", () => $"{PlaytestDiagnostics.Client(client)} vessel={msgData.VesselId} reason=removed");
-                RejectSplit(client, msgData, "Split vessel was removed.");
+                DropVessel(client, msgData, "Split vessel was removed.");
                 return;
             }
 
@@ -159,35 +166,36 @@ namespace Server.Message
             {
                 PlaytestDiagnostics.Write("vessel.proto.reject", () => $"{PlaytestDiagnostics.Client(client)} vessel={msgData.VesselId} reason=empty");
                 LunaLog.Warning($"Received a vessel with 0 bytes ({msgData.VesselId}) from {client.PlayerName}.");
-                RejectSplit(client, msgData, "Split vessel data was empty.");
+                DropVessel(client, msgData, "Split vessel data was empty.");
                 return;
             }
 
             var vesselText = Encoding.UTF8.GetString(msgData.Data, 0, msgData.NumBytes);
             var completedSplitParent = Guid.Empty;
+            global::Server.System.Vessel.Classes.Vessel launched = null;
             if(AgencyVesselMap.AgencyRulesActive)
             {
                 lock(AgencyVesselMap.TransactionGate)
                 {
-                    if(!AgencyVesselMap.Ready || AgencyEconomyStore.ToolingEnabled && !AgencyEconomyStore.Ready || AgencyVesselMap.IsAbsorbed(msgData.VesselId) || AgencyVesselMap.IsDeleted(msgData.VesselId) || VesselContext.RemovedVessels.ContainsKey(msgData.VesselId)) { RejectSplit(client, msgData, "Split vessel is unavailable."); return; }
+                    if(!AgencyVesselMap.Ready || AgencyEconomyStore.ToolingEnabled && !AgencyEconomyStore.Ready || AgencyVesselMap.IsAbsorbed(msgData.VesselId) || AgencyVesselMap.IsDeleted(msgData.VesselId) || VesselContext.RemovedVessels.ContainsKey(msgData.VesselId)) { DropVessel(client, msgData, "Split vessel is unavailable."); return; }
                     global::Server.System.Vessel.Classes.Vessel parsed;
-                    try { parsed=new global::Server.System.Vessel.Classes.Vessel(vesselText); } catch { RejectSplit(client, msgData, "Split vessel data is invalid."); return; }
-                    if(!Guid.TryParse(parsed.Fields.GetSingle("pid")?.Value,out var parsedId) || parsedId!=msgData.VesselId) { RejectSplit(client, msgData, "Split vessel id does not match."); return; }
+                    try { parsed=new global::Server.System.Vessel.Classes.Vessel(vesselText); } catch (Exception e) { LunaLog.Warning($"Unreadable vessel: {e}"); DropVessel(client, msgData, "Split vessel data is invalid."); return; }
+                    if(!Guid.TryParse(parsed.Fields.GetSingle("pid")?.Value,out var parsedId) || parsedId!=msgData.VesselId) { DropVessel(client, msgData, "Split vessel id does not match."); return; }
                     // The decouple/undock announcement was refused (parent deleted, not controlled, boundary unknown), so this child has no pending split. Fail it here, not as a launch.
-                    if (AgencyEconomyStore.ToolingEnabled && msgData.EconomySplitOperationId != Guid.Empty && AgencyVesselMap.PendingSplitParent(msgData.VesselId) == Guid.Empty) { RejectSplit(client, msgData, "Split was not accepted by the server."); return; }
-                    if (!VesselStoreSystem.VesselExists(msgData.VesselId) && !AgencyEconomyStore.ValidateTradeEntitlement(client.AgencyId, msgData.TradeEntitlementId, parsed, msgData.EconomyLaunchId)) { RejectSplit(client, msgData, "Split vessel is not entitled."); return; }
-                    if(global::Server.Settings.Structures.GeneralSettings.SettingsStore.ModControl && parsed.Parts.GetAllValues().Select(p=>p.Fields.GetSingle("name").Value).Except(ModFileSystem.ModControl.AllowedParts).Any()) { RejectSplit(client, msgData, "Split vessel uses disallowed parts."); return; }
-                    if (AgencyEconomyStore.ToolingEnabled && AgencyVesselMap.IsSplitParent(msgData.VesselId)) { RejectSplit(client, msgData, "Split vessel is already a split parent."); return; }
+                    if (AgencyEconomyStore.ToolingEnabled && msgData.EconomySplitOperationId != Guid.Empty && AgencyVesselMap.PendingSplitParent(msgData.VesselId) == Guid.Empty) { DropVessel(client, msgData, "Split was not accepted by the server."); return; }
+                    if (!VesselStoreSystem.VesselExists(msgData.VesselId) && !AgencyEconomyStore.ValidateTradeEntitlement(client.AgencyId, msgData.TradeEntitlementId, parsed, msgData.EconomyLaunchId)) { DropVessel(client, msgData, "Split vessel is not entitled."); return; }
+                    if(global::Server.Settings.Structures.GeneralSettings.SettingsStore.ModControl && parsed.Parts.GetAllValues().Select(p=>p.Fields.GetSingle("name").Value).Except(ModFileSystem.ModControl.AllowedParts).Any()) { DropVessel(client, msgData, "Split vessel uses disallowed parts."); return; }
+                    if (AgencyEconomyStore.ToolingEnabled && AgencyVesselMap.IsSplitParent(msgData.VesselId)) { DropVessel(client, msgData, "Split vessel is already a split parent."); return; }
                     var topologyChild=AgencyVesselMap.IsPendingSplit(msgData.VesselId) || AgencyVesselMap.Get(msgData.VesselId)!=null;
-                    if (AgencyEconomyStore.ToolingEnabled && (VesselStoreSystem.VesselExists(msgData.VesselId) || AgencyVesselMap.IsPendingSplit(msgData.VesselId)) && !AgencyEconomyStore.UpdateCargoBindings(msgData.VesselId, AgencyVesselMap.PartIds(parsed), msgData.EconomyCargo)) { RejectSplit(client, msgData, "Split cargo does not match."); return; }
+                    if (AgencyEconomyStore.ToolingEnabled && (VesselStoreSystem.VesselExists(msgData.VesselId) || AgencyVesselMap.IsPendingSplit(msgData.VesselId)) && !AgencyEconomyStore.UpdateCargoBindings(msgData.VesselId, AgencyVesselMap.PartIds(parsed), msgData.EconomyCargo)) { DropVessel(client, msgData, "Split cargo does not match."); return; }
                     var splitParent = AgencyVesselMap.PendingSplitParent(msgData.VesselId);
-                    if (splitParent != Guid.Empty && !AgencyVesselMap.SplitBelongsTo(msgData.VesselId, client.UniqueIdentifier, client.ConnectionTime.Ticks)) { RejectSplit(client, msgData, "Split belongs to another session."); return; }
-                    if (splitParent != Guid.Empty && !VesselOwnershipSystem.CanControl(client, splitParent)) { RejectSplit(client, msgData, "Split parent is not controlled."); return; }
-                    if (AgencyEconomyStore.ToolingEnabled && splitParent != Guid.Empty && msgData.EconomySplitOperationId == Guid.Empty) { RejectSplit(client, msgData, "Split operation is missing."); return; }
+                    if (splitParent != Guid.Empty && !AgencyVesselMap.SplitBelongsTo(msgData.VesselId, client.UniqueIdentifier, client.ConnectionTime.Ticks)) { DropVessel(client, msgData, "Split belongs to another session."); return; }
+                    if (splitParent != Guid.Empty && !VesselOwnershipSystem.CanControl(client, splitParent)) { DropVessel(client, msgData, "Split parent is not controlled."); return; }
+                    if (AgencyEconomyStore.ToolingEnabled && splitParent != Guid.Empty && msgData.EconomySplitOperationId == Guid.Empty) { DropVessel(client, msgData, "Split operation is missing."); return; }
                     if(!AgencyVesselMap.ResolveSplit(msgData.VesselId,AgencyVesselMap.PartIds(parsed),vesselText,msgData.EconomySplitParentData.Length == 0 ? null : Encoding.UTF8.GetString(msgData.EconomySplitParentData)))
                     {
                         AgencyVesselMap.CancelPendingSplits(client.UniqueIdentifier, client.ConnectionTime.Ticks, msgData.VesselId);
-                        RejectSplit(client, msgData, "Split topology does not match authoritative participants.");
+                        DropVessel(client, msgData, "Split topology does not match authoritative participants.");
                         return;
                     }
                     if (AgencyEconomyStore.ToolingEnabled && splitParent != Guid.Empty) completedSplitParent = splitParent;
@@ -204,17 +212,19 @@ namespace Server.Message
                         }
                     }
                     if(!existing) AgencyVesselMap.RegisterNew(msgData.VesselId,client.AgencyId);
-                    if (AgencyEconomyStore.ToolingEnabled && !AgencyEconomyStore.ValidatePublishedParts(msgData.VesselId, AgencyVesselMap.PartIds(parsed))) { RejectSplit(client, msgData, "Split parts do not match the published craft."); return; }
+                    if (AgencyEconomyStore.ToolingEnabled && !AgencyEconomyStore.ValidatePublishedParts(msgData.VesselId, AgencyVesselMap.PartIds(parsed))) { DropVessel(client, msgData, "Split parts do not match the published craft."); return; }
                     // At the actual store write: a crew name leaving a stored craft may be about to board EVA.
                     if (existing) AgencyEconomyStore.RecordCrewDepartures(client, msgData.VesselId, parsed);
                     VesselStoreSystem.CurrentVessels[msgData.VesselId]=parsed;
                     if(!existing && !topologyChild)
                     {
+                        launched=parsed;
                         var agency=AgencySystem.GetAgency(client.AgencyId);
                         if(agency!=null) { bool counted;lock(agency.Lock) { counted=agency.CountedVesselIds.Add(msgData.VesselId);if(counted) agency.VesselsLaunched++; } if(counted) { AgencyStore.PersistAgency(agency);AgencyNetwork.BroadcastUpsert(agency); } }
                         CraftCreationAndRemovalLog.LogCreated(msgData.VesselId,CraftCreationAndRemovalLog.ExtractVesselName(vesselText),client.PlayerName,msgData.Reason);
                     }
                 }
+                if (launched != null) AgencyLaunchSiteStore.ClaimAtLaunch(client.AgencyId, launched);
                 AgencyNetwork.BroadcastVesselMapEntry(msgData.VesselId,AgencyVesselMap.Get(msgData.VesselId)?.OwnerAgencyId??Guid.Empty);
                 if (completedSplitParent != Guid.Empty)
                 {
@@ -268,6 +278,7 @@ namespace Server.Message
                     // Record vessel→agency for the per-agency CommNet filter.
                     global::Server.Agency.AgencyVesselMap.Set(msgData.VesselId, agency.Id);
                     global::Server.Agency.AgencyNetwork.BroadcastVesselMapEntry(msgData.VesselId, agency.Id);
+                    if (AgencyLaunchSiteStore.ClaimsEnabled) AgencyLaunchSiteStore.ClaimAtLaunch(agency.Id, new global::Server.System.Vessel.Classes.Vessel(vesselText));
                 }
                 // Audit-log first-time vessel registrations. Use the raw config-node text to pull
                 // the name out cheaply without allocating another Vessel instance here - the

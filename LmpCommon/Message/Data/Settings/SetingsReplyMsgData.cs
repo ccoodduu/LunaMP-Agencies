@@ -80,6 +80,7 @@ namespace LmpCommon.Message.Data.Settings
         public bool AgencyContractsPoolPerAgency;
         public bool AgencyCommNetPerAgency;
         public bool AgencyLaunchSitesPerAgency;
+        public bool AgencyClaimLaunchSites;
         public bool AgencyVesselOwnership;
         public bool AgencyCommNetOptIn;
         public bool AgencyTooling;
@@ -181,6 +182,7 @@ namespace LmpCommon.Message.Data.Settings
             var stock = StockRates.Normalize(StockMaxDiscount, StockFullDiscountUnits);
             lidgrenMsg.Write(stock.MaxDiscount);
             lidgrenMsg.Write(stock.FullDiscountUnits);
+            lidgrenMsg.Write(AgencyClaimLaunchSites);
         }
 
         internal override void InternalDeserialize(NetIncomingMessage lidgrenMsg)
@@ -271,6 +273,7 @@ namespace LmpCommon.Message.Data.Settings
             catch { /* Older servers omit this independent trailing flag. */ }
             AgencyVesselOwnership = lidgrenMsg.Position < lidgrenMsg.LengthBits && lidgrenMsg.ReadBoolean();
             AgencyCommNetOptIn = lidgrenMsg.Position < lidgrenMsg.LengthBits && lidgrenMsg.ReadBoolean();
+            AgencyClaimLaunchSites = false;
             AgencyTooling = false;
             AgencyTrade = false;
             AgencyHideCraft = false;
@@ -308,6 +311,7 @@ namespace LmpCommon.Message.Data.Settings
                                 {
                                     var stock = StockRates.Normalize(lidgrenMsg.ReadDouble(), lidgrenMsg.ReadInt32());
                                     StockMaxDiscount = stock.MaxDiscount; StockFullDiscountUnits = stock.FullDiscountUnits;
+                                    AgencyClaimLaunchSites = lidgrenMsg.Position < lidgrenMsg.LengthBits && lidgrenMsg.ReadBoolean();
                                 }
                             }
                         }
@@ -319,7 +323,7 @@ namespace LmpCommon.Message.Data.Settings
         internal override int InternalGetMessageSize()
         {
             return base.InternalGetMessageSize() + sizeof(WarpMode) + sizeof(GameMode) + sizeof(TerrainQuality) + sizeof(GameDifficulty) +
-                sizeof(bool) * 35 + sizeof(double) * 10 + sizeof(int) * 10 + sizeof(float) * 19 + ConsoleIdentifier.GetByteCount();
+                sizeof(bool) * 36 + sizeof(double) * 10 + sizeof(int) * 10 + sizeof(float) * 19 + ConsoleIdentifier.GetByteCount();
         }
     }
 }

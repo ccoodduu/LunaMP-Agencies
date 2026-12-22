@@ -46,6 +46,7 @@ namespace Server.Message
             msgData.AgencyContractsPoolPerAgency = GeneralSettings.SettingsStore.AgencyContractsPoolPerAgency;
             msgData.AgencyCommNetPerAgency = GeneralSettings.SettingsStore.AgencyCommNetPerAgency;
             msgData.AgencyLaunchSitesPerAgency = GeneralSettings.SettingsStore.AgencyLaunchSitesPerAgency;
+            msgData.AgencyClaimLaunchSites = GeneralSettings.SettingsStore.AgencyClaimLaunchSites;
             msgData.AgencyVesselOwnership = GeneralSettings.SettingsStore.AgencyVesselOwnership;
             msgData.AgencyCommNetOptIn = GeneralSettings.SettingsStore.AgencyCommNetOptIn && GeneralSettings.SettingsStore.AgencyCommNetPerAgency;
             msgData.AgencyTooling = GeneralSettings.SettingsStore.AgencyTooling;

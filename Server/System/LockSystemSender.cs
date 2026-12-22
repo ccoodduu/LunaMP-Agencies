@@ -17,19 +17,8 @@ namespace Server.System
         {
             var allLocks = LockSystem.LockQuery.GetAllLocks();
 
-            // Per-agency contract pool: hide Contract locks held by players
-            // outside this client's agency, so its agency-mate sees the
-            // Contract lock as available and can claim it.
-            if (GeneralSettings.SettingsStore.AgencyContractsPoolPerAgency
-                && client != null && client.AgencyId != global::System.Guid.Empty)
-            {
-                allLocks = allLocks.Where(l =>
-                {
-                    if (l.Type != LockType.Contract) return true;
-                    var holder = ClientRetriever.GetClientByName(l.PlayerName);
-                    return holder == null || holder.AgencyId == client.AgencyId;
-                });
-            }
+            var contractLock = client == null ? null : LockSystem.GetAgencyContractLock(client.AgencyId);
+            if (contractLock != null) allLocks = allLocks.Append(contractLock);
 
             var msgData = ServerContext.ServerMessageFactory.CreateNewMessageData<LockListReplyMsgData>();
             msgData.Locks = allLocks.ToArray();
@@ -40,6 +29,7 @@ namespace Server.System
 
         public static void ReleaseAndSendLockReleaseMessage(ClientStructure client, LockDefinition lockDefinition)
         {
+            var contractAgency = LockSystem.AgencyOfContractHolder(lockDefinition.PlayerName);
             var lockReleaseResult = LockSystem.ReleaseLock(lockDefinition);
             if (lockReleaseResult)
             {
@@ -49,11 +39,9 @@ namespace Server.System
 
                 // Mirror the acquire scoping: per-agency Contract locks only
                 // notify the agency members about a release.
-                if (GeneralSettings.SettingsStore.AgencyContractsPoolPerAgency
-                    && lockDefinition.Type == LockType.Contract
-                    && client != null && client.AgencyId != global::System.Guid.Empty)
+                if (LockSystem.IsAgencyContractLock(lockDefinition.Type))
                 {
-                    MessageQueuer.RelayMessageToAgency<LockSrvMsg>(client, client.AgencyId, msgData);
+                    MessageQueuer.RelayMessageToAgency<LockSrvMsg>(client, contractAgency, msgData);
                 }
                 else
                 {
@@ -87,8 +75,7 @@ namespace Server.System
                 // player's agency hear about it. Other agencies stay
                 // blissfully unaware so their first member to ask can grab
                 // the lock for their own pool.
-                if (GeneralSettings.SettingsStore.AgencyContractsPoolPerAgency
-                    && lockDefinition.Type == LockType.Contract
+                if (LockSystem.IsAgencyContractLock(lockDefinition.Type)
                     && client != null && client.AgencyId != global::System.Guid.Empty)
                 {
                     MessageQueuer.SendMessageToAgency<LockSrvMsg>(client.AgencyId, msgData);
@@ -115,7 +102,9 @@ namespace Server.System
         /// </summary>
         private static void SendStoredLockData(ClientStructure client, LockDefinition lockDefinition)
         {
-            var storedLockDef = LockSystem.LockQuery.GetLock(lockDefinition.Type, lockDefinition.PlayerName, lockDefinition.VesselId, lockDefinition.KerbalName);
+            var storedLockDef = LockSystem.IsAgencyContractLock(lockDefinition.Type)
+                ? LockSystem.GetAgencyContractLock(client.AgencyId)
+                : LockSystem.LockQuery.GetLock(lockDefinition.Type, lockDefinition.PlayerName, lockDefinition.VesselId, lockDefinition.KerbalName);
             if (storedLockDef != null)
             {
                 var msgData = ServerContext.ServerMessageFactory.CreateNewMessageData<LockAcquireMsgData>();
