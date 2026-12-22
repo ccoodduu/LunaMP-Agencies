@@ -13,6 +13,7 @@ import ctypes
 import json
 import math
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -164,6 +165,14 @@ class Server:
         time.sleep(1)
         self.process.send_signal(signal.SIGTERM)
         self.process.wait(30)
+
+    def set(self, name, value):
+        """Changes a general setting. Only while the server is stopped."""
+        path = self.data / "Config/GeneralSettings.xml"
+        text, changed = re.subn(f"<{name}>.*?</{name}>", f"<{name}>{value}</{name}>", path.read_text())
+        if changed != 1:
+            raise RuntimeError(f"no setting {name}")
+        path.write_text(text)
 
     def stop(self):
         self.process.kill()
@@ -548,6 +557,107 @@ def docked_vessel_removed(games):
         raise AssertionError(f"{watcher.name} still has vessels: {left}")
 
 
+def dock_to_unmanned(games):
+    """A leaves the seat of a station for a walk, so nobody controls it, and B docks. B leaves, and finds everything again."""
+    host, guest = games
+    to_orbit(host, 120)
+    to_orbit(guest, 120)
+    rendezvous(host, guest)
+    station = active(host)["id"]
+    host.send("eva")
+
+    def unmanned():
+        seen = vessels(guest)[station]
+        return seen["control"] is None and seen["update"] == f"Player{host.name}"
+
+    wait("nobody controls the station, and A's game updates it", 20, unmanned, guest)
+    guest.send("type", "Lander")
+    before = agree(games, "both see both vessels and the walking kerbal", 20, lambda v: len(crew_and_parts(v)) == 3 and crew_and_parts(v))
+    dock(guest, station)
+    after = agree(games, "both see the station and the walking kerbal", 20, two_vessels)
+    if total(after) != total(before) or station not in after:
+        raise AssertionError(f"{before} became {after}")
+    time.sleep(3)
+    guest.send("disconnect")
+    join(guest)
+    guest.send("scene", "TRACKSTATION")
+    guest.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION")
+    time.sleep(3)
+    found = crew_and_parts(vessels(guest))
+    print(f"     {guest.name} finds {found}")
+    if found != after:
+        raise AssertionError(f"{after} became {found}")
+
+
+def rejoin_docked(games):
+    """B docks, leaves without doing anything else, and comes back. The vessels can still be undocked."""
+    host, guest = games
+    to_orbit(host, 120)
+    to_orbit(guest, 120)
+    rendezvous(host, guest)
+    guest.send("type", "Station")
+    own = active(guest)["id"]
+    before = agree(games, "both see two vessels", 20, two_vessels)
+    dock(guest, active(host)["id"])
+    agree(games, "both see one vessel", 20, one_vessel)
+    time.sleep(2)
+    to_space_center(host)
+    host.send("scene", "TRACKSTATION")
+    guest.send("disconnect")
+    join(guest)
+    fly(guest, own)
+    wait(f"{guest.name} is back on the vessel", 30, lambda: not active(guest)["packed"], guest)
+    time.sleep(2)
+    guest.send("undock")
+    apart = agree(games, "both see two vessels", 30, two_vessels)
+    if total(apart) != total(before):
+        raise AssertionError(f"{before} became {apart}")
+
+
+def dock_behind(games):
+    """B docks to A, whose clock is 0.3 s behind. First without agencies' own vessels, then with them."""
+    host, guest = games
+    try:
+        for owned in (False, True):
+            if owned:
+                for game in games:
+                    to_space_center(game)
+                server.clear()
+                restart_server(games, AgencyVesselOwnership="true")
+            to_orbit(host, 120)
+            to_orbit(guest, 120)
+            rendezvous(host, guest)
+            station = active(host)["id"]
+            if owned:
+                host.send("allowdocking", station)
+            guest.send("type", "Lander")
+            host.send("behind", 0.3)
+            wait("A's clock is behind", 20,
+                 lambda: abs(guest.send("clock")["difference"] - host.send("clock")["difference"] - 0.3) < 0.03, host)
+            before = agree(games, "both see two vessels", 20, two_vessels)
+            dock(guest, station)
+            time.sleep(3)
+            after = agree(games, "both see one vessel", 20, one_vessel)
+            print(f"     owned vessels {owned}: {after}")
+            if total(after) != total(before) or list(after) != [station]:
+                raise AssertionError(f"{before} became {after}")
+            for game in games:
+                in_flight = game.send("status")
+                if in_flight["lmp"] != "Running" or in_flight["scene"] != "FLIGHT":
+                    raise AssertionError(f"{game.name} was thrown out: {in_flight}")
+            host.send("undock")
+            apart = agree(games, "both see two vessels", 30, two_vessels)
+            if total(apart) != total(before):
+                raise AssertionError(f"{before} became {apart}")
+            host.send("behind", 0)
+    finally:
+        host.send("behind", 0)
+        if "<AgencyVesselOwnership>true" in (server.data / "Config/GeneralSettings.xml").read_text():
+            for game in games:
+                to_space_center(game)
+            restart_server(games, AgencyVesselOwnership="false")
+
+
 def rejoin(games):
     """A leaves in flight and comes back; the vessel and its crew are still there for both, and A can fly it again."""
     leaver, stayer = games
@@ -576,6 +686,18 @@ def fly(game, vessel):
     time.sleep(3)
 
 
+def restart_server(games, **settings):
+    server.quit()
+    for name, value in settings.items():
+        server.set(name, value)
+    server.start()
+    for game in games:
+        game.until("notices that the server is gone", 60, lambda s: s["lmp"] == "Disconnected")
+        if game.send("status")["scene"] != "MAINMENU":
+            game.send("scene", "MAINMENU")
+        join(game)
+
+
 def restart(games):
     """The server restarts during a flight. Everybody can join again; vessels, crew and time go on."""
     launch(games[1], "VAB/Jumping Flea.craft", "Runway")
@@ -584,13 +706,7 @@ def restart(games):
     own = [active(game)["id"] for game in games]
     clock = games[0].send("status")["ut"]
     time.sleep(3)
-    server.quit()
-    server.start()
-    for game in games:
-        game.until("notices that the server is gone", 60, lambda s: s["lmp"] == "Disconnected")
-        if game.send("status")["scene"] != "MAINMENU":
-            game.send("scene", "MAINMENU")
-        join(game)
+    restart_server(games)
     for game, vessel in zip(games, own):
         fly(game, vessel)
     after = agree(games, "both see both vessels again", 30, two_vessels)
@@ -786,8 +902,8 @@ def sharedbase(games):
         funds = after[0]
 
 
-SCENARIOS = {f.__name__: f for f in (connect, eva, freeiva, plume, docking, docked_vessel_removed, rejoin, restart, action_groups, warp, bases,
-                                     sharedbase)}
+SCENARIOS = {f.__name__: f for f in (connect, eva, freeiva, plume, docking, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind,
+                                     rejoin, restart, action_groups, warp, bases, sharedbase)}
 
 
 def health(games):

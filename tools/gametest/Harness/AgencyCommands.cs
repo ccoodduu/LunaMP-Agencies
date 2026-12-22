@@ -34,6 +34,17 @@ namespace LmpTestHarness
         }
 
         /// <summary>
+        /// Lets everybody dock to a vessel of this player's agency, like the setting in the agency window.
+        /// </summary>
+        public static object AllowDocking(string[] args)
+        {
+            var send = AccessTools.Method(AccessTools.TypeByName("LmpClient.Systems.Agency.AgencyMessageSender"), "SendOwnershipCommand");
+            var types = send.GetParameters().Select(p => p.ParameterType).ToArray();
+            return send.Invoke(Agencies.Property("MessageSender").GetValue(), new[]
+                { Enum.Parse(types[0], "SetDockingPolicy"), new Guid(args[0]), Guid.Empty, Enum.Parse(types[3], "Anyone") }).ToString();
+        }
+
+        /// <summary>
         /// Clicks the launch pad or runway in the space center and launches a craft there. KSP's checks before a launch and LMP's
         /// rules for launch sites decide. Answers why the click was refused, or null when the launch began.
         /// </summary>

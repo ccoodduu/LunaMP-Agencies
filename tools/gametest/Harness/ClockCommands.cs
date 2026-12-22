@@ -24,6 +24,23 @@ namespace LmpTestHarness
             return null;
         }
 
+        private static double _behind;
+
+        /// <summary>
+        /// Holds this game's clock behind the server's, as after a hitch or on a slow connection.
+        /// </summary>
+        public static object Behind(string[] args)
+        {
+            _behind = double.Parse(args[0], CultureInfo.InvariantCulture);
+            return null;
+        }
+
+        [HarmonyPatch(typeof(WarpSystem), "GetSubspaceTime")]
+        private static class SlowClock
+        {
+            private static void Postfix(ref double __result) => __result -= _behind;
+        }
+
         public static object Clock()
         {
             var shared = AccessTools.Property(typeof(WarpSystem), "SharedWarp")?.GetValue(WarpSystem.Singleton, null);
