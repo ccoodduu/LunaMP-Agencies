@@ -512,6 +512,8 @@ def evamoves(games):
     missing = {"ladder_down", "ladder_up", "jumpStill_start"} - {clip for _, clip, _ in theirs}
     if missing:
         raise AssertionError(f"{watcher.name} did not see {missing}, see evamoves.json")
+    if not watcher.headless:  # its game stands still for a picture, and then it misses what KSP plays while the kerbal waits
+        mine, theirs = ([m for m in moves if not m[1].startswith("idle_")] for moves in played)
     delays = follow(mine, theirs)
     if delays is None or follow(theirs, mine) is None:
         raise AssertionError(f"other movements or another order, see evamoves.json:\n{mine}\n{theirs}")
