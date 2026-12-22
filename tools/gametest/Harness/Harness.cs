@@ -64,6 +64,7 @@ namespace LmpTestHarness
             _verbs["freeiva"] = FreeIvaCommands.Run;
             _verbs["aboard"] = _ => AboardCommands.Aboard();
             _verbs["control"] = AboardCommands.Control;
+            _verbs["tohatch"] = AboardCommands.ToHatch;
             _verbs["board"] = AboardCommands.Board;
             _verbs["rebuild"] = _ => AboardCommands.Rebuild();
             _verbs["agency"] = _ => AgencyCommands.State();

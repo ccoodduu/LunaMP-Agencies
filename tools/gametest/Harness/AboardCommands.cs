@@ -56,11 +56,22 @@ namespace LmpTestHarness
         }
 
         /// <summary>
-        /// The kerbal on EVA climbs into another vessel, wherever it is.
+        /// Puts the kerbal on EVA in front of the hatch of another vessel. Boarding from far away breaks the camera of KSP.
         /// </summary>
+        public static object ToHatch(string[] args)
+        {
+            var hatch = PartToBoard(args[0]).airlock;
+            FlightGlobals.ActiveVessel.SetPosition(hatch.position + hatch.forward * 1.5f);
+            FlightGlobals.ActiveVessel.SetWorldVelocity(Vector3d.zero);
+            return null;
+        }
+
+        private static Part PartToBoard(string vessel) => FlightGlobals.Vessels.First(v => v.id == new Guid(vessel)).parts
+            .First(p => p.airlock != null && p.protoModuleCrew.Count < p.CrewCapacity);
+
         public static object Board(string[] args)
         {
-            var part = FlightGlobals.Vessels.First(v => v.id == new Guid(args[0])).parts.First(p => p.airlock != null && p.protoModuleCrew.Count < p.CrewCapacity);
+            var part = PartToBoard(args[0]);
             AccessTools.Method(typeof(KerbalEVA), "proceedAndBoard").Invoke(FlightGlobals.ActiveVessel.evaController, new object[] { part });
             return part.flightID;
         }

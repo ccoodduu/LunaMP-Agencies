@@ -914,6 +914,8 @@ def board(games):
          and active(passenger)["id"] == outside and not active(passenger)["packed"], passenger)
     kerbal = passenger.send("aboard")["own"]
     time.sleep(3)
+    passenger.send("tohatch", target)
+    time.sleep(1)
     passenger.send("board", target)
 
     def is_aboard():
