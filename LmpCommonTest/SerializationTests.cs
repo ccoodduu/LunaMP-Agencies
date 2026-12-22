@@ -1,4 +1,5 @@
 ﻿using Lidgren.Network;
+using LmpCommon.Eva;
 using LmpCommon.Message;
 using LmpCommon.Message.Client;
 using LmpCommon.Message.Data.Chat;
@@ -68,6 +69,36 @@ namespace LmpCommonTest
             //Deserialize
             var msgDes = Factory.Deserialize(lidgrenMsgRecv, Environment.TickCount);
 
+        }
+
+        /// <summary>
+        /// Every value of the look of a kerbal on EVA arrives as it was sent, also the largest ones.
+        /// </summary>
+        [TestMethod]
+        public void VesselEvaMsgKeepsTheLook()
+        {
+            var data = Factory.CreateNewMessageData<VesselEvaMsgData>();
+            data.VesselId = Guid.NewGuid();
+            data.GameTime = 1234.5;
+            data.Look = new EvaLook
+            {
+                Pose = EvaPose.Wingnut, Gear = EvaGear.Jetpack | EvaGear.VisorDown, Thrust = EvaThrust.Right | EvaThrust.Back,
+                SideStep = -100, Speed = 35
+            };
+            var expected = data.Look;
+            var id = data.VesselId;
+
+            var msg = new ClientMessageFactory().CreateNew<VesselCliMsg>(data);
+            var sent = Client.CreateMessage(msg.GetMessageSize());
+            msg.Serialize(sent);
+            Assert.IsTrue(msg.GetMessageSize() >= sent.LengthBytes);
+            var received = Client.CreateIncomingMessage(NetIncomingMessageType.Data, sent.ReadBytes(sent.LengthBytes));
+            received.LengthBytes = sent.LengthBytes;
+
+            var read = (VesselEvaMsgData)new ClientMessageFactory().Deserialize(received, Environment.TickCount).Data;
+            Assert.AreEqual(id, read.VesselId);
+            Assert.AreEqual(1234.5, read.GameTime);
+            Assert.AreEqual(expected, read.Look);
         }
 
         [TestMethod]
