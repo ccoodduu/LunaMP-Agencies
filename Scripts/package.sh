@@ -27,7 +27,7 @@ cp -r LmpClient/Resources/Icons LmpClient/Resources/Flags "$mod/"
 cp LunaMultiplayer.version "$mod/"
 cp LICENSE "$mod/"
 cp docs/INSTALL.md "$out/client/"
-cp docs/INSTALL.md "$out/server/LMPServer/"
+cp docs/INSTALL.md Documentation/Presets.md "$out/server/LMPServer/"
 
 # KSP refuses to start with a second Harmony.
 [ "$(find "$out/client" -name 0Harmony.dll | wc -l)" = 1 ] && [ -f "$out/client/GameData/000_Harmony/0Harmony.dll" ] ||

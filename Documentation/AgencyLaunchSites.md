@@ -10,6 +10,10 @@ It defaults to `false`. Add the key to an existing configuration without replaci
 
 Each site belongs to one agency. Assigning it elsewhere moves ownership immediately. **An agency with no sites cannot launch.** `LaunchPad` and `Runway` require assignments too; there is no KSC fallback. Existing stock difficulty, discovery and DLC requirements still apply.
 
+## Without an admin
+
+With `<AgencyClaimLaunchSites>true</AgencyClaimLaunchSites>` as well, a site that nobody owns is open to everybody, and an agency without a site owns the first free one it launches from. When `LaunchPad` and `Runway` both have an owner, an agency without a site may use them as a guest. The [presets](Presets.md) `bases` and `rivals` use this. Reasons: [design note](../docs/design/launch-site-claims.md).
+
 ## Admin controls
 
 Open the admin window's **Launch sites** tab and enter the admin password. Select an agency, search the site list, then assign a site. Moving or unassigning a site asks for confirmation and warns when its former owner would have no sites left. The list shows authoritative server ownership; a button click does not change ownership locally.
@@ -42,4 +46,4 @@ Use updated clients with the updated server. Enforcement is client-side, as inte
 
 Automated tests cover assignment policy, persistence, command parsing, admin authentication, network sync, protocol compatibility and the KK purchase-pattern matcher. Installed KSP/KK assemblies and pinned KK source were inspected to verify hook targets. These checks do not prove rendered UI or actual launch behaviour.
 
-In-game stock, Making History and KK launch/selector checks remain **NOT RUN**. For a future playtest, enable client and server verbose diagnostics as described in [PlaytestDiagnostics.md](PlaytestDiagnostics.md), then check assignment, reassignment, no-site denial, reconnect, and feature-off restoration. Send the client and server logs together, including the attempted site and agency.
+The game test `bases` shows in two real games that the first launch claims `LaunchPad` and `Runway`, and that the other agency is refused there. Making History, KK and the site selector in the editor remain **NOT RUN** in the game. For a future playtest, enable client and server verbose diagnostics as described in [PlaytestDiagnostics.md](PlaytestDiagnostics.md), then check assignment, reassignment, no-site denial, reconnect, and feature-off restoration. Send the client and server logs together, including the attempted site and agency.

@@ -8,8 +8,10 @@ using Server.Log;
 using Server.Properties;
 using Server.Server;
 using Server.Settings.Structures;
+using System;
 using System.IO;
 using System.Linq;
+using System.Text;
 
 namespace Server.System
 {
@@ -30,9 +32,17 @@ namespace Server.System
             PlaytestDiagnostics.Write("kerbal.proto", () => $"{PlaytestDiagnostics.Client(client)} route={(GeneralSettings.SettingsStore.AgencyKerbalsPerAgency && client.AgencyId != global::System.Guid.Empty ? "agency" : "global")}");
             if (GeneralSettings.SettingsStore.AgencyKerbalsPerAgency && client.AgencyId != global::System.Guid.Empty)
             {
-                // Write into the agency's private kerbal folder and only relay
-                // to members of that agency. Ensures agency rosters stay
-                // isolated — recruits, promotions, and deaths don't cross over.
+                var text = Encoding.UTF8.GetString(data.Kerbal.KerbalData, 0, data.Kerbal.NumBytes);
+                if (AgencyKerbalStore.IsForeign(client.AgencyId, data.Kerbal.KerbalName, text)) return;
+                if (AgencyKerbalStore.IsOwnTakenForForeign(client.AgencyId, data.Kerbal.KerbalName, text))
+                {
+                    text = AgencyKerbalStore.AsCrew(text);
+                    data.Kerbal = ToKerbalInfo(data.Kerbal.KerbalName, text);
+                }
+
+                // Write into the agency's private kerbal folder. The others only
+                // learn who sits in the craft they see, so recruits, promotions
+                // and deaths don't cross over.
                 var dir = AgencyKerbalStore.KerbalsPath(client.AgencyId);
                 if (!FileHandler.FolderExists(dir))
                     FileHandler.FolderCreate(dir);
@@ -42,6 +52,7 @@ namespace Server.System
                 LunaLog.Debug($"[Agency] Saved kerbal '{data.Kerbal.KerbalName}' for agency {client.AgencyId} (from {client.PlayerName})");
 
                 MessageQueuer.RelayMessageToAgency<KerbalSrvMsg>(client, client.AgencyId, data);
+                ShowToOtherAgencies(client.AgencyId, data.Kerbal.KerbalName, text);
                 return;
             }
 
@@ -52,9 +63,24 @@ namespace Server.System
             MessageQueuer.RelayMessage<KerbalSrvMsg>(client, data);
         }
 
+        private static void ShowToOtherAgencies(Guid agencyId, string kerbalName, string kerbalText)
+        {
+            var msgData = ServerContext.ServerMessageFactory.CreateNewMessageData<KerbalProtoMsgData>();
+            msgData.Kerbal = ToKerbalInfo(kerbalName, AgencyKerbalStore.AsForeign(kerbalText));
+            foreach (var other in ClientRetriever.GetAuthenticatedClients().Where(c => c.AgencyId != agencyId && AgencyKerbalStore.CanSee(c.AgencyId, kerbalName)))
+                MessageQueuer.SendToClient<KerbalSrvMsg>(other, msgData);
+        }
+
+        private static KerbalInfo ToKerbalInfo(string name, string text)
+        {
+            var bytes = Encoding.UTF8.GetBytes(text);
+            return new KerbalInfo { KerbalName = name, KerbalData = bytes, NumBytes = bytes.Length };
+        }
+
         public static void HandleKerbalsRequest(ClientStructure client)
         {
             string[] kerbalFiles;
+            var foreign = Enumerable.Empty<KerbalInfo>();
 
             if (GeneralSettings.SettingsStore.AgencyKerbalsPerAgency && client.AgencyId != global::System.Guid.Empty)
             {
@@ -64,6 +90,7 @@ namespace Server.System
                 // which may intentionally be empty.
                 AgencyKerbalStore.EnsureDefaultRoster(client.AgencyId);
                 kerbalFiles = FileHandler.GetFilesInPath(AgencyKerbalStore.KerbalsPath(client.AgencyId));
+                foreign = AgencyKerbalStore.KerbalsOfOthers(client.AgencyId).Select(k => ToKerbalInfo(k.Name, k.Text));
                 LunaLog.Debug($"[Agency] Sending {client.PlayerName} {kerbalFiles.Length} kerbals from agency {client.AgencyId}");
             }
             else
@@ -84,7 +111,7 @@ namespace Server.System
             });
 
             var msgData = ServerContext.ServerMessageFactory.CreateNewMessageData<KerbalReplyMsgData>();
-            msgData.Kerbals = kerbalsData.ToArray();
+            msgData.Kerbals = kerbalsData.Concat(foreign).ToArray();
             msgData.KerbalsCount = msgData.Kerbals.Length;
             PlaytestDiagnostics.Write("kerbal.roster", () => $"{PlaytestDiagnostics.Client(client)} route={(GeneralSettings.SettingsStore.AgencyKerbalsPerAgency && client.AgencyId != global::System.Guid.Empty ? "agency" : "global")} count={msgData.KerbalsCount}");
 
