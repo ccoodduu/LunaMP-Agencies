@@ -13,6 +13,7 @@ namespace LmpClient.Windows.Status
         public const string DebugBtnTxt = "Debug";
         public const string SystemsBtnTxt = "Systems";
         public const string VesselsBtnTxt = "Vessels";
+        public const string WalkBtnTxt = "Walk around";
 
         public const string WarpingLabelTxt = "WARPING";
         public const string Debug1BtnTxt = "D1";

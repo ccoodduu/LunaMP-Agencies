@@ -84,6 +84,14 @@ namespace LmpClient.Windows.Agency
             DrawPlates(camera, active, maxKm * 1000d);
         }
 
+        /// <summary>True when the vessel has a plate, so other text above it has to make room.</summary>
+        internal static bool Covers(Vessel vessel)
+        {
+            for (var i = 0; i < count; i++)
+                if (Plates[i].Vessel == vessel) return true;
+            return false;
+        }
+
         private static void Reset()
         {
             if (count == 0) return;

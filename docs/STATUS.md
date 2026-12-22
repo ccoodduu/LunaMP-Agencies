@@ -29,6 +29,12 @@ Newest first. One entry per work session.
   on a universe with progress (old balances came back, crews vanished); all are fixed. See `Documentation/Presets.md` and
   `docs/design/launch-site-claims.md`. Only tested with bots: `rivals`, switching presets, joining a group, a second player in an
   agency, launch sites of mods and DLC.
+- M3 works in the game (`eva`, `evamoves`, `walkaround`): another player's kerbal moves like its own. 27 movements come in the same order,
+  about 0.25 s later: ladder, walking, running, jumping, helmet and lamp, jetpack, falling, getting up, swimming, and an EVA
+  parachute. "Walk around" in the status window puts a kerbal on foot at the space center, and players see each other's names there.
+  Fixed on the way: a vessel that loads far away counted as our own, its joints could break on the other screen, and parachutes
+  did not open there. See `docs/design/eva-animation.md`. Not proven: smooth motion on a screen, a kerbal in a claw, "Walk around"
+  in one shared agency. A parachute of another player's rocket that was packed again does not open a second time there.
 - One broken mod switched off the synchronization of all parts, without a message: LMP looks through every mod for parts, and a
   single type that does not load (a mod that misses another one) ended the search. Engines, parachutes and the like then only
   changed for the player who used them. Also in plain LunaMultiplayer. Fixed; every test install now has such a mod, and `plume`

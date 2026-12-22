@@ -21,6 +21,7 @@ using LmpClient.Systems.TimeSync;
 using LmpClient.Systems.VesselActionGroupSys;
 using LmpClient.Systems.VesselCrewSys;
 using LmpClient.Systems.VesselEvaEditorSys;
+using LmpClient.Systems.VesselEvaSys;
 using LmpClient.Systems.VesselFairingsSys;
 using LmpClient.Systems.VesselFlightStateSys;
 using LmpClient.Systems.VesselImmortalSys;
@@ -95,6 +96,7 @@ namespace LmpClient.Windows.Systems
             VesselPartSyncCallSystem.Singleton.Enabled = GUILayout.Toggle(VesselPartSyncCallSystem.Singleton.Enabled, VesselPartSyncCallSystem.Singleton.SystemName);
             VesselResourceSystem.Singleton.Enabled = GUILayout.Toggle(VesselResourceSystem.Singleton.Enabled, VesselResourceSystem.Singleton.SystemName);
             VesselActionGroupSystem.Singleton.Enabled = GUILayout.Toggle(VesselActionGroupSystem.Singleton.Enabled, VesselActionGroupSystem.Singleton.SystemName);
+            VesselEvaSystem.Singleton.Enabled = GUILayout.Toggle(VesselEvaSystem.Singleton.Enabled, VesselEvaSystem.Singleton.SystemName);
             VesselFairingsSystem.Singleton.Enabled = GUILayout.Toggle(VesselFairingsSystem.Singleton.Enabled, VesselFairingsSystem.Singleton.SystemName);
             VesselProtoSystem.Singleton.Enabled = GUILayout.Toggle(VesselProtoSystem.Singleton.Enabled, VesselProtoSystem.Singleton.SystemName);
             VesselRemoveSystem.Singleton.Enabled = GUILayout.Toggle(VesselRemoveSystem.Singleton.Enabled, VesselRemoveSystem.Singleton.SystemName);

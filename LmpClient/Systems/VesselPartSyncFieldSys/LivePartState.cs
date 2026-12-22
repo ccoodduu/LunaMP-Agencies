@@ -27,8 +27,16 @@ namespace LmpClient.Systems.VesselPartSyncFieldSys
         {
             if (!(module is ModuleParachute parachute) || field != nameof(ModuleParachute.deploymentState)) return;
 
-            if (value == nameof(ModuleParachute.deploymentStates.CUT)) parachute.CutParachute();
-            else if (value != nameof(ModuleParachute.deploymentStates.STOWED)) parachute.Deploy();
+            if (value == nameof(ModuleParachute.deploymentStates.CUT))
+            {
+                parachute.CutParachute();
+            }
+            else if (value != nameof(ModuleParachute.deploymentStates.STOWED))
+            {
+                // LMP does not see that a parachute is packed again. For other parachutes KSP asks for an engineer on our vessel.
+                if (parachute is ModuleEvaChute) parachute.Repack();
+                parachute.Deploy();
+            }
         }
     }
 }
