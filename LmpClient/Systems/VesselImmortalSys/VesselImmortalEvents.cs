@@ -1,4 +1,5 @@
 ﻿using LmpClient.Base;
+using LmpClient.Extensions;
 using LmpCommon.Locks;
 
 namespace LmpClient.Systems.VesselImmortalSys
@@ -43,6 +44,13 @@ namespace LmpClient.Systems.VesselImmortalSys
         public void VesselGoOffRails(Vessel vessel)
         {
             System.SetImmortalStateBasedOnLock(vessel);
+
+            //KSP makes the joints breakable when physics starts, also those of a vessel that was immortal before
+            if (vessel == null || vessel.packed || !vessel.IsImmortal()) return;
+            foreach (var part in vessel.Parts)
+            {
+                part.SetImmortal(true);
+            }
         }
 
         /// <summary>
