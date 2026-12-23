@@ -2060,12 +2060,20 @@ def guests_are_lost(host, guest):
     agency = guest.send("agency")["id"].replace("-", "")
     rendezvous(host, guest)
     set_type((host, guest), active(guest)["id"], "Lander")
-    try:
-        dock(guest, station, host)
-    except TimeoutError:  # the ports can bounce off each other before A's agency has accepted, and the game says to approach again
-        print(f"     not docked, {guest.send('distance', station):.0f} m apart, ports {guest.send('ports')}")
-        rendezvous(host, guest)
-        dock(guest, station, host)
+
+    def docked():
+        host.send("acceptdocking")
+        return any(state.startswith("Docked (dock") for state in guest.send("ports"))
+
+    for last in (False, False, True):  # the ports can bounce off each other before A's agency has accepted, and the game says to approach again
+        print(f"     ports: {guest.send('approach', station, 0.4, 0.15)}")
+        try:
+            wait("KSP docks the vessels", 8, docked, guest)
+            break
+        except TimeoutError:
+            print(f"     not docked, {guest.send('distance', station):.0f} m apart")
+            if last:
+                raise
     agree((host, guest), "both see one vessel", 20, one_vessel)
     time.sleep(3)
     for game in (guest, host):
