@@ -37,8 +37,8 @@ namespace LmpClient.Systems.Agency
             public CoupleTrigger Trigger;
             public bool PhysicalComplete, Sent, DeferSerialization;
             public int ExpectedParts;
-            /// <summary>What broke off since the docking. The others hear of it after the docking</summary>
-            public readonly HashSet<Guid> Fragments = new HashSet<Guid>();
+            /// <summary>What broke off since the docking, by vessel: how to tell the others after the docking</summary>
+            public readonly Dictionary<Guid, Action> Fragments = new Dictionary<Guid, Action>();
         }
         public static IDisposable Replay()
         {
@@ -187,7 +187,10 @@ namespace LmpClient.Systems.Agency
             if (!ToolingClient.Enabled) return true;
             Abort("Craft changed while docking confirmation was pending."); return false;
         }
-        internal static void AfterDecouple(Guid vessel) => pending?.Fragments.Add(vessel);
+        internal static void AfterDecouple(Guid vessel, Action tellOthers)
+        {
+            if (pending != null) pending.Fragments[vessel] = tellOthers;
+        }
         internal static void HandleStatus(DockConsentSnapshot status)
         {
             if (status.Status == DockConsentStatus.Granted)
@@ -205,9 +208,13 @@ namespace LmpClient.Systems.Agency
             if (survivor)
             {
                 VesselCoupleEvents.CompleteAccepted(accepted.Survivor, accepted.Removed, accepted.Trigger);
+                foreach (var fragment in accepted.Fragments.Where(f => FlightGlobals.FindVessel(f.Key)))
+                {
+                    // The split comes first, or the server takes the new vessel for a launch of our agency
+                    fragment.Value();
+                    VesselProtoSystem.Singleton.MessageSender.SendVesselMessage(FlightGlobals.FindVessel(fragment.Key), true, "Broke off during docking");
+                }
                 VesselProtoSystem.Singleton.MessageSender.SendVesselMessage(survivor, true, "Confirmed agency docking");
-                foreach (var fragment in accepted.Fragments.Select(id => FlightGlobals.FindVessel(id)).Where(v => v))
-                    VesselProtoSystem.Singleton.MessageSender.SendVesselMessage(fragment, true, "Broke off during docking");
                 return;
             }
             // Destroyed here before the answer came
@@ -236,7 +243,7 @@ namespace LmpClient.Systems.Agency
             nextTry = DateTime.UtcNow.AddSeconds(SecondsBeforeNextTry);
 
             var inFlight = FlightGlobals.ActiveVessel && (FlightGlobals.ActiveVessel.id == refused.Source || FlightGlobals.ActiveVessel.id == refused.Target);
-            foreach (var fragment in refused.Fragments)
+            foreach (var fragment in refused.Fragments.Keys)
                 VesselRemoveSystem.Singleton.KillVessel(fragment, false, "Broke off a vessel of a refused docking");
 
             // The merged vessel goes first: as long as it is here, KSP gives the parts of the other one new ids

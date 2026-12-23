@@ -1303,6 +1303,7 @@ def dock_refused(games):
 
         guest.send("retreat", station, 30)
         time.sleep(3)
+        launched = host.send("agency")["launched"]
         host.send("breakoff")
         other, = set(apart) - {station}
         dock(host, other, guest)
@@ -1319,6 +1320,8 @@ def dock_refused(games):
         finally:
             print(f"     broke off: {seen(host)}, {seen(guest)}")
         in_flight()
+        if host.send("agency")["launched"] != launched:
+            raise AssertionError(f"the debris counts as a launch: {launched} became {host.send('agency')['launched']}")
 
         host.send("undock")
         apart = agree(games, "both see two vessels", 30, two_vessels)
