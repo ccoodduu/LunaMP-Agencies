@@ -22,11 +22,14 @@ namespace LmpClient.Systems.VesselPositionSys
 
         private static DateTime LastVesselUpdatesSentTime { get; set; } = LunaComputerTime.UtcNow;
 
-        private static int UpdateIntervalLockedToUnity => (int)(Math.Floor(SettingsSystem.ServerSettings.VesselUpdatesMsInterval
-            / TimeSpan.FromSeconds(Time.fixedDeltaTime).TotalMilliseconds) * TimeSpan.FromSeconds(Time.fixedDeltaTime).TotalMilliseconds);
+        /// <summary>
+        /// In real time. The steps are longer while the physics runs faster, but there are not more of them.
+        /// </summary>
+        private static double PhysicsStepMs => TimeSpan.FromSeconds(Time.fixedDeltaTime / WarpSystem.Singleton.SharedWarp.PhysicsRate).TotalMilliseconds;
 
-        private static int SecondaryVesselUpdatesUpdateIntervalLockedToUnity => (int)(Math.Floor(SettingsSystem.ServerSettings.SecondaryVesselUpdatesMsInterval
-            / TimeSpan.FromSeconds(Time.fixedDeltaTime).TotalMilliseconds) * TimeSpan.FromSeconds(Time.fixedDeltaTime).TotalMilliseconds);
+        private static int UpdateIntervalLockedToUnity => (int)(Math.Floor(SettingsSystem.ServerSettings.VesselUpdatesMsInterval / PhysicsStepMs) * PhysicsStepMs);
+
+        private static int SecondaryVesselUpdatesUpdateIntervalLockedToUnity => (int)(Math.Floor(SettingsSystem.ServerSettings.SecondaryVesselUpdatesMsInterval / PhysicsStepMs) * PhysicsStepMs);
 
         private static bool TimeToSendVesselUpdate => VesselCommon.PlayerVesselsNearby() ?
             (LunaComputerTime.UtcNow - LastVesselUpdatesSentTime).TotalMilliseconds > UpdateIntervalLockedToUnity :

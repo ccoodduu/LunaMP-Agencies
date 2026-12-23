@@ -1549,10 +1549,10 @@ def fasttime(games):
     ask_for(2)
     wait("both run at 3x", 10, lambda: all(c["rate"] == 3 and c["mode"] == "LOW" for c in clocks()))
     started = [(time.time(), game.send("dump")) for game in games]
-    worst, unlike = 0, 0
+    worst, off = 0, []
     while time.time() - started[0][0] < 20:
         worst = max(worst, *(abs(c["planned"]) for c in clocks()))
-        unlike = max(unlike, *places())
+        off.append([round(meters, 1) for meters in places()])
         for game in games:
             if any(not v["loaded"] or v["packed"] for v in vessels(game).values() if v["id"] in own):
                 raise AssertionError(f"{game.name} has a rocket on rails: {vessels(game)}")
@@ -1560,11 +1560,11 @@ def fasttime(games):
     speeds = [(late["ut"] - early["ut"]) / (then - at) for (at, early), (then, late) in zip(started, ended)]
     sinks = [(flying(early, v)["alt"] - flying(late, v)["alt"]) / (late["ut"] - early["ut"]) for (_, early), (_, late), v in zip(started, ended, own)]
     print(f"     for 20 s time ran {speeds[0]:.2f}x and {speeds[1]:.2f}x as fast, at most {worst:.2f} s from the plan. The rockets sank with {sinks[0]:.1f} "
-          f"and {sinks[1]:.1f} m/s of game time, and were up to {unlike:.1f} m from their place for the other player")
+          f"and {sinks[1]:.1f} m/s of game time, and were up to {max(map(max, off)):.1f} m from their place for the other player")
     if any(abs(speed - 3) > 0.15 for speed in speeds) or worst > 1:
         raise AssertionError("the games did not follow the plan")
-    if any(not 3 < sink < 15 for sink in sinks) or unlike > 25:
-        raise AssertionError("the rockets did not move as they should")
+    if any(not 3 < sink < 15 for sink in sinks) or max(map(max, off)) > 25:
+        raise AssertionError(f"the rockets did not move as they should, off by {off}")
     second.send("rate", 0)
     wait("B stopped it for both", 5, lambda: all(c["state"] == "Idle" for c in clocks()))
     same_time_and_place("20 s at 3x")
