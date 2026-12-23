@@ -6,7 +6,8 @@ internet and with the full mod set wait for the PCs (after Christmas); they are 
 
 ## Must
 
-1. [ ] Internet: every scenario with 80 ms ping, jitter and lost packets (`--ping 80`), then 200 ms. Fix what fails.
+1. [ ] Internet: every scenario with 80 ms ping, jitter and lost packets (`--ping 80`), then 200 ms. Fix what fails. So far 12 of 16 pass at
+   80 ms and 8 of 9 at 200 ms; the others are being fixed (docking, poses on foot, `copilot`).
 2. [ ] Three and more players in the game: seeing each other, warp, docking watched by a third, three aboard.
 3. [ ] A guide and a test for getting an old state back from the server's backup.
 
