@@ -4526,12 +4526,12 @@ def hear(speaker, listener, seconds=3):
     return heard
 
 
-def expect_voice(what, heard, speaker, loud, thin, tolerance=0.1):
-    """Compares with the rules in docs/design/voice.md, and that nearly all of it arrives."""
+def expect_voice(what, heard, speaker, loud, thin, tolerance=0.05):
+    """Compares with the rules in docs/design/voice.md, and that nearly all of it arrives. The codec makes the tone up to 15 % louder."""
     lost = heard["gaps"] / max(1, heard["gaps"] + heard["sound"])
     print(f"     {what}: loudness {heard['loud']:.2f} (left {heard['left']:.2f}, right {heard['right']:.2f}), {'radio' if heard['thin'] else 'natural'}, "
           f"{heard['sound'] / 50:.1f} s, {lost:.0%} gaps, first sound after {heard['delay']} ms", flush=True)
-    if abs(heard["loud"] - loud) > tolerance or heard["thin"] != thin:
+    if not loud - tolerance < heard["loud"] < loud * 1.15 + tolerance or heard["thin"] != thin:
         raise AssertionError(f"{what}: expected loudness {loud:.2f}, {'radio' if thin else 'natural'}: {heard}")
     if heard["sound"] < 2.5 * 50 or lost > 0.15:
         raise AssertionError(f"{what}: much is missing: {heard}")
@@ -4659,8 +4659,9 @@ def voice(games):
         if silence_between(speaker, listener, "the host turned voice off"):
             raise AssertionError("sent although the server does not allow it")
     finally:
-        for game in games:
+        for game, other in (games, games[::-1]):
             game.send("voice", "loudness", 1)
+            game.send("voice", "volume", f"Player{other.name}", 1, False)
         voice_off(games)
 
 
