@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.InteropServices;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace LmpTestHarness
 {
@@ -15,7 +16,7 @@ namespace LmpTestHarness
     /// </summary>
     internal static class MouseCommands
     {
-        private const uint Move = 0x200, LeftDown = 0x201, LeftUp = 0x202, Wheel = 0x20A;
+        private const uint Move = 0x200, LeftDown = 0x201, LeftUp = 0x202;
         private const int FramesPerStep = 5;
 
         [DllImport("user32.dll")] private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string type, string title);
@@ -28,7 +29,6 @@ namespace LmpTestHarness
 
         private static string _button;
         private static Vector2? _place;
-        private static string _events;
 
         /// <summary>How far the last click came</summary>
         public static string State { get; private set; } = string.Empty;
@@ -38,7 +38,6 @@ namespace LmpTestHarness
             ButtonsAreDrawn.Patch();
             _button = button;
             _place = null;
-            _events = string.Empty;
             State = "looking for the button";
             owner.StartCoroutine(Click());
             return null;
@@ -60,18 +59,24 @@ namespace LmpTestHarness
         private static IEnumerator Click()
         {
             var window = OwnWindow();
-            for (var frame = 0; _place == null; frame++)
+            if (window == IntPtr.Zero)
             {
-                // Without a graphics device nothing is drawn, but every window still gets the events of the mouse.
-                if (frame % 20 == 10) PostMessage(window, Wheel, (IntPtr)(120 << 16), IntPtr.Zero);
-                if (frame > 200)
-                {
-                    State = $"the button is not drawn, buttons got the events {_events}, window {window}";
-                    yield break;
-                }
-                yield return null;
+                State = "no window";
+                yield break;
             }
 
+            var interval = OnDemandRendering.renderFrameInterval;
+            OnDemandRendering.renderFrameInterval = 1;
+            var began = Time.unscaledTime;
+            while (_place == null && Time.unscaledTime < began + 60) yield return null;
+            if (_place != null) yield return Click(window);
+            else State = "the button is not drawn";
+            _button = null;
+            OnDemandRendering.renderFrameInterval = interval;
+        }
+
+        private static IEnumerator Click(IntPtr window)
+        {
             var inWindow = new Vector2Int((int)_place.Value.x, (int)_place.Value.y);
             var onScreen = inWindow;
             ClientToScreen(window, ref onScreen);
@@ -87,8 +92,7 @@ namespace LmpTestHarness
                 }
             }
             GetCursorPos(out var cursor);
-            State += $", clicked at {inWindow} of window {window}, the mouse is at {cursor}";
-            _button = null;
+            State += $", clicked at {inWindow}, the mouse is at {cursor}";
         }
 
         private static class ButtonsAreDrawn
@@ -119,10 +123,7 @@ namespace LmpTestHarness
             {
                 var type = Event.current.type;
                 var clicked = GUILayout.Button(text, options);
-                if (_button == null) return clicked;
-
-                if (!_events.Contains(type.ToString())) _events += type + " ";
-                if (text == _button && type != EventType.Layout && type != EventType.Used)
+                if (_button != null && text == _button && type == EventType.Repaint)
                     _place = GUIUtility.GUIToScreenPoint(GUILayoutUtility.GetLastRect().center);
                 return clicked;
             }

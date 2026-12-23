@@ -3544,17 +3544,21 @@ def same_craft(games, what, expected=None, timeout=20):
     return seen[0]
 
 
-def click(game, button):
-    """Clicks on a button in the status window of LMP, with the mouse."""
+def click(game, button, verb, *args):
+    """Clicks on a button in the status window of LMP with the mouse. A game without graphics has no window and uses the verb."""
     game.send("window", True)
     game.send("click", button)
     states = []
 
     def clicked():
         states.append(game.send("clicked"))
-        return "clicked at" in states[-1] or "not drawn" in states[-1]
-    wait(f"{game.name} clicks on {button}", 30, clicked, game)
+        return any(end in states[-1] for end in ("clicked at", "not drawn", "no window"))
+    wait(f"{game.name} clicks on {button}", 180, clicked, game)
     print(f"     {game.name} clicks on {button}: {states[-1]}")
+    if states[-1] == "no window":
+        game.send(verb, *args)
+    elif "clicked at" not in states[-1]:
+        raise AssertionError(f"{game.name} cannot click on {button}")
 
 
 def build_together(games):
@@ -3576,20 +3580,20 @@ def build_together(games):
     own = f"Own {time.time():.0f}"
     second.send("craftname", own)
     time.sleep(1)
-    click(first, "Build together")
+    click(first, "Build together", "share")
     wait("B hears of it", 10, lambda: [c["players"] for c in second.send("craft")["shared"]] == [[names[0]]], second)
     second.send("window", True)
     second.shot("a craft to join", whole_screen=True)
 
     blocked = second.install / "saves/LunaMultiplayer/Ships/VAB" / f"{own} (own).craft"
     blocked.mkdir(parents=True)
-    click(second, "Join")
+    click(second, "Join", "sharejoin", names[0])
     wait("B stays out, because the own craft cannot be saved", 10, lambda: not second.send("craft")["building"], second)
     kept = second.send("craft")
     if len(kept["parts"]) != 2 or kept["name"] != own:
         raise AssertionError(f"B lost the own craft: {kept}")
     blocked.rmdir()
-    click(second, "Join")
+    click(second, "Join", "sharejoin", names[0])
     same_craft(games, "B has joined", 2)
     joined = second.send("craft")
     print(f"     B: crew {joined['crew']}, files {joined['files']}")
