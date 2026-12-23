@@ -2060,7 +2060,12 @@ def guests_are_lost(host, guest):
     agency = guest.send("agency")["id"].replace("-", "")
     rendezvous(host, guest)
     set_type((host, guest), active(guest)["id"], "Lander")
-    dock(guest, station, host)
+    try:
+        dock(guest, station, host)
+    except TimeoutError:  # the ports can bounce off each other before A's agency has accepted, and the game says to approach again
+        print(f"     not docked, {guest.send('distance', station):.0f} m apart, ports {guest.send('ports')}")
+        rendezvous(host, guest)
+        dock(guest, station, host)
     agree((host, guest), "both see one vessel", 20, one_vessel)
     time.sleep(3)
     for game in (guest, host):
