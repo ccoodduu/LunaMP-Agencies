@@ -18,7 +18,22 @@ only those you invited, or nobody. Whoever joins through you can find out your i
 
 Your own savegames are not touched. The shared game is in `saves/LunaMultiplayer`.
 
-## The host
+## The host, from the game
+
+The easy way, on Windows. The server starts and ends with your game.
+
+1. Unpack the host zip into the KSP folder, so that `LunaMultiplayerServer/Server.exe` exists beside `GameData`. Never into `GameData`.
+2. In the main menu choose *Host a game* in LMP's window, then how you play (see the presets below) and a password, and press *Start*. The
+   server opens in its own minimized window, and you are in the game as soon as it is ready. Windows may ask whether it may use the
+   network: say yes if friends join by address.
+3. Friends join you through Steam, or at your address as below.
+4. The others can play on while you are in the main menu. When you quit KSP, the server saves and ends for everybody. *Host a game* goes on
+   with it the next time. Preset and password are only asked for a new game; later you change them in `LunaMultiplayerServer/Config`.
+
+It is the same server as below, so everything about `Config`, `Universe` and commands holds for it too. It does not appear in the public
+server list; `RegisterWithMasterServer` in `Config/MasterServerSettings.xml` changes that. To update it, unpack the new zip over the old one.
+
+## The host, with a server of its own
 
 1. Install the .NET 10 runtime from Microsoft and unpack the server zip into a folder of its own.
 2. Choose how you play and run the server there once with that preset, for example `dotnet Server.dll --preset sharedbase`
