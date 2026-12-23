@@ -3003,14 +3003,14 @@ def shared_milestones(games):
 
 def fast(games):
     """A's rocket flies level at 300 m/s, drops its booster, and then flies at 100 m/s with A's kerbal on the ladder. B is on foot at
-    the space center, with a clock that is 3 s behind. B sees everything move as far in every frame as it should, and what belongs
+    the space center, with a clock that is more than 2 s behind. B sees everything move as far in every frame as it should, and what belongs
     together stay together."""
     pilot, watcher = games
     launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad")
     walk_from_space_center([watcher])
     rocket = active(pilot)["id"]
     wait(f"{watcher.name} sees the rocket", 60, lambda: see(watcher, rocket) and see(watcher, rocket)["loaded"], watcher)
-    fall_behind(watcher, pilot, 3)
+    watcher.send("behind", 3)  # not exactly: a game that does not keep up falls back further, and LMP sets it at 3.5 s
     pilot.send("ignite")
     wait("the rocket is high enough", 60, lambda: see(pilot, rocket)["alt"] > 1000, pilot)
     faults = []
@@ -3057,10 +3057,12 @@ def fast(games):
 
     try:
         measure("the rocket", 300, rocket)
-        parts = see(pilot, rocket)["parts"]
+        parts, before = see(pilot, rocket)["parts"], vessels(pilot)
+        wait(f"the clock of {watcher.name} is behind", 60, lambda: pilot.send("clock")["ut"] - watcher.send("clock")["ut"] > 2, pilot)
         pilot.send("decouple", "solidBooster")
         dropped = time.time()
-        booster = next(v["id"] for v in pilot.send("dump")["vessels"] if v["id"] != rocket and v["type"] != "EVA")
+        wait("the booster is a vessel", 5, lambda: vessels(pilot).keys() - before.keys(), pilot)
+        booster = (vessels(pilot).keys() - before.keys()).pop()
         pilot.send("cruise", 300, rocket, booster)
         wait(f"{watcher.name} sees the booster leave", 15, lambda: see(watcher, rocket)["parts"] < parts and see(watcher, booster), watcher)
         print(f"     {watcher.name} sees the booster leave after {time.time() - dropped:.1f} s", flush=True)
@@ -3144,7 +3146,7 @@ def run(names, instances, mods, headless, screenshots_of, source, zips, game_mod
                 print(f"PASS {name} {time.time() - started:.0f} s{health(games) if rounds > 1 else ''}", flush=True)
             except Exception as error:
                 failed = True
-                print(f"FAIL {name} {time.time() - started:.0f} s: {error}", flush=True)
+                print(f"FAIL {name} {time.time() - started:.0f} s: {str(error) or repr(error)}", flush=True)
                 if name == "connect" or any(game.process.poll() is not None for game in games):
                     break
     finally:
