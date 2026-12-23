@@ -1276,10 +1276,11 @@ def dock_refused(games):
         parts = sum(p for p, _ in before.values())
 
         def seen(game):
-            return {vessel: v["parts"] for vessel, v in vessels(game).items()}
+            return {vessel: v["parts"] for vessel, v in vessels(game).items()}, game.send("debris")
 
         try:
-            wait("both see that a part broke off", 30, lambda: seen(host) == seen(guest) and sorted(seen(host).values()) == [1, parts - 1])
+            wait("both see that a part broke off", 30, lambda: seen(host) == seen(guest)
+                 and [list(v.values()) for v in seen(host)] == [[parts - 1], [1]])
         finally:
             print(f"     broke off: {seen(host)}, {seen(guest)}")
         in_flight()
@@ -1289,9 +1290,8 @@ def dock_refused(games):
         restart_server(games, AgencyVesselOwnership="false")
 
 
-def seat(games):
-    """B's kerbal sits down on A's rover and leaves the seat again. Both games must know that the seat is taken."""
-    driver, walker = games
+def stand_beside_rover(driver, walker):
+    """Answers the ids of the rover and the kerbal, and the names of the crew that walks."""
     launch(driver, "SPH/Prospector Rover.craft", "Runway")
     crew = launch(walker, "VAB/Jumping Flea.craft", "LaunchPad")
     rover = active(driver)["id"]
@@ -1305,6 +1305,30 @@ def seat(games):
         return (vessels(walker)[own]["eva"]["state"] or "").startswith("Idle")
 
     wait("the kerbal stands beside the rover", 30, standing, walker)
+    return rover, own, crew
+
+
+def seat_and_gone(games):
+    """B's connection ends right after the kerbal sat down, before the rover with the kerbal was sent. Nobody is lost."""
+    driver, walker = games
+    rover, own, _ = stand_beside_rover(driver, walker)
+    before = agree(games, "both see the rover, the rocket and the kerbal", 20, lambda v: len(crew_and_parts(v)) == 3 and crew_and_parts(v))
+    walker.send("sitdown", rover, 0.2)
+    time.sleep(1)
+    print(f"     A sees meanwhile: {list(crew_and_parts(vessels(driver)).values())}")
+    wait("the server gives the kerbal back", 20, lambda: crew_and_parts(vessels(driver)) == before, driver)
+    main_menu(walker)
+    join(walker)
+    walker.send("scene", "TRACKSTATION")
+    walker.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION")
+    wait("B finds the kerbal again", 30, lambda: crew_and_parts(vessels(walker)) == before, walker)
+    print(f"     afterwards: {list(before.values())}")
+
+
+def seat(games):
+    """B's kerbal sits down on A's rover and leaves the seat again. Both games must know that the seat is taken."""
+    driver, walker = games
+    rover, own, crew = stand_beside_rover(driver, walker)
     parts = vessels(walker)[rover]["parts"]
     taken = [game.send("seated") for game in games]
     walker.send("sitdown", rover)
@@ -1898,7 +1922,7 @@ def split(games):
 
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc,
-    docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat, action_groups, aboard, copilot, board,
+    docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat, seat_and_gone, action_groups, aboard, copilot, board,
     split)}
 
 

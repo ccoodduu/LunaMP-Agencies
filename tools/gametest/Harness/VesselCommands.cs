@@ -160,13 +160,15 @@ namespace LmpTestHarness
         }
 
         /// <summary>
-        /// The active kerbal takes a free external seat, like the button of the seat.
+        /// The active kerbal takes a free external seat, like the button of the seat. Optional: after how many seconds the connection ends.
         /// </summary>
         public static object Board(string[] args)
         {
             var seat = Find(args[0]).FindPartModulesImplementing<KerbalSeat>().First(s => s.Occupant == null);
             seat.BoardSeat();
             if (seat.Occupant == null) throw new InvalidOperationException("KSP refused the seat");
+            if (args.Length > 1)
+                LmpClient.Utilities.CoroutineUtil.StartDelayedRoutine("EndConnection", LmpClient.MainSystem.Singleton.DisconnectFromGame, (float)Number(args[1]));
             return null;
         }
 

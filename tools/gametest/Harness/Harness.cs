@@ -69,6 +69,8 @@ namespace LmpTestHarness
             _verbs["distance"] = VesselCommands.Distance;
             _verbs["ports"] = _ => VesselCommands.Ports();
             _verbs["forces"] = VesselCommands.Forces;
+            _verbs["debris"] = _ => FlightGlobals.Vessels.Where(v => v.vesselType == VesselType.Debris)
+                .ToDictionary(v => v.id.ToString(), v => v.loaded ? v.parts.Count : v.protoVessel.protoPartSnapshots.Count);
             _verbs["resend"] = VesselCommands.Resend;
             _verbs["claws"] = _ => ClawCommands.States();
             _verbs["arm"] = _ => ClawCommands.Arm();
