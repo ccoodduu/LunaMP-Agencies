@@ -10,6 +10,7 @@ using LmpClient.Systems.Groups;
 using LmpClient.Systems.Handshake;
 using LmpClient.Systems.KerbalSys;
 using LmpClient.Systems.Lock;
+using LmpClient.Systems.Logbook;
 using LmpClient.Systems.ModApi;
 using LmpClient.Systems.Motd;
 using LmpClient.Systems.PlayerColorSys;
@@ -300,6 +301,9 @@ namespace LmpClient.Network
                     break;
                 case ServerMessageType.Aboard:
                     AboardSystem.Singleton.EnqueueMessage(msg);
+                    break;
+                case ServerMessageType.Logbook:
+                    LogbookSystem.Singleton.EnqueueMessage(msg);
                     break;
                 case ServerMessageType.Quicksave:
                     QuicksaveSystem.Singleton.EnqueueMessage(msg);

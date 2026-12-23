@@ -33,6 +33,12 @@ namespace Server.System
             lock (ClockLock) _clock = new SharedClock(WarpContext.LatestSubspace.Time);
         }
 
+        /// <summary>What the website shows of the clock.</summary>
+        public static SharedClockInfo Info
+        {
+            get { lock (ClockLock) return _clock.Describe(_revision); }
+        }
+
         /// <summary>The clock stands still at this time until these players are back.</summary>
         public static void Hold(IEnumerable<string> players, double time)
         {

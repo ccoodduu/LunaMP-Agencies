@@ -27,7 +27,13 @@ cp -r LmpClient/Resources/Icons LmpClient/Resources/Flags "$mod/"
 cp LunaMultiplayer.version "$mod/"
 cp LICENSE "$mod/"
 cp docs/INSTALL.md "$out/client/"
-cp docs/INSTALL.md Documentation/Presets.md "$out/server/LMPServer/"
+cp docs/INSTALL.md docs/WEBSITE.md Documentation/Presets.md "$out/server/LMPServer/"
+cp docs/ALWAYS-ON.md docker-compose.yml "$out/server/"
+# In the zip the server is built already, so its image is only the last stage.
+sed -n '/^FROM .*runtime/,$p' Dockerfile_Server | sed 's|--from=build /LMPServer|LMPServer|' > "$out/server/Dockerfile_Server"
+grep -q '^COPY LMPServer /LMPServer$' "$out/server/Dockerfile_Server"
+# Whoever ran the server without Docker before has passwords and a universe in there.
+printf 'LMPServer/%s\n' Config Universe RestorePoints logs Plugins 'LMP*.txt' > "$out/server/.dockerignore"
 
 # KSP refuses to start with a second Harmony.
 [ "$(find "$out/client" -name 0Harmony.dll | wc -l)" = 1 ] && [ -f "$out/client/GameData/000_Harmony/0Harmony.dll" ] ||

@@ -6,7 +6,7 @@ using Server.Agency;
 using Server.Client;
 using Server.Log;
 using Server.Message.Base;
-using Server.Settings.Structures;
+using Server.Web;
 
 namespace Server.Message
 {
@@ -137,23 +137,18 @@ namespace Server.Message
 
         private static void HandleAdminOp(ClientStructure client, AgencyAdminOpMsgData data)
         {
-            if (!IsAuthenticatedAdmin(client, data.AdminPassword))
+            var login = AdminCheck.Check(client, data.AdminPassword);
+            if (login != LoginResult.Ok)
             {
                 PlaytestDiagnostics.Write("agency.admin.reject", () => $"{PlaytestDiagnostics.Client(client)} operation={data.Op} reason=admin-authentication");
-                LunaLog.Warning($"[Agency] Rejected admin op {data.Op} from {client.PlayerName}: bad password");
-                AgencyNetwork.SendReply(client, false, "Admin password rejected.");
+                AgencyNetwork.SendReply(client, false, login == LoginResult.TooManyTries
+                    ? $"Too many wrong admin passwords. Wait {HostLogin.TryWindow.TotalMinutes} minutes."
+                    : "Admin password rejected.");
                 return;
             }
 
             var result = AdminOps.Dispatch(client, data);
             AgencyNetwork.SendReply(client, result.Success, result.Message);
-        }
-
-        private static bool IsAuthenticatedAdmin(ClientStructure client, string password)
-        {
-            var expected = GeneralSettings.SettingsStore.AdminPassword ?? string.Empty;
-            if (string.IsNullOrEmpty(expected)) return false;
-            return string.Equals(expected, password ?? string.Empty);
         }
     }
 }

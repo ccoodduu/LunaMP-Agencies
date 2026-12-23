@@ -35,6 +35,7 @@ Your own savegames are not touched. The shared game is in `saves/LunaMultiplayer
 
 Client and server must have the same build. The server refuses others and says which one it wants.
 
+A server that runs all the time, on a rented machine or a home server: `ALWAYS-ON.md` in the server zip.
 ## Going back
 
 Somebody crashed into the station, or something else went wrong? Everybody can go back to an earlier moment together. Everything returns

@@ -4,6 +4,7 @@
     {
         InvalidPassword,
         Ok,
-        Error
+        Error,
+        TooManyWrongPasswords
     }
 }

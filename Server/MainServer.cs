@@ -6,6 +6,7 @@ using Server.Agency;
 using Server.Client;
 using Server.Command;
 using Server.Context;
+using Server.Discord;
 using Server.Events;
 using Server.Exit;
 using Server.Log;
@@ -236,6 +237,8 @@ namespace Server
                 if (AgencyEconomyStore.Enabled && !AgencyEconomyStore.Ready) throw new global::System.IO.InvalidDataException("Economy recovery required.");
                 AgencyVesselMap.ClearPendingSplits();
                 AgencyLaunchSiteStore.Load();
+                MissionLogSystem.Load();
+                GoalSystem.Load();
                 AgencyMigration.RunIfNeeded();
                 AgencySystem.EnsureCommonAgency();
 
@@ -282,14 +285,11 @@ namespace Server
 
                 LidgrenServer.SetupLidgrenServer();
                 await LmpPortMapper.OpenLmpPortAsync();
-                await LmpPortMapper.OpenWebPortAsync();
                 ServerContext.ServerRunning = true;
                 WebServer.StartWebServer();
 
                 //Do not add the command handler thread to the TaskContainer as it's a blocking task
                 _ = LongRunTaskFactory.StartNew(CommandHandler.ThreadMainAsync, cancellationToken);
-
-                TaskContainer.Add(LongRunTaskFactory.StartNew(WebServer.RefreshWebServerInformationAsync, cancellationToken));
 
                 TaskContainer.Add(LongRunTaskFactory.StartNew(LmpPortMapper.RefreshUpnpPortAsync, cancellationToken));
                 TaskContainer.Add(LongRunTaskFactory.StartNew(LogThread.RunLogThreadAsync, cancellationToken));
@@ -298,6 +298,7 @@ namespace Server
                 TaskContainer.Add(LongRunTaskFactory.StartNew(() => SharedClockSystem.RunAsync(cancellationToken), cancellationToken));
                 TaskContainer.Add(LongRunTaskFactory.StartNew(() => QuicksaveSystem.RunAsync(cancellationToken), cancellationToken));
                 TaskContainer.Add(LongRunTaskFactory.StartNew(() => BackupSystem.PerformBackupsAsync(cancellationToken), cancellationToken));
+                TaskContainer.Add(DiscordSystem.RunAsync(cancellationToken));
                 TaskContainer.Add(LongRunTaskFactory.StartNew(() => RestorePointSystem.RunAsync(cancellationToken), cancellationToken));
                 TaskContainer.Add(LongRunTaskFactory.StartNew(LidgrenServer.StartReceivingMessagesAsync, cancellationToken));
                 TaskContainer.Add(LongRunTaskFactory.StartNew(LidgrenMasterServer.RegisterWithMasterServerAsync, cancellationToken));
@@ -366,7 +367,7 @@ namespace Server
         private static int GetRunningInstances() => Process.GetProcessesByName("LunaServer.exe").Length;
 
         /// <summary>
-        /// Runs the exit logic
+        /// Saves the universe, tells the players and ends the server
         /// </summary>
         public static Task ExitAsync() => EndAsync("Server is shutting down", 0);
 

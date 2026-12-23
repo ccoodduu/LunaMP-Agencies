@@ -2643,6 +2643,92 @@ def split(games):
         raise AssertionError(f"{before} became {mine} and {theirs}")
 
 
+def goals(games):
+    """A list of goals that both change, and the log that the server writes: launches, records, a docking, a death. All of it is
+    there after a restart of the server. Needs --preset sharedbase, because separate agencies have separate lists."""
+    host, guest = games
+
+    def both_have(what, view, expected):
+        seen = {}
+
+        def same():
+            seen.update({game.name: view(game.send("logbook")) for game in games})
+            return all(value == expected for value in seen.values())
+
+        try:
+            wait(what, 15, same)
+        except TimeoutError as error:
+            raise TimeoutError(f"{error}: {seen}") from None
+        print(f"     {what}: {expected}")
+
+    def the_goals(book):
+        return [(g["text"], g["doneBy"]) for g in book["goals"]]
+
+    def news(book, before):
+        """The sentences that are new, oldest first, without their date."""
+        return [line.split(": ", 1)[1] for line in reversed(book["log"][:len(book["log"]) - before])]
+
+    for goal in guest.send("logbook")["goals"]:  # of an earlier round
+        guest.send("goal", "Delete", goal["text"])
+    both_have("no goals", the_goals, [])
+    host.send("goal", "Add", "Land on the Mun")
+    both_have("A adds a goal", the_goals, [("Land on the Mun", "")])
+    guest.send("goal", "Edit", "Land on the Mun", "Dock in orbit")
+    guest.send("goal", "Add", "Build a base")
+    both_have("B changes it and adds one", the_goals, [("Dock in orbit", ""), ("Build a base", "")])
+
+    before = len(host.send("logbook")["log"])
+    crew = launch(host, "VAB/Jumping Flea.craft", "LaunchPad")  # before the stations take all kerbals
+    if not crew:
+        raise AssertionError("nobody is aboard who could die")
+    host.send("explode")
+    try:
+        wait("the death is in the log", 20, lambda: any("lost" in line for line in news(guest.send("logbook"), before)), guest)
+    except TimeoutError as error:
+        raise TimeoutError(f"{error}: {host.send('agency')['kerbals']}, crew {crew}") from None
+    lines = news(guest.send("logbook"), before)
+    print(f"     {lines}")
+    if [line for line in lines if "lost" in line] != [f"Player{host.name} lost {kerbal}" for kerbal in crew]:
+        raise AssertionError(f"exactly the crew {crew} should be lost")
+
+    before = len(host.send("logbook")["log"])
+    to_orbit(host, 120)
+    to_orbit(guest, 120)
+    rendezvous(host, guest)
+    names = {game.name: see(other, active(game)["id"])["name"] for game, other in ((host, guest), (guest, host))}
+    if any(name.startswith("#") for name in names.values()):
+        raise AssertionError(f"these names need a translation that the server does not have: {names}")
+    set_type(games, active(guest)["id"], "Lander")
+    agree(games, "both see two vessels", 20, two_vessels)
+    dock(guest, active(host)["id"])
+    agree(games, "both see one vessel", 20, one_vessel)
+    host.send("goal", "Tick", "Dock in orbit", "true")
+    both_have("A ticks it off", the_goals, [("Dock in orbit", f"Player{host.name}"), ("Build a base", "")])
+    wait("the docking is in the log", 15, lambda: any("docked" in line for line in news(guest.send("logbook"), before)), guest)
+    lines = news(guest.send("logbook"), before)
+    print("     " + "\n     ".join(lines))
+    for game in games:
+        if lines.count(f"Player{game.name} launched {names[game.name]}") != 1:
+            raise AssertionError(f"the launch of {game.name} is not in the log once")
+    dockings = [line for line in lines if "docked" in line]
+    if len(dockings) != 1 or not all(f"Player{game.name}" in dockings[0] for game in games):
+        raise AssertionError(f"one docking of both players expected: {dockings}")
+    if any("lost" in line for line in lines):
+        raise AssertionError("somebody died without a reason")
+
+    for game in games:
+        game.send("logbookwindow", "true")
+        game.shot("logbook", whole_screen=True)
+        game.send("logbookwindow", "false")
+
+    book = host.send("logbook")
+    restart_server(games)
+    both_have("the goals after a restart", the_goals, the_goals(book))
+    both_have("the length of the log after a restart", lambda b: len(b["log"]), len(book["log"]))
+    if guest.send("logbook")["log"] != book["log"]:
+        raise AssertionError("the log changed")
+
+
 def kerbals_are(games, assigned, seconds=20):
     """Waits until only the given kerbals are assigned and the others available, in every game and on the server."""
     seen = {}
@@ -3430,7 +3516,7 @@ SCENARIOS = {f.__name__: f for f in (
     dock_refused, seat, seat_and_gone, action_groups, aboard, copilot, board, split, goback, quicksave, quicksave_aboard,
     quicksave_alone, fasttime, missing_part, fairings, hidden_craft, regroup, presets, same_mods, guests, burns_up,
     three_meet, three_on_foot, three_warp, three_docking, three_aboard, three_agencies, two_against_one, shared_milestones,
-    late_meeting, assemblies)}
+    late_meeting, assemblies, goals)}
 
 
 def needed_players(name):

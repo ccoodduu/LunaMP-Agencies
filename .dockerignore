@@ -23,3 +23,9 @@ LICENSE
 Dockerfile*
 .dockerignore
 docker-compose.yml
+
+data/
+universe-*.tar.gz
+TestResults/
+Artifacts/
+tools/gametest/

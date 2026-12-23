@@ -52,6 +52,8 @@ namespace Server.System
                 ScenarioStoreSystem.BackupScenarios();
                 AgencyStore.PersistAll();
                 AgencyScenarioStore.BackupAll();
+                MissionLogSystem.Save();
+                GoalSystem.Save();
                 lock (AgencyVesselMap.TransactionGate)
                 {
                     VesselStoreSystem.BackupVessels();
