@@ -17,6 +17,11 @@ namespace LmpFreeIva
         private const float SecondsBack = 0.3f;
 
         /// <summary>
+        /// From KSP's airlock, which is outside of the hull, to the place behind the hatch where FreeIva puts the eyes
+        /// </summary>
+        private const float DepthOfHatch = 0.6f;
+
+        /// <summary>
         /// How long KSP may need until the kerbal outside is ready
         /// </summary>
         private const float LongestWait = 3f;
@@ -37,11 +42,6 @@ namespace LmpFreeIva
 
         private static FreeIvaWalker _walker;
         private static bool _isAtHatch;
-
-        /// <summary>
-        /// From the moment when KSP takes the kerbal aboard until it stands behind the hatch
-        /// </summary>
-        public static bool IsComingIn { get; private set; }
 
         public static void Patch(FreeIvaWalker walker)
         {
@@ -68,14 +68,14 @@ namespace LmpFreeIva
             }
 
             _isAtHatch = false;
-            IsComingIn = true;
+            _walker.IsComingIn = true;
             return true;
         }
 
         private static IEnumerator GoIn(KerbalEVA kerbal, bool check, Transform airlock)
         {
             var part = (Part)AirlockPart.GetValue(kerbal);
-            CameraPath.Begin(part, airlock.position, Quaternion.LookRotation(airlock.forward, airlock.up), false);
+            CameraPath.Begin(part, airlock.position + airlock.forward * DepthOfHatch, Quaternion.LookRotation(airlock.forward, airlock.up), false);
             CameraPath.ToThePart(SecondsIn);
             while (CameraPath.IsActive && !CameraPath.IsThere) yield return null;
 
@@ -98,20 +98,21 @@ namespace LmpFreeIva
             }
             finally
             {
-                IsComingIn = false;
+                _walker.IsComingIn = false;
                 // Only when the kerbal did not get inside. The view from inside ends the way of the camera.
                 CameraPath.ToTheCamera(SecondsBack);
             }
         }
 
         /// <summary>
-        /// KSP can refuse, or ask first what to do with experiments. Then the kerbal is still outside
+        /// KSP can refuse, or ask first what to do with experiments. Then the kerbal is still outside. Harmony also calls this when the
+        /// prefix said no
         /// </summary>
         private static void FinalizerBoard()
         {
-            if (!_isAboard)
+            if (_walker.IsComingIn && !_isAboard)
             {
-                IsComingIn = false;
+                _walker.IsComingIn = false;
                 CameraPath.ToTheCamera(SecondsBack);
             }
 

@@ -2974,8 +2974,10 @@ def degrees(one, other):
 def cuts(frames):
     """Where the view was somewhere else in the next frame, not on the way there: how far, how many degrees, after how many ms, and the cameras."""
     found = []
+    earlier = 0
     for (start, camera, place, direction, _, _), (end, next_camera, next_place, next_direction, _, _) in zip(frames, frames[1:]):
-        step, turn, seconds = math.dist(place, next_place), degrees(direction, next_direction), end - start
+        # A frame moves the camera by the length of the frame before it.
+        step, turn, seconds, earlier = math.dist(place, next_place), degrees(direction, next_direction), max(end - start, earlier), end - start
         if step > max(0.6, 15 * seconds) or turn > max(15, 500 * seconds):
             found.append((round(step, 2), round(turn), round(seconds * 1000), camera, next_camera))
     return found

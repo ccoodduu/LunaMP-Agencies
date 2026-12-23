@@ -63,7 +63,7 @@ namespace LmpFreeIva
             _setCurrentPart(part.internalModel);
         }
 
-        public bool IsComingIn => Passage.IsComingIn;
+        public bool IsComingIn { get; internal set; }
 
         /// <summary>
         /// Gives the body a speed towards where the player looks. FreeIva slows it down again
