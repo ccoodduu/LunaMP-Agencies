@@ -4322,6 +4322,7 @@ def buildings_until(game, what, timeout, condition):
 
 def go_in(game, building, door=0):
     """Stands before a door, reads the prompt and presses the key. Answers where the kerbal was and how much EVA fuel it had."""
+    wait(f"physics starts for {game.name}", 60, lambda: not active(game)["packed"], game)
     game.send("godoor", building, door)
     prompt = buildings_until(game, f"the prompt at the door of {building}", 20, lambda s: s["prompts"])["prompts"]
     if "Enter" not in prompt[0]:

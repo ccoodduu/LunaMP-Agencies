@@ -23,6 +23,7 @@ namespace LmpCommon.Ksc
 
         /// <summary>
         /// For each level the left and right end of every door: x1, z1, x2, z2 in KSP's coordinates of the building. Measured from KSP's models.
+        /// The second level of the tracking station has a scaffold around it, so its doors are there.
         /// </summary>
         private static readonly Dictionary<KscBuilding, double[][,]> Doors = new Dictionary<KscBuilding, double[][,]>
         {
@@ -74,8 +75,8 @@ namespace LmpCommon.Ksc
                 },
                 new double[,]
                 {
-                    { 3.6, 28, -3.6, 28 }, { -23, 15.5, -24.9, 12.2 }, { -26.1, -10.9, -22.5, -17.1 }, { -1.9, -27.7, 1.9, -27.7 },
-                    { 22.5, -17.1, 26.1, -10.9 }, { 24.9, 12.2, 23, 15.5 }
+                    { 3.6, 32, -3.6, 32 }, { -26.8, 17.6, -28.7, 14.4 }, { -29.5, -12.9, -25.9, -19.1 }, { -1.9, -32, 1.9, -32 },
+                    { 25.9, -19.1, 29.5, -12.9 }, { 28.7, 14.4, 26.8, 17.6 }
                 },
                 new double[,]
                 {

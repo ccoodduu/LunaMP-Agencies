@@ -52,6 +52,7 @@ namespace LmpClient.Systems.KscWalk
         /// <summary>KSP forgets it in a flight, but not in the overview.</summary>
         private ConfigNode _unfinishedCraft;
         private bool _cameOut;
+        private int _leftWindowInFrame;
 
         private static BuildingsText Text => LocalizationContainer.BuildingsText;
 
@@ -145,6 +146,10 @@ namespace LmpClient.Systems.KscWalk
                 if (Input.GetKeyUp(KeyCode.Escape) && !PopupDialog.CheckForOpenDialogs()) KscBuildingScreens.Close(_window);
                 return;
             }
+
+            // The same key that closes the window opens KSP's pause menu in this frame.
+            if (Time.frameCount == _leftWindowInFrame) return;
+            if (_entering == KscBuilding.None) InputLockManager.RemoveControlLock(InputLock);
 
             var kerbal = VesselCommon.IsSpectating || !FlightGlobals.ActiveVessel || !FlightGlobals.ActiveVessel.isEVA ? null : FlightGlobals.ActiveVessel.evaController;
             if (_entering != KscBuilding.None)
@@ -322,8 +327,8 @@ namespace LmpClient.Systems.KscWalk
             _window = KscBuilding.None;
             if (!HighLogic.LoadedSceneIsFlight) return;
 
-            InputLockManager.RemoveControlLock(InputLock);
             KscBuildingScreens.Closed();
+            _leftWindowInFrame = Time.frameCount;
             _cameOut = true;
         }
 

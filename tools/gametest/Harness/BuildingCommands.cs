@@ -124,7 +124,7 @@ namespace LmpTestHarness
         }
 
         /// <summary>
-        /// Walks from 12 m in front of every door of a building to it, and answers how near a kerbal comes to it.
+        /// Walks to every door of a building, and answers how near a kerbal comes to it.
         /// </summary>
         internal static object Doors(string[] args)
         {
@@ -136,11 +136,16 @@ namespace LmpTestHarness
             var result = new List<object>();
             for (var i = 0; i < doors.GetLength(0); i++)
             {
-                var place = InFront(facility, Door(building, i), 12, out var direction);
-                var found = Physics.Raycast(place + up * 6, -up, out var ground, 50, Scenery);
+                // From as far as there is open ground before the door. Some doors look at another building, and some have a roof above them.
+                var start = 14f;
+                Vector3 place, direction;
+                RaycastHit ground;
+                do place = InFront(facility, Door(building, i), start -= 2, out direction);
+                while (start > 2 && (!Physics.Raycast(place + up * 2.5f, -up, out ground, 4, Scenery) || Physics.CheckSphere(place + up * 1.5f, 1, Scenery)));
+                Physics.Raycast(place + up * 2.5f, -up, out ground, 50, Scenery);
                 var feet = ground.point;
                 string stoppedBy = null;
-                while (found && stoppedBy == null && Vector3.Dot(place - feet, direction) < 12)
+                while (stoppedBy == null && Vector3.Dot(place - feet, direction) < start)
                 {
                     var next = feet - direction * step;
                     if (!Physics.Raycast(next + up * 1, -up, out ground, 50, Scenery)) stoppedBy = "no ground";
