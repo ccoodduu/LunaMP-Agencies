@@ -24,8 +24,8 @@ namespace LmpClient.Systems.ShareAchievements
 
         public void AchievementAchieved(ProgressNode progressNode)
         {
-            //This event is triggered to often (always if some speed or distance record changes).
-            //LunaLog.Log("Achievement achieved:" + progressNode.Id);
+            //This event is triggered in every frame in which a speed or distance record grows, so the system collects them.
+            if (!System.IgnoreEvents && ShareAchievementsSystem.IsRecord(progressNode)) System.GrowingRecords.Add(progressNode);
         }
 
         public void RevertingDetected()

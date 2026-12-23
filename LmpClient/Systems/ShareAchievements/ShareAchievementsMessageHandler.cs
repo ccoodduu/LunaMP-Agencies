@@ -1,4 +1,5 @@
-﻿using LmpClient.Base;
+﻿using HarmonyLib;
+using LmpClient.Base;
 using LmpClient.Base.Interface;
 using LmpClient.Extensions;
 using LmpClient.Systems.ShareFunds;
@@ -9,6 +10,7 @@ using LmpCommon.Message.Interface;
 using LmpCommon.Message.Types;
 using System;
 using System.Collections.Concurrent;
+using System.Globalization;
 
 namespace LmpClient.Systems.ShareAchievements
 {
@@ -90,7 +92,11 @@ namespace LmpClient.Systems.ShareAchievements
 
             if (!known.IsReached && incoming.IsReached) known.Reach();
             if (!known.IsComplete && incoming.IsComplete) known.Complete();
+            if (ShareAchievementsSystem.IsRecord(known) && RecordOf(node) > Traverse.Create(known).Field<double>("record").Value) known.Load(node);
         }
+
+        private static double RecordOf(ConfigNode node) =>
+            double.TryParse(node.GetValue("record"), NumberStyles.Float, CultureInfo.InvariantCulture, out var record) ? record : 0;
 
         private static ConfigNode Deserialize(byte[] data, int numBytes)
         {

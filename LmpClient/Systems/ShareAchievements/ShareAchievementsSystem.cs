@@ -1,7 +1,9 @@
 ﻿using HarmonyLib;
+using LmpClient.Base;
 using LmpClient.Events;
 using LmpClient.Systems.ShareProgress;
 using LmpCommon.Enums;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace LmpClient.Systems.ShareAchievements
@@ -22,6 +24,12 @@ namespace LmpClient.Systems.ShareAchievements
 
         public bool Reverting { get; set; }
 
+        /// <summary>
+        /// KSP pays for every step of a record of altitude, depth, speed or distance. The other members must know the last step, or
+        /// each of them is paid for it again.
+        /// </summary>
+        public HashSet<ProgressNode> GrowingRecords { get; } = new HashSet<ProgressNode>();
+
         protected override void OnEnabled()
         {
             base.OnEnabled();
@@ -34,6 +42,7 @@ namespace LmpClient.Systems.ShareAchievements
             RevertEvent.onRevertingToLaunch.Add(ShareAchievementsEvents.RevertingDetected);
             RevertEvent.onReturningToEditor.Add(ShareAchievementsEvents.RevertingToEditorDetected);
             GameEvents.onLevelWasLoadedGUIReady.Add(ShareAchievementsEvents.LevelLoaded);
+            SetupRoutine(new RoutineDefinition(2000, RoutineExecution.Update, SendGrowingRecords));
         }
 
         protected override void OnDisabled()
@@ -51,6 +60,16 @@ namespace LmpClient.Systems.ShareAchievements
 
             _lastAchievements = null;
             Reverting = false;
+            GrowingRecords.Clear();
+        }
+
+        public static bool IsRecord(ProgressNode node) => node.Id.StartsWith("Records");
+
+        private void SendGrowingRecords()
+        {
+            if (ProgressTracking.Instance != null)
+                foreach (var record in GrowingRecords) MessageSender.SendAchievementsMessage(record);
+            GrowingRecords.Clear();
         }
 
         public override void SaveState()
