@@ -1,7 +1,10 @@
 using HarmonyLib;
+using LmpClient.Windows.Status;
 using System;
 using System.Collections;
-using System.Diagnostics;
+using System.Collections.Generic;
+using System.Reflection;
+using System.Reflection.Emit;
 using System.Runtime.InteropServices;
 using UnityEngine;
 
@@ -15,6 +18,9 @@ namespace LmpTestHarness
         private const uint Move = 0x200, LeftDown = 0x201, LeftUp = 0x202, Wheel = 0x20A;
         private const int FramesPerStep = 5;
 
+        [DllImport("user32.dll")] private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string type, string title);
+        [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+        [DllImport("kernel32.dll")] private static extern uint GetCurrentProcessId();
         [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr window, uint message, IntPtr buttons, IntPtr place);
         [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
         [DllImport("user32.dll")] private static extern bool ClientToScreen(IntPtr window, ref Vector2Int place);
@@ -37,9 +43,22 @@ namespace LmpTestHarness
             return null;
         }
 
+        /// <summary>Both games run at the same time.</summary>
+        private static IntPtr OwnWindow()
+        {
+            var window = IntPtr.Zero;
+            uint process;
+            do
+            {
+                window = FindWindowEx(IntPtr.Zero, window, "UnityWndClass", null);
+                GetWindowThreadProcessId(window, out process);
+            } while (window != IntPtr.Zero && process != GetCurrentProcessId());
+            return window;
+        }
+
         private static IEnumerator Click()
         {
-            var window = Process.GetCurrentProcess().MainWindowHandle;
+            var window = OwnWindow();
             for (var frame = 0; _place == null; frame++)
             {
                 // Without a graphics device nothing is drawn, but every window still gets the events of the mouse.
@@ -71,14 +90,30 @@ namespace LmpTestHarness
             _button = null;
         }
 
-        [HarmonyPatch(typeof(GUILayout), "DoButton")]
-        private static class ButtonIsDrawn
+        [HarmonyPatch(typeof(StatusWindow), "DrawSharedEditor")]
+        private static class ButtonsAreDrawn
         {
-            private static void Postfix(GUIContent content)
+            private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
             {
-                if (_button != null && !_events.Contains(Event.current.type.ToString())) _events += Event.current.type + " ";
-                if (_button != null && content.text == _button && Event.current.type != EventType.Layout && Event.current.type != EventType.Used)
+                var original = AccessTools.Method(typeof(GUILayout), nameof(GUILayout.Button), new[] { typeof(string), typeof(GUILayoutOption[]) });
+                foreach (var instruction in instructions)
+                {
+                    if (instruction.opcode == OpCodes.Call && (MethodInfo)instruction.operand == original)
+                        instruction.operand = AccessTools.Method(typeof(ButtonsAreDrawn), nameof(Button));
+                    yield return instruction;
+                }
+            }
+
+            private static bool Button(string text, GUILayoutOption[] options)
+            {
+                var type = Event.current.type;
+                var clicked = GUILayout.Button(text, options);
+                if (_button == null) return clicked;
+
+                if (!_events.Contains(type.ToString())) _events += type + " ";
+                if (text == _button && type != EventType.Layout && type != EventType.Used)
                     _place = GUIUtility.GUIToScreenPoint(GUILayoutUtility.GetLastRect().center);
+                return clicked;
             }
         }
     }
