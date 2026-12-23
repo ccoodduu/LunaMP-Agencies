@@ -232,6 +232,7 @@ namespace Server.Message
                     if (existing) AgencyEconomyStore.RecordCrewDepartures(client, msgData.VesselId, parsed);
                     VesselStoreSystem.CurrentVessels[msgData.VesselId]=parsed;
                     CouplingSystem.VesselStored(msgData.VesselId, parsed);
+                    VesselDataUpdater.KeepCrewOutside(msgData.VesselId, parsed);
                     if(!existing && !topologyChild)
                     {
                         launched=parsed;

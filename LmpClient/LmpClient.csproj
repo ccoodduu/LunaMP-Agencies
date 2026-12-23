@@ -312,11 +312,12 @@
     <Compile Include="LunaLog.cs" />
     <Compile Include="Base\MessageSystem.cs" />
     <Compile Include="Harmony\CameraManager_SetCameraIVA.cs" />
-    <Compile Include="Harmony\FlightEVA_spawnEVA.cs" />
     <Compile Include="Harmony\InternalModel_Initialize.cs" />
     <Compile Include="Systems\Aboard\AboardMessageHandler.cs" />
     <Compile Include="Systems\Aboard\AboardMessageSender.cs" />
+    <Compile Include="Systems\Aboard\AboardProps.cs" />
     <Compile Include="Systems\Aboard\AboardSystem.cs" />
+    <Compile Include="Systems\Aboard\ControlRequests.cs" />
     <Compile Include="Systems\Aboard\CrewSeats.cs" />
     <Compile Include="Systems\Aboard\IWalker.cs" />
     <Compile Include="Systems\Aboard\KerbalBody.cs" />

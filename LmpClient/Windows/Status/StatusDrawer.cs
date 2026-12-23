@@ -189,11 +189,12 @@ namespace LmpClient.Windows.Status
 
             if (aboard.IsPilot)
             {
-                if (GUILayout.Button(StatusTexts.GiveControlsBtnTxt)) aboard.AnswerControl(playerName, true);
+                if (GUILayout.Button(StatusTexts.GiveControlsBtnTxt)) aboard.Requests.Answer(playerName, true, false);
             }
-            else if (aboard.Pilot == playerName && GUILayout.Button(StatusTexts.AskForControlsBtnTxt))
+            else if (aboard.Pilot == playerName)
             {
-                aboard.AskForControl();
+                if (aboard.Requests.SecondsLeft is int seconds) GUILayout.Label($"{seconds} s");
+                else if (GUILayout.Button(StatusTexts.AskForControlsBtnTxt)) aboard.Requests.Ask();
             }
         }
 

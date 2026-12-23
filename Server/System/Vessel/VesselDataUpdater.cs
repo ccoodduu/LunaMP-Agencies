@@ -89,6 +89,7 @@ namespace Server.System.Vessel
 
                     VesselStoreSystem.CurrentVessels.AddOrUpdate(vesselId, vessel, (key, existingVal) => vessel);
                     CouplingSystem.VesselStored(vesselId, vessel);
+                    KeepCrewOutside(vesselId, vessel);
                 }
             });
         }
