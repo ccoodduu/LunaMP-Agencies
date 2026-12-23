@@ -99,6 +99,9 @@ namespace LmpTestHarness
         public static object Ports() => FlightGlobals.VesselsLoaded.SelectMany(v => v.FindPartModulesImplementing<ModuleDockingNode>())
             .Select(p => p.fsm?.currentStateName).ToList();
 
+        public static object PortsOf(Vessel vessel) => vessel.FindPartModulesImplementing<ModuleDockingNode>()
+            .GroupBy(p => p.part.flightID).ToDictionary(g => g.Key, g => g.First().fsm?.currentStateName);
+
         /// <summary>
         /// Moves a kerbal to the other one of two docked vessels.
         /// </summary>

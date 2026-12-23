@@ -93,6 +93,9 @@ namespace LmpTestHarness
             _verbs["rebuild"] = _ => AboardCommands.Rebuild();
             _verbs["agency"] = _ => AgencyCommands.State();
             _verbs["clicksite"] = AgencyCommands.ClickLaunchSite;
+            _verbs["createagency"] = AgencyCommands.Create;
+            _verbs["joinagency"] = AgencyCommands.Join;
+            _verbs["acceptjoin"] = _ => AgencyCommands.AcceptJoin();
             _verbs["editor"] = _ => DlcCommands.Editor();
             _verbs["hiddenparts"] = _ => DlcCommands.HiddenParts();
             _verbs["refusedparts"] = _ => DlcCommands.RefusedParts();
@@ -189,6 +192,7 @@ namespace LmpTestHarness
                 ["control"] = LockSystem.LockQuery.GetControlLockOwner(vessel.id),
                 ["update"] = LockSystem.LockQuery.GetUpdateLockOwner(vessel.id),
                 ["lights"] = vessel.ActionGroups[KSPActionGroup.Light],
+                ["ports"] = !vessel.loaded ? null : VesselCommands.PortsOf(vessel),
             };
 
             info["tag"] = vessel.loaded ? NameTag(vessel) : null;

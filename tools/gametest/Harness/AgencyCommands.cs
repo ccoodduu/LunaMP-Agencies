@@ -23,6 +23,7 @@ namespace LmpTestHarness
             return new Dictionary<string, object>
             {
                 ["id"] = agencies.Property("MyAgencyId").GetValue(),
+                ["name"] = agencies.Method("GetMyAgency").GetValue() is object mine ? Traverse.Create(mine).Field("Name").GetValue() : null,
                 ["funds"] = Funding.Instance != null ? Funding.Instance.Funds : (double?)null,
                 ["fundsOnServer"] = ((System.Collections.IEnumerable)agencies.Field("KnownAgencies").GetValue()).Cast<object>().Select(Traverse.Create)
                     .ToDictionary(a => a.Property("Key").GetValue().ToString(), a => a.Property("Value").Field("Funds").GetValue()),
@@ -41,6 +42,29 @@ namespace LmpTestHarness
             var requests = ((System.Collections.IEnumerable)Agencies.Property("PendingDockRequests").GetValue()).Cast<object>()
                 .Select(r => Traverse.Create(r).Property("RequestId").GetValue<Guid>()).ToList();
             foreach (var request in requests) Agencies.Property("MessageSender").Method("RespondDock", request, true).GetValue();
+            return requests.Count;
+        }
+
+        public static object Create(string[] args)
+        {
+            Agencies.Property("MessageSender").Method("SendCreate", args[0]).GetValue();
+            return null;
+        }
+
+        public static object Join(string[] args)
+        {
+            Agencies.Property("MessageSender").Method("SendJoinRequest", new Guid(args[0])).GetValue();
+            return null;
+        }
+
+        /// <summary>
+        /// Takes everybody in who asked to join, like the button in the agency window. Answers how many did.
+        /// </summary>
+        public static object AcceptJoin()
+        {
+            var requests = ((System.Collections.IEnumerable)Agencies.Field("PendingIncomingRequests").GetValue()).Cast<object>().Select(Traverse.Create)
+                .Select(r => new { Agency = r.Field("AgencyId").GetValue<Guid>(), Player = r.Field("PlayerUniqueId").GetValue<string>() }).ToList();
+            foreach (var request in requests) Agencies.Property("MessageSender").Method("SendApproveJoin", request.Agency, request.Player).GetValue();
             return requests.Count;
         }
 
