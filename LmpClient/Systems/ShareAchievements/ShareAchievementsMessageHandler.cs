@@ -92,7 +92,11 @@ namespace LmpClient.Systems.ShareAchievements
 
             if (!known.IsReached && incoming.IsReached) known.Reach();
             if (!known.IsComplete && incoming.IsComplete) known.Complete();
-            if (ShareAchievementsSystem.IsRecord(known) && RecordOf(node) > Traverse.Create(known).Field<double>("record").Value) known.Load(node);
+
+            // The rest: whether a crew was there, by which KSP picks contracts, and the value of a record. Only a record can get worse by
+            // loading. A planet would load its sub-achievements without the events.
+            var isHigher = ShareAchievementsSystem.IsRecord(known) && RecordOf(node) > Traverse.Create(known).Field<double>("record").Value;
+            if (isHigher || incoming.IsComplete && known.Subtree.Count == 0) known.Load(node);
         }
 
         private static double RecordOf(ConfigNode node) =>
