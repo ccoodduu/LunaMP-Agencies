@@ -76,12 +76,13 @@ namespace Server.System
         /// </summary>
         public static void AddRecord(double heightMeters, double speed, Func<MissionLogKind, int, MissionLogEntry> create)
         {
-            var added = new List<MissionLogEntry>();
+            List<MissionLogEntry> added;
             lock (Lock)
             {
                 var height = MissionRecords.NewStep(MissionRecords.HeightsKm, _document.HeightKm, heightMeters / 1000);
                 var fast = speed < MissionRecords.ImpossibleSpeed ? MissionRecords.NewStep(MissionRecords.SpeedsMs, _document.SpeedMs, speed) : 0;
                 if (height == 0 && fast == 0) return;
+                added = new List<MissionLogEntry>();
                 if (height > 0 && create(MissionLogKind.Height, height) is MissionLogEntry high)
                 {
                     _document.HeightKm = height;
