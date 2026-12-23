@@ -1280,9 +1280,8 @@ def dock_refused(games):
 
         try:
             wait("both see that a part broke off", 30, lambda: seen(host) == seen(guest) and sorted(seen(host).values()) == [1, parts - 1])
-        except TimeoutError as error:
-            raise TimeoutError(f"{error}: {seen(host)}, {seen(guest)}") from None
-        print(f"     broke off: {seen(host)}")
+        finally:
+            print(f"     broke off: {seen(host)}, {seen(guest)}")
         in_flight()
     finally:
         for game in games:
