@@ -31,16 +31,31 @@ namespace Server.Hosting
         public static void Ready(int port, Func<Task> stop)
         {
             Tell(port, true);
-            if (StartedByGame) _ = StopWhenAskedAsync(stop);
+            if (StartedByGame) _ = StopWhenAskedAsync(() => _folder.IsAskedToStop(Start), stop, TimeSpan.FromSeconds(5));
         }
 
         private static void Tell(int port, bool ready) => _folder.Tell(new RunningServer { Game = Game, Start = Start, Port = port, Ready = ready });
 
-        private static async Task StopWhenAskedAsync(Func<Task> stop)
+        /// <summary>
+        /// When saving fails, for example on a full disk, the server goes on and tries again.
+        /// </summary>
+        internal static async Task StopWhenAskedAsync(Func<bool> isAsked, Func<Task> stop, TimeSpan again)
         {
-            while (!_folder.IsAskedToStop(Start)) await Task.Delay(500);
+            while (!isAsked()) await Task.Delay(500);
             LunaLog.Normal("The game that started this server asks it to stop");
-            await stop();
+            while (true)
+            {
+                try
+                {
+                    await stop();
+                    return;
+                }
+                catch (Exception e)
+                {
+                    LunaLog.Error($"The server cannot stop yet and tries again in {again.TotalSeconds} s: {e}");
+                    await Task.Delay(again);
+                }
+            }
         }
     }
 }
