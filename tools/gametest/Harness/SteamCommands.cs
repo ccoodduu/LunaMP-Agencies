@@ -8,6 +8,7 @@ using System.Net.Sockets;
 using System.Text;
 using System.Threading;
 using HarmonyLib;
+using LmpClient;
 using LmpClient.Network;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.Steam;
@@ -29,7 +30,10 @@ namespace LmpTestHarness
             switch (args[0])
             {
                 case "start":
-                    if (_steam == null) system.Use(_steam = new FakeSteam(ulong.Parse(args[1]), int.Parse(args[2]), ulong.Parse(args[3]), args[4], int.Parse(args[5]), int.Parse(args[6])));
+                    Start(args.Skip(1).ToArray());
+                    return null;
+                case "owngame":
+                    PlayAlone(args[1]);
                     return null;
                 case "setting":
                     SettingsSystem.CurrentSettings.SteamGuests = (SteamGuests)Enum.Parse(typeof(SteamGuests), args[1]);
@@ -56,6 +60,34 @@ namespace LmpTestHarness
                 default:
                     return State(system);
             }
+        }
+
+        /// <summary>
+        /// For a game that Steam starts: its Steam is there before the main menu is.
+        /// </summary>
+        public static void StartFromEnvironment()
+        {
+            var settings = Environment.GetEnvironmentVariable("HARNESS_STEAM");
+            if (_steam == null && !string.IsNullOrEmpty(settings) && HighLogic.LoadedScene == GameScenes.LOADING && MainSystem.UniqueIdentifier != null)
+            {
+                Harness.BeAnotherPerson();
+                Start(settings.Split(' '));
+            }
+        }
+
+        private static void Start(string[] args)
+        {
+            if (_steam == null)
+                SteamSystem.Singleton.Use(_steam = new FakeSteam(ulong.Parse(args[0]), int.Parse(args[1]), ulong.Parse(args[2]), args[3], int.Parse(args[4]), int.Parse(args[5])));
+        }
+
+        private static void PlayAlone(string name)
+        {
+            HighLogic.SaveFolder = name;
+            HighLogic.CurrentGame = GamePersistence.CreateNewGame(name, Game.Modes.SANDBOX, GameParameters.GetDefaultParameters(Game.Modes.SANDBOX, GameParameters.Preset.Normal),
+                "Squad/Flags/default", GameScenes.SPACECENTER, EditorFacility.VAB);
+            GamePersistence.SaveGame(HighLogic.CurrentGame, "persistent", name, SaveMode.OVERWRITE);
+            HighLogic.CurrentGame.Start();
         }
 
         private static PopupDialog Question() =>

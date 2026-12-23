@@ -1676,14 +1676,21 @@ def split(games):
         raise AssertionError(f"{before} became {mine} and {theirs}")
 
 
+STEAM_ID = {"A": 76561198000000001, "B": 76561198000000002}
+
+
+def fake_steam(game, other):
+    ports = {"A": PORT + 2, "B": PORT + 3}
+    return STEAM_ID[game.name], ports[game.name], STEAM_ID[other.name], f"Player{other.name}", ports[other.name], 40
+
+
 def steam_friends(games):
     """Both games get a Steam that is not the real one. Each is the other's friend, and packets need 40 ms."""
-    ids, ports = [76561198000000001, 76561198000000002], [PORT + 2, PORT + 3]
-    for own, other in ((0, 1), (1, 0)):
-        calls = games[own].send("steam", "state")["steamCalls"]
+    for game, other in (games, games[::-1]):
+        calls = game.send("steam", "state")["steamCalls"]
         if calls:
-            raise AssertionError(f"{games[own].name} called the real Steam {calls} times, which is not there")
-        games[own].send("steam", "start", ids[own], ports[own], ids[other], f"Player{games[other].name}", ports[other], 40)
+            raise AssertionError(f"{game.name} called the real Steam {calls} times, which is not there")
+        game.send("steam", "start", *fake_steam(game, other))
 
 
 def steam_state(game, what, timeout, condition):
@@ -1706,6 +1713,7 @@ def steam(games):
     guest.send("steam", "public", 9)  # a port where nobody answers
     friend.send("steam", "invite")
     question = steam_state(guest, "is asked", 10, lambda s: s["question"])["question"]
+    guest.shot("question", whole_screen=True)
     guest.send("steam", "answer", "Join")
     arrives(guest)
     state = steam_state(guest, "is connected through the friend", 5, lambda s: s["through"] == f"Player{friend.name}")
@@ -1731,8 +1739,10 @@ def steam(games):
     join(friend)
     guest.send("steam", "public", PORT)
     steam_state(guest, "sees that the friend can be joined", 15, lambda s: s["friends"][f"Player{friend.name}"])
+    guest.shot("friends", whole_screen=True)
     guest.send("steam", "join")
     arrives(guest)
+    guest.shot("in_game", whole_screen=True)
     state = steam_state(guest, "is connected directly", 5, lambda s: not s["joining"])
     friend.send("disconnect")
     main_menu(friend)
@@ -1744,7 +1754,8 @@ def steam(games):
 
 
 def steam_password(games):
-    """The server wants a password. The friend's game does not pass it on, so the guest is asked for it, and only once."""
+    """The server wants a password. The friend's game does not pass it on, so the guest is asked for it, and only once. Then the guest
+    plays alone and joins in flight. That game is saved before."""
     friend, guest = games
     steam_friends(games)
     guest.send("steam", "public", 0)
@@ -1764,16 +1775,46 @@ def steam_password(games):
     arrives(guest)
     guest.send("disconnect")
     main_menu(guest)
-    steam_state(guest, "can join again", 15, lambda s: s["friends"][f"Player{friend.name}"])
+    guest.send("steam", "owngame", "gametest-alone")
+    guest.until("space center of its own game", 60, lambda s: s["scene"] == "SPACECENTER" and s["sceneAge"] > 1)
+    launch(guest, "VAB/Jumping Flea.craft", "LaunchPad")
+    steam_state(guest, "sees that the friend can be joined", 15, lambda s: s["friends"][f"Player{friend.name}"])
     guest.send("steam", "join")
+    steam_state(guest, "is asked", 10, lambda s: s["question"])
+    guest.send("steam", "answer", "Join")
     arrives(guest)
+    saved = (guest.install / "saves/gametest-alone/persistent.sfs").read_text(errors="replace").count("name = Jumping Flea")
+    print(f"     vessels in the game that {guest.name} left: {saved}")
+    if saved != 1:
+        raise AssertionError("the flight of the guest's own game was not saved")
     restart_server(games, Password="")
+
+
+def steam_cold(games):
+    """Steam starts B's game because the player clicked Join game while it was closed. It joins as soon as it can."""
+    friend, guest = games
+    steam_friends(games)
+    guest.stop()
+    command = guest.command
+    guest.command = [*command, "+connect", f"LmpAgencies:steam:{STEAM_ID[friend.name]}"]
+    guest.environment["HARNESS_STEAM"] = " ".join(map(str, fake_steam(guest, friend)))
+    try:
+        guest.start()
+        guest.start_again_if_stuck()
+        arrives(guest, 300)
+    finally:
+        guest.command = command
+        del guest.environment["HARNESS_STEAM"]
+    steam_state(guest, "is connected through the friend", 5, lambda s: s["through"] == f"Player{friend.name}")
+    guest.send("disconnect")
+    main_menu(guest)
+    join(guest)
 
 
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc,
     docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, seat, action_groups, aboard, copilot, board,
-    split, steam, steam_password)}
+    split, steam, steam_password, steam_cold)}
 
 
 def health(games):
