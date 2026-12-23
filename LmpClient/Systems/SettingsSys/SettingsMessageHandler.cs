@@ -61,6 +61,7 @@ namespace LmpClient.Systems.SettingsSys
             LmpClient.Harmony.CommNet_AgencyFilter.RequestRefresh();
             SettingsSystem.ServerSettings.AgencyLaunchSitesPerAgency = msgData.AgencyLaunchSitesPerAgency;
             SettingsSystem.ServerSettings.AgencyClaimLaunchSites = msgData.AgencyClaimLaunchSites;
+            SettingsSystem.ServerSettings.SteamOnlyThroughHost = msgData.SteamOnlyThroughHost;
             SettingsSystem.ServerSettings.AgencyVesselOwnership = msgData.AgencyVesselOwnership;
             LmpClient.Systems.Agency.LaunchSiteCatalog.RequestRefresh();
 

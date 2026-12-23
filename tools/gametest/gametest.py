@@ -148,7 +148,8 @@ def deploy(name, mods, source, zips):
         copy_client(source, data)
     (data / "LmpTestHarness").mkdir(exist_ok=True)
     harness = REPO / "tools/gametest/Harness/bin/Release/net472"
-    shutil.copy2(harness / "LmpTestHarness.dll", data / "LmpTestHarness")
+    (data / "LunaMultiplayerTest").mkdir(exist_ok=True)
+    shutil.copy2(harness / "LmpTestHarness.dll", data / "LunaMultiplayerTest")  # KSP loads in this order, and it uses types of LMP
     shutil.copy2(REPO / "tools/gametest/BrokenMod/bin/Release/net472/LmpBrokenMod.dll", data / "LmpTestHarness")
     if not (luna / "Plugins/Newtonsoft.Json.dll").exists():  # plain LunaMultiplayer
         shutil.copy2(harness / "Newtonsoft.Json.dll", data / "LmpTestHarness")
@@ -1529,12 +1530,21 @@ def restart(games):
     for game, vessel in zip(games, own):
         fly(game, vessel)
     after = agree(games, "both see both vessels again", 30, two_vessels)
-    times = [game.send("status")["ut"] for game in games]
+    times = []
+
+    def same_time():
+        times[:] = [game.send("status")["ut"] for game in games]
+        return max(times) - min(times) <= 2
+
+    try:
+        wait("the clocks meet after loading", 20, same_time)
+    except TimeoutError as error:
+        raise AssertionError(f"{error}: {times}") from None
     print(f"     clock: {clock:.0f} s before, {[round(t) for t in times]} s after")
     if after != before:
         raise AssertionError(f"{before} became {after}")
-    if min(times) < clock or max(times) - min(times) > 2:
-        raise AssertionError("the clock went back or differs")
+    if min(times) < clock:
+        raise AssertionError("the clock went back")
     pilots = [active(game)["control"] for game in games]
     if pilots != [f"Player{game.name}" for game in games]:
         raise AssertionError(f"the players do not control their vessels: {pilots}")
@@ -3476,12 +3486,160 @@ def shared_milestones(games):
         raise AssertionError("\n       ".join(["", *faults]))
 
 
+STEAM_ID = {"A": 76561198000000001, "B": 76561198000000002}
+
+
+def fake_steam(game, other):
+    ports = {"A": PORT + 2, "B": PORT + 3}
+    return STEAM_ID[game.name], ports[game.name], STEAM_ID[other.name], f"Player{other.name}", ports[other.name], 40
+
+
+def steam_friends(games):
+    """Both games get a Steam that is not the real one. Each is the other's friend, and packets need 40 ms."""
+    for game, other in (games, games[::-1]):
+        calls = game.send("steam", "state")["steamCalls"]
+        if calls:
+            raise AssertionError(f"{game.name} called the real Steam {calls} times, which is not there")
+        game.send("steam", "start", *fake_steam(game, other))
+
+
+def steam_state(game, what, timeout, condition):
+    wait(f"{game.name}: {what}", timeout, lambda: condition(game.send("steam", "state")), game)
+    return game.send("steam", "state")
+
+
+def arrives(game, timeout=120):
+    """The game may be on another server or in the main menu before."""
+    game.until("space center through Steam", timeout, lambda s: s["scene"] == "SPACECENTER" and s["lmp"] == "Running" and s["sceneAge"] > 1)
+
+
+def steam(games):
+    """B is invited and joins through A's game, where nobody answers directly. B stays when A's game freezes, and hears it when A leaves.
+    Then B joins from the list of friends, directly, and stays when A leaves."""
+    friend, guest = games
+    steam_friends(games)
+    friend.send("steam", "setting", "Invited")
+    steam_state(friend, "shows no Join game when only invited friends may", 10, lambda s: s["presence"] is None and s["friends"])
+    guest.send("steam", "public", 9)  # a port where nobody answers
+    friend.send("steam", "invite")
+    question = steam_state(guest, "is asked", 10, lambda s: s["question"])["question"]
+    guest.send("steam", "windows")
+    time.sleep(1)
+    guest.shot("question", whole_screen=True)
+    guest.send("steam", "answer", "Join")
+    arrives(guest)
+    state = steam_state(guest, "is connected through the friend", 5, lambda s: s["through"] == f"Player{friend.name}")
+    print(f"     asked: {question} Then connected to {state['server']}, Join game: {state['presence']}")
+    if state["server"].endswith(f":{PORT}") or state["presence"] or friend.send("steam", "state")["guests"] != 1:
+        raise AssertionError(f"B is not a guest of A: {state}, {friend.send('steam', 'state')}")
+
+    launch(guest, "VAB/Jumping Flea.craft", "Runway")
+    launch(friend, "VAB/Jumping Flea.craft", "LaunchPad")
+    seen = agree(games, "both see both vessels", 40, two_vessels)
+    carried = friend.send("steam", "freeze", 20, timeout=90)
+    to_space_center(friend)
+    status = guest.send("status")
+    print(f"     {carried} packets went through A's game while it was frozen for 20 s, then {guest.name} was {status['lmp']} with {status['players']}")
+    if carried < 100 or status["lmp"] != "Running":
+        raise AssertionError(f"B did not stay: {status}, {seen}")
+
+    friend.send("disconnect")
+    guest.until("hears that the friend left", 10, lambda s: s["lmp"] == "Disconnected" and f"Player{friend.name} left the server" in s["lmpStatus"])
+    for game in games:
+        main_menu(game)
+    friend.send("steam", "setting", "Friends")
+    join(friend)
+    guest.send("steam", "public", PORT)
+    steam_state(guest, "sees that the friend can be joined", 15, lambda s: s["friends"][f"Player{friend.name}"])
+    guest.shot("friends", whole_screen=True)
+    guest.send("steam", "join")
+    arrives(guest)
+    state = steam_state(guest, "is connected directly", 5, lambda s: not s["joining"])
+    friend.send("disconnect")
+    main_menu(friend)
+    status = guest.send("status")
+    print(f"     connected to {state['server']}, and {status['lmp']} after {friend.name} left")
+    if state["through"] or status["lmp"] != "Running":
+        raise AssertionError(f"B did not stay on the server: {state}, {status}")
+    join(friend)
+
+
+def steam_password(games):
+    """The server wants a password. The friend's game does not pass it on, so the guest is asked for it, and only once. Then the guest
+    plays alone and joins in flight. That game is saved before."""
+    friend, guest = games
+    steam_friends(games)
+    guest.send("steam", "public", 0)
+    server.restart(Password="secret")
+    try:
+        for game in games:
+            main_menu(game)
+        friend.send("connect", "127.0.0.1", PORT, "secret")
+        arrives(friend)
+        for password in (None, "wrong", "secret"):
+            if password is None:
+                steam_state(guest, "sees that the friend can be joined", 15, lambda s: s["friends"][f"Player{friend.name}"])
+                guest.send("steam", "join")
+            else:
+                guest.send("steam", "password", password)
+            if password != "secret":
+                steam_state(guest, f"is asked for the password after {password}", 60, lambda s: s["needsPassword"] and not s["joining"])
+        arrives(guest)
+        guest.send("disconnect")
+        main_menu(guest)
+        guest.send("steam", "owngame", "gametest-alone")
+        guest.until("space center of its own game", 60, lambda s: s["scene"] == "SPACECENTER" and s["sceneAge"] > 1)
+        launch(guest, "VAB/Jumping Flea.craft", "LaunchPad")
+        steam_state(guest, "sees that the friend can be joined", 15, lambda s: s["friends"][f"Player{friend.name}"])
+        guest.send("steam", "join")
+        steam_state(guest, "is asked", 10, lambda s: s["question"])
+        guest.send("steam", "answer", "Join")
+        arrives(guest)
+        saved = (guest.install / "saves/gametest-alone/persistent.sfs").read_text(errors="replace").count("sit = PRELAUNCH")
+        print(f"     vessels in the game that {guest.name} left: {saved}")
+        if saved != 1:
+            raise AssertionError("the flight of the guest's own game was not saved")
+    finally:
+        restart_server(games, Password="")
+
+
+def steam_cold(games):
+    """Steam starts B's game because the player clicked Join game while it was closed. Then the same with an invitation that comes while the
+    game loads. B joins as soon as it can."""
+    friend, guest = games
+    steam_friends(games)
+    command, guest.environment["HARNESS_STEAM"] = guest.command, " ".join(map(str, fake_steam(guest, friend)))
+    try:
+        for joined_by in ("the command line", "an invitation"):
+            guest.stop()
+            guest.command = [*command, "+connect", f"LmpAgencies:steam:{STEAM_ID[friend.name]}"] if joined_by == "the command line" else command
+            guest.start()
+            guest.start_again_if_stuck()
+            if joined_by == "an invitation":
+                steam_state(guest, "has its Steam while it loads", 60, lambda s: s["friends"])
+                scene = guest.send("status")["scene"]
+                friend.send("steam", "invite")
+                steam_state(guest, "heard the invitation", 10, lambda s: s["joining"])
+                print(f"     invited in the scene {scene}")
+                if scene != "LOADING":
+                    raise AssertionError(f"too late to test it: {scene}")
+            arrives(guest, 300)
+            steam_state(guest, "is connected through the friend", 5, lambda s: s["through"] == f"Player{friend.name}")
+    finally:
+        guest.command = command
+        del guest.environment["HARNESS_STEAM"]
+    guest.send("disconnect")
+    main_menu(guest)
+    join(guest)
+
+
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, rejoin, restart, warp, bases,
     sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
     seat_and_gone, action_groups, aboard, copilot, board, split, missing_part, fairings, hidden_craft, regroup, presets, same_mods,
     guests, burns_up, three_meet, three_on_foot, three_warp, three_docking, three_aboard, three_agencies, two_against_one,
-    shared_milestones, late_meeting, assemblies, samekerbal, spacewalk, props, unheard, onekerbal, board_and_split)}
+    shared_milestones, late_meeting, assemblies, samekerbal, spacewalk, props, unheard, onekerbal, board_and_split, steam,
+    steam_password, steam_cold)}
 
 
 def needed_players(name):

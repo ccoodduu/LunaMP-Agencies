@@ -15,6 +15,7 @@ using LmpClient.Windows.CraftLibrary;
 using LmpClient.Windows.Debug;
 using LmpClient.Windows.Options;
 using LmpClient.Windows.Screenshots;
+using LmpClient.Windows.Steam;
 using LmpClient.Windows.Systems;
 using LmpClient.Windows.Vessels;
 using LmpCommon;
@@ -37,6 +38,7 @@ namespace LmpClient.Windows.Status
 #if DEBUG
             DrawDebugSection();
 #endif
+            SteamDrawer.DrawInvitations();
             DrawBottomButtons();
             GUILayout.EndVertical();
         }

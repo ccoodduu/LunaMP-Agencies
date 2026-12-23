@@ -135,6 +135,9 @@ namespace LmpTestHarness
             _verbs["editor"] = _ => DlcCommands.Editor();
             _verbs["hiddenparts"] = _ => DlcCommands.HiddenParts();
             _verbs["refusedparts"] = _ => DlcCommands.RefusedParts();
+#if STEAM
+            _verbs["steam"] = SteamCommands.Run;
+#endif
             _verbs["shot"] = Shot;
             _verbs["screen"] = Screenshot;
             _verbs["quit"] = _ => { Application.Quit(); return null; };
@@ -148,6 +151,9 @@ namespace LmpTestHarness
         public void Update()
         {
             EvaRecorder.Record();
+#if STEAM
+            SteamCommands.StartFromEnvironment();
+#endif
             if (Time.unscaledTime < _nextPoll) return;
             _nextPoll = Time.unscaledTime + 0.1f;
 
@@ -280,12 +286,16 @@ namespace LmpTestHarness
 
         private static object Connect(string[] args)
         {
-            // Both players run on one machine, so LMP would take them for the same person and give them one agency.
-            AccessTools.PropertySetter(typeof(MainSystem), nameof(MainSystem.UniqueIdentifier))
-                .Invoke(null, new object[] { "gametest-" + SettingsSystem.CurrentSettings.PlayerName });
-            NetworkConnection.ConnectToServer(args[0], int.Parse(args[1]), "");
+            BeAnotherPerson();
+            NetworkConnection.ConnectToServer(args[0], int.Parse(args[1]), args.Length > 2 ? args[2] : "");
             return null;
         }
+
+        /// <summary>
+        /// Both players run on one machine, so LMP would take them for the same person and give them one agency.
+        /// </summary>
+        internal static void BeAnotherPerson() => AccessTools.PropertySetter(typeof(MainSystem), nameof(MainSystem.UniqueIdentifier))
+            .Invoke(null, new object[] { "gametest-" + SettingsSystem.CurrentSettings.PlayerName });
 
         private static object Launch(string[] args)
         {
