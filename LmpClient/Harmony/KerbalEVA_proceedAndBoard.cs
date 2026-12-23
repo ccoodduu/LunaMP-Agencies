@@ -33,5 +33,11 @@ namespace LmpClient.Harmony
         {
             EvaEvent.onCrewEvaBoarded.Fire(kerbalVesselId, kerbalName, p.vessel);
         }
+
+        /// <summary>
+        /// After a common quicksave the same vessel can be outside again, and die there
+        /// </summary>
+        [HarmonyFinalizer]
+        private static void FinalizerProceedAndBoard() => kerbalVesselId = Guid.Empty;
     }
 }
