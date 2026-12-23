@@ -66,6 +66,8 @@ namespace LmpClient.Windows.Connection
 
         protected override void DrawGui()
         {
+            // It grows by itself to what is in it, but does not shrink.
+            WindowRect.height = 0;
             WindowRect = FixWindowPos(GUILayout.Window(6702 + MainSystem.WindowOffset, WindowRect, DrawContent, _title));
         }
 

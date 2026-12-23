@@ -16,6 +16,7 @@ namespace LmpClient.Network
     {
         private static readonly object DisconnectLock = new object();
         public static volatile bool ResetRequested;
+        private static int _attempt;
 
         /// <summary>
         /// Disconnects the network system. You should kill threads ONLY from main thread
@@ -65,20 +66,17 @@ namespace LmpClient.Network
             ConnectToServer(endpoints, password);
         }
 
-        private static IPEndPoint[] _lastEndpoints;
-        private static string _lastPassword;
-
-        /// <summary>To the server of the last connection</summary>
-        public static void ConnectAgain() => ConnectToServer(_lastEndpoints, _lastPassword);
+        /// <summary>To the server of the last connection. Who came through a friend has another way.</summary>
+        public static Action ConnectAgain { get; set; } = () => { };
 
         public static void ConnectToServer(IPEndPoint[] endpoints, string password)
         {
             if (MainSystem.NetworkState > ClientState.Disconnected || endpoints == null || endpoints.Length == 0)
                 return;
 
-            _lastEndpoints = endpoints;
-            _lastPassword = password;
+            ConnectAgain = () => ConnectToServer(endpoints, password);
             MainSystem.NetworkState = ClientState.Connecting;
+            var attempt = Interlocked.Increment(ref _attempt);
 
             SystemBase.TaskFactory.StartNew(() =>
             {
@@ -99,17 +97,7 @@ namespace LmpClient.Network
                     {
                         var client = NetworkMain.ClientConnection;
 
-                        if (client.Status == NetPeerStatus.NotRunning)
-                        {
-                            LunaLog.Log("[LMP]: Starting client");
-                            client.Start();
-                        }
-
-                        while (client.Status != NetPeerStatus.Running)
-                        {
-                            // Still trying to start up
-                            Thread.Sleep(50);
-                        }
+                        client.StartAndWait();
 
                         var outMsg = client.CreateMessage(password.GetByteCount());
                         outMsg.Write(password);
@@ -130,6 +118,9 @@ namespace LmpClient.Network
                             Thread.Sleep(50);
                         }
 
+                        // The next attempt can have begun already, and this one must not end it.
+                        if (attempt != Volatile.Read(ref _attempt)) return;
+
                         if (client.ConnectionStatus == NetConnectionStatus.Connected)
                         {
                             LunaLog.Log($"[LMP]: Connected to {endpoint.Address}:{endpoint.Port}");
@@ -148,7 +139,7 @@ namespace LmpClient.Network
                     }
                 }
 
-                if (MainSystem.NetworkState < ClientState.Connected)
+                if (attempt == Volatile.Read(ref _attempt) && MainSystem.NetworkState < ClientState.Connected)
                 {
                     Disconnect(MainSystem.NetworkState == ClientState.Connecting ? "Initial connection timeout" : "Cancelled connection");
                 }

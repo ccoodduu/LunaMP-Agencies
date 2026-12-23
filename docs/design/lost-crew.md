@@ -15,7 +15,8 @@ reached the server. The server looks for lost kerbals
 - when it starts: all kerbals,
 - when an admin removes vessels (`/clearvessels`, `/dekessler`, `/nukeksc`): their crew. A player near such a vessel has the locks of its
   crew, so the server releases them. The crew of a vessel that somebody flies stays with that player,
-- when a player leaves: the kerbals whose lock the player held.
+- when a player leaves: the kerbals whose lock the player held. The last vessel of that player may still wait to be stored, so the server
+  stores what it received first.
 
 It does not look for them all the time. That would bring back a kerbal who died, and quarrel with a player whose vessel the server refused.
 

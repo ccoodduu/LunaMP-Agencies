@@ -50,6 +50,7 @@ namespace Server.System
                 TimeSystem.BackupStartTime();
                 LastPlayed.Backup();
                 ScenarioStoreSystem.BackupScenarios();
+                AvatarMemorySystem.Backup();
                 AgencyStore.PersistAll();
                 AgencyScenarioStore.BackupAll();
                 MissionLogSystem.Save();

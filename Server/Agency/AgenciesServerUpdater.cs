@@ -166,6 +166,14 @@ namespace Server.Agency
                 return false;
             }
 
+            // The release has only the server that needs .NET on the computer, and its files would replace those of the one that has it inside.
+            if (File.Exists(Path.Combine(binaries, "coreclr.dll")))
+            {
+                if (latest.Build > AgenciesBuild.Number)
+                    LunaLog.Info($"Agencies update available: agencies.{latest.Build}. Unpack its host zip over this folder, from {AgenciesBuild.ReleasesPage}");
+                return false;
+            }
+
             // 5. Should anything be installed?
             var action = AgenciesUpdateDecision.Decide(AgenciesBuild.Number, latest.Build, 0, GeneralSettings.SettingsStore.AgencyAutoUpdate, last, failedBuild, false);
             switch (action)

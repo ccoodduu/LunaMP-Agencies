@@ -4,6 +4,15 @@ Newest first. One entry per work session.
 
 ## 2026-12-23 — backlog
 
+- Joining a friend through Steam ([design](design/steam.md)): *Join game*, invitations, a list of friends in our window, and a connection through the
+  friend's game, so nobody opens a port. Who may join is a setting. The cloud has no Steam; with a stand-in the tunnel, the questions and the
+  password work in the game (`steam*`, also at 80 ms, and while the friend's game stands still for 20 s). Two reviews. Not proven: everything
+  that real Steam does.
+- Hosting from the game ([design](design/host-from-game.md)): start, join, stop and go on, with the Windows server in Wine (`host*`). It needs a
+  third zip of 38 MB in the KSP folder of the host, and no .NET. Not proven: the firewall question, virus scanners, logging off.
+- Aboard ([design](design/shared-vessel.md)): a passenger goes outside without the controls (`spacewalk`), a player is the same kerbal again after
+  reconnecting (`samekerbal`), a question for the controls ends by itself, and what somebody holds is visible to the others (`props`). Boarding no
+  longer rebuilds the pilot's vessel. KSP's Transfer button refuses the kerbal of another player.
 - Going back in time works in the game (`goback`, `quicksave*`, also with 80 ms ping, [design](design/restore-points.md)). The server keeps
   restore points of the universe, and the host goes back with `/goback`. Players press F5, and F9 brings everybody back together: same
   vessels, seats, clock and speed. A kill in the middle of it loses nothing (HeadlessTest). Not proven: file locks on real Windows, a full
