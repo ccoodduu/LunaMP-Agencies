@@ -46,6 +46,8 @@ namespace LmpTestHarness
         {
             var vessel = FlightGlobals.ActiveVessel;
             vessel.IgnoreGForces(50);
+            // KSP puts a part back when the ground is between two positions, and over a kilometer it always is.
+            foreach (var part in vessel.parts.Where(p => p.collisionEnhancer)) part.collisionEnhancer.framesToSkip = 10;
             vessel.SetPosition(vessel.transform.position + (Vector3)vessel.upAxis * (float)Number(args[0]));
             SetVelocity(vessel, Vector3.zero);
             return null;
@@ -59,6 +61,13 @@ namespace LmpTestHarness
             foreach (var parachute in FlightGlobals.ActiveVessel.FindPartModulesImplementing<ModuleParachute>())
                 parachute.Events[args[0]].Invoke();
             return null;
+        }
+
+        public static string ParachuteState(ModuleParachute parachute)
+        {
+            // Without graphics Unity does not advance an animation that nobody sees, and KSP waits for its end.
+            foreach (var animation in parachute.GetComponentsInChildren<Animation>(true)) animation.cullingType = AnimationCullingType.AlwaysAnimate;
+            return parachute.deploymentState.ToString();
         }
 
         /// <summary>

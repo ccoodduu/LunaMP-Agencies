@@ -182,7 +182,7 @@ namespace LmpTestHarness
                 ["active"] = vessel == FlightGlobals.ActiveVessel,
                 ["loaded"] = vessel.loaded,
                 ["packed"] = vessel.packed,
-                ["parachutes"] = vessel.loaded ? vessel.FindPartModulesImplementing<ModuleParachute>().Select(p => p.deploymentState.ToString()).ToList() : null,
+                ["parachutes"] = vessel.loaded ? vessel.FindPartModulesImplementing<ModuleParachute>().Select(VesselCommands.ParachuteState).ToList() : null,
                 ["situation"] = vessel.situation.ToString(),
                 ["body"] = vessel.mainBody.name,
                 ["lat"] = vessel.latitude,

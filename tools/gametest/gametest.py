@@ -1748,7 +1748,11 @@ def repack(games):
 
     def both(state):
         for game in games:
-            wait(f"the parachute is {state} for {game.name}", 60, lambda: see(game, rocket)["parachutes"] == [state], game)
+            try:
+                wait(f"the parachute is {state} for {game.name}", 60, lambda: see(game, rocket)["parachutes"] == [state], game)
+            except TimeoutError as error:
+                seen = [{what: see(g, rocket)[what] for what in ("parachutes", "alt", "srfSpeed", "situation")} for g in games]
+                raise TimeoutError(f"{error}: {seen}") from None
 
     for time_ in ("first", "second"):
         owner.send("lift", 1200)
