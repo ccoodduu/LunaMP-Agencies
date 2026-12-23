@@ -4,41 +4,41 @@ Several players in the VAB, or in the SPH, work on the same craft. Each one adds
 
 ## How
 
-KSP saves the whole craft after every change, for its undo, and undo swaps the whole craft, also while the player holds a part. We use
-exactly that: a change sends the saved craft, and a received one goes into KSP's undo list and is loaded from there. A part that somebody
-picked up is no longer in the craft until it is placed, so it belongs to its holder and is never in two hands.
+KSP saves the whole craft after every change, and its undo swaps the whole craft, also while the player holds a part. We use exactly that. Our game
+saves the craft half a second after a change and sends it when it differs. A received craft is loaded like a redo, at most every 2 seconds and only
+the newest. KSP destroys the old craft first, so we check the new one before: all parts known, one root, nothing missing.
 
-Each accepted craft has a number. A player sends the change together with the number it was made on. If somebody else was faster, the server does
-not take it. The player's game then merges by part: what I changed since the last common craft goes on top of the new one, and is sent again.
-So two parts placed at the same moment both stay. Only when both changed the same value of the same part, the later one wins; a part that one
-of them removed is gone. The merge works on the text of the craft, in `LmpCommon` and without KSP.
+Each accepted craft has a number, and a change names the number it was made on. If somebody else was faster, the server does not take it. The
+player's game merges and sends again. The merge works on the text of the craft in `LmpCommon`, without KSP:
 
-At most one change is under way per player, so a slow connection skips states in between and always ends with the last one.
+- Parts that both placed stay. A part that one of them removed is gone, with what hangs on it.
+- Parent, node and place of a part are one value; the later player's counts. A part goes along when somebody moves what it hangs on.
+- A node takes one part. The later one goes back into its owner's hand, and so does a new part whose parent is gone.
+- If both changed the stages, all stages come from the later player. New parts keep their own.
+- What our game saves goes into the text of the others as a difference. So a mod's settings stay when a player without that mod builds along.
 
 ## The five questions
 
-- **What the player sees.** In the editor the status window has the button *Build together*. The others see "Ann builds *Mun Lander* in the
-  VAB" and can join while they are in the same kind of editor. Their own craft is saved first. Everybody sees who is there; the part that
-  somebody holds is a ghost with that player's name. Undo takes back the last change of the common craft, whoever made it. *New*, *Load*, the
-  other editor, leaving and launching end the own participation and nobody else's: the others keep the craft and read who launched it. Two who
-  both launch have two craft, as if each had saved the file. The crew is chosen by whoever launches, who also pays.
-- **Who decides.** The server gives the numbers, so there is one order. In career and science only members of one agency build together, because
-  they share the unlocked parts; in sandbox everybody may join. The craft stays as long as one player is there, also when the first one leaves.
-- **Messages.** A new group `Editor`. To the server: `Open`, `Join`, `Leave`, `Craft` (number it is based on, compressed craft) and `Hand` (part and
-  place, a few times a second, unreliable). To the clients: `Sessions` (the whole list when it changes), `Craft` (number, author, craft; the author
-  gets it too, as the receipt) and `Hand`. The craft goes only to those who take part. The server checks the size, and that the sender takes part.
+- **What the player sees.** In the editor the status window has the button *Build together*. The others read "Ann builds Mun Lander in the VAB" and
+  can join from the same kind of editor. Their own craft is first saved under a new name. Everybody reads who takes part and who holds how many
+  parts. Undo takes back only one's own last change, never a part that is in the hand; there is no redo meanwhile. *New*, *Load*, the other editor,
+  throwing the root away and launching end the own participation and nobody else's: the others keep the craft. Whoever launches chooses
+  the crew and pays.
+- **Who decides.** The server gives the numbers, so there is one order, and refuses a damaged craft. In career and science only members of one agency
+  build together, because they share the unlocked parts; in sandbox everybody may join. The craft stays as long as one player is there.
+- **Messages.** A new group `Editor`, all reliable and in order. To the server: `Open`, `Join`, `Leave`, `Craft` (the number it is based on, the
+  compressed craft, the parts in the hand) and `Hand` (only the parts in the hand). To the clients: `List` (all crafts one may join, when it changes),
+  `Craft` (number, author, craft; the author gets it too, as the receipt) and `Leave`. The craft goes only to those who take part.
 - **A player who joins later** gets the list with the settings, and the current craft when joining. Nothing is saved on the server: when the
-  last one leaves, the craft is what each saved in KSP.
-- **A player who lacks a mod** cannot load a craft with its parts. The game checks before it loads: it does not join, or leaves, and names the
-  part. The others go on.
+  last one leaves, the craft is what each saved in KSP. When a player goes with parts of the craft in the hand, also by a crash, the server
+  puts them back where they were.
+- **A player who lacks a mod** with a part of the craft cannot load it, does not take part any longer, and reads which part it is.
 
 ## Limits
 
-- Every change loads the whole craft for the others, which takes about as long as KSP's undo. It closes an open part menu, and waits while the
-  player drags with the mouse.
-- Part ids: KSP numbers a new part by its place in memory, which two games can share. While building together new parts get a random number.
-- Subassemblies, the action group and crew tabs and the camera stay with each player. Changed action groups travel with the craft.
+- Every load closes an open part menu and takes a tool off the part. It waits while the player drags, launches or is in another tab of the editor.
+- KSP numbers a new part by its place in memory, which two games can share. While building together new parts get a random number.
+- Subassemblies, loose parts, the open tab and the camera stay with each player.
+- If a launch is broken off, for example because the pad is not clear, the player still takes part.
 
-## Order of work
-
-1. Adding, moving and removing parts, with the merge. 2. Joining from the window, leaving and launching. 3. The ghost of a held part.
+Later: the ghost of a held part, redo, and taking back the work of others.
