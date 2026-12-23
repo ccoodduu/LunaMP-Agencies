@@ -977,6 +977,16 @@ def dock(guest, target, owner=None, docked=None):
                 raise
 
 
+def transfer(pilot, games, seats):
+    """The pilot moves a kerbal into the other craft, one that is no player. Answers who it is, and the new part."""
+    players = {game.send("aboard")["own"] for game in games}
+    kerbal = next(name for name, _ in seats if name not in players)
+    part = pilot.send("transfer", kerbal)
+    if not part:
+        raise AssertionError(f"{pilot.name} may not move {kerbal}, players are {players}")
+    return kerbal, part
+
+
 def docking(games):
     """B docks to A's vessel in orbit, a kerbal moves over, and they undock. In the first round A's vessel is the one that
     remains, in the second round B's, with the same ports. Both must see the same parts and seats each time."""
@@ -997,8 +1007,10 @@ def docking(games):
         for game in games:
             wait(f"{game.name} knows who controls it", 10, lambda: active(game)["control"] == f"Player{pilot.name}", game)
 
-        kerbal = seats[0][0]
-        seat = pilot.send("transfer", kerbal)
+        player = passenger.send("aboard")["own"]
+        if pilot.send("transfer", player):
+            raise AssertionError(f"{pilot.name} moved {player}, who is the other player")
+        kerbal, seat = transfer(pilot, games, seats)
         agree(games, "both see the kerbal in the new seat", 20,
               lambda v: any(x["seats"].get(kerbal, "").endswith(str(seat)) for x in v.values()))
         pilot.send("undock")
@@ -1132,7 +1144,10 @@ def undock_at_once(games):
         if f", 0 of {parts} " not in protected[0] or f", {parts} of {parts} " not in protected[1]:
             raise AssertionError(f"only the pilot's game may break parts: {protected}")
 
-        host.send(busy_with, seats[0][0])
+        if busy_with == "transfer":
+            transfer(host, games, seats)
+        else:
+            host.send(busy_with)
         host.send("undock")
         apart = agree(games, "both see two vessels", 30, two_vessels)
         if total(apart) != total(before):
@@ -3528,8 +3543,7 @@ def three_docking(games):
     seen = all_see("B docked to A", 2)
     if set(seen) != {a, c}:
         raise AssertionError(f"another vessel remained: {seen}")
-    kerbal = seen[a][1][0][0]
-    seat = host.send("transfer", kerbal)
+    kerbal, seat = transfer(host, games, seen[a][1])
     agree(games, "all see the kerbal in the new seat", 20, lambda v: v[a]["seats"].get(kerbal, "").endswith(str(seat)))
     all_see(f"{kerbal} moved over", 2)
     time.sleep(3)  # see docking
