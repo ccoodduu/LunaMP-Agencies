@@ -78,7 +78,10 @@ public class MissionLogTest
         anna.SendSituation(ship, "*Ship*", "LANDED", "Mun");
         await ToldAsync(@"Record: Anna is 70 km above Kerbin with \*Ship\*");
         await ToldAsync(@"Anna landed \*Ship\* on Mun, the first landing there");
-        foreach (var bot in new[] { anna, bob }) bot.CompleteDock(Guid.Empty, Guid.Empty, station, 2001, ship, 1001, "");
+        anna.CompleteDock(Guid.Empty, Guid.Empty, station, 2001, ship, 1001, "");
+        // Whose message comes first is named first. Bob's game saw the same docking.
+        await bob.WaitForAsync<VesselCoupleSnapshot>(c => c.CoupledVesselId == ship, token);
+        bob.CompleteDock(Guid.Empty, Guid.Empty, station, 2001, ship, 1001, "");
         await ToldAsync(@"Anna and Bob docked \*Ship\* to Station");
         Assert.IsFalse(told.Any(line => line.Contains("launched") || line.Contains("250 km")), string.Join("\n", told));
 
