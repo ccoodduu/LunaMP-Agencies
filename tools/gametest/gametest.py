@@ -1238,6 +1238,10 @@ def dock_behind(games):
             if total(apart) != total(before):
                 raise AssertionError(f"{before} became {apart}")
             host.send("behind", 0)
+            other, = set(apart) - {station}
+            host.send("retreat", other, 30)
+            wait("the guest flies the own vessel again", 30, lambda: active(guest)["id"] == other
+                 and active(guest)["control"] == f"Player{guest.name}", guest)
     finally:
         host.send("behind", 0)
         if "<AgencyVesselOwnership>true" in (server.data / "Config/GeneralSettings.xml").read_text():

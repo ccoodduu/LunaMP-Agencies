@@ -131,9 +131,11 @@ namespace LmpClient.Systems.Aboard
         public static bool IsFree(string kerbalName) => AvatarPolicy.IsFreeFor(kerbalName, Me, LockSystem.LockQuery.GetAvatarPlayer);
 
         /// <summary>
-        /// Whether this player can be the kerbal: no other player is, and the vessel does not belong to another agency
+        /// Whether this player can be the kerbal: no other player is, and the vessel does not belong to another agency. The own kerbal, who
+        /// came with a docked vessel, stays the own one also there. Otherwise the player would not follow it when the vessels part
         /// </summary>
-        public static bool MayBe(string kerbalName) => IsFree(kerbalName) && (CurrentVessel == null || AgencySystem.Singleton.CanControlVessel(CurrentVessel.id));
+        public static bool MayBe(string kerbalName) => IsFree(kerbalName) &&
+            (CurrentVessel == null || kerbalName == Singleton.OwnKerbal || AgencySystem.Singleton.CanControlVessel(CurrentVessel.id));
 
         /// <summary>
         /// The body of the kerbal that this player is, or null
