@@ -1219,12 +1219,21 @@ def restart(games):
     for game, vessel in zip(games, own):
         fly(game, vessel)
     after = agree(games, "both see both vessels again", 30, two_vessels)
-    times = [game.send("status")["ut"] for game in games]
+    times = []
+
+    def same_time():
+        times[:] = [game.send("status")["ut"] for game in games]
+        return max(times) - min(times) <= 2
+
+    try:
+        wait("the clocks meet after loading", 20, same_time)
+    except TimeoutError as error:
+        raise AssertionError(f"{error}: {times}") from None
     print(f"     clock: {clock:.0f} s before, {[round(t) for t in times]} s after")
     if after != before:
         raise AssertionError(f"{before} became {after}")
-    if min(times) < clock or max(times) - min(times) > 2:
-        raise AssertionError("the clock went back or differs")
+    if min(times) < clock:
+        raise AssertionError("the clock went back")
     pilots = [active(game)["control"] for game in games]
     if pilots != [f"Player{game.name}" for game in games]:
         raise AssertionError(f"the players do not control their vessels: {pilots}")
