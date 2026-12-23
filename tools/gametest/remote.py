@@ -63,6 +63,8 @@ def say(issue, text):
 # --- the side that asks ---
 
 def ask(arguments, patience):
+    if subprocess.run([sys.executable, str(Path(__file__).with_name("gametest.py")), "run", *arguments, "--check"]).returncode:
+        sys.exit(1)
     commit = git("rev-parse", "HEAD")
     if git("status", "--porcelain", "--untracked-files=no"):
         sys.exit("Commit first: the other machine tests the pushed commit.")

@@ -4074,6 +4074,12 @@ def needed_players(name):
     return getattr(SCENARIOS[name], "players", 2)
 
 
+def preset_mistakes(names, preset):
+    """The scenarios among these that say they need another preset."""
+    needs = {name: re.search(r"Needs\s+--preset (\w+)(?: \(or (\w+)\))?", SCENARIOS[name].__doc__ or "") for name in names}
+    return [f"{name} needs --preset {need[1]}" for name, need in needs.items() if need and preset not in need.groups()]
+
+
 def health(games):
     """Memory and the number of exceptions so far, to see whether they grow during a soak run."""
     report = ""
@@ -4175,11 +4181,18 @@ def main():
                                                               "print memory and exceptions")
     parser.add_argument("--ping", type=int, default=0, metavar="MS", help="play as over the internet, with this ping and 1 percent lost packets")
     parser.add_argument("--no-idle-check", action="store_true")
+    parser.add_argument("--check", action="store_true", help="only say whether the scenarios exist and fit the preset")
     parser.add_argument("--wait-idle", type=float, default=0, metavar="HOURS", help="wait this long for the PC to be idle")
     args = parser.parse_args()
+    if unknown := set(args.scenarios) - set(SCENARIOS):
+        sys.exit(f"There is no scenario {', '.join(sorted(unknown))}")
     instances = args.instances.split(",") if args.instances else list("ABC"[:max([2, *map(needed_players, args.scenarios)])])
     if args.command == "setup":
         setup(instances)
+        return
+    if mistakes := preset_mistakes(args.scenarios, args.preset):
+        sys.exit("\n".join(mistakes))
+    if args.check:
         return
     deadline = time.time() + args.wait_idle * 3600
     while not args.no_idle_check and idle_seconds() < IDLE_SECONDS and time.time() < deadline:
