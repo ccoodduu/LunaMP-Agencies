@@ -54,9 +54,14 @@ namespace LmpCommon.Hosting
         /// <summary>
         /// Two servers would write over each other's universe. The system lets go of the lock when the process ends, however it ends.
         /// </summary>
+        /// <exception cref="IOException">Nothing can be written here.</exception>
+        /// <exception cref="UnauthorizedAccessException">Nothing can be written here.</exception>
         public bool TryTake(out FileStream held)
         {
             Directory.CreateDirectory(_running);
+            // Below, a folder that cannot be written to would look like one that another server holds.
+            new FileStream(Path.Combine(_running, "test-" + Guid.NewGuid().ToString("N")), FileMode.CreateNew, FileAccess.Write, FileShare.None, 1,
+                FileOptions.DeleteOnClose).Dispose();
             // A game that looks whether a server runs has the file open for a moment.
             for (var tries = 0; ; tries++)
             {

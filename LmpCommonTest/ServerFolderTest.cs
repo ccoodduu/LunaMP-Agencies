@@ -97,6 +97,24 @@ namespace LmpCommonTest
         }
 
         [TestMethod]
+        public void AFolderThatCannotBeWrittenToIsNotTakenForAnotherServer()
+        {
+            File.WriteAllText(Path.Combine(_path, "Running"), "a file, so nothing can be written into it");
+            Exception refused = null;
+            try
+            {
+                _folder.TryTake(out _);
+            }
+            catch (Exception e)
+            {
+                refused = e;
+            }
+
+            Assert.IsTrue(refused is IOException || refused is UnauthorizedAccessException, $"{refused}");
+            Assert.IsNull(_folder.Find());
+        }
+
+        [TestMethod]
         public void ARequestToStopIsForOneStartOnly()
         {
             _folder.TryTake(out var held);

@@ -15,6 +15,7 @@ namespace Server.Hosting
     {
         private static readonly string Game = Environment.GetEnvironmentVariable(ServerFolder.GameVariable) ?? "";
         private static readonly string Start = Environment.GetEnvironmentVariable(ServerFolder.StartVariable) ?? "";
+        /// <summary>Null when we cannot write there.</summary>
         private static ServerFolder _folder;
         private static FileStream _held;
 
@@ -22,14 +23,24 @@ namespace Server.Hosting
 
         public static void Take()
         {
-            _folder = new ServerFolder(ServerContext.DataDirectory);
-            if (!_folder.TryTake(out _held)) throw new HandledException($"Another server already runs in {ServerContext.DataDirectory}");
-            _folder.RemoveOldRequests(Start);
-            Tell(0, false);
+            var folder = new ServerFolder(ServerContext.DataDirectory);
+            try
+            {
+                if (!folder.TryTake(out _held)) throw new HandledException($"Another server already runs in {ServerContext.DataDirectory}");
+                folder.RemoveOldRequests(Start);
+                _folder = folder;
+                Tell(0, false);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                // For example in a container whose files cannot be changed, with the universe in a volume
+                LunaLog.Warning($"Nothing protects this folder from a second server, and a game cannot see this one: {e.Message}");
+            }
         }
 
         public static void Ready(int port, Func<Task> stop)
         {
+            if (_folder == null) return;
             Tell(port, true);
             if (StartedByGame) _ = StopWhenAskedAsync(() => _folder.IsAskedToStop(Start), stop, TimeSpan.FromSeconds(5));
         }
