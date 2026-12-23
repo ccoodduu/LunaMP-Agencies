@@ -52,6 +52,7 @@ namespace Server.Web
 
                         Server.Use(new TcpListenerAdapter(listener));
                         Server.Use(new ExceptionHandler());
+                        Server.Use(new HostNameHandler());
                         Server.Use(new CompressionHandler(DeflateCompressor.Default, GZipCompressor.Default));
                         Server.Use(new HttpRouter()
                             .With(string.Empty, new PageHandler("page.html", "text/html"))

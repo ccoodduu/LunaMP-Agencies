@@ -24,7 +24,8 @@ the internet. The server never asks your router to do so. Three good ways:
 | At home, in your own Wi-Fi | Set `ListenAddress` to `0.0.0.0` and open `http://ADDRESS-OF-THE-SERVER:8900`. Everybody in the network can open the page. |
 
 If you want a public page with your own name and https, put a web server such as Caddy in front of it and leave `ListenAddress` as it is:
-`caddy reverse-proxy --from my.name.example --to 127.0.0.1:8900`. It must pass on the name in the `Host` header, which Caddy does. All
+`caddy reverse-proxy --from my.name.example --to 127.0.0.1:8900`. It must pass on the name in the `Host` header, which Caddy does, and
+`PublicName` in `WebsiteSettings.xml` must be that name: the page answers only to it, to `localhost` and to addresses. All
 visitors then count as one address, so a stranger who guesses passwords also makes you wait.
 
 ## What protects it

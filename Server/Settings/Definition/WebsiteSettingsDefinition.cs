@@ -14,6 +14,10 @@ namespace Server.Settings.Definition
                             "0.0.0.0 or [::]: everybody who can reach this computer. What is typed on the page is not encrypted, so read docs/WEBSITE.md first")]
         public string ListenAddress { get; set; } = "127.0.0.1";
 
+        [XmlComment(Value = "Only when the page has a name of its own, like my.name.example behind a web server with https. The page answers to this name, to " +
+                            "localhost and to addresses, and to no other name")]
+        public string PublicName { get; set; } = "";
+
         [XmlComment(Value = "TCP port of the page")]
         public int Port { get; set; } = 8900;
 

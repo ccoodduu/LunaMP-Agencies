@@ -87,6 +87,14 @@ public class WebsiteTest
         Assert.AreEqual(HttpStatusCode.Forbidden, (await PostAsync(browser, "login", new { password = Password }, contentType: "text/plain")).Code);
         Assert.AreEqual(HttpStatusCode.OK, (await PostAsync(browser, "login", new { password = Password }, origin: $"http://127.0.0.1:{server.WebPort}")).Code);
         Assert.AreEqual(HttpStatusCode.Forbidden, (await PostAsync(browser, "stop", new { }, origin: "https://example.com")).Code);
+
+        // The name of the other website now points to this computer, so its page and ours are the same for the browser.
+        using var rebound = Browser(server);
+        rebound.DefaultRequestHeaders.Host = $"example.com:{server.WebPort}";
+        foreach (var path in new[] { "/", "/api/state", "/json" }) Assert.AreEqual(HttpStatusCode.Forbidden, (await rebound.GetAsync(path)).StatusCode, path);
+        using var login = new HttpRequestMessage(HttpMethod.Post, "/api/login") { Content = new StringContent("{\"password\":\"" + Password + "\"}", Encoding.UTF8, "application/json") };
+        login.Headers.Add("Origin", $"http://example.com:{server.WebPort}");
+        Assert.AreEqual(HttpStatusCode.Forbidden, (await rebound.SendAsync(login)).StatusCode);
         server.ThrowIfExited();
     }
 
