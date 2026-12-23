@@ -169,17 +169,40 @@ namespace LmpClient.Extensions
         }
 
         /// <summary>
+        /// KSP turns on physics for a vessel that splits off. But the parts of a vessel that was loaded a moment ago are still on rails, and
+        /// then KSP never lets them go: they hang in space while everything else falls. So the new vessel is on rails too, until KSP takes
+        /// both off
+        /// </summary>
+        public static void StayOnRailsLike(this Vessel splitOff, Vessel original)
+        {
+            if (!original.packed || splitOff.packed) return;
+
+            var body = original.mainBody;
+            splitOff.precalc.CalculatePhysicsStats();
+            splitOff.Landed = original.Landed;
+            splitOff.Splashed = original.Splashed;
+            if (splitOff.LandedOrSplashed)
+            {
+                body.GetLatLonAlt(splitOff.vesselTransform.position, out splitOff.latitude, out splitOff.longitude, out splitOff.altitude);
+                splitOff.srfRelRotation = Quaternion.Inverse(body.bodyTransform.rotation) * splitOff.vesselTransform.rotation;
+            }
+            else
+            {
+                var time = Planetarium.GetUniversalTime();
+                splitOff.orbit.UpdateFromStateVectors((splitOff.CoMD - body.position).xzy, original.orbit.getOrbitalVelocityAtUT(time), body, time);
+            }
+            splitOff.GoOnRails();
+        }
+
+        /// <summary>
         /// Set all vessel parts to unbreakable or not (makes the vessel immortal or not)
         /// </summary>
         public static void SetImmortal(this Vessel vessel, bool immortal)
         {
             if (vessel == null) return;
 
-            //The root part is not enough: after a docking, half of the parts come from a vessel in the other state. And without its flight
-            //integrator, KSP gives a vessel only half of the gravity. For an immortal one it does not matter that KSP turns it on again
-            var flightIntegrator = vessel.GetComponent<FlightIntegrator>();
-            var isWithoutGravity = !immortal && flightIntegrator && !flightIntegrator.enabled;
-            if (vessel.rootPart && !isWithoutGravity && vessel.Parts.All(p => !p || p.IsImmortal() == immortal)) return;
+            //The root part is not enough: after a docking, half of the parts come from a vessel in the other state
+            if (vessel.rootPart && vessel.Parts.All(p => !p || p.IsImmortal() == immortal)) return;
 
             var buoyancy = vessel.GetComponent<PartBuoyancy>();
             if (buoyancy)
@@ -193,6 +216,7 @@ namespace LmpClient.Extensions
                 collisionEnhancer.enabled = !immortal;
             }
 
+            var flightIntegrator = vessel.GetComponent<FlightIntegrator>();
             if (flightIntegrator)
             {
                 flightIntegrator.enabled = !immortal;

@@ -1030,7 +1030,7 @@ def rejoin_docked(games):
 
 def undock_at_once(games):
     """The pilot undocks right after a kerbal changed seats, and then right after an experiment, when the passenger's game builds the
-    vessel again. The passenger follows the own vessel, and both drift side by side. That vessel once accelerated by itself."""
+    vessel again. The passenger follows the own vessel, and both drift side by side. Once, that vessel hung in space without gravity."""
     host, guest = games
     to_orbit(host, 120)
     to_orbit(guest, 120)
@@ -1043,6 +1043,9 @@ def undock_at_once(games):
         (parts, seats), = agree(games, "both see one vessel", 20, one_vessel).values()
         wait("A controls both", 10, lambda: active(guest)["control"] == f"Player{host.name}", guest)
         time.sleep(2)
+        protected = [game.send("forces", station) for game in games]
+        if f"0 of {parts} " not in protected[0] or f"{parts} of {parts} " not in protected[1]:
+            raise AssertionError(f"only the pilot's game may break parts: {protected}")
 
         host.send(busy_with, seats[0][0])
         host.send("undock")

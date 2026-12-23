@@ -62,6 +62,7 @@ namespace LmpClient.Systems.VesselUndockSys
 
                     protoPart.partRef.Undock(DockedInfo);
                     protoPart.partRef.vessel.id = NewVesselId;
+                    protoPart.partRef.vessel.StayOnRailsLike(vessel);
                     if (claw) ClawUtil.SetReleased(claw, protoPart.partRef, parent);
                     else if (dockingNode != null) DockingPortUtil.SetUndocked(dockingNode);
                     vessel.BackupVessel();
