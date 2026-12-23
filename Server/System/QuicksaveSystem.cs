@@ -26,7 +26,7 @@ namespace Server.System
         private static readonly TimeSpan BetweenSaves = TimeSpan.FromSeconds(10);
         private static readonly TimeSpan PatienceForPlaces = TimeSpan.FromSeconds(3);
         /// <summary>A launch costs funds and crew as soon as the game has loaded the flight, and the save must be before that.</summary>
-        private static readonly TimeSpan PatienceAtLaunch = TimeSpan.FromSeconds(1), LoadingAFlight = TimeSpan.FromSeconds(3);
+        private static readonly TimeSpan PatienceAtLaunch = TimeSpan.FromSeconds(1), LoadingAFlight = TimeSpan.FromSeconds(5);
         /// <summary>Who comes back later than this wants to play something else.</summary>
         private static readonly TimeSpan PlacesAreGoodFor = TimeSpan.FromMinutes(10);
 

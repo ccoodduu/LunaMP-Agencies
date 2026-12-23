@@ -48,7 +48,7 @@ confirms, and only the host can go back when somebody has played since and is no
 
 **The point.** The game tells the server right before it starts to load the flight. KSP pays for the rocket, takes the crew and creates the vessel only
 after loading. The server asks all games for their vessels and places as for F5, but waits only one second, and not for the one that is
-launching. When it cannot save within three seconds, it makes no point rather than one with half a launch in it. A launch costs the server about as much
+launching. When it cannot save within five seconds, it makes no point rather than one with half a launch in it. A launch costs the server about as much
 as the backup that it makes every 30 seconds anyway. It keeps the last launch of each player for a day. The present before a revert stays for two hours
 as "(before reverting)", because people revert often.
 
