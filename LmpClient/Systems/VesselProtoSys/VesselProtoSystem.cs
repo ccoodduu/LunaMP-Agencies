@@ -232,6 +232,8 @@ namespace LmpClient.Systems.VesselProtoSys
                     if (!keyVal.Value.TryPeek(out var vesselProto)) continue;
                     if (vesselProto.GameTime > TimeSyncSystem.UniversalTime) continue;
                     VesselRemoveSystem.HandleReceivedRemovals();
+                    //That can have been this vessel, and what we received of it
+                    if (!VesselProtos.ContainsKey(keyVal.Key)) continue;
 
                     if (LmpClient.Systems.Agency.DockingCoordinator.AwaitsAnswer(keyVal.Key)) continue;
 
