@@ -912,10 +912,6 @@ def docking(games):
         seat = pilot.send("transfer", kerbal)
         agree(games, "both see the kerbal in the new seat", 20,
               lambda v: any(x["seats"].get(kerbal, "").endswith(str(seat)) for x in v.values()))
-        # The passenger's game loads the vessel again after the transfer. Undocking during that is faster than a player can click,
-        # and leaves the passenger a vessel that accelerates by itself.
-        time.sleep(3)
-
         pilot.send("undock")
         apart = agree(games, "both see two vessels", 30, two_vessels)
         print(f"     undocked: {apart}")
@@ -1116,7 +1112,21 @@ def craft_with_claw(game):
     return craft
 
 
-def claw(games):
+def claw_agencies(games):
+    """As claw, but the vessels belong to agencies: B has to allow it, and nobody else may fly B's vessel."""
+    try:
+        for game in games:
+            to_space_center(game)
+        server.clear()
+        restart_server(games, AgencyVesselOwnership="true")
+        claw(games, owned=True)
+    finally:
+        for game in games:
+            to_space_center(game)
+        restart_server(games, AgencyVesselOwnership="false")
+
+
+def claw(games, owned=False):
     """A grabs B's vessel with a claw and lets it go again. First A's vessel is the one that remains, then B's, and at last nobody
     controls B's vessel."""
     grabber, other = games
@@ -1133,14 +1143,27 @@ def claw(games):
 
     grabber.send("arm")
     claw_is("Ready", [grabber])  # without graphics it does not open in the other game
-    for vessel_type, pilot, passenger in (("Lander", grabber, other), ("Station", other, grabber), ("Station", None, None)):
+    def grabs():
+        if owned:
+            other.send("acceptdocking")
+        return grabber.send("claws") == ["Grappled"]
+
+    rounds = [("Lander", grabber, other), ("Station", other, grabber)] + ([] if owned else [("Station", None, None)])
+    for vessel_type, pilot, passenger in rounds:
         set_type(games, theirs, vessel_type)
         if pilot is None:
             other.send("eva")
             wait("nobody controls B's vessel", 20, lambda: vessels(grabber)[theirs]["control"] is None, grabber)
         before = agree(games, "both see the same vessels", 20, lambda v: len(crew_and_parts(v)) == (2 if pilot else 3) and crew_and_parts(v))
-        line_up(grabber, theirs, "lineupclaw")
-        print(f"     grabs a {vessel_type}: {grabber.send('grab', theirs, 0.4, 0.15)}")
+        for last in (False, False, True) if owned else (True,):  # as in dock()
+            line_up(grabber, theirs, "lineupclaw")
+            print(f"     grabs a {vessel_type}: {grabber.send('grab', theirs, 0.4, 0.15)}")
+            try:
+                wait("the claw grabs", 10 if owned else 30, grabs, grabber)
+                break
+            except TimeoutError:
+                if last:
+                    raise
         grabbed = agree(games, "both see that they are one", 30, lambda v: len(crew_and_parts(v)) == len(before) - 1 and crew_and_parts(v))
         remains = mine if vessel_type == "Lander" else theirs
         if total(grabbed) != total(before) or remains not in grabbed:
@@ -1921,7 +1944,7 @@ def split(games):
 
 
 SCENARIOS = {f.__name__: f for f in (
-    connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc,
+    connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc,
     docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat, seat_and_gone, action_groups, aboard, copilot, board,
     split)}
 
