@@ -60,7 +60,7 @@ def game_environment():
     if WINDOWS:
         return dict(os.environ)
     return {name: value for name, value in os.environ.items()
-            if name in ("HOME", "PATH", "DISPLAY", "LANG") or name.startswith("HARNESS_")}
+            if name in ("HOME", "PATH", "DISPLAY", "LANG", "PULSE_SERVER") or name.startswith("HARNESS_")}
 
 
 def link_tree(source, target, link):
@@ -4655,7 +4655,8 @@ def voice(games):
 
 
 def voice_aboard(games):
-    """Two players in one station hear each other as if standing there, also through what Unity plays when this machine can play sound."""
+    """Two players in one station hear each other as if standing there, also through what Unity plays when this machine can play sound. With a
+    sound server (PULSE_SERVER) whose microphone hears the tone of Tone.cs, the last lines show the way through Unity's microphone."""
     pilot, passenger = games
     station_with_both(games)
     try:
@@ -4671,10 +4672,11 @@ def voice_aboard(games):
                 expect_voice(f"aboard{' through Unity' if option else ''}, {place['distance']:.1f} m away", heard, speaker,
                              loudness_at(place["distance"]), False, tolerance=0.15)
             voice_off(games)
+        voice_on([passenger], "unity")
         print(f"     microphones that Unity finds here: {pilot.send('voice', 'real')}")
         time.sleep(3)
-        state = pilot.send("voice", "state")
-        print(f"     with the real microphone and speakers: {state}")
+        heard, state = hear(pilot, passenger), pilot.send("voice", "state")
+        print(f"     through Unity's microphone: {state}, {heard}")
         if not state["on"]:
             raise AssertionError("voice does not work without a microphone")
     finally:

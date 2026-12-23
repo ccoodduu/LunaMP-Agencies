@@ -61,11 +61,6 @@ namespace LmpCommon.Voice
             }
         }
 
-        public void Forget(string player)
-        {
-            lock (_lock) _channels.Remove(player);
-        }
-
         /// <summary>
         /// Fills the buffer of the sound card
         /// </summary>

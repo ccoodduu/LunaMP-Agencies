@@ -23,7 +23,7 @@ namespace LmpClient.Systems.Voice
         /// </summary>
         private const float SecondsAfterKey = 0.2f;
 
-        private const float SecondsUntilNextTry = 2;
+        private const float SecondsUntilNextTry = 5;
 
         private readonly ConcurrentDictionary<string, float> _volumes = new ConcurrentDictionary<string, float>();
         private readonly List<string> _speakers = new List<string>();
@@ -151,9 +151,10 @@ namespace LmpClient.Systems.Voice
 
         private void CheckMicrophone()
         {
-            if (MicrophoneIsOpen && Microphone.IsOpen && _microphone == Settings.VoiceMicrophone) return;
+            var sameOne = _microphone == Settings.VoiceMicrophone;
+            if (MicrophoneIsOpen && Microphone.IsOpen && sameOne) return;
             CloseMicrophone();
-            if (Time.realtimeSinceStartup < _nextTry) return;
+            if (sameOne && Time.realtimeSinceStartup < _nextTry) return;
 
             _nextTry = Time.realtimeSinceStartup + SecondsUntilNextTry;
             _microphone = Settings.VoiceMicrophone;
