@@ -94,7 +94,7 @@ namespace LmpClient.Systems.Mod
             var changesParts = new HashSet<string>(PartLoader.LoadedPartsList.Where(p => p.partPrefab != null)
                 .SelectMany(p => p.partPrefab.Modules.Cast<PartModule>()).Select(m => m.GetType().Assembly).Distinct()
                 .Select(assembly => AssemblyLoader.loadedAssemblies.FirstOrDefault(a => a.assembly == assembly)?.path)
-                .Where(path => path != null).Select(GetRelativePath));
+                .Where(path => path != null && path.ToLowerInvariant().Contains("gamedata")).Select(GetRelativePath));
 
             var mods = new ModControlStructure();
             foreach (var modFile in GetModFiles())
