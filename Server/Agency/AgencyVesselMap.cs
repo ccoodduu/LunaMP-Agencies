@@ -80,6 +80,15 @@ namespace Server.Agency
         public static OwnershipSnapshot GetOwnershipSnapshot() { lock(TransactionGate) return new OwnershipSnapshot(_document.Revision,_document.Records.Values.Where(x=>!_document.Absorbed.Contains(x.VesselId)).Select(Effective).ToArray()); }
         public static VesselOwnershipRecord Get(Guid id) { lock(TransactionGate) return _document.Records.TryGetValue(id,out var r)?Effective(r):null; }
         public static bool TryGetAgency(Guid id,out Guid agency) { lock(TransactionGate) { agency=Get(id)?.OwnerAgencyId??Guid.Empty; return agency!=Guid.Empty; } }
+        /// <summary>The vessel was docked into the other one, which has the parts of both ports now.</summary>
+        public static bool IsPartOf(Guid dominant,Guid weak,uint dominantPart,uint weakPart)
+        {
+            lock(TransactionGate)
+            {
+                if(!_document.Absorbed.Contains(weak) || !VesselStoreSystem.CurrentVessels.TryGetValue(dominant,out var vessel)) return false;
+                var parts=PartIds(vessel); return parts.Contains(dominantPart) && parts.Contains(weakPart);
+            }
+        }
         public static bool IsAbsorbed(Guid id) { lock(TransactionGate) return _document.Absorbed.Contains(id); }
         public static bool IsDeleted(Guid id) { lock(TransactionGate) return _document.Deleted.ContainsKey(id); }
         public static Task WaitForPendingWritesAsync() => Task.CompletedTask;

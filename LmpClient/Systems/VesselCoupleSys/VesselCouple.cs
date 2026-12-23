@@ -1,4 +1,5 @@
 ﻿using LmpClient.Extensions;
+using LmpClient.Systems.Aboard;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.VesselProtoSys;
@@ -40,8 +41,7 @@ namespace LmpClient.Systems.VesselCoupleSys
             var coupleResult = ProcessCoupleInternal(VesselId, CoupledVesselId, PartFlightId, CoupledPartFlightId, Trigger);
             AfterCouplingEvent();
 
-            if (!coupleResult)
-                VesselRemoveSystem.Singleton.KillVessel(CoupledVesselId, false, "Killing coupled vessel during a undetected coupling");
+            if (!coupleResult) RemoveWeakVessel(VesselId, CoupledVesselId);
 
             return coupleResult;
         }
@@ -54,10 +54,15 @@ namespace LmpClient.Systems.VesselCoupleSys
             var coupleResult = ProcessCoupleInternal(msgData.VesselId, msgData.CoupledVesselId, msgData.PartFlightId, msgData.CoupledPartFlightId, (CoupleTrigger)msgData.Trigger);
             AfterCouplingEvent();
 
-            if (!coupleResult)
-                VesselRemoveSystem.Singleton.KillVessel(msgData.CoupledVesselId, false, "Killing coupled vessel during a undetected coupling");
+            if (!coupleResult) RemoveWeakVessel(msgData.VesselId, msgData.CoupledVesselId);
 
             return coupleResult;
+        }
+
+        private static void RemoveWeakVessel(Guid vesselId, Guid coupledVesselId)
+        {
+            if (_activeVesselIsWeakVessel) AboardSystem.Singleton.KerbalArrivesIn(vesselId);
+            VesselRemoveSystem.Singleton.KillVessel(coupledVesselId, false, "Killing coupled vessel during a undetected coupling");
         }
 
         private static bool ProcessCoupleInternal(Guid vesselId, Guid coupledVesselId, uint partFlightId, uint coupledPartFlightId, CoupleTrigger trigger)
@@ -75,6 +80,13 @@ namespace LmpClient.Systems.VesselCoupleSys
             _dominantVessel = FlightGlobals.FindVessel(vesselId);
             if (_dominantVessel == null) return false;
             if (!_dominantVessel.loaded && forceLoad) _dominantVessel.Load();
+
+            //Both players see the ports or the claw touch. Then we docked already, before we heard of the other one
+            if (CrewSeats.FindPart(_dominantVessel, partFlightId) && CrewSeats.FindPart(_dominantVessel, coupledPartFlightId))
+            {
+                _dominantVessel = null;
+                return true;
+            }
 
             //A claw needs the point it hit and a kerbal its place in the seat. Without those, KSP tears our own vessel apart. So remove the
             //weak vessel, and wait for the merged one that the player who coupled sends

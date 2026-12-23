@@ -20,6 +20,11 @@ namespace LmpClient.Systems.VesselLockSys
         public const ControlTypes BlockAllControls = ControlTypes.ALLBUTCAMERAS ^ ControlTypes.MAP ^ ControlTypes.PAUSE ^
                                                      ControlTypes.APPLAUNCHER_BUTTONS ^ ControlTypes.VESSEL_SWITCHING ^ ControlTypes.GUI;
 
+        /// <summary>
+        /// A claw joins our vessel and another one at this moment. We keep the locks of our vessel until that is done
+        /// </summary>
+        public bool IsGrabbing { get; set; }
+
         private ScreenMessage _spectateMessage;
 
         private string GetVesselOwner => VesselCommon.IsSpectating ?
@@ -90,6 +95,17 @@ namespace LmpClient.Systems.VesselLockSys
         #endregion
 
         #region Public methods
+
+        public void FinishGrabbing()
+        {
+            IsGrabbing = false;
+            VesselLockEvents.OnVesselChange(FlightGlobals.ActiveVessel);
+        }
+
+        /// <summary>
+        /// While the server has not confirmed a docking we cannot release locks. Call it when the player left the flight in the meantime
+        /// </summary>
+        public void ReleaseLocksOfLeftFlight() => VesselLockEvents.LevelLoaded(HighLogic.LoadedScene);
 
         public void StartSpectating(Guid spectatingVesselId)
         {

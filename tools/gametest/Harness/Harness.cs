@@ -41,6 +41,7 @@ namespace LmpTestHarness
             _verbs["connect"] = Connect;
             _verbs["disconnect"] = _ => { MainSystem.Singleton.DisconnectFromGame(); return null; };
             _verbs["scene"] = LoadScene;
+            _verbs["assemblies"] = AssemblyCommands.ListWhileMaking;
             _verbs["launch"] = Launch;
             _verbs["crewhome"] = _ => { SendCrewHome(); return null; };
             _verbs["lose"] = a => { HighLogic.CurrentGame.CrewRoster[a[0]].StartRespawnPeriod(); return null; };
@@ -74,12 +75,23 @@ namespace LmpTestHarness
             _verbs["fall"] = _ => VesselCommands.Fall();
             _verbs["terminate"] = VesselCommands.Terminate;
             _verbs["rendezvous"] = VesselCommands.Rendezvous;
+            _verbs["lineup"] = VesselCommands.LineUp;
             _verbs["approach"] = VesselCommands.Approach;
             _verbs["undock"] = VesselCommands.Undock;
             _verbs["retreat"] = VesselCommands.Retreat;
             _verbs["distance"] = VesselCommands.Distance;
             _verbs["distances"] = _ => VesselCommands.Distances();
             _verbs["ports"] = _ => VesselCommands.Ports();
+            _verbs["pullports"] = VesselCommands.PullPortsApart;
+            _verbs["forces"] = VesselCommands.Forces;
+            _verbs["debris"] = _ => FlightGlobals.Vessels.Where(v => v.vesselType == VesselType.Debris)
+                .ToDictionary(v => v.id.ToString(), v => v.loaded ? v.parts.Count : v.protoVessel.protoPartSnapshots.Count);
+            _verbs["resend"] = VesselCommands.Resend;
+            _verbs["claws"] = _ => ClawCommands.States();
+            _verbs["arm"] = _ => ClawCommands.Arm();
+            _verbs["lineupclaw"] = ClawCommands.LineUp;
+            _verbs["grab"] = ClawCommands.Grab;
+            _verbs["release"] = _ => ClawCommands.Release();
             _verbs["transfer"] = VesselCommands.Transfer;
             _verbs["fly"] = VesselCommands.Fly;
             _verbs["toggle"] = VesselCommands.Toggle;
@@ -93,6 +105,13 @@ namespace LmpTestHarness
             _verbs["clock"] = _ => ClockCommands.Clock();
             _verbs["behind"] = ClockCommands.Behind;
             _verbs["acceptdocking"] = AgencyCommands.AcceptDocking;
+            _verbs["losepermission"] = DockingFaults.LosePermission;
+            _verbs["breakoff"] = DockingFaults.BreakOff;
+            _verbs["wasrefused"] = _ => DockingFaults.WasRefused();
+            _verbs["oldcopy"] = DockingFaults.OldCopy;
+            _verbs["lateanswer"] = DockingFaults.LateAnswer;
+            _verbs["pilot"] = a => LockSystem.LockQuery.GetControlLockOwner(new Guid(a[0]));
+            _verbs["dockingfault"] = DockingFaults.Waiting;
             _verbs["freeiva"] = FreeIvaCommands.Run;
             _verbs["walk"] = _ => { Lmp("KscWalk.KscWalkSystem", "StartWalk"); return null; };
             _verbs["rover"] = _ => { Lmp("KscWalk.KscRover", "Bring"); return null; };

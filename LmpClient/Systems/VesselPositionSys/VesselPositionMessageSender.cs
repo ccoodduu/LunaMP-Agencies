@@ -146,6 +146,7 @@ namespace LmpClient.Systems.VesselPositionSys
                                     double.IsNaN(vessel.orbit.epoch) ||
                                     double.IsNaN(vessel.orbit.referenceBody.flightGlobalsIndex);
 
+            //The orbit of a vessel that just split off is empty until the next frame
             return !orbitParamsAreNan && vessel.orbit.semiMajorAxis != 0;
         }
     }

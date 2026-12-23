@@ -287,15 +287,17 @@ namespace ServerTest.Agency
                     Assert.AreEqual(debris, Received<VesselRemoveMsgData>(client).Single().VesselId);
                     noSnapshots(client);
                 }
-                // A stock couple relays the couple to the others, and the weak vessel's removal to all, sender included.
+                // A stock couple relays the couple to the others. The weak vessel goes when the merged one is there, for all, sender included.
                 var dominant = Stored(fixture.Client.AgencyId, 4703); var weak = Stored(fixture.Client.AgencyId, 4704);
                 foreach (var client in both) Drain(client);
                 var factory = new ClientMessageFactory();
                 var couple = factory.CreateNewMessageData<VesselCoupleMsgData>();
-                couple.VesselId = dominant; couple.CoupledVesselId = weak;
+                couple.VesselId = dominant; couple.CoupledVesselId = weak; couple.CoupledPartFlightId = 4704;
                 new Server.Message.VesselMsgReader().HandleMessage(fixture.Client, factory.CreateNew<VesselCliMsg>(couple));
                 Assert.AreEqual(0, Received<VesselCoupleMsgData>(fixture.Client).Length);
                 Assert.AreEqual(1, Received<VesselCoupleMsgData>(watcher).Length);
+                Assert.IsTrue(VesselStoreSystem.VesselExists(weak));
+                VesselDataUpdater.RawConfigNodeInsertOrUpdate(dominant, Proto(dominant, 4703, 4704), false).Wait();
                 foreach (var client in both)
                 {
                     var removed = Received<VesselRemoveMsgData>(client).Single();
