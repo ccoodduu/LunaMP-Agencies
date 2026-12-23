@@ -14,6 +14,15 @@ namespace LmpCommon.Locks
         public LockQuery(LockStore lockStore) => LockStore = lockStore;
 
         /// <summary>
+        /// True when somebody else controls the vessel, or updates it while nobody controls it. That player's game decides about it
+        /// </summary>
+        public bool VesselBelongsToAnotherPlayer(Guid vesselId, string playerName)
+        {
+            var owner = GetControlLockOwner(vesselId) ?? GetUpdateLockOwner(vesselId);
+            return owner != null && owner != playerName;
+        }
+
+        /// <summary>
         /// Checks if the vessel based lock belongs to player
         /// </summary>
         public bool LockBelongsToPlayer(LockType type, Guid vesselId, string kerbalName, string playerName)

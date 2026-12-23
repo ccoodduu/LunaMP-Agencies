@@ -4,6 +4,8 @@ using LmpClient.Systems.VesselRemoveSys;
 using LmpClient.Utilities;
 using LmpClient.VesselUtilities;
 using System;
+using System.Text;
+using System.Text.RegularExpressions;
 
 namespace LmpClient.Systems.VesselProtoSys
 {
@@ -19,6 +21,8 @@ namespace LmpClient.Systems.VesselProtoSys
         {
             return null;
         }
+
+        public bool HasPart(uint flightId) => Regex.IsMatch(Encoding.UTF8.GetString(RawData, 0, NumBytes), $@"\buid = {flightId}\b");
 
         public ProtoVessel CreateProtoVessel()
         {

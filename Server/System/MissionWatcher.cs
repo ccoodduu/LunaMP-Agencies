@@ -77,11 +77,13 @@ namespace Server.System
         }
 
         /// <summary>
-        /// The entry of a docking, or null. Ask before the coupled vessel leaves the store: when the message comes twice, it is gone the second time.
+        /// The entry of a docking, or null. Ask before the server acts on the message. The games of both players may send one: the second time the
+        /// coupled vessel is waiting for the merged one, or gone.
         /// </summary>
         public static MissionLogEntry Docking(ClientStructure client, VesselCoupleMsgData couple)
         {
-            if (couple.Trigger != (int)CoupleTrigger.DockingNode || !VesselStoreSystem.VesselExists(couple.CoupledVesselId)) return null;
+            if (couple.Trigger != (int)CoupleTrigger.DockingNode || !VesselStoreSystem.VesselExists(couple.CoupledVesselId) ||
+                CouplingSystem.IsWaiting(couple.CoupledVesselId) || CouplingSystem.IsWaiting(couple.VesselId)) return null;
             var pilots = new[] { couple.VesselId, couple.CoupledVesselId }.Select(id => LockSystem.LockQuery.GetControlLockOwner(id));
             var entry = Entry(client, MissionLogKind.Docking, couple.GameTime);
             entry.OtherPlayer = pilots.FirstOrDefault(pilot => !string.IsNullOrEmpty(pilot) && pilot != client.PlayerName) ?? "";

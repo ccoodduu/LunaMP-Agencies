@@ -23,6 +23,12 @@ namespace Server.System.Vessel
         /// </summary>
         private static readonly ConcurrentDictionary<Guid, object> Semaphore = new ConcurrentDictionary<Guid, object>();
 
+        /// <summary>
+        /// Counts the received definitions, and which one of each vessel is stored
+        /// </summary>
+        private static long _received;
+        private static readonly ConcurrentDictionary<Guid, long> Stored = new ConcurrentDictionary<Guid, long>();
+
         #endregion
 
         private static int _waiting;
@@ -49,6 +55,7 @@ namespace Server.System.Vessel
         public static Task RawConfigNodeInsertOrUpdate(Guid vesselId, string vesselDataInConfigNodeFormat, bool isNewVessel)
         {
             var ownershipEpoch=global::Server.Agency.AgencyVesselMap.CaptureEpoch();
+            var order = Interlocked.Increment(ref _received);
             Interlocked.Increment(ref _waiting);
             var insert = Task.Run(() =>
             {
@@ -82,7 +89,12 @@ namespace Server.System.Vessel
                     // non-permanent removal hits can come back.
                     if (!isNewVessel && !VesselStoreSystem.VesselExists(vesselId)) return;
 
+                    // These tasks run at the same time, and a later one can be ready first.
+                    if (Stored.TryGetValue(vesselId, out var stored) && stored > order) return;
+                    Stored[vesselId] = order;
+
                     VesselStoreSystem.CurrentVessels.AddOrUpdate(vesselId, vessel, (key, existingVal) => vessel);
+                    CouplingSystem.VesselStored(vesselId, vessel);
                 }
             });
             _ = insert.ContinueWith(_ => Interlocked.Decrement(ref _waiting), TaskScheduler.Default);
