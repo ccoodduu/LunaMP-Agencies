@@ -230,12 +230,19 @@ namespace LmpClient.Windows.Status
         }
 
         /// <summary>
-        /// The pilot gives roles to each player aboard and takes them back. A passenger asks the pilot, and gives the own ones back
+        /// The pilot gives roles to each player aboard and takes them back. A passenger asks the pilot, gives the own ones back, and sees who
+        /// has the others
         /// </summary>
         private static void DrawRoles(string playerName)
         {
             var aboard = AboardSystem.Singleton;
-            if (!aboard.Others.ContainsKey(playerName) || !aboard.IsPilot && aboard.Pilot != playerName) return;
+            if (!aboard.Others.ContainsKey(playerName)) return;
+            if (!aboard.IsPilot && aboard.Pilot != playerName)
+            {
+                foreach (var role in AboardRoles.ToGive)
+                    if (aboard.Roles.PlayerWith(role) == playerName) GUILayout.Label(role == AboardRole.Engineer ? StatusTexts.EngineerBtnTxt : StatusTexts.NavigatorBtnTxt, _stateTextStyle);
+                return;
+            }
 
             GUILayout.BeginHorizontal();
             foreach (var role in AboardRoles.ToGive)
