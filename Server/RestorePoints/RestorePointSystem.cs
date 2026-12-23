@@ -50,6 +50,8 @@ namespace Server.RestorePoints
                     break;
                 }
 
+                // Nobody has left by choice when the server ends.
+                if (MainServer.IsEnding) break;
                 var playing = ServerContext.PlayerCount > 0;
                 if (playing && !played) last = DateTime.UtcNow;
                 if (played && Interval > TimeSpan.Zero && (!playing || DateTime.UtcNow - last >= Interval))

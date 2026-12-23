@@ -46,6 +46,7 @@ namespace Server
 
         private static PosixSignalRegistration[] Signals;
         private static int Ending;
+        internal static bool IsEnding => Volatile.Read(ref Ending) == 1;
         private static bool MemoryDiagnosticsEnabled;
         private static bool VerboseDiagnosticsEnabled;
         private static string Preset;
