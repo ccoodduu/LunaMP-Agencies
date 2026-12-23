@@ -4037,6 +4037,22 @@ def maneuvers(games):
     other.send("plan", "clear")
     until("A sees that the plan is gone", lambda mine, theirs: mine["saved"] == [] == theirs["nodes"])
 
+    # KSP removes a node of the past at once from a craft that stands on the ground on rails.
+    launch(other, "VAB/Jumping Flea.craft", "Runway")
+    launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad")
+    ship = active(pilot)["id"]
+    pilot.send("plan", "add", -60, 0, 0, 100)
+    until("B knows the old plan of a landed craft", lambda mine, theirs: mine["nodes"] and same_plan(mine["nodes"], theirs["saved"]))
+    plan = seen[pilot.name]["nodes"]
+    other.send("target", ship)
+    time.sleep(3)
+    target = other.send("plans")["target"]
+    print(f"     B has it as a target: {target}")
+    if target != "solver, IDLE":
+        raise AssertionError("this is not the craft on rails that the test is about")
+    other.send("target", "none")
+    until("B still knows the plan afterwards", lambda mine, theirs: same_plan(theirs["saved"], plan))
+
 
 def hidden_plan(games):
     """A rival's craft is hidden, and so is the maneuver that its pilot plans, until the agency shares its craft. Needs --preset rivals."""

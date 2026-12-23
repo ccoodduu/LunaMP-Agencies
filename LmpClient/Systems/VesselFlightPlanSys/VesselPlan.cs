@@ -1,5 +1,6 @@
 using HarmonyLib;
 using LmpCommon.Maneuvers;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -38,8 +39,8 @@ namespace LmpClient.Systems.VesselFlightPlanSys
         {
             if (!PlannedManeuver.AreSame(Read(vessel.flightPlanNode), plan)) vessel.flightPlanNode = Write(plan);
             if (vessel.protoVessel != null && !PlannedManeuver.AreSame(Read(vessel.protoVessel.flightPlan), plan)) vessel.protoVessel.flightPlan = Write(plan);
-            if (HasSolver(vessel) && IsLoaded(vessel.patchedConicSolver) && !PlannedManeuver.AreSame(Read(vessel.patchedConicSolver), plan))
-                Set(vessel.patchedConicSolver, plan);
+            if (HasSolver(vessel) && IsLoaded(vessel.patchedConicSolver) && Calculates(vessel.patchedConicSolver) &&
+                !PlannedManeuver.AreSame(Read(vessel.patchedConicSolver), plan)) Set(vessel.patchedConicSolver, plan);
         }
 
         private static bool HasSolver(Vessel vessel) => vessel.PatchedConicsAttached && vessel.patchedConicSolver;
@@ -49,6 +50,11 @@ namespace LmpClient.Systems.VesselFlightPlanSys
         /// </summary>
         private static bool IsLoaded(PatchedConicSolver solver) =>
             Time.frameCount > Solvers.GetValue(solver, s => new ReadyAt { Frame = Time.frameCount + SavedNodes(s).Count + 1 }).Frame;
+
+        /// <summary>
+        /// KSP calculates nothing for a craft that stands on the ground on rails, and removes a node of the past from it as soon as it is added.
+        /// </summary>
+        private static bool Calculates(PatchedConicSolver solver) => solver.obtDriver.updateMode != OrbitDriver.UpdateMode.IDLE && solver.patches[0].activePatch;
 
         private static PlannedManeuver[] Read(PatchedConicSolver solver) => solver.maneuverNodes
             .Select(n => new PlannedManeuver(n.UT, n.DeltaV.x, n.DeltaV.y, n.DeltaV.z)).Where(m => !double.IsNaN(m.Time + m.Size)).OrderBy(m => m.Time).ToArray();
@@ -72,8 +78,9 @@ namespace LmpClient.Systems.VesselFlightPlanSys
         {
             var nodes = solver.maneuverNodes;
             while (nodes.Count > plan.Length) nodes[nodes.Count - 1].RemoveSelf();
-            while (nodes.Count < plan.Length) solver.AddManeuverNode(plan[nodes.Count].Time);
-            for (var i = 0; i < plan.Length; i++)
+            // Each one once, because KSP may refuse it.
+            foreach (var missing in plan.Skip(nodes.Count).ToList()) solver.AddManeuverNode(missing.Time);
+            for (var i = 0; i < Math.Min(nodes.Count, plan.Length); i++)
             {
                 nodes[i].DetachGizmo();
                 nodes[i].UT = plan[i].Time;

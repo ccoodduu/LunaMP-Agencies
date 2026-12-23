@@ -65,6 +65,15 @@ namespace LmpTestHarness
         }
 
         /// <summary>
+        /// Targets a vessel like a click on the map, or none. Then KSP gives it a solver.
+        /// </summary>
+        public static object Target(string[] args)
+        {
+            FlightGlobals.fetch.SetVesselTarget(args[0] == "none" ? null : VesselCommands.Find(args[0]), true);
+            return null;
+        }
+
+        /// <summary>
         /// Optional: how far away the camera is. The radius of Kerbin is 100.
         /// </summary>
         public static object Map(string[] args)
@@ -81,6 +90,8 @@ namespace LmpTestHarness
             ["plansSent"] = _plansSent,
             ["vesselsSent"] = _vesselsSent,
             ["mayEdit"] = InputLockManager.IsUnlocked(ControlTypes.MANNODE_ADDEDIT),
+            ["target"] = HighLogic.LoadedSceneIsFlight && FlightGlobals.fetch.VesselTarget is Vessel target
+                ? $"{(target.PatchedConicsAttached ? "solver" : "no solver")}, {target.orbitDriver.updateMode}" : null,
             // KSP's own nodes: those of the vessel in which the player is
             ["nodes"] = HighLogic.LoadedSceneIsFlight && FlightGlobals.ActiveVessel?.patchedConicSolver
                 ? FlightGlobals.ActiveVessel.patchedConicSolver.maneuverNodes.Select(n => Describe(n.UT, n.DeltaV.x, n.DeltaV.y, n.DeltaV.z)).ToList() : null,

@@ -143,6 +143,7 @@ namespace LmpTestHarness
             _verbs["plan"] = PlanCommands.Plan;
             _verbs["plans"] = _ => PlanCommands.State();
             _verbs["map"] = PlanCommands.Map;
+            _verbs["target"] = PlanCommands.Target;
             _verbs["marker"] = MarkerCommands.Marker;
             _verbs["markers"] = _ => MarkerCommands.State();
             _verbs["openwindow"] = OpenWindow;
