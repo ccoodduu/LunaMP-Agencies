@@ -16,7 +16,8 @@ as soon as it is ready. Steam friends join through the host's game ([steam.md](s
   lets go when the process ends in whatever way. So a second server in the same folder refuses to start, and the game knows for sure whether one
   runs. `server.txt` says which game started it, its port and when it is ready.
 - **How it stops.** The game writes `stop-<number of this start>`. The server looks for that file twice a second and then ends like with Ctrl+C:
-  it saves, tells the players and closes. A file works with a supervisor that starts the server again, after the game itself was started
+  it saves, tells the players and closes. If saving fails, for example on a full disk, it ends too; the regular saves and the restore points
+  limit what is lost. A file works with a supervisor that starts the server again, after the game itself was started
   again, and on every system. A closed console or a signal does not reach a process of another console on Windows. The game never kills it.
 
 ## The five questions
@@ -29,6 +30,9 @@ as soon as it is ready. Steam friends join through the host's game ([steam.md](s
   When the host only goes to the main menu, the others play on.
 - **A player without the zip** reads in the window where to put it.
 
+- **When it starts again** by `/restartserver` or to go back to a restore point ([restore-points.md](restore-points.md)), its supervisor goes on. The
+  next server takes the lock and has the same number, so the window shows that the server starts, and *Stop* still works. The host joins again
+  like everybody. A guest who came through the host's game over Steam asks the host every few seconds until the host is back.
 - **When it does not work.** The window shows the last fatal error of the log, or the code with which the server ended. When a server says nothing for
   a minute (one from before this change, or in a folder that cannot be written to), the game gives up waiting, does not touch it, and points to
   its window. If it ended before it made a universe, the host can choose preset and password again.

@@ -66,11 +66,15 @@ namespace LmpClient.Network
             ConnectToServer(endpoints, password);
         }
 
+        /// <summary>To the server of the last connection. Who came through a friend has another way.</summary>
+        public static Action ConnectAgain { get; set; } = () => { };
+
         public static void ConnectToServer(IPEndPoint[] endpoints, string password)
         {
             if (MainSystem.NetworkState > ClientState.Disconnected || endpoints == null || endpoints.Length == 0)
                 return;
 
+            ConnectAgain = () => ConnectToServer(endpoints, password);
             MainSystem.NetworkState = ClientState.Connecting;
             var attempt = Interlocked.Increment(ref _attempt);
 

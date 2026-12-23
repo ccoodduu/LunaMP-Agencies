@@ -31,6 +31,7 @@ namespace LmpClient.Localization
         public static CompatibleDialogText CompatibleDialogText = new CompatibleDialogText();
         public static RevertDialogText RevertDialogText = new RevertDialogText();
         public static ServerListFiltersText ServerListFiltersText = new ServerListFiltersText();
+        public static LogbookWindowText LogbookWindowText = new LogbookWindowText();
         public static SteamText SteamText = new SteamText();
         public static HostText HostText = new HostText();
 
@@ -94,6 +95,7 @@ namespace LmpClient.Localization
             LoadWindowTexts(language, ref CompatibleDialogText);
             LoadWindowTexts(language, ref RevertDialogText);
             LoadWindowTexts(language, ref ServerListFiltersText);
+            LoadWindowTexts(language, ref LogbookWindowText);
             LoadWindowTexts(language, ref SteamText);
             LoadWindowTexts(language, ref HostText);
         }
@@ -128,6 +130,7 @@ namespace LmpClient.Localization
                 LunaXmlSerializer.WriteToXmlFile(CompatibleDialogText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(CompatibleDialogText)}.xml"));
                 LunaXmlSerializer.WriteToXmlFile(RevertDialogText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(RevertDialogText)}.xml"));
                 LunaXmlSerializer.WriteToXmlFile(ServerListFiltersText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(ServerListFiltersText)}.xml"));
+                LunaXmlSerializer.WriteToXmlFile(LogbookWindowText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(LogbookWindowText)}.xml"));
                 LunaXmlSerializer.WriteToXmlFile(SteamText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(SteamText)}.xml"));
                 LunaXmlSerializer.WriteToXmlFile(HostText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(HostText)}.xml"));
             }

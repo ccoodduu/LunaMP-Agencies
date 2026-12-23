@@ -76,6 +76,11 @@ namespace LmpClient.Systems.Aboard
         }
 
         /// <summary>
+        /// The kerbal that this player was at the time of a quicksave. Counts for the next vessel.
+        /// </summary>
+        public string KerbalToBeAgain { private get; set; }
+
+        /// <summary>
         /// Null when the player cannot leave the seat
         /// </summary>
         public static IWalker Walker { get; set; }
@@ -183,8 +188,9 @@ namespace LmpClient.Systems.Aboard
             if (KerbalIsAway(vessel, own)) return;
 
             var camera = KerbalOfCamera?.protoCrewMember.name;
-            var wanted = AvatarPolicy.Choose(vessel.GetVesselCrew().Select(k => k.name).Where(MayBe), camera != null && IsFree(camera) ? camera : own,
+            var wanted = AvatarPolicy.Choose(vessel.GetVesselCrew().Select(k => k.name).Where(MayBe), camera != null && IsFree(camera) ? camera : own ?? KerbalToBeAgain,
                 Me, LockSystem.LockQuery.GetAvatarPlayer, _memory);
+            KerbalToBeAgain = null;
             if (wanted == null)
             {
                 if (own != null) LockSystem.Singleton.ReleaseAvatarLock();

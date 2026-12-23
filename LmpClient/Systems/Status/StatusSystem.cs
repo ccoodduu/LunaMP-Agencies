@@ -1,6 +1,7 @@
 ﻿using System.Collections.Concurrent;
 using System.Text;
 using LmpClient.Base;
+using LmpClient.Extensions;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SafetyBubble;
 using LmpClient.Systems.SettingsSys;
@@ -105,7 +106,7 @@ namespace LmpClient.Systems.Status
         private static string GetVesselText()
         {
             return !VesselCommon.IsSpectating && FlightGlobals.ActiveVessel != null
-                ? FlightGlobals.ActiveVessel.vesselName
+                ? FlightGlobals.ActiveVessel.ReadableName()
                 : string.Empty;
         }
 

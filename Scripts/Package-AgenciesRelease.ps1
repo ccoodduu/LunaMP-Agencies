@@ -69,7 +69,7 @@ $srv = Join-Path $out 'Server'
 New-Item -ItemType Directory -Force -Path $srv | Out-Null
 Copy-Item (Join-Path $repo 'Server\bin\Release\net10.0\*') $srv -Recurse -Force -Exclude 'win-x64'
 Add-Updater (Join-Path $srv 'Updater')
-$protected = 'Universe', 'Config', 'logs', 'Plugins', 'Running', 'update-staging'
+$protected = 'Universe', 'RestorePoints', 'Config', 'logs', 'Plugins', 'Running', 'update-staging'
 $badTop = Get-ChildItem $srv -Force | Where-Object { $n = $_.Name; $protected | Where-Object { $_ -ieq $n } }
 if ($badTop) { throw "server package has protected top-level entries: $($badTop.Name -join ', ')" }
 $bad = Get-ChildItem (Join-Path $srv 'Updater') -Recurse -File -Filter *.dll

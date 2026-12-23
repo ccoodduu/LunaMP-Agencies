@@ -43,6 +43,8 @@ namespace Server.Server
             [ClientMessageType.ShareProgress] = new ShareProgressMsgReader(),
             [ClientMessageType.Agency] = new AgencyMsgReader(),
             [ClientMessageType.Aboard] = new AboardMsgReader(),
+            [ClientMessageType.Logbook] = new LogbookMsgReader(),
+            [ClientMessageType.Quicksave] = new QuicksaveMsgReader(),
         };
 
         #endregion

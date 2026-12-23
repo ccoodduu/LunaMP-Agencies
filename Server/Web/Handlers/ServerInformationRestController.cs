@@ -11,12 +11,19 @@ namespace Server.Web.Handlers
     {
         public Task<IEnumerable<ServerInformation>> Get(IHttpRequest request)
         {
-            return Task.FromResult(new[] { WebServer.ServerInformation }.AsEnumerable());
+            return Task.FromResult(new[] { Current() }.AsEnumerable());
         }
 
         public Task<ServerInformation> GetItem(IHttpRequest request)
         {
-            return Task.FromResult(WebServer.ServerInformation);
+            return Task.FromResult(Current());
+        }
+
+        private static ServerInformation Current()
+        {
+            var information = new ServerInformation();
+            information.Refresh();
+            return information;
         }
 
         public Task<ServerInformation> Create(IHttpRequest request)

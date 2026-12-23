@@ -184,7 +184,8 @@ namespace LmpClient.Systems.Hosting
             _written.Clear();
             if (State == HostState.Stopping) return;
 
-            State = Server.Ready ? HostState.Running : HostState.Starting;
+            // The file can still be that of an earlier start.
+            State = Server.Ready && (_start == null || Server.Start == _start) ? HostState.Running : HostState.Starting;
             if (State != HostState.Running || !_joinWhenReady) return;
 
             _joinWhenReady = false;
@@ -198,7 +199,11 @@ namespace LmpClient.Systems.Hosting
             {
                 Forget(State == HostState.Stopping ? new string[0] : WhyItEnded());
             }
-            else if (State != HostState.Running && HasLasted(SecondsToHearOfServer))
+            else if (State == HostState.Running)
+            {
+                State = HostState.Starting; // the supervisor starts the next one, for example to go back to a restore point
+            }
+            else if (HasLasted(SecondsToHearOfServer))
             {
                 Forget(string.Format(Text.Silent, Folder.Location));
             }

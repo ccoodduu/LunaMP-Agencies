@@ -1,3 +1,4 @@
+using Server.Agency;
 using Server.Context;
 using Server.System;
 using System;
@@ -30,11 +31,11 @@ namespace Server.Web.Structures
                 {
                     PlayerName = client.PlayerName,
                     StatusText = client.PlayerStatus.StatusText,
-                    VesselText = client.PlayerStatus.VesselText
+                    VesselText = AgencyVisibilityStore.Enabled ? "" : client.PlayerStatus.VesselText
                 });
             }
 
-            CurrentVessels.AddRange(VesselStoreSystem.CurrentVessels.Values.Select(v => new VesselInfo(v)));
+            if (!AgencyVisibilityStore.Enabled) CurrentVessels.AddRange(VesselStoreSystem.CurrentVessels.Values.Select(v => new VesselInfo(v)));
             Subspaces.AddRange(WarpContext.Subspaces.Values);
             BytesUsed = Environment.WorkingSet;
         }

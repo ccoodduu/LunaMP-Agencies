@@ -24,6 +24,7 @@ import socket
 import subprocess
 import sys
 import time
+import zipfile
 from datetime import datetime
 from pathlib import Path
 
@@ -248,9 +249,13 @@ class Server:
             cwd=self.folder, stdin=subprocess.PIPE, stdout=self.log.open("a"), stderr=subprocess.STDOUT)
         wait("server start", 60, lambda: self.log.read_text(errors="replace").count(ready) > before)
 
-    def command(self, text):
+    def command(self, text, answer=None):
+        """Types a command, and waits until the server writes something new with the answer in it."""
+        before = self.log.read_text(errors="replace").count(answer) if answer else 0
         self.process.stdin.write(f"{text}\n".encode())
         self.process.stdin.flush()
+        if answer:
+            wait(f"the server answers {text}", 60, lambda: self.log.read_text(errors="replace").count(answer) > before)
 
     def clear(self):
         """Removes every vessel, so the next scenario starts with empty launch sites and an empty sky."""
@@ -269,11 +274,15 @@ class Server:
         self.start()
 
     def quit(self):
-        """Stops like an admin does. The backup is for Windows, where the signal ends the process at once."""
+        """Stops like an admin does. Plain LunaMultiplayer does not know the command. On Windows a signal ends the process at once."""
         self.command("/backup now")
         time.sleep(1)
-        self.process.send_signal(signal.SIGTERM)
-        self.process.wait(30)
+        self.command("/stopserver")
+        try:
+            self.process.wait(15)
+        except subprocess.TimeoutExpired:
+            self.process.send_signal(signal.SIGTERM)
+            self.process.wait(30)
 
     def set(self, name, value):
         """Changes a general setting. Only while the server is stopped."""
@@ -1182,7 +1191,8 @@ def undock_and_take_over(games):
     host.send("undock")
     apart = agree(games, "both see two vessels", 30, two_vessels)
     own, = set(apart) - {station}
-    guest.send("switch", own)
+    # KSP refuses as long as the station still feels the push of the undocking.
+    wait("the passenger may leave the station", 10, lambda: guest.send("switch", own), guest)
     wait("the passenger controls the own vessel", 20, lambda: active(host)["id"] == station and active(guest)["id"] == own
          and active(guest)["control"] == f"Player{guest.name}", guest)
     seen = []
@@ -1573,6 +1583,195 @@ def restart(games):
         raise AssertionError(f"the players do not control their vessels: {pilots}")
 
 
+def goback(games):
+    """The host saves a restore point. Then A's rocket is destroyed with its crew and A launches another one. The host goes back:
+    the first rocket and its kerbal are there again for both, the second one never was, and the clock is that of the point. The games
+    join again by themselves."""
+    pilot, other = games
+    launch(other, "VAB/Jumping Flea.craft", "Runway")
+    crew = launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad")
+    own = [active(game)["id"] for game in games]
+    before = agree(games, "both see both vessels", 30, two_vessels)
+    time.sleep(3)
+    server.command("/savepoint before the crash", "Restore point before the crash saved")
+    saved, saved_at = pilot.send("status")["ut"], time.time()
+
+    pilot.send("crash")
+    wait(f"{other.name} sees that the rocket is gone", 30, lambda: own[0] not in vessels(other), other)
+    launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad")
+    second = active(pilot)["id"]
+    wait(f"{other.name} sees the second rocket", 30, lambda: second in vessels(other), other)
+    time.sleep(3)
+
+    went_back = time.time()
+    server.command("/goback before the crash", "All systems up and running")
+    expect_clock_stood_still(come_back(games, late=other), saved, 3)
+    for game, vessel in zip(games, own):
+        fly(game, vessel)
+    after = agree(games, "both see both vessels again", 30, two_vessels)
+    times, now = [game.send("status")["ut"] for game in games], time.time()
+    print(f"     {went_back - saved_at:.0f} s after the point the server went back, {now - went_back:.0f} s later the clocks are "
+          f"{[round(t - saved) for t in times]} s after the point, crew {active(pilot)['crew']}")
+    if after != before or active(pilot)["crew"] != crew:
+        raise AssertionError(f"{before} became {after}")
+    if not 0 < min(times) - saved < now - went_back or max(times) - min(times) > 2:
+        raise AssertionError("the time is not that of the point")
+
+
+def quicksave_point():
+    """The universal time of the newest quicksave and the places of the players, as the server wrote them."""
+    zips = sorted((server.data / "RestorePoints").glob("*(quicksave by *).zip"))
+    lines = zipfile.ZipFile(zips[-1]).read("Universe/RestorePoint.txt").decode().splitlines()
+    info = dict(line.split(" = ", 1) for line in lines if " = " in line)
+    return float(info["UniversalTime"]), {name[6:]: place for name, place in info.items() if name.startswith("Place.")}
+
+
+def save_together(player, games, watch=lambda: None):
+    """F5. Everybody hears it, and KSP does not save anything itself."""
+    before = server.log.read_text(errors="replace").count("(quicksave by")
+    player.send("hold", "QUICKSAVE", 0.1)
+    wait("the server saves", 15, lambda: watch() or server.log.read_text(errors="replace").count("(quicksave by") > before)
+    if any((game.install / "saves/LunaMultiplayer/quicksave.sfs").exists() for game in games):
+        raise AssertionError("KSP made a quicksave of its own")
+    return quicksave_point()
+
+
+def ask_to_go_back(asker, games, answer):
+    """Holds F9, and the others answer in the window, or the asker who is alone."""
+    asker.send("hold", "QUICKLOAD", 1.5)
+    for game in games:
+        if game is not asker or len(games) == 1:
+            wait(f"{game.name} is asked", 10, lambda: game.send("goback")["missing"] == [f"Player{game.name}"], game)
+            game.send("goback", answer)
+
+
+def go_back(asker, games, answer, late=None, meanwhile=None):
+    """Asks, and waits until everybody is back or the asker has heard no."""
+    ask_to_go_back(asker, games, answer)
+    if answer == "Decline":
+        wait(f"{asker.name} hears no", 10, lambda: asker.send("goback")["state"] == "Idle", asker)
+        return None
+    return come_back(games, late, meanwhile)
+
+
+def come_back(games, late=None, meanwhile=None):
+    """Waits until everybody is back in an earlier universe and the clock runs. Returns what each game showed while it stood still.
+    The late one hangs for ten seconds on the way, so the others have to wait, or longer when somebody does something meanwhile."""
+    for game in games:
+        wait(f"{game.name} leaves", 20, lambda: game.send("goback")["underway"], game)
+    started, seen, back, hangs_until = time.time(), {game.name: [] for game in games}, {}, None
+
+    def everybody_is_back():
+        nonlocal hangs_until, meanwhile
+        if hangs_until and meanwhile and len(back) == len(games) - 1:
+            meanwhile()
+            meanwhile = None
+        if hangs_until and time.time() < hangs_until:
+            asked = [game for game in games if game is not late]
+        else:
+            asked = games
+        for game in asked:
+            state, status = game.send("goback"), game.send("status")
+            if game is late and not hangs_until and status["scene"] == "SPACECENTER":
+                seconds = 60 if meanwhile else 10
+                game.send("hang", seconds)
+                hangs_until = time.time() + seconds
+                continue
+            if not state["underway"] and status["lmp"] == "Running":
+                back.setdefault(game.name, time.time() - started)
+            if state["holding"] and status["scene"] in ("SPACECENTER", "FLIGHT") and status["sceneAge"] > 1 and (
+                    dump := game.send("dump")) and game.send("goback")["holding"]:
+                seen[game.name].append({**dump, "at": time.time(), "paused": state["paused"]})
+        return len(back) == len(games) and not any(game.send("goback")["holding"] for game in games)
+
+    wait("everybody is back and the clock runs", 180, everybody_is_back)
+    print(f"     back after {({name: round(seconds) for name, seconds in back.items()})} s")
+    return seen
+
+
+def flying(dump, vessel):
+    return next(v for v in dump["vessels"] if v["id"] == vessel)
+
+
+def expect_clock_stood_still(seen, saved, tolerance=0.05):
+    """The clock shows the time of the point for as long as the games could be asked."""
+    for name, dumps in seen.items():
+        times = [d["ut"] for d in dumps]
+        if times:
+            print(f"     {name} saw the clock stand still for {dumps[-1]['at'] - dumps[0]['at']:.1f} s, {min(times) - saved:.2f} to {max(times) - saved:.2f} s after the save")
+        if any(abs(t - saved) > tolerance for t in times) or times and max(times) - min(times) > 0.05:
+            raise AssertionError(f"the clock of {name} did not stand still at {saved}: {times}")
+    if not any(len(dumps) > 1 for dumps in seen.values()):
+        raise AssertionError("nobody saw the clock stand still, so this proves nothing")
+
+
+def quicksave(games):
+    """A's rocket is on its way up and B is in orbit when A saves with F5. A crashes and B flies elsewhere. B refuses to go back once,
+    then accepts: both are in their vessels again, at the time and place of the save, and the clock runs when both are there. Then the
+    same with B at the space center and slow, so that A leaves the flight that waits and enters it again."""
+    pilot, other = games
+    to_orbit(other, 120)
+    crew = launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad")
+    own = [active(game)["id"] for game in games]
+    before = agree(games, "both see both vessels", 30, two_vessels)
+    pilot.send("ignite")
+    wait("the rocket is high enough to fall for a while", 30, lambda: active(pilot)["alt"] > 1500, pilot)
+    samples = [pilot.send("dump")]
+    saved, places = save_together(pilot, games, lambda: samples.append(pilot.send("dump")))
+    while samples[-1]["ut"] < saved + 0.2:
+        samples.append(pilot.send("dump"))
+    print(f"     saved: {places}")
+    if len(places) != 2 or not all(vessel in place and "pilot" in place for vessel, place in zip(own, (places["PlayerA"], places["PlayerB"]))):
+        raise AssertionError(f"the save does not know where the players are: {places}")
+
+    pilot.send("crash")
+    wait(f"{other.name} sees that the rocket is gone", 30, lambda: own[0] not in vessels(other), other)
+    other.send("orbit", 400)
+    go_back(pilot, games, "Decline")
+    seen = go_back(pilot, games, "Accept", late=other)
+    expect_clock_stood_still(seen, saved)
+    after = agree(games, "both see both vessels again", 30, two_vessels)
+    if after != before:
+        raise AssertionError(f"{before} became {after}")
+    for game, vessel in zip(games, own):
+        wait(f"{game.name} flies the own vessel", 20, lambda: active(game)["id"] == vessel and active(game)["control"] == f"Player{game.name}"
+             and not active(game)["packed"], game)
+    if active(pilot)["crew"] != crew:
+        raise AssertionError(f"the crew {crew} is not alive again: {active(pilot)['crew']}")
+    earlier, later = next(pair for pair in zip(samples, samples[1:]) if pair[0]["ut"] <= saved <= pair[1]["ut"])
+    seconds, part = later["ut"] - earlier["ut"], (saved - earlier["ut"]) / (later["ut"] - earlier["ut"])
+    was = {what: flying(earlier, own[0])[what] * (1 - part) + flying(later, own[0])[what] * part for what in ("lat", "lon", "alt", "srfSpeed")}
+    # It climbs straight up and its speed grows evenly, so between two samples it is lower than on a straight line.
+    was["alt"] -= (flying(later, own[0])["srfSpeed"] - flying(earlier, own[0])["srfSpeed"]) * seconds * part * (1 - part) / 2
+    held = [flying(dump, own[0]) for dump in seen[pilot.name] if dump["scene"] == "FLIGHT" and dump["paused"]]
+    now = held[-1]
+    print(f"     the rocket was at {was['alt']:.0f} m with {was['srfSpeed']:.0f} m/s, and is {now['alt'] - was['alt']:.1f} m higher, {meters(now, was):.1f} m away "
+          f"and {now['srfSpeed'] - was['srfSpeed']:.1f} m/s faster")
+    if abs(now["alt"] - was["alt"]) > 15 or meters(now, was) > 15 or abs(now["srfSpeed"] - was["srfSpeed"]) > 15:
+        raise AssertionError(f"another place or speed than at the save: {was}, {now}")
+    if abs(active(other)["alt"] - 120_000) > 2_000:
+        raise AssertionError(f"{other.name} is not in the orbit of the save: {active(other)['alt']:.0f} m")
+    time.sleep(2)
+    if active(pilot)["srfSpeed"] < 20:
+        raise AssertionError(f"the rocket does not fly on: {active(pilot)}")
+
+    to_space_center(other)
+    stay = active(pilot)["id"]
+    saved, places = save_together(other, games)
+    print(f"     saved: {places}")
+    time.sleep(3)
+
+    def leaves_and_flies_again():
+        fly(pilot, stay)
+        state = pilot.send("goback")
+        if not state["holding"] or not state["paused"]:
+            raise AssertionError(f"the second flight does not wait: {state}")
+        print("     A left the flight while the clock stood still, and the next one waits too")
+    expect_clock_stood_still(go_back(other, games, "Accept", late=other, meanwhile=leaves_and_flies_again), saved)
+    if other.send("status")["scene"] != "SPACECENTER" or pilot.send("status")["scene"] != "FLIGHT" or active(pilot)["id"] != stay:
+        raise AssertionError(f"not where they were: {[game.send('status') for game in games]}")
+
+
 def action_groups(games):
     """A switches the lights of a nearby vessel that A does not sit in. B must see it on that vessel, not on A's own."""
     pilot, watcher = games
@@ -1804,6 +2003,87 @@ def warp(games):
     first.send("rate", 0)
     until_clocks("the warp ends for both", 5, lambda c: all(x["state"] == "Idle" for x in c))
     same_time("joining during a warp")
+
+
+def fasttime(games):
+    """Two rockets sink on their parachutes, where a warp on rails is not possible. A asks for 3x and B accepts: for 20 s both games
+    simulate three times as fast. Afterwards the clocks agree, and both see both rockets in the same places. Then B's computer is too
+    slow, and time runs normally for both instead of leaving B behind."""
+    first, second = games
+    for game, site in zip(games, ("LaunchPad", "Runway")):
+        launch(game, "VAB/Jumping Flea.craft", site)
+    own = [active(game)["id"] for game in games]
+    before = agree(games, "both see two vessels", 20, two_vessels)
+    for game in games:
+        game.send("sink", 3000)
+    for game in games:
+        wait(f"{game.name} sinks slowly", 60, lambda: active(game)["alt"] > 1000 and 1 < active(game)["srfSpeed"] < 15, game)
+
+    def clocks():
+        return [game.send("clock") for game in games]
+
+    def places():
+        """How far each rocket is from where its own game has it, for the other player."""
+        return [math.dist((0, mine["alt"]), (meters(mine, theirs), theirs["alt"])) for mine, theirs in
+                ((see(owner, vessel), see(watcher, vessel)) for owner, watcher, vessel in ((first, second, own[0]), (second, first, own[1])))]
+
+    def same_time_and_place(label):
+        wait(f"both have the same time after {label}", 20, lambda: (c := clocks()) and abs(c[0]["difference"] - c[1]["difference"]) < 0.1
+             and all(x["rate"] == 1 and x["index"] == 0 and x["subspace"] != -1 for x in c))
+        time.sleep(1)
+        seen, far, heights = clocks(), places(), [active(game)["alt"] for game in games]
+        print(f"     {label}: clocks {abs(seen[0]['difference'] - seen[1]['difference']) * 1000:.0f} ms apart, the rockets are {heights[0]:.0f} and "
+              f"{heights[1]:.0f} m high, and {far[0]:.1f} and {far[1]:.1f} m from there for the other player")
+        # They sink with 7 m/s, are asked one after the other, and LMP shows the other one a quarter of a second later.
+        if max(far) > 10:
+            raise AssertionError(f"not the same places after {label}: {far}")
+        if agree(games, "both still see both rockets", 10, two_vessels) != before:
+            raise AssertionError(f"{before} became {crew_and_parts(vessels(first))}")
+        return heights
+
+    def ask_for(index):
+        wait("KSP has no other warp in the air", 10, lambda: first.send("clock")["mode"] == "LOW", first)
+        first.send("rate", index)
+        wait("B is asked", 5, lambda: second.send("clock")["missing"] == [f"Player{second.name}"], second)
+        if any(c["rate"] != 1 for c in clocks()):
+            raise AssertionError(f"time runs faster before B has accepted: {clocks()}")
+        second.send("rate", 1)
+
+    same_time_and_place("before")
+    ask_for(2)
+    wait("both run at 3x", 10, lambda: all(c["rate"] == 3 and c["mode"] == "LOW" for c in clocks()))
+    started = [(time.time(), game.send("dump")) for game in games]
+    worst, off = 0, []
+    while time.time() - started[0][0] < 20:
+        worst = max(worst, *(abs(c["planned"]) for c in clocks()))
+        off.append([round(meters, 1) for meters in places()])
+        for game in games:
+            if any(not v["loaded"] or v["packed"] for v in vessels(game).values() if v["id"] in own):
+                raise AssertionError(f"{game.name} has a rocket on rails: {vessels(game)}")
+    ended = [(time.time(), game.send("dump")) for game in games]
+    speeds = [(late["ut"] - early["ut"]) / (then - at) for (at, early), (then, late) in zip(started, ended)]
+    sinks = [(flying(early, v)["alt"] - flying(late, v)["alt"]) / (late["ut"] - early["ut"]) for (_, early), (_, late), v in zip(started, ended, own)]
+    print(f"     for 20 s time ran {speeds[0]:.2f}x and {speeds[1]:.2f}x as fast, at most {worst:.2f} s from the plan. The rockets sank with {sinks[0]:.1f} "
+          f"and {sinks[1]:.1f} m/s of game time, and were up to {max(map(max, off)):.1f} m from their place for the other player")
+    if any(abs(speed - 3) > 0.15 for speed in speeds) or worst > 1:
+        raise AssertionError("the games did not follow the plan")
+    if any(not 3 < sink < 15 for sink in sinks) or max(map(max, off)) > 25:
+        raise AssertionError(f"the rockets did not move as they should, off by {off}")
+    second.send("rate", 0)
+    wait("B stopped it for both", 5, lambda: all(c["state"] == "Idle" for c in clocks()))
+    same_time_and_place("20 s at 3x")
+
+    ask_for(3)
+    wait("both run at 4x", 10, lambda: all(c["rate"] == 4 for c in clocks()))
+    second.send("slow", 60)
+    try:
+        wait("B's computer slows down both", 40, lambda: all(c["state"] == "Warping" and c["rate"] == 1 and c["slowest"] == f"Player{second.name}" for c in clocks()))
+    finally:
+        second.send("slow", 0)
+    first.send("rate", 0)
+    wait("A stopped it for both", 5, lambda: all(c["state"] == "Idle" for c in clocks()))
+    if min(same_time_and_place("a slow computer")) < 200:
+        raise AssertionError("the rockets have landed, so this proves nothing")
 
 
 def same_funds(game, other, agency_id):
@@ -2083,6 +2363,56 @@ def station_with_both(games):
     return station
 
 
+def quicksave_alone(games):
+    """A saves, then B launches a rocket and leaves. A alone cannot throw that away. After another save A goes back alone, but has to
+    confirm it. The next time A stops on the way, and the clock runs."""
+    pilot, other = games
+    to_orbit(pilot, 120)
+    stay = active(pilot)["id"]
+    save_together(pilot, games)
+    launch(other, "VAB/Jumping Flea.craft", "LaunchPad")
+    other.send("disconnect")
+    pilot.until("is alone", 30, lambda s: f"Player{other.name}" not in s["players"])
+    pilot.send("hold", "QUICKLOAD", 1.5)
+    wait("A hears that only the host can go back", 10, lambda: pilot.send("goback")["notice"] == "SomebodyAway", pilot)
+    if pilot.send("goback")["state"] != "Idle":
+        raise AssertionError(f"{pilot.name} goes back without {other.name}")
+
+    saved, _ = save_together(pilot, [pilot])
+    pilot.send("orbit", 400)
+    go_back(pilot, [pilot], "Accept")
+    if active(pilot)["id"] != stay or abs(active(pilot)["alt"] - 120_000) > 2_000 or len(vessels(pilot)) != 2:
+        raise AssertionError(f"not the state of the second save: {vessels(pilot)}")
+
+    ask_to_go_back(pilot, [pilot], "Accept")
+    wait("A is on the server again, but not in the station", 60, lambda: (c := pilot.send("goback"))["holding"] and c["status"] == "Returning to your place", pilot)
+    pilot.send("goback", "GiveUp")
+    wait("the clock does not wait for somebody who does not come", 10, lambda: not (c := pilot.send("goback"))["holding"] and not c["underway"], pilot)
+    join(other)
+
+
+def quicksave_aboard(games):
+    """Both are aboard one station and B, who does not fly, saves. After going back B's game is faster and has the controls for a moment.
+    When A is there too, A flies again, and each player is the same kerbal as before."""
+    pilot, passenger = games
+    station = station_with_both(games)
+    before = {game.name: game.send("aboard")["own"] for game in games}
+    saved, places = save_together(passenger, games)
+    print(f"     saved: {places}")
+    expect_clock_stood_still(go_back(passenger, games, "Accept", late=pilot), saved)
+
+    def as_before():
+        return {game.name: game.send("aboard")["own"] for game in games} == before and \
+            [(game.send("aboard")["pilot"], game.send("status")["spectating"]) for game in games] == [(f"Player{pilot.name}", game is passenger) for game in games]
+
+    try:
+        wait("A flies, and both are the same kerbals", 20, as_before)
+    except TimeoutError as error:
+        raise TimeoutError(f"{error}: {before} became {[(game.send('aboard'), game.send('status')) for game in games]}") from None
+    if any(active(game)["id"] != station for game in games):
+        raise AssertionError(f"not in the station: {[active(game) for game in games]}")
+
+
 def apart(one, other):
     """Meters and degrees between two places relative to the interior of the same part."""
     if one is None or other is None or one["part"] != other["part"]:
@@ -2124,6 +2454,16 @@ def stands_again(game, place):
     except TimeoutError as error:
         now = {k: v for k, v in game.send("aboard").items() if k not in ("crew", "free")}
         raise TimeoutError(f"{error}: {place} became {now}, {game.send('freeiva', 'state')}") from None
+
+
+def stays_there(game, place):
+    """The kerbal is where it was, and still is a few seconds later."""
+    stands_again(game, place)
+    time.sleep(3)
+    distance, speed = apart(game.send("aboard")["feet"], place)[0], game.send("freeiva", "state")["speed"]
+    print(f"     {game.name} is {distance * 100:.0f} cm from the old place 3 s after it was back, at {speed * 100:.0f} cm/s")
+    if distance > 0.3:
+        raise AssertionError(f"{game.name} floated away from {place}")
 
 
 def sees_the_other(states, owner, watcher):
@@ -2379,6 +2719,92 @@ def split(games):
         raise AssertionError(f"{before} became {mine} and {theirs}")
 
 
+def goals(games):
+    """A list of goals that both change, and the log that the server writes: launches, records, a docking, a death. All of it is
+    there after a restart of the server. Needs --preset sharedbase, because separate agencies have separate lists."""
+    host, guest = games
+
+    def both_have(what, view, expected):
+        seen = {}
+
+        def same():
+            seen.update({game.name: view(game.send("logbook")) for game in games})
+            return all(value == expected for value in seen.values())
+
+        try:
+            wait(what, 15, same)
+        except TimeoutError as error:
+            raise TimeoutError(f"{error}: {seen}") from None
+        print(f"     {what}: {expected}")
+
+    def the_goals(book):
+        return [(g["text"], g["doneBy"]) for g in book["goals"]]
+
+    def news(book, before):
+        """The sentences that are new, oldest first, without their date."""
+        return [line.split(": ", 1)[1] for line in reversed(book["log"][:len(book["log"]) - before])]
+
+    for goal in guest.send("logbook")["goals"]:  # of an earlier round
+        guest.send("goal", "Delete", goal["text"])
+    both_have("no goals", the_goals, [])
+    host.send("goal", "Add", "Land on the Mun")
+    both_have("A adds a goal", the_goals, [("Land on the Mun", "")])
+    guest.send("goal", "Edit", "Land on the Mun", "Dock in orbit")
+    guest.send("goal", "Add", "Build a base")
+    both_have("B changes it and adds one", the_goals, [("Dock in orbit", ""), ("Build a base", "")])
+
+    before = len(host.send("logbook")["log"])
+    crew = launch(host, "VAB/Jumping Flea.craft", "LaunchPad")  # before the stations take all kerbals
+    if not crew:
+        raise AssertionError("nobody is aboard who could die")
+    host.send("explode")
+    try:
+        wait("the death is in the log", 20, lambda: any("lost" in line for line in news(guest.send("logbook"), before)), guest)
+    except TimeoutError as error:
+        raise TimeoutError(f"{error}: {host.send('agency')['kerbals']}, crew {crew}") from None
+    lines = news(guest.send("logbook"), before)
+    print(f"     {lines}")
+    if [line for line in lines if "lost" in line] != [f"Player{host.name} lost {kerbal}" for kerbal in crew]:
+        raise AssertionError(f"exactly the crew {crew} should be lost")
+
+    before = len(host.send("logbook")["log"])
+    to_orbit(host, 120)
+    to_orbit(guest, 120)
+    rendezvous(host, guest)
+    names = {game.name: see(other, active(game)["id"])["name"] for game, other in ((host, guest), (guest, host))}
+    if any(name.startswith("#") for name in names.values()):
+        raise AssertionError(f"these names need a translation that the server does not have: {names}")
+    set_type(games, active(guest)["id"], "Lander")
+    agree(games, "both see two vessels", 20, two_vessels)
+    dock(guest, active(host)["id"])
+    agree(games, "both see one vessel", 20, one_vessel)
+    host.send("goal", "Tick", "Dock in orbit", "true")
+    both_have("A ticks it off", the_goals, [("Dock in orbit", f"Player{host.name}"), ("Build a base", "")])
+    wait("the docking is in the log", 15, lambda: any("docked" in line for line in news(guest.send("logbook"), before)), guest)
+    lines = news(guest.send("logbook"), before)
+    print("     " + "\n     ".join(lines))
+    for game in games:
+        if lines.count(f"Player{game.name} launched {names[game.name]}") != 1:
+            raise AssertionError(f"the launch of {game.name} is not in the log once")
+    dockings = [line for line in lines if "docked" in line]
+    if len(dockings) != 1 or not all(f"Player{game.name}" in dockings[0] for game in games):
+        raise AssertionError(f"one docking of both players expected: {dockings}")
+    if any("lost" in line for line in lines):
+        raise AssertionError("somebody died without a reason")
+
+    for game in games:
+        game.send("logbookwindow", "true")
+        game.shot("logbook", whole_screen=True)
+        game.send("logbookwindow", "false")
+
+    book = host.send("logbook")
+    restart_server(games)
+    both_have("the goals after a restart", the_goals, the_goals(book))
+    both_have("the length of the log after a restart", lambda b: len(b["log"]), len(book["log"]))
+    if guest.send("logbook")["log"] != book["log"]:
+        raise AssertionError("the log changed")
+
+
 def spacewalk(games):
     """B goes outside and comes back while A flies: first through a hatch of FreeIva, then with the EVA button. A stands still all the time, its
     game never builds the station again, and B's kerbal is never in two places. A keeps the maneuver and the target, and gets the experiment
@@ -2591,6 +3017,9 @@ def props(games):
     station = station_with_both(games)
     for game in games:
         walk(game, 0.5)
+    # The big cabin, where nothing holds a kerbal that floats away.
+    passenger.send("freeiva", "go", next(int(seat.split()[-1]) for seat in active(passenger)["seats"].values() if seat.startswith("crewCabin")), 0)
+    stands_still(passenger)
     things = passenger.send("freeiva", "props")
     print(f"     {len(things)} things in the station, both games agree: {things == pilot.send('freeiva', 'props')}")
     part, number, name = things[0]
@@ -2616,8 +3045,7 @@ def props(games):
         feet = passenger.send("aboard")["feet"]
         pilot.send("rebuild")
         wait("the passenger's game builds the station again", 20, lambda: passenger.log.read_text(errors="replace").count(rebuilt) > count, passenger)
-        stands_again(passenger, feet)
-        time.sleep(2)
+        stays_there(passenger, feet)
 
     def takes(game, what):
         game.send("freeiva", "grab", part, number)
@@ -3676,13 +4104,83 @@ def hosted_servers():
     return found
 
 
+def without_universe(owner):
+    """A server's folder as from the zip."""
+    folder = owner.install / HOST_FOLDER
+    for old in ("Universe", "Config", "RestorePoints", "logs"):
+        shutil.rmtree(folder / old, ignore_errors=True)
+    host_state(owner, "finds a new server", 10, lambda s: s["hasProgram"] and s["isNew"] and s["state"] == "NoServer")
+    return folder
+
+
+class HostedServer:
+    """The server that a game started, for what else works with the one of the test."""
+    def __init__(self, folder):
+        self.data = folder
+
+    @property
+    def log(self):
+        return max((self.data / "logs").glob("lmpserver_*.log"), key=lambda log: log.stat().st_mtime)
+
+
+def host_goes_back(games):
+    """A hosts and B comes in through A's game over Steam. They save together, A crashes, and they go back. The server starts again for that.
+    A's window shows it as starting, not as a failure, both come back by themselves, B through A's game again, and A can still stop it."""
+    global server
+    owner, friend = games
+    steam_friends(games)
+    friend.send("steam", "public", 0)
+    for game in games:
+        game.send("disconnect")
+        main_menu(game)
+    folder = without_universe(owner)
+    owner.send("host", "start", "sharedbase")
+    arrives(owner)
+    steam_state(friend, "sees that the friend can be joined", 15, lambda s: s["friends"][f"Player{owner.name}"])
+    friend.send("steam", "join")
+    arrives(friend)
+
+    launch(friend, "VAB/Jumping Flea.craft", "Runway")
+    launch(owner, "VAB/Jumping Flea.craft", "LaunchPad")
+    before = agree(games, "both see both vessels", 30, two_vessels)
+    own = [active(game)["id"] for game in games]
+    test_server, server = server, HostedServer(folder)
+    try:
+        saved, places = save_together(owner, games)
+        print(f"     saved: {places}")
+        owner.send("crash")
+        wait(f"{friend.name} sees that the rocket is gone", 30, lambda: own[0] not in vessels(friend), friend)
+        go_back(owner, games, "Accept")
+    finally:
+        server = test_server
+    after = agree(games, "both see both vessels again", 30, two_vessels)
+    shown = host_state(owner, "runs the server again", 10, lambda s: s["state"] == "Running" and s["canStop"])["shown"]
+    through = steam_state(friend, "is connected", 5, lambda s: not s["joining"])["through"]
+    print(f"     the host's window: {shown}, {friend.name} came back through {through}, {len(hosted_servers())} processes")
+    if after != before or through != f"Player{owner.name}":
+        raise AssertionError(f"{before} became {after}, through {through}")
+    if shown[-3:] != ["Running", "Starting", "Running"]:
+        raise AssertionError("the window does not show that the server starts again")
+    if [active(game)["id"] for game in games] != own:
+        raise AssertionError("not in the vessels of the save")
+
+    owner.send("host", "stop")
+    friend.until("hears that the server ends", 20, lambda s: s["lmp"] == "Disconnected")
+    print(f"     {friend.name} reads: {friend.send('status')['lmpStatus']}")
+    host_state(owner, "sees the server end", 30, lambda s: s["state"] == "NoServer" and not s["failure"])
+    if hosted_servers():
+        raise AssertionError(f"processes are left: {hosted_servers()}")
+    for game in games:
+        main_menu(game)
+        join(game)
+
+
 def host_without_lock(games):
     """A server that cannot write into its folder, or one from before it had a lock, says nothing. The game stops waiting and leaves it alone."""
     owner = games[0]
-    folder = owner.install / HOST_FOLDER
     owner.send("disconnect")
     main_menu(owner)
-    host_state(owner, "finds the server's folder", 10, lambda s: s["hasProgram"] and s["state"] == "NoServer")
+    folder = without_universe(owner)
     (folder / "Running").write_text("a file in place of the folder")
     owner.send("host", "start", "bases")
     failure = host_state(owner, "stops waiting", 90, lambda s: s["state"] == "NoServer")["failure"]
@@ -3693,8 +4191,6 @@ def host_without_lock(games):
     (folder / "Running").unlink()
     if len(servers) != 1 or "does not say" not in failure[0]:
         raise AssertionError("the game did not leave the server alone")
-    shutil.rmtree(folder / "Universe")
-    shutil.rmtree(folder / "Config")
     join(owner)
 
 
@@ -3710,13 +4206,10 @@ def host(games):
     """A starts a server from the game, at first in vain, and joins it by itself. B joins too and stays when A goes to the main menu. A stops it, everything is
     saved, and it goes on later. It outlives a crash of A's game, which then finds it, and it ends with the game when A quits."""
     owner, friend = games
-    folder = owner.install / HOST_FOLDER
     for game in games:
         game.send("disconnect")
         main_menu(game)
-    state = host_state(owner, "finds the server's folder", 10, lambda s: s["hasProgram"])
-    if state["state"] != "NoServer" or not state["isNew"]:
-        raise AssertionError(f"not a new server: {state}")
+    folder = without_universe(owner)
     owner.send("host", "window")
     time.sleep(1)
     owner.shot("host", whole_screen=True)
@@ -3786,10 +4279,11 @@ def host(games):
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, rejoin, restart, warp, bases,
     sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
-    seat_and_gone, action_groups, aboard, copilot, board, split, missing_part, fairings, hidden_craft, regroup, presets, same_mods,
-    guests, burns_up, three_meet, three_on_foot, three_warp, three_docking, three_aboard, three_agencies, two_against_one,
-    shared_milestones, late_meeting, assemblies, samekerbal, spacewalk, props, unheard, onekerbal, board_and_split, steam,
-    steam_password, steam_cold, host_without_lock, host)}
+    seat_and_gone, action_groups, aboard, copilot, board, split, goback, quicksave, quicksave_aboard, quicksave_alone, fasttime,
+    missing_part, fairings, hidden_craft, regroup, presets, same_mods, guests, burns_up, three_meet, three_on_foot, three_warp,
+    three_docking, three_aboard, three_agencies, two_against_one, shared_milestones, late_meeting, assemblies, goals, samekerbal,
+    spacewalk, props, unheard, onekerbal, board_and_split, steam, steam_password, steam_cold, host_without_lock, host,
+    host_goes_back)}
 
 
 def needed_players(name):

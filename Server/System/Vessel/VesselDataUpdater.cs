@@ -32,6 +32,9 @@ namespace Server.System.Vessel
 
         #endregion
 
+        /// <summary>Vessels have arrived that are not in the store yet.</summary>
+        public static bool IsBusy => !BeingStored.IsEmpty;
+
         /// <summary>
         /// Sets ORBIT IDENT from the reference body name when provided (e.g. from position or update messages).
         /// </summary>
@@ -57,7 +60,7 @@ namespace Server.System.Vessel
         {
             var ownershipEpoch=global::Server.Agency.AgencyVesselMap.CaptureEpoch();
             var order = Interlocked.Increment(ref _received);
-            var storing = Task.Run(() =>
+            var storing = new Task(() =>
             {
                 // The insert is scheduled asynchronously, so a VesselRemove for the same vessel may arrive
                 // while this task is queued. Re-check the kill list before touching the store so a delayed
@@ -99,7 +102,8 @@ namespace Server.System.Vessel
                 }
             });
             BeingStored[order] = storing;
-            storing.ContinueWith(_ => BeingStored.TryRemove(order, out var _));
+            storing.ContinueWith(_ => BeingStored.TryRemove(order, out var _), TaskScheduler.Default);
+            storing.Start(TaskScheduler.Default);
             return storing;
         }
     }

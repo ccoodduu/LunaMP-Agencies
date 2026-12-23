@@ -1,4 +1,5 @@
 ﻿using HarmonyLib;
+using LmpClient.Systems.Warp;
 using LmpCommon.Enums;
 
 // ReSharper disable All
@@ -17,10 +18,9 @@ namespace LmpClient.Harmony
         {
             if (MainSystem.NetworkState < ClientState.Connected) return true;
 
-            if (pauseState)
-                return false;
-
-            return true;
+            //Only going back to a quicksave pauses the game, and then only that ends the pause
+            var warp = WarpSystem.Singleton.SharedWarp;
+            return warp.Applying || !pauseState && !warp.StandsStill;
         }
     }
 }

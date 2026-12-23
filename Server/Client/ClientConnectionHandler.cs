@@ -3,6 +3,7 @@ using LmpCommon.Enums;
 using LmpCommon.Message.Data.PlayerConnection;
 using LmpCommon.Message.Server;
 using Server.Context;
+using Server.Discord;
 using Server.Log;
 using Server.Plugin;
 using Server.Server;
@@ -56,6 +57,8 @@ namespace Server.Client
                     AboardSystem.Leave(client);
                     WarpSystem.RemoveSubspace(client.Subspace);
                     SharedClockSystem.Leave(client);
+                    DiscordSystem.PlayerLeft(client.PlayerName);
+                    QuicksaveSystem.Leave(client);
                 }
 
                 try
