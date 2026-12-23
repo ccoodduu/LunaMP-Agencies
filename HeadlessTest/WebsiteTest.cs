@@ -32,8 +32,8 @@ public class WebsiteTest
     [TestCleanup]
     public void Cleanup() => _deadline.Dispose();
 
-    private Task<ServerProcess> StartAsync(string adminPassword = Password) =>
-        ServerProcess.StartAsync(TestContext, _deadline.Token, settings => settings.AdminPassword = adminPassword,
+    private Task<ServerProcess> StartAsync(string adminPassword = Password, string preset = null) =>
+        ServerProcess.StartAsync(TestContext, _deadline.Token, settings => settings.AdminPassword = adminPassword, preset,
             configure: server => server.WriteSettings("WebsiteSettings.xml", new WebsiteSettingsDefinition { EnableWebsite = true, Port = server.WebPort }));
 
     private static HttpClient Browser(ServerProcess server) => new() { BaseAddress = new Uri($"http://127.0.0.1:{server.WebPort}") };
@@ -76,6 +76,34 @@ public class WebsiteTest
         Assert.AreEqual(HttpStatusCode.BadRequest, (await PostAsync(browser, "login", new { password = new { text = Password } })).Code);
         Assert.AreEqual(HttpStatusCode.MethodNotAllowed, (await browser.GetAsync("/api/login?password=" + Uri.EscapeDataString(Password))).StatusCode);
         server.ThrowIfExited();
+    }
+
+    [DataTestMethod]
+    [DataRow("bases", true)]
+    [DataRow("rivals", false)]
+    public async Task AVisitorDoesNotReadAboutCraftThatTheGameHidesAsync(string preset, bool visible)
+    {
+        await using var server = await StartAsync(preset: preset);
+        await using var player = new BotClient("Bob", "bob-" + Guid.NewGuid().ToString("N"));
+        await player.ConnectAsync(server.Port, _deadline.Token);
+        player.SendStatus("Orbiting Duna", "Flown craft");
+        var vessel = Guid.NewGuid();
+        player.UploadVessel(vessel, AgencyVesselOwnershipTest.FixtureVessel(vessel, "Parked craft", 1001));
+        using var host = Browser(server);
+        Assert.AreEqual(HttpStatusCode.OK, (await PostAsync(host, "login", new { password = Password })).Code);
+        string seenByHost;
+        do
+        {
+            await Task.Delay(200, _deadline.Token);
+            seenByHost = await host.GetStringAsync("/api/state");
+        } while (!seenByHost.Contains("Flown craft") || !seenByHost.Contains("Parked craft"));
+        using var browser = Browser(server);
+        foreach (var path in new[] { "/json", "/api/state" })
+        {
+            var text = await browser.GetStringAsync(path);
+            StringAssert.Contains(text, "Orbiting Duna");
+            foreach (var craft in new[] { "Flown craft", "Parked craft" }) Assert.AreEqual(visible, text.Contains(craft), $"{path} {craft}");
+        }
     }
 
     [TestMethod]

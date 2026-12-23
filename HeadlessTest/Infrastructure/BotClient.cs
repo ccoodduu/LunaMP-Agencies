@@ -17,6 +17,7 @@ using LmpCommon.Message.Data.Lock;
 using LmpCommon.Message.Data.Logbook;
 using LmpCommon.Message.Data.Vessel;
 using LmpCommon.Message.Data.PlayerConnection;
+using LmpCommon.Message.Data.PlayerStatus;
 using LmpCommon.Message.Data.Scenario;
 using LmpCommon.Message.Data.Settings;
 using LmpCommon.Message.Data.ShareProgress;
@@ -248,6 +249,10 @@ internal sealed class BotClient : IAsyncDisposable
         // Messages come from a pool and keep the values of an earlier launch.
         d.EconomyLaunchId = d.EconomyLaunchToken = d.EconomyParentVesselId = d.EconomySplitOperationId = d.TradeEntitlementId = Guid.Empty;
         d.EconomyManifestIndices = Array.Empty<int>(); d.EconomySplitParentData = Array.Empty<byte>(); d.EconomyEvaCrew = null; d.EconomyCargo = null;
+    });
+    public void SendStatus(string status, string vessel) => Send<PlayerStatusCliMsg, PlayerStatusSetMsgData>(d =>
+    {
+        d.PlayerStatus.PlayerName = Name; d.PlayerStatus.StatusText = status; d.PlayerStatus.VesselText = vessel;
     });
     public void Kick(string password, string player) => Send<AdminCliMsg, AdminKickMsgData>(d => { d.AdminPassword = password; d.PlayerName = player; d.Reason = "Headless"; });
     public void RequestLogbook() => Send<LogbookCliMsg, LogbookRequestMsgData>(_ => { });

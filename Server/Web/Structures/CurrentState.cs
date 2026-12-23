@@ -31,7 +31,7 @@ namespace Server.Web.Structures
                 {
                     PlayerName = client.PlayerName,
                     StatusText = client.PlayerStatus.StatusText,
-                    VesselText = client.PlayerStatus.VesselText
+                    VesselText = AgencyVisibilityStore.Enabled ? "" : client.PlayerStatus.VesselText
                 });
             }
 
