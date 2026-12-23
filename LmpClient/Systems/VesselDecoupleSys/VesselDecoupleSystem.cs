@@ -66,6 +66,15 @@ namespace LmpClient.Systems.VesselDecoupleSys
         #region Public methods
 
         /// <summary>
+        /// The new vessel follows its decoupling, but every system has its own message queue. Call this method before loading a new vessel
+        /// </summary>
+        public void HandleReceivedDecouples()
+        {
+            ReadAndHandleAllReceivedMessages();
+            ProcessVesselDecouples();
+        }
+
+        /// <summary>
         /// Removes a vessel from the system
         /// </summary>
         public void RemoveVessel(Guid vesselId)

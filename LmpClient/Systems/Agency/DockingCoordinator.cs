@@ -202,7 +202,7 @@ namespace LmpClient.Systems.Agency
             var accepted = pending;
             pending = null;
             // They waited for this answer, and would take the docked vessel away again
-            VesselProtoSystem.Singleton.DropVersionsBefore(accepted.Survivor, accepted.RemovedPart);
+            VesselProtoSystem.Singleton.DropOldVersions(accepted.Survivor, v => !v.HasPart(accepted.RemovedPart));
             Release(accepted);
             var survivor = FlightGlobals.FindVessel(accepted.Survivor);
             if (survivor)

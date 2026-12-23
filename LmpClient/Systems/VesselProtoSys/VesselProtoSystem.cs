@@ -6,7 +6,9 @@ using LmpClient.Systems.KerbalSys;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.TimeSync;
+using LmpClient.Systems.VesselDecoupleSys;
 using LmpClient.Systems.VesselRemoveSys;
+using LmpClient.Systems.VesselUndockSys;
 using LmpClient.Utilities;
 using LmpClient.VesselUtilities;
 using System;
@@ -247,6 +249,13 @@ namespace LmpClient.Systems.VesselProtoSys
 
                     //Decide swap-vs-reload before dequeue so expensive reloads can be rate-limited.
                     var existingVessel = FlightGlobals.FindVessel(vesselProto.VesselId);
+                    if (existingVessel == null && HighLogic.LoadedSceneIsFlight)
+                    {
+                        //It may have split off another one. Both would have the same parts if we loaded it before that
+                        VesselUndockSystem.Singleton.HandleReceivedUndocks();
+                        VesselDecoupleSystem.Singleton.HandleReceivedDecouples();
+                        existingVessel = FlightGlobals.FindVessel(vesselProto.VesselId);
+                    }
                     var willUseProtoSwap = protoSwapEligible && existingVessel != null && !vesselProto.ForceReload;
 
                     if (!willUseProtoSwap && expensiveReloadsRemaining <= 0)
@@ -383,13 +392,13 @@ namespace LmpClient.Systems.VesselProtoSys
         }
 
         /// <summary>
-        /// Forgets the versions of a vessel that were sent before this part came to it
+        /// Forgets the versions of a vessel that were sent before parts came to it or left it
         /// </summary>
-        public void DropVersionsBefore(Guid vesselId, uint partFlightId)
+        public void DropOldVersions(Guid vesselId, Func<VesselProto, bool> isOld)
         {
             ReadAndHandleAllReceivedMessages();
             if (!VesselProtos.TryGetValue(vesselId, out var queue)) return;
-            while (queue.TryPeek(out var version) && !version.HasPart(partFlightId))
+            while (queue.TryPeek(out var version) && isOld(version))
             {
                 queue.TryDequeue(out version);
                 queue.Recycle(version);
