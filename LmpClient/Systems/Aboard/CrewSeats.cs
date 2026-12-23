@@ -147,7 +147,7 @@ namespace LmpClient.Systems.Aboard
                 arrival.Kerbal.KerbalRef = null;
                 Enter(arrival.Part, arrival.Kerbal, null);
                 TakeExperiments(arrival.Part, arrival.Copy);
-                LockSystem.Singleton.AcquireKerbalLock(arrival.Kerbal.name);
+                LockSystem.Singleton.AcquireKerbalLock(arrival.Kerbal.name, true);
             }
 
             // That sends the vessel. The copy replaced ours on the server and for the others.
