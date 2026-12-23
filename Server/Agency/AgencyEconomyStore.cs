@@ -787,7 +787,7 @@ namespace Server.Agency
         private const int MaxDepartures = 256, DepartureSeconds = 120;
 
         private static string[] CrewNames(global::Server.System.Vessel.Classes.Vessel vessel)
-            => vessel.Parts.GetAllValues().SelectMany(p => p.Fields.GetAll()).Where(f => f.Key == "crew" && !string.IsNullOrWhiteSpace(f.Value)).Select(f => f.Value).Distinct(StringComparer.Ordinal).ToArray();
+            => vessel.GetCrew().Distinct(StringComparer.Ordinal).ToArray();
 
         private static bool SameSession(CrewDeparture d, ClientStructure client) => d.Actor == client.UniqueIdentifier && d.Session == client.ConnectionTime.Ticks;
 

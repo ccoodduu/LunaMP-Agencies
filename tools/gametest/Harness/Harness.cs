@@ -43,8 +43,10 @@ namespace LmpTestHarness
             _verbs["scene"] = LoadScene;
             _verbs["launch"] = Launch;
             _verbs["crewhome"] = _ => { SendCrewHome(); return null; };
+            _verbs["lose"] = a => { HighLogic.CurrentGame.CrewRoster[a[0]].StartRespawnPeriod(); return null; };
             _verbs["eva"] = Eva;
             _verbs["stand"] = Stand;
+            _verbs["ground"] = Ground;
             _verbs["gravity"] = Gravity;
             _verbs["bubble"] = a => { SettingsSystem.ServerSettings.SafetyBubbleDistance = float.Parse(a[0], System.Globalization.CultureInfo.InvariantCulture); return null; };
             _verbs["skydiver"] = Skydiver;
@@ -63,12 +65,15 @@ namespace LmpTestHarness
             _verbs["nextkerbal"] = _ => AboardCommands.NextKerbal();
             _verbs["orbit"] = VesselCommands.Orbit;
             _verbs["escape"] = _ => VesselCommands.Escape();
+            _verbs["fall"] = _ => VesselCommands.Fall();
+            _verbs["terminate"] = VesselCommands.Terminate;
             _verbs["rendezvous"] = VesselCommands.Rendezvous;
             _verbs["lineup"] = VesselCommands.LineUp;
             _verbs["approach"] = VesselCommands.Approach;
             _verbs["undock"] = VesselCommands.Undock;
             _verbs["retreat"] = VesselCommands.Retreat;
             _verbs["distance"] = VesselCommands.Distance;
+            _verbs["distances"] = _ => VesselCommands.Distances();
             _verbs["ports"] = _ => VesselCommands.Ports();
             _verbs["forces"] = VesselCommands.Forces;
             _verbs["debris"] = _ => FlightGlobals.Vessels.Where(v => v.vesselType == VesselType.Debris)
@@ -82,6 +87,7 @@ namespace LmpTestHarness
             _verbs["transfer"] = VesselCommands.Transfer;
             _verbs["fly"] = VesselCommands.Fly;
             _verbs["toggle"] = VesselCommands.Toggle;
+            _verbs["openfairings"] = VesselCommands.OpenFairings;
             _verbs["sitdown"] = VesselCommands.Board;
             _verbs["leaveseat"] = VesselCommands.LeaveSeat;
             _verbs["seated"] = _ => VesselCommands.Seated();
@@ -109,7 +115,17 @@ namespace LmpTestHarness
             _verbs["decouple"] = AboardCommands.Decouple;
             _verbs["rebuild"] = _ => AboardCommands.Rebuild();
             _verbs["agency"] = _ => AgencyCommands.State();
+            _verbs["share"] = AgencyCommands.ShareCraft;
+            _verbs["agencysend"] = AgencyCommands.Send;
+            _verbs["acceptcontract"] = _ => AgencyCommands.AcceptContract();
+            _verbs["paid"] = _ => MilestoneCommands.Paid();
+            _verbs["milestones"] = _ => MilestoneCommands.Known();
+            _verbs["report"] = MilestoneCommands.Report;
+            _verbs["revert"] = _ => { FlightDriver.RevertToLaunch(); return null; };
             _verbs["clicksite"] = AgencyCommands.ClickLaunchSite;
+            _verbs["createagency"] = AgencyCommands.Create;
+            _verbs["joinagency"] = AgencyCommands.Join;
+            _verbs["acceptjoin"] = _ => AgencyCommands.AcceptJoin();
             _verbs["editor"] = _ => DlcCommands.Editor();
             _verbs["hiddenparts"] = _ => DlcCommands.HiddenParts();
             _verbs["refusedparts"] = _ => DlcCommands.RefusedParts();
@@ -206,6 +222,7 @@ namespace LmpTestHarness
                 ["control"] = LockSystem.LockQuery.GetControlLockOwner(vessel.id),
                 ["update"] = LockSystem.LockQuery.GetUpdateLockOwner(vessel.id),
                 ["lights"] = vessel.ActionGroups[KSPActionGroup.Light],
+                ["ports"] = !vessel.loaded ? null : VesselCommands.PortsOf(vessel),
             };
 
             info["tag"] = vessel.loaded ? NameTag(vessel) : null;
@@ -213,6 +230,9 @@ namespace LmpTestHarness
                 : vessel.parts.Count(p => p.attachJoint && p.attachJoint.Joint && !float.IsInfinity(p.attachJoint.Joint.breakForce));
             info["engines"] = !vessel.loaded ? null : vessel.FindPartModulesImplementing<ModuleEngines>()
                 .Select(e => new Dictionary<string, object> { ["ignited"] = e.EngineIgnited, ["throttle"] = e.currentThrottle }).ToList();
+
+            info["visible"] = AgencyCommands.CanSee(vessel);
+            info["fairings"] = VesselCommands.Fairings(vessel);
 
             var eva = vessel.loaded ? vessel.FindPartModuleImplementing<KerbalEVA>() : null;
             if (eva != null) info["eva"] = EvaRecorder.Describe(eva);
@@ -322,6 +342,25 @@ namespace LmpTestHarness
             vessel.SetRotation(Quaternion.LookRotation(vessel.north, up));
             Move(eva, ground.point + up * 0.4f);
             return eva.fsm.currentStateName;
+        }
+
+        /// <summary>
+        /// How high a vessel is for KSP, how high it is drawn, and what is how far below it.
+        /// </summary>
+        private static object Ground(string[] args)
+        {
+            var vessel = VesselCommands.Find(args[0]);
+            var position = vessel.transform.position;
+            var found = Physics.Raycast(position + (Vector3)vessel.upAxis, -(Vector3)vessel.upAxis, out var ground, 50, 1 << 15);
+            return new Dictionary<string, object>
+            {
+                ["altitude"] = vessel.altitude,
+                ["drawn"] = FlightGlobals.getAltitudeAtPos((Vector3d)position, vessel.mainBody),
+                ["above"] = found ? ground.distance - 1 : (float?)null,
+                ["ground"] = found ? ground.collider.name : null,
+                ["packed"] = vessel.packed,
+                ["kinematic"] = vessel.rootPart?.rb?.isKinematic,
+            };
         }
 
         private static void Move(KerbalEVA eva, Vector3d position)

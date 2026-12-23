@@ -1,6 +1,7 @@
 ﻿using LunaConfigNode;
 using LunaConfigNode.CfgNode;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
@@ -41,6 +42,9 @@ namespace Server.System.Vessel.Classes
         {
             return Parts.GetSingle(partFlightId).Value;
         }
+
+        public IEnumerable<string> GetCrew() => Parts.GetAllValues().SelectMany(part => part.Fields.GetAll())
+            .Where(field => field.Key == "crew" && !string.IsNullOrWhiteSpace(field.Value)).Select(field => field.Value);
 
         public string GetOrbitingBodyName()
         {

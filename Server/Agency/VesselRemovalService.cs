@@ -64,6 +64,7 @@ namespace Server.Agency
             var released = new List<LockDefinition>();
             var names = new Dictionary<Guid, string>();
             var mapEntries = new List<Guid>();
+            var crew = new HashSet<string>();
             bool rules;
             lock (AgencyVesselMap.TransactionGate)
             {
@@ -82,7 +83,12 @@ namespace Server.Agency
                 if (accepted.Count == 0) return result;
                 foreach (var id in accepted)
                 {
-                    if (VesselStoreSystem.CurrentVessels.TryGetValue(id, out var vessel)) names[id] = TryName(vessel);
+                    if (VesselStoreSystem.CurrentVessels.TryGetValue(id, out var vessel))
+                    {
+                        names[id] = TryName(vessel);
+                        // Whoever controls a craft keeps it when an admin removes it, and sends it again.
+                        if (options.AdminFilters && !LockSystem.LockQuery.ControlLockExists(id)) crew.UnionWith(vessel.GetCrew());
+                    }
                     if (names.ContainsKey(id) || AgencyVesselMap.Get(id) != null) mapEntries.Add(id);
                 }
                 // 2. Kill-list before touching the store, so a proto task already in flight observes it.
@@ -111,7 +117,8 @@ namespace Server.Agency
                 foreach (var id in accepted) DeleteStored(id);
                 // 5. Locks are released inside the gate; LockSystem uses the same re-entrant gate.
                 var idSet = new HashSet<Guid>(accepted);
-                foreach (var held in LockSystem.LockQuery.GetAllLocks().Where(l => idSet.Contains(l.VesselId)).ToArray())
+                // A player near the craft has the locks of its crew, which name no craft.
+                foreach (var held in LockSystem.LockQuery.GetAllLocks().Where(l => idSet.Contains(l.VesselId) || l.Type == LockType.Kerbal && crew.Contains(l.KerbalName)).ToArray())
                     if (LockSystem.ReleaseLock(held)) released.Add(held);
             }
 
@@ -128,6 +135,7 @@ namespace Server.Agency
                 if (options.Target == VesselRemoveTarget.OtherClients && initiator != null) MessageQueuer.RelayMessage<VesselSrvMsg>(initiator, message);
                 else MessageQueuer.SendToAllClients<VesselSrvMsg>(message);
             }
+            KerbalSystem.BringLostCrewHome(crew);
             if (rules)
             {
                 // Changed() resyncs the map, CommNet, visibility and economy once for the whole pass.

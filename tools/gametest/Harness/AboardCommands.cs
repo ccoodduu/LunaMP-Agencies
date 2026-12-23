@@ -134,20 +134,26 @@ namespace LmpTestHarness
         }
 
         /// <summary>
-        /// ask, give &lt;player&gt;, press &lt;button of the question&gt;, sas,
-        /// halt (stops the turn of the vessel at once), state. Returns the question that the pilot sees with its countdown, or null, and
+        /// ask, give &lt;player&gt;, press &lt;button of the question&gt; [player who asked], sas,
+        /// halt (stops the turn of the vessel at once), state, questions (all that the pilot sees). Returns the question that the pilot sees with its countdown, or null, and
         /// how many seconds the player who asked still waits, or null.
         /// </summary>
         public static object Control(string[] args)
         {
-            var question = UnityEngine.Object.FindObjectsOfType<PopupDialog>().FirstOrDefault(d => d.dialogToDisplay?.name.StartsWith("LmpControlRequest") == true);
+            var questions = UnityEngine.Object.FindObjectsOfType<PopupDialog>().Where(d => d.dialogToDisplay?.name.StartsWith("LmpControlRequest") == true)
+                .OrderBy(d => d.dialogToDisplay.message).ToList();
+            var question = args.Length > 2 ? questions.First(q => q.dialogToDisplay.message.StartsWith(args[2])) : questions.FirstOrDefault();
             switch (args[0])
             {
                 case "ask": AboardSystem.Singleton.Requests.Ask(); break;
                 case "give": AboardSystem.Singleton.Requests.Answer(args[1], true, false); break;
                 case "sas": FlightGlobals.ActiveVessel.ActionGroups.ToggleGroup(KSPActionGroup.SAS); break;
                 case "halt": Halt(FlightGlobals.ActiveVessel); break;
-                case "press": question.dialogToDisplay.Options.OfType<DialogGUIButton>().First(b => b.OptionText == args[1]).OptionSelected(); break;
+                case "press":
+                    question.dialogToDisplay.Options.OfType<DialogGUIButton>().First(b => b.OptionText == args[1]).OptionSelected();
+                    question.Dismiss();
+                    break;
+                case "questions": return questions.Select(q => q.dialogToDisplay.message).ToList();
             }
 
             return new Dictionary<string, object>

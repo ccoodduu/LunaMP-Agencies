@@ -4,6 +4,7 @@ using System.Reflection;
 using HarmonyLib;
 using KSP.UI.Screens;
 using LmpClient.Systems.Agency;
+using LmpClient.Systems.VesselRemoveSys;
 using LmpClient.VesselUtilities;
 using UnityEngine;
 
@@ -164,7 +165,7 @@ namespace LmpClient.Harmony
             if(HighLogic.LoadedSceneIsFlight && VesselCommon.IsSpectating && FlightGlobals.ActiveVessel && !VisibilityClient.CanSee(FlightGlobals.ActiveVessel))
             {
                 Diagnostics.PlaytestDiagnostics.Write("client.visibility.spectate-ended",()=> $"vessel={FlightGlobals.ActiveVessel.id}");
-                HighLogic.LoadScene(GameScenes.SPACECENTER);
+                VesselRemoveSystem.LeaveFlight();
             }
         }
         private static void Tick()

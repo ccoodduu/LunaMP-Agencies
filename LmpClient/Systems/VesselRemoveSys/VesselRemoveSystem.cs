@@ -114,6 +114,24 @@ namespace LmpClient.Systems.VesselRemoveSys
         }
 
         /// <summary>
+        /// The space center loads the saved game. Without saving first, the vessels of that older save come back,
+        /// also those that were docked to another vessel or removed since then
+        /// </summary>
+        public static void LeaveFlight()
+        {
+            try
+            {
+                GamePersistence.SaveGame(HighLogic.CurrentGame.Updated(), "persistent", HighLogic.SaveFolder, SaveMode.OVERWRITE);
+            }
+            catch (Exception e)
+            {
+                LunaLog.LogError($"[LMP]: Error saving the game before leaving the flight: {e}");
+            }
+
+            HighLogic.LoadScene(GameScenes.SPACECENTER);
+        }
+
+        /// <summary>
         /// Kills a vessel.
         /// </summary>
         private static void KillVessel(Vessel killVessel, string reason)
@@ -196,24 +214,6 @@ namespace LmpClient.Systems.VesselRemoveSys
 
             FlightGlobals.ForceSetActiveVessel(otherVessel);
             return true;
-        }
-
-        /// <summary>
-        /// The space center loads the saved game. Without saving first, the vessels of that older save come back,
-        /// also those that were docked to another vessel or removed since then
-        /// </summary>
-        private static void LeaveFlight()
-        {
-            try
-            {
-                GamePersistence.SaveGame(HighLogic.CurrentGame.Updated(), "persistent", HighLogic.SaveFolder, SaveMode.OVERWRITE);
-            }
-            catch (Exception e)
-            {
-                LunaLog.LogError($"[LMP]: Error saving the game before leaving the flight: {e}");
-            }
-
-            HighLogic.LoadScene(GameScenes.SPACECENTER);
         }
 
         #endregion

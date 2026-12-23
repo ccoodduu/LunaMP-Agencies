@@ -73,7 +73,7 @@ namespace LmpClient.Systems.Aboard
             if (System.IsPilot) System.MessageSender.SendControlAnswer(FlightGlobals.ActiveVessel.id, playerName, give, timeIsOver);
         }
 
-        public void WasRefused(bool timeIsOver) => End(timeIsOver ? $"{_askedPilot} did not answer, but is flying." : "The pilot keeps the controls.");
+        public void WasRefused(bool timeIsOver) => End(timeIsOver ? $"{_askedPilot} did not answer, but is flying." : "The pilot does not give you the controls.");
 
         public void Update()
         {
