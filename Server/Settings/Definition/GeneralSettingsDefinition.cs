@@ -77,6 +77,9 @@ namespace Server.Settings.Definition
                             "127.0.0.1 or to its address in the home network, not to the public address of the router")]
         public bool SteamOnlyThroughHost { get; set; } = false;
 
+        [XmlComment(Value = "The players can talk to each other in the game. Each one turns it on for themselves. false: nobody can")]
+        public bool Voice { get; set; } = true;
+
         [XmlComment(Value = "How many untracked asteroids to spawn into the universe. 0 = Disabled")]
         public int NumberOfAsteroids { get; set; } = 5;
 

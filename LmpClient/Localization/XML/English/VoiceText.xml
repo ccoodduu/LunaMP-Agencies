@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-16"?>
+
+<VoiceText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <Title>Voice</Title>
+  <Button>Voice</Button>
+  <TakePart>Talk with the others</TakePart>
+  <NotAllowed>The host turned voice off for this server.</NotAllowed>
+  <NoMicrophone>There is no microphone. You can only listen.</NoMicrophone>
+  <HoldKey>Hold a key</HoldKey>
+  <OpenMicrophone>Open microphone</OpenMicrophone>
+  <Key>Key to hold: {0}</Key>
+  <PressKey>Press the new key, or Esc</PressKey>
+  <Threshold>Sends what is louder than {0} dB. Now it is {1} dB.</Threshold>
+  <Headphones>Use headphones, or the others hear themselves.</Headphones>
+  <Microphone>Microphone:</Microphone>
+  <PreferredMicrophone>The standard one</PreferredMicrophone>
+  <OnlyMyAgency>Only my agency: nobody else hears me, and I hear nobody else</OnlyMyAgency>
+  <Players>Loudness of the others:</Players>
+  <NobodyElse>Nobody else is here.</NobodyElse>
+  <Mute>Mute</Mute>
+  <MicrophoneOpen>Microphone open</MicrophoneOpen>
+  <HoldToTalk>Microphone open, hold {0} to talk</HoldToTalk>
+  <YouSpeak>The others hear you</YouSpeak>
+</VoiceText>

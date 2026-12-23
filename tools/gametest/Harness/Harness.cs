@@ -151,6 +151,9 @@ namespace LmpTestHarness
             _verbs["steam"] = SteamCommands.Run;
             _verbs["host"] = HostCommands.Run;
 #endif
+#if VOICE
+            _verbs["voice"] = VoiceCommands.Run;
+#endif
             _verbs["shot"] = Shot;
             _verbs["screen"] = Screenshot;
             _verbs["quit"] = _ => { Application.Quit(); return null; };

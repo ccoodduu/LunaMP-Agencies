@@ -7,7 +7,7 @@ radio.
 
 - **Sound.** Unity records the microphone. [Concentus](https://github.com/lostromb/concentus), the Opus codec in plain C#, makes 16 kbit/s of it in
   frames of 20 ms. Its license (BSD, 3 clauses) allows shipping it and goes into the zip. The codec runs beside the game's main loop.
-- **Bandwidth.** Two frames in a message, 25 messages per second: about 3.6 KB/s per speaker with all headers, and nothing while nobody speaks.
+- **Bandwidth.** Two frames in a message, 25 messages per second: about 3.8 KB/s per speaker with all headers, and nothing while nobody speaks.
 - **On the way.** Voice is the only user of Lidgren's plain unreliable delivery, so it never waits for other messages, nor they for it. The server passes it on
   without looking into it. That also works through a friend's game over Steam.
 - **Arriving.** Each speaker has a buffer that waits 60 ms, longer (up to 240 ms) when messages come late, and shorter again after a while. A lost

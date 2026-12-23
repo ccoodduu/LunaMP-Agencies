@@ -21,6 +21,7 @@ using LmpClient.Windows.Screenshots;
 using LmpClient.Windows.Steam;
 using LmpClient.Windows.Systems;
 using LmpClient.Windows.Vessels;
+using LmpClient.Windows.Voice;
 using LmpCommon;
 using System;
 using UnityEngine;
@@ -79,6 +80,7 @@ namespace LmpClient.Windows.Status
                 MainSystem.Singleton.DisconnectFromGame();
             OptionsWindow.Singleton.Display = GUILayout.Toggle(OptionsWindow.Singleton.Display, SettingsIcon, ToggleButtonStyle);
             LogbookWindow.Singleton.Display = GUILayout.Toggle(LogbookWindow.Singleton.Display, LocalizationContainer.LogbookWindowText.Button, ToggleButtonStyle);
+            VoiceWindow.Singleton.Display = GUILayout.Toggle(VoiceWindow.Singleton.Display, LocalizationContainer.VoiceText.Button, ToggleButtonStyle);
             if (HighLogic.LoadedScene == GameScenes.SPACECENTER)
             {
                 GUI.enabled = KscWalkSystem.Singleton.Available;

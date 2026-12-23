@@ -2,6 +2,7 @@ using Lidgren.Network;
 using LmpCommon;
 using LmpCommon.Enums;
 using LmpCommon.Message.Interface;
+using LmpCommon.Voice;
 using Server.Context;
 using Server.Plugin;
 using Server.Server;
@@ -57,6 +58,13 @@ namespace Server.Client
         /// a solo agency) before the client moves past the Authenticated gate.
         /// </summary>
         public Guid AgencyId { get; set; } = Guid.Empty;
+
+        /// <summary>
+        /// The player turned voice on, so what the others say is sent there.
+        /// </summary>
+        public bool HasVoice { get; set; }
+        public bool VoiceOnlyInAgency { get; set; }
+        public VoiceAllowance VoiceAllowance { get; } = new VoiceAllowance();
 
         public DateTime ConnectionTime { get; } = DateTime.UtcNow;
 
