@@ -199,7 +199,7 @@ namespace LmpClient.Systems.VesselLockSys
                     break;
                 case LockType.UnloadedUpdate:
                 case LockType.Update:
-                    if (HighLogic.LoadedScene < GameScenes.FLIGHT || VesselCommon.IsSpectating || VesselRemoveSystem.Singleton.VesselWillBeKilled(lockDefinition.VesselId)) return;
+                    if (HighLogic.LoadedScene < GameScenes.FLIGHT || VesselCommon.IsSpectating || VesselRemoveSystem.Singleton.IsBoarding(lockDefinition.VesselId)) return;
 
                     var vessel = FlightGlobals.FindVessel(lockDefinition.VesselId);
                     if (vessel != null)

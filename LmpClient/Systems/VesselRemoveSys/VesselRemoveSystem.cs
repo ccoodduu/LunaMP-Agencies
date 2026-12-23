@@ -105,6 +105,11 @@ namespace LmpClient.Systems.VesselRemoveSys
         }
 
         /// <summary>
+        /// The vessel is a kerbal who is gone in a moment
+        /// </summary>
+        public bool IsBoarding(Guid vesselId) => _boarding.ContainsKey(vesselId);
+
+        /// <summary>
         /// Call it before a vessel is loaded: the kerbals in it who boarded it are no longer outside
         /// </summary>
         public void KerbalsAreAboard(ProtoVessel vessel)
