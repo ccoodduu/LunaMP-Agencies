@@ -174,11 +174,11 @@ namespace LmpClient.Extensions
         {
             if (vessel == null) return;
 
-            if (vessel.rootPart)
-            {
-                var isCurrentlyImmortal = float.IsPositiveInfinity(vessel.rootPart.crashTolerance);
-                if (isCurrentlyImmortal == immortal) return;
-            }
+            //The root part is not enough: after a docking, half of the parts come from a vessel in the other state. And without its flight
+            //integrator, KSP gives a vessel only half of the gravity. For an immortal one it does not matter that KSP turns it on again
+            var flightIntegrator = vessel.GetComponent<FlightIntegrator>();
+            var isWithoutGravity = !immortal && flightIntegrator && !flightIntegrator.enabled;
+            if (vessel.rootPart && !isWithoutGravity && vessel.Parts.All(p => !p || p.IsImmortal() == immortal)) return;
 
             var buoyancy = vessel.GetComponent<PartBuoyancy>();
             if (buoyancy)

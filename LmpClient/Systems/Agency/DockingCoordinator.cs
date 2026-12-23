@@ -230,7 +230,6 @@ namespace LmpClient.Systems.Agency
             var refused = pending;
             pending = null;
             LunaLog.LogWarning($"[AgencyOwnership] The server refused the docking of {refused.Source} to {refused.Target}: {status.Reason}");
-            ScreenMessages.PostScreenMessage($"Docking was not possible: {status.Reason} Both vessels are separate again.", 10f, ScreenMessageStyle.UPPER_CENTER);
             nextTry = DateTime.UtcNow.AddSeconds(SecondsBeforeNextTry);
 
             var inFlight = FlightGlobals.ActiveVessel && (FlightGlobals.ActiveVessel.id == refused.Source || FlightGlobals.ActiveVessel.id == refused.Target);
@@ -239,10 +238,16 @@ namespace LmpClient.Systems.Agency
 
             // The merged vessel goes first: as long as it is here, KSP gives the parts of the other one new ids
             var merged = refused.Survivor == refused.Source ? refused.Source : refused.Target;
-            VesselProtoSystem.Singleton.LoadReceivedVessels(merged, merged == refused.Source ? refused.Target : refused.Source);
+            var other = merged == refused.Source ? refused.Target : refused.Source;
+            var exist = new[] { refused.Source, refused.Target }.Where(id => id == status.SourceVesselId || id == status.TargetVesselId).ToArray();
+            if (exist.Length == 2)
+                ScreenMessages.PostScreenMessage($"Docking was not possible: {status.Reason} Both vessels are separate again.", 10f, ScreenMessageStyle.UPPER_CENTER);
+            // The two can be one on the server too, but the other one remained. So it replaces ours
+            var ours = FlightGlobals.FindVessel(merged);
+            if (ours && exist.Contains(other) && !exist.Contains(merged)) ours.id = other;
+            VesselProtoSystem.Singleton.LoadReceivedVessels(merged, other);
             Release(refused);
 
-            var exist = new[] { refused.Source, refused.Target }.Where(id => id == status.SourceVesselId || id == status.TargetVesselId).ToArray();
             var own = exist.Select(id => FlightGlobals.FindVessel(id)).FirstOrDefault(v => v);
             if (inFlight && own && own != FlightGlobals.ActiveVessel)
             {

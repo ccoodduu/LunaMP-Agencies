@@ -1121,14 +1121,14 @@ def claw(games):
     rendezvous(other, grabber)
     mine, theirs = active(grabber)["id"], active(other)["id"]
 
-    def claw_is(state):
+    def claw_is(state, seen_by=games):
         try:
-            wait(f"the claw is {state} for both", 15, lambda: all(game.send("claws") == [state] for game in games))
+            wait(f"the claw is {state}", 15, lambda: all(game.send("claws") == [state] for game in seen_by))
         except TimeoutError as error:
             raise TimeoutError(f"{error}: {[game.send('claws') for game in games]}") from None
 
     grabber.send("arm")
-    claw_is("Ready")
+    claw_is("Ready", [grabber])  # without graphics it does not open in the other game
     for vessel_type, pilot, passenger in (("Lander", grabber, other), ("Station", other, grabber), ("Station", None, None)):
         set_type(games, theirs, vessel_type)
         if pilot is None:
@@ -1270,9 +1270,15 @@ def dock_refused(games):
         if host.send("dockingfault"):
             raise AssertionError("nothing broke off")
         parts = sum(p for p, _ in before.values())
-        broken = agree(games, "both see that a part broke off", 30,
-                       lambda v: sorted(x["parts"] for x in v.values()) == [1, parts - 1] and {k: x["parts"] for k, x in v.items()})
-        print(f"     broke off: {broken}")
+
+        def seen(game):
+            return {vessel: v["parts"] for vessel, v in vessels(game).items()}
+
+        try:
+            wait("both see that a part broke off", 30, lambda: seen(host) == seen(guest) and sorted(seen(host).values()) == [1, parts - 1])
+        except TimeoutError as error:
+            raise TimeoutError(f"{error}: {seen(host)}, {seen(guest)}") from None
+        print(f"     broke off: {seen(host)}")
         in_flight()
     finally:
         for game in games:

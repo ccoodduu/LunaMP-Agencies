@@ -10,6 +10,7 @@ import argparse
 import base64
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -171,11 +172,26 @@ def send_logs(issue, folder):
         say(issue, f"logs {number}/{len(parts)}\n<details>\n\n```\n{part}\n```\n</details>")
 
 
+def newest_version(until):
+    """A machine on `main` goes on with the script that is there now, so that it knows new options."""
+    if git("branch", "--show-current") != "main" or git("status", "--porcelain", "--untracked-files=no"):
+        return
+    mine = Path(__file__).read_bytes()
+    try:
+        git("pull", "-q", "--ff-only", "origin", "main")
+    except subprocess.CalledProcessError as error:
+        print(f"keeps this version: {error.stderr}", flush=True)
+    if Path(__file__).read_bytes() != mine:
+        print(f"{time.strftime('%H:%M:%S')} goes on with the new version", flush=True)
+        os.execv(sys.executable, [sys.executable, "-u", __file__, "work", "--minutes", str(max(1, int((until - time.time()) / 60)))])
+
+
 def work(minutes, once):
     until = time.time() + minutes * 60
     print(f"waiting for requests in {FILES} for {minutes} minutes", flush=True)
     while time.time() < until:
         for issue, request in requests():
+            newest_version(until)
             if claim(issue):
                 serve(issue, request)
                 if once:
