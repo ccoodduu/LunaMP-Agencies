@@ -3,6 +3,7 @@ using KSPAchievements;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
+using LmpClient.Systems.ShareAchievements;
 using LmpClient.Systems.VesselCoupleSys;
 using LmpCommon.Agency;
 using LmpCommon.Enums;
@@ -63,6 +64,14 @@ namespace LmpClient.Harmony
 
         [HarmonyPrefix]
         private static bool Prefix(Vessel __0) => DeedsOfOthers.Counts(__0);
+    }
+
+    [HarmonyPatch(typeof(ProgressNode))]
+    [HarmonyPatch("AwardProgressInterval")]
+    public class ProgressNode_RecordStep
+    {
+        [HarmonyPostfix]
+        private static void Postfix(ProgressNode __instance) => ShareAchievementsSystem.Singleton.RecordStepPaid(__instance);
     }
 
     [HarmonyPatch]
