@@ -15,6 +15,9 @@ Each open question has the default we work with until it is answered. Answered o
 9. **More launch sites for separate bases?** Without DLC there are only the launch pad and the runway, both at the space center.
    Kerbal Konstructs (free, everybody needs it) adds others; the fork has code for it that nobody has tried in the game.
    **Default:** two bases share the space center, one with the pad and one with the runway.
+10. **Whose friends may join through Steam?** Every player on the server can be joined by their own Steam friends, also by some whom the host does
+    not know. **Default:** yes, and each player can turn it off for themselves. A password on the server keeps strangers out.
+11. **Does a friend who joins through Steam need the server's password?** **Default:** yes, it is asked for once.
 
 ## Answered
 
