@@ -1104,12 +1104,13 @@ def undock_and_take_over(games):
 
 
 def craft_with_claw(game):
-    """The stock station with a claw instead of the port at its top. KSP takes the settings of the claw from the part itself."""
+    """The stock station with a claw instead of the port at its top."""
     parts = re.split(r"(?m)^(?=PART$)", (game.install / "Ships" / STATION).read_text("latin-1").replace("dockingPort2_4292925538", "GrapplingDevice_4292925538"))
     for i, part in enumerate(parts):
         if "part = GrapplingDevice_" in part:
             part = re.sub(r"(?ms)^\t(MODULE|EVENTS|ACTIONS|PARTDATA)\n\t\{.*?^\t\}\n", "", part)
-            parts[i] = re.sub(r"(?m)^\tsrfN = .*\n", "", part).replace("attN = bottom,", "attN = top,")
+            part = re.sub(r"(?m)^\tsrfN = .*\n", "", part).replace("attN = bottom,", "attN = top,")
+            parts[i] = part.rstrip()[:-1] + "\tMODULE\n\t{\n\t\tname = ModuleGrappleNode\n\t\tisEnabled = True\n\t}\n}\n"
     craft = "VAB/Claw.craft"
     (game.install / "Ships" / craft).write_text("".join(parts), "latin-1")
     return craft
