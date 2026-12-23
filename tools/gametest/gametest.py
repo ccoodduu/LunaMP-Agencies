@@ -3011,6 +3011,8 @@ def goes_out_and_in(goer, watchers, station, through_hatch=True):
         time.sleep(seconds)
         frames = {g.name: g.send("followed") for g in games}
         (goer.run_dir / f"hatch {goer.name} {what}.json").write_text(json.dumps(frames))
+        if short := [name for name, seen in frames.items() if not seen or seen[-1][0] - seen[0][0] < seconds]:
+            raise AssertionError(f"{short} did not record the way {what}")
         jumps = cuts(frames[goer.name]) if through_hatch else []
         print(f"     {goer.name} goes {what} and looks from {in_order(frames[goer.name], 1)}, the view jumps {len(jumps)} times {jumps}")
         if jumps:

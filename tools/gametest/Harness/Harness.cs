@@ -349,6 +349,8 @@ namespace LmpTestHarness
         private static object Eva(string[] args)
         {
             var part = FlightGlobals.ActiveVessel.parts.First(p => p.airlock != null && p.protoModuleCrew.Any(k => args.Length == 0 || k.name == args[0]));
+            // As KSP's button does. The camera inside hangs on the body, which is gone after this.
+            if (CameraManager.Instance.currentCameraMode == CameraManager.CameraMode.IVA) CameraManager.Instance.SetCameraFlight();
             var eva = FlightEVA.fetch.spawnEVA(args.Length == 0 ? part.protoModuleCrew[0] : part.protoModuleCrew.Find(k => k.name == args[0]), part, part.airlock, true);
             if (eva == null) throw new InvalidOperationException("KSP refused the EVA");
             return eva.vessel.id.ToString();
