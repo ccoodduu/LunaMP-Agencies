@@ -4596,6 +4596,8 @@ def waits_at_door(watcher, visitor, kerbal, building):
     name = f"Player{visitor.name}"
     buildings_until(watcher, f"knows where {visitor.name} is", 15, lambda s: s["others"].get(name) == building)
     seen = []
+    own = active(watcher)["id"]
+    watcher.send("look", kerbal, 6)  # a name behind the camera is not drawn
 
     def waits():
         seen[:] = [see(watcher, kerbal)]
@@ -4606,6 +4608,8 @@ def waits_at_door(watcher, visitor, kerbal, building):
         wait(f"{watcher.name} sees the kerbal wait at the door", 20, waits, watcher)
     except TimeoutError as error:
         raise TimeoutError(f"{error}: {json.dumps(seen)}") from None
+    watcher.shot(f"at_{building}", whole_screen=True)
+    watcher.send("look", own, 10)
     return seen[0]
 
 
@@ -4649,8 +4653,7 @@ def buildings(games):
         place, fuel = go_in(visitor, building)
         is_inside(visitor, building)
         print(f"     {watcher.name} sees {waits_at_door(watcher, visitor, mine, building)['tag']['text']!r}", flush=True)
-        for game in games:
-            game.shot(building, whole_screen=True)
+        visitor.shot(f"in_{building}", whole_screen=True)
         visitor.send("leavebuilding")
         came_out(visitor, watcher, mine, place, fuel)
 
@@ -4659,7 +4662,6 @@ def buildings(games):
         place, fuel = go_in(visitor, building)
         is_inside(visitor, building)
         print(f"     {watcher.name} sees {waits_at_door(watcher, visitor, mine, building)['tag']['text']!r}", flush=True)
-        watcher.shot(building, whole_screen=True)
         watcher.send("switch", mine)
         time.sleep(2)
         if not watcher.send("status")["spectating"] or see(watcher, mine)["control"] != f"Player{visitor.name}":
