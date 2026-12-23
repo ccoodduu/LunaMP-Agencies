@@ -2,11 +2,13 @@ using Lidgren.Network;
 using LmpCommon;
 using LmpCommon.Aboard;
 using LmpCommon.Agency;
+using LmpCommon.Craft;
 using LmpCommon.Enums;
 using LmpCommon.Logbook;
 using LmpCommon.Message;
 using LmpCommon.Message.Client;
 using LmpCommon.Message.Base;
+using LmpCommon.Message.Data.Editor;
 using LmpCommon.Message.Data.Aboard;
 using LmpCommon.Message.Data.Admin;
 using LmpCommon.Message.Data.Agency;
@@ -82,6 +84,9 @@ internal sealed record ContractLockSnapshot(int Generation, string Player, bool 
 internal sealed record ContractsSnapshot(int Generation, IReadOnlyList<Guid> Contracts) : BotSnapshot(Generation);
 internal sealed record ProgressSnapshot(int Generation, string Kind) : BotSnapshot(Generation);
 internal sealed record MilestoneSnapshot(int Generation, string Id, string ConfigNodeText) : BotSnapshot(Generation);
+internal sealed record SharedCraftsSnapshot(int Generation, IReadOnlyList<SharedCraftInfo> Crafts) : BotSnapshot(Generation);
+internal sealed record SharedCraftSnapshot(int Generation, Guid Id, int Number, string Author, string Text) : BotSnapshot(Generation);
+internal sealed record BuilderLeftSnapshot(int Generation, string Player, bool Launched, IReadOnlyList<string> LostParts) : BotSnapshot(Generation);
 internal sealed record LocksSnapshot(int Generation, IReadOnlyList<string> Locks) : BotSnapshot(Generation);
 internal sealed record AvatarSnapshot(int Generation, string Kerbal, string Player, bool Taken) : BotSnapshot(Generation);
 internal sealed record AboardSnapshot(int Generation, Guid VesselId, string Player, string Kerbal, float X) : BotSnapshot(Generation);
@@ -236,6 +241,29 @@ internal sealed class BotClient : IAsyncDisposable
         d.NumBytes = d.Data.Length;
         d.Details = null;
     });
+    public void OpenCraft(Guid craft, string text, bool sph = false) => Send<EditorCliMsg, EditorOpenMsgData>(d =>
+    {
+        Fill(d, craft, 0, text);
+        d.Sph = sph;
+    });
+    public void ChangeCraft(Guid craft, int number, string text, params string[] inHand) => Send<EditorCliMsg, EditorCraftMsgData>(d => Fill(d, craft, number, text, inHand));
+    public void HoldParts(Guid craft, params string[] inHand) => Send<EditorCliMsg, EditorHandMsgData>(d =>
+    {
+        d.CraftId = craft;
+        d.InHand = inHand;
+    });
+    public void JoinCraft(Guid craft) => Send<EditorCliMsg, EditorJoinMsgData>(d => d.CraftId = craft);
+    public void LeaveCraft(bool launched) => Send<EditorCliMsg, EditorLeaveMsgData>(d => d.Launched = launched);
+    public void RequestCrafts() => Send<EditorCliMsg, EditorListMsgData>(_ => { });
+    private void Fill(EditorCraftMsgData d, Guid craft, int number, string text, params string[] inHand)
+    {
+        d.CraftId = craft;
+        d.PlayerName = Name;
+        d.Number = number;
+        d.InHand = inHand;
+        d.Data = CraftText.Pack(text);
+        d.NumBytes = d.Data.Length;
+    }
     public void AcquireContractLock() => Send<LockCliMsg, LockAcquireMsgData>(d => { d.Lock = new LockDefinition(LockType.Contract, Name); d.Force = false; });
     public void LeaveAgency() => Send<AgencyCliMsg, AgencyLeaveMsgData>(_ => { });
     public void RequestSettings() => Send<SettingsCliMsg, SettingsRequestMsgData>(_ => { });
@@ -553,6 +581,9 @@ internal sealed class BotClient : IAsyncDisposable
         SettingsReplyMsgData d => new SettingsSnapshot(generation, d.AgencyHideCraft, d.AgencyCommNetPerAgency && d.AgencyCommNetOptIn, d.AgencyLaunchSitesPerAgency && d.AgencyClaimLaunchSites),
         ShareProgressContractsMsgData d => new ContractsSnapshot(generation, d.Contracts.Take(d.ContractCount).Select(c => c.ContractGuid).ToArray()),
         ShareProgressAchievementsMsgData d => new MilestoneSnapshot(generation, d.Id, Encoding.UTF8.GetString(d.Data, 0, d.NumBytes)),
+        EditorCraftMsgData d => new SharedCraftSnapshot(generation, d.CraftId, d.Number, d.PlayerName, CraftText.Unpack(d.Data, d.NumBytes)),
+        EditorListMsgData d => new SharedCraftsSnapshot(generation, d.Crafts),
+        EditorLeaveMsgData d => new BuilderLeftSnapshot(generation, d.PlayerName, d.Launched, d.LostParts),
         ShareProgressFundsMsgData _ => new ProgressSnapshot(generation, "funds"),
         ShareProgressScienceMsgData _ => new ProgressSnapshot(generation, "science"),
         ShareProgressReputationMsgData _ => new ProgressSnapshot(generation, "reputation"),
