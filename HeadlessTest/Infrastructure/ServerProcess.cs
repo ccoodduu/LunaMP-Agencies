@@ -93,12 +93,18 @@ namespace HeadlessTest.Infrastructure
             await RunAsync(cancellationToken, preset);
         }
 
+        public async Task SendCommandAsync(string command, CancellationToken cancellationToken)
+        {
+            await _process.StandardInput.WriteLineAsync(command.AsMemory(), cancellationToken);
+            await _process.StandardInput.FlushAsync(cancellationToken);
+        }
+
         /// <summary>
         /// Ends the server after it saved everything, and starts it again with the same universe and settings.
         /// </summary>
         public async Task RestartAsync(string preset, CancellationToken cancellationToken)
         {
-            await TypeAsync("/backup now", cancellationToken);
+            await SendCommandAsync("/backup now", cancellationToken);
             await WaitForLogAsync("Manual backup completed", cancellationToken);
             _process.Kill(entireProcessTree: true);
             await _process.WaitForExitAsync(cancellationToken);
@@ -118,15 +124,6 @@ namespace HeadlessTest.Infrastructure
         {
             await _process.WaitForExitAsync(cancellationToken).WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
             return _process.ExitCode;
-        }
-
-        /// <summary>
-        /// Types a line in the server's console.
-        /// </summary>
-        public async Task TypeAsync(string line, CancellationToken cancellationToken)
-        {
-            await _process.StandardInput.WriteLineAsync(line);
-            await _process.StandardInput.FlushAsync(cancellationToken);
         }
 
         public async Task WaitForLogAsync(string text, CancellationToken cancellationToken)

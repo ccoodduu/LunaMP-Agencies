@@ -112,7 +112,7 @@ public class MissionLogTest
             anna.SendKerbal(name, global::System.Text.RegularExpressions.Regex.Replace(crew[name], @"state = \w+", "state = " + state));
         await server.WaitForLogAsync("Mission log: Anna lost Jebediah Kerman", token);
         await Task.Delay(1000, token);
-        await server.TypeAsync("/backup now", token);
+        await server.SendCommandAsync("/backup now", token);
         await server.WaitForLogAsync("Manual backup completed", token);
         Assert.AreEqual(1, JObject.Parse(File.ReadAllText(Path.Combine(server.Root, "Universe", "MissionLog.json")))["Entries"].Count());
     }

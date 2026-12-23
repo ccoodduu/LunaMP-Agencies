@@ -133,7 +133,7 @@ public class WebsiteTest
         using var browser = Browser(server);
         for (var i = 0; i < 5; i++) Assert.AreEqual(HttpStatusCode.Unauthorized, (await PostAsync(browser, "login", new { password = "wrong guess" })).Code);
         Assert.AreEqual(HttpStatusCode.TooManyRequests, (await PostAsync(browser, "login", new { password = Password })).Code, "the right password must not be found out either");
-        await server.TypeAsync("/changesettings generalsettings AdminPassword \"another secret\"", _deadline.Token);
+        await server.SendCommandAsync("/changesettings generalsettings AdminPassword \"another secret\"", _deadline.Token);
         await server.WaitForLogAsync("Setting changes saved", _deadline.Token);
         StringAssert.Contains(server.LogTail, "wrong admin password from 127.0.0.1");
         foreach (var secret in new[] { "wrong guess", Password, "another secret" }) Assert.IsFalse(server.LogTail.Contains(secret), secret);

@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Concurrent;
+using System.Linq;
 using LmpClient.Base;
 using LmpClient.Base.Interface;
 using LmpClient.Network;
@@ -29,6 +30,9 @@ namespace LmpClient.Systems.Handshake
             {
                 case HandshakeMessageType.Reply:
                     HandleHandshakeReplyReceivedMessage((HandshakeReplyMsgData)msgData);
+                    break;
+                case HandshakeMessageType.ModsRequest:
+                    System.ModsRequested = true;
                     break;
                 default:
                     throw new ArgumentOutOfRangeException();
@@ -66,7 +70,9 @@ namespace LmpClient.Systems.Handshake
                         else
                         {
                             LunaLog.LogError("[LMP]: Failed to pass mod validation");
-                            NetworkConnection.Disconnect("[LMP]: Failed mod validation");
+                            var problems = ModSystem.Singleton.Problems;
+                            NetworkConnection.Disconnect($"Your mods do not fit this server. {string.Join(". ", problems.Take(5).ToArray())}" +
+                                                         (problems.Count > 5 ? $" and {problems.Count - 5} more, see the list" : ""));
                         }
                     }
                     else
