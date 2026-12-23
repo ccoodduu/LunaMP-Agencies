@@ -2984,52 +2984,51 @@ def cuts(frames):
 
 
 def hatch(games):
-    """B goes outside through a hatch of FreeIva and comes back through it. B's view never jumps, and A sees the kerbal in one place in every
-    frame: at the hatch, never in its seat, never twice and never nowhere. Needs --mods FreeIva,ModuleManager."""
+    """B goes outside through a hatch of FreeIva and comes back through it, then A, who flies the station until then. The view of the one who
+    goes never jumps. The other sees the kerbal in one place in every frame: at the hatch, never in its seat, never twice and never nowhere.
+    Needs --mods FreeIva,ModuleManager."""
     pilot, passenger = games
     station = station_with_both(games)
-    kerbal = passenger.send("aboard")["own"]
-    walk(pilot, 1)
-    place = pilot.send("aboard")["feet"]
-    walk(passenger, 0.5)
-    rebuilds = pilot.log.read_text(errors="replace").count(f"Reloading vessel {station}")
+    for game in games:
+        walk(game, 0.5)
     mistakes = []
 
-    def recorded(what, how, seconds):
-        for game in games:
-            game.send("follow", kerbal, station)
-        time.sleep(0.5)
-        how()
-        time.sleep(seconds)
-        frames = {g.name: g.send("followed") for g in games}
-        (pilot.run_dir / f"hatch {what}.json").write_text(json.dumps(frames))
-        jumps = cuts(frames[passenger.name])
-        seen = in_order(frames[pilot.name], 4)
-        print(f"     {what}: {passenger.name} looks from {in_order(frames[passenger.name], 1)}, the view jumps {len(jumps)} times {jumps}; "
-              f"{pilot.name} sees the kerbal {seen}")
-        if jumps:
-            mistakes.append(f"{what}: the view jumps: {jumps}")
-        if [where for where, _, _ in seen] != (["inside", "outside"] if what == "out" else ["outside", "inside"]):
-            mistakes.append(f"{what}: {pilot.name} sees the kerbal {seen}")
-        inside = [frame[5] for frame in frames[pilot.name] if frame[4] == "inside"]
-        away = max((math.dist(p, inside[0 if what == "out" else -1]) for p in inside), default=0)
-        print(f"     {what}: inside, {pilot.name} sees the kerbal at most {away:.2f} m from the hatch")
-        if away > 0.8:
-            mistakes.append(f"{what}: {pilot.name} sees the kerbal {away:.2f} m from the hatch")
+    def goes_out_and_in(goer, watcher):
+        kerbal, place = goer.send("aboard")["own"], watcher.send("aboard")["feet"]
+        built = [g.log.read_text(errors="replace").count(f"Reloading vessel {station}") for g in games]
 
-    exits = [i for i, h in enumerate(passenger.send("freeiva", "hatches")) if h["outside"]]
-    passenger.send("freeiva", "gohatch", exits[0])
-    time.sleep(2)
-    recorded("out", lambda: passenger.send("freeiva", "open", exits[0]), 5)
-    if active(passenger)["type"] != "EVA":
-        raise AssertionError(f"{passenger.name} is not outside: {active(passenger)}")
-    recorded("in", lambda: passenger.send("hold", "EVA_Board", 0.1), 5)
-    if active(passenger)["id"] != station or passenger.send("freeiva", "state")["buckled"]:
-        raise AssertionError(f"{passenger.name} does not stand inside: {active(passenger)}, {passenger.send('freeiva', 'state')}")
-    sees_the_other({g.name: g.send("aboard") for g in games}, passenger, pilot)
-    stays_there(pilot, place)
-    if (built := pilot.log.read_text(errors="replace").count(f"Reloading vessel {station}") - rebuilds) != 0:
-        mistakes.append(f"{pilot.name} built the station again {built} times")
+        def recorded(what, how, seconds):
+            for game in games:
+                game.send("follow", kerbal, station)
+            time.sleep(0.5)
+            how()
+            time.sleep(seconds)
+            frames = {g.name: g.send("followed") for g in games}
+            (pilot.run_dir / f"hatch {goer.name} {what}.json").write_text(json.dumps(frames))
+            jumps, seen = cuts(frames[goer.name]), in_order(frames[watcher.name], 4)
+            inside = [frame[5] for frame in frames[watcher.name] if frame[4] == "inside"]
+            away = max((math.dist(place, inside[0 if what == "out" else -1]) for place in inside), default=0)
+            print(f"     {goer.name} goes {what} and looks from {in_order(frames[goer.name], 1)}, the view jumps {len(jumps)} times {jumps}")
+            print(f"     {watcher.name} sees {kerbal} {seen}, inside at most {away:.2f} m from the hatch")
+            if jumps or [where for where, _, _ in seen] != (["inside", "outside"] if what == "out" else ["outside", "inside"]) or away > 0.8:
+                mistakes.append(f"{goer.name} goes {what}, jumps {jumps}, seen {seen}, {away:.2f} m from the hatch")
+
+        exits = [i for i, h in enumerate(goer.send("freeiva", "hatches")) if h["outside"]]
+        goer.send("freeiva", "gohatch", exits[0])
+        time.sleep(2)
+        recorded("out", lambda: goer.send("freeiva", "open", exits[0]), 5)
+        if active(goer)["type"] != "EVA":
+            raise AssertionError(f"{goer.name} is not outside: {active(goer)}")
+        recorded("in", lambda: goer.send("hold", "EVA_Board", 0.1), 5)
+        if active(goer)["id"] != station or goer.send("freeiva", "state")["buckled"]:
+            raise AssertionError(f"{goer.name} does not stand inside: {active(goer)}, {goer.send('freeiva', 'state')}")
+        sees_the_other({g.name: g.send("aboard") for g in games}, goer, watcher)
+        stays_there(watcher, place)
+        if [g.log.read_text(errors="replace").count(f"Reloading vessel {station}") for g in games] != built:
+            mistakes.append(f"the station was built again when {goer.name} went out and in")
+
+    goes_out_and_in(passenger, pilot)
+    goes_out_and_in(pilot, passenger)
     if mistakes:
         raise AssertionError("; ".join(mistakes))
 

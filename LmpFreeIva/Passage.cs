@@ -1,4 +1,5 @@
 using HarmonyLib;
+using LmpClient;
 using System;
 using System.Collections;
 using System.Reflection;
@@ -41,7 +42,16 @@ namespace LmpFreeIva
         private static readonly bool EyesOutside = AccessTools.TypeByName("FirstPerson.FirstPersonEVA") != null;
 
         private static FreeIvaWalker _walker;
+
+        /// <summary>
+        /// The camera is there, so FreeIva may board now
+        /// </summary>
         private static bool _isAtHatch;
+
+        /// <summary>
+        /// KSP took the kerbal aboard in the call that goes on now
+        /// </summary>
+        private static bool _isAboard;
 
         public static void Patch(FreeIvaWalker walker)
         {
@@ -63,7 +73,7 @@ namespace LmpFreeIva
             {
                 // KSP asks for the state after this event also when nothing happens yet.
                 __0.On_boardPart.GoToStateOnEvent = __0.fsm.CurrentState;
-                if (!CameraPath.IsActive) LmpClient.MainSystem.Singleton.StartCoroutine(GoIn(__0, __1, airlock.transform));
+                if (!CameraPath.IsActive) MainSystem.Singleton.StartCoroutine(GoIn(__0, __1, airlock.transform));
                 return false;
             }
 
@@ -85,8 +95,6 @@ namespace LmpFreeIva
         }
 
         private static void PostfixStandAtHatch(ref IEnumerator __result) => __result = ComeIn(__result);
-
-        private static bool _isAboard;
 
         private static IEnumerator ComeIn(IEnumerator freeIva)
         {
@@ -130,7 +138,7 @@ namespace LmpFreeIva
 
             var eyes = InternalCamera.Instance.transform;
             CameraPath.Begin(kerbal.from, InternalSpace.InternalToWorld(eyes.position), InternalSpace.InternalToWorld(eyes.rotation), true);
-            LmpClient.MainSystem.Singleton.StartCoroutine(StepBack(kerbal.to));
+            MainSystem.Singleton.StartCoroutine(StepBack(kerbal.to));
         }
 
         private static IEnumerator StepBack(Part kerbal)
