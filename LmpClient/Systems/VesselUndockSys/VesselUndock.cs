@@ -1,6 +1,7 @@
 using LmpClient.Extensions;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.VesselPositionSys;
+using LmpClient.Systems.VesselProtoSys;
 using LmpClient.VesselUtilities;
 using System;
 using System.Linq;
@@ -31,6 +32,9 @@ namespace LmpClient.Systems.VesselUndockSys
 
             var vessel = FlightGlobals.FindVessel(VesselId);
             if (vessel == null) return;
+
+            //They would bring back the parts that leave now
+            VesselProtoSystem.Singleton.DropOldVersions(VesselId, v => v.GameTime <= GameTime && v.HasPart(PartFlightId));
 
             var protoPart = vessel.protoVessel.GetProtoPart(PartFlightId);
             if (protoPart != null)

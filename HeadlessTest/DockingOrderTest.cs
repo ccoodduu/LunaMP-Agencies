@@ -157,6 +157,29 @@ public class DockingOrderTest
     }
 
     [TestMethod]
+    public async Task NobodyGetsADockedVesselBackBeforeTheMergedOneCameAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        var token = deadline.Token;
+        await using var server = await ServerProcess.StartAsync(TestContext, token, settings => settings.GameMode = GameMode.Sandbox);
+        await using var host = new BotClient("Host", "host-" + Guid.NewGuid().ToString("N"));
+        await using var guest = new BotClient("Guest", "guest-" + Guid.NewGuid().ToString("N"));
+        var ids = await LaunchAsync(server.Port, token, (host, 1001), (guest, 2001));
+        Guid station = ids[0], ship = ids[1];
+
+        guest.CompleteDock(Guid.Empty, Guid.Empty, station, 1001, ship, 2001, "");
+        await host.WaitForAsync<VesselCoupleSnapshot>(s => s.CoupledVesselId == ship, token);
+        // Every game asks for the vessels that it lacks now and then, and the host may have sent the ship before it heard of the docking.
+        host.UploadVessel(ship, Vessel(ship, 2001));
+        guest.RequestVessels();
+        await guest.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == station, token);
+        guest.UploadVessel(station, Vessel(station, 1001, 2001));
+        await guest.WaitForAsync<VesselRemoveSnapshot>(s => s.VesselId == ship, token);
+
+        Assert.IsFalse(guest.Unread.OfType<VesselProtoSnapshot>().Any(s => s.VesselId == ship));
+    }
+
+    [TestMethod]
     public async Task ACopyWithoutTheDockedVesselOnlyCountsAfterAnUndockingAsync()
     {
         using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(1));
