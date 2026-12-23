@@ -1496,6 +1496,41 @@ NEW_AGENCY_FUNDS = 25000
 
 
 def scene_change(games):
+    """An admin removes a craft of B while a scene of A loads. KSP begins the scene with the game that it saved before. A must still see that
+    the craft is gone and its crew at home."""
+    loader, other = games
+    pilot = []
+
+    def begin_a_flight():
+        pilot[:] = loader.send("launch", "VAB/Jumping Flea.craft", "Runway")
+
+    loader.send("scene", "TRACKSTATION")
+    loader.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION")
+    for scene, change in (("FLIGHT", begin_a_flight), ("SPACECENTER", lambda: loader.send("scene", "SPACECENTER"))):
+        crew = launch(other, STATION, "LaunchPad")
+        other.send("orbit", 120)
+        wait("the craft is in orbit", 30, lambda: active(other)["situation"] == "ORBITING" and not active(other)["packed"], other)
+        craft = active(other)["id"]
+        to_space_center(other)
+        wait(f"{loader.name} knows the craft", 30, lambda: craft in vessels(loader), loader)
+        if scene == "FLIGHT":
+            to_space_center(loader)
+        change()
+        server.command("/clearvessels * orbiting * *")
+        wait("the server removes the craft", 5, lambda: server.printed(f"Removed vessel: {craft}"))
+        loader.until("the scene is loaded", 120, lambda s: s["scene"] == scene and s["sceneAge"] > 5)
+        kerbals = [loader.send("agency")["kerbals"][name] for name in crew]
+        left = vessels(loader) if scene == "FLIGHT" else vessels_from_station(loader)
+        print(f"     {scene}: the craft is left: {craft in left}, its crew is {kerbals}")
+        if craft in left or set(kerbals) != {"Available"}:
+            raise AssertionError(f"{loader.name} has not heard what happened")
+    kerbals_are(games, pilot, 5)
+
+
+NEW_AGENCY_FUNDS = 25000
+
+
+def scene_change(games):
     """An admin removes a craft of B while the flight of A loads. KSP then loads the game that it saved before. A must still see that the
     craft is gone and its crew at home."""
     loader, other = games
