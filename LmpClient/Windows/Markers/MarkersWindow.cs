@@ -39,9 +39,12 @@ namespace LmpClient.Windows.Markers
         private static bool HasText => _newText.Trim().Length > 0;
 
         /// <summary>
-        /// Where craft are hidden from rivals, a marker should not tell them where to look unless the player wants that.
+        /// Where craft are hidden from rivals, a marker should not tell them where to look unless the player wants that. Also when there are no
+        /// rivals yet: they would find the marker when they come.
         /// </summary>
-        private static bool OnlyAgency => SeveralAgencies && (_onlyAgencyChoice ?? SettingsSystem.ServerSettings.AgencyHideCraft);
+        private static bool OnlyAgency => _onlyAgencyChoice ?? SettingsSystem.ServerSettings.AgencyHideCraft;
+
+        private static bool AgenciesMatter => SeveralAgencies || SettingsSystem.ServerSettings.AgencyHideCraft;
 
         public override bool Display
         {
@@ -63,6 +66,14 @@ namespace LmpClient.Windows.Markers
         {
             WindowRect = FixWindowPos(GUILayout.Window(6726 + MainSystem.WindowOffset, WindowRect, DrawContent, MarkersTexts.Title,
                 GUILayout.MinWidth(WindowWidth), GUILayout.MinHeight(WindowHeight)));
+        }
+
+        /// <summary>
+        /// The next server may have other rules.
+        /// </summary>
+        protected override void NetworkEventHandler(ClientState state)
+        {
+            if (state <= ClientState.Disconnected) _onlyAgencyChoice = null;
         }
 
         public override void OnHide()
@@ -98,7 +109,7 @@ namespace LmpClient.Windows.Markers
             GUI.SetNextControlName(TextField);
             _newText = GUILayout.TextField(_newText, MarkerList.MaxLength);
             GUILayout.EndHorizontal();
-            if (SeveralAgencies)
+            if (AgenciesMatter)
             {
                 var only = GUILayout.Toggle(OnlyAgency, MarkersTexts.OnlyAgency);
                 if (only != OnlyAgency) _onlyAgencyChoice = only;
@@ -166,7 +177,7 @@ namespace LmpClient.Windows.Markers
             var body = MarkerPlace.BodyOf(marker);
             var details = $"{MarkersTexts.Place(marker, body ? body.bodyDisplayName.LocalizeRemoveGender() : marker.Body)}, {MarkersTexts.SetBy(marker)}";
             if (MarkerLabels.TryGetDistance(marker, out var distance)) details += $", {MarkersTexts.Distance(distance)}";
-            return marker.AgencyId == Guid.Empty || !SeveralAgencies ? details : $"{details}. {MarkersTexts.OnlyAgency}.";
+            return marker.AgencyId == Guid.Empty || !AgenciesMatter ? details : $"{details}. {MarkersTexts.OnlyAgency}.";
         }
 
         private static void DrawMarker(SharedMarker marker)
@@ -193,7 +204,7 @@ namespace LmpClient.Windows.Markers
             GUILayout.BeginVertical();
             GUI.SetNextControlName(TextField + "Change");
             _changedText = GUILayout.TextField(_changedText, MarkerList.MaxLength);
-            if (SeveralAgencies && marker.OwnerAgencyId == AgencySystem.Singleton.MyAgencyId)
+            if (AgenciesMatter && marker.OwnerAgencyId == AgencySystem.Singleton.MyAgencyId)
                 _changedOnlyAgency = GUILayout.Toggle(_changedOnlyAgency, MarkersTexts.OnlyAgency);
             GUILayout.EndVertical();
             var save = GUILayout.Button(MarkersTexts.Save, GUILayout.ExpandWidth(false));
