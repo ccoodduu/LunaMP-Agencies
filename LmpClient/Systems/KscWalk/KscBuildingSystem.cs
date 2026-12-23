@@ -49,6 +49,8 @@ namespace LmpClient.Systems.KscWalk
         /// <summary>The kerbal at the door while we are in the VAB, the SPH or the tracking station.</summary>
         private Guid _waitingVessel;
         private string _waitingKerbal;
+        /// <summary>KSP forgets it in a flight, but not in the overview.</summary>
+        private ConfigNode _unfinishedCraft;
         private bool _cameOut;
 
         private static BuildingsText Text => LocalizationContainer.BuildingsText;
@@ -129,6 +131,7 @@ namespace LmpClient.Systems.KscWalk
                 return false;
             }
 
+            _unfinishedCraft = ShipConstruction.ShipConfig;
             FlightDriver.StartAndFocusVessel("persistent", index);
             return true;
         }
@@ -257,6 +260,7 @@ namespace LmpClient.Systems.KscWalk
         {
             _waitingVessel = Guid.Empty;
             _waitingKerbal = null;
+            _unfinishedCraft = null;
         }
 
         private static bool TryFindDoor(Vessel vessel, out KscBuilding building, out Vector3 way)
@@ -345,7 +349,8 @@ namespace LmpClient.Systems.KscWalk
             if (_waitingVessel == Guid.Empty) return;
 
             _cameOut = FlightGlobals.ActiveVessel && FlightGlobals.ActiveVessel.id == _waitingVessel;
-            if (!_cameOut) LockSystem.Singleton.ReleaseAllVesselLocks(new[] { _waitingKerbal }, _waitingVessel);
+            if (_cameOut) ShipConstruction.ShipConfig = _unfinishedCraft;
+            else LockSystem.Singleton.ReleaseAllVesselLocks(new[] { _waitingKerbal }, _waitingVessel);
             ForgetKerbal();
         }
     }

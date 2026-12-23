@@ -58,6 +58,17 @@ namespace LmpTestHarness
             return null;
         }
 
+        /// <summary>
+        /// Puts a craft on the drawing board, and answers how many parts are on it.
+        /// </summary>
+        internal static object Build(string[] args)
+        {
+            EditorLogic.LoadShipFromFile(System.IO.Path.Combine(KSPUtil.ApplicationRootPath, "Ships", args[0]));
+            return Built();
+        }
+
+        internal static object Built() => EditorLogic.fetch.ship.parts.Count;
+
         internal static object SetLevel(string[] args)
         {
             Facility(Named(args[0])).SetLevel(int.Parse(args[1]));

@@ -4332,7 +4332,7 @@ def go_in(game, building, door=0):
 
 
 SCENES = {"VehicleAssembly": "EDITOR", "SpaceplaneHangar": "EDITOR", "TrackingStation": "TRACKSTATION"}
-WINDOWS = ("MissionControl", "AstronautComplex", "Administration", "Research")
+OPENS_WINDOW = ("MissionControl", "AstronautComplex", "Administration", "Research")
 
 
 def is_inside(game, building):
@@ -4386,7 +4386,7 @@ def buildings(games):
     for game, other in ((visitor, theirs), (watcher, mine)):
         wait(f"{game.name} sees the other kerbal", 60, lambda: see(game, other) and see(game, other)["loaded"], game)
 
-    for building in WINDOWS:
+    for building in OPENS_WINDOW:
         watcher.send("godoor", building, 0, 7)
         if not career and building != "AstronautComplex":
             visitor.send("godoor", building, 0)
@@ -4452,8 +4452,16 @@ def leave_buildings(games):
     both_go_in("VehicleAssembly")
     print("     both were in the same building, and each has its own kerbal again", flush=True)
 
+    place = go_in(visitor, "VehicleAssembly")
+    is_inside(visitor, "VehicleAssembly")
+    built = visitor.send("build", "VAB/Jumping Flea.craft")
+    visitor.send("leavebuilding")
+    came_out(visitor, watcher, mine, *place)
     go_in(visitor, "VehicleAssembly")
     is_inside(visitor, "VehicleAssembly")
+    wait("the craft on the drawing board is still there", 20, lambda: visitor.send("built") == built, visitor)
+    print(f"     a craft of {built} parts stayed in the VAB while its builder was outside", flush=True)
+
     watcher.send("disconnect")
     join(watcher)
     goes_on_with(watcher, theirs)
