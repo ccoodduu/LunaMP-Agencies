@@ -118,6 +118,15 @@ namespace LmpTestHarness
             .Select(p => p.fsm?.currentStateName).ToList();
 
         /// <summary>
+        /// Sends the active vessel so that the other games build it again, as after an experiment.
+        /// </summary>
+        public static object Resend(string[] args)
+        {
+            LmpClient.Systems.VesselProtoSys.VesselProtoSystem.Singleton.MessageSender.SendVesselMessage(FlightGlobals.ActiveVessel, true, "Test");
+            return null;
+        }
+
+        /// <summary>
         /// Whether KSP moves the vessel, and which parts LMP protects because they belong to somebody else.
         /// </summary>
         public static object Forces(string[] args)
