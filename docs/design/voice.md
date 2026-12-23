@@ -1,0 +1,44 @@
+# Voice in the game
+
+Players talk to each other in the game. Kerbals who stand together hear each other from where they stand, louder when close. Everybody else is on the
+radio.
+
+## How
+
+- **Sound.** Unity records the microphone. [Concentus](https://github.com/lostromb/concentus), the Opus codec in plain C#, makes 16 kbit/s of it in
+  frames of 20 ms. Its license (BSD, 3 clauses) allows shipping it and goes into the zip. The codec runs beside the game's main loop.
+- **Bandwidth.** Two frames in a message, 25 messages per second: about 3.6 KB/s per speaker with all headers, and nothing while nobody speaks.
+- **On the way.** Voice is the only user of Lidgren's plain unreliable delivery, so it never waits for other messages, nor they for it. The server passes it on
+  without looking into it. That also works through a friend's game over Steam.
+- **Arriving.** Each speaker has a buffer that waits 60 ms, longer (up to 240 ms) when messages come late, and shorter again after a while. A lost
+  frame is silence with soft edges; nothing is repeated.
+
+## Where a voice comes from
+
+- **Together**: both on foot within 30 m of each other, or both aboard the same vessel. Full loudness up to 2 m, then falling to 40 % at 30 m. Farther apart in
+  the same vessel it stays at 40 %. Left or right as the camera shows the other kerbal. The distance is from kerbal to kerbal, not from the camera.
+- **Radio**: everybody else, for example in the space center, in another vessel, or one on foot and one inside. Always 40 %, and thin (300 to 3000 Hz).
+- A kerbal that the game hides from the player (`AgencyHideCraft`) is always on the radio. Vacuum does not matter. On foot the change back to radio happens at 33 m, and both sounds fade into each other.
+
+## The five questions
+
+- **What the player sees.** A window *Voice*, opened from the status window and the options: on or off, hold a key (default, right Ctrl) or open microphone
+  with a threshold, which microphone, only my agency, and for each player a volume and a mute. While voice is on, a sign on the screen says that the
+  microphone is open, whether it sends, and who talks. Voice is off until the player turns it on, and only then the microphone opens.
+- **Who decides.** Each player whether to take part, whom to hear and how loud. The host whether there is voice at all (`Voice` in
+  `GeneralSettings.xml`, on by default). *Only my agency* works both ways: the server does not give the voice to others, nor theirs to the player.
+- **Messages.** `VoiceState` (reliable): takes part, only my agency. Sent when voice is turned on or off or that choice changes. `VoiceSound`
+  (unreliable): number of the first frame, the frames, and the speaker, whom the server fills in. The server passes sound on only from and to players who take part. It takes at
+  most 4.5 KB/s from each player, with one second in advance, and drops the rest. When the host turned voice off, that is one bit at the end of LMP's settings.
+- **A player who joins later** tells the server that voice is on and hears whoever speaks next. The server keeps the states in memory only.
+- **A player without a microphone** only listens. No other mod is needed. Without FreeIva a kerbal aboard is where it sits.
+
+## Privacy
+
+Nothing that is said is stored or logged. While voice is off, no code of it runs and no message is sent. LMP does not encrypt, so the host, and the friend whose
+game a guest came through, could listen with a changed program.
+
+## Proof
+
+The cloud has neither microphone nor speakers. Both sit behind small interfaces, and the tests use a generated tone. Whether it sounds good only two people can say
+(GAME-TESTS.md).
