@@ -40,6 +40,28 @@ namespace LmpTestHarness
         }
 
         /// <summary>
+        /// Puts the active vessel the given meters higher, where it starts to fall.
+        /// </summary>
+        public static object Lift(string[] args)
+        {
+            var vessel = FlightGlobals.ActiveVessel;
+            vessel.IgnoreGForces(50);
+            vessel.SetPosition(vessel.transform.position + (Vector3)vessel.upAxis * (float)Number(args[0]));
+            SetVelocity(vessel, Vector3.zero);
+            return null;
+        }
+
+        /// <summary>
+        /// Deploy, CutParachute or Repack, as with the buttons of the parachute.
+        /// </summary>
+        public static object Chute(string[] args)
+        {
+            foreach (var parachute in FlightGlobals.ActiveVessel.FindPartModulesImplementing<ModuleParachute>())
+                parachute.Events[args[0]].Invoke();
+            return null;
+        }
+
+        /// <summary>
         /// Puts a free docking port of the active vessel in front of one of the target and lets it drift in, so KSP docks them itself.
         /// </summary>
         public static object Approach(string[] args)

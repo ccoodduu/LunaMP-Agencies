@@ -1730,10 +1730,37 @@ def delay(games):
         raise AssertionError(f"seen too late or not smoothly: {late}")
 
 
+def repack(games):
+    """A opens the parachute of a rocket, cuts it, packs it again and opens it a second time. B sees all of it without an
+    engineer."""
+    owner, watcher = games
+    launch(owner, "VAB/Jumping Flea.craft", "LaunchPad")
+    launch(watcher, "VAB/Jumping Flea.craft", "Runway")
+    rocket = next(v["id"] for v in owner.send("dump")["vessels"] if v["active"])
+    wait(f"{watcher.name} loads the rocket", 60, lambda: see(watcher, rocket) and see(watcher, rocket)["loaded"], watcher)
+    owner.send("skills", False)
+    watcher.send("skills", True)
+
+    def both(state):
+        for game in games:
+            wait(f"the parachute is {state} for {game.name}", 60, lambda: see(game, rocket)["parachutes"] == [state], game)
+
+    for time_ in ("first", "second"):
+        owner.send("lift", 1200)
+        owner.send("chute", "Deploy")
+        both("DEPLOYED")
+        print(f"     {time_} time: open for both")
+        if time_ == "first":
+            owner.send("chute", "CutParachute")
+            both("CUT")
+            owner.send("chute", "Repack")
+            both("STOWED")
+
+
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc,
     docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, seat, action_groups, aboard, copilot, board,
-    split, delay)}
+    split, delay, repack)}
 
 
 def health(games):

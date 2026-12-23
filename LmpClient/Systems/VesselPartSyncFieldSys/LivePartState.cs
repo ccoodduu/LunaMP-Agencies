@@ -31,11 +31,29 @@ namespace LmpClient.Systems.VesselPartSyncFieldSys
             {
                 parachute.CutParachute();
             }
-            else if (value != nameof(ModuleParachute.deploymentStates.STOWED))
+            else
             {
-                // LMP does not see that a parachute is packed again. For other parachutes KSP asks for an engineer on our vessel.
-                if (parachute is ModuleEvaChute) parachute.Repack();
-                parachute.Deploy();
+                Pack(parachute);
+                if (value == nameof(ModuleParachute.deploymentStates.STOWED)) parachute.Disarm();
+                else parachute.Deploy();
+            }
+        }
+
+        /// <summary>
+        /// KSP only lets an engineer pack a parachute. It would look for one on our vessel and not on that of its owner.
+        /// </summary>
+        private static void Pack(ModuleParachute parachute)
+        {
+            var rules = HighLogic.CurrentGame.Parameters.CustomParams<GameParameters.AdvancedParams>();
+            var kerbalsHaveSkills = rules.EnableKerbalExperience;
+            rules.EnableKerbalExperience = false;
+            try
+            {
+                parachute.Repack();
+            }
+            finally
+            {
+                rules.EnableKerbalExperience = kerbalsHaveSkills;
             }
         }
     }
