@@ -189,6 +189,24 @@ namespace ServerTest
             Assert.AreEqual("start", File.ReadAllText(Path.Combine(Universe, "StartTime.txt")));
         }
 
+        /// <summary>Windows locks files, Linux does not, so this is about the rule and not about a real lock.</summary>
+        [TestMethod]
+        public void AFileThatIsLockedForAMomentIsTriedAgain()
+        {
+            var tries = 0;
+            void Locked(int times)
+            {
+                if (++tries <= times) throw tries % 2 == 0 ? new IOException("in use") : new UnauthorizedAccessException("in use");
+            }
+
+            UniverseSwap.Patiently(() => Locked(3));
+            Assert.AreEqual(4, tries);
+            Assert.ThrowsException<UnauthorizedAccessException>(() => UniverseSwap.Patiently(() => throw new UnauthorizedAccessException("for ever"), TimeSpan.FromSeconds(0.3)));
+            tries = 0;
+            Assert.ThrowsException<InvalidDataException>(() => UniverseSwap.Patiently(() => { tries++; throw new InvalidDataException("damaged"); }));
+            Assert.AreEqual(1, tries);
+        }
+
         /// <summary>The server can be killed between any two steps. The next start finds one of these folders.</summary>
         [DataTestMethod]
         [DataRow("unpacking|", "StartTime.txt Vessels/a.txt", "old", DisplayName = "the zip was half unpacked")]

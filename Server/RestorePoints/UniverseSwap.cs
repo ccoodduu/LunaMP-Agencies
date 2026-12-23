@@ -1,6 +1,8 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading;
 
 namespace Server.RestorePoints
 {
@@ -12,6 +14,7 @@ namespace Server.RestorePoints
     internal static class UniverseSwap
     {
         public const string Folder = ".going-back";
+        private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
 
         /// <summary>Throws when it did not work. Then the universe is as before.</summary>
         public static void Run(string universe, Action<string> unpack)
@@ -22,11 +25,11 @@ namespace Server.RestorePoints
             {
                 Directory.CreateDirectory(unpacking);
                 unpack(unpacking);
-                Directory.Move(unpacking, Path.Combine(universe, Folder, "complete"));
+                Patiently(() => Directory.Move(unpacking, Path.Combine(universe, Folder, "complete")));
             }
             catch (Exception)
             {
-                Directory.Delete(Path.Combine(universe, Folder), true);
+                Delete(Path.Combine(universe, Folder));
                 throw;
             }
 
@@ -49,24 +52,44 @@ namespace Server.RestorePoints
                 }
                 catch (Exception)
                 {
-                    Directory.Move(complete, Place("refused"));
+                    Patiently(() => Directory.Move(complete, Place("refused")));
                     MoveContent(leaving, universe);
-                    Directory.Delete(Path.Combine(universe, Folder), true);
+                    Delete(Path.Combine(universe, Folder));
                     throw;
                 }
 
-                Directory.Move(complete, arriving);
+                Patiently(() => Directory.Move(complete, arriving));
             }
 
             if (Directory.Exists(arriving))
             {
                 MoveContent(arriving, universe);
                 // The old universe goes first: alone it would mean that it has to come back.
-                if (Directory.Exists(leaving)) Directory.Delete(leaving, true);
+                if (Directory.Exists(leaving)) Delete(leaving);
             }
             else if (Directory.Exists(leaving)) MoveContent(leaving, universe);
 
-            Directory.Delete(Path.Combine(universe, Folder), true);
+            Delete(Path.Combine(universe, Folder));
+        }
+
+        private static void Delete(string folder) => Patiently(() => { if (Directory.Exists(folder)) Directory.Delete(folder, true); });
+
+        /// <summary>On Windows a virus scanner, a backup or an open window of the explorer can lock a file or folder for a moment.</summary>
+        internal static void Patiently(Action action, TimeSpan? patience = null)
+        {
+            var started = Stopwatch.StartNew();
+            while (true)
+            {
+                try
+                {
+                    action();
+                    return;
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException && started.Elapsed < (patience ?? Patience))
+                {
+                    Thread.Sleep(100);
+                }
+            }
         }
 
         /// <summary>The folder holds a part of each universe. Nobody may play in it.</summary>
@@ -81,8 +104,11 @@ namespace Server.RestorePoints
             foreach (var path in Directory.GetFileSystemEntries(from).Where(p => Path.GetFileName(p) is not (Folder or UniverseArchive.Screenshots)))
             {
                 var target = Path.Combine(to, Path.GetFileName(path));
-                if (Directory.Exists(path)) Directory.Move(path, target);
-                else File.Move(path, target);
+                Patiently(() =>
+                {
+                    if (Directory.Exists(path)) Directory.Move(path, target);
+                    else File.Move(path, target);
+                });
             }
         }
     }
