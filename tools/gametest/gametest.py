@@ -1044,7 +1044,7 @@ def undock_at_once(games):
         wait("A controls both", 10, lambda: active(guest)["control"] == f"Player{host.name}", guest)
         time.sleep(2)
         protected = [game.send("forces", station) for game in games]
-        if f"0 of {parts} " not in protected[0] or f"{parts} of {parts} " not in protected[1]:
+        if f", 0 of {parts} " not in protected[0] or f", {parts} of {parts} " not in protected[1]:
             raise AssertionError(f"only the pilot's game may break parts: {protected}")
 
         host.send(busy_with, seats[0][0])
