@@ -329,6 +329,9 @@
     <Compile Include="Systems\Markers\MarkerWaypoints.cs" />
     <Compile Include="Windows\Markers\MarkersTexts.cs" />
     <Compile Include="Windows\Markers\MarkersWindow.cs" />
+    <Compile Include="Windows\MissionControl\FlightReport.cs" />
+    <Compile Include="Windows\MissionControl\MissionControlTexts.cs" />
+    <Compile Include="Windows\MissionControl\MissionControlWindow.cs" />
     <Compile Include="Systems\Admin\AdminMessageHandler.cs" />
     <Compile Include="Systems\Admin\AdminMessageSender.cs" />
     <Compile Include="Systems\Admin\AdminSystem.cs" />

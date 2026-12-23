@@ -2414,6 +2414,7 @@ def hidden_plan(games):
     ship = active(pilot)["id"]
     pilot.send("share", agency, "false")
     rival.send("map", "true")
+    rival.send("openwindow", "MissionControl.MissionControlWindow", "true")
     pilot.send("plan", "save", 600, 200)
     wait("the rival's game has the plan", 15, lambda: rival.send("plans")["saved"].get(ship), rival)
 
@@ -2424,9 +2425,11 @@ def hidden_plan(games):
         pilot.send("share", agency, str(shared).lower())
         wait(f"the rival {'sees' if shared else 'does not see'} the craft", 15, lambda: vessels(rival)[ship]["visible"] == shared, rival)
         time.sleep(2)
-        print(f"     shared {shared}: the map shows the plans of {len(drawn())} craft", flush=True)
-        if drawn() != [ship] * shared:
-            raise AssertionError(f"the map of the rival shows the plans of {drawn()}")
+        followed = [flight for flight, _ in rival.send("flights")]
+        print(f"     shared {shared}: the map shows the plans of {len(drawn())} craft, mission control lists {len(followed)} flights", flush=True)
+        if drawn() != [ship] * shared or (ship in followed) != shared:
+            raise AssertionError(f"the map of the rival shows the plans of {drawn()}, and mission control the flights {followed}")
+    rival.send("openwindow", "MissionControl.MissionControlWindow", "false")
 
 
 def markers(games):
@@ -2514,13 +2517,80 @@ def markers(games):
     until("all markers are gone", lambda a, b: not a and not b)
 
 
+def mission_control(games):
+    """B stays on the ground and follows A's flight, first from the space center, then from the tracking station: the numbers in B's window are
+    those of A's own vessel, which is not loaded in B's game."""
+    pilot, ground = games
+    ground.send("openwindow", "MissionControl.MissionControlWindow", "true")
+    launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad")
+    rocket = active(pilot)["id"]
+    wait("the rocket is in the list", 30, lambda: ground.send("flights") == [[rocket, f"Player{pilot.name}"]], ground)
+    on_pad = ground.send("report", rocket)["report"]
+    pilot.send("ignite")
+    path = []
+    for _ in range(12):
+        time.sleep(1)
+        report = ground.send("report", rocket)["report"]
+        path.append((round(report["Altitude"]), round(report["Speed"]), report["Throttle"], report["Situation"]))
+        if len(path) == 5:
+            ground.shot("missionlaunch", whole_screen=True)
+    print(f"     {on_pad['Situation']}, then {path}")
+    if max(p[0] for p in path) < on_pad["Altitude"] + 300 or max(p[1] for p in path) < 50 or path[2][2] != 1:
+        raise AssertionError("mission control does not see the launch")
+
+    to_orbit(pilot, 300)
+    ship = active(pilot)["id"]
+    pilot.send("plan", "add", 900, 0, 0, 200)
+    pilot.send("throttle", 0.5)
+    pilot.send("drain", "MonoPropellant", 0.25)
+    exact = ("Name", "Pilot", "Situation", "Stage", "Crew", "Throttle")
+    close = {"Altitude": 200, "Speed": 1, "Apoapsis": 500, "Periapsis": 500, "MissionTime": 3}
+
+    def same():
+        seen.update({game.name: game.send("report", ship) for game in games})
+        mine, theirs = (seen[game.name]["report"] for game in games)
+        differ = [name for name in exact if mine[name] != theirs[name]]
+        differ += [name for name, limit in close.items() if None in (mine[name], theirs[name]) or abs(mine[name] - theirs[name]) > limit]
+        nodes = [report["NextManeuver"] or {} for report in (mine, theirs)]
+        if not nodes[0] or any(abs(nodes[0][part] - nodes[1].get(part, 0)) > 0.02 for part in ("Time", "Prograde")):
+            differ.append("NextManeuver")
+        amounts = [{r["Name"]: (r["Amount"], r["Capacity"]) for r in report["Resources"]} for report in (mine, theirs)]
+        if set(amounts[0]) != set(amounts[1]) or any(abs(amounts[0][n][i] - amounts[1][n][i]) > 0.02 * amounts[0][n][1] for n in amounts[0] for i in (0, 1)):
+            differ.append("Resources")
+        seen["differ"] = differ
+        return not differ
+
+    for scene in ("SPACECENTER", "TRACKSTATION"):
+        seen = {}
+        if scene == "TRACKSTATION":
+            pilot.send("throttle", 0.25)
+            pilot.send("plan", "change", 0, 250)
+            ground.send("scene", scene)
+            ground.until("tracking station", 60, lambda s: s["scene"] == scene)
+        try:
+            wait(f"both see the same numbers, {scene}", 20, same)
+        except TimeoutError as error:
+            raise TimeoutError(f"{error}: {json.dumps(seen)}") from None
+        there = seen[ground.name]
+        report = there["report"]
+        print(f"     {there['scene']}, loaded {there['loaded']}: { {k: v for k, v in report.items() if k != 'Resources'} }, "
+              f"{[(r['Name'], round(r['Amount']), round(r['Capacity'])) for r in report['Resources']]}")
+        if there["loaded"] or there["scene"] != scene or not report["Resources"] or not report["Crew"]:
+            raise AssertionError("this proves nothing")
+        ground.shot(f"mission{scene.lower()}", whole_screen=True)
+
+    to_space_center(pilot)
+    wait("nobody flies, so the list is empty", 20, lambda: ground.send("flights") == [], ground)
+    ground.send("openwindow", "MissionControl.MissionControlWindow", "false")
+
+
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, rejoin, restart, warp, bases,
     sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
     seat_and_gone, action_groups, aboard, copilot, board, split, missing_part, fairings, hidden_craft, regroup, presets, same_mods,
     guests, burns_up, three_meet, three_on_foot, three_warp, three_docking, three_aboard, three_agencies, two_against_one,
     shared_milestones, late_meeting, assemblies, maneuvers,
-    hidden_plan, markers)}
+    hidden_plan, markers, mission_control)}
 
 
 def needed_players(name):

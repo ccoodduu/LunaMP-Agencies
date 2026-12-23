@@ -14,6 +14,7 @@ using LmpClient.Windows.Chat;
 using LmpClient.Windows.CraftLibrary;
 using LmpClient.Windows.Debug;
 using LmpClient.Windows.Markers;
+using LmpClient.Windows.MissionControl;
 using LmpClient.Windows.Options;
 using LmpClient.Windows.Screenshots;
 using LmpClient.Windows.Systems;
@@ -48,6 +49,8 @@ namespace LmpClient.Windows.Status
             GUILayout.BeginHorizontal();
             MarkersWindow.Singleton.Display = GUILayout.Toggle(MarkersWindow.Singleton.Display,
                 new GUIContent(MarkersTexts.Button, MarkersTexts.ButtonTooltip), ToggleButtonStyle);
+            MissionControlWindow.Singleton.Display = GUILayout.Toggle(MissionControlWindow.Singleton.Display,
+                new GUIContent(MissionControlTexts.Button, MissionControlTexts.ButtonTooltip), ToggleButtonStyle);
             GUILayout.EndHorizontal();
         }
 

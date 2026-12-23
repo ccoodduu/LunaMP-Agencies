@@ -53,6 +53,11 @@ namespace LmpClient.Systems.VesselFlightStateSys
         public static ConcurrentDictionary<Guid, FlightStateQueue> TargetFlightStateQueue { get; } =
             new ConcurrentDictionary<Guid, FlightStateQueue>();
 
+        /// <summary>
+        /// The throttle of every vessel that another player flies, also of those far away, for mission control
+        /// </summary>
+        public static ConcurrentDictionary<Guid, float> LastThrottle { get; } = new ConcurrentDictionary<Guid, float>();
+
         #endregion
 
         #region Base overrides
@@ -126,6 +131,7 @@ namespace LmpClient.Systems.VesselFlightStateSys
             FlyByWireDictionary.Clear();
             CurrentFlightState.Clear();
             TargetFlightStateQueue.Clear();
+            LastThrottle.Clear();
         }
 
         #endregion
@@ -174,6 +180,7 @@ namespace LmpClient.Systems.VesselFlightStateSys
             FlyByWireDictionary.TryRemove(vesselId, out _);
             CurrentFlightState.TryRemove(vesselId, out _);
             TargetFlightStateQueue.TryRemove(vesselId, out _);
+            LastThrottle.TryRemove(vesselId, out _);
 
             var vessel = FlightGlobals.FindVessel(vesselId);
             if (vessel != null)
