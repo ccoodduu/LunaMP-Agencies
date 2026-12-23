@@ -85,6 +85,25 @@ namespace LmpCommonTest
             Assert.AreEqual("0,12,0", Part(merged, "engine_3")["pos"]);
         }
 
+        [TestMethod]
+        public void APartThatBothPutSomewhereElseHangsOnOnePart()
+        {
+            var common = Rocket();
+            Put(common, "fin_7", "tank_2", "1,8,0");
+            var mine = CraftNode.Parse(common.ToString());
+            Remove(mine, "fin_7");
+            Put(mine, "fin_7", "pod_1", "1,10,0");
+            var theirs = CraftNode.Parse(common.ToString());
+            Remove(theirs, "fin_7");
+            Put(theirs, "fin_7", "engine_3", "1,6,0");
+
+            var merged = Merge(common, mine, theirs);
+
+            CollectionAssert.AreEquivalent(new[] { "pod_1", "tank_2", "engine_3", "fin_7" }, Ids(merged));
+            Assert.AreEqual("pod_1", merged.Nodes.Single(n => n.All("link").Contains("fin_7"))["part"]);
+            Assert.AreEqual("1,10,0", Part(merged, "fin_7")["pos"]);
+        }
+
         /// <summary>
         /// KSP saves places in the room. The fin would stay in the air where the tank was.
         /// </summary>

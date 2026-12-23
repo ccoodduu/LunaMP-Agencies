@@ -17,9 +17,13 @@ namespace LmpCommon.Craft
 
         private static CraftNode Merge(CraftNode common, CraftNode mine, CraftNode theirs)
         {
+            // Two new roots at once cannot be combined without a loss of parts.
+            if (Root(mine) != Root(common) && Root(theirs) != Root(common) && Root(mine) != Root(theirs)) return theirs;
+
             var before = Parts(common);
             var ours = Parts(mine);
             var other = Parts(theirs);
+            var parents = MergeParents(ParentsOf(common), ParentsOf(mine), ParentsOf(theirs));
 
             var parts = new Dictionary<string, CraftNode>();
             foreach (var part in other)
@@ -33,7 +37,7 @@ namespace LmpCommon.Craft
 
             var merged = new CraftNode { Name = theirs.Name, Values = MergeValues(common.Values, mine.Values, theirs.Values) };
             merged.Nodes.AddRange(theirs.Nodes.Where(n => n.Name != Part));
-            merged.Nodes.AddRange(Connected(RootOf(common, mine, theirs), parts, Places(ours), Places(other)));
+            merged.Nodes.AddRange(Connected(Root(mine) != Root(common) ? Root(mine) : Root(theirs), parts, parents, Places(ours), Places(other)));
             return merged;
         }
 
@@ -50,39 +54,60 @@ namespace LmpCommon.Craft
         }
 
         /// <summary>KSP takes the first part as the root.</summary>
-        private static string RootOf(CraftNode common, CraftNode mine, CraftNode theirs)
+        private static string Root(CraftNode craft) => craft.Nodes.Where(n => n.Name == Part).Select(Id).FirstOrDefault();
+
+        private static Dictionary<string, string> ParentsOf(CraftNode craft)
         {
-            string First(CraftNode craft) => craft.Nodes.Where(n => n.Name == Part).Select(Id).FirstOrDefault();
-            return First(mine) != First(common) ? First(mine) : First(theirs);
+            var parents = new Dictionary<string, string>();
+            foreach (var part in craft.Nodes.Where(n => n.Name == Part))
+                foreach (var child in part.All(Link)) parents[child] = Id(part);
+            return parents;
+        }
+
+        /// <summary>
+        /// Both players can put the same part on different ones. It hangs on one part only.
+        /// </summary>
+        private static Dictionary<string, string> MergeParents(Dictionary<string, string> common, Dictionary<string, string> mine, Dictionary<string, string> theirs)
+        {
+            string Of(Dictionary<string, string> parents, string part) => parents.TryGetValue(part, out var parent) ? parent : null;
+            return mine.Keys.Union(theirs.Keys).ToDictionary(part => part, part => Of(mine, part) != Of(common, part) && Of(mine, part) != null || Of(theirs, part) == null
+                ? Of(mine, part) : Of(theirs, part));
         }
 
         /// <summary>
         /// The parts that still hang on the root, without the connections to others. A part that somebody put on one that the other player
         /// took away goes with it.
         /// </summary>
-        private static List<CraftNode> Connected(string root, Dictionary<string, CraftNode> parts, Dictionary<string, CraftPlace> mine,
-            Dictionary<string, CraftPlace> theirs)
+        private static List<CraftNode> Connected(string root, Dictionary<string, CraftNode> parts, Dictionary<string, string> parents,
+            Dictionary<string, CraftPlace> mine, Dictionary<string, CraftPlace> theirs)
         {
+            var children = parents.Where(p => p.Value != null && p.Key != root && parts.ContainsKey(p.Key)).ToLookup(p => p.Value, p => p.Key);
             var order = new List<string>();
             var next = new Stack<string>();
-            if (root != null) next.Push(root);
-            var seen = new HashSet<string>();
+            if (root != null && parts.ContainsKey(root)) next.Push(root);
             while (next.Count > 0)
             {
                 var id = next.Pop();
-                if (!parts.TryGetValue(id, out var part) || !seen.Add(id)) continue;
+                var part = parts[id];
                 order.Add(id);
-                foreach (var child in part.All(Link).Reverse())
+
+                var links = part.All(Link).Where(children[id].Contains).Distinct().ToList();
+                links.AddRange(children[id].Except(links));
+                part.Values.RemoveAll(v => v.Key == Link && !links.Contains(v.Value));
+                foreach (var child in links.Except(part.All(Link)).ToList()) part.Values.Add(new KeyValuePair<string, string>(Link, child));
+                foreach (var child in Enumerable.Reverse(links))
                 {
                     next.Push(child);
-                    if (parts.TryGetValue(child, out var childPart) && !seen.Contains(child)) Follow(childPart, part, mine, theirs);
+                    Follow(parts[child], part, mine, theirs);
                 }
             }
 
+            var present = new HashSet<string>(order);
             foreach (var id in order)
             {
-                var part = parts[id];
-                part.Values = part.Values.Select(v => WithoutMissing(v, seen)).Where(v => v.Key != null).ToList();
+                bool IsNeighbour(string other) => present.Contains(other) &&
+                                                  (parents.TryGetValue(id, out var up) && up == other || parents.TryGetValue(other, out var down) && down == id);
+                parts[id].Values = parts[id].Values.Select(v => WithoutMissing(v, present, IsNeighbour)).Where(v => v.Key != null).ToList();
             }
 
             return order.Select(id => parts[id]).ToList();
@@ -112,7 +137,7 @@ namespace LmpCommon.Craft
             if (index >= 0) part.Values[index] = new KeyValuePair<string, string>(key, value);
         }
 
-        private static KeyValuePair<string, string> WithoutMissing(KeyValuePair<string, string> value, HashSet<string> present)
+        private static KeyValuePair<string, string> WithoutMissing(KeyValuePair<string, string> value, HashSet<string> present, Func<string, bool> isNeighbour)
         {
             switch (value.Key)
             {
@@ -121,12 +146,12 @@ namespace LmpCommon.Craft
                     return present.Contains(value.Value) ? value : default(KeyValuePair<string, string>);
                 case SurfaceNode:
                     var surface = value.Value.Split(',');
-                    return surface.Length < 2 || present.Contains(surface[1]) ? value : default(KeyValuePair<string, string>);
+                    return surface.Length < 2 || surface[1].Length == 0 || isNeighbour(surface[1]) ? value : default(KeyValuePair<string, string>);
                 case StackNode:
                     // bottom,solidBooster.sm.v2_4294392496_0|-0.4|0_... or bottom,Null_0_0|-0.4|0_...
                     var comma = value.Value.IndexOf(',');
                     var words = value.Value.Substring(comma + 1).Split('_');
-                    if (words.Length < 3 || words[0] == "Null" || present.Contains(words[0] + "_" + words[1])) return value;
+                    if (words.Length < 3 || words[0] == "Null" || isNeighbour(words[0] + "_" + words[1])) return value;
                     words[0] = "Null";
                     words[1] = "0";
                     return new KeyValuePair<string, string>(StackNode, value.Value.Substring(0, comma + 1) + string.Join("_", words));
