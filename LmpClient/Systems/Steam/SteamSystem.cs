@@ -263,13 +263,17 @@ namespace LmpClient.Systems.Steam
         }
 
         /// <summary>
-        /// Saves a game without multiplayer first, like the button in KSP's own menu. Where that one is not there or grey, the player has to
-        /// come to the main menu.
+        /// Saves a game without multiplayer first, like the button in KSP's own menu. Where that one is not there or grey, and in the editor with
+        /// its unsaved craft, the player has to come to the main menu.
         /// </summary>
         private static void LeaveGame(string friendName)
         {
             var scene = HighLogic.LoadedScene;
-            if (MainSystem.NetworkState >= ClientState.Running)
+            if (scene == GameScenes.EDITOR)
+            {
+                LunaScreenMsg.PostScreenMessage(string.Format(Text.LeaveFirst, friendName), 10, ScreenMessageStyle.UPPER_CENTER);
+            }
+            else if (MainSystem.NetworkState >= ClientState.Running)
             {
                 MainSystem.Singleton.DisconnectFromGame();
             }
