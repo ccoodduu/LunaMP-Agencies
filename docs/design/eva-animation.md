@@ -43,3 +43,13 @@ it and its vessel, so the next walk goes on with the same one, also when it stil
 the kerbal is outside together with the vessel. The safety bubble around the launch sites does not hide kerbals. It is
 an ordinary EVA vessel: the other players get it like any launched vessel, no new message or saved data. What happens
 where agencies pay for their designs is in [walk-where-agencies-pay.md](walk-where-agencies-pay.md).
+
+## Gestures
+
+On foot LMP's status window has buttons for four movements: *Salute*, *Hop*, *Look around* and *Fix helmet*. They are the ones that
+KSP plays now and then for a kerbal that stands around, so there is nothing new to send: the pose goes to the others like any
+other. KSP decides when a gesture ends, also when the kerbal walks away. With the jetpack in use KSP does not play them, and the
+buttons are grey.
+
+KSP has no waving among its 62 animations for kerbals on EVA. The salute is the closest to a greeting. A real wave would need an
+animation of our own.

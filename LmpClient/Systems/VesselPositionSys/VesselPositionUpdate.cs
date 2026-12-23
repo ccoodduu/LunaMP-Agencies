@@ -237,14 +237,14 @@ namespace LmpClient.Systems.VesselPositionSys
         }
 
         /// <summary>
-        /// How far the target is from where the velocity leads, minus what engines can do about it in that time.
+        /// How far the target is from where the velocity leads, minus what engines can do about it in that time. Both in the directions of the
+        /// planet, as they were sent.
         /// </summary>
         private double MetersOffCourse()
         {
             var seconds = Target.GameTimeStamp - GameTimeStamp;
             var way = Body.GetRelSurfacePosition(Target.LatLonAlt[0], Target.LatLonAlt[1], Target.LatLonAlt[2]) - Body.GetRelSurfacePosition(LatLonAlt[0], LatLonAlt[1], LatLonAlt[2]);
-            Vector3d velocity = Body.bodyTransform.rotation * Velocity;
-            return (way - velocity * seconds).magnitude - 100 * seconds * seconds;
+            return (way - Velocity * seconds).magnitude - 100 * seconds * seconds;
         }
 
         private void FindShownTime()
