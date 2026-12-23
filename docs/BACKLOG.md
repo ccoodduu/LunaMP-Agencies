@@ -1,0 +1,59 @@
+# Backlog
+
+What is missing, in the order in which it is worked on. The user agreed to this list on 2026-12-23. Tests with graphics, over the real
+internet and with the full mod set wait for the PCs (after Christmas); they are in [GAME-TESTS.md](GAME-TESTS.md). Design questions go to
+[QUESTIONS.md](QUESTIONS.md) with a default, and work goes on. Rules as in [WORKFLOW.md](WORKFLOW.md). Tick an entry when it is on `main`.
+
+## Must
+
+1. [ ] Internet: every scenario with 80 ms ping, jitter and lost packets (`--ping 80`), then 200 ms. Fix what fails.
+2. [ ] Three and more players in the game: seeing each other, warp, docking watched by a third, three aboard.
+3. [ ] A guide and a test for getting an old state back from the server's backup.
+
+## Should: known faults
+
+4. [ ] The crew of a vessel that one player cannot load (missing mod) goes missing for everybody.
+5. [ ] `VesselFairingEvents` sends the fairing of the active vessel instead of the one it happened on.
+6. [ ] A connection that ends within 0.5 s of using a claw or seat can lose the smaller vessel.
+7. [ ] Undocking within 0.1 s of a crew transfer leaves the passenger a vessel that accelerates by itself.
+8. [ ] Ports dock again when the passenger flies on before the two are 1 m apart.
+9. [ ] A parachute on another player's rocket that was packed again does not open a second time there.
+10. [ ] The claw: grabbing and releasing another player's vessel.
+11. [ ] `AgencyVisibility.ClearHiddenSelection` goes to the space center without saving and may show vessels that are gone.
+12. [ ] A crash (exit code 9) while a flight loads, seen once. The next one leaves its log in the run folder.
+
+## Should: features
+
+13. [ ] A passenger can go on EVA without asking for the controls.
+14. [ ] A player gets the same kerbal again after reconnecting.
+15. [ ] A request for the controls ends or succeeds by itself when the pilot does not answer.
+16. [ ] Faster time in the atmosphere (2x to 4x) with the shared clock, with everybody's consent.
+17. [ ] A common quicksave: the server remembers a moment, and everybody goes back to it together.
+18. [ ] The host can require the same mods and versions with one command.
+19. [ ] Updating in the game from releases of this repository (needs a release, so prepared only).
+20. [ ] More launch sites with Kerbal Konstructs.
+21. [ ] Switching groups and presets in a universe with progress, in the game.
+22. [ ] "Walk around" on servers where agencies pay for their designs.
+23. [ ] Robotic parts move the same for everybody.
+24. [ ] The new windows and messages in Danish, through LMP's localization.
+
+## Could
+
+25. [ ] Props that somebody holds in FreeIva are visible to the others.
+26. [ ] Roles aboard: pilot, engineer and navigator, each with a part of the controls.
+27. [ ] From EVA through a hatch into the vessel without a cut.
+28. [ ] Two players build one craft in the VAB.
+29. [ ] Buildings at the space center that a kerbal can enter.
+30. [ ] Vehicles that stand ready at the space center.
+31. [ ] Waving and other gestures.
+32. [ ] The maneuver nodes of others on the map.
+33. [ ] Common markers and notes on the map and on planets.
+34. [ ] Mission control: the data of a flight without being aboard.
+35. [ ] A common list of goals and a log of the missions.
+36. [ ] Voice in the game, louder when close.
+37. [ ] A server that always runs: container and guide.
+38. [ ] A website to run the server.
+39. [ ] Discord messages when somebody is online.
+40. [ ] Mods with new parts, for example life support.
+
+Not planned: combat.

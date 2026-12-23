@@ -45,6 +45,8 @@ See [WORKFLOW.md](WORKFLOW.md). The game starts only after 10 minutes without mo
 
 ## Order for cloud work
 
+After these points: [BACKLOG.md](BACKLOG.md).
+
 1. ~~Settle the open point in STATUS.md (`plume`).~~ Done.
 2. ~~Finish M0: run `connect` and `eva` on plain LunaMultiplayer too, and note the comparison in STATUS.md.~~ Done.
 3. ~~Merge LunaMultiplayer's newer commits (`lmp/master`) into `main`.~~ Done, up to 71519447.
@@ -53,4 +55,4 @@ See [WORKFLOW.md](WORKFLOW.md). The game starts only after 10 minutes without mo
 6. ~~M3 kerbal on EVA: today the other player sees a stale pose, see STATUS.md.~~ Done, up to what only graphics can show.
 7. ~~M4 shared vessel: one kerbal per player aboard, FreeIva positions, co-pilot. Code against FreeIva in its own DLL.~~ Done, up to what
    only graphics can show.
-8. M5 and M6 as far as they go without the PC.
+8. ~~M5 and M6 as far as they go without the PC.~~ Done; what needs the PC is in [GAME-TESTS.md](GAME-TESTS.md).
