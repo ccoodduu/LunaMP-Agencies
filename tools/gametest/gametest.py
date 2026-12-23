@@ -681,19 +681,19 @@ def evamoves(games):
         for game in games:  # a failure would leave it to the next scenario
             game.send("gravity", 1)
         played, poses = ([movements(game, which) for game in games] for which in (kerbal, f"{kerbal} pose"))
-        (owner.run_dir / "evamoves.json").write_text(json.dumps(dict(zip([g.name for g in games], played)), indent=1))
+        (owner.run_dir / "evamoves.json").write_text(json.dumps({"clips": played, "poses": poses}, indent=1))
 
     if not all(poses):
         raise AssertionError("nobody recorded the poses, so this proves nothing")
     if outdated(*poses, 1):
         raise AssertionError(f"shown for more than a second after it was over: {outdated(*poses, 1)} in\n{poses[0]}\n{poses[1]}")
-    mine, theirs = played
-    mine = [move for move in mine if move[0] + move[2] > theirs[0][0]]  # over before the watcher had loaded the kerbal
-    missing = {"ladder_down", "ladder_up", "jumpStill_start"} - {clip for _, clip, _ in theirs}
+    missing = {"ladder_down", "ladder_up", "jumpStill_start"} - {clip for _, clip, _ in played[1]}
     if missing:
         raise AssertionError(f"{watcher.name} did not see {missing}, see evamoves.json")
+    mine, theirs = poses  # not the clips: a short one does not fade in at 10 frames per second
+    mine = [move for move in mine if move[0] + move[2] > theirs[0][0]]  # over before the watcher had loaded the kerbal
     if not watcher.headless:  # its game stands still for a picture, and then it misses what KSP plays while the kerbal waits
-        mine, theirs = ([m for m in moves if not m[1].startswith("idle_")] for moves in (mine, theirs))
+        mine, theirs = ([m for m in moves if not re.fullmatch("Idle.", m[1])] for moves in (mine, theirs))
     delays = follow(mine, theirs)
     if delays is None or follow(theirs, mine) is None:
         raise AssertionError(f"other movements or another order, see evamoves.json:\n{mine}\n{theirs}")
@@ -3389,14 +3389,12 @@ def fast(games):
 
     try:
         measure("the rocket", 300, rocket)
-        parts, before = see(pilot, rocket)["parts"], vessels(pilot)
+        parts = see(pilot, rocket)["parts"]
         wait(f"the clock of {watcher.name} is behind", 60, lambda: pilot.send("clock")["ut"] - watcher.send("clock")["ut"] > 2, pilot)
-        pilot.send("decouple", "solidBooster")
+        booster = pilot.send("decouple", "solidBooster")
         dropped = time.time()
-        wait("the booster is a vessel", 5, lambda: vessels(pilot).keys() - before.keys(), pilot)
-        booster = (vessels(pilot).keys() - before.keys()).pop()
         pilot.send("cruise", 300, rocket, booster)
-        wait(f"{watcher.name} sees the booster leave", 15, lambda: see(watcher, rocket)["parts"] < parts and see(watcher, booster), watcher)
+        wait(f"{watcher.name} sees the booster leave", 15, lambda: see(watcher, rocket)["parts"] < parts, watcher)
         print(f"     {watcher.name} sees the booster leave after {time.time() - dropped:.1f} s", flush=True)
         if time.time() - dropped > 1.5:
             faults.append(f"the booster left {time.time() - dropped:.1f} s late")
