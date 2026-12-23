@@ -1290,11 +1290,11 @@ def quicksave_point():
     return float(info["UniversalTime"]), {name[6:]: place for name, place in info.items() if name.startswith("Place.")}
 
 
-def save_together(player, games):
+def save_together(player, games, watch=lambda: None):
     """F5. Everybody hears it, and KSP does not save anything itself."""
     before = server.log.read_text(errors="replace").count("(quicksave by")
     player.send("hold", "QUICKSAVE", 0.1)
-    wait("the server saves", 15, lambda: server.log.read_text(errors="replace").count("(quicksave by") > before)
+    wait("the server saves", 15, lambda: watch() or server.log.read_text(errors="replace").count("(quicksave by") > before)
     if any((game.install / "saves/LunaMultiplayer/quicksave.sfs").exists() for game in games):
         raise AssertionError("KSP made a quicksave of its own")
     return quicksave_point()
@@ -1381,7 +1381,7 @@ def quicksave(games):
     pilot.send("ignite")
     wait("the rocket is high enough to fall for a while", 30, lambda: active(pilot)["alt"] > 1500, pilot)
     samples = [pilot.send("dump")]
-    saved, places = save_together(pilot, games)
+    saved, places = save_together(pilot, games, lambda: samples.append(pilot.send("dump")))
     while samples[-1]["ut"] < saved + 0.2:
         samples.append(pilot.send("dump"))
     print(f"     saved: {places}")

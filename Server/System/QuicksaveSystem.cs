@@ -24,9 +24,6 @@ namespace Server.System
     {
         private static readonly TimeSpan BetweenSaves = TimeSpan.FromSeconds(10);
         private static readonly TimeSpan PatienceForPlaces = TimeSpan.FromSeconds(3);
-        /// <summary>Long enough for the message to reach every game before</summary>
-        private const double SecondsUntilCapture = 0.5;
-        private const double MaxSecondsOff = 10;
         /// <summary>Who comes back later than this wants to play something else.</summary>
         private static readonly TimeSpan PlacesAreGoodFor = TimeSpan.FromMinutes(10);
 
@@ -150,7 +147,6 @@ namespace Server.System
 
                 var capture = ServerContext.ServerMessageFactory.CreateNewMessageData<QuicksaveCaptureMsgData>();
                 capture.Id = _captureId;
-                capture.Time = TimeSystem.UniversalTime + SecondsUntilCapture;
                 MessageQueuer.SendToAllClients<QuicksaveSrvMsg>(capture);
                 var asked = Stopwatch.StartNew();
                 while (asked.Elapsed < PatienceForPlaces && (Players.Any(p => !Captured.ContainsKey(p)) || VesselDataUpdater.IsBusy))
@@ -159,7 +155,7 @@ namespace Server.System
                 var missing = Players.Where(p => !Captured.ContainsKey(p)).ToArray();
                 if (missing.Length > 0) LunaLog.Debug($"The quicksave does not know where {string.Join(", ", missing)} was");
                 // Saving takes a moment. The clock has to go back to when the vessels were where they are in the save.
-                var taken = Captured.Values.Select(c => c.Time).Where(t => Math.Abs(t - TimeSystem.UniversalTime) < MaxSecondsOff).DefaultIfEmpty(TimeSystem.UniversalTime).Max();
+                var taken = Captured.Values.Select(c => c.Time).Where(t => Math.Abs(t - TimeSystem.UniversalTime) < RestorePointSystem.MaxSecondsOff).DefaultIfEmpty(TimeSystem.UniversalTime).Max();
                 var saved = RestorePointSystem.Save(RestorePoint.Quicksave + client.PlayerName, madeBy: client.PlayerName, time: taken,
                     places: Captured.ToDictionary(c => c.Key, c => c.Value.Place));
                 lock (VoteLock) Vote.Tell(saved != null ? QuicksaveNotice.Saved : QuicksaveNotice.NotSaved, client.PlayerName);
