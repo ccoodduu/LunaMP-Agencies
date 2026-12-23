@@ -28,8 +28,9 @@ namespace LmpCommon.Markers
         /// <summary>
         /// Adds the marker, or changes the text of the one with the same id and who sees it.
         /// </summary>
-        public MarkerRefusal Set(SharedMarker wanted, string player, Guid agency)
+        public MarkerRefusal Set(SharedMarker wanted, string player, Guid agency, out bool changed)
         {
+            changed = false;
             var text = Clean(wanted.Text);
             if (text.Length == 0) return MarkerRefusal.NoText;
 
@@ -38,6 +39,7 @@ namespace LmpCommon.Markers
             if (existing != null)
             {
                 if (!Sees(existing, agency)) return MarkerRefusal.Gone;
+                changed = existing.Text != text || existing.AgencyId != agencyId;
                 existing.Text = text;
                 existing.AgencyId = agencyId;
                 return MarkerRefusal.None;
@@ -54,6 +56,7 @@ namespace LmpCommon.Markers
             marker.Player = player;
             marker.AgencyId = agencyId;
             Markers.Add(marker);
+            changed = true;
             return MarkerRefusal.None;
         }
 

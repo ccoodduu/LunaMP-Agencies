@@ -13,7 +13,7 @@ namespace Server.Message
             switch (message.Data)
             {
                 case MarkerRequestMsgData _:
-                    MarkerSystem.SendTo(client);
+                    MarkerSystem.Requested(client);
                     break;
                 case MarkerSetMsgData set:
                     MarkerSystem.Set(client, set.Marker);

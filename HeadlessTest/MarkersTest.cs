@@ -2,6 +2,7 @@ using HeadlessTest.Infrastructure;
 using LmpCommon.Markers;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -50,6 +51,40 @@ public class MarkersTest
         await bob.WaitForAsync<MarkersSnapshot>(s => Texts(s) == "", token);
         bob.SetMarker(new SharedMarker { Id = open.Id, Text = "Too late" });
         await bob.WaitForAsync<MarkerRefusedSnapshot>(s => s.Reason == MarkerRefusal.Gone, token);
+    }
+
+    /// <summary>
+    /// The server handles all messages in one line, so a player who floods it must not make the others wait.
+    /// </summary>
+    [TestMethod]
+    public async Task AFloodOfChangesHoldsUpNobodyAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        var token = deadline.Token;
+        await using var server = await ServerProcess.StartAsync(TestContext, token);
+        await using var ann = Bot("Ann");
+        await using var bob = Bot("Bob");
+        await ann.ConnectAsync(server.Port, token);
+        await bob.ConnectAsync(server.Port, token);
+
+        var marker = Marker("0");
+        var clock = Stopwatch.StartNew();
+        for (var i = 1; i <= 2000; i++)
+        {
+            marker.Text = i.ToString();
+            ann.SetMarker(marker);
+        }
+        await ann.WaitForAsync<MarkerRefusedSnapshot>(s => s.Reason == MarkerRefusal.TooFast, token);
+        var vessel = Guid.NewGuid();
+        bob.UploadVessel(vessel, AgencyVesselOwnershipTest.FixtureVessel(vessel, "Ship", 1001));
+        await ann.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == vessel, token);
+        await Task.Delay(1500, token);
+
+        var lists = bob.Unread.OfType<MarkersSnapshot>().ToArray();
+        TestContext.WriteLine($"{clock.Elapsed.TotalSeconds:0.0} s, {lists.Length} lists");
+        Assert.IsTrue(lists.Length > 0 && lists.Length <= clock.Elapsed.TotalSeconds + 2, $"{lists.Length} lists in {clock.Elapsed}");
+        Assert.IsTrue(int.Parse(lists.Last().Markers.Single().Text) < 100, "most changes should be dropped");
+        Assert.IsTrue(ann.Unread.OfType<MarkerRefusedSnapshot>().Count() < 100, "the answers are a flood themselves");
     }
 
     private static string Texts(MarkersSnapshot snapshot) => string.Join(", ", snapshot.Markers.Select(m => $"{m.Text} by {m.Player}"));

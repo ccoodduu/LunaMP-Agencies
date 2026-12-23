@@ -21,8 +21,9 @@ changed. The player whose marker it refuses is told why. If two players change o
 ## Messages
 
 A group of its own, `Marker`. From the client: *I am here* (asks for the list), *set* (new or changed) and *remove*. From the server: always the whole list that
-this player may see, after every change. That is a few hundred bytes and at most some 25 KB, for something that happens a few times
-an hour, and nothing can get out of step. Who joins another agency connects again and gets its list.
+this player may see, after every change. That is usually a few hundred bytes, for something that happens a few times
+an hour, and nothing can get out of step. The list goes out at most once a second, and a player can make ten changes at once and then one
+per second, so that a flood of them holds up nobody. Who joins another agency connects again and gets its list.
 
 ## The place
 
@@ -35,7 +36,7 @@ only the direction on the navball. So the waypoints are made from the list again
 
 ## What a later joiner gets
 
-The list, when the game asks for it. It is saved in `Universe/Markers.json` at every change, so it belongs to a backup of the universe. A file that
+The list, when the game asks for it. It is saved in `Universe/Markers.json` at most a second after a change and with every backup, so it belongs to a backup of the universe. A file that
 cannot be read is renamed to `.broken`, and the server starts with an empty list.
 
 ## A player without a mod

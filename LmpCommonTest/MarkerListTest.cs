@@ -26,29 +26,47 @@ namespace LmpCommonTest
             var list = new MarkerList();
             var open = Marker("  Land\nhere ");
             var secret = Marker("Secret base", Ours);
-            Assert.AreEqual(MarkerRefusal.None, list.Set(open, "Ann", Ours));
-            Assert.AreEqual(MarkerRefusal.None, list.Set(secret, "Ann", Ours));
+            Assert.AreEqual(MarkerRefusal.None, list.Set(open, "Ann", Ours, out _));
+            Assert.AreEqual(MarkerRefusal.None, list.Set(secret, "Ann", Ours, out _));
             CollectionAssert.AreEqual(new[] { "Land here" }, list.SeenBy(Theirs).Select(m => m.Text).ToArray());
 
             // Another player changes the text. The place and the player who set it stay.
-            Assert.AreEqual(MarkerRefusal.None, list.Set(new SharedMarker { Id = open.Id, Text = "Land there" }, "Bob", Theirs));
+            Assert.AreEqual(MarkerRefusal.None, list.Set(new SharedMarker { Id = open.Id, Text = "Land there" }, "Bob", Theirs, out _));
             var changed = list.SeenBy(Theirs).Single();
             Assert.AreEqual(("Land there", "Ann", "Mun", 1.5), (changed.Text, changed.Player, changed.Body, changed.Latitude));
 
-            Assert.AreEqual(MarkerRefusal.Gone, list.Set(new SharedMarker { Id = secret.Id, Text = "Found it" }, "Bob", Theirs));
+            Assert.AreEqual(MarkerRefusal.Gone, list.Set(new SharedMarker { Id = secret.Id, Text = "Found it" }, "Bob", Theirs, out _));
             Assert.IsFalse(list.Remove(secret.Id, Theirs));
             Assert.IsTrue(list.Remove(open.Id, Theirs));
             Assert.AreEqual("Secret base", list.SeenBy(Ours).Single().Text);
 
             // A change that arrives after somebody removed the marker does not bring it back without a place.
-            Assert.AreEqual(MarkerRefusal.Gone, list.Set(new SharedMarker { Id = open.Id, Text = "Too late" }, "Bob", Theirs));
+            Assert.AreEqual(MarkerRefusal.Gone, list.Set(new SharedMarker { Id = open.Id, Text = "Too late" }, "Bob", Theirs, out _));
+        }
+
+        /// <summary>
+        /// Nothing is saved or sent for a change that is none.
+        /// </summary>
+        [TestMethod]
+        public void TheSameTextAgainIsNoChange()
+        {
+            var list = new MarkerList();
+            var marker = Marker("Land here");
+            list.Set(marker, "Ann", Ours, out var changed);
+            Assert.IsTrue(changed);
+            list.Set(marker, "Bob", Theirs, out changed);
+            Assert.IsFalse(changed);
+            list.Set(new SharedMarker { Id = marker.Id, Text = "Land there" }, "Bob", Theirs, out changed);
+            Assert.IsTrue(changed);
+            list.Set(Marker(""), "Bob", Theirs, out changed);
+            Assert.IsFalse(changed);
         }
 
         [TestMethod]
         public void NobodySetsAMarkerForAnotherAgency()
         {
             var list = new MarkerList();
-            Assert.AreEqual(MarkerRefusal.None, list.Set(Marker("Trap", Theirs), "Ann", Ours));
+            Assert.AreEqual(MarkerRefusal.None, list.Set(Marker("Trap", Theirs), "Ann", Ours, out _));
             Assert.AreEqual(0, list.SeenBy(Theirs).Length);
             Assert.AreEqual(Ours, list.SeenBy(Ours).Single().AgencyId);
         }
@@ -66,10 +84,10 @@ namespace LmpCommonTest
             {
                 var marker = Marker("x");
                 wrong(marker);
-                Assert.AreEqual(refusal, list.Set(marker, "Ann", Ours));
+                Assert.AreEqual(refusal, list.Set(marker, "Ann", Ours, out _));
             }
 
-            Assert.AreEqual(MarkerRefusal.None, list.Set(Marker(new string('x', 500)), "Ann", Ours));
+            Assert.AreEqual(MarkerRefusal.None, list.Set(Marker(new string('x', 500)), "Ann", Ours, out _));
             Assert.AreEqual(MarkerList.MaxLength, list.Markers[0].Text.Length);
         }
 
@@ -80,20 +98,20 @@ namespace LmpCommonTest
         public void NobodyUsesUpThePlacesOfTheOthers()
         {
             var list = new MarkerList();
-            for (var i = 0; i < MarkerList.MaxPerPlayer; i++) Assert.AreEqual(MarkerRefusal.None, list.Set(Marker("x", Ours), "Ann", Ours));
-            Assert.AreEqual(MarkerRefusal.TooMany, list.Set(Marker("one too many"), "Ann", Ours));
+            for (var i = 0; i < MarkerList.MaxPerPlayer; i++) Assert.AreEqual(MarkerRefusal.None, list.Set(Marker("x", Ours), "Ann", Ours, out _));
+            Assert.AreEqual(MarkerRefusal.TooMany, list.Set(Marker("one too many"), "Ann", Ours, out _));
             var bobs = Marker("mine");
-            Assert.AreEqual(MarkerRefusal.None, list.Set(bobs, "Bob", Theirs));
-            Assert.AreEqual(MarkerRefusal.None, list.Set(new SharedMarker { Id = bobs.Id, Text = "still mine" }, "Ann", Ours), "a change is no new marker");
+            Assert.AreEqual(MarkerRefusal.None, list.Set(bobs, "Bob", Theirs, out _));
+            Assert.AreEqual(MarkerRefusal.None, list.Set(new SharedMarker { Id = bobs.Id, Text = "still mine" }, "Ann", Ours, out _), "a change is no new marker");
 
             for (var player = 0; list.Markers.Count < MarkerList.MaxCount; player++)
                 for (var i = 0; i < MarkerList.MaxPerPlayer && list.Markers.Count < MarkerList.MaxCount; i++)
-                    Assert.AreEqual(MarkerRefusal.None, list.Set(Marker("x"), "Player" + player, Theirs));
-            Assert.AreEqual(MarkerRefusal.ServerIsFull, list.Set(Marker("x"), "Cilla", Theirs));
+                    Assert.AreEqual(MarkerRefusal.None, list.Set(Marker("x"), "Player" + player, Theirs, out _));
+            Assert.AreEqual(MarkerRefusal.ServerIsFull, list.Set(Marker("x"), "Cilla", Theirs, out _));
 
             // The private ones of an agency that ended, for example because Ann joined another one.
             list.RemoveOfGoneAgencies(agency => agency == Theirs);
-            Assert.AreEqual(MarkerRefusal.None, list.Set(Marker("again"), "Ann", Theirs));
+            Assert.AreEqual(MarkerRefusal.None, list.Set(Marker("again"), "Ann", Theirs, out _));
         }
 
         /// <summary>

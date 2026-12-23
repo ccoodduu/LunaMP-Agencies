@@ -23,5 +23,6 @@ namespace LmpCommon.Markers
         /// Somebody has removed it in the meantime
         /// </summary>
         Gone = 5,
+        TooFast = 6,
     }
 }

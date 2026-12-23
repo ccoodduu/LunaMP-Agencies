@@ -37,6 +37,7 @@ namespace LmpClient.Windows.Markers
                 case MarkerRefusal.TooMany: return $"You have set {MarkerList.MaxPerPlayer} markers already. Remove one first.";
                 case MarkerRefusal.ServerIsFull: return "The players have too many markers together. Remove one first.";
                 case MarkerRefusal.Gone: return "Somebody has removed this marker.";
+                case MarkerRefusal.TooFast: return "Too many changes at once. Wait a few seconds.";
                 default: return "The server refused this marker.";
             }
         }
