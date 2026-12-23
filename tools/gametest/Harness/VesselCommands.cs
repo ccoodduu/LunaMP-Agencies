@@ -33,9 +33,13 @@ namespace LmpTestHarness
             return null;
         }
 
+        /// <summary>
+        /// Puts the active vessel the given meters beside another one, optionally so many meters per second slower.
+        /// </summary>
         public static object Rendezvous(string[] args)
         {
-            FlightGlobals.fetch.SetShipOrbitRendezvous(Find(args[0]), new Vector3d(Number(args[1]), 0, 0), Vector3d.zero);
+            var slower = args.Length > 2 ? Number(args[2]) : 0;
+            FlightGlobals.fetch.SetShipOrbitRendezvous(Find(args[0]), new Vector3d(Number(args[1]), 0, 0), new Vector3d(0, -slower, 0));
             return null;
         }
 

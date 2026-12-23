@@ -2240,6 +2240,30 @@ def two_against_one(games):
             raise AssertionError(f"wrong for {game.name}")
 
 
+def late_meeting(games):
+    """A is in orbit, and B still climbs when the two meet. KSP does not count that in A's game, although A is the one who counts the
+    meetings of the two. B must, and only once. Needs --preset sharedbase."""
+    a, b = games
+    for game, site in zip(games, ("LaunchPad", "Runway")):
+        launch(game, "VAB/Jumping Flea.craft", site)
+        game.send("orbit", 120 + 80 * games.index(game))
+        wait(f"{game.name} is in orbit", 30, lambda: active(game)["situation"] == "ORBITING", game)
+    time.sleep(3)
+    old = [len(game.send("paid")) for game in games]
+    target = active(a)["id"]
+    wait("B knows A's vessel", 30, lambda: target in vessels(b), b)
+    b.send("rendezvous", target, 60, 45)  # KSP counts a meeting below 50 m/s; 39 m/s less end the orbit in the atmosphere
+    time.sleep(8)
+    situations = [active(game)["situation"] for game in games]
+    paid = [[name for name, _ in game.send("paid")[count:]] for game, count in zip(games, old)]
+    known = [game.send("milestones").get("Kerbin/Rendezvous") for game in games]
+    print(f"     {situations}, paid {paid}, known {known}")
+    if situations != ["ORBITING", "SUB_ORBITAL"]:
+        raise AssertionError(f"B does not climb, so this proves nothing: {situations}")
+    if [sum("rendezvous" in name for name in names) for names in paid] != [0, 1] or None in known:
+        raise AssertionError("the meeting was not counted once, by B, and known to both")
+
+
 def shared_milestones(games):
     """Two members of one agency climb side by side, meet in orbit, and one of them reverts to the launch while the other one reports.
     Every milestone is paid once, both know the same ones, and nobody loses any. Needs --preset sharedbase."""
@@ -2285,13 +2309,17 @@ def shared_milestones(games):
     for game in games:
         game.send("ignite")  # a record of speed begins small, and then grows
         time.sleep(1)  # what two members reach within one ping is paid to both
+    time.sleep(10)  # a booster that still burns would push the vessel out of its orbit
     for game, kilometers in zip(games, (120, 200)):  # too far apart to meet
         game.send("orbit", kilometers)
         time.sleep(1)
-    time.sleep(12)  # the boosters burn out
+    time.sleep(3)
     if "Kerbin/Rendezvous" in everything_once("after the climb side by side")[0]:
         raise AssertionError("the two met too early, so the next step proves nothing")
 
+    situations = [active(game)["situation"] for game in games]
+    if situations != ["ORBITING"] * 2:
+        raise AssertionError(f"KSP counts no meeting outside of an orbit, so the next step proves nothing: {situations}")
     rendezvous(a, b)
     time.sleep(5)
     print(f"     the meeting is paid: {payments()}")
@@ -2316,7 +2344,7 @@ def shared_milestones(games):
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc,
     docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, seat, action_groups, aboard, copilot, board,
-    split, three_meet, three_on_foot, three_warp, three_docking, three_aboard, three_agencies, two_against_one, shared_milestones)}
+    split, three_meet, three_on_foot, three_warp, three_docking, three_aboard, three_agencies, two_against_one, shared_milestones, late_meeting)}
 
 
 def needed_players(name):

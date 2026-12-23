@@ -18,7 +18,7 @@ with sub-nodes such as `Kerbin/Orbit`. It also asks this tree which contracts ar
   The leaderboard still shows which agency was the first of all.
 - **Who decides.** The game that moves the vessel reports the milestone, see `DeedPolicy`. When two members
   meet in orbit both games notice it, and the first of the two names counts;
-  the other one only when that did not happen within three seconds. The server stores it for that player's agency.
+  the other one only when that did not happen within three seconds, for example because the vessel that arrives still climbs. The server stores it for that player's agency.
 - **Messages.** No new one. The server passes `AchievementsUpdate` on to the members of the agency instead of to everybody. A record is
   sent when KSP pays for a step of it. The server merges a report with what it has: completed stays completed, sub-milestones stay, the
   higher record counts. So two reports that cross take nothing away. What two members reach within the time of a ping is still paid to both.

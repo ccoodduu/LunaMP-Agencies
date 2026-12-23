@@ -86,8 +86,8 @@ namespace LmpClient.Harmony
     }
 
     /// <summary>
-    /// KSP looks at a vessel only when it loads, and in one of the two games it may not be in orbit yet at that moment. So the member who
-    /// leaves the meeting to the other one looks again when it was not counted.
+    /// KSP only looks whether the other vessel is in orbit. When one of two members still climbs to the other one, only the game of the
+    /// one who climbs counts the meeting. So the member who leaves it to the other one looks again when it was not counted.
     /// </summary>
     [HarmonyPatch(typeof(Rendezvous))]
     [HarmonyPatch("OnVesselLoaded")]
