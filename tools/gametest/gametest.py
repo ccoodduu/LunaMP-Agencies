@@ -1679,6 +1679,28 @@ def station_with_both(games):
     return station
 
 
+def quicksave_aboard(games):
+    """Both are aboard one station and B, who does not fly, saves. After going back B's game is faster and has the controls for a moment.
+    When A is there too, A flies again, and each player is the same kerbal as before."""
+    pilot, passenger = games
+    station = station_with_both(games)
+    before = {game.name: game.send("aboard")["own"] for game in games}
+    saved, places = save_together(passenger, games)
+    print(f"     saved: {places}")
+    expect_clock_stood_still(go_back(passenger, games, "Accept", late=pilot), saved)
+
+    def as_before():
+        return {game.name: game.send("aboard")["own"] for game in games} == before and \
+            [(game.send("aboard")["pilot"], game.send("status")["spectating"]) for game in games] == [(f"Player{pilot.name}", game is passenger) for game in games]
+
+    try:
+        wait("A flies, and both are the same kerbals", 20, as_before)
+    except TimeoutError as error:
+        raise TimeoutError(f"{error}: {before} became {[(game.send('aboard'), game.send('status')) for game in games]}") from None
+    if any(active(game)["id"] != station for game in games):
+        raise AssertionError(f"not in the station: {[active(game) for game in games]}")
+
+
 def apart(one, other):
     """Meters and degrees between two places relative to the interior of the same part."""
     if one is None or other is None or one["part"] != other["part"]:
@@ -1947,7 +1969,7 @@ def split(games):
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc,
     docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, seat, action_groups, aboard, copilot, board,
-    split, goback, quicksave, fasttime)}
+    split, goback, quicksave, quicksave_aboard, fasttime)}
 
 
 def health(games):
