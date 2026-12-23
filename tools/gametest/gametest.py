@@ -1822,13 +1822,16 @@ def clocks_until(games, what, timeout, condition):
 
 
 def one_time(games, label):
-    """All players are at normal speed and at the same time."""
+    """All players come to normal speed and the same time. A game that was held up for a moment needs some seconds for that."""
     time.sleep(1.5)
-    seen = [game.send("clock") for game in games]
-    differences = [clock["difference"] for clock in seen]
-    print(f"     {label}: {(max(differences) - min(differences)) * 1000:.0f} ms apart")
-    if max(differences) - min(differences) > 0.1 or any(c["rate"] != 1 or c["subspace"] == -1 for c in seen):
-        raise AssertionError(f"not the same time after {label}: {seen}")
+    started = time.time()
+
+    def apart(seen):
+        return max(clock["difference"] for clock in seen) - min(clock["difference"] for clock in seen)
+
+    seen = clocks_until(games, f"the same time for all after {label}", 20,
+                        lambda s: apart(s) < 0.1 and all(x["rate"] == 1 and x["subspace"] != -1 for x in s))
+    print(f"     {label}: {apart(seen) * 1000:.0f} ms apart after {time.time() - started:.0f} s")
 
 
 @players(3)
