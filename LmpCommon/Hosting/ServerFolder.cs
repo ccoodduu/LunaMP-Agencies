@@ -163,22 +163,64 @@ namespace LmpCommon.Hosting
         /// The server adds everything that is not in these files. Does nothing when the folder is not new.
         /// </summary>
         /// <param name="terrain">The host's own. Who has another one cannot join.</param>
-        public void Prepare(string name, string password, TerrainQuality terrain)
+        /// <returns>The files that it wrote, for <see cref="TakeBack"/></returns>
+        public List<string> Prepare(string name, string password, TerrainQuality terrain)
         {
-            if (!IsNew) return;
-
-            Directory.CreateDirectory(ConfigPath);
-            WriteNew("MasterServerSettings", new XElement("RegisterWithMasterServer", false));
-            WriteNew("GeneralSettings", new XElement("ServerName", name), new XElement("Password", password),
-                new XElement("TerrainQuality", terrain));
+            var written = new List<string>();
+            if (!IsNew) return written;
+            try
+            {
+                Directory.CreateDirectory(ConfigPath);
+                WriteNew(written, "MasterServerSettings", new XElement("RegisterWithMasterServer", false));
+                WriteNew(written, "GeneralSettings", new XElement("ServerName", name), new XElement("Password", password),
+                    new XElement("TerrainQuality", terrain));
+                return written;
+            }
+            catch
+            {
+                TakeBack(written);
+                throw;
+            }
         }
 
-        private void WriteNew(string settings, params XElement[] values)
+        /// <summary>
+        /// When the server did not start after all, the folder is new again and the host can choose once more.
+        /// </summary>
+        public static void TakeBack(IEnumerable<string> written)
+        {
+            foreach (var path in written)
+            {
+                try
+                {
+                    File.Delete(path);
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    // A virus scanner has it. The host has to remove it.
+                }
+            }
+        }
+
+        /// <summary>
+        /// The name appears when everything is in the file. On a full disk only a part would be.
+        /// </summary>
+        private void WriteNew(ICollection<string> written, string settings, params XElement[] values)
         {
             var path = Path.Combine(ConfigPath, settings + ".xml");
             if (File.Exists(path)) return;
-            using (var file = new FileStream(path, FileMode.CreateNew))
-                new XDocument(new XElement(settings + "Definition", values)).Save(file);
+
+            var part = path + ".part";
+            try
+            {
+                using (var file = new FileStream(part, FileMode.Create))
+                    new XDocument(new XElement(settings + "Definition", values)).Save(file);
+                File.Move(part, path);
+                written.Add(path);
+            }
+            finally
+            {
+                File.Delete(part);
+            }
         }
 
         /// <summary>

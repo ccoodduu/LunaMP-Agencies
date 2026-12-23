@@ -77,10 +77,11 @@ namespace LmpClient.Systems.Hosting
             Failure = new List<string>();
             _start = Guid.NewGuid().ToString("N");
             _startedAt = DateTime.UtcNow;
+            var written = new List<string>();
             try
             {
                 var isNew = Folder.IsNew;
-                if (isNew) Folder.Prepare(ServerName(), password, (TerrainQuality)PQSCache.PresetList.presetIndex);
+                if (isNew) written = Folder.Prepare(ServerName(), password, (TerrainQuality)PQSCache.PresetList.presetIndex);
                 _process = ServerProcess.Start(Folder, Game, _start, isNew ? "--preset " + preset : "");
                 _joinWhenReady = true;
                 State = HostState.Starting;
@@ -90,6 +91,7 @@ namespace LmpClient.Systems.Hosting
             {
                 LunaLog.LogError($"[LMP]: The server does not start: {e}");
                 Failure = new List<string> { e.Message };
+                ServerFolder.TakeBack(written);
             }
         }
 

@@ -56,6 +56,28 @@ namespace LmpCommonTest
         }
 
         [TestMethod]
+        public void AfterAStartInVainTheFolderIsNewAgain()
+        {
+            Directory.CreateDirectory(Path.Combine(_path, "Config"));
+            var mine = Path.Combine(_path, "Config", "MasterServerSettings.xml");
+            File.WriteAllText(mine, "mine");
+            ServerFolder.TakeBack(_folder.Prepare("one", "first", TerrainQuality.High));
+            Assert.IsTrue(_folder.IsNew);
+            Assert.AreEqual("mine", File.ReadAllText(mine), "only what this start wrote is taken back");
+            File.Delete(mine);
+
+            // The second file cannot be written, as on a full disk.
+            var blocked = Path.Combine(_path, "Config", "GeneralSettings.xml.part");
+            Directory.CreateDirectory(blocked);
+            Assert.ThrowsException<UnauthorizedAccessException>(() => _folder.Prepare("two", "second", TerrainQuality.High));
+            Assert.IsTrue(_folder.IsNew);
+            Assert.IsFalse(File.Exists(mine));
+            Directory.Delete(blocked);
+            Assert.AreEqual(2, _folder.Prepare("three", "third", TerrainQuality.High).Count);
+            Assert.AreEqual(2, Directory.GetFiles(Path.Combine(_path, "Config")).Length);
+        }
+
+        [TestMethod]
         public void OnlyOneServerCanTakeTheFolderAndItIsFoundWhileItRuns()
         {
             Assert.IsNull(_folder.Find());
