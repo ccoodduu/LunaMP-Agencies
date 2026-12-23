@@ -42,6 +42,7 @@ namespace LmpTestHarness
         {
             building = Shared.IsBuilding,
             number = Shared.Number,
+            look = Math.Round(Shared.LastLook * 1000),
             shared = Shared.Crafts.Select(c => new { name = c.Name, sph = c.Sph, players = c.Players, held = c.Held }).ToList(),
             state = Editor?.currentStateName,
             name = Editor?.shipNameField.text,

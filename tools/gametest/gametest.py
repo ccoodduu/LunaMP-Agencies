@@ -3262,6 +3262,7 @@ def build_large(games):
             game.send("partnew", "batteryPack")
             game.send("partput", large["root"], 40 * round + 20 * number, 0.1 * round)
             same_craft(games, f"{game.name} added a part", 127 + 2 * round + number, 60)
+            print(f"     {game.name} looked for changes in {game.send('craft')['look']} ms")
     number = first.send("craft")["number"]
     time.sleep(15)
     if same_craft(games, "nothing happens")["number"] != number:

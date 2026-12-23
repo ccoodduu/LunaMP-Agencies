@@ -41,11 +41,14 @@ namespace LmpClient.Systems.SharedEditor
         private int _settledAt;
         private string _handSent = string.Empty;
 
-        /// <summary>What others build, also in the other editor. Empty lines never occur: a craft without players is gone.</summary>
+        /// <summary>All crafts that this player may join, also in the other editor, and the one it takes part in</summary>
         public IReadOnlyList<SharedCraftInfo> Crafts { get; private set; } = new SharedCraftInfo[0];
 
         public bool IsBuilding => _session != null;
         public int Number => _session?.Number ?? 0;
+
+        /// <summary>How long the last look for own changes took, in seconds. The game stands still that long.</summary>
+        public float LastLook { get; private set; }
         public SharedCraftInfo Current => IsBuilding ? Crafts.FirstOrDefault(c => c.Id == _craftId) : null;
 
         private static string Me => SettingsSystem.CurrentSettings.PlayerName;
@@ -239,7 +242,9 @@ namespace LmpClient.Systems.SharedEditor
         private void SendChange()
         {
             _lookAt = float.PositiveInfinity;
+            var began = Time.realtimeSinceStartup;
             var change = _session.TakeChange(EditorCraft.Save());
+            LastLook = Time.realtimeSinceStartup - began;
             var inHand = _session.TakenOff(EditorCraft.InHand());
             if (change != null)
             {
