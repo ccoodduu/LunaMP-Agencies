@@ -44,6 +44,11 @@ namespace LmpClient.Systems.Aboard
         private const float LongestWayIn = 1f;
 
         /// <summary>
+        /// How long after a docking another player may hear of it
+        /// </summary>
+        private const float LateNews = 10f;
+
+        /// <summary>
         /// Two games never have two vessels at exactly the same distance. Closer than this, the vessels could be inside each other
         /// when another player begins to fly one of them.
         /// </summary>
@@ -80,6 +85,12 @@ namespace LmpClient.Systems.Aboard
         /// The own kerbal left the vessel and is not ready outside yet
         /// </summary>
         private bool _isGoingOutside;
+
+        /// <summary>
+        /// The vessel that the own kerbal climbed into, and when
+        /// </summary>
+        private Guid _boardedVessel;
+        private float _boardedAt;
 
         /// <summary>
         /// Null outside the cabin
@@ -355,8 +366,10 @@ namespace LmpClient.Systems.Aboard
         /// <summary>
         /// Tells the others that our kerbal came in, once it stands behind the hatch. They hear first where that is.
         /// </summary>
-        public void WhenInside(Action tellOthers)
+        public void WhenInside(Guid vesselId, Action tellOthers)
         {
+            _boardedVessel = vesselId;
+            _boardedAt = Time.realtimeSinceStartup;
             var latest = Time.realtimeSinceStartup + LongestWayIn;
             CoroutineUtil.StartConditionRoutine("WhenInside", () =>
             {
@@ -364,6 +377,11 @@ namespace LmpClient.Systems.Aboard
                 tellOthers();
             }, () => Walker == null || !IsComingIn && CurrentVessel != null || Time.realtimeSinceStartup > latest, float.MaxValue);
         }
+
+        /// <summary>
+        /// The own kerbal climbed into one of these vessels so short ago that not every game knew it when they docked
+        /// </summary>
+        public bool HasJustBoarded(params Guid[] vessels) => vessels.Contains(_boardedVessel) && Time.realtimeSinceStartup < _boardedAt + LateNews;
 
         private static bool IsComingIn
         {
