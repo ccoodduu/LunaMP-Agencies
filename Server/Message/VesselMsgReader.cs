@@ -98,6 +98,7 @@ namespace Server.Message
         private static void HandleVesselRemove(ClientStructure client, VesselBaseMsgData message)
         {
             var data = (VesselRemoveMsgData)message;
+            if (CouplingSystem.IsWaiting(data.VesselId)) return;
             // Authorization is checked per id under the removal gate; every mode removes through the central service.
             VesselRemovalService.Remove(new[] { data.VesselId }, data.Reason, VesselRemovalMode.Ordinary, client, new VesselRemovalOptions
             {
@@ -224,6 +225,7 @@ namespace Server.Message
                     // At the actual store write: a crew name leaving a stored craft may be about to board EVA.
                     if (existing) AgencyEconomyStore.RecordCrewDepartures(client, msgData.VesselId, parsed);
                     VesselStoreSystem.CurrentVessels[msgData.VesselId]=parsed;
+                    CouplingSystem.VesselStored(msgData.VesselId, parsed);
                     if(!existing && !topologyChild)
                     {
                         launched=parsed;
@@ -404,12 +406,7 @@ namespace Server.Message
 
             if (VesselContext.RemovedVessels.ContainsKey(msgData.CoupledVesselId)) return;
 
-            //Now remove the weak vessel but DO NOT add to the removed vessels as they might undock!!!
-            LunaLog.Debug($"Removing weak coupled vessel {msgData.CoupledVesselId}");
-
-            // The central service audit-logs the removal (name resolved before the store entry goes), keeps the ownership
-            // map in sync and tells all clients, the sender included, to remove the weak vessel.
-            VesselRemovalService.Remove(new[] { msgData.CoupledVesselId }, "Coupled/Docked", VesselRemovalMode.Ordinary, client, new VesselRemovalOptions { Target = VesselRemoveTarget.AllClients });
+            CouplingSystem.Begin(client, msgData);
         }
     }
 }

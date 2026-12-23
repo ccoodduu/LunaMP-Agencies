@@ -35,12 +35,43 @@ public class DockingOrderTest
         await host.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == ship, token);
 
         guest.CompleteDock(Guid.Empty, Guid.Empty, station, 1001, ship, 2001, "");
+        guest.UploadVessel(station, AgencyVesselOwnershipTest.FixtureVessel(station, "Docked", 1001, 2001));
         await guest.WaitForAsync<VesselRemoveSnapshot>(s => s.VesselId == ship, token);
         while (!host.Unread.OfType<VesselRemoveSnapshot>().Any()) await Task.Delay(50, token);
 
         CollectionAssert.AreEqual(new[] { "couple", "remove" }, host.Unread
             .Select(s => s is VesselCoupleSnapshot c && c.CoupledVesselId == ship ? "couple" : s is VesselRemoveSnapshot r && r.VesselId == ship ? "remove" : null)
             .Where(kind => kind != null).ToArray());
+    }
+
+    [TestMethod]
+    public async Task NoVesselIsLostWhenTheConnectionEndsBeforeTheMergedVesselCameAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        var token = deadline.Token;
+        await using var server = await ServerProcess.StartAsync(TestContext, token, settings => settings.GameMode = GameMode.Sandbox);
+        await using var host = new BotClient("Host", "host-" + Guid.NewGuid().ToString("N"));
+        await using var guest = new BotClient("Guest", "guest-" + Guid.NewGuid().ToString("N"));
+        await host.ConnectAsync(server.Port, token);
+        await guest.ConnectAsync(server.Port, token);
+        Guid rover = Guid.NewGuid(), kerbal = Guid.NewGuid();
+        host.UploadVessel(rover, AgencyVesselOwnershipTest.FixtureVessel(rover, "Rover", 1001));
+        await guest.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == rover, token);
+        guest.UploadVessel(kerbal, AgencyVesselOwnershipTest.FixtureVessel(kerbal, "Kerbal", 2001));
+        await host.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == kerbal, token);
+
+        guest.CompleteDock(Guid.Empty, Guid.Empty, rover, 1001, kerbal, 2001, "");
+        guest.RemoveVessel(kerbal);
+        await host.WaitForAsync<VesselCoupleSnapshot>(s => s.CoupledVesselId == kerbal, token);
+        await guest.DisconnectForReconnectAsync(token);
+
+        // The host's game had taken the kerbal away because of the coupling.
+        await host.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == rover, token);
+        await host.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == kerbal, token);
+        Assert.IsFalse(host.Unread.OfType<VesselRemoveSnapshot>().Any());
+        await guest.ConnectAsync(server.Port, token);
+        guest.RequestVessels();
+        await guest.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == kerbal, token);
     }
 
     [TestMethod]

@@ -88,6 +88,7 @@ namespace Server.System.Vessel
                     Stored[vesselId] = order;
 
                     VesselStoreSystem.CurrentVessels.AddOrUpdate(vesselId, vessel, (key, existingVal) => vessel);
+                    CouplingSystem.VesselStored(vesselId, vessel);
                 }
             });
         }

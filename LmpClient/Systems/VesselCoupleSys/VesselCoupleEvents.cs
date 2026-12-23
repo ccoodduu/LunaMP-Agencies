@@ -35,10 +35,7 @@ namespace LmpClient.Systems.VesselCoupleSys
             LunaLog.Log($"Couple complete! Removed vessel: {removedVesselId}");
 
             //Yes, the couple event is called by the WEAK vessel!!
-            var trigger = partTo.FindModuleImplementing<ModuleDockingNode>() != null ? CoupleTrigger.DockingNode :
-                partTo.FindModuleImplementing<ModuleGrappleNode>() != null || partFrom.FindModuleImplementing<ModuleGrappleNode>() != null ? CoupleTrigger.GrappleNode :
-                partTo.FindModuleImplementing<KerbalEVA>() != null ? CoupleTrigger.Kerbal : CoupleTrigger.Other;
-
+            var trigger = TriggerOf(partFrom, partTo);
             System.MessageSender.SendVesselCouple(partFrom.vessel.id, partTo.flightID, removedVesselId, partFrom.flightID, trigger);
 
             CompleteAccepted(partFrom.vessel.id, removedVesselId, trigger);
@@ -48,6 +45,13 @@ namespace LmpClient.Systems.VesselCoupleSys
             var survivorId = partFrom.vessel.id;
             VesselProtoSystem.Singleton.DelayedSendVesselMessage(survivorId, 0.5f, trigger != CoupleTrigger.DockingNode, "Parts coupled",
                 () => trigger != CoupleTrigger.DockingNode || !LockSystem.LockQuery.VesselBelongsToAnotherPlayer(survivorId, SettingsSystem.CurrentSettings.PlayerName));
+        }
+
+        public static CoupleTrigger TriggerOf(Part partFrom, Part partTo)
+        {
+            return partTo.FindModuleImplementing<ModuleDockingNode>() != null ? CoupleTrigger.DockingNode :
+                partTo.FindModuleImplementing<ModuleGrappleNode>() != null || partFrom.FindModuleImplementing<ModuleGrappleNode>() != null ? CoupleTrigger.GrappleNode :
+                partTo.FindModuleImplementing<KerbalEVA>() != null ? CoupleTrigger.Kerbal : CoupleTrigger.Other;
         }
 
         public static void CompleteAccepted(Guid survivorId, Guid removedVesselId, CoupleTrigger trigger)
