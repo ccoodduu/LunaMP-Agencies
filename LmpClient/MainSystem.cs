@@ -14,6 +14,7 @@ using LmpClient.Systems.CraftLibrary;
 using LmpClient.Systems.Flag;
 using LmpClient.Systems.KerbalSys;
 using LmpClient.Systems.Label;
+using LmpClient.Systems.Markers;
 using LmpClient.Systems.Mod;
 using LmpClient.Systems.ModApi;
 using LmpClient.Systems.Network;
@@ -359,6 +360,7 @@ namespace LmpClient
                 StyleLibrary.DefaultSkin = GUI.skin;
 
             PlayerNameTags.Draw();
+            MarkerLabels.Draw();
             WindowsHandler.OnGui();
         }
 

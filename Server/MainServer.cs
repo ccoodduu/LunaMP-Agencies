@@ -284,6 +284,7 @@ namespace Server
         {
             LunaLog.Debug("Loading groups...");
             GroupSystem.LoadGroups();
+            MarkerSystem.Load();
             if (Preset != null) ServerPresets.Apply(Preset);
             LunaLog.Debug("Loading settings...");
             SettingsHandler.LoadSettings();

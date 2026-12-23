@@ -2429,13 +2429,98 @@ def hidden_plan(games):
             raise AssertionError(f"the map of the rival shows the plans of {drawn()}")
 
 
+def markers(games):
+    """Both players mark places on the ground, on the map and in space, change and remove them, and see the same. One is only for the own
+    agency. All of them survive a restart of the server."""
+    first, second = games
+    for game, site in ((second, "Runway"), (first, "LaunchPad")):
+        launch(game, "VAB/Jumping Flea.craft", site)
+    away = meters(active(first), active(second))
+
+    def book(game):
+        return game.send("markers")
+
+    def until(what, condition):
+        seen = {}
+
+        def met():
+            seen.update({game.name: book(game) for game in games})
+            return condition(seen[first.name], seen[second.name])
+        try:
+            wait(what, 15, met)
+        except TimeoutError as error:
+            raise TimeoutError(f"{error}: {json.dumps(seen)}") from None
+        print(f"     {what}: {sorted(seen[first.name])} and {sorted(seen[second.name])}", flush=True)
+        return seen
+
+    first.send("marker", "own", "Launch pad", "false")
+    first.send("marker", "own", "Secret", "true")
+    seen = until("B sees the marker for all, and not that of A's agency", lambda a, b: set(a) == {"Launch pad", "Secret"} and set(b) == {"Launch pad"})
+    pad = seen[second.name]["Launch pad"]
+    print(f"     for B it is {pad['distance']:.0f} m away, the vessels are {away:.0f} m apart: {pad['caption']}")
+    if pad["player"] != f"Player{first.name}" or abs(pad["distance"] - away) > 20 or pad["waypointOffBy"] > 100:  # the map is drawn with single precision
+        raise AssertionError(f"the marker is not where A is: {pad}")
+    second.send("marker", "look", "Launch pad")
+    time.sleep(1)
+    label = book(second)["Launch pad"]
+    print(f"     in flight: {label['label']!r} at {label['labelAt']}")
+    if not (label["label"] or "").startswith("Launch pad\n") or not all(0 < at < 1 for at in label["labelAt"]):
+        raise AssertionError("the marker is not on the screen of B")
+    second.send("marker", "navigate", "Launch pad")
+    if not book(second)["Launch pad"]["navigating"]:
+        raise AssertionError("the navball does not show the way")
+    second.send("openwindow", "Markers.MarkersWindow", "true")
+    second.shot("markers", whole_screen=True)
+
+    second.send("marker", "change", "Launch pad", "Start here", "false")
+    seen = until("A sees the new text", lambda a, b: "Start here" in a and "Start here" in b and "Launch pad" not in a)
+    if seen[first.name]["Start here"]["player"] != f"Player{first.name}" or not seen[second.name]["Start here"]["navigating"]:
+        raise AssertionError(f"the change took the player or the navigation from the marker: {seen}")
+
+    second.send("map", "true", 900)
+    time.sleep(1)
+    place = second.send("marker", "ground", "Land here", 10)
+    seen = until("A sees where B clicked on the map", lambda a, b: "Land here" in a)
+    found = seen[first.name]["Land here"]
+    print(f"     clicked at {place}, marked at {[found['lat'], found['lon']]}, {found['alt']:.0f} m high")
+    if abs(found["lat"] - place[0]) > 0.5 or abs(found["lon"] - place[1]) > 0.5 or found["inSpace"]:
+        raise AssertionError("not the place of the click")
+
+    second.send("orbit", 400)
+    wait("B is in orbit", 30, lambda: active(second)["situation"] == "ORBITING", second)
+    time.sleep(3)
+    altitude = second.send("marker", "orbit", "Meet here", 700)
+    seen = until("A sees the marker on B's orbit", lambda a, b: "Meet here" in a)
+    before = seen[second.name]["Meet here"]
+    second.shot("markermap", whole_screen=True)
+    time.sleep(20)
+    after = book(second)["Meet here"]
+    print(f"     {before['alt']:.0f} m high, {before['orbitOffBy']:.0f} m from the orbit, {after['orbitOffBy']:.0f} m after 20 s, "
+          f"{after['lon'] - before['lon']:.2f} degrees over the ground")
+    if not before["inSpace"] or abs(before["alt"] - altitude) > 5000 or before["orbitOffBy"] > 30000 or abs(after["orbitOffBy"] - before["orbitOffBy"]) > 500:
+        raise AssertionError(f"the marker does not stay on the orbit: {before}, {after}")
+
+    first.send("marker", "remove", "Land here")
+    until("the removed marker is gone for both", lambda a, b: "Land here" not in a and "Land here" not in b)
+    second.send("openwindow", "Markers.MarkersWindow", "false")
+    restart_server(games)
+    first.send("scene", "TRACKSTATION")
+    first.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION")
+    seen = until("both have them after a restart", lambda a, b: set(a) == {"Start here", "Secret", "Meet here"} and set(b) == {"Start here", "Meet here"})
+    if not seen[first.name]["Start here"]["caption"]:
+        raise AssertionError("the marker is not on the map of the tracking station")
+    for text in ("Start here", "Secret", "Meet here"):
+        first.send("marker", "remove", text)
+    until("all markers are gone", lambda a, b: not a and not b)
+
+
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, rejoin, restart, warp, bases,
     sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
     seat_and_gone, action_groups, aboard, copilot, board, split, missing_part, fairings, hidden_craft, regroup, presets, same_mods,
     guests, burns_up, three_meet, three_on_foot, three_warp, three_docking, three_aboard, three_agencies, two_against_one,
     shared_milestones, late_meeting, assemblies, maneuvers,
-    hidden_plan)}
+    hidden_plan, markers)}
 
 
 def needed_players(name):

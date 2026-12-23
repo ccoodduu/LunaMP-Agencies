@@ -4,6 +4,7 @@ using LmpCommon.Aboard;
 using LmpCommon.Agency;
 using LmpCommon.Enums;
 using LmpCommon.Maneuvers;
+using LmpCommon.Markers;
 using LmpCommon.Message;
 using LmpCommon.Message.Client;
 using LmpCommon.Message.Base;
@@ -13,6 +14,7 @@ using LmpCommon.Message.Data.Chat;
 using LmpCommon.Message.Data.Handshake;
 using LmpCommon.Message.Data.Kerbal;
 using LmpCommon.Message.Data.Lock;
+using LmpCommon.Message.Data.Marker;
 using LmpCommon.Message.Data.Vessel;
 using LmpCommon.Message.Data.PlayerConnection;
 using LmpCommon.Message.Data.Scenario;
@@ -81,6 +83,7 @@ internal sealed record LocksSnapshot(int Generation, IReadOnlyList<string> Locks
 internal sealed record AvatarSnapshot(int Generation, string Kerbal, string Player, bool Taken) : BotSnapshot(Generation);
 internal sealed record AboardSnapshot(int Generation, Guid VesselId, string Player, string Kerbal, float X) : BotSnapshot(Generation);
 internal sealed record FlightPlanSnapshot(int Generation, Guid VesselId, IReadOnlyList<PlannedManeuver> Maneuvers) : BotSnapshot(Generation);
+internal sealed record MarkersSnapshot(int Generation, IReadOnlyList<SharedMarker> Markers) : BotSnapshot(Generation);
 internal sealed record HatchSnapshot(int Generation, Guid VesselId, uint Part, bool Open) : BotSnapshot(Generation);
 internal sealed record ControlRequestSnapshot(int Generation, Guid VesselId, string Player) : BotSnapshot(Generation);
 internal sealed record ControlRefusedSnapshot(int Generation, Guid VesselId, string Player) : BotSnapshot(Generation);
@@ -268,6 +271,9 @@ internal sealed class BotClient : IAsyncDisposable
         d.EconomyManifestIndices = Array.Empty<int>(); d.EconomySplitParentData = Array.Empty<byte>(); d.EconomyEvaCrew = null; d.EconomyCargo = null;
     });
     public void SendPlan(Guid vessel, params PlannedManeuver[] maneuvers) => Send<VesselCliMsg, VesselFlightPlanMsgData>(d => { d.VesselId = vessel; d.Maneuvers = maneuvers; });
+    public void RequestMarkers() => Send<MarkerCliMsg, MarkerRequestMsgData>(_ => { });
+    public void SetMarker(SharedMarker marker) => Send<MarkerCliMsg, MarkerSetMsgData>(d => d.Marker = marker);
+    public void RemoveMarker(Guid marker) => Send<MarkerCliMsg, MarkerRemoveMsgData>(d => d.MarkerId = marker);
     public Guid OwnershipCommand(VesselOwnershipOperation operation, Guid vessel, Guid target = default, VesselDockingPolicy policy = VesselDockingPolicy.Nobody)
     {
         var request = Guid.NewGuid();
@@ -517,6 +523,7 @@ internal sealed class BotClient : IAsyncDisposable
         LockListReplyMsgData d => new LocksSnapshot(generation, Array.AsReadOnly(d.Locks.Take(d.LocksCount).Select(l => l.ToString()).ToArray())),
         AboardStateMsgData d => new AboardSnapshot(generation, d.VesselId, d.PlayerName, d.KerbalName, d.Position[0]),
         VesselFlightPlanMsgData d => new FlightPlanSnapshot(generation, d.VesselId, Array.AsReadOnly(d.Maneuvers)),
+        MarkerListMsgData d => new MarkersSnapshot(generation, Array.AsReadOnly(d.Markers)),
         AboardHatchMsgData d => new HatchSnapshot(generation, d.VesselId, d.PartFlightId, d.Open),
         AboardControlRequestMsgData d => new ControlRequestSnapshot(generation, d.VesselId, d.PlayerName),
         AboardControlAnswerMsgData d => new ControlRefusedSnapshot(generation, d.VesselId, d.PlayerName),

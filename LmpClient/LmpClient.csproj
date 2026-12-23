@@ -321,6 +321,14 @@
     <Compile Include="Systems\Aboard\IWalker.cs" />
     <Compile Include="Systems\Aboard\KerbalBody.cs" />
     <Compile Include="Systems\Aboard\PlayerAboard.cs" />
+    <Compile Include="Systems\Markers\MarkerLabels.cs" />
+    <Compile Include="Systems\Markers\MarkerMessageHandler.cs" />
+    <Compile Include="Systems\Markers\MarkerMessageSender.cs" />
+    <Compile Include="Systems\Markers\MarkerPlace.cs" />
+    <Compile Include="Systems\Markers\MarkerSystem.cs" />
+    <Compile Include="Systems\Markers\MarkerWaypoints.cs" />
+    <Compile Include="Windows\Markers\MarkersTexts.cs" />
+    <Compile Include="Windows\Markers\MarkersWindow.cs" />
     <Compile Include="Systems\Admin\AdminMessageHandler.cs" />
     <Compile Include="Systems\Admin\AdminMessageSender.cs" />
     <Compile Include="Systems\Admin\AdminSystem.cs" />

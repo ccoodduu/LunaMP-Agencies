@@ -133,6 +133,9 @@ namespace LmpTestHarness
             _verbs["plan"] = PlanCommands.Plan;
             _verbs["plans"] = _ => PlanCommands.State();
             _verbs["map"] = PlanCommands.Map;
+            _verbs["marker"] = MarkerCommands.Marker;
+            _verbs["markers"] = _ => MarkerCommands.State();
+            _verbs["openwindow"] = OpenWindow;
             _verbs["shot"] = Shot;
             _verbs["screen"] = Screenshot;
             _verbs["quit"] = _ => { Application.Quit(); return null; };
@@ -481,6 +484,16 @@ namespace LmpTestHarness
             UnityEngine.Rendering.OnDemandRendering.renderFrameInterval = interval;
             File.WriteAllBytes(file, image.EncodeToPNG());
             Destroy(image);
+        }
+
+        /// <summary>
+        /// Opens or closes one of LMP's windows, named without "LmpClient.Windows".
+        /// </summary>
+        private static object OpenWindow(string[] args)
+        {
+            var window = AccessTools.TypeByName("LmpClient.Windows." + args[0]);
+            AccessTools.Property(window, "Display").SetValue(AccessTools.Property(window, "Singleton").GetValue(null, null), bool.Parse(args[1]), null);
+            return null;
         }
 
         /// <summary>

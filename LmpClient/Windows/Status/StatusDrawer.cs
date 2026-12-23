@@ -13,6 +13,7 @@ using LmpClient.Windows.Agency;
 using LmpClient.Windows.Chat;
 using LmpClient.Windows.CraftLibrary;
 using LmpClient.Windows.Debug;
+using LmpClient.Windows.Markers;
 using LmpClient.Windows.Options;
 using LmpClient.Windows.Screenshots;
 using LmpClient.Windows.Systems;
@@ -37,8 +38,17 @@ namespace LmpClient.Windows.Status
 #if DEBUG
             DrawDebugSection();
 #endif
+            DrawPlanningButtons();
             DrawBottomButtons();
             GUILayout.EndVertical();
+        }
+
+        private static void DrawPlanningButtons()
+        {
+            GUILayout.BeginHorizontal();
+            MarkersWindow.Singleton.Display = GUILayout.Toggle(MarkersWindow.Singleton.Display,
+                new GUIContent(MarkersTexts.Button, MarkersTexts.ButtonTooltip), ToggleButtonStyle);
+            GUILayout.EndHorizontal();
         }
 
         private static void DrawBottomButtons()
