@@ -4134,7 +4134,6 @@ def build_together(games):
     second.send("sharejoin", names[0])
     same_craft(games, "B is there again, after A took that part away", 7)
     second.shot("same craft", whole_screen=True)
-    second.send("window", False)
 
     first.send("craftlaunch")
     first.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
