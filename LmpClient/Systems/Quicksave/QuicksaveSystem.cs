@@ -144,8 +144,11 @@ namespace LmpClient.Systems.Quicksave
                 case QuicksaveNotice.NoAnswer:
                     Show($"Nobody goes back: no answer from {players}", 5);
                     break;
-                case QuicksaveNotice.Withdrawn:
+                case QuicksaveNotice.Withdrawn when players != Me:
                     Show($"{players} does not want to go back any more", 5);
+                    break;
+                case QuicksaveNotice.SomebodyAway:
+                    Show($"Only the host can go back now. Not here, but played since the quicksave: {players}", 8);
                     break;
                 case QuicksaveNotice.NotPossible:
                     Show("The server cannot go back. Its window says why.", 5);

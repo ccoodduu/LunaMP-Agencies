@@ -52,13 +52,16 @@ namespace Server.RestorePoints
             stream.Write(data);
         }
 
-        public static PointInfo ReadInfo(string zip)
+        public static PointInfo ReadInfo(string zip) => ReadText(zip, PointInfo.FileName) is { } text ? PointInfo.Parse(text) : null;
+
+        /// <summary>A file at the top of the universe, or null when it is not there or cannot be read.</summary>
+        public static string ReadText(string zip, string file)
         {
             try
             {
                 using var archive = ZipFile.OpenRead(zip);
-                using var reader = new StreamReader(archive.GetEntry(Root + PointInfo.FileName)!.Open());
-                return PointInfo.Parse(reader.ReadToEnd());
+                using var reader = new StreamReader(archive.GetEntry(Root + file)!.Open());
+                return reader.ReadToEnd();
             }
             catch (Exception)
             {

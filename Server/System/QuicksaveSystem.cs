@@ -75,7 +75,12 @@ namespace Server.System
             }
         }
 
-        public static void Leave(ClientStructure client) => Change(() => Vote.Leave(client.PlayerName));
+        public static void Leave(ClientStructure client) => Change(() =>
+        {
+            if (!Vote.Leave(client.PlayerName)) return false;
+            LastPlayed.Now(client.PlayerName);
+            return true;
+        });
 
         public static async Task RunAsync(CancellationToken token)
         {
@@ -174,6 +179,15 @@ namespace Server.System
             if (possible != QuicksaveNotice.None)
             {
                 lock (VoteLock) Vote.Tell(possible);
+                Publish(client);
+                return;
+            }
+
+            // They cannot be asked, and nobody may throw away what they did.
+            var away = RestorePointSystem.PlayedSince(newest).Except(Players).ToArray();
+            if (away.Length > 0)
+            {
+                lock (VoteLock) Vote.Tell(QuicksaveNotice.SomebodyAway, away);
                 Publish(client);
                 return;
             }

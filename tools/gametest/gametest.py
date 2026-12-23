@@ -1292,10 +1292,10 @@ def save_together(player, games):
 
 
 def go_back(asker, games, answer=None, late=None):
-    """Holds F9, and the others answer in the window."""
+    """Holds F9, and the others answer in the window, or the asker who is alone."""
     asker.send("hold", "QUICKLOAD", 1.5)
     for game in games:
-        if game is not asker:
+        if game is not asker or len(games) == 1:
             wait(f"{game.name} is asked", 10, lambda: game.send("goback")["missing"] == [f"Player{game.name}"], game)
             game.send("goback", answer)
     if answer == "Decline":
@@ -1354,7 +1354,7 @@ def expect_clock_stood_still(seen, saved, tolerance=0.05):
 def quicksave(games):
     """A's rocket is on its way up and B is in orbit when A saves with F5. A crashes and B flies elsewhere. B refuses to go back once,
     then accepts: both are in their vessels again, at the time and place of the save, and the clock runs when both are there. Then the
-    same with B at the space center, and at last with A alone."""
+    same with B at the space center."""
     pilot, other = games
     to_orbit(other, 120)
     crew = launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad")
@@ -1406,13 +1406,6 @@ def quicksave(games):
     expect_clock_stood_still(go_back(other, games, "Accept"), saved)
     if other.send("status")["scene"] != "SPACECENTER" or pilot.send("status")["scene"] != "FLIGHT" or active(pilot)["id"] != stay:
         raise AssertionError(f"not where they were: {[game.send('status') for game in games]}")
-
-    other.send("disconnect")
-    pilot.until("is alone", 30, lambda s: f"Player{other.name}" not in s["players"])
-    go_back(pilot, [pilot])
-    if active(pilot)["id"] != stay:
-        raise AssertionError(f"{pilot.name} is not where the save was")
-    join(other)
 
 
 def action_groups(games):
@@ -1992,6 +1985,29 @@ def station_with_both(games):
     wait("every kerbal sits in a seat in both games", 10, lambda: all(
         [c["inSeat"] for c in g.send("aboard")["crew"].values()] == [True] * 4 for g in games))
     return station
+
+
+def quicksave_alone(games):
+    """A saves, then B launches a rocket and leaves. A alone cannot throw that away. After another save A goes back alone, but has to
+    confirm it."""
+    pilot, other = games
+    to_orbit(pilot, 120)
+    stay = active(pilot)["id"]
+    save_together(pilot, games)
+    launch(other, "VAB/Jumping Flea.craft", "LaunchPad")
+    other.send("disconnect")
+    pilot.until("is alone", 30, lambda s: f"Player{other.name}" not in s["players"])
+    pilot.send("hold", "QUICKLOAD", 1.5)
+    wait("A hears that only the host can go back", 10, lambda: pilot.send("goback")["notice"] == "SomebodyAway", pilot)
+    if pilot.send("goback")["state"] != "Idle":
+        raise AssertionError(f"{pilot.name} goes back without {other.name}")
+
+    saved, _ = save_together(pilot, [pilot])
+    pilot.send("orbit", 400)
+    go_back(pilot, [pilot], "Accept")
+    if active(pilot)["id"] != stay or abs(active(pilot)["alt"] - 120_000) > 2_000 or len(vessels(pilot)) != 2:
+        raise AssertionError(f"not the state of the second save: {vessels(pilot)}")
+    join(other)
 
 
 def quicksave_aboard(games):
@@ -3055,9 +3071,9 @@ def shared_milestones(games):
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc,
     docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, seat, action_groups, aboard, copilot, board, split,
-    goback, quicksave, quicksave_aboard, fasttime, missing_part, fairings, hidden_craft, regroup, presets, same_mods, guests,
-    burns_up, three_meet, three_on_foot, three_warp, three_docking, three_aboard, three_agencies, two_against_one,
-    shared_milestones, late_meeting)}
+    goback, quicksave, quicksave_aboard, quicksave_alone, fasttime, missing_part, fairings, hidden_craft, regroup, presets,
+    same_mods, guests, burns_up, three_meet, three_on_foot, three_warp, three_docking, three_aboard, three_agencies,
+    two_against_one, shared_milestones, late_meeting)}
 
 
 def needed_players(name):

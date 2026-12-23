@@ -19,6 +19,7 @@ namespace Server.RestorePoints
         private const string TimeFormat = "yyyy-MM-dd HH-mm-ss";
         private static readonly Regex FileFormat = new Regex(@"^(\d{4}-\d\d-\d\d \d\d-\d\d-\d\d) (?:\((.+)\)|(.+))$");
         private static readonly TimeSpan KeepAll = TimeSpan.FromHours(2), KeepHourly = TimeSpan.FromDays(1), KeepDaily = TimeSpan.FromDays(30);
+        private static readonly TimeSpan KeepBeforeGoingBack = TimeSpan.FromDays(7);
 
         public string File { get; }
         /// <summary>Local time, as the host reads it on the clock</summary>
@@ -63,15 +64,17 @@ namespace Server.RestorePoints
         /// <summary>
         /// The points that are not needed any more. Of those that the server made, all of the last two hours stay, then the last one of each
         /// hour for a day, and the last one of each day for a month: the end of an evening is what somebody wants back.
-        /// Of the quicksaves only the last ones stay.
+        /// Of the quicksaves only the last ones stay. What somebody left by going back stays for a week, because a player who was not
+        /// there may miss it only the next time they all meet.
         /// </summary>
         public static IEnumerable<RestorePoint> Expired(IEnumerable<RestorePoint> points, DateTime now)
         {
             var byServer = points.Where(p => p.Reason != null).OrderByDescending(p => p.Time).ToArray();
-            var made = byServer.Where(p => !p.IsQuicksave).ToArray();
+            var beforeGoingBack = byServer.Where(p => p.Reason == BeforeGoingBack).ToArray();
+            var made = byServer.Where(p => !p.IsQuicksave).Except(beforeGoingBack).ToArray();
             var lastOfHour = made.GroupBy(p => p.Time.Date.AddHours(p.Time.Hour)).Select(g => g.First()).ToHashSet();
             var lastOfDay = made.GroupBy(p => p.Time.Date).Select(g => g.First()).ToHashSet();
-            return byServer.Where(p => p.IsQuicksave).Skip(KeepQuicksaves).Concat(made.Where(p => now - p.Time > KeepAll
+            return byServer.Where(p => p.IsQuicksave).Skip(KeepQuicksaves).Concat(beforeGoingBack.Where(p => now - p.Time > KeepBeforeGoingBack)).Concat(made.Where(p => now - p.Time > KeepAll
                                    && !(lastOfHour.Contains(p) && now - p.Time <= KeepHourly)
                                    && !(lastOfDay.Contains(p) && now - p.Time <= KeepDaily))).ToArray();
         }

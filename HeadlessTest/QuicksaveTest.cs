@@ -96,7 +96,7 @@ public class QuicksaveTest
 
     /// <summary>The first player is alone, and another one never comes back.</summary>
     [TestMethod]
-    public async Task WhoIsAloneGoesBackAtOnceAndNobodyWaitsForEverAsync()
+    public async Task WhoIsAloneConfirmsAndNobodyWaitsForEverAsync()
     {
         using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(2));
         var token = deadline.Token;
@@ -106,7 +106,7 @@ public class QuicksaveTest
         await JoinAsync(anna, server, token);
         anna.Quicksave(QuicksaveAction.Save); // no answer with a place, so the server saves without
         await NoticeAsync(anna, QuicksaveNotice.Saved, token);
-        await GoBackAsync(server, () => anna.Quicksave(QuicksaveAction.Propose), token, anna);
+        await GoBackAloneAsync(server, anna, token);
         await anna.ConnectAsync(server.Port, token);
         Assert.AreEqual(PlaceScene.SpaceCenter, (await ReadyAsync(anna, token)).Scene, "the save does not know where Anna was");
         anna.SharedClock(SharedClockAction.Back);
@@ -121,6 +121,42 @@ public class QuicksaveTest
         anna.SharedClock(SharedClockAction.GoOn);
         var runs = await anna.WaitForAsync<SharedClockSnapshot>(s => s.Notice == SharedClockNotice.Resumed, token);
         Assert.AreEqual((SharedClockState.Idle, 1.0), (runs.State, runs.Segment.Rate));
+    }
+
+    [TestMethod]
+    public async Task NobodyLosesWhatWasDoneWithoutBeingAskedAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        var token = deadline.Token;
+        await using var server = await ServerProcess.StartAsync(TestContext, token, settings => settings.GameMode = GameMode.Sandbox);
+        await using var anna = Bot("Anna");
+        await using var bob = Bot("Bob");
+        await JoinAsync(anna, server, token);
+        anna.Quicksave(QuicksaveAction.Save);
+        await NoticeAsync(anna, QuicksaveNotice.Saved, token);
+
+        var station = Guid.NewGuid();
+        await JoinAsync(bob, server, token);
+        bob.UploadVessel(station, AgencyVesselOwnershipTest.FixtureVessel(station, "Station", 1001));
+        await anna.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == station, token);
+        anna.Quicksave(QuicksaveAction.Propose);
+        CollectionAssert.AreEqual(new[] { "Bob" }, (await StateAsync(anna, GoBackState.Proposed, token)).Missing);
+        await bob.DisconnectForReconnectAsync(token);
+        CollectionAssert.AreEqual(new[] { "Bob" }, (await NoticeAsync(anna, QuicksaveNotice.SomebodyAway, token)).NoticePlayers, "leaving is no consent");
+
+        // The server still knows it after a restart.
+        anna.ArmExpectedDisconnect(_ => true);
+        await server.TypeAsync("/restartserver", "All systems up and running", token);
+        await JoinAsync(anna, server, token);
+        anna.Quicksave(QuicksaveAction.Propose);
+        var refused = await NoticeAsync(anna, QuicksaveNotice.SomebodyAway, token);
+        Assert.AreEqual(GoBackState.Idle, refused.State);
+        CollectionAssert.AreEqual(new[] { "Bob" }, refused.NoticePlayers);
+
+        // The host can, and after that Bob has nothing to lose any more.
+        await GoBackAsync(server, () => _ = server.TypeAsync($"/goback {Path.GetFileName(Directory.GetFiles(Path.Combine(server.Root, "RestorePoints"), "*(quicksave by Anna).zip").Single())}", "", token), token, anna);
+        await JoinAsync(anna, server, token);
+        await GoBackAloneAsync(server, anna, token);
     }
 
     /// <summary>Bob's game takes long to load, and Anna crashes again meanwhile.</summary>
@@ -144,11 +180,8 @@ public class QuicksaveTest
         await anna.ConnectAsync(server.Port, token);
         await ReadyAsync(anna, token);
         anna.SharedClock(SharedClockAction.Back);
-        await GoBackAsync(server, () =>
-        {
-            if (byHost) _ = server.TypeAsync("/goback 2", "", token); // 1 is the state before the first time
-            else anna.Quicksave(QuicksaveAction.Propose);
-        }, token, anna);
+        if (byHost) await GoBackAsync(server, () => _ = server.TypeAsync("/goback 2", "", token), token, anna); // 1 is the state before the first time
+        else await GoBackAloneAsync(server, anna, token);
 
         await anna.ConnectAsync(server.Port, token);
         await anna.UniversalTimeAsync(token);
@@ -173,10 +206,11 @@ public class QuicksaveTest
 
         var order = Directory.CreateDirectory(Path.Combine(server.Root, "RestorePoints", "GoBackTo.txt"));
         anna.Quicksave(QuicksaveAction.Propose);
+        anna.Quicksave(QuicksaveAction.Accept, (await StateAsync(anna, GoBackState.Proposed, token)).Id);
         Assert.AreEqual(GoBackState.Idle, (await NoticeAsync(anna, QuicksaveNotice.NotPossible, token)).State);
 
         order.Delete();
-        await GoBackAsync(server, () => anna.Quicksave(QuicksaveAction.Propose), token, anna);
+        await GoBackAloneAsync(server, anna, token);
     }
 
     private static BotClient Bot(string name) => new(name, name.ToLowerInvariant() + "-" + Guid.NewGuid().ToString("N"));
@@ -194,6 +228,15 @@ public class QuicksaveTest
         bot.SharedClock(SharedClockAction.Ready);
         bot.Quicksave(QuicksaveAction.Ready);
         return (await bot.WaitForAsync<PlaceSnapshot>(_ => true, token)).Place;
+    }
+
+    /// <summary>Nobody else has to agree, but the player reads what will be lost.</summary>
+    private static async Task GoBackAloneAsync(ServerProcess server, BotClient bot, CancellationToken token)
+    {
+        bot.Quicksave(QuicksaveAction.Propose);
+        var asked = await StateAsync(bot, GoBackState.Proposed, token);
+        CollectionAssert.AreEqual(new[] { bot.Name }, asked.Missing);
+        await GoBackAsync(server, () => bot.Quicksave(QuicksaveAction.Accept, asked.Id), token, bot);
     }
 
     private static async Task GoBackAsync(ServerProcess server, Action ask, CancellationToken token, params BotClient[] players)

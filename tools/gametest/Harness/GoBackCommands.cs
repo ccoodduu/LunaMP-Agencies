@@ -31,6 +31,7 @@ namespace LmpTestHarness
                 ["state"] = Field("State")?.ToString(),
                 ["proposer"] = Field("Proposer"),
                 ["missing"] = Field("Missing"),
+                ["notice"] = Field("Notice")?.ToString(),
                 ["point"] = Field("Point"),
                 ["underway"] = AccessTools.Property(home.GetType(), "UnderWay").GetValue(home, null),
                 ["status"] = AccessTools.Property(home.GetType(), "Status").GetValue(home, null),

@@ -35,11 +35,27 @@ namespace LmpCommonTest
         }
 
         [TestMethod]
-        public void APlayerAloneGoesBackAtOnce()
+        public void APlayerAloneConfirms()
         {
             _vote.Leave("A");
             _vote.Leave("C");
             Assert.IsTrue(_vote.Propose("B", 100));
+            Assert.AreEqual(GoBackState.Proposed, _vote.State);
+            CollectionAssert.AreEqual(new[] { "B" }, _vote.Missing);
+            Assert.IsTrue(_vote.Accept("B", _vote.Id));
+            Assert.AreEqual(GoBackState.GoingBack, _vote.State);
+        }
+
+        [TestMethod]
+        public void APlayerAloneConfirmsAlsoWithTheKey()
+        {
+            _vote.Leave("A");
+            _vote.Leave("C");
+            _vote.Propose("B", 100);
+            _vote.Join("A");
+            Assert.IsTrue(_vote.Propose("B", 102));
+            CollectionAssert.AreEqual(new[] { "A" }, _vote.Missing, "who joins meanwhile is asked too");
+            Assert.IsTrue(_vote.Accept("A", _vote.Id));
             Assert.AreEqual(GoBackState.GoingBack, _vote.State);
         }
 
@@ -80,12 +96,13 @@ namespace LmpCommonTest
         }
 
         [TestMethod]
-        public void WhoLeavesDoesNotCountAnyMore()
+        public void NobodyGoesBackWithoutWhoLeavesBeforeTheAnswer()
         {
             _vote.Propose("A", 100);
             _vote.Accept("B", _vote.Id);
             Assert.IsTrue(_vote.Leave("C"));
-            Assert.AreEqual(GoBackState.GoingBack, _vote.State);
+            Assert.AreEqual((GoBackState.Idle, QuicksaveNotice.SomebodyAway), (_vote.State, _vote.Notice));
+            CollectionAssert.AreEqual(new[] { "C" }, _vote.NoticePlayers);
         }
 
         [TestMethod]

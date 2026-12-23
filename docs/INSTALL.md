@@ -41,12 +41,14 @@ Somebody crashed into the station, or something else went wrong? Everybody can g
 to how it was then, for everybody: vessels, kerbals, funds and the clock.
 
 **Players** use KSP's keys. F5 saves the game for everybody. Holding F9 for a second asks the others to go back to the last such save, and
-when all have accepted, each game returns to the vessel in which its player was. Only the last save can be chosen.
+when all have accepted, each game returns to the vessel in which its player was. Only the last save can be chosen, and only the host can
+go back when somebody has played since then and is not in the game now.
 
 **The host** can go back further.
 
 The server keeps **restore points** in the folder `RestorePoints`. It makes one every 15 minutes while somebody plays, when the last
-player leaves, and when it starts. Older ones become fewer: one per hour for a day, then one per day for a month.
+player leaves, and when it starts. Older ones become fewer: one per hour for a day, then one per day for a month. It also saves the
+present before every time it goes back, and keeps that for a week.
 
 **While the server runs**, type into its window:
 

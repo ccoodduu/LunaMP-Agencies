@@ -2,6 +2,7 @@
 using Server.Context;
 using Server.Events;
 using Server.Log;
+using Server.RestorePoints;
 using Server.Settings.Structures;
 using System.Threading;
 using System.Threading.Tasks;
@@ -47,6 +48,7 @@ namespace Server.System
                 LunaLog.Debug("Performing backups...");
                 WarpSystem.BackupSubspaces();
                 TimeSystem.BackupStartTime();
+                LastPlayed.Backup();
                 ScenarioStoreSystem.BackupScenarios();
                 AgencyStore.PersistAll();
                 AgencyScenarioStore.BackupAll();

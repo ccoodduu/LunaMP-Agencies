@@ -6,7 +6,7 @@ namespace LmpCommon.Quicksave
 {
     public enum GoBackState { Idle, Proposed, GoingBack }
 
-    public enum QuicksaveNotice { None, Saved, NotSaved, TooSoon, NoQuicksave, Declined, NoAnswer, Withdrawn, NotPossible }
+    public enum QuicksaveNotice { None, Saved, NotSaved, TooSoon, NoQuicksave, Declined, NoAnswer, Withdrawn, NotPossible, SomebodyAway }
 
     /// <summary>
     /// What the players know about going back. A higher revision replaces a lower one.
@@ -34,8 +34,8 @@ namespace LmpCommon.Quicksave
     }
 
     /// <summary>
-    /// The rules for going back to a quicksave: one player proposes, and all others must accept. All methods take a clock in
-    /// seconds and return whether something changed that the players must know.
+    /// The rules for going back to a quicksave: one player proposes, and all others must accept. Who is alone confirms the own proposal.
+    /// All methods take a clock in seconds and return whether something changed that the players must know.
     /// </summary>
     public class GoBackVote
     {
@@ -60,11 +60,11 @@ namespace LmpCommon.Quicksave
             return true;
         }
 
+        /// <summary>Who has gone cannot agree any more to lose what happened until now.</summary>
         public bool Leave(string player)
         {
             if (!_accepted.Remove(player)) return false;
-            if (State == GoBackState.Proposed && player == Proposer) End(QuicksaveNotice.Withdrawn, player);
-            else Count();
+            if (State == GoBackState.Proposed) End(player == Proposer ? QuicksaveNotice.Withdrawn : QuicksaveNotice.SomebodyAway, player);
             return true;
         }
 
@@ -72,14 +72,13 @@ namespace LmpCommon.Quicksave
         public bool Propose(string player, double clock)
         {
             if (!_accepted.ContainsKey(player) || State == GoBackState.GoingBack) return false;
-            if (State == GoBackState.Proposed) return player != Proposer && Accept(player, Id);
-            foreach (var other in Players) _accepted[other] = other == player;
+            if (State == GoBackState.Proposed) return Accept(player, Id);
+            foreach (var other in Players) _accepted[other] = other == player && _accepted.Count > 1;
             Id++;
             State = GoBackState.Proposed;
             Proposer = player;
             _deadline = clock + AnswerSeconds;
             Tell(QuicksaveNotice.None);
-            Count();
             return true;
         }
 
@@ -87,7 +86,7 @@ namespace LmpCommon.Quicksave
         {
             if (State != GoBackState.Proposed || id != Id || !_accepted.TryGetValue(player, out var before) || before) return false;
             _accepted[player] = true;
-            Count();
+            if (_accepted.Values.All(a => a)) State = GoBackState.GoingBack;
             return true;
         }
 
@@ -112,11 +111,6 @@ namespace LmpCommon.Quicksave
         {
             Notice = notice;
             NoticePlayers = players;
-        }
-
-        private void Count()
-        {
-            if (State == GoBackState.Proposed && _accepted.Values.All(a => a)) State = GoBackState.GoingBack;
         }
 
         private void End(QuicksaveNotice notice, params string[] players)

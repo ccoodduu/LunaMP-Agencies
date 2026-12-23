@@ -56,16 +56,18 @@ namespace LmpClient.Windows.GoBack
         private static void DrawQuestion(GoBackInfo state)
         {
             var me = SettingsSystem.CurrentSettings.PlayerName;
-            GUILayout.Label($"{(state.Proposer == me ? "You want" : state.Proposer + " wants")} to go back {Ago(state.SecondsAgo)}, to {state.Point.Trim('(', ')')}. " +
+            var isMine = state.Proposer == me;
+            GUILayout.Label($"{(isMine ? "You want" : state.Proposer + " wants")} to go back {Ago(state.SecondsAgo)}, to {state.Point.Trim('(', ')')}. " +
                             "Everything since then is lost for everybody.");
-            GUILayout.Label("Waiting for " + string.Join(", ", state.Missing));
+            var others = state.Missing.Where(p => p != me).ToArray();
+            if (others.Length > 0) GUILayout.Label("Waiting for " + string.Join(", ", others));
             GUILayout.BeginHorizontal();
             if (state.Missing.Contains(me))
             {
-                if (GUILayout.Button("Accept")) System.Accept();
-                if (GUILayout.Button("Decline")) System.Decline();
+                if (GUILayout.Button(isMine ? "Go back" : "Accept")) System.Accept();
+                if (GUILayout.Button(isMine ? "Cancel" : "Decline")) System.Decline();
             }
-            else if (state.Proposer == me && GUILayout.Button("Cancel"))
+            else if (isMine && GUILayout.Button("Cancel"))
             {
                 System.Decline();
             }

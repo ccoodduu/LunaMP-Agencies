@@ -152,6 +152,9 @@ namespace Server.RestorePoints
         /// <summary>The numbers are those of the list that the host has seen. New points do not move them.</summary>
         public static RestorePoint Find(string wanted) => RestorePoint.Find(_lastList ?? All(), wanted) ?? RestorePoint.Find(All(), wanted);
 
+        /// <summary>Whose work would be lost by going back to this point</summary>
+        public static string[] PlayedSince(RestorePoint point) => LastPlayed.Since(UniverseArchive.ReadText(Path.Combine(Folder, point.File), LastPlayed.FileName));
+
         /// <summary>Saves the present, sends everybody away and restarts with the old universe.</summary>
         public static bool GoBack(RestorePoint point)
         {

@@ -97,6 +97,28 @@ namespace ServerTest
         }
 
         [TestMethod]
+        public void WhatWasThereBeforeGoingBackStaysForAWeek()
+        {
+            var auto = Point(Now.AddHours(-30).AddMinutes(-20));
+            var left = Enumerable.Range(0, 10).Select(i => Point(Now.AddHours(-30).AddMinutes(-i), RestorePoint.BeforeGoingBack)).ToArray();
+            Assert.AreEqual(0, RestorePoint.Expired(left.Append(auto), Now).Count(), "and they do not count as the last point of a day");
+            CollectionAssert.AreEquivalent(left, RestorePoint.Expired(left.Append(auto), Now.AddDays(6)).ToArray());
+        }
+
+        [TestMethod]
+        public void PlayersWhoseWorkWouldBeLostAreKnown()
+        {
+            var point = new Dictionary<string, string> { ["Anna"] = "10:00", ["Bob"] = "09:00", ["Long Name"] = "08:00" };
+            var read = LastPlayed.Parse(LastPlayed.Write(point));
+            CollectionAssert.AreEquivalent(point, read.ToArray());
+            Assert.AreEqual(0, LastPlayed.Since(point, read).Length);
+            Assert.AreEqual(0, LastPlayed.Since(new Dictionary<string, string>(), read).Length);
+            CollectionAssert.AreEqual(new[] { "Anna", "Cilla" }, LastPlayed.Since(new Dictionary<string, string>(point) { ["Anna"] = "11:00", ["Cilla"] = "11:00" }, read));
+            CollectionAssert.AreEqual(new[] { "Bob" }, LastPlayed.Since(new Dictionary<string, string>(point) { ["Bob"] = "08:30" }, read), "in another past than that of the point");
+            Assert.AreEqual(0, LastPlayed.Parse(null).Count);
+        }
+
+        [TestMethod]
         public void ThinningOutEveryQuarterOfAnHourKeepsTheSameAsThinningOutOnce()
         {
             var all = Enumerable.Range(0, 5 * 24 * 4).Select(i => Point(Now.AddMinutes(-15 * i))).Reverse().ToArray();

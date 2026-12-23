@@ -11,7 +11,8 @@ screenshots are not in it. An empty folder is, because an agency with an empty f
 
 - The server makes a point by itself every 15 minutes while somebody plays, when the last player has left, at its start if something
   has changed since the last point, and before it goes back or updates. It keeps all of the last 2 hours, then the last one of each
-  hour for a day, and the last one of each day for a month. Points made by hand stay until somebody deletes the file.
+  hour for a day, and the last one of each day for a month. The points made before going back stay for a week, because a player who
+  was not there may miss something only then. Points made by hand stay until somebody deletes the file.
 - `/savepoint [name]`, `/listpoints`, `/goback <number or name>`. For a server that does not start any more: `--list-points` and
   `--goback <number or name>` on its command line. `docs/INSTALL.md` explains it, also by hand with the zip.
 - Going back: the server first reads the whole zip, and refuses a damaged one before anybody notices. It makes a point of the present,
@@ -21,8 +22,10 @@ screenshots are not in it. An empty folder is, because an agency with an empty f
 
 - F5 makes a point "quicksave by A" (at most one per 10 s, the last five are kept). Everybody reads that A saved.
 - Holding F9 for a second proposes to go back to the last quicksave. The others get a window: who asks, how many minutes back, Accept
-  and Decline. As with a warp everybody must accept; a decline or 30 seconds without an answer ends it. A player who is alone goes back
-  at once. KSP's own quicksave and quickload stay off, also in its menus.
+  and Decline. As with a warp everybody must accept; a decline or 30 seconds without an answer ends it. A player who is alone
+  gets the window too, and confirms. KSP's own quicksave and quickload stay off, also in its menus.
+- **Nobody loses work without being asked.** When somebody has played since the quicksave and is not in the game now, F9 says who, and only
+  the host can go back. Somebody who leaves before answering ends the question.
 - All games leave to the main menu, join again by themselves and return to the vessel or scene in which the player was at the time of the
   point. Who flew a vessel flies it again, and everybody is the same kerbal. An unsaved craft in the editor is saved as KSP's
   "Auto-Saved Ship", and its builder comes back to the space center. The same happens to players when the host types `/goback`.
@@ -39,6 +42,10 @@ unit tests.
 vessels it updates and then its *place*: scene, vessel, kerbal, and whether it flies. The server makes the point when all have answered,
 or after 3 seconds. Its universal time is the one at which the vessels were taken, not the one at which the zip is written. The places are
 in `RestorePoint.txt`.
+
+**Who has played since a point.** `Universe/LastPlayed.txt` says for each player until when. It is part of the universe, so each zip has
+its own copy, and a player whose time is another one now would lose something. This is also right after going back, when the times are
+those of the point again.
 
 **The clock** is a state `Holding` of `SharedClock`, with a time plan of rate 0. The new server process starts with it. `Missing` are the
 players it waits for; those are the names that were in the game when it went back, from `GoBackTo.txt`. A client says `Back` when it is in
