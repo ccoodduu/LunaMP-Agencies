@@ -3,6 +3,7 @@ using LmpCommon.Enums;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -19,12 +20,13 @@ public class SupervisorTest
     public TestContext TestContext { get; set; }
 
     [DataTestMethod]
-    [DataRow("TERM")]
-    [DataRow("INT")]
-    [DataRow("HUP")]
-    public async Task ASignalSavesTheUniverseAndEndsTheServerAsync(string signal)
+    [DataRow("TERM", 15)]
+    [DataRow("INT", 2)]
+    [DataRow("HUP", 1)]
+    public async Task ASignalSavesTheUniverseAndEndsTheServerAsync(string signal, int number)
     {
         if (OperatingSystem.IsWindows()) Assert.Inconclusive("Windows has no signals");
+        if (IsIgnored(number)) Assert.Inconclusive($"These tests were started so that they and the server ignore SIG{signal}, for example with nohup");
         using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(1));
         var token = deadline.Token;
         await using var server = await ServerProcess.StartAsync(TestContext, token, settings => settings.GameMode = GameMode.Sandbox);
@@ -93,6 +95,14 @@ public class SupervisorTest
         Assert.AreEqual(1, server.UpdateChecks, "a restart must not, because the players have the old one");
 
         if (!OperatingSystem.IsWindows()) Assert.AreEqual(0, await server.StopWithSignalAsync("TERM", token), "the signal does not reach the server that was started again");
+    }
+
+    /// <summary>A program ignores what the one that started it ignored.</summary>
+    private static bool IsIgnored(int signal)
+    {
+        const string Mask = "SigIgn:";
+        var line = File.Exists("/proc/self/status") ? File.ReadLines("/proc/self/status").FirstOrDefault(l => l.StartsWith(Mask, StringComparison.Ordinal)) : null;
+        return line != null && (Convert.ToUInt64(line.Substring(Mask.Length).Trim(), 16) >> (signal - 1) & 1) == 1;
     }
 
     /// <summary>Both join, one brings a vessel. Returns the file in which it will be saved.</summary>

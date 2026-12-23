@@ -3511,12 +3511,12 @@ def shared_milestones(games):
 
 
 SCENARIOS = {f.__name__: f for f in (
-    connect, eva, freeiva, plume, docking, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc,
-    docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, seat, action_groups, aboard, copilot, board, split, goals,
-    missing_part, fairings, hidden_craft, regroup, presets, same_mods, guests, burns_up, three_meet, three_on_foot, three_warp,
-    three_docking, three_aboard, three_agencies, two_against_one, shared_milestones, late_meeting, assemblies, goback, quicksave,
-    quicksave_aboard, quicksave_alone, fasttime, undock_at_once, undock_and_take_over, claw, claw_agencies, dock_refused,
-    seat_and_gone)}
+    connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, rejoin, restart, warp,
+    bases, sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind,
+    dock_refused, seat, seat_and_gone, action_groups, aboard, copilot, board, split, goback, quicksave, quicksave_aboard,
+    quicksave_alone, fasttime, missing_part, fairings, hidden_craft, regroup, presets, same_mods, guests, burns_up,
+    three_meet, three_on_foot, three_warp, three_docking, three_aboard, three_agencies, two_against_one, shared_milestones,
+    late_meeting, assemblies, goals)}
 
 
 def needed_players(name):
