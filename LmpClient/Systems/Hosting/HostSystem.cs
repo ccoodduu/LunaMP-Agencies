@@ -25,7 +25,7 @@ namespace LmpClient.Systems.Hosting
     {
         /// <summary>In the KSP folder, where the zip is unpacked.</summary>
         public const string FolderName = "LunaMultiplayerServer";
-        private const int LinesOfLog = 8;
+        private const int LinesOfLog = 4;
 
         private ServerProcess _process;
         private DateTime _startedAt;
