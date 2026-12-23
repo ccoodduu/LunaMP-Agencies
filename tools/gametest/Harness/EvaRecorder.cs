@@ -7,7 +7,7 @@ namespace LmpTestHarness
 {
     /// <summary>
     /// What the kerbals on EVA show, and the order in which it changed. Many movements are shorter than the time between two
-    /// commands from gametest.py.
+    /// commands from gametest.py. With the clock of the computer: LMP sets the clock of a game, up to 3.5 s at once.
     /// </summary>
     internal static class EvaRecorder
     {
@@ -45,7 +45,7 @@ namespace LmpTestHarness
             if (clip == null || Last.TryGetValue(what, out var last) && last == clip) return;
             Last[what] = clip;
             if (!Changes.TryGetValue(what, out var changes)) Changes[what] = changes = new List<object[]>();
-            changes.Add(new object[] { Math.Round(Planetarium.GetUniversalTime(), 2), clip });
+            changes.Add(new object[] { Math.Round(MotionRecorder.Now, 2), clip });
         }
 
         public static object Describe(KerbalEVA eva)

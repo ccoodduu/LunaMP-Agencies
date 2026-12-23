@@ -72,10 +72,20 @@ namespace LmpClient.Systems.VesselPositionSys
         private int MessageCount => VesselPositionSystem.TargetVesselUpdateQueue.TryGetValue(VesselId, out var queue) ? queue.Count : 0;
         public double TimeDifference { get; private set; }
         public double ExtraInterpolationTime { get; private set; }
-        public bool InterpolationFinished => Target == null || CurrentFrame >= NumFrames;
+        private bool InterpolationFinished => Target == null || CurrentFrame >= NumFrames;
 
         public double InterpolationDuration => LunaMath.Clamp(Target.GameTimeStamp - GameTimeStamp + ExtraInterpolationTime, 0, MaxInterpolationDuration);
-        public float LerpPercentage => Mathf.Clamp01(CurrentFrame / NumFrames);
+        public float LerpPercentage => !FollowsMessages ? Mathf.Clamp01(CurrentFrame / NumFrames) :
+            Target.GameTimeStamp > GameTimeStamp ? Mathf.Clamp01((float)((ShownTime - GameTimeStamp) / (Target.GameTimeStamp - GameTimeStamp))) : 1;
+
+        /// <summary>
+        /// The moment of the other player's game that we show, NaN when it is not known: during a warp, and for a player whose time is
+        /// ahead of ours. Then an update waits until our time reaches it.
+        /// </summary>
+        public double ShownTime { get; private set; } = double.NaN;
+        private bool FollowsMessages => !double.IsNaN(ShownTime);
+
+        public bool StillMoving => Target != null && LerpPercentage < 1;
 
         public float CurrentFrame { get; set; }
         public int NumFrames => (int)(InterpolationDuration / Time.fixedDeltaTime) + 1;
@@ -139,41 +149,63 @@ namespace LmpClient.Systems.VesselPositionSys
         {
             if (Body == null) return;
 
-            if (InterpolationFinished && VesselPositionSystem.TargetVesselUpdateQueue.TryGetValue(VesselId, out var queue) && queue.TryDequeue(out var targetUpdate))
+            if (VesselPositionSystem.TargetVesselUpdateQueue.TryGetValue(VesselId, out var queue))
             {
-                if (Target == null)
+                var taken = false;
+                while (NextIsDue(queue) && queue.TryDequeue(out var targetUpdate))
                 {
-                    //We enter in this clause when it's the first iteration
-                    GameTimeStamp = targetUpdate.GameTimeStamp - TimeSpan.FromMilliseconds(SettingsSystem.ServerSettings.SecondaryVesselUpdatesMsInterval).TotalSeconds;
-                    PingSec = 0;
-
-                    CopyFrom(targetUpdate);
-                }
-                else
-                {
-                    CopyFrom(Target);
+                    MoveTowards(targetUpdate, queue);
+                    taken = true;
+                    if (!FollowsMessages) break;
                 }
 
-                CurrentFrame = 0;
-
-                if (Target != null)
+                if (taken)
                 {
-                    Target.CopyFrom(targetUpdate);
-                    queue.Recycle(targetUpdate);
+                    AdjustExtraInterpolationTimes();
+                    InitializeOrbits();
                 }
-                else
-                {
-                    Target = targetUpdate;
-                }
-
-                AdjustExtraInterpolationTimes();
-                InitializeOrbits();
             }
 
             if (Target == null) return;
 
             //ALWAYS set the position of the vessel even if we don't have anything in the queue. Otherwise its position will shake
             Vessel.SetVesselPosition(this, Target, LerpPercentage);
+        }
+
+        private bool NextIsDue(PositionUpdateQueue queue)
+        {
+            if (Target == null || !FollowsMessages) return InterpolationFinished;
+
+            //A clock that was set back would make us wait for a time that does not come
+            return Target.GameTimeStamp <= ShownTime || queue.TryPeek(out var next) && next.GameTimeStamp < Target.GameTimeStamp;
+        }
+
+        private void MoveTowards(VesselPositionUpdate targetUpdate, PositionUpdateQueue queue)
+        {
+            if (Target == null)
+            {
+                //We enter in this clause when it's the first iteration
+                GameTimeStamp = targetUpdate.GameTimeStamp - TimeSpan.FromMilliseconds(SettingsSystem.ServerSettings.SecondaryVesselUpdatesMsInterval).TotalSeconds;
+                PingSec = 0;
+
+                CopyFrom(targetUpdate);
+            }
+            else
+            {
+                CopyFrom(Target);
+            }
+
+            CurrentFrame = 0;
+
+            if (Target != null)
+            {
+                Target.CopyFrom(targetUpdate);
+                queue.Recycle(targetUpdate);
+            }
+            else
+            {
+                Target = targetUpdate;
+            }
         }
 
         /// <summary>
@@ -183,6 +215,7 @@ namespace LmpClient.Systems.VesselPositionSys
         {
             try
             {
+                FindShownTime();
                 //ALWAYS set the position of the vessel even if we don't have anything in the queue. Otherwise its position will shake
                 UpdateVesselWithPositionData();
             }
@@ -194,6 +227,16 @@ namespace LmpClient.Systems.VesselPositionSys
             {
                 CurrentFrame++;
             }
+        }
+
+        private void FindShownTime()
+        {
+            ShownTime = double.NaN;
+            if (!VesselPositionSystem.TargetVesselUpdateQueue.TryGetValue(VesselId, out var queue)) return;
+
+            var subspace = queue.TryPeek(out var next) ? next.SubspaceId : Target?.SubspaceId ?? -1;
+            if (WarpSystem.Singleton.SubspaceIsEqualOrInThePast(subspace) && !WarpSystem.Singleton.CurrentlyWarping)
+                ShownTime = queue.Clock.Advance(PositionUpdateQueue.RealTime);
         }
 
         private void InitializeOrbits()
@@ -287,6 +330,13 @@ namespace LmpClient.Systems.VesselPositionSys
         /// </summary>
         public void AdjustExtraInterpolationTimes()
         {
+            if (FollowsMessages)
+            {
+                TimeDifference = TimeSyncSystem.UniversalTime - ShownTime;
+                ExtraInterpolationTime = 0;
+                return;
+            }
+
             TimeDifference = TimeSyncSystem.UniversalTime - GameTimeStamp - VesselCommon.PositionAndFlightStateMessageOffsetSec(PingSec);
 
             if (WarpSystem.Singleton.CurrentlyWarping || SubspaceId == -1)

@@ -528,6 +528,12 @@ def follow(mine, theirs):
     return delays
 
 
+def outdated(mine, theirs, seconds):
+    """What theirs still shows although it ended in mine more than the given seconds ago."""
+    return [(clip, at) for at, clip, took in theirs if took > seconds and took != float("inf") and not any(
+        clip == same and start <= at + took - seconds <= start + length for start, same, length in mine)]
+
+
 def evamoves(games):
     """A's kerbal does what a kerbal can do at a launch pad. B's kerbal stands on the road to the pad and sees the same.
     Then B takes over the kerbal, and A sees it walk."""
@@ -607,6 +613,8 @@ def evamoves(games):
         raise AssertionError(f"{watcher.name} did not see {missing}, see evamoves.json")
     if not watcher.headless:  # its game stands still for a picture, and then it misses what KSP plays while the kerbal waits
         mine, theirs = ([m for m in moves if not m[1].startswith("idle_")] for moves in played)
+    if outdated(mine, theirs, 1):
+        raise AssertionError(f"shown for more than a second after it was over: {outdated(mine, theirs, 1)}, see evamoves.json")
     delays = follow(mine, theirs)
     if delays is None or follow(theirs, mine) is None:
         raise AssertionError(f"other movements or another order, see evamoves.json:\n{mine}\n{theirs}")

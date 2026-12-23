@@ -1,0 +1,147 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using LmpCommon.Time;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace LmpCommonTest
+{
+    [TestClass]
+    public class PlaybackClockTest
+    {
+        private const double Frame = 0.02;
+
+        /// <summary>
+        /// Two games and the way between them. Sending every 50 ms like the client does; the receiver takes steps of a physics frame.
+        /// </summary>
+        private sealed class Flight
+        {
+            public double Seconds = 60, Interval = 0.05, Ping = 0.02, Jitter, Lost;
+            /// <summary>Game time of the sender at a real time.</summary>
+            public Func<double, double> Sender = t => 1000 + t;
+            /// <summary>Whether the game of the receiver runs at a real time.</summary>
+            public Func<double, bool> Runs = _ => true;
+
+            /// <summary>Real time, how late the shown moment is, how far it moved, and whether a newer message was there to move to.</summary>
+            public List<(double At, double Late, double Step, bool HasNext)> Play()
+            {
+                var random = new Random(1);
+                var clock = new PlaybackClock();
+                var underWay = new List<(double Arrives, double GameTime)>();
+                var shown = new List<(double, double, double, bool)>();
+                double last = double.NaN, newest = 0, nextSend = 0;
+                for (var t = 0.0; t < Seconds; t += Frame)
+                {
+                    if (t >= nextSend)
+                    {
+                        nextSend += Interval;
+                        if (random.NextDouble() >= Lost) underWay.Add((t + Ping + random.NextDouble() * Jitter, Sender(t)));
+                    }
+
+                    foreach (var message in underWay.Where(m => m.Arrives <= t).ToList())
+                    {
+                        underWay.Remove(message);
+                        if (message.GameTime <= newest) continue; // UnreliableSequenced drops it
+                        newest = message.GameTime;
+                        clock.Received(message.GameTime, t);
+                    }
+
+                    if (!Runs(t)) continue;
+                    var now = clock.Advance(t);
+                    if (double.IsNaN(now)) continue;
+                    shown.Add((t, Sender(t) - now, now - last, now <= newest));
+                    last = now;
+                }
+
+                return shown.Where(s => s.Item1 > 3).ToList();
+            }
+        }
+
+        private static void IsSmooth(IEnumerable<(double At, double Late, double Step, bool HasNext)> shown, double hasNext = 0.99)
+        {
+            var frames = shown.ToList();
+            Assert.IsTrue(frames.All(f => f.Step >= Frame * 0.6 && f.Step <= Frame * 1.6),
+                $"the speed changes too much, a frame shows {frames.Min(f => f.Step)} to {frames.Max(f => f.Step)} s");
+            Assert.IsTrue(frames.Count(f => f.HasNext) >= frames.Count * hasNext, $"stands still, only {frames.Count(f => f.HasNext)} of {frames.Count} frames have a next message");
+        }
+
+        [TestMethod]
+        public void ShowsTheOthersSmoothlyAndHardlyLate()
+        {
+            var shown = new Flight().Play();
+            IsSmooth(shown);
+            Assert.IsTrue(shown.Max(s => s.Late) < 0.25, $"{shown.Max(s => s.Late)} s late");
+        }
+
+        [TestMethod]
+        public void WaitsLongerOnABadConnection()
+        {
+            var shown = new Flight { Ping = 0.04, Jitter = 0.06, Lost = 0.02 }.Play();
+            IsSmooth(shown, 0.97);
+            Assert.IsTrue(shown.Max(s => s.Late) < 0.4, $"{shown.Max(s => s.Late)} s late");
+        }
+
+        /// <summary>
+        /// The clock of a slow game falls behind until LMP sets it, 3.5 s at once. Nobody else may notice more than a moment of it.
+        /// </summary>
+        [TestMethod]
+        public void DoesNotCareAboutTheClockOfTheSender()
+        {
+            var shown = new Flight { Sender = t => 1000 + t - t * 0.05 % 3.5 }.Play();
+            IsSmooth(shown.Where(s => s.At % 70 < 69 && Math.Abs(s.Step) < 1));
+            Assert.IsTrue(shown.Count(s => s.Step > 1) <= 1, "jumps more often than the clock");
+            Assert.IsTrue(shown.OrderBy(s => s.Late).ElementAt(shown.Count * 98 / 100).Late < 0.3);
+        }
+
+        /// <summary>
+        /// While a game loads, the messages pile up. Playing all of them would show the others late for as long as the game stood still.
+        /// </summary>
+        [TestMethod]
+        public void SkipsWhatItMissedAfterAFreeze()
+        {
+            var shown = new Flight { Runs = t => t < 20 || t > 28 }.Play();
+            Assert.IsTrue(shown.Where(s => s.At > 28.1).Max(s => s.Late) < 0.3);
+            Assert.AreEqual(1, shown.Count(s => s.Step > 1));
+        }
+
+        /// <summary>
+        /// A paused game sends the same time as before the pause, so everything that comes now seems very late.
+        /// </summary>
+        [TestMethod]
+        public void GoesOnAfterThePauseOfAnotherPlayer()
+        {
+            var shown = new Flight { Sender = t => 1000 + (t < 20 ? t : t < 30 ? 20 : t - 10) }.Play();
+            IsSmooth(shown.Where(s => s.At > 31));
+            Assert.IsTrue(shown.Where(s => s.At > 31).Max(s => s.Late) < 0.3);
+        }
+
+        [TestMethod]
+        public void KeepsMoreDistanceToASlowSender()
+        {
+            var shown = new Flight { Interval = 0.15 }.Play();
+            IsSmooth(shown);
+            Assert.IsTrue(shown.Max(s => s.Late) < 0.6, $"{shown.Max(s => s.Late)} s late");
+        }
+
+        /// <summary>
+        /// A computer that is too slow for KSP makes only half of the physics frames.
+        /// </summary>
+        [TestMethod]
+        public void IsNotLateOnASlowComputer()
+        {
+            var frame = 0;
+            var shown = new Flight { Runs = _ => ++frame % 10 < 4 }.Play().Where(s => s.At > 10).ToList();
+            Assert.IsTrue(shown.Max(s => s.Late) < 0.35, $"{shown.Max(s => s.Late)} s late");
+            Assert.IsTrue(shown.All(s => s.Step > 0 && s.Step < 0.1), "jumps");
+        }
+
+        [TestMethod]
+        public void IsNotLateWhenTheSenderIsSlow()
+        {
+            var shown = new Flight { Interval = 0.1, Sender = t => 1000 + t * 0.4 }.Play().Where(s => s.At > 10).ToList();
+            Assert.IsTrue(shown.All(s => s.Step > 0 && s.Step < 0.02), "jumps");
+            Assert.IsTrue(shown.Count(s => s.HasNext) > shown.Count * 0.99, "stands still");
+            Assert.IsTrue(shown.Max(s => s.Late) < 0.4, $"{shown.Max(s => s.Late)} s late");
+        }
+    }
+}

@@ -14,6 +14,8 @@ namespace LmpTestHarness
         private static readonly List<double[]> Places = new List<double[]>();
         private static Guid _vessel;
 
+        public static double Now => (DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds;
+
         public static object Track(string[] args)
         {
             Places.Clear();
@@ -31,7 +33,7 @@ namespace LmpTestHarness
 
             // Not vessel.latitude: LMP sets that itself, and KSP only does so for some vessels.
             vessel.mainBody.GetLatLonAlt(vessel.transform.position, out var latitude, out var longitude, out _);
-            Places.Add(new[] { (DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds, latitude, longitude });
+            Places.Add(new[] { Now, latitude, longitude });
         }
 
         /// <summary>

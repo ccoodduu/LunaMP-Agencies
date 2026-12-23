@@ -1,6 +1,7 @@
 ﻿using LmpClient.Extensions;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.TimeSync;
+using LmpClient.Systems.VesselPositionSys;
 using LmpClient.Systems.Warp;
 using LmpClient.VesselUtilities;
 using LmpCommon;
@@ -93,7 +94,9 @@ namespace LmpClient.Systems.VesselFlightStateSys
                 return FlightGlobals.ActiveVessel.ctrlState;
             }
 
-            if (InterpolationFinished && VesselFlightStateSystem.TargetFlightStateQueue.TryGetValue(VesselId, out var queue) && queue.TryDequeue(out var targetUpdate))
+            var followsPosition = VesselPositionSystem.TryGetShownTime(VesselId, out var shownTime);
+            VesselFlightStateSystem.TargetFlightStateQueue.TryGetValue(VesselId, out var queue);
+            while (queue != null && (Target == null || (followsPosition ? Target.GameTimeStamp <= shownTime : InterpolationFinished)) && queue.TryDequeue(out var targetUpdate))
             {
                 if (Target == null)
                 {
@@ -128,6 +131,12 @@ namespace LmpClient.Systems.VesselFlightStateSys
             }
 
             if (Target == null) return InterpolatedCtrlState;
+
+            if (followsPosition)
+            {
+                var gap = Target.GameTimeStamp - GameTimeStamp;
+                LerpPercentage = gap > 0 ? Mathf.Clamp01((float)((shownTime - GameTimeStamp) / gap)) : 1;
+            }
 
             InterpolatedCtrlState.Lerp(CtrlState, Target.CtrlState, LerpPercentage);
             LerpPercentage += (float)(Time.fixedDeltaTime / InterpolationDuration);

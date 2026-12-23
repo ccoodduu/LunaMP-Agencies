@@ -190,12 +190,18 @@ namespace LmpClient.Systems.VesselPositionSys
         /// </summary>
         public bool VesselHavePositionUpdatesQueued(Guid vesselId)
         {
-            if (TargetVesselUpdateQueue.TryGetValue(vesselId, out var positionQueue))
-            {
-                return positionQueue.Count > 0;
-            }
+            return TargetVesselUpdateQueue.TryGetValue(vesselId, out var positionQueue) && positionQueue.Count > 0 ||
+                   CurrentVesselUpdate.TryGetValue(vesselId, out var current) && current.StillMoving;
+        }
 
-            return false;
+        /// <summary>
+        /// Which moment of its owner's game we show of this vessel. Everything else that is shown of the vessel should fit to it.
+        /// False when it is not known, see <see cref="VesselPositionUpdate.ShownTime"/>.
+        /// </summary>
+        public static bool TryGetShownTime(Guid vesselId, out double shownTime)
+        {
+            shownTime = CurrentVesselUpdate.TryGetValue(vesselId, out var current) ? current.ShownTime : double.NaN;
+            return !double.IsNaN(shownTime);
         }
 
         /// <summary>
