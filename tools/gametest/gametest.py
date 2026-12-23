@@ -2245,8 +2245,9 @@ def shared_milestones(games):
     Every milestone is paid once, both know the same ones, and nobody loses any. Needs --preset sharedbase."""
     a, b = games
     flea = "VAB/Jumping Flea.craft"
+    restart_server(games, GameDifficulty="Custom")  # with a ready-made difficulty the clients never hear that they may revert
     old = {game.name: len(game.send("paid")) for game in games}
-    faults = []
+    faults, earlier = [], []
 
     def payments():
         return {game.name: game.send("paid")[old[game.name]:] for game in games}
@@ -2267,7 +2268,8 @@ def shared_milestones(games):
         paid = payments()
         print(f"     {what}: {a.send('agency')['funds']:.0f} funds, paid {({name: len(p) for name, p in paid.items()})}")
         names = [name for p in paid.values() for name, _ in p]
-        twice = {name for name in names if names.count(name) > 1}
+        twice = {name for name in names if (earlier + names).count(name) > 1}
+        earlier.extend(names)
         if twice:
             faults.append(f"paid twice {what}: {twice}")
         old.update({game.name: len(game.send("paid")) for game in games})
@@ -2301,7 +2303,7 @@ def shared_milestones(games):
     time.sleep(3)
     a.until("on the launch pad again", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"] and s["sceneAge"] > 5)
     if active(a)["situation"] not in ("PRELAUNCH", "LANDED"):
-        raise AssertionError(f"A did not revert: {active(a)}")
+        faults.append(f"A did not revert: {active(a)}")
     after = everything_once("after a revert")
     if after != (known, funds):
         lost = {path: (state, after[0].get(path)) for path, state in known.items() if after[0].get(path) != state}
