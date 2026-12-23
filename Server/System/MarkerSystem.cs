@@ -44,10 +44,23 @@ namespace Server.System
         {
             lock (Lock)
             {
-                if (!_list.Set(marker, client.PlayerName, client.AgencyId)) return;
+                _list.RemoveOfGoneAgencies(AgencyStore.Agencies.ContainsKey);
+                var refusal = _list.Set(marker, client.PlayerName, client.AgencyId);
+                if (refusal != MarkerRefusal.None)
+                {
+                    Refuse(client, refusal);
+                    return;
+                }
                 Save();
             }
             SendToAll();
+        }
+
+        private static void Refuse(ClientStructure client, MarkerRefusal reason)
+        {
+            var message = ServerContext.ServerMessageFactory.CreateNewMessageData<MarkerRefusedMsgData>();
+            message.Reason = reason;
+            MessageQueuer.SendToClient<MarkerSrvMsg>(client, message);
         }
 
         public static void Remove(ClientStructure client, Guid id)

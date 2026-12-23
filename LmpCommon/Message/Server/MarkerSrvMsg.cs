@@ -20,6 +20,7 @@ namespace LmpCommon.Message.Server
         protected override Dictionary<ushort, Type> SubTypeDictionary { get; } = new Dictionary<ushort, Type>
         {
             [(ushort)MarkerMessageType.List] = typeof(MarkerListMsgData),
+            [(ushort)MarkerMessageType.Refused] = typeof(MarkerRefusedMsgData),
         };
 
         public override ServerMessageType MessageType => ServerMessageType.Marker;

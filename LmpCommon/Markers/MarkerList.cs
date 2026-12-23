@@ -10,7 +10,13 @@ namespace LmpCommon.Markers
     public class MarkerList
     {
         public const int MaxLength = 60;
-        public const int MaxCount = 200;
+
+        /// <summary>
+        /// So that nobody can use up the places of the others
+        /// </summary>
+        public const int MaxPerPlayer = 30;
+
+        public const int MaxCount = 500;
         private const int MaxBodyLength = 50;
 
         public List<SharedMarker> Markers = new List<SharedMarker>();
@@ -20,36 +26,45 @@ namespace LmpCommon.Markers
         public SharedMarker[] SeenBy(Guid agency) => Markers.Where(m => Sees(m, agency)).Select(m => m.Copy()).ToArray();
 
         /// <summary>
-        /// Adds the marker, or changes the text of the one with the same id and who sees it. False when that is not allowed.
+        /// Adds the marker, or changes the text of the one with the same id and who sees it.
         /// </summary>
-        public bool Set(SharedMarker wanted, string player, Guid agency)
+        public MarkerRefusal Set(SharedMarker wanted, string player, Guid agency)
         {
             var text = Clean(wanted.Text);
-            if (text.Length == 0) return false;
+            if (text.Length == 0) return MarkerRefusal.NoText;
 
             var agencyId = wanted.AgencyId == Guid.Empty ? Guid.Empty : agency;
             var existing = Markers.FirstOrDefault(m => m.Id == wanted.Id);
             if (existing != null)
             {
-                if (!Sees(existing, agency)) return false;
+                if (!Sees(existing, agency)) return MarkerRefusal.Gone;
                 existing.Text = text;
                 existing.AgencyId = agencyId;
-                return true;
+                return MarkerRefusal.None;
             }
 
-            // A change comes without a place, so it is dropped when somebody has removed the marker.
-            if (wanted.Id == Guid.Empty || Markers.Count >= MaxCount || !IsPlace(wanted)) return false;
+            // A change comes without a place, so it does not bring back a marker that somebody has removed.
+            if (wanted.Body.Length == 0) return MarkerRefusal.Gone;
+            if (wanted.Id == Guid.Empty || !IsPlace(wanted)) return MarkerRefusal.NoPlace;
+            if (Markers.Count(m => m.Player == player) >= MaxPerPlayer) return MarkerRefusal.TooMany;
+            if (Markers.Count >= MaxCount) return MarkerRefusal.ServerIsFull;
+
             var marker = wanted.Copy();
             marker.Text = text;
             marker.Player = player;
             marker.AgencyId = agencyId;
             Markers.Add(marker);
-            return true;
+            return MarkerRefusal.None;
         }
+
+        /// <summary>
+        /// Nobody sees the markers of an agency that is gone, and nobody could remove them.
+        /// </summary>
+        public void RemoveOfGoneAgencies(Func<Guid, bool> exists) => Markers.RemoveAll(m => m.AgencyId != Guid.Empty && !exists(m.AgencyId));
 
         public bool Remove(Guid id, Guid agency) => Markers.RemoveAll(m => m.Id == id && Sees(m, agency)) > 0;
 
-        private static bool IsPlace(SharedMarker marker) => marker.Body.Length > 0 && marker.Body.Length <= MaxBodyLength &&
+        private static bool IsPlace(SharedMarker marker) => marker.Body.Length <= MaxBodyLength &&
             Math.Abs(marker.Latitude) <= 90 && Math.Abs(marker.Longitude) <= 360 && Math.Abs(marker.Altitude) < 1e15;
 
         private static string Clean(string text)

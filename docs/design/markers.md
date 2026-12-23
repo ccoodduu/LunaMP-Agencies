@@ -15,8 +15,8 @@ A place that everybody finds again: "land here", "wreck with science", "meet at 
 
 ## Who decides
 
-The server keeps the list. It checks the text (one line, 60 characters), the numbers and the count (200 markers), and that the sender sees the marker to be
-changed. If two players change one, the last counts. A change of one that was removed is dropped.
+The server keeps the list. It checks the text (one line, 60 characters), the numbers, the count (30 markers per player, 500 in all), and that the sender sees the marker to be
+changed. The player whose marker it refuses is told why. If two players change one, the last counts. A change of one that was removed is dropped.
 
 ## Messages
 

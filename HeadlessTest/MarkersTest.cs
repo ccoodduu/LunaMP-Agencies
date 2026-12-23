@@ -48,6 +48,8 @@ public class MarkersTest
         late.RemoveMarker(open.Id);
         await ann.WaitForAsync<MarkersSnapshot>(s => Texts(s) == "Secret base by Ann", token);
         await bob.WaitForAsync<MarkersSnapshot>(s => Texts(s) == "", token);
+        bob.SetMarker(new SharedMarker { Id = open.Id, Text = "Too late" });
+        await bob.WaitForAsync<MarkerRefusedSnapshot>(s => s.Reason == MarkerRefusal.Gone, token);
     }
 
     private static string Texts(MarkersSnapshot snapshot) => string.Join(", ", snapshot.Markers.Select(m => $"{m.Text} by {m.Player}"));

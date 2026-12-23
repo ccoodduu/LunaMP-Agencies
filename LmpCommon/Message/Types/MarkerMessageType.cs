@@ -6,5 +6,6 @@ namespace LmpCommon.Message.Types
         List = 1,
         Set = 2,
         Remove = 3,
+        Refused = 4,
     }
 }

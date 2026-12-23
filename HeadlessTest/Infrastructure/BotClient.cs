@@ -89,6 +89,7 @@ internal sealed record LocksSnapshot(int Generation, IReadOnlyList<string> Locks
 internal sealed record AvatarSnapshot(int Generation, string Kerbal, string Player, bool Taken) : BotSnapshot(Generation);
 internal sealed record AboardSnapshot(int Generation, Guid VesselId, string Player, string Kerbal, float X) : BotSnapshot(Generation);
 internal sealed record FlightPlanSnapshot(int Generation, Guid VesselId, IReadOnlyList<PlannedManeuver> Maneuvers) : BotSnapshot(Generation);
+internal sealed record MarkerRefusedSnapshot(int Generation, MarkerRefusal Reason) : BotSnapshot(Generation);
 internal sealed record MarkersSnapshot(int Generation, IReadOnlyList<SharedMarker> Markers) : BotSnapshot(Generation);
 internal sealed record MemorySnapshot(int Generation, string Players) : BotSnapshot(Generation);
 internal sealed record PropSnapshot(int Generation, Guid VesselId, string Player, uint Part, PropState State) : BotSnapshot(Generation);
@@ -577,6 +578,7 @@ internal sealed class BotClient : IAsyncDisposable
         LockListReplyMsgData d => new LocksSnapshot(generation, Array.AsReadOnly(d.Locks.Take(d.LocksCount).Select(l => l.ToString()).ToArray())),
         AboardStateMsgData d => new AboardSnapshot(generation, d.VesselId, d.PlayerName, d.KerbalName, d.Position[0]),
         VesselFlightPlanMsgData d => new FlightPlanSnapshot(generation, d.VesselId, Array.AsReadOnly(d.Maneuvers)),
+        MarkerRefusedMsgData d => new MarkerRefusedSnapshot(generation, d.Reason),
         MarkerListMsgData d => new MarkersSnapshot(generation, Array.AsReadOnly(d.Markers)),
         AboardMemoryMsgData d => new MemorySnapshot(generation, string.Join(", ", d.Kerbals.Zip(d.Players, (kerbal, player) => $"{kerbal} was {player}"))),
         AboardPropMsgData d => new PropSnapshot(generation, d.VesselId, d.PlayerName, d.PartFlightId, d.State),

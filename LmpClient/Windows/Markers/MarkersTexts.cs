@@ -29,6 +29,18 @@ namespace LmpClient.Windows.Markers
         public const string Cancel = "Cancel";
         public const string Show = "Show markers on the map and in flight";
 
+        public static string Refused(MarkerRefusal reason)
+        {
+            switch (reason)
+            {
+                case MarkerRefusal.NoText: return "The marker needs a text.";
+                case MarkerRefusal.TooMany: return $"You have set {MarkerList.MaxPerPlayer} markers already. Remove one first.";
+                case MarkerRefusal.ServerIsFull: return "The players have too many markers together. Remove one first.";
+                case MarkerRefusal.Gone: return "Somebody has removed this marker.";
+                default: return "The server refused this marker.";
+            }
+        }
+
         public static string SetBy(string player) => $"set by {player}";
 
         public static string Distance(double meters) => $"{Length(meters)} away";
