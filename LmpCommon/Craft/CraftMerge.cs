@@ -160,7 +160,7 @@ namespace LmpCommon.Craft
         private IEnumerable<CraftNode> BuildParts(HashSet<string> connected)
         {
             var stages = _mine.Order.Any(id => _before.Has(id) && StageKeys.Any(key => _mine.Nodes[id][key] != _before.Nodes[id][key])) ? _mine : _theirs;
-            var order = new[] { _root }.Concat(_theirs.Order).Concat(_mine.Order).Distinct().Where(connected.Contains).ToList();
+            var order = _theirs.Order.Union(_mine.Order).Where(connected.Contains).ToList();
             var children = order.Where(id => ParentOf(id) != null).ToLookup(ParentOf);
 
             var parts = order.ToDictionary(id => id, id => BuildPart(id, stages, connected, children));

@@ -34,7 +34,7 @@ namespace LmpCommon.Craft
                 return e.Message;
             }
 
-            if (parts.Root == null) return "it has no parts";
+            if (parts.Order.Count == 0) return "it has no parts";
 
             var unknown = parts.Order.Select(PartName).Distinct().Where(name => !isKnown(name)).ToArray();
             if (unknown.Length > 0) return $"your game does not have {string.Join(", ", unknown)}";
@@ -47,7 +47,7 @@ namespace LmpCommon.Craft
             if (parts.Order.SelectMany(id => parts.Nodes[id].All(CraftParts.Link).Concat(parts.Nodes[id].All(CraftParts.Symmetry))).FirstOrDefault(id => !parts.Has(id))
                 is string missing) return $"{missing} is missing";
 
-            return parts.Order.Sum(id => parts.Nodes[id].All(CraftParts.Link).Count()) == parts.Order.Count - 1 && parts.Branch(parts.Root).Count() == parts.Order.Count
+            return parts.Root != null && parts.Order.Sum(id => parts.Nodes[id].All(CraftParts.Link).Count()) == parts.Order.Count - 1 && parts.Branch(parts.Root).Count() == parts.Order.Count
                 ? null : "its parts do not hang together";
         }
     }

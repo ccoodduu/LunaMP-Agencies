@@ -21,8 +21,10 @@ namespace LmpCommon.Craft
         public readonly Dictionary<string, CraftNode> Nodes = new Dictionary<string, CraftNode>();
         private readonly Dictionary<string, string> _parents = new Dictionary<string, string>();
 
-        /// <summary>KSP takes the first part as the root.</summary>
-        public string Root => Order.FirstOrDefault();
+        /// <summary>
+        /// The part that hangs on no other one. KSP mostly writes it first, but keeps the order when the player chooses another root.
+        /// </summary>
+        public string Root { get; }
 
         public CraftParts(CraftNode craft)
         {
@@ -34,6 +36,8 @@ namespace LmpCommon.Craft
                 Nodes.Add(id, part);
                 foreach (var child in part.All(Link)) _parents[child] = id;
             }
+
+            Root = Order.FirstOrDefault(id => !_parents.ContainsKey(id));
         }
 
         public bool Has(string id) => Nodes.ContainsKey(id);

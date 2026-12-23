@@ -185,8 +185,10 @@ namespace LmpCommonTest
         }
 
         /// <summary>Without what differs between the games</summary>
-        private static string Describe(string craft) => Ids(craft)[0] + "\n" + string.Join("\n", Parts(craft).OrderBy(p => p["part"]).Select(p =>
+        private static string Describe(string craft) => RootOf(CraftNode.Parse(craft))["part"] + "\n" + string.Join("\n", Parts(craft).OrderBy(p => p["part"]).Select(p =>
             $"{p["part"]} {p["pos"]} on {p["srfN"]} {string.Join(" ", p.All("attN"))} with {string.Join(" ", p.All("link").OrderBy(l => l))}"));
+
+        private static CraftNode RootOf(CraftNode craft) => craft.Nodes.First(part => !craft.Nodes.Any(n => n.All("link").Contains(part["part"])));
 
         private static void Set(CraftNode part, string key, string value)
         {
@@ -382,13 +384,13 @@ namespace LmpCommonTest
 
             public void Reattach(Random random) => Change(craft =>
             {
-                if (craft.Nodes.Count > 1) Attach(craft, Take(craft, craft.Nodes[random.Next(1, craft.Nodes.Count)]), random);
+                if (craft.Nodes.Count > 1) Attach(craft, Take(craft, AnyButRoot(craft, random)), random);
             });
 
             public void PickUp(Random random)
             {
-                var parts = Parts(Craft);
-                if (parts.Count > 1) PickUp(parts[random.Next(1, parts.Count)]);
+                var craft = CraftNode.Parse(Craft);
+                if (craft.Nodes.Count > 1) PickUp(AnyButRoot(craft, random));
             }
 
             public void PickUp(CraftNode part) => Change(craft => Hand.AddRange(Take(craft, craft.Nodes.Single(n => n["part"] == part["part"]))));
@@ -403,7 +405,7 @@ namespace LmpCommonTest
                 Change(craft => Attach(craft, branch, random));
             }
 
-            /// <summary>KSP turns the connections between the old and the new root around.</summary>
+            /// <summary>KSP turns the connections between the old and the new root around, and leaves the order of the parts as it was.</summary>
             public void NewRoot(Random random) => Change(craft =>
             {
                 var root = Any(craft, random);
@@ -421,9 +423,14 @@ namespace LmpCommonTest
                     child = part;
                     part = parent;
                 }
-                craft.Nodes.Remove(root);
-                craft.Nodes.Insert(0, root);
             });
+
+            private static CraftNode AnyButRoot(CraftNode craft, Random random)
+            {
+                var root = RootOf(craft);
+                var others = craft.Nodes.Where(n => n != root).ToList();
+                return others[random.Next(others.Count)];
+            }
 
             private static CraftNode Any(CraftNode craft, Random random) => craft.Nodes[random.Next(craft.Nodes.Count)];
 

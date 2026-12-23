@@ -49,7 +49,7 @@ namespace LmpCommonTest
 
             CollectionAssert.AreEquivalent(new[] { "pod_1", "tank_2", "engine_3", "fin_7", "lamp_8" }, Ids(merged));
             CollectionAssert.AreEquivalent(new[] { "engine_3", "fin_7", "lamp_8" }, Part(merged, "tank_2").All("link").ToArray());
-            Assert.AreEqual("pod_1", Ids(merged)[0], "KSP takes the first part as the root");
+            CollectionAssert.AreEqual(new[] { "pod_1", "tank_2", "engine_3", "lamp_8", "fin_7" }, Ids(merged), "The order of the others stays");
         }
 
         [TestMethod]
@@ -227,6 +227,7 @@ namespace LmpCommonTest
             Assert.AreEqual("your game does not have tank", Fault(_ => { }, "tank"));
             Assert.AreEqual("engine_3 is missing", Fault(c => c.Nodes.RemoveAll(n => n["part"] == "engine_3")));
             Assert.AreEqual("its parts do not hang together", Fault(c => Part(c, "tank_2").Values.RemoveAll(v => v.Key == "link")));
+            Assert.AreEqual("its parts do not hang together", Fault(c => Part(c, "engine_3").Values.Add(new KeyValuePair<string, string>("link", "pod_1"))), "A circle");
             Assert.AreEqual("its parts do not hang together", Fault(c => Part(c, "pod_1").Values.Add(new KeyValuePair<string, string>("link", "engine_3"))));
             Assert.AreEqual("fin_8_9 is missing", Fault(c => Part(c, "pod_1").Values.Add(new KeyValuePair<string, string>("sym", "fin_8_9"))));
             Assert.AreEqual("the number of lamp_3 is wrong", Fault(c => Put(c, "lamp_3", "pod_1", "1,10,0")));
@@ -267,21 +268,19 @@ namespace LmpCommonTest
         }
 
         [TestMethod]
-        public void ANewRootComesFirst()
+        public void ANewRootIsTaken()
         {
             var mine = Rocket();
-            // KSP turns the connection around when another part becomes the root.
+            // KSP turns the connection around when another part becomes the root, and leaves the order of the parts as it was.
             Part(mine, "pod_1").Values.RemoveAll(v => v.Key == "link");
             Part(mine, "tank_2").Values.Add(new KeyValuePair<string, string>("link", "pod_1"));
-            var tank = Part(mine, "tank_2");
-            mine.Nodes.Remove(tank);
-            mine.Nodes.Insert(0, tank);
             var theirs = Rocket();
             Put(theirs, "fin_7", "engine_3", "1,6,0");
 
             foreach (var merged in new[] { Merge(Rocket(), mine, theirs), Merge(Rocket(), theirs, mine) })
             {
-                Assert.AreEqual("tank_2", Ids(merged)[0]);
+                CollectionAssert.AreEquivalent(new[] { "pod_1", "engine_3" }, Part(merged, "tank_2").All("link").ToArray());
+                Assert.IsNull(CraftCheck.FindFault(merged.ToString(), _ => true));
                 CollectionAssert.AreEquivalent(new[] { "pod_1", "tank_2", "engine_3", "fin_7" }, Ids(merged));
             }
         }
