@@ -111,6 +111,8 @@ public class RestorePointTest
         anna.ArmExpectedDisconnect(_ => true);
         await File.WriteAllTextAsync(Path.Combine(server.Root, "Universe/AgencyVesselOwnership.json"), "{ damaged", token);
         await server.StartAgainAsync(token, answer: "go back to a restore point");
+        // A service or a container starts it again then. In a window on Windows it waits, so that somebody can read the reason.
+        if (!OperatingSystem.IsWindows()) Assert.AreEqual(1, await server.WaitForExitAsync(token));
 
         await File.WriteAllTextAsync(Path.Combine(server.Root, "Universe/Subspace.txt"), "0:damaged too", token);
         await server.StartAgainAsync(token, options: new[] { "--goback", "works" });

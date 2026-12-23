@@ -156,6 +156,11 @@ namespace HeadlessTest.Infrastructure
         public async Task<int> StopWithSignalAsync(string signal, CancellationToken cancellationToken)
         {
             using (var kill = Process.Start("kill", $"-s {signal} {_process.Id}")) await kill.WaitForExitAsync(cancellationToken);
+            return await WaitForExitAsync(cancellationToken);
+        }
+
+        public async Task<int> WaitForExitAsync(CancellationToken cancellationToken)
+        {
             await _process.WaitForExitAsync(cancellationToken).WaitAsync(TimeSpan.FromSeconds(20), cancellationToken);
             return _process.ExitCode;
         }
@@ -192,18 +197,9 @@ namespace HeadlessTest.Infrastructure
             _stderr = DrainAsync(_process.StandardError, "stderr");
             var exit = _process.WaitForExitAsync(cancellationToken);
             var completed = await Task.WhenAny(_ready.Task, exit, _stdout, _stderr).WaitAsync(TimeSpan.FromSeconds(35), cancellationToken);
-            if (completed == _stdout || completed == _stderr)
-            {
-                await completed;
-                throw new InvalidOperationException("Server output closed before readiness." + Environment.NewLine + LogTail);
-            }
-            if (completed == exit)
-            {
-                await Task.WhenAll(_stdout, _stderr).WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
-                ThrowIfExited();
-            }
-            await _ready.Task.WaitAsync(TimeSpan.FromSeconds(1), cancellationToken);
-            ThrowIfExited();
+            if (completed != _ready.Task) await Task.WhenAll(_stdout, _stderr).WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
+            if (!_ready.Task.IsCompleted || _expected == Ready) ThrowIfExited();
+            if (!_ready.Task.IsCompleted) throw new InvalidOperationException("Server output closed before readiness." + Environment.NewLine + LogTail);
         }
 
         private void WriteSettings(string filename, object settings)
