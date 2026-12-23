@@ -1444,9 +1444,12 @@ def hidden_craft(games):
         raise AssertionError(f"{watcher.name} has other craft than the server, or sees a hidden one: {left}")
 
 
-def launch_and_pay(game, site, kilometers):
-    """A launch like a player's: it costs funds and claims a free site. Puts the craft into orbit, so the site is free again, and leaves
-    the flight. Returns the craft and its crew."""
+NEW_AGENCY_FUNDS = 25000
+
+
+def launch_like_a_player(game, site, kilometers):
+    """A launch that costs funds and claims a free site. Puts the craft into orbit, which leaves the site empty and earns funds, and
+    leaves the flight. Returns the craft and its crew."""
     to_space_center(game)
     refused = game.send("clicksite", "VAB/Jumping Flea.craft", site)
     if refused:
@@ -1496,25 +1499,25 @@ def regroup(games):
     """Everybody starts alone. A founds a group, B joins it and leaves it again, and an admin dissolves it. Needs --preset bases."""
     founder, joiner = games
     start = {game.name: career(game) for game in games}
-    (first, first_crew), (second, second_crew) = launch_and_pay(founder, "LaunchPad", 120), launch_and_pay(joiner, "Runway", 140)
+    first, first_crew = launch_like_a_player(founder, "LaunchPad", 120)
+    second, second_crew = launch_like_a_player(joiner, "Runway", 140)
     careers_are([joiner], f"{joiner.name} alone", craft=[second], sites=["Runway"])
-    full = start[founder.name]["funds"]
 
-    red = changes_agency(founder, lambda: founder.send("agencysend", "SendCreate", "Red"))
+    red = changes_agency(founder, lambda: founder.send("agencysend", "SendCreate", "Red Base"))
     own = {name: "Assigned" if name in first_crew else "Available" for name in start[founder.name]["kerbals"]}
-    careers_are([founder], "the group of one", id=red, funds=full, craft=[first], kerbals=own)
+    careers_are([founder], "the group of one", id=red, funds=NEW_AGENCY_FUNDS, craft=[first], kerbals=own)
     contract = founder.send("acceptcontract")
     paid = careers_are([founder], "the group has a contract", accepted=[contract])["funds"]
 
     joiner.send("agencysend", "SendJoinRequest", red)
-    wait("the request arrives", 10, lambda: server.printed("JoinRequestPosted agency='Red'"))
+    wait("the request arrives", 10, lambda: server.printed("JoinRequestPosted agency='Red Base'"))
     changes_agency(joiner, lambda: founder.send("agencysend", "SendApproveJoin", red, f"gametest-Player{joiner.name}"))
     both = {**own, **{name: "Assigned" for name in second_crew}}
     careers_are(games, "the group of two", id=red, funds=paid, craft=sorted((first, second)), kerbals=both, accepted=[contract])
-    launch_and_pay(joiner, "Runway", 160)
+    launch_like_a_player(joiner, "Runway", 160)
     third = career(joiner)
     careers_are(games, "after a launch by who joined", id=red, accepted=[contract], sites=third["sites"], craft=third["craft"], kerbals=third["kerbals"])
-    if len(third["craft"]) != 3 or third["funds"] >= paid or "Runway" not in third["sites"]:
+    if len(third["craft"]) != 3 or third["funds"] == paid or "Runway" not in third["sites"]:
         raise AssertionError(f"the launch did not count for the group: {third}")
     fly(joiner, first)
     if active(joiner)["control"] != f"Player{joiner.name}":
@@ -1522,13 +1525,13 @@ def regroup(games):
     to_space_center(joiner)
 
     solo = changes_agency(joiner, lambda: joiner.send("agencysend", "SendLeave"))
-    alone = careers_are([joiner], f"{joiner.name} alone again", id=solo, funds=full, craft=[], sites=[], accepted=[])
+    alone = careers_are([joiner], f"{joiner.name} alone again", id=solo, funds=NEW_AGENCY_FUNDS, craft=[], sites=[], accepted=[])
     if len(alone["kerbals"]) != 4 or set(alone["kerbals"]) & set(third["kerbals"]) or solo == start[joiner.name]["id"]:
         raise AssertionError(f"not a new agency: {alone}")
     careers_are([founder], "the group without the one who left", **third)
 
-    dissolved = changes_agency(founder, lambda: server.command("/deleteagency Red --force"))
-    left = careers_are([founder], "after the group was dissolved", id=dissolved, funds=full, accepted=[], sites=[])
+    dissolved = changes_agency(founder, lambda: server.command("/deleteagency \"Red Base\" --force"))
+    left = careers_are([founder], "after the group was dissolved", id=dissolved, funds=NEW_AGENCY_FUNDS, accepted=[], sites=[])
     crews = {game.name: {v["id"]: v["crew"] for v in vessels_from_station(game).values()} for game in games}
     print(f"     crews: {crews}")
     if any(sorted(crews[game.name]) != third["craft"] or not all(crews[game.name].values()) for game in games):
@@ -1551,7 +1554,7 @@ def presets(games):
         time.sleep(1)
         restart_server(games)
 
-    first, first_crew = launch_and_pay(keeper, "LaunchPad", 120)
+    first, first_crew = launch_like_a_player(keeper, "LaunchPad", 120)
     contract = keeper.send("acceptcontract")
     shared = careers_are(games, "the shared base", accepted=[contract])
     if shared["kerbals"][first_crew[0]] != "Assigned":
@@ -1560,13 +1563,12 @@ def presets(games):
     switch("bases")
     same = {key: shared[key] for key in ("id", "funds", "accepted", "kerbals")}
     careers_are(games, "together in separate bases", craft=[first], sites=[], **same)
-    full = shared["funds"]
     solo = changes_agency(other, lambda: other.send("agencysend", "SendLeave"))
     own = career(other)
-    second, second_crew = launch_and_pay(other, "Runway", 140)
+    second, second_crew = launch_like_a_player(other, "Runway", 140)
     careers_are([other], f"{other.name}'s own base", id=solo, craft=[second], sites=["Runway"], accepted=[])
     careers_are([keeper], "the shared base without it", craft=[first], **same)
-    if own["funds"] <= full or set(own["kerbals"]) & set(shared["kerbals"]):
+    if own["funds"] != NEW_AGENCY_FUNDS or set(own["kerbals"]) & set(shared["kerbals"]):
         raise AssertionError(f"not a new agency: {own}")
 
     switch("sharedbase")

@@ -268,6 +268,7 @@ namespace Server.Agency
                     return (false, "Agency still has members. Use --force to delete anyway.");
             }
 
+            var crew = AgencyKerbalStore.CrewInCraftOf(agencyId);
             var removal = AgencyLaunchSiteStore.RemoveAgencyAndAssignments(agencyId);
             if (!removal.Success) return removal;
             AgencyScenarioStore.RemoveAgency(agencyId);
@@ -275,19 +276,17 @@ namespace Server.Agency
             if(VesselOwnershipSystem.Enabled) { try { AgencyVesselMap.RemoveAgency(agencyId); } catch(Exception e) { LunaLog.Warning("Ownership cleanup deferred: "+e.GetType().Name); } VesselOwnershipSystem.Changed(); }
 
             // Demote members to solo agencies to preserve invariant.
-            string[] orphans;
+            Agency.Member[] orphans;
             lock (agency.Lock)
             {
-                orphans = agency.Members.Select(m => m.UniqueId).ToArray();
+                orphans = agency.Members.ToArray();
             }
             foreach (var orphan in orphans)
             {
-                var client = AgencyNetwork.GetOnlinePlayerByUniqueId(orphan);
-                var display = client?.PlayerName ?? orphan;
-                var solo = EnsureSoloAgency(orphan, display);
-                if (client != null)
-                    client.AgencyId = solo.Id;
-                    if (VesselOwnershipSystem.Enabled) VesselOwnershipSystem.Changed();
+                var solo = EnsureSoloAgency(orphan.UniqueId, orphan.DisplayName);
+                // Without a roster nobody would know who sits in the craft, and the seats would be empty for ever.
+                if (orphan.UniqueId == agency.OwnerUniqueId) AgencyKerbalStore.TakeIn(solo.Id, crew);
+                ApplyClientAgencyAssignment(orphan.UniqueId, solo.Id, $"'{agency.Name}' was dissolved. Reconnecting to your own agency.");
             }
 
             LunaLog.Info($"[Agency] Delete id={agencyId} name='{agency.Name}' by={actorUniqueId} force={force} orphans={orphans.Length}");
@@ -671,7 +670,7 @@ namespace Server.Agency
                 {
                     try
                     {
-                        AgencyKerbalStore.CopyCrewAboard(agency.Id, next.Id);
+                        AgencyKerbalStore.TakeIn(next.Id, AgencyKerbalStore.CrewInCraftOf(agency.Id));
                         AgencyVesselMap.MoveAgency(agency.Id, next.Id);
                     }
                     catch (Exception e) { LunaLog.Error($"[Agency] The craft of '{agency.Name}' could not go to '{next.Name}': {e}"); }

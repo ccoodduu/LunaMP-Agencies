@@ -91,16 +91,22 @@ namespace Server.System
                 FileHandler.WriteToFile(file, text);
                 LunaLog.Normal($"{name} was in no vessel any more and is available again");
 
-                var message = ServerContext.ServerMessageFactory.CreateNewMessageData<KerbalProtoMsgData>();
-                message.Kerbal = ToKerbalInfo(name, text);
-                if (agency == Guid.Empty)
-                {
-                    MessageQueuer.SendToAllClients<KerbalSrvMsg>(message);
-                    continue;
-                }
-                MessageQueuer.SendMessageToAgency<KerbalSrvMsg>(agency, message);
-                ShowToOtherAgencies(agency, name, text);
+                SendKerbal(agency, name, text);
             }
+        }
+
+        /// <param name="agency">The agency whose roster the kerbal is in, or empty when everybody shares one</param>
+        internal static void SendKerbal(Guid agency, string name, string text)
+        {
+            var message = ServerContext.ServerMessageFactory.CreateNewMessageData<KerbalProtoMsgData>();
+            message.Kerbal = ToKerbalInfo(name, text);
+            if (agency == Guid.Empty)
+            {
+                MessageQueuer.SendToAllClients<KerbalSrvMsg>(message);
+                return;
+            }
+            MessageQueuer.SendMessageToAgency<KerbalSrvMsg>(agency, message);
+            ShowToOtherAgencies(agency, name, text);
         }
 
         private static void ShowToOtherAgencies(Guid agencyId, string kerbalName, string kerbalText)

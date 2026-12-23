@@ -40,7 +40,8 @@ namespace Server.Agency
         /// </summary>
         private static void CreateStarters(Guid agencyId)
         {
-            var taken = AgencyStore.Agencies.Values.SelectMany(KerbalsInUse).Select(kerbal => kerbal.Name.Replace(" Kerman", "")).ToList();
+            var taken = AgencyStore.Agencies.Values.SelectMany(KerbalsInUse).Select(kerbal => kerbal.Name)
+                .Concat(VesselStoreSystem.CurrentVessels.Values.SelectMany(vessel => vessel.GetCrew())).Select(name => name.Replace(" Kerman", "")).ToList();
             var names = StarterNames.Any(name => Clashes(name, taken)) ? FreeNames(taken).Take(StarterNames.Length).ToArray() : StarterNames;
             if (names.Length < StarterNames.Length) names = StarterNames;
             var kerbals = new[] { Resources.Jebediah_Kerman, Resources.Bill_Kerman, Resources.Bob_Kerman, Resources.Valentina_Kerman };
@@ -123,11 +124,21 @@ namespace Server.Agency
             Directory.Move(KerbalsPath(from), KerbalsPath(to));
         }
 
-        public static void CopyCrewAboard(Guid from, Guid to)
+        /// <summary>The kerbals of an agency that sit in its craft. They stay in the game when the agency ends.</summary>
+        public static (string Name, string Text)[] CrewInCraftOf(Guid agencyId)
         {
-            var aboard = CrewAboard().Where(crew => crew.Value == from).Select(crew => crew.Key).ToHashSet();
-            foreach (var kerbal in Roster(from).Where(kerbal => aboard.Contains(kerbal.Name)))
-                FileHandler.CreateFile(KerbalPath(to, kerbal.Name), kerbal.Text);
+            var aboard = CrewAboard().Where(crew => crew.Value == agencyId).Select(crew => crew.Key).ToHashSet();
+            return Roster(agencyId).Where(kerbal => aboard.Contains(kerbal.Name)).ToArray();
+        }
+
+        /// <summary>Whoever plays in the agency saw them as kerbals of another one until now, so they get them again.</summary>
+        public static void TakeIn(Guid agencyId, IEnumerable<(string Name, string Text)> kerbals)
+        {
+            foreach (var (name, text) in kerbals.Where(kerbal => CanSee(agencyId, kerbal.Name)))
+            {
+                FileHandler.CreateFile(KerbalPath(agencyId, name), text);
+                KerbalSystem.SendKerbal(agencyId, name, text);
+            }
         }
 
         /// <summary>Who sits in a craft, and the agency that owns the craft.</summary>
