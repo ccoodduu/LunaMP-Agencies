@@ -75,9 +75,28 @@ namespace LmpClient.Systems.VesselPositionSys
         private bool InterpolationFinished => Target == null || CurrentFrame >= NumFrames;
 
         public double InterpolationDuration => LunaMath.Clamp(Target.GameTimeStamp - GameTimeStamp + ExtraInterpolationTime, 0, MaxInterpolationDuration);
-        public float LerpPercentage => !FollowsMessages ? Mathf.Clamp01(CurrentFrame / NumFrames) :
-            ShownTime >= Target.GameTimeStamp || Target.GameTimeStamp <= GameTimeStamp ? 1 :
-            _targetIsElsewhere ? 0 : Mathf.Clamp01((float)((ShownTime - GameTimeStamp) / (Target.GameTimeStamp - GameTimeStamp)));
+
+        /// <summary>
+        /// How many seconds a vessel goes on as before when its next position does not come. Without that one lost message stops it for a
+        /// moment, and then it jumps.
+        /// </summary>
+        private const double GoesOnFor = 0.5;
+
+        /// <summary>
+        /// How far the vessel is on the way to the target, over 1 when it should be further than that.
+        /// </summary>
+        public float LerpPercentage
+        {
+            get
+            {
+                if (!FollowsMessages) return Mathf.Clamp01(CurrentFrame / NumFrames);
+
+                var duration = Target.GameTimeStamp - GameTimeStamp;
+                if (duration <= 0) return 1;
+                if (_targetIsElsewhere) return ShownTime >= Target.GameTimeStamp ? 1 : 0;
+                return (float)(LunaMath.Clamp(ShownTime - GameTimeStamp, 0, duration + GoesOnFor) / duration);
+            }
+        }
 
         /// <summary>
         /// A vessel that was put into another place did not fly there. If we showed a flight, it could knock away what is in between.
