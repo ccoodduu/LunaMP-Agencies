@@ -75,7 +75,8 @@ namespace LmpCommon.Voice
 
             if (!_playing && _span == 0)
             {
-                if (!speechBegins && _silent <= LongestGap) BeLater(_silent);
+                // What was lost would have been silent anyway.
+                if (!speechBegins && _silent <= LongestGap && _silent > ahead) BeLater(_silent - ahead);
                 _waited = 0;
                 _next = number;
                 ahead = 0;

@@ -40,5 +40,5 @@ game a guest came through, could listen with a changed program.
 
 ## Proof
 
-The cloud has neither microphone nor speakers. Both sit behind small interfaces, and the tests use a generated tone. Whether it sounds good only two people can say
-(GAME-TESTS.md).
+The cloud has neither microphone nor speakers. Both sit behind small interfaces, and the tests use a generated tone. With a sound server that only pretends to have
+devices (`PULSE_SERVER`) the tone also goes through Unity's microphone and output. Whether it sounds good only two people can say (GAME-TESTS.md).

@@ -193,6 +193,20 @@ namespace LmpCommonTest
             CollectionAssert.AreEqual(Enumerable.Range(100, 40).Select(n => n == 114 || n == 115 ? 0 : n).ToList(), played);
         }
 
+        /// <summary>
+        /// Waiting longer does not bring back what is lost, so it would only make the talk slower.
+        /// </summary>
+        [TestMethod]
+        public void LostMessagesDoNotMakeTheBufferWaitLonger()
+        {
+            // The first one was faster than the others, so less than usual is waiting in the buffer.
+            var arrivals = Enumerable.Range(0, 200).Where(i => i % 7 != 3).ToDictionary(i => i == 0 ? 0 : i * 2 + 2, i => new[] { 100 + i * 2, 101 + i * 2 });
+            var buffer = new JitterBuffer();
+            var played = Play(buffer, 420, arrivals, 100);
+            Assert.AreEqual(JitterBuffer.ShortestDelay, buffer.Delay);
+            Assert.AreEqual(arrivals.Count * 2, played.Count(p => p != 0));
+        }
+
         [TestMethod]
         public void MessagesInTheWrongOrderAreSorted()
         {
