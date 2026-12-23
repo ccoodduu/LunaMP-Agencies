@@ -8,6 +8,7 @@ using Server.System;
 using Server.Utilities;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -67,9 +68,13 @@ namespace Server.RestorePoints
         private static TimeSpan Interval => TimeSpan.FromMinutes(IntervalSettings.SettingsStore.RestorePointMinutesInterval);
 
         /// <summary>Saves the present. Returns null, and says why, when that is not possible.</summary>
-        public static RestorePoint Save(string reason, string name = null, string madeBy = "server", RestorePoint keep = null, double? time = null,
-            IReadOnlyDictionary<string, PlayerPlace> places = null)
+        /// <param name="about">What the server cannot know, or null</param>
+        /// <param name="startIn">The present counts only for this long</param>
+        internal static RestorePoint Save(string reason, string name = null, RestorePoint keep = null, PointInfo about = null, TimeSpan? startIn = null)
         {
+            var asked = Stopwatch.StartNew();
+            about ??= new PointInfo { MadeBy = "server", UniversalTime = double.NaN };
+            var time = about.UniversalTime;
             return Save(reason, name, keep, write =>
             {
                 // This file has a lock of its own, and some take the other one inside of it. So it is read before, not together with the rest.
@@ -80,8 +85,12 @@ namespace Server.RestorePoints
                 BackupSystem.RunBackup(() =>
                 {
                     lock (AgencyStore.BackupLock)
-                        write(new PointInfo { UniversalTime = TimeInTheAir() ?? time ?? TimeSystem.UniversalTime, MadeBy = madeBy, Vessels = VesselStoreSystem.CurrentVessels.Count, Places = places ?? new Dictionary<string, PlayerPlace>() },
-                            file => file == AgencyLaunchSiteStore.MapFilePath ? launchSites : FileHandler.ReadFileIfExists(file));
+                    {
+                        if (asked.Elapsed > startIn) throw new TimeoutException($"the server was busy for {asked.Elapsed.TotalSeconds:F0} seconds");
+                        about.UniversalTime = TimeInTheAir() ?? (double.IsNaN(time) ? TimeSystem.UniversalTime : time);
+                        about.Vessels = VesselStoreSystem.CurrentVessels.Count;
+                        write(about, file => file == AgencyLaunchSiteStore.MapFilePath ? launchSites : FileHandler.ReadFileIfExists(file));
+                    }
                 });
             });
         }
@@ -174,6 +183,12 @@ namespace Server.RestorePoints
         /// <summary>The numbers are those of the list that the host has seen. New points do not move them.</summary>
         public static RestorePoint Find(string wanted) => RestorePoint.Find(_lastList ?? All(), wanted) ?? RestorePoint.Find(All(), wanted);
 
+        /// <summary>The point before a launch, or null when there is none</summary>
+        public static RestorePoint BeforeLaunch(string player, int launch) =>
+            All().FirstOrDefault(p => p.IsLaunch && p.Player == player && LaunchNumber(p) == launch);
+
+        public static int LaunchNumber(RestorePoint point) => UniverseArchive.ReadInfo(Path.Combine(Folder, point.File))?.Launch ?? 0;
+
         /// <summary>Whose work would be lost by going back to this point</summary>
         public static string[] PlayedSince(RestorePoint point) => LastPlayed.Since(UniverseArchive.ReadText(Path.Combine(Folder, point.File), LastPlayed.FileName));
 
@@ -186,7 +201,7 @@ namespace Server.RestorePoints
                 return false;
             }
 
-            if (!Order(point, () => Save(RestorePoint.BeforeGoingBack, keep: point), QuicksaveSystem.PlayersToBringBack)) return false;
+            if (!Order(point, () => Save(point.IsLaunch ? RestorePoint.BeforeReverting : RestorePoint.BeforeGoingBack, keep: point), QuicksaveSystem.PlayersToBringBack)) return false;
             QuicksaveSystem.AnnounceGoingBack(point);
             // Time to resend a lost packet, before the connection ends
             Thread.Sleep(500);

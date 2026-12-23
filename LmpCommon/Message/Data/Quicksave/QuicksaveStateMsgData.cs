@@ -28,6 +28,7 @@ namespace LmpCommon.Message.Data.Quicksave
             lidgrenMsg.Write((byte)Info.Notice);
             lidgrenMsg.Write(Info.Point);
             lidgrenMsg.Write(Info.SecondsAgo);
+            lidgrenMsg.Write(Info.Launch);
             Warp.SharedClockStateMsgData.WriteNames(lidgrenMsg, Info.Missing);
             Warp.SharedClockStateMsgData.WriteNames(lidgrenMsg, Info.NoticePlayers);
         }
@@ -43,12 +44,13 @@ namespace LmpCommon.Message.Data.Quicksave
                 Notice = (QuicksaveNotice)lidgrenMsg.ReadByte(),
                 Point = lidgrenMsg.ReadString(),
                 SecondsAgo = lidgrenMsg.ReadDouble(),
+                Launch = lidgrenMsg.ReadInt32(),
                 Missing = Warp.SharedClockStateMsgData.ReadNames(lidgrenMsg),
                 NoticePlayers = Warp.SharedClockStateMsgData.ReadNames(lidgrenMsg)
             };
         }
 
-        internal override int InternalGetMessageSize() => sizeof(int) * 2 + sizeof(byte) * 2 + sizeof(double) + sizeof(ushort) * 2 +
+        internal override int InternalGetMessageSize() => sizeof(int) * 3 + sizeof(byte) * 2 + sizeof(double) + sizeof(ushort) * 2 +
             Info.Proposer.GetByteCount() + Info.Point.GetByteCount() +
             Info.Missing.GetByteCount(Info.Missing.Length) + Info.NoticePlayers.GetByteCount(Info.NoticePlayers.Length);
     }

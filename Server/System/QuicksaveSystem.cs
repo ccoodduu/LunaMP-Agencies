@@ -6,6 +6,7 @@ using Server.Context;
 using Server.Log;
 using Server.RestorePoints;
 using Server.Server;
+using Server.Settings.Structures;
 using Server.System.Vessel;
 using System;
 using System.Collections.Concurrent;
@@ -24,6 +25,8 @@ namespace Server.System
     {
         private static readonly TimeSpan BetweenSaves = TimeSpan.FromSeconds(10);
         private static readonly TimeSpan PatienceForPlaces = TimeSpan.FromSeconds(3);
+        /// <summary>A launch costs funds and crew as soon as the game has loaded the flight, and the save must be before that.</summary>
+        private static readonly TimeSpan PatienceAtLaunch = TimeSpan.FromSeconds(1), LoadingAFlight = TimeSpan.FromSeconds(3);
         /// <summary>Who comes back later than this wants to play something else.</summary>
         private static readonly TimeSpan PlacesAreGoodFor = TimeSpan.FromMinutes(10);
 
@@ -32,8 +35,11 @@ namespace Server.System
         private static readonly Stopwatch Clock = Stopwatch.StartNew();
         private static int _revision;
         private static RestorePoint _point;
+        private static int _launch;
 
-        private static readonly ConcurrentDictionary<string, (PlayerPlace Place, double Time)> Captured = new ConcurrentDictionary<string, (PlayerPlace, double)>();
+        /// <summary>What the games answered, for each time that they were asked and nobody has saved yet.</summary>
+        private static readonly ConcurrentDictionary<int, ConcurrentDictionary<string, (PlayerPlace Place, double Time)>> Captures =
+            new ConcurrentDictionary<int, ConcurrentDictionary<string, (PlayerPlace, double)>>();
         private static int _captureId;
         private static TimeSpan _lastSave = -BetweenSaves;
 
@@ -63,7 +69,14 @@ namespace Server.System
                     _ = Task.Run(() => SaveAsync(client));
                     break;
                 case QuicksaveAction.Propose:
-                    Propose(client);
+                    Propose(client, RestorePointSystem.All().FirstOrDefault(p => p.IsQuicksave), QuicksaveNotice.NoQuicksave);
+                    break;
+                case QuicksaveAction.Launch when GameplaySettings.SettingsStore.CanRevert:
+                    var (launch, craft) = (request.Id, request.Craft); // The message goes back into its pool
+                    _ = Task.Run(() => SaveLaunchAsync(player, launch, craft));
+                    break;
+                case QuicksaveAction.Revert when GameplaySettings.SettingsStore.CanRevert:
+                    Propose(client, RestorePointSystem.BeforeLaunch(player, request.Id), QuicksaveNotice.NoLaunch);
                     break;
                 case QuicksaveAction.Accept:
                     Change(() => Vote.Accept(player, request.Id));
@@ -109,7 +122,7 @@ namespace Server.System
         {
             lock (VoteLock)
             {
-                _point = point;
+                SetPoint(point);
                 Vote.Set(GoBackState.GoingBack);
             }
 
@@ -120,12 +133,52 @@ namespace Server.System
 
         public static void HandlePlace(ClientStructure client, QuicksavePlaceMsgData message)
         {
-            if (message.Id == _captureId) Captured[client.PlayerName] = (message.Place, message.Time);
+            if (Captures.TryGetValue(message.Id, out var capture)) capture[client.PlayerName] = (message.Place, message.Time);
         }
 
         /// <summary>
         /// The server only knows where a vessel was up to some seconds ago, and not at all where the players are. So the games tell it.
         /// </summary>
+        /// <param name="launching">A player whose game is loading and may not answer</param>
+        private static async Task<PointInfo> AskGamesAsync(string madeBy, TimeSpan patience, string launching = null)
+        {
+            var id = Interlocked.Increment(ref _captureId);
+            var captured = Captures[id] = new ConcurrentDictionary<string, (PlayerPlace Place, double Time)>();
+            var message = ServerContext.ServerMessageFactory.CreateNewMessageData<QuicksaveCaptureMsgData>();
+            message.Id = id;
+            MessageQueuer.SendToAllClients<QuicksaveSrvMsg>(message);
+            var asked = Stopwatch.StartNew();
+            string[] Missing() => Players.Where(p => p != launching && !captured.ContainsKey(p)).ToArray();
+            while (asked.Elapsed < patience && (Missing().Length > 0 || VesselDataUpdater.IsBusy)) await Task.Delay(20);
+            Captures.TryRemove(id, out _);
+            if (Missing().Length > 0) LunaLog.Debug($"The save does not know where {string.Join(", ", Missing())} was");
+
+            var places = captured.ToDictionary(c => c.Key, c => c.Value.Place);
+            // Who is still on the way back from the last time will be on that way again.
+            foreach (var player in PlayersToBringBack)
+                if (!places.ContainsKey(player) && PlacesToReturnTo.TryGetValue(player, out var place)) places[player] = place;
+            // Saving takes a moment. The clock has to go back to when the vessels were where they are in the save.
+            var now = TimeSystem.UniversalTime;
+            var taken = captured.Values.Select(c => c.Time).Where(t => Math.Abs(t - now) < RestorePointSystem.MaxSecondsOff).DefaultIfEmpty(now).Max();
+            return new PointInfo { MadeBy = madeBy, UniversalTime = taken, Places = places };
+        }
+
+        /// <summary>For a revert. Nobody waits for it, and nobody hears of it.</summary>
+        private static async Task SaveLaunchAsync(string player, int launch, string craft)
+        {
+            try
+            {
+                var asked = Stopwatch.StartNew();
+                var about = await AskGamesAsync(player, PatienceAtLaunch, player);
+                about.Launch = launch;
+                RestorePointSystem.Save(RestorePoint.LaunchOf(craft, player), about: about, startIn: LoadingAFlight - asked.Elapsed);
+            }
+            catch (Exception e)
+            {
+                LunaLog.Error($"Error while saving before a launch: {e}");
+            }
+        }
+
         private static async Task SaveAsync(ClientStructure client)
         {
             try
@@ -141,23 +194,10 @@ namespace Server.System
                     }
 
                     _lastSave = Clock.Elapsed;
-                    Captured.Clear();
-                    _captureId++;
                 }
 
-                var capture = ServerContext.ServerMessageFactory.CreateNewMessageData<QuicksaveCaptureMsgData>();
-                capture.Id = _captureId;
-                MessageQueuer.SendToAllClients<QuicksaveSrvMsg>(capture);
-                var asked = Stopwatch.StartNew();
-                while (asked.Elapsed < PatienceForPlaces && (Players.Any(p => !Captured.ContainsKey(p)) || VesselDataUpdater.IsBusy))
-                    await Task.Delay(20);
-
-                var missing = Players.Where(p => !Captured.ContainsKey(p)).ToArray();
-                if (missing.Length > 0) LunaLog.Debug($"The quicksave does not know where {string.Join(", ", missing)} was");
-                // Saving takes a moment. The clock has to go back to when the vessels were where they are in the save.
-                var taken = Captured.Values.Select(c => c.Time).Where(t => Math.Abs(t - TimeSystem.UniversalTime) < RestorePointSystem.MaxSecondsOff).DefaultIfEmpty(TimeSystem.UniversalTime).Max();
-                var saved = RestorePointSystem.Save(RestorePoint.Quicksave + client.PlayerName, madeBy: client.PlayerName, time: taken,
-                    places: Captured.ToDictionary(c => c.Key, c => c.Value.Place));
+                var about = await AskGamesAsync(client.PlayerName, PatienceForPlaces);
+                var saved = RestorePointSystem.Save(RestorePoint.Quicksave + client.PlayerName, about: about);
                 lock (VoteLock) Vote.Tell(saved != null ? QuicksaveNotice.Saved : QuicksaveNotice.NotSaved, client.PlayerName);
                 Publish();
             }
@@ -171,32 +211,54 @@ namespace Server.System
 
         #region Going back
 
-        private static void Propose(ClientStructure client)
+        /// <param name="missing">What to tell when there is no point</param>
+        private static void Propose(ClientStructure client, RestorePoint point, QuicksaveNotice missing)
         {
-            var newest = RestorePointSystem.All().FirstOrDefault(p => p.IsQuicksave);
-            var possible = newest == null ? QuicksaveNotice.NoQuicksave : Supervisor.IsPresent ? QuicksaveNotice.None : QuicksaveNotice.NotPossible;
-            if (possible != QuicksaveNotice.None)
+            void Refuse(QuicksaveNotice why, params string[] players)
             {
-                lock (VoteLock) Vote.Tell(possible);
-                Publish(client);
+                lock (VoteLock)
+                {
+                    Vote.Tell(why, players);
+                    Publish(client);
+                }
+            }
+
+            if (point == null || !Supervisor.IsPresent)
+            {
+                Refuse(point == null ? missing : QuicksaveNotice.NotPossible);
                 return;
             }
 
             // They cannot be asked, and nobody may throw away what they did.
-            var away = RestorePointSystem.PlayedSince(newest).Except(Players).ToArray();
+            var away = RestorePointSystem.PlayedSince(point).Except(Players).ToArray();
             if (away.Length > 0)
             {
-                lock (VoteLock) Vote.Tell(QuicksaveNotice.SomebodyAway, away);
-                Publish(client);
+                Refuse(QuicksaveNotice.SomebodyAway, away);
                 return;
             }
 
-            Change(() =>
+            lock (VoteLock)
             {
-                // The one that the others are asked about must not change while they think.
-                if (Vote.State == GoBackState.Idle) _point = newest;
-                return Vote.Propose(client.PlayerName, Clock.Elapsed.TotalSeconds);
-            });
+                // Two players with F9 mean the same, but a launch is something else.
+                if (Vote.State == GoBackState.Proposed && _point.File != point.File && (_point.IsLaunch || point.IsLaunch))
+                {
+                    Refuse(QuicksaveNotice.OtherQuestion);
+                    return;
+                }
+
+                Change(() =>
+                {
+                    // The one that the others are asked about must not change while they think.
+                    if (Vote.State == GoBackState.Idle) SetPoint(point);
+                    return Vote.Propose(client.PlayerName, Clock.Elapsed.TotalSeconds);
+                });
+            }
+        }
+
+        private static void SetPoint(RestorePoint point)
+        {
+            _point = point;
+            _launch = point.IsLaunch ? RestorePointSystem.LaunchNumber(point) : 0;
         }
 
         /// <summary>Tells everybody what has changed, and goes back when all have accepted.</summary>
@@ -244,7 +306,7 @@ namespace Server.System
                 msgData.Info = new GoBackInfo
                 {
                     Revision = ++_revision, State = Vote.State, Id = Vote.Id, Proposer = Vote.Proposer, Missing = Vote.Missing, Notice = Vote.Notice,
-                    NoticePlayers = Vote.NoticePlayers, Point = _point?.Label ?? "", SecondsAgo = _point == null ? 0 : (DateTime.Now - _point.Time).TotalSeconds
+                    NoticePlayers = Vote.NoticePlayers, Point = _point?.Label ?? "", SecondsAgo = _point == null ? 0 : (DateTime.Now - _point.Time).TotalSeconds, Launch = _launch
                 };
                 if (onlyTo != null) MessageQueuer.SendToClient<QuicksaveSrvMsg>(onlyTo, msgData);
                 else MessageQueuer.SendToAllClients<QuicksaveSrvMsg>(msgData);

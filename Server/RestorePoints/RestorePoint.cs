@@ -13,13 +13,14 @@ namespace Server.RestorePoints
     /// </summary>
     public class RestorePoint
     {
-        public const string Auto = "auto", Start = "start", BeforeGoingBack = "before going back", BeforeUpdate = "before update", Quicksave = "quicksave by ";
+        public const string Auto = "auto", Start = "start", BeforeGoingBack = "before going back", BeforeReverting = "before reverting", BeforeUpdate = "before update", Quicksave = "quicksave by ";
+        private const string Launch = "launch of ";
         private const int KeepQuicksaves = 5;
         public const string Extension = ".zip";
         private const string TimeFormat = "yyyy-MM-dd HH-mm-ss";
         private static readonly Regex FileFormat = new Regex(@"^(\d{4}-\d\d-\d\d \d\d-\d\d-\d\d) (?:\((.+)\)|(.+))$");
         private static readonly TimeSpan KeepAll = TimeSpan.FromHours(2), KeepHourly = TimeSpan.FromDays(1), KeepDaily = TimeSpan.FromDays(30);
-        private static readonly TimeSpan KeepBeforeGoingBack = TimeSpan.FromDays(7);
+        private static readonly TimeSpan KeepBeforeGoingBack = TimeSpan.FromDays(7), KeepLaunches = TimeSpan.FromDays(1);
 
         public string File { get; }
         /// <summary>Local time, as the host reads it on the clock</summary>
@@ -29,6 +30,9 @@ namespace Server.RestorePoints
         /// <summary>What the host called it, or null</summary>
         public string Name { get; }
         public bool IsQuicksave => Reason != null && Reason.StartsWith(Quicksave, StringComparison.Ordinal);
+        public bool IsLaunch => Reason != null && Reason.StartsWith(Launch, StringComparison.Ordinal);
+        /// <summary>Who made a quicksave or launched. Names of players have no spaces.</summary>
+        public string Player => IsQuicksave || IsLaunch ? Reason.Substring(Reason.LastIndexOf(' ') + 1) : null;
         public string Label => Name ?? $"({Reason})";
 
         private RestorePoint(string file, DateTime time, string reason, string name)
@@ -49,6 +53,8 @@ namespace Server.RestorePoints
                 : new RestorePoint(file, written, null, name);
         }
 
+        public static string LaunchOf(string craft, string player) => $"{Launch}{(CleanName(craft) is { Length: > 0 } name ? name : "a craft")} by {player}";
+
         public static string FileName(DateTime time, string reason, string name) =>
             $"{time.ToString(TimeFormat, CultureInfo.InvariantCulture)} {(string.IsNullOrEmpty(name) ? $"({reason})" : name)}{Extension}";
 
@@ -65,16 +71,19 @@ namespace Server.RestorePoints
         /// The points that are not needed any more. Of those that the server made, all of the last two hours stay, then the last one of each
         /// hour for a day, and the last one of each day for a month: the end of an evening is what somebody wants back.
         /// Of the quicksaves only the last ones stay. What somebody left by going back stays for a week, because a player who was not
-        /// there may miss it only the next time they all meet.
+        /// there may miss it only the next time they all meet. A revert happens often and only with everybody there, so that stays for two hours.
+        /// Of the launches only the last one of each player is of use.
         /// </summary>
         public static IEnumerable<RestorePoint> Expired(IEnumerable<RestorePoint> points, DateTime now)
         {
             var byServer = points.Where(p => p.Reason != null).OrderByDescending(p => p.Time).ToArray();
-            var beforeGoingBack = byServer.Where(p => p.Reason == BeforeGoingBack).ToArray();
-            var made = byServer.Where(p => !p.IsQuicksave).Except(beforeGoingBack).ToArray();
+            var made = byServer.Where(p => !p.IsQuicksave && !p.IsLaunch && p.Reason != BeforeGoingBack && p.Reason != BeforeReverting).ToArray();
             var lastOfHour = made.GroupBy(p => p.Time.Date.AddHours(p.Time.Hour)).Select(g => g.First()).ToHashSet();
             var lastOfDay = made.GroupBy(p => p.Time.Date).Select(g => g.First()).ToHashSet();
-            return byServer.Where(p => p.IsQuicksave).Skip(KeepQuicksaves).Concat(beforeGoingBack.Where(p => now - p.Time > KeepBeforeGoingBack)).Concat(made.Where(p => now - p.Time > KeepAll
+            var lastLaunches = byServer.Where(p => p.IsLaunch && now - p.Time <= KeepLaunches).GroupBy(p => p.Player).Select(g => g.First()).ToHashSet();
+            return byServer.Where(p => p.IsQuicksave).Skip(KeepQuicksaves)
+                .Concat(byServer.Where(p => p.Reason == BeforeGoingBack && now - p.Time > KeepBeforeGoingBack || p.Reason == BeforeReverting && now - p.Time > KeepAll))
+                .Concat(byServer.Where(p => p.IsLaunch && !lastLaunches.Contains(p))).Concat(made.Where(p => now - p.Time > KeepAll
                                    && !(lastOfHour.Contains(p) && now - p.Time <= KeepHourly)
                                    && !(lastOfDay.Contains(p) && now - p.Time <= KeepDaily))).ToArray();
         }

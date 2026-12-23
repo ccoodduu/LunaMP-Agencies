@@ -106,6 +106,24 @@ namespace ServerTest
         }
 
         [TestMethod]
+        public void OnlyTheLastLaunchOfEachPlayerStaysForADay()
+        {
+            RestorePoint Launch(double hoursAgo, string player, string craft = "Kerbal X") => Point(Now.AddHours(-hoursAgo), RestorePoint.LaunchOf(craft, player));
+            var auto = Point(Now.AddHours(-30));
+            var points = new[] { Launch(0, "Anna"), Launch(0.1, "Anna", "Big by Bob"), Launch(3, "Bob"), Launch(4, "Bob"), Launch(29, "Cilla"), auto };
+            Assert.AreEqual(("(launch of Big by Bob by Anna)", "Anna", true, false), (points[1].Label, points[1].Player, points[1].IsLaunch, points[1].IsQuicksave));
+            CollectionAssert.AreEquivalent(new[] { points[1], points[3], points[4] }, RestorePoint.Expired(points, Now).ToArray(), "and they do not count as the last point of a day");
+            Assert.AreEqual("(launch of a craft by Anna)", Launch(0, "Anna", "???").Label);
+        }
+
+        [TestMethod]
+        public void WhatWasThereBeforeRevertingStaysForTwoHours()
+        {
+            var left = Enumerable.Range(0, 10).Select(i => Point(Now.AddMinutes(-20 * i - 5), RestorePoint.BeforeReverting)).ToArray();
+            CollectionAssert.AreEquivalent(left.Skip(6).ToArray(), RestorePoint.Expired(left, Now).ToArray());
+        }
+
+        [TestMethod]
         public void PlayersWhoseWorkWouldBeLostAreKnown()
         {
             var point = new Dictionary<string, string> { ["Anna"] = "10:00", ["Bob"] = "09:00", ["Long Name"] = "08:00" };
@@ -253,11 +271,11 @@ namespace ServerTest
         }
 
         [TestMethod]
-        public void TheInfoRemembersWhereThePlayersWere()
+        public void TheInfoRemembersTheLaunchAndWhereThePlayersWere()
         {
             var place = new LmpCommon.Quicksave.PlayerPlace { Scene = LmpCommon.Quicksave.PlaceScene.Flight, VesselId = Guid.NewGuid(), Kerbal = "Bob Kerman", Flies = true };
-            var info = PointInfo.Parse(new PointInfo { Places = new Dictionary<string, LmpCommon.Quicksave.PlayerPlace> { ["Anna-1"] = place } }.ToString());
-            Assert.AreEqual(("Anna-1", place.ToString()), (info.Places.Single().Key, info.Places.Single().Value.ToString()));
+            var info = PointInfo.Parse(new PointInfo { Launch = 7, Places = new Dictionary<string, LmpCommon.Quicksave.PlayerPlace> { ["Anna-1"] = place } }.ToString());
+            Assert.AreEqual(("Anna-1", place.ToString(), 7), (info.Places.Single().Key, info.Places.Single().Value.ToString(), info.Launch));
         }
 
         private bool Write() => UniverseArchive.Write(Zip, Universe, new PointInfo { UniversalTime = 12345.678901234567, MadeBy = "Anna", Vessels = 1 }, File.ReadAllBytes);

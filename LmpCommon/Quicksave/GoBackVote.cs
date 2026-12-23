@@ -6,7 +6,7 @@ namespace LmpCommon.Quicksave
 {
     public enum GoBackState { Idle, Proposed, GoingBack }
 
-    public enum QuicksaveNotice { None, Saved, NotSaved, TooSoon, NoQuicksave, Declined, NoAnswer, Withdrawn, NotPossible, SomebodyAway }
+    public enum QuicksaveNotice { None, Saved, NotSaved, TooSoon, NoQuicksave, Declined, NoAnswer, Withdrawn, NotPossible, SomebodyAway, NoLaunch, OtherQuestion }
 
     /// <summary>
     /// What the players know about going back. A higher revision replaces a lower one.
@@ -31,6 +31,8 @@ namespace LmpCommon.Quicksave
         public string Point = "";
         /// <summary>How long ago the point was made, in real seconds</summary>
         public double SecondsAgo;
+        /// <summary>The number of the launch that the point was made for, or 0</summary>
+        public int Launch;
     }
 
     /// <summary>
@@ -116,6 +118,7 @@ namespace LmpCommon.Quicksave
         private void End(QuicksaveNotice notice, params string[] players)
         {
             State = GoBackState.Idle;
+            Proposer = "";
             Tell(notice, players);
         }
     }

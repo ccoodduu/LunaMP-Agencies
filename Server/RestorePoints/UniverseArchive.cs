@@ -189,6 +189,8 @@ namespace Server.RestorePoints
         public double UniversalTime;
         public string MadeBy = "";
         public int Vessels;
+        /// <summary>The number that the game gave to the launch that this point is for, or 0</summary>
+        public int Launch;
         /// <summary>A zip has a checksum for the content of each file, but not for their names.</summary>
         public uint? Names;
         /// <summary>Where the players were. Only a quicksave knows.</summary>
@@ -199,6 +201,7 @@ namespace Server.RestorePoints
             $"UniversalTime = {UniversalTime.ToString("R", CultureInfo.InvariantCulture)}",
             $"MadeBy = {MadeBy}",
             $"Vessels = {Vessels}",
+            $"Launch = {Launch}",
             $"Names = {Names}") + Environment.NewLine + string.Concat(Places.Select(p => $"{PlaceOf}{p.Key} = {p.Value}{Environment.NewLine}"));
 
         private const string PlaceOf = "Place.";
@@ -212,9 +215,10 @@ namespace Server.RestorePoints
                 || !double.IsFinite(ut) || ut < 0) return null;
             values.TryGetValue("MadeBy", out var madeBy);
             int.TryParse(values.GetValueOrDefault("Vessels"), NumberStyles.None, CultureInfo.InvariantCulture, out var vessels);
+            int.TryParse(values.GetValueOrDefault("Launch"), NumberStyles.None, CultureInfo.InvariantCulture, out var launch);
             return new PointInfo
             {
-                UniversalTime = ut, MadeBy = madeBy ?? "", Vessels = vessels,
+                UniversalTime = ut, MadeBy = madeBy ?? "", Vessels = vessels, Launch = launch,
                 Names = uint.TryParse(values.GetValueOrDefault("Names"), NumberStyles.None, CultureInfo.InvariantCulture, out var names) ? names : null,
                 Places = values.Where(v => v.Key.StartsWith(PlaceOf, StringComparison.Ordinal)).Select(v => (Player: v.Key.Substring(PlaceOf.Length), Place: PlayerPlace.Parse(v.Value)))
                     .Where(p => p.Place != null).ToDictionary(p => p.Player, p => p.Place)

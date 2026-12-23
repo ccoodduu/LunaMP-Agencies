@@ -33,6 +33,32 @@ screenshots are not in it. An empty folder is, because an agency with an empty f
   missing. It ends after 2 minutes at the latest, because a game with many mods needs one to join and load a flight, or
   when somebody who is back presses "Go on without them".
 
+## Reverting a launch
+
+KSP's *Revert to launch* and *Revert to VAB/SPH*, in the pause menu and in the window after a crash, are a question to go back to the moment
+before that launch. Everything about F9 holds: the window says who asks, for which launch and how long ago it was, everybody must accept, a player who is alone
+confirms, and only the host can go back when somebody has played since and is not there.
+
+- **To launch**: whoever reverts launches the same craft with the same crew again, and sits on the pad. The launch is paid once, because going
+  back returned the money. **To VAB/SPH**: that player is in the editor with the craft and its crew, and the launch never happened: funds,
+  crew, contracts and milestones are as before. The others return to where they were at that moment. The clock waits for all.
+- The buttons are there in every flight with the vessel of the player's last launch, also after going back or after a visit to the space center.
+- `CanRevert` in `GameplaySettings.xml` decides, on every difficulty. It is on by default, also for Hard, and does not make a difficulty `Custom`.
+- When only the reverting player has done anything since the launch, the others are asked nevertheless. They have to load the game again too.
+
+**The point.** The game tells the server right before it starts to load the flight. KSP pays for the rocket, takes the crew and creates the vessel only
+after loading. The server asks all games for their vessels and places as for F5, but waits only one second, and not for the one that is
+launching. When it cannot save within three seconds, it makes no point rather than one with half a launch in it. A launch costs the server about as much
+as the backup that it makes every 30 seconds anyway. It keeps the last launch of each player for a day. The present before a revert stays for two hours
+as "(before reverting)", because people revert often.
+
+**The launch is known by a number** that the game chooses and the server writes into `RestorePoint.txt`, so nobody goes back to the wrong one when
+a point is missing. The game itself remembers the craft, the crew, the launch site and the flag. So a revert needs the same run of KSP, as without multiplayer. A launch
+that repeats an old one makes no new point: the old one is still right, and players who still load would have no place in a new one.
+
+LMP's own way to revert, which took one vessel out of a universe that went on, is gone, and with it what waited for its end: the reports
+of milestones, funds and science.
+
 ## Who decides
 
 The server: it makes the points, counts the votes and restores. The rules of the vote are in `LmpCommon/Quicksave/GoBackVote.cs` and have
@@ -92,7 +118,7 @@ Windows: it waited for a loop that does not end.
 
 A new group `Quicksave`, in the channel of the vessels, so a place arrives after the vessels that belong to it:
 
-- Client: `Request` (ready, save, propose, accept, decline) and `Place`.
+- Client: `Request` (ready, save, propose, accept, decline; launch and revert with the number of the launch and the name of the craft) and `Place`.
 - Server: `Capture` ("send your vessels and your place"), `State` (always the whole vote, with a revision that only rises, the point, and
   a notice such as "A saved" or "B declined"; also "going back, join again"), and `Place` ("this is where you were").
 
