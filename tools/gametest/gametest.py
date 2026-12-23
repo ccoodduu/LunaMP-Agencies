@@ -2077,6 +2077,19 @@ def three_aboard(games):
     turns(c)
     everybody_sees("after the controls went around")
 
+    to_space_center(c)
+    left = [a, b]
+
+    def one_flies():
+        pilots = {g.send("aboard")["pilot"] for g in left}
+        return pilots in ({"PlayerA"}, {"PlayerB"}) and all(g.send("status")["spectating"] == (f"Player{g.name}" not in pilots) for g in left)
+
+    wait("either A or B flies after the pilot left", 20, one_flies)
+    crews = agree(left, "both see the whole crew", 10, lambda v: sorted(v[station]["crew"]))
+    print(f"     C left, {a.send('aboard')['pilot']} flies with {crews}")
+    if len(crews) != 4 or a.send("aboard")["others"] != {"PlayerB": kerbals["PlayerB"]}:
+        raise AssertionError(f"C is still aboard: {crews}, {a.send('aboard')['others']}")
+
 
 def angle(one, other):
     return math.degrees(2 * math.acos(min(1.0, abs(sum(a * b for a, b in zip(one, other))))))
@@ -2103,6 +2116,11 @@ def launch_for_money(games, payers, game, site, craft="VAB/Jumping Flea.craft"):
     game.send("orbit", 120 + 20 * games.index(game))
     wait(f"{game.name} is in orbit", 30, lambda: active(game)["situation"] == "ORBITING", game)
     return vessel
+
+
+def comes_back(game):
+    main_menu(game)
+    join(game)
 
 
 def same_sites(games, sites):
@@ -2145,15 +2163,12 @@ def two_against_one(games):
     a, b, c = games
     flea = "VAB/Jumping Flea.craft"
     a.send("createagency", "Together")
-    wait("A has the agency", 15, lambda: a.send("agency")["name"] == "Together", a)
+    comes_back(a)  # whoever changes the agency is sent out and loads the other career when joining again
     together = a.send("agency")["id"]
     wait("B knows the agency", 15, lambda: together in b.send("agency")["fundsOnServer"], b)
     b.send("joinagency", together)
     wait("A is asked and accepts", 15, lambda: a.send("acceptjoin"), a)
-    wait("B is in the agency", 15, lambda: b.send("agency")["id"] == together, b)
-    for game in (a, b):
-        game.send("disconnect")
-        join(game)
+    comes_back(b)
     agency = {game.name: game.send("agency")["id"] for game in games}
     print(f"     agencies: {agency}")
     if agency["A"] != together or agency["B"] != together or agency["C"] == together:
