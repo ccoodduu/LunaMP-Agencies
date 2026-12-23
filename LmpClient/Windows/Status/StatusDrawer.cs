@@ -242,7 +242,9 @@ namespace LmpClient.Windows.Status
             {
                 var player = aboard.Roles.PlayerWith(role);
                 var has = player != null && player == (aboard.IsPilot ? playerName : SettingsSystem.CurrentSettings.PlayerName);
-                if (GUILayout.Toggle(has, role == AboardRole.Engineer ? StatusTexts.EngineerBtnTxt : StatusTexts.NavigatorBtnTxt, ToggleButtonStyle) == has) continue;
+                var button = role == AboardRole.Engineer ? new GUIContent(StatusTexts.EngineerBtnTxt, StatusTexts.EngineerTooltip)
+                    : new GUIContent(StatusTexts.NavigatorBtnTxt, StatusTexts.NavigatorTooltip);
+                if (GUILayout.Toggle(has, button, ToggleButtonStyle) == has) continue;
 
                 if (has) aboard.Roles.TakeBack(role);
                 else if (aboard.IsPilot) aboard.Requests.Answer(playerName, role, true, false);
