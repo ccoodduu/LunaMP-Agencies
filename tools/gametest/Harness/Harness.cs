@@ -318,7 +318,10 @@ namespace LmpTestHarness
             var manifest = Crew(craft);
             if (args.Length > 2 && int.TryParse(args[2], out var crew)) AboardCommands.FillSeats(manifest, crew);
             else if (args.Length > 2) DlcCommands.Pocket(manifest, args[2]);
+            FlightDriver.LaunchSiteName = null;
             FlightDriver.StartWithNewLaunch(craft, HighLogic.CurrentGame.flagURL, site, manifest);
+            if (FlightDriver.LaunchSiteName != site) throw new InvalidOperationException("The launch was refused: " +
+                string.Join(" / ", ScreenMessages.Instance.ActiveMessages.Select(m => m.message).ToArray()));
             return manifest.GetAllCrew(false).Select(c => c.name).ToList();
         }
 

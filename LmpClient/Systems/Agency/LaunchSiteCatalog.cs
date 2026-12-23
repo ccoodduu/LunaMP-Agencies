@@ -47,6 +47,7 @@ namespace LmpClient.Systems.Agency
             var reason = GetBlockReason(siteId);
             if (reason == null) return false;
             ScreenMessages.PostScreenMessage(reason, 5f, ScreenMessageStyle.UPPER_CENTER);
+            LunaLog.Log("[LMP]: Launch refused: " + reason);
             Diagnostics.PlaytestDiagnostics.Write("client.launch.denied", () => $"site={siteId} agency={AgencySystem.Singleton.MyAgencyId} reason={reason}");
             return true;
         }

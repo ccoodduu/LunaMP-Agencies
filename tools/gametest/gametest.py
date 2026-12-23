@@ -265,10 +265,18 @@ class Server:
     def printed(self, text):
         return text in self.log.read_text(errors="replace")
 
-    def restart(self, new_universe=False, **settings):
+    def config(self):
+        return {file.name: file.read_bytes() for file in (self.data / "Config").iterdir()}
+
+    def restart(self, new_universe=False, config=None, **settings):
         self.quit()
         if new_universe:
             shutil.rmtree(self.data / "Universe")
+        if config:
+            shutil.rmtree(self.data / "Config")
+            (self.data / "Config").mkdir()
+            for name, content in config.items():
+                (self.data / "Config" / name).write_bytes(content)
         for name, value in settings.items():
             self.set(name, value)
         self.start()
@@ -1242,16 +1250,8 @@ def craft_with_claw(game):
 
 def claw_agencies(games):
     """As claw, but the vessels belong to agencies: B has to allow it, and nobody else may fly B's vessel."""
-    try:
-        for game in games:
-            to_space_center(game)
-        server.clear()
-        restart_server(games, AgencyVesselOwnership="true")
-        claw(games, owned=True)
-    finally:
-        for game in games:
-            to_space_center(game)
-        restart_server(games, AgencyVesselOwnership="false")
+    restart_server(games, AgencyVesselOwnership="true")
+    claw(games, owned=True)
 
 
 def claw(games, owned=False):
@@ -1376,10 +1376,6 @@ def dock_behind(games):
                  and active(guest)["control"] == f"Player{guest.name}", guest)
     finally:
         host.send("behind", 0)
-        if "<AgencyVesselOwnership>true" in (server.data / "Config/GeneralSettings.xml").read_text():
-            for game in games:
-                to_space_center(game)
-            restart_server(games, AgencyVesselOwnership="false")
 
 
 def dock_refused(games):
@@ -1394,79 +1390,71 @@ def dock_refused(games):
             if status["lmp"] != "Running" or status["scene"] != "FLIGHT":
                 raise AssertionError(f"{game.name} was thrown out: {status}")
 
+    restart_server(games, AgencyVesselOwnership="true")
+    to_orbit(host, 120)
+    to_orbit(guest, 120)
+    rendezvous(host, guest)
+    station, ship = active(host)["id"], active(guest)["id"]
+    set_type(games, ship, "Lander")
+    before = agree(games, "both see two vessels", 20, two_vessels)
+
+    guest.send("losepermission")
+    dock(guest, station, host, lambda: not guest.send("dockingfault"))
+    wait("the guest has the own vessel again", 20, lambda: active(guest)["id"] == ship and active(guest)["control"] == "PlayerB", guest)
+    again = agree(games, "both see two vessels again", 20, two_vessels)
+    print(f"     refused: {again}, ports {guest.send('ports')}")
+    in_flight()
+    if again != before:
+        raise AssertionError(f"{before} became {again}")
+
+    time.sleep(10)
+    guest.send("retreat", station, 30)
+    time.sleep(3)
+    guest.send("oldcopy", station)
+    dock(guest, station, host)
+    if guest.send("dockingfault"):
+        raise AssertionError("the old copy did not come")
+    time.sleep(3)
+    after = agree(games, "both see one vessel", 20, one_vessel)
+    in_flight()
+    if total(after) != total(before) or list(after) != [station]:
+        raise AssertionError(f"{before} became {after}")
+    host.send("undock")
+    apart = agree(games, "both see two vessels", 30, two_vessels)
+
+    guest.send("retreat", station, 30)
+    time.sleep(3)
+    launched = host.send("agency")["launched"]
+    host.send("breakoff")
+    other, = set(apart) - {station}
+    dock(host, other, guest)
+    if host.send("dockingfault"):
+        raise AssertionError("nothing broke off")
+    parts = sum(p for p, _ in before.values())
+
+    def seen(game):
+        return {vessel: v["parts"] for vessel, v in vessels(game).items()}, game.send("debris")
+
     try:
-        for game in games:
-            to_space_center(game)
-        server.clear()
-        restart_server(games, AgencyVesselOwnership="true")
-        to_orbit(host, 120)
-        to_orbit(guest, 120)
-        rendezvous(host, guest)
-        station, ship = active(host)["id"], active(guest)["id"]
-        set_type(games, ship, "Lander")
-        before = agree(games, "both see two vessels", 20, two_vessels)
-
-        guest.send("losepermission")
-        dock(guest, station, host, lambda: not guest.send("dockingfault"))
-        wait("the guest has the own vessel again", 20, lambda: active(guest)["id"] == ship and active(guest)["control"] == "PlayerB", guest)
-        again = agree(games, "both see two vessels again", 20, two_vessels)
-        print(f"     refused: {again}, ports {guest.send('ports')}")
-        in_flight()
-        if again != before:
-            raise AssertionError(f"{before} became {again}")
-
-        time.sleep(10)
-        guest.send("retreat", station, 30)
-        time.sleep(3)
-        guest.send("oldcopy", station)
-        dock(guest, station, host)
-        if guest.send("dockingfault"):
-            raise AssertionError("the old copy did not come")
-        time.sleep(3)
-        after = agree(games, "both see one vessel", 20, one_vessel)
-        in_flight()
-        if total(after) != total(before) or list(after) != [station]:
-            raise AssertionError(f"{before} became {after}")
-        host.send("undock")
-        apart = agree(games, "both see two vessels", 30, two_vessels)
-
-        guest.send("retreat", station, 30)
-        time.sleep(3)
-        launched = host.send("agency")["launched"]
-        host.send("breakoff")
-        other, = set(apart) - {station}
-        dock(host, other, guest)
-        if host.send("dockingfault"):
-            raise AssertionError("nothing broke off")
-        parts = sum(p for p, _ in before.values())
-
-        def seen(game):
-            return {vessel: v["parts"] for vessel, v in vessels(game).items()}, game.send("debris")
-
-        try:
-            wait("both see that a part broke off", 30, lambda: seen(host) == seen(guest)
-                 and [list(v.values()) for v in seen(host)] == [[parts - 1], [1]])
-        finally:
-            print(f"     broke off: {seen(host)}, {seen(guest)}")
-        in_flight()
-        if host.send("agency")["launched"] != launched:
-            raise AssertionError(f"the debris counts as a launch: {launched} became {host.send('agency')['launched']}")
-
-        host.send("undock")
-        apart = agree(games, "both see two vessels", 30, two_vessels)
-        other, = set(apart) - {station}
-        host.send("retreat", other, 30)
-        time.sleep(3)
-        host.send("lateanswer", 10)
-        dock(host, other, guest, lambda: not host.send("dockingfault"))
-        to_space_center(host)
-        print(f"     A left before the answer: {host.send('pilot', station)} flies the station")
-        time.sleep(10)
-        wait("A gives the station up", 10, lambda: all(game.send("pilot", station) != f"Player{host.name}" for game in games))
+        wait("both see that a part broke off", 30, lambda: seen(host) == seen(guest)
+             and [list(v.values()) for v in seen(host)] == [[parts - 1], [1]])
     finally:
-        for game in games:
-            to_space_center(game)
-        restart_server(games, AgencyVesselOwnership="false")
+        print(f"     broke off: {seen(host)}, {seen(guest)}")
+    in_flight()
+    if host.send("agency")["launched"] != launched:
+        raise AssertionError(f"the debris counts as a launch: {launched} became {host.send('agency')['launched']}")
+
+    host.send("undock")
+    apart = agree(games, "both see two vessels", 30, two_vessels)
+    other, = set(apart) - {station}
+    host.send("retreat", other, 30)
+    time.sleep(3)
+    host.send("lateanswer", 10)
+    dock(host, other, guest, lambda: not host.send("dockingfault"))
+    to_space_center(host)
+    print(f"     A left before the answer: {host.send('pilot', station)} flies the station")
+    time.sleep(10)
+    wait("A gives the station up", 10, lambda: all(game.send("pilot", station) != f"Player{host.name}" for game in games))
 
 
 def stand_beside_rover(driver, walker):
@@ -1559,11 +1547,26 @@ def fly(game, vessel):
     time.sleep(3)
 
 
-def restart_server(games, new_universe=False, **settings):
-    server.restart(new_universe, **settings)
+def restart_server(games, new_universe=False, config=None, **settings):
+    server.restart(new_universe, config, **settings)
     for game in games:
         main_menu(game)
         join(game)
+
+
+def begin_like_the_first(games, config, new_universe):
+    """The settings of the run, everybody at the space center, no vessels and every kerbal at home. So a scenario may change the settings of
+    the server, and leave the games as they are."""
+    if new_universe or server.config() != config:
+        restart_server(games, new_universe, config)
+    for game in games:
+        if game.send("status")["lmp"] != "Running":
+            main_menu(game)
+            join(game)
+        to_space_center(game)
+    server.clear()
+    for game in games:
+        game.send("crewhome")
 
 
 def restart(games):
@@ -1929,9 +1932,6 @@ def dlc(games):
             game.send("connect", "127.0.0.1", PORT)
             game.until(f"is refused without {title}", 60, lambda s: s["lmp"] == "Disconnected" and title in s["lmpStatus"])
             print(f"     {game.name}: {game.send('status')['lmpStatus']}")
-    server.restart(DlcMakingHistory="false")
-    for game in games:
-        join(game)
 
 
 def warp(games):
@@ -2272,6 +2272,9 @@ def regroup(games):
     print(f"     crews: {crews}")
     if any(sorted(crews[game.name]) != third["craft"] or not all(crews[game.name].values()) for game in games):
         raise AssertionError(f"craft or crews are gone: {crews}, {left}")
+    for game, site, kilometers in ((founder, "LaunchPad", 180), (joiner, "Runway", 200)):
+        craft, _ = launch_like_a_player(game, site, kilometers)
+        careers_are([game], f"{game.name} launches again", craft=[craft], sites=[site])
 
 
 def vessels_from_station(game):
@@ -2327,9 +2330,12 @@ def presets(games):
 def refused_everywhere(game, craft, site):
     """The click in the space center is refused, and so is the last step, which every way to launch ends in."""
     print(f"     {game.name} is told: {game.send('clicksite', craft, site)}")
-    game.send("launch", craft, site)
-    time.sleep(5)
-    if game.send("status")["scene"] != "SPACECENTER":
+    try:
+        game.send("launch", craft, site)
+    except RuntimeError as error:
+        if "The launch was refused" not in str(error):
+            raise
+    else:
         raise AssertionError(f"{game.name} launched from the {site} of the other agency")
 
 
@@ -3255,23 +3261,15 @@ def burns_up(games):
 def guests(games):
     """B is docked to the station of A's agency, with crew aboard. A terminates the station. Only A's game knows it, and B's agency must hear
     that its kerbals are missing."""
-    separate = {"AgencyKerbalsPerAgency": "true", "AgencyVesselOwnership": "true"}
-    restart_server(games, **separate)
-    try:
-        guests_are_lost(*games)
-    finally:
-        for game in games:
-            to_space_center(game)
-        restart_server(games, **dict.fromkeys(separate, "false"))
-
-
-def guests_are_lost(host, guest):
+    host, guest = games
+    # With trade nobody may launch parts that are not researched, and with own launch sites only one of the two could use the launch pad.
+    restart_server(games, AgencyKerbalsPerAgency="true", AgencyVesselOwnership="true", AgencyTrade="false", AgencyLaunchSitesPerAgency="false")
     to_orbit(host, 120)
     to_orbit(guest, 120)
     station, crew = active(host)["id"], active(guest)["crew"]
     agency = guest.send("agency")["id"].replace("-", "")
     rendezvous(host, guest)
-    set_type((host, guest), active(guest)["id"], "Lander")
+    set_type(games, active(guest)["id"], "Lander")
 
     def docked():
         host.send("acceptdocking")
@@ -3286,7 +3284,7 @@ def guests_are_lost(host, guest):
             print(f"     not docked, {guest.send('distance', station):.0f} m apart")
             if last:
                 raise
-    agree((host, guest), "both see one vessel", 20, one_vessel)
+    agree(games, "both see one vessel", 20, one_vessel)
     time.sleep(3)
     for game in (guest, host):
         to_space_center(game)
@@ -4036,36 +4034,33 @@ def steam_password(games):
     steam_friends(games)
     guest.send("steam", "public", 0)
     server.restart(Password="secret")
-    try:
-        for game in games:
-            main_menu(game)
-        friend.send("connect", "127.0.0.1", PORT, "secret")
-        arrives(friend)
-        for password in (None, "wrong", "secret"):
-            if password is None:
-                steam_state(guest, "sees that the friend can be joined", 15, lambda s: s["friends"][f"Player{friend.name}"])
-                guest.send("steam", "join")
-            else:
-                guest.send("steam", "password", password)
-            if password != "secret":
-                steam_state(guest, f"is asked for the password after {password}", 60, lambda s: s["needsPassword"] and not s["joining"])
-        arrives(guest)
-        guest.send("disconnect")
-        main_menu(guest)
-        guest.send("steam", "owngame", "gametest-alone")
-        guest.until("space center of its own game", 60, lambda s: s["scene"] == "SPACECENTER" and s["sceneAge"] > 1)
-        launch(guest, "VAB/Jumping Flea.craft", "LaunchPad")
-        steam_state(guest, "sees that the friend can be joined", 15, lambda s: s["friends"][f"Player{friend.name}"])
-        guest.send("steam", "join")
-        steam_state(guest, "is asked", 10, lambda s: s["question"])
-        guest.send("steam", "answer", "Join")
-        arrives(guest)
-        saved = (guest.install / "saves/gametest-alone/persistent.sfs").read_text(errors="replace").count("sit = PRELAUNCH")
-        print(f"     vessels in the game that {guest.name} left: {saved}")
-        if saved != 1:
-            raise AssertionError("the flight of the guest's own game was not saved")
-    finally:
-        restart_server(games, Password="")
+    for game in games:
+        main_menu(game)
+    friend.send("connect", "127.0.0.1", PORT, "secret")
+    arrives(friend)
+    for password in (None, "wrong", "secret"):
+        if password is None:
+            steam_state(guest, "sees that the friend can be joined", 15, lambda s: s["friends"][f"Player{friend.name}"])
+            guest.send("steam", "join")
+        else:
+            guest.send("steam", "password", password)
+        if password != "secret":
+            steam_state(guest, f"is asked for the password after {password}", 60, lambda s: s["needsPassword"] and not s["joining"])
+    arrives(guest)
+    guest.send("disconnect")
+    main_menu(guest)
+    guest.send("steam", "owngame", "gametest-alone")
+    guest.until("space center of its own game", 60, lambda s: s["scene"] == "SPACECENTER" and s["sceneAge"] > 1)
+    launch(guest, "VAB/Jumping Flea.craft", "LaunchPad")
+    steam_state(guest, "sees that the friend can be joined", 15, lambda s: s["friends"][f"Player{friend.name}"])
+    guest.send("steam", "join")
+    steam_state(guest, "is asked", 10, lambda s: s["question"])
+    guest.send("steam", "answer", "Join")
+    arrives(guest)
+    saved = (guest.install / "saves/gametest-alone/persistent.sfs").read_text(errors="replace").count("sit = PRELAUNCH")
+    print(f"     vessels in the game that {guest.name} left: {saved}")
+    if saved != 1:
+        raise AssertionError("the flight of the guest's own game was not saved")
 
 
 def steam_cold(games):
@@ -4353,25 +4348,14 @@ def run(names, instances, mods, headless, screenshots_of, source, zips, game_mod
             games.append(Game(name, run_dir, headless and name != screenshots_of, name == screenshots_of))
             # Two instances that read the same hard-linked DLL at the same moment get a sharing violation.
             time.sleep(4)
-        bystanders = []
+        config = None
         for number, name in enumerate([*names, *names[1:] * (rounds - 1)]):
             started = time.time()
             try:
                 if name != names[0]:
-                    for game in bystanders:  # a scenario for two games can restart the server without the third one
-                        if game.send("status")["lmp"] != "Running":
-                            main_menu(game)
-                            join(game)
-                    for game in games:
-                        to_space_center(game)
-                    server.clear()
-                    for game in games:
-                        game.send("crewhome")
-                if number > 1 and getattr(SCENARIOS[name], "in_new_universe", False):
-                    restart_server(games, new_universe=True)
-                players = len(games) if name == "connect" else needed_players(name)
-                bystanders = games[players:]
-                SCENARIOS[name](games[:players])
+                    config = config or server.config()
+                    begin_like_the_first(games, config, number > 1 and getattr(SCENARIOS[name], "in_new_universe", False))
+                SCENARIOS[name](games if name == "connect" else games[:needed_players(name)])
                 print(f"PASS {name} {time.time() - started:.0f} s{health(games) if rounds > 1 else ''}", flush=True)
             except Exception as error:
                 failed = True
