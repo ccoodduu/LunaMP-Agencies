@@ -58,6 +58,8 @@ namespace LmpFreeIva
             _look.Invoke(controller, new object[] { interior.rotation * rotation });
             Feet(controller, out _, out var feet, out _);
             ((Component)controller).transform.position += interior.TransformPoint(position) - feet;
+            // KSP measures an acceleration that is not there after it built a vessel. The body keeps the speed from that, and would float away.
+            ((Component)controller).GetComponent<Rigidbody>().velocity = Vector3.zero;
             _setCurrentPart(part.internalModel);
         }
 
