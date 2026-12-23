@@ -62,11 +62,13 @@ namespace LmpClient.Systems.VesselPositionSys.ExtensionMethods
 
         /// <summary>
         /// In the air a vessel is where its owner said it was at the moment that we show, and in space where its orbit has it at our time. When
-        /// our clock is behind these are kilometers apart, so the change takes a second.
+        /// our clock is behind these are kilometers apart, so the change takes a second. KSP does not know the situation of a vessel that just
+        /// split off, so it would come flying from there.
         /// </summary>
         private static Vector3d GetPosition(Vessel vessel, VesselPositionUpdate update, CelestialBody body, Quaternion rotation)
         {
-            var goal = vessel.situation <= Vessel.Situations.FLYING ? 0 : 1;
+            var inSpace = !vessel.Landed && !vessel.Splashed && (!body.atmosphere || vessel.altitude > body.atmosphereDepth);
+            var goal = inSpace ? 1 : 0;
             update.OrbitShare = float.IsNaN(update.OrbitShare) ? goal : Mathf.MoveTowards(update.OrbitShare, goal, Time.fixedDeltaTime);
 
             var toldPosition = update.OrbitShare < 1 ? body.GetWorldSurfacePosition(vessel.latitude, vessel.longitude, vessel.altitude) : Vector3d.zero;
