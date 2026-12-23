@@ -15,6 +15,8 @@ using LmpClient.Windows.Agency;
 using LmpClient.Windows.Chat;
 using LmpClient.Windows.CraftLibrary;
 using LmpClient.Windows.Debug;
+using LmpClient.Windows.Markers;
+using LmpClient.Windows.MissionControl;
 using LmpClient.Windows.Logbook;
 using LmpClient.Windows.Options;
 using LmpClient.Windows.Screenshots;
@@ -43,6 +45,7 @@ namespace LmpClient.Windows.Status
             DrawDebugSection();
 #endif
             SteamDrawer.DrawInvitations();
+            DrawPlanningButtons();
             DrawBottomButtons();
             GUILayout.EndVertical();
         }
@@ -70,6 +73,16 @@ namespace LmpClient.Windows.Status
                 else if (GUILayout.Button(StatusTexts.JoinCraftBtnTxt)) editor.Join(craft);
                 GUILayout.EndHorizontal();
             }
+        }
+
+        private static void DrawPlanningButtons()
+        {
+            GUILayout.BeginHorizontal();
+            MarkersWindow.Singleton.Display = GUILayout.Toggle(MarkersWindow.Singleton.Display,
+                new GUIContent(MarkersTexts.Button, MarkersTexts.ButtonTooltip), ToggleButtonStyle);
+            MissionControlWindow.Singleton.Display = GUILayout.Toggle(MissionControlWindow.Singleton.Display,
+                new GUIContent(MissionControlTexts.Button, MissionControlTexts.ButtonTooltip), ToggleButtonStyle);
+            GUILayout.EndHorizontal();
         }
 
         private static void DrawBottomButtons()

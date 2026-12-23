@@ -44,6 +44,7 @@ namespace Server.Server
             [ClientMessageType.Agency] = new AgencyMsgReader(),
             [ClientMessageType.Aboard] = new AboardMsgReader(),
             [ClientMessageType.Editor] = new EditorMsgReader(),
+            [ClientMessageType.Marker] = new MarkerMsgReader(),
             [ClientMessageType.Logbook] = new LogbookMsgReader(),
             [ClientMessageType.Quicksave] = new QuicksaveMsgReader(),
         };

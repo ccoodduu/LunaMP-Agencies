@@ -145,6 +145,17 @@ namespace LmpTestHarness
             _verbs["clicked"] = _ => MouseCommands.State;
             _verbs["hiddenparts"] = _ => DlcCommands.HiddenParts();
             _verbs["refusedparts"] = _ => DlcCommands.RefusedParts();
+            _verbs["plan"] = PlanCommands.Plan;
+            _verbs["plans"] = _ => PlanCommands.State();
+            _verbs["map"] = PlanCommands.Map;
+            _verbs["target"] = PlanCommands.Target;
+            _verbs["marker"] = MarkerCommands.Marker;
+            _verbs["markers"] = _ => MarkerCommands.State();
+            _verbs["openwindow"] = OpenWindow;
+            _verbs["report"] = MissionCommands.Report;
+            _verbs["flights"] = _ => MissionCommands.Flights();
+            _verbs["throttle"] = MissionCommands.Throttle;
+            _verbs["drain"] = MissionCommands.Drain;
             _verbs["logbook"] = _ => LogbookCommands.State();
             _verbs["goal"] = LogbookCommands.Goal;
             _verbs["logbookwindow"] = LogbookCommands.Window;
@@ -518,6 +529,16 @@ namespace LmpTestHarness
             UnityEngine.Rendering.OnDemandRendering.renderFrameInterval = interval;
             File.WriteAllBytes(file, image.EncodeToPNG());
             Destroy(image);
+        }
+
+        /// <summary>
+        /// Opens or closes one of LMP's windows, named without "LmpClient.Windows".
+        /// </summary>
+        private static object OpenWindow(string[] args)
+        {
+            var window = AccessTools.TypeByName("LmpClient.Windows." + args[0]);
+            AccessTools.Property(window, "Display").SetValue(AccessTools.Property(window, "Singleton").GetValue(null, null), bool.Parse(args[1]), null);
+            return null;
         }
 
         /// <summary>

@@ -10,6 +10,7 @@ using LmpClient.Systems.Groups;
 using LmpClient.Systems.Handshake;
 using LmpClient.Systems.KerbalSys;
 using LmpClient.Systems.Lock;
+using LmpClient.Systems.Markers;
 using LmpClient.Systems.Logbook;
 using LmpClient.Systems.ModApi;
 using LmpClient.Systems.Motd;
@@ -36,6 +37,7 @@ using LmpClient.Systems.VesselCoupleSys;
 using LmpClient.Systems.VesselDecoupleSys;
 using LmpClient.Systems.VesselEvaSys;
 using LmpClient.Systems.VesselFairingsSys;
+using LmpClient.Systems.VesselFlightPlanSys;
 using LmpClient.Systems.VesselFlightStateSys;
 using LmpClient.Systems.VesselPartSyncCallSys;
 using LmpClient.Systems.VesselPartSyncFieldSys;
@@ -230,6 +232,9 @@ namespace LmpClient.Network
                         case VesselMessageType.Eva:
                             VesselEvaSystem.Singleton.EnqueueMessage(msg);
                             break;
+                        case VesselMessageType.FlightPlan:
+                            VesselFlightPlanSystem.Singleton.EnqueueMessage(msg);
+                            break;
                     }
                     break;
                 case ServerMessageType.CraftLibrary:
@@ -305,6 +310,9 @@ namespace LmpClient.Network
                     break;
                 case ServerMessageType.Editor:
                     SharedEditorSystem.Singleton.EnqueueMessage(msg);
+                    break;
+                case ServerMessageType.Marker:
+                    MarkerSystem.Singleton.EnqueueMessage(msg);
                     break;
                 case ServerMessageType.Logbook:
                     LogbookSystem.Singleton.EnqueueMessage(msg);
