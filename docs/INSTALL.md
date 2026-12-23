@@ -69,6 +69,9 @@ to how it was then, for everybody: vessels, kerbals, funds and the clock.
 when all have accepted, each game returns to the vessel in which its player was. Only the last save can be chosen, and only the host can
 go back when somebody has played since then and is not in the game now.
 
+*Revert to launch* and *Revert to VAB* in KSP's menu ask in the same way. Everybody goes back to the moment before that launch.
+`<CanRevert>false</CanRevert>` in `Config/GameplaySettings.xml` turns this off.
+
 **The host** can go back further.
 
 The server keeps **restore points** in the folder `RestorePoints`. It makes one every 15 minutes while somebody plays, when the last

@@ -1,5 +1,4 @@
-﻿using LmpClient.Events;
-using LmpClient.Systems.ShareProgress;
+﻿using LmpClient.Systems.ShareProgress;
 using LmpCommon.Enums;
 
 namespace LmpClient.Systems.ShareReputation
@@ -17,18 +16,12 @@ namespace LmpClient.Systems.ShareReputation
 
         protected override GameMode RelevantGameModes => GameMode.Career;
 
-        public bool Reverting { get; set; }
-
         protected override void OnEnabled()
         {
             base.OnEnabled();
 
             if (!CurrentGameModeIsRelevant) return;
             GameEvents.OnReputationChanged.Add(ShareReputationEvents.ReputationChanged);
-
-            RevertEvent.onRevertingToLaunch.Add(ShareReputationEvents.RevertingDetected);
-            RevertEvent.onReturningToEditor.Add(ShareReputationEvents.RevertingToEditorDetected);
-            GameEvents.onLevelWasLoadedGUIReady.Add(ShareReputationEvents.LevelLoaded);
         }
 
         protected override void OnDisabled()
@@ -38,12 +31,7 @@ namespace LmpClient.Systems.ShareReputation
             //Always try to remove the event, as when we disconnect from a server the server settings will get the default values
             GameEvents.OnReputationChanged.Remove(ShareReputationEvents.ReputationChanged);
 
-            RevertEvent.onRevertingToLaunch.Remove(ShareReputationEvents.RevertingDetected);
-            RevertEvent.onReturningToEditor.Remove(ShareReputationEvents.RevertingToEditorDetected);
-            GameEvents.onLevelWasLoadedGUIReady.Remove(ShareReputationEvents.LevelLoaded);
-
             _lastReputation = 0;
-            Reverting = false;
         }
 
         public override void SaveState()

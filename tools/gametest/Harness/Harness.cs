@@ -131,8 +131,8 @@ namespace LmpTestHarness
             _verbs["acceptcontract"] = _ => AgencyCommands.AcceptContract();
             _verbs["paid"] = _ => MilestoneCommands.Paid();
             _verbs["milestones"] = _ => MilestoneCommands.Known();
-            _verbs["report"] = MilestoneCommands.Report;
-            _verbs["revert"] = _ => { FlightDriver.RevertToLaunch(); return null; };
+            _verbs["revert"] = RevertCommands.Press;
+            _verbs["reverts"] = _ => RevertCommands.Offered();
             _verbs["clicksite"] = AgencyCommands.ClickLaunchSite;
             _verbs["createagency"] = AgencyCommands.Create;
             _verbs["joinagency"] = AgencyCommands.Join;

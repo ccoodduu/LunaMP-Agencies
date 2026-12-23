@@ -39,9 +39,6 @@ namespace LmpClient.Systems.VesselRemoveSys
             GameEvents.onVesselTerminated.Add(VesselRemoveEvents.OnVesselTerminated);
             GameEvents.onVesselWillDestroy.Add(VesselRemoveEvents.OnVesselWillDestroy);
 
-            RevertEvent.onRevertedToLaunch.Add(VesselRemoveEvents.OnRevertToLaunch);
-            RevertEvent.onReturnedToEditor.Add(VesselRemoveEvents.OnRevertToEditor);
-
             SetupRoutine(new RoutineDefinition(2500, RoutineExecution.Update, FlushRemovedVessels));
         }
 
@@ -53,9 +50,6 @@ namespace LmpClient.Systems.VesselRemoveSys
             GameEvents.onVesselRecovered.Remove(VesselRemoveEvents.OnVesselRecovered);
             GameEvents.onVesselTerminated.Remove(VesselRemoveEvents.OnVesselTerminated);
             GameEvents.onVesselWillDestroy.Remove(VesselRemoveEvents.OnVesselWillDestroy);
-
-            RevertEvent.onRevertedToLaunch.Remove(VesselRemoveEvents.OnRevertToLaunch);
-            RevertEvent.onReturnedToEditor.Remove(VesselRemoveEvents.OnRevertToEditor);
         }
 
         #endregion

@@ -24,6 +24,7 @@ namespace LmpTestHarness
             {
                 ["id"] = agencies.Property("MyAgencyId").GetValue(),
                 ["name"] = agencies.Method("GetMyAgency").GetValue() is object mine ? Traverse.Create(mine).Field("Name").GetValue() : null,
+                ["reputation"] = Reputation.Instance != null ? Reputation.Instance.reputation : (float?)null,
                 ["funds"] = Funding.Instance != null ? Funding.Instance.Funds : (double?)null,
                 ["fundsOnServer"] = ((System.Collections.IEnumerable)agencies.Field("KnownAgencies").GetValue()).Cast<object>().Select(Traverse.Create)
                     .ToDictionary(a => a.Property("Key").GetValue().ToString(), a => a.Property("Value").Field("Funds").GetValue()),

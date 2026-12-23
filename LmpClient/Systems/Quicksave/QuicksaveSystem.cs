@@ -1,5 +1,6 @@
 using LmpClient.Base;
 using LmpClient.Systems.Aboard;
+using LmpClient.Systems.Revert;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.TimeSync;
 using LmpClient.Systems.VesselProtoSys;
@@ -44,6 +45,11 @@ namespace LmpClient.Systems.Quicksave
         public void Save() => MessageSender.SendRequest(QuicksaveAction.Save);
 
         public void Propose() => MessageSender.SendRequest(QuicksaveAction.Propose);
+
+        /// <summary>The server saves for a revert, and the launch does not wait for it.</summary>
+        public void TellLaunch(int launch, string craft) => MessageSender.SendRequest(QuicksaveAction.Launch, launch, craft);
+
+        public void ProposeRevert(int launch) => MessageSender.SendRequest(QuicksaveAction.Revert, launch);
 
         public void Accept() => MessageSender.SendRequest(QuicksaveAction.Accept, State.Id);
 
@@ -115,14 +121,14 @@ namespace LmpClient.Systems.Quicksave
             var before = State;
             State = state;
             if (before == null) return;
-            if (state.State == GoBackState.GoingBack) Homecoming.Begin();
+            if (state.State == GoBackState.GoingBack) Homecoming.Begin(RevertSystem.Singleton.MyRevert(state));
             else Homecoming.StayedHere();
             Announce(state, state.State == GoBackState.Proposed && (before.State != state.State || before.Id != state.Id));
         }
 
         private static void Announce(GoBackInfo state, bool isNewProposal)
         {
-            if (isNewProposal && state.Proposer != Me) Show($"{state.Proposer} wants to go back to the last quicksave", 10);
+            if (isNewProposal && state.Proposer != Me) Show(state.Launch == 0 ? $"{state.Proposer} wants to go back to the last quicksave" : $"{state.Proposer} wants to revert a launch", 10);
             var players = string.Join(", ", state.NoticePlayers);
             switch (state.Notice)
             {
@@ -148,7 +154,13 @@ namespace LmpClient.Systems.Quicksave
                     Show($"{players} does not want to go back any more", 5);
                     break;
                 case QuicksaveNotice.SomebodyAway:
-                    Show($"Only the host can go back now. Not here, but played since the quicksave: {players}", 8);
+                    Show($"Only the host can go back now. Not here, but played since then: {players}", 8);
+                    break;
+                case QuicksaveNotice.NoLaunch:
+                    Show("The server has no save from before this launch. Its window may say why.", 8);
+                    break;
+                case QuicksaveNotice.OtherQuestion:
+                    Show("Not now. The window has another question.", 5);
                     break;
                 case QuicksaveNotice.NotPossible:
                     Show("The server cannot go back. Its window says why.", 5);

@@ -40,9 +40,7 @@ namespace LmpClient.Systems.VesselRemoveSys
                 }
                 else
                 {
-                    //We do not add our OWN vessel to the kill list as then if we revert we won't be able to send the vessel proto again
-                    //As the "VesselWillBeKilled" method will return true.
-                    //For this reason we also tell the other players to NOT keep it in the remove list
+                    //Our OWN vessel is not added to any kill list. That is from the time when a revert used the same vessel once more
                     System.MessageSender.SendVesselRemove(dyingVessel, false, reason);
                 }
 
@@ -116,77 +114,6 @@ namespace LmpClient.Systems.VesselRemoveSys
             RemoveEvent.onLmpRecoveredVessel.Fire(terminatedVessel);
 
             VesselCommon.RemoveVesselFromSystems(terminatedVessel.vesselID);
-        }
-
-        /// <summary>
-        /// Triggered when reverting back to the launchpad. The vessel id does NOT change
-        /// </summary>
-        public void OnRevertToLaunch()
-        {
-            if (LmpClient.Systems.Agency.ToolingClient.Enabled) return; // Server settlement owns topology removal/restoration.
-            if (FlightGlobals.ActiveVessel != null && !VesselCommon.IsSpectating)
-            {
-                LunaLog.Log("[LMP]: Detected a revert to launch!");
-                RemoveOldVesselAndItsDebris(FlightGlobals.ActiveVessel, ProtoCrewMember.RosterStatus.Assigned, "Revert to Launch");
-                System.MessageSender.SendVesselRemove(FlightGlobals.ActiveVessel, false, "Revert to Launch");
-                VesselCommon.RemoveVesselFromSystems(FlightGlobals.ActiveVessel.id);
-            }
-        }
-
-        /// <summary>
-        /// Triggered when reverting back to the editor. The vessel id DOES change
-        /// </summary>
-        public void OnRevertToEditor(EditorFacility data)
-        {
-            if (LmpClient.Systems.Agency.ToolingClient.Enabled) return;
-            if (FlightGlobals.ActiveVessel != null && !VesselCommon.IsSpectating)
-            {
-                LunaLog.Log($"[LMP]: Detected a revert to editor! {data}");
-                // data is VAB or SPH - surface it in the reason so the audit log shows "Revert to VAB" / "Revert to SPH".
-                var reason = $"Revert to {data}";
-                RemoveOldVesselAndItsDebris(FlightGlobals.ActiveVessel, ProtoCrewMember.RosterStatus.Available, reason);
-                System.MessageSender.SendVesselRemove(FlightGlobals.ActiveVessel, true, reason);
-
-                //We consider this vessel removed but we let KSP do the remove of the vessel
-                System.RemovedVessels.TryAdd(FlightGlobals.ActiveVessel.id, DateTime.Now);
-                VesselCommon.RemoveVesselFromSystems(FlightGlobals.ActiveVessel.id);
-            }
-        }
-
-        private static void RemoveOldVesselAndItsDebris(Vessel vessel, ProtoCrewMember.RosterStatus kerbalStatus, string reason)
-        {
-            if (vessel == null) return;
-
-            if (FlightGlobals.ActiveVessel.isEVA)
-            {
-                var kerbal = HighLogic.CurrentGame.CrewRoster[FlightGlobals.ActiveVessel.vesselName];
-                if (kerbal != null)
-                    kerbal.rosterStatus = kerbalStatus;
-
-                System.KillVessel(FlightGlobals.ActiveVessel.id, true, "Revert. Active vessel is a kerbal");
-                System.MessageSender.SendVesselRemove(FlightGlobals.ActiveVessel, true, $"{reason} (active kerbal)");
-            }
-
-            //We detected a revert, now pick all the vessel parts (debris) that came from our main active 
-            //vessel and remove them both from our game and server
-            var vesselsToRemove = FlightGlobals.Vessels
-                .Where(v => v != null && v.rootPart && v.rootPart.missionID == vessel.rootPart.missionID && v.id != vessel.id).Distinct();
-
-            foreach (var vesselToRemove in vesselsToRemove)
-            {
-                if (vesselToRemove.isEVA)
-                {
-                    var kerbal = HighLogic.CurrentGame.CrewRoster[vesselToRemove.vesselName];
-                    if (kerbal != null)
-                        kerbal.rosterStatus = kerbalStatus;
-                }
-
-                System.MessageSender.SendVesselRemove(vesselToRemove, true, $"{reason} (debris cleanup)");
-
-                //We consider this vessel removed but we let KSP do the remove of the vessel
-                System.RemovedVessels.TryAdd(vesselToRemove.id, DateTime.Now);
-                VesselCommon.RemoveVesselFromSystems(vesselToRemove.id);
-            }
         }
     }
 }

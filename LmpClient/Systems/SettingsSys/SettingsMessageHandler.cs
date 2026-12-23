@@ -99,11 +99,6 @@ namespace LmpClient.Systems.SettingsSys
                         StartingFunds = msgData.StartingFunds,
                         StartingReputation = msgData.StartingReputation,
                         StartingScience = msgData.StartingScience
-                    },
-                    Flight =
-                    {
-                        CanRestart = msgData.CanRevert,
-                        CanLeaveToEditor = msgData.CanRevert
                     }
                 };
 
@@ -136,10 +131,10 @@ namespace LmpClient.Systems.SettingsSys
                 };
             }
 
-            //Never allow KSP's own quicksave and quickload, they only know this game. QuicksaveSystem does it for everybody
-            // Revert permission is a server policy even when using a stock difficulty preset.
+            // Reverting asks everybody, and the server decides on every difficulty whether players may do that
             SettingsSystem.ServerSettings.ServerParameters.Flight.CanRestart = msgData.CanRevert;
             SettingsSystem.ServerSettings.ServerParameters.Flight.CanLeaveToEditor = msgData.CanRevert;
+            //Never allow KSP's own quicksave and quickload, they only know this game. QuicksaveSystem does it for everybody
             SettingsSystem.ServerSettings.ServerParameters.Flight.CanQuickLoad = false;
             SettingsSystem.ServerSettings.ServerParameters.Flight.CanQuickSave = false;
 
