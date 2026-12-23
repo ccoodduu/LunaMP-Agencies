@@ -736,7 +736,7 @@ def evamoves(games):
     start = see(watcher, kerbal)
     with holding(watcher, "EVA_forward"):
         same("walks for the new owner", clip="wkC_forward")
-        time.sleep(1)
+        wait("the kerbal walks a meter for the new owner", 15, lambda: meters(start, see(watcher, kerbal)) > 1, watcher)  # a slow game takes longer
     same("stops for the new owner", clip="idle")
     ends = [see(game, kerbal) for game in games]
     print(f"     walked {meters(start, ends[1]):.1f} m for {watcher.name}, {meters(*ends):.2f} m apart")
@@ -1301,6 +1301,13 @@ def fall_behind(slow, other, seconds):
         wait(f"the clock of {slow.name} is {seconds} s behind", 45, behind)  # LMP slows the game down to 85 % at most
     except TimeoutError as error:
         raise TimeoutError(f"{error}: {seen}") from None
+
+
+def fall_far_behind(slow, other, seconds):
+    """Holds the clock of one game more than so many seconds behind. How far exactly does not matter for what is shown at the moment of the
+    positions, and a slow machine cannot hold it: its game falls back further, until LMP sets the clock at 3.5 s."""
+    slow.send("behind", seconds + 1)
+    wait(f"the clock of {slow.name} is {seconds} s behind", 60, lambda: other.send("clock")["ut"] - slow.send("clock")["ut"] > seconds, slow)
 
 
 def dock_behind(games):
@@ -2369,7 +2376,7 @@ def delay(games):
     time.sleep(3)
     result = {"both in time": seen_late(walker, watcher, kerbal, 10)}
     for slow, other in (games, reversed(games)):
-        fall_behind(slow, other, 2)
+        fall_far_behind(slow, other, 2)
         result[f"{slow.name}'s clock 2 s behind"] = seen_late(walker, watcher, kerbal, 10)
         slow.send("behind", 0)
         time.sleep(12)
@@ -3334,15 +3341,15 @@ def shared_milestones(games):
 
 
 def fast(games):
-    """A's rocket flies level at 300 m/s, drops its booster, and then flies at 100 m/s with A's kerbal on the ladder. B is on foot at
-    the space center, with a clock that is more than 2 s behind. B sees everything move as far in every frame as it should, and what belongs
-    together stay together."""
+    """A's rocket flies level at 300 m/s, drops its booster on the way back, and then flies at 100 m/s with A's kerbal on the ladder. B is
+    on foot at the space center, with a clock that is more than 2 s behind. B sees everything move as far in every frame as it should, and
+    what belongs together stay together."""
     pilot, watcher = games
     launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad")
     walk_from_space_center([watcher])
     rocket = active(pilot)["id"]
     wait(f"{watcher.name} sees the rocket", 60, lambda: see(watcher, rocket) and see(watcher, rocket)["loaded"], watcher)
-    watcher.send("behind", 3)  # not exactly: a game that does not keep up falls back further, and LMP sets it at 3.5 s
+    fall_far_behind(watcher, pilot, 2)
     pilot.send("ignite")
     wait("the rocket is high enough", 60, lambda: see(pilot, rocket)["alt"] > 1000, pilot)
     faults = []
@@ -3357,6 +3364,7 @@ def fast(games):
         done, seen = (game.send("tracked") for game in games)
         for game in games:
             game.send("track")
+        (pilot.run_dir / f"{what}.json").write_text(json.dumps([done, seen]))
 
         def place(row, vessel):
             return dict(zip(("lat", "lon", "alt"), row[1 + 3 * vessel:]))
@@ -3374,35 +3382,38 @@ def fast(games):
             raise AssertionError(f"{what} was not there all the time: {len(done)} and {len(seen)} frames")
         usual = sorted(steps(seen))[len(seen) // 2]
         still, jumps = (100 * sum(map(test, steps(seen))) / len(seen) for test in (lambda s: s < 0.3 * usual, lambda s: s > 2.5 * usual))
-        print(f"     {what} at {speed} m/s, planet turned by {angle % 360:.0f} degrees: {pace(done):.0f} m/s for {pilot.name}, "
+        print(f"     {what} at {abs(speed)} m/s, planet turned by {angle % 360:.0f} degrees: {pace(done):.0f} m/s for {pilot.name}, "
               f"{pace(seen):.0f} m/s for {watcher.name}, stands still in {still:.0f} % and jumps in {jumps:.0f} % of {len(seen)} frames", flush=True)
         if still > 5 or jumps > 5 or abs(pace(seen) / pace(done) - 1) > 0.1:
             faults.append(f"{what}: {still:.0f} % still, {jumps:.0f} % jumps, {pace(seen):.0f} m/s")
         if not 90 <= angle % 360 <= 270:
             faults.append(f"at {angle:.0f} degrees a mixture of the planet's directions and the world's does not show")
         for vessel in range(1, len(vessel_ids)):
-            own = sorted(apart(row, vessel) for row in done)[len(done) // 2]
-            off = sorted(abs(apart(row, vessel) - own) for row in seen)
-            print(f"     they are {own:.1f} m from each other, seen up to {off[len(off) * 95 // 100]:.1f} m off", flush=True)
+            own = [(row[0], apart(row, vessel)) for row in done]  # the air moves them apart, so it matters when
+            off = sorted(min(abs(apart(row, vessel) - far) for at, far in own if row[0] - 2 < at <= row[0]) for row in seen if row[0] > own[0][0] + 1)
+            print(f"     they are {own[0][1]:.1f} to {own[-1][1]:.1f} m from each other, seen up to {off[len(off) * 95 // 100]:.1f} m off", flush=True)
             if off[len(off) * 95 // 100] > 1:
                 faults.append(f"{what}: {off[len(off) * 95 // 100]:.1f} m off")
 
     try:
         measure("the rocket", 300, rocket)
         parts = see(pilot, rocket)["parts"]
-        wait(f"the clock of {watcher.name} is behind", 60, lambda: pilot.send("clock")["ut"] - watcher.send("clock")["ut"] > 2, pilot)
+        pilot.send("cruise", 20, rocket)  # a new vessel is loaded within 2 km only, so it must not get far
+        fall_far_behind(watcher, pilot, 2)
+        pilot.send("cruise", -300, rocket)
+        time.sleep(1)
         booster = pilot.send("decouple", "solidBooster")
         dropped = time.time()
-        pilot.send("cruise", 300, rocket, booster)
+        pilot.send("cruise", -300, rocket, booster)
         wait(f"{watcher.name} sees the booster leave", 15, lambda: see(watcher, rocket)["parts"] < parts, watcher)
         print(f"     {watcher.name} sees the booster leave after {time.time() - dropped:.1f} s", flush=True)
         if time.time() - dropped > 1.5:
             faults.append(f"the booster left {time.time() - dropped:.1f} s late")
-        measure("the rocket beside its booster", 300, rocket, booster)
+        measure("the rocket beside its booster", -300, rocket, booster)
         pilot.send("cruise", 20, rocket)
         time.sleep(3)
         kerbal = pilot.send("eva")
-        wait("the kerbal holds on to the ladder", 15, lambda: "Ladder" in see(pilot, kerbal)["eva"]["state"], pilot)
+        wait("the kerbal holds on to the ladder", 15, lambda: "Ladder" in (see(pilot, kerbal)["eva"]["state"] or ""), pilot)
         wait(f"{watcher.name} sees the kerbal", 15, lambda: see(watcher, kerbal) and see(watcher, kerbal)["loaded"], watcher)
         measure("the rocket with a kerbal on the ladder", 100, rocket, kerbal)
     finally:
