@@ -1855,6 +1855,7 @@ def onekerbal(games):
     kerbal = pilot.send("aboard")["own"]
 
     def looks_through_its_eyes(when):
+        wait("the kerbal sits in a seat", 20, lambda: guest.send("aboard")["crew"][kerbal]["inSeat"], guest)
         guest.send("iva")
         time.sleep(2)
         state = guest.send("aboard")

@@ -85,7 +85,10 @@ namespace LmpClient.Systems.Aboard
                 {
                     if (!outside.Contains(part.protoCrewNames[i])) continue;
                     LunaLog.Log($"[LMP]: {part.protoCrewNames[i]} is outside, not in {vessel.vesselName}");
+                    // KSP keeps the crew of a stored vessel twice.
+                    var kerbal = part.protoModuleCrew[i];
                     part.RemoveCrew(i);
+                    vessel.RemoveCrew(kerbal);
                 }
         }
 
