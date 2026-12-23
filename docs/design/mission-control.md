@@ -20,8 +20,8 @@ None. The server passes on everything about a vessel to every player, whether th
 
 | Data | From | How often |
 |---|---|---|
-| Altitude, speed, orbit, height above ground | Position | Every 0.5 s, more often when somebody is near |
-| Throttle | Flight state | Every 0.5 s |
+| Altitude, speed, orbit, height above ground | Position | Every 0.15 s, more often when somebody is near |
+| Throttle | Flight state | When it changes, and every 0.5 s |
 | Stage, situation, time of the launch | Vessel update | Every 1.5 s |
 | Resources | Resources | Every 2.5 s |
 | Crew | The vessel itself | When it changes |
