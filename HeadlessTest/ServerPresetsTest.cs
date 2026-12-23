@@ -167,6 +167,44 @@ public class ServerPresetsTest
     }
 
     /// <summary>
+    /// KSP pays for a milestone once and offers contracts by them, and both belong to the agency. The first orbit of one agency must not
+    /// take the money and the contracts of the other.
+    /// </summary>
+    [TestMethod]
+    public async Task MilestonesBelongToTheAgencyThatReachedThemAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        var token = deadline.Token;
+        await using var server = await StartAsync("sharedbase", token);
+        await using var first = Bot("DeedFirst");
+        await using var second = Bot("DeedSecond");
+        await using var outsider = Bot("DeedOutsider");
+        foreach (var bot in new[] { first, second, outsider }) await bot.ConnectAsync(server.Port, token);
+        outsider.ArmExpectedDisconnect(reason => reason.Contains("You left", StringComparison.Ordinal));
+        outsider.LeaveAgency();
+        await outsider.WaitForDisconnectAsync(token);
+        await outsider.ConnectAsync(server.Port, token);
+
+        first.SendMilestone("Kerbin", "reached = 10\nOrbit\n{\ncompleted = 20\n}\n");
+        var received = await second.WaitForAsync<MilestoneSnapshot>(_ => true, token);
+        Assert.AreEqual("Kerbin", received.Id);
+        StringAssert.Contains(received.ConfigNodeText, "Orbit", "The first orbit is below the planet");
+        Assert.IsFalse(outsider.Unread.OfType<MilestoneSnapshot>().Any());
+
+        foreach (var (bot, hasOrbit) in new[] { (second, true), (outsider, false) })
+        {
+            await bot.DisconnectForReconnectAsync(token);
+            await bot.ConnectAsync(server.Port, token);
+            bot.RequestScenarios();
+            var progress = (await bot.WaitForAsync<ScenarioSnapshot>(_ => true, token)).Modules["ProgressTracking"];
+            Assert.AreEqual(hasOrbit, progress.Contains("Orbit", StringComparison.Ordinal), $"{bot.Name} got: {progress}");
+        }
+
+        Assert.IsFalse(outsider.Unread.OfType<MilestoneSnapshot>().Any());
+        server.ThrowIfExited();
+    }
+
+    /// <summary>
     /// One player of each agency generates its contracts. Without one, an agency gets no offers.
     /// </summary>
     [TestMethod]

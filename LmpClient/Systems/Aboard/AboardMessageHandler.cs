@@ -24,7 +24,7 @@ namespace LmpClient.Systems.Aboard
                     System.ControlWasRequested(request.VesselId, request.PlayerName);
                     break;
                 case AboardControlAnswerMsgData _:
-                    LunaScreenMsg.PostScreenMessage("The pilot keeps the controls.", 5f, ScreenMessageStyle.UPPER_CENTER);
+                    LunaScreenMsg.PostScreenMessage("The pilot does not give you the controls.", 5f, ScreenMessageStyle.UPPER_CENTER);
                     break;
             }
         }

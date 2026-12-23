@@ -15,6 +15,11 @@ namespace LmpClient.Windows.Mod
 
             ScrollPos = GUILayout.BeginScrollView(_missingExpansionsScrollPos);
 
+            foreach (var problem in ModSystem.Singleton.Problems)
+            {
+                GUILayout.Label(problem, BoldRedLabelStyle);
+            }
+
             if (ModSystem.Singleton.MissingExpansions.Any())
             {
                 GUILayout.Label(LocalizationContainer.ModWindowText.MissingExpansions, BoldRedLabelStyle);

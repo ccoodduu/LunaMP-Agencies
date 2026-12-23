@@ -2,6 +2,17 @@
 
 Newest first. One entry per work session.
 
+## 2026-12-23 — backlog
+
+- Three players work in the game: they see each other in orbit and on foot, warp together, one docks while the third watches, and three are
+  aboard one station (`three_*`, also with 80 ms ping). Three agencies side by side, and a group of two against one, too.
+- Milestones of a group are paid once and known to every member, also when both reach orbit together, after a revert and for a new
+  agency (`shared_milestones`, `late_meeting`, [design](design/agency-milestones.md)). What two members reach within one ping is paid to both.
+- Crews: a craft that one player cannot load keeps its crew (`missing_part`). A crew that burns up unloaded stays dead, one in another
+  agency's craft is lost with it, and one of a removed craft comes home (`burns_up`, `guests`, [design](design/lost-crew.md)).
+- `/requiremods` makes the mods of one player the rule for all, and says to others in plain words what they miss (`same_mods`,
+  [design](design/same-mods.md)). Joining and leaving a group and changing presets work in the game with progress (`regroup`, `presets`).
+
 ## 2026-12-22 — first cloud session
 
 - M2 shared clock works in the game (scenario `warp`): nobody warps before all have accepted, the slowest decides, anyone can

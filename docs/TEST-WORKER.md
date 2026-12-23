@@ -21,4 +21,5 @@ From any checkout, after commit and push:
     python3 tools/gametest/remote.py run connect docking --mods FreeIva,ModuleManager
 
 It takes the same scenarios and options as `gametest.py run`, waits, prints the same result, has the same exit code, and puts the
-logs in `tools/gametest/runs/remote-<issue>`. If no machine takes the request within five minutes, it closes it and says so.
+logs in `tools/gametest/runs/remote-<issue>`. Scenarios whose names begin with `three_`, and `two_against_one`, play with a third game, C. The
+machine makes the install for it the first time, which takes 5 GB of its disk and about half a minute. If no machine takes the request within five minutes, it closes it and says so.

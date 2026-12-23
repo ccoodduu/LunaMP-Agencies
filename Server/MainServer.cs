@@ -196,6 +196,7 @@ namespace Server
                     AgencyKerbalStore.MigrateGlobalKerbalsIfNeeded();
                 }
                 else AgencyKerbalStore.ReturnToGlobalRosterIfNeeded();
+                KerbalSystem.BringLostCrewHome();
 
                 if (GeneralSettings.SettingsStore.AgencyScansatPerAgency)
                 {

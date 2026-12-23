@@ -4,7 +4,6 @@ using Server.Agency;
 using Server.Client;
 using Server.Log;
 using Server.Server;
-using Server.System.Scenario;
 
 namespace Server.System
 {
@@ -14,9 +13,15 @@ namespace Server.System
         {
             LunaLog.Debug($"Achievements data received: {data.Id}");
 
-            //send the achievements update to all other clients
-            MessageQueuer.RelayMessage<ShareProgressSrvMsg>(client, data);
-            ScenarioDataUpdater.WriteAchievementDataToFile(data);
+            var agency = AgencySystem.GetAgency(client.AgencyId);
+            if (agency == null)
+            {
+                LunaLog.Warning($"[Agency] Dropping achievement from {client.PlayerName}: no agency assigned.");
+                return;
+            }
+
+            AgencyScenarioUpdater.WriteAchievement(agency.Id, data);
+            MessageQueuer.RelayMessageToAgency<ShareProgressSrvMsg>(client, agency.Id, data);
 
             // Leaderboard hook: claim "first to X" if this agency reports a
             // milestone no other agency has yet recorded. The achievement Id
@@ -24,11 +29,7 @@ namespace Server.System
             // verbatim avoids any need to translate. Idempotent: the second
             // claim from the same agency is a no-op; claims from other
             // agencies after the holder don't displace it.
-            var agency = AgencySystem.GetAgency(client.AgencyId);
-            if (agency != null && !string.IsNullOrEmpty(data.Id))
-            {
-                AgencyAchievementRegistry.ClaimIfFirst(agency, data.Id, data.Details);
-            }
+            AgencyAchievementRegistry.ClaimIfFirst(agency, data.Id, data.Details);
         }
     }
 }
