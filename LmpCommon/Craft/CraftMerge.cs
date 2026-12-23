@@ -276,8 +276,7 @@ namespace LmpCommon.Craft
                 Take(part, stages.Nodes[id], StageKeys.Contains);
             }
 
-            // Both must know of each other, or KSP deletes only one of them later.
-            part.Values.RemoveAll(v => v.Key == CraftParts.Symmetry && !(connected.Contains(v.Value) && _source[v.Value].Nodes[v.Value].All(CraftParts.Symmetry).Contains(id)));
+            part.Values.RemoveAll(v => v.Key == CraftParts.Symmetry && !(connected.Contains(v.Value) && IsPair(id, v.Value)));
             Hang(part, id, children[id]);
             return part;
         }
@@ -337,6 +336,11 @@ namespace LmpCommon.Craft
             part.Values[part.Values.FindIndex(v => v.Key == "pos")] = new KeyValuePair<string, string>("pos", moved.Position);
             part.Values[part.Values.FindIndex(v => v.Key == "rot")] = new KeyValuePair<string, string>("rot", moved.Rotation);
         }
+
+        /// <summary>
+        /// Both must know of each other, or KSP deletes only one of them later. The root has no counterpart: KSP would delete the whole craft with it.
+        /// </summary>
+        private bool IsPair(string id, string other) => id != _root && other != _root && _source[other].Nodes[other].All(CraftParts.Symmetry).Contains(id);
 
         private static void TakeSymmetry(CraftNode part, CraftNode from)
         {

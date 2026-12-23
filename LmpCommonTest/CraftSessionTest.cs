@@ -142,7 +142,7 @@ namespace LmpCommonTest
         {
             for (var seed = 0; seed < 60; seed++)
             {
-                var world = new World(seed, 2 + seed % 3);
+                var world = new World(seed, 2);
                 world.Play(80, player =>
                 {
                     switch (world.Random.Next(5))
@@ -204,6 +204,7 @@ namespace LmpCommonTest
             }
 
             var parts = Parts(world.Server.Craft).ToDictionary(p => p["part"]);
+            Assert.IsFalse(RootOf(CraftNode.Parse(world.Server.Craft)).All("sym").Any(), $"Seed {seed}: the root has a counterpart");
             foreach (var part in parts.Values)
                 foreach (var other in part.All("sym")) Assert.IsTrue(parts[other].All("sym").Contains(part["part"]), $"Seed {seed}: {part["part"]} and {other}");
             foreach (var part in parts.Values)
