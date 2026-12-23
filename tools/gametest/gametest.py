@@ -1249,12 +1249,16 @@ def warp(games):
         return seen
 
     def same_time(label):
+        """After a loading screen or a hitch a game is up to 3.5 s behind. LMP makes up for 0.2 s of that per second."""
         time.sleep(1.5)
-        seen = clocks()
-        apart = abs(seen[0]["difference"] - seen[1]["difference"])
-        print(f"     {label}: {apart * 1000:.0f} ms apart")
-        if apart > 0.1 or any(c["rate"] != 1 or c["subspace"] == -1 for c in seen):
-            raise AssertionError(f"not the same time after {label}: {seen}")
+        started = time.time()
+
+        def apart(seen):
+            return abs(seen[0]["difference"] - seen[1]["difference"])
+
+        seen = until_clocks(f"both have the same time after {label}", 20,
+                            lambda c: apart(c) < 0.1 and all(x["rate"] == 1 and x["subspace"] != -1 for x in c))
+        print(f"     {label}: {apart(seen) * 1000:.0f} ms apart after {time.time() - started:.0f} s")
         return seen[0]["ut"]
 
     same_time("before")
