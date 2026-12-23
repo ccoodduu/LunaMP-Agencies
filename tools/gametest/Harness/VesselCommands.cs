@@ -33,9 +33,36 @@ namespace LmpTestHarness
             return null;
         }
 
+        /// <summary>
+        /// Almost straight down, from just above the atmosphere.
+        /// </summary>
+        public static object Fall()
+        {
+            var body = Planetarium.fetch.Home;
+            const double eccentricity = 0.95;
+            var top = body.Radius + body.atmosphereDepth + 1000;
+            FlightGlobals.fetch.SetShipOrbit(FlightGlobals.Bodies.IndexOf(body), eccentricity, top / (1 + eccentricity), 0, 0, Math.PI, 0, 0);
+            return null;
+        }
+
+        /// <summary>
+        /// The Terminate button of the tracking station.
+        /// </summary>
+        public static object Terminate(string[] args)
+        {
+            var station = UnityEngine.Object.FindObjectOfType<SpaceTracking>() ?? throw new InvalidOperationException("Not in the tracking station");
+            station.SetVessel(Find(args[0]), false);
+            AccessTools.Method(typeof(SpaceTracking), "OnVesselDeleteConfirm").Invoke(station, null);
+            return null;
+        }
+
+        /// <summary>
+        /// Puts the active vessel the given meters beside another one, optionally so many meters per second slower.
+        /// </summary>
         public static object Rendezvous(string[] args)
         {
-            FlightGlobals.fetch.SetShipOrbitRendezvous(Find(args[0]), new Vector3d(Number(args[1]), 0, 0), Vector3d.zero);
+            var slower = args.Length > 2 ? Number(args[2]) : 0;
+            FlightGlobals.fetch.SetShipOrbitRendezvous(Find(args[0]), new Vector3d(Number(args[1]), 0, 0), new Vector3d(0, -slower, 0));
             return null;
         }
 
@@ -50,13 +77,45 @@ namespace LmpTestHarness
             var ours = FreePorts(vessel).Last();
             var theirs = FreePorts(target).First();
 
-            var turn = Quaternion.FromToRotation(ours.nodeTransform.forward, -theirs.nodeTransform.forward);
-            vessel.SetRotation(turn * vessel.transform.rotation);
-            var goal = theirs.nodeTransform.position + theirs.nodeTransform.forward * (float)Number(args[1]);
-            vessel.SetPosition(vessel.transform.position + goal - ours.nodeTransform.position);
-            var velocity = target.rootPart.Rigidbody.velocity - theirs.nodeTransform.forward * (float)Number(args[2]);
-            SetVelocity(vessel, velocity);
+            PlaceInFront(vessel, ours.nodeTransform, target, theirs.nodeTransform.position, theirs.nodeTransform.forward, (float)Number(args[1]), (float)Number(args[2]));
             return ours.fsm.currentStateName + " / " + theirs.fsm.currentStateName;
+        }
+
+        /// <summary>
+        /// Goes to a place 30 m in front of the port for the approach. The other games show each move as a straight flight, which must not lead
+        /// through the target. Answers whether it is there; else it went to the side first, so call it again when the others have seen that.
+        /// </summary>
+        public static object LineUp(string[] args)
+        {
+            var target = Find(args[0]);
+            var theirs = FreePorts(target).First().nodeTransform;
+            return LineUp(FreePorts(FlightGlobals.ActiveVessel).Last().nodeTransform, target, theirs.position, theirs.forward);
+        }
+
+        internal static bool LineUp(Transform ours, Vessel target, Vector3 place, Vector3 outwards)
+        {
+            var vessel = FlightGlobals.ActiveVessel;
+            if (vessel.packed || target.packed) throw new InvalidOperationException("A vessel is still packed");
+
+            var from = ours.position - Middle(target);
+            var way = place + outwards * 30 - ours.position;
+            var nearest = from + way * Mathf.Clamp01(-Vector3.Dot(from, way) / way.sqrMagnitude);
+            var isClear = nearest.magnitude > 15;
+            if (!isClear)
+            {
+                outwards = Vector3.ProjectOnPlane(from, way);
+                if (outwards.magnitude < 1) outwards = Vector3.ProjectOnPlane(target.transform.right, way);
+                place = Middle(target);
+            }
+            PlaceInFront(vessel, ours, target, place, outwards.normalized, isClear ? 30 : 40, 0);
+            return isClear;
+        }
+
+        internal static void PlaceInFront(Vessel vessel, Transform ours, Vessel target, Vector3 place, Vector3 outwards, float distance, float speed)
+        {
+            vessel.SetRotation(Quaternion.FromToRotation(ours.forward, -outwards) * vessel.transform.rotation);
+            vessel.SetPosition(vessel.transform.position + place + outwards * distance - ours.position);
+            SetVelocity(vessel, target.rootPart.Rigidbody.velocity - outwards * speed);
         }
 
         /// <summary>
@@ -73,6 +132,20 @@ namespace LmpTestHarness
 
         public static object Distance(string[] args) => Vector3.Distance(Middle(FlightGlobals.ActiveVessel), Middle(Find(args[0])));
 
+        /// <summary>
+        /// How far all loaded vessels are from each other, measured in one frame.
+        /// </summary>
+        public static object Distances()
+        {
+            var ships = FlightGlobals.VesselsLoaded.OrderBy(v => v.id).ToList();
+            return new Dictionary<string, object>
+            {
+                ["ut"] = Planetarium.GetUniversalTime(),
+                ["pairs"] = ships.SelectMany((a, i) => ships.Skip(i + 1).Select(b => new { Key = $"{a.id} {b.id}", Value = Vector3.Distance(Middle(a), Middle(b)) }))
+                    .ToDictionary(p => p.Key, p => p.Value),
+            };
+        }
+
         public static object Undock(string[] args)
         {
             var port = FlightGlobals.ActiveVessel.FindPartModulesImplementing<ModuleDockingNode>()
@@ -84,6 +157,43 @@ namespace LmpTestHarness
 
         public static object Ports() => FlightGlobals.VesselsLoaded.SelectMany(v => v.FindPartModulesImplementing<ModuleDockingNode>())
             .Select(p => p.fsm?.currentStateName).ToList();
+
+        public static object PortsOf(Vessel vessel) => vessel.FindPartModulesImplementing<ModuleDockingNode>()
+            .GroupBy(p => p.part.flightID).ToDictionary(g => g.Key, g => g.First().fsm?.currentStateName);
+
+        /// <summary>
+        /// For one physics step, the docked ports are two meters apart.
+        /// </summary>
+        public static object PullPortsApart(string[] args)
+        {
+            foreach (var port in FlightGlobals.VesselsLoaded.SelectMany(v => v.FindPartModulesImplementing<ModuleDockingNode>()).Where(p => p.state == "Docked (dockee)"))
+            {
+                var place = port.nodeTransform.localPosition;
+                port.nodeTransform.position += port.nodeTransform.forward * 2;
+                port.fsm.FixedUpdateFSM();
+                port.nodeTransform.localPosition = place;
+            }
+            return Ports();
+        }
+
+        /// <summary>
+        /// Sends the active vessel so that the other games build it again, as after an experiment.
+        /// </summary>
+        public static object Resend(string[] args)
+        {
+            LmpClient.Systems.VesselProtoSys.VesselProtoSystem.Singleton.MessageSender.SendVesselMessage(FlightGlobals.ActiveVessel, true, "Test");
+            return null;
+        }
+
+        /// <summary>
+        /// Whether KSP moves the vessel, and which parts LMP protects because they belong to somebody else.
+        /// </summary>
+        public static object Forces(string[] args)
+        {
+            var vessel = Find(args[0]);
+            return $"integrator {(vessel.GetComponent<FlightIntegrator>()?.enabled == true ? "on" : "off")}, " +
+                $"{vessel.parts.Count(p => float.IsPositiveInfinity(p.crashTolerance))} of {vessel.parts.Count} parts immortal, root {float.IsPositiveInfinity(vessel.rootPart.crashTolerance)}";
+        }
 
         /// <summary>
         /// Moves a kerbal to the other one of two docked vessels.
@@ -109,13 +219,15 @@ namespace LmpTestHarness
         }
 
         /// <summary>
-        /// The active kerbal takes a free external seat, like the button of the seat.
+        /// The active kerbal takes a free external seat, like the button of the seat. Optional: after how many seconds the connection ends.
         /// </summary>
         public static object Board(string[] args)
         {
             var seat = Find(args[0]).FindPartModulesImplementing<KerbalSeat>().First(s => s.Occupant == null);
             seat.BoardSeat();
             if (seat.Occupant == null) throw new InvalidOperationException("KSP refused the seat");
+            if (args.Length > 1)
+                LmpClient.Utilities.CoroutineUtil.StartDelayedRoutine("EndConnection", LmpClient.MainSystem.Singleton.DisconnectFromGame, (float)Number(args[1]));
             return null;
         }
 
@@ -136,6 +248,18 @@ namespace LmpTestHarness
             return null;
         }
 
+        public static object OpenFairings(string[] args)
+        {
+            foreach (var fairing in Find(args[0]).FindPartModulesImplementing<ModuleProceduralFairing>()) fairing.DeployFairing();
+            return null;
+        }
+
+        public static List<string> Fairings(Vessel vessel) => vessel.loaded
+            ? vessel.FindPartModulesImplementing<ModuleProceduralFairing>()
+                .Select(f => Traverse.Create(f).Field("fsm").GetValue<KerbalFSM>()?.currentStateName).ToList()
+            : vessel.protoVessel?.protoPartSnapshots.SelectMany(p => p.modules).Where(m => m.moduleName == nameof(ModuleProceduralFairing))
+                .Select(m => m.moduleValues.GetValue("fsm")).ToList();
+
         public static Dictionary<string, string> Seats(Vessel vessel)
         {
             var seats = new Dictionary<string, string>();
@@ -153,7 +277,7 @@ namespace LmpTestHarness
         /// <summary>
         /// From the bottom of the vessel to the top.
         /// </summary>
-        private static IEnumerable<ModuleDockingNode> FreePorts(Vessel vessel) => vessel.FindPartModulesImplementing<ModuleDockingNode>()
+        internal static IEnumerable<ModuleDockingNode> FreePorts(Vessel vessel) => vessel.FindPartModulesImplementing<ModuleDockingNode>()
             .Where(p => p.fsm.currentStateName == "Ready")
             .OrderBy(p => Vector3.Dot(p.nodeTransform.position - vessel.transform.position, vessel.transform.up));
 

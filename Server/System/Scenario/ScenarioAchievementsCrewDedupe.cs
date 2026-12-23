@@ -59,7 +59,7 @@ namespace Server.System.Scenario
         /// <summary>
         /// Migrates the <c>ProgressTracking</c> scenario after it has been loaded from disk so
         /// that historical bloat written by older builds (or accumulated before the per-write
-        /// dedupe in <see cref="WriteAchievementDataToFile"/> was added) is repaired in place.
+        /// dedupe in <see cref="WriteAchievement"/> was added) is repaired in place.
         /// Safe to run on every server start: a clean scenario is a no-op.
         /// </summary>
         public static void MigrateProgressTrackingScenario(ConfigNode scenario)

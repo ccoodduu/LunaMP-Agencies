@@ -7,6 +7,9 @@ namespace LmpCommon.ModFile.Structure
         public string Text { get; set; }
         public string Link { get; set; }
         public string PartName { get; set; }
+
+        /// <summary>The folder in GameData that the part is from. Empty when the host wrote the entry</summary>
+        public string Mod { get; set; }
     }
 
     public class DllFile

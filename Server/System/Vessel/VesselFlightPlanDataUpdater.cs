@@ -2,7 +2,6 @@ using LmpCommon.Maneuvers;
 using LmpCommon.Message.Data.Vessel;
 using LunaConfigNode.CfgNode;
 using System;
-using System.Threading.Tasks;
 
 namespace Server.System.Vessel
 {
@@ -17,16 +16,13 @@ namespace Server.System.Vessel
             var vesselId = message.VesselId;
             if (VesselContext.RemovedVessels.ContainsKey(vesselId)) return;
 
-            var plan = FlightPlanNode(message.Maneuvers);
-            _ = Task.Run(() =>
+            // Not in a task, like the rest: two plans must not change places.
+            lock (global::Server.Agency.AgencyVesselMap.TransactionGate)
+            lock (Semaphore.GetOrAdd(vesselId, new object()))
             {
-                lock (global::Server.Agency.AgencyVesselMap.TransactionGate)
-                lock (Semaphore.GetOrAdd(vesselId, new object()))
-                {
-                    if (global::Server.Agency.AgencyVesselMap.CanApplyEpoch(vesselId, ownershipEpoch) && VesselStoreSystem.CurrentVessels.TryGetValue(vesselId, out var vessel))
-                        vessel.FlightPlan = plan;
-                }
-            });
+                if (global::Server.Agency.AgencyVesselMap.CanApplyEpoch(vesselId, ownershipEpoch) && VesselStoreSystem.CurrentVessels.TryGetValue(vesselId, out var vessel))
+                    vessel.FlightPlan = FlightPlanNode(message.Maneuvers);
+            }
         }
 
         /// <summary>
@@ -39,7 +35,8 @@ namespace Server.System.Vessel
 
         private static ConfigNode FlightPlanNode(PlannedManeuver[] maneuvers)
         {
-            var plan = new ConfigNode("FLIGHTPLAN", null);
+            // Without a parent it would be written without its name.
+            var plan = new ConfigNode("FLIGHTPLAN", new ConfigNode(string.Empty, null));
             foreach (var maneuver in maneuvers)
             {
                 var node = new ConfigNode(PlannedManeuver.NodeName, plan);

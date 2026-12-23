@@ -64,6 +64,8 @@ namespace LmpClient.Extensions
             }
         }
 
+        public static bool IsImmortal(this Part part) => float.IsPositiveInfinity(part.crashTolerance);
+
         /// <summary>
         /// Makes a part immortal based on the parameter
         /// </summary>

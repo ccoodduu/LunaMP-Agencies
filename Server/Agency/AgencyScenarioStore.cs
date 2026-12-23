@@ -146,6 +146,10 @@ namespace Server.Agency
                 AddOrUpdate(agencyId, "Reputation", new ConfigNode(text) { Name = "Reputation" });
             }
 
+            // The common one holds what others reached before agencies had milestones of their own. A new agency has not been paid for that.
+            if (!TryGet(agencyId, "ProgressTracking", out _))
+                AddOrUpdate(agencyId, "ProgressTracking", ScenarioDataUpdater.ParseClientConfigNode(Properties.Resources.ProgressTracking, "ProgressTracking"));
+
             if (!TryGet(agencyId, "ContractSystem", out _))
             {
                 var text = "name = ContractSystem\nscene = 7, 8, 5, 6, 9\nupdate = 0\n"

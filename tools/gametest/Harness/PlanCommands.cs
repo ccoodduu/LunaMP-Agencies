@@ -7,6 +7,7 @@ using HarmonyLib;
 using LmpClient.Systems.PlayerColorSys;
 using LmpClient.Systems.VesselFlightPlanSys;
 using LmpClient.Systems.VesselProtoSys;
+using LmpCommon.Maneuvers;
 using UnityEngine;
 
 namespace LmpTestHarness
@@ -20,10 +21,17 @@ namespace LmpTestHarness
 
         /// <summary>
         /// add, seconds from now, radial, normal, prograde | change, number of the node, prograde | drag, seconds: changes the first node
-        /// in every frame, as the mouse does | clear
+        /// in every frame, as the mouse does | clear | save, seconds from now, prograde: without KSP's nodes, which an agency at its start does
+        /// not have
         /// </summary>
         public static object Plan(string[] args)
         {
+            if (args[0] == "save")
+            {
+                VesselPlan.Set(FlightGlobals.ActiveVessel, new[] { new PlannedManeuver(Planetarium.GetUniversalTime() + Number(args[1]), 0, 0, Number(args[2])) });
+                return null;
+            }
+
             var solver = FlightGlobals.ActiveVessel.patchedConicSolver;
             switch (args[0])
             {

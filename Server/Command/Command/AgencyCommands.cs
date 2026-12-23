@@ -158,7 +158,8 @@ namespace Server.Command.Command
             }
             var parts = commandArgs.Split(' ');
             var force = parts.Any(p => p == "--force");
-            if (!AgencyCmdHelpers.TryResolveAgency(parts[0], out var agency))
+            var name = string.Join(" ", parts.Where(p => p != "--force")).Trim().Trim('"');
+            if (!AgencyCmdHelpers.TryResolveAgency(name, out var agency))
             {
                 LunaLog.Error("Agency not found.");
                 return false;

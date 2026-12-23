@@ -1,5 +1,6 @@
 using HarmonyLib;
 using LmpClient.Diagnostics;
+using LmpClient.Extensions;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -315,16 +316,15 @@ namespace LmpClient.Harmony
             if (_replacerAttribute == null) return list;
             foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
             {
-                Type[] types;
-                try { types = assembly.GetTypes(); }
-                catch (ReflectionTypeLoadException e) { types = e.Types; }
+                IEnumerable<Type> types;
+                try { types = assembly.GetLoadableTypes(); }
                 catch { continue; }
 
                 foreach (var type in types)
                 {
                     try
                     {
-                        if (type == null || type is TypeBuilder || type.IsAbstract || !type.IsDefined(_replacerAttribute, false) || !_replacerInterface.IsAssignableFrom(type)) continue;
+                        if (type.IsAbstract || !type.IsDefined(_replacerAttribute, false) || !_replacerInterface.IsAssignableFrom(type)) continue;
                         list.Add(Activator.CreateInstance(type));
                     }
                     catch

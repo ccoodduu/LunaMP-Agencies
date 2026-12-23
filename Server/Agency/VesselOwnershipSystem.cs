@@ -6,6 +6,7 @@ using LmpCommon.Message.Data.Vessel;
 using LmpCommon.Message.Server;
 using Server.Client;
 using Server.Context;
+using Server.Message;
 using Server.Server;
 using Server.Settings.Structures;
 using Server.System;
@@ -29,6 +30,8 @@ namespace Server.Agency
         private static readonly Dictionary<Guid,Request> Requests=new Dictionary<Guid,Request>();
         private static readonly HashSet<ClientStructure> Rejected=new HashSet<ClientStructure>();
         public static Func<DateTime> UtcNow=()=>DateTime.UtcNow;
+        // A game docks only while its permission is valid, but over a slow line or on a slow computer we hear of it later.
+        private const int LateDockSeconds=30;
         public static bool Enabled=>GeneralSettings.SettingsStore.AgencyVesselOwnership;
         public static bool IsRejected(ClientStructure c) { lock(AgencyVesselMap.TransactionGate) return Rejected.Contains(c); }
         private static bool Actor(ClientStructure c)=>c!=null && c.Authenticated && c.ConnectionStatus==LmpCommon.Enums.ConnectionStatus.Connected && ServerContext.Clients.Values.Any(x=>ReferenceEquals(x,c)) && c.AgencyId!=Guid.Empty && AgencyStore.Agencies.TryGetValue(c.AgencyId,out var a) && a.HasMember(c.UniqueIdentifier);
@@ -152,9 +155,12 @@ namespace Server.Agency
                 {
                     var receipt=AgencyVesselMap.GetReceipt(data.OperationId,client.UniqueIdentifier);
                     if(receipt!=null) {if(receipt.DominantId!=data.VesselId || receipt.WeakId!=data.CoupledVesselId) throw new InvalidOperationException("Operation was already used.");completed=true;}
+                    // Both games can see the ports touch. Then the other one was faster.
+                    else if(Actor(client) && AgencyVesselMap.IsPartOf(data.VesselId,data.CoupledVesselId,data.PartFlightId,data.CoupledPartFlightId)) completed=true;
                     else
                     {
-                        if(data.OperationId==Guid.Empty || data.VesselId==data.CoupledVesselId || data.MergedVesselData.Length==0 || data.MergedVesselData.Length>VesselOwnershipPolicy.MaxMergedVesselBytes || !Actor(client)) throw new InvalidOperationException("Missing coupling operation or merged vessel.");
+                        if(data.OperationId==Guid.Empty || data.VesselId==data.CoupledVesselId || data.MergedVesselData.Length>VesselOwnershipPolicy.MaxMergedVesselBytes || !Actor(client)) throw new InvalidOperationException("Missing coupling operation or merged vessel.");
+                        if(data.MergedVesselData.Length==0) throw new InvalidOperationException("The docking did not finish.");
                         var source=LockSystem.LockQuery.ControlLockBelongsToPlayer(data.VesselId,client.PlayerName)?data.VesselId:data.CoupledVesselId;
                         var target=source==data.VesselId?data.CoupledVesselId:data.VesselId;
                         if(!LockSystem.LockQuery.ControlLockBelongsToPlayer(source,client.PlayerName) || !CanControl(client,source)) throw new InvalidOperationException("Control permission changed.");
@@ -166,7 +172,7 @@ namespace Server.Agency
                         if(Enabled && (!implicitAllow || data.GrantId!=Guid.Empty))
                         {
                             r=Requests.Values.FirstOrDefault(x=>x.Grant==data.GrantId && ReferenceEquals(x.Client,client) && x.Source==source && x.Target==target);
-                            if(r==null || r.Status!=DockConsentStatus.Granted || r.Expires<=UtcNow() || !Valid(r)) throw new InvalidOperationException("Docking grant expired or was revoked.");
+                            if(r==null || r.Grant==Guid.Empty || r.Status!=DockConsentStatus.Granted && r.Status!=DockConsentStatus.Expired || r.Expires.AddSeconds(LateDockSeconds)<=UtcNow() || !Valid(r)) throw new InvalidOperationException("Docking grant expired or was revoked.");
                         }
                         var text=new UTF8Encoding(false,true).GetString(data.MergedVesselData);var merged=new global::Server.System.Vessel.Classes.Vessel(text);
                         if(!Guid.TryParse(merged.Fields.GetSingle("pid")?.Value,out var parsed) || parsed!=data.VesselId) throw new InvalidOperationException("Merged vessel identity mismatch.");
@@ -175,12 +181,28 @@ namespace Server.Agency
                         if(r!=null) r.Status=DockConsentStatus.Consumed; completed=true;
                     }
                 }
-                catch(Exception e) {recovery=AgencyVesselMap.HasPendingJournal || AgencyEconomyStore.Enabled && !AgencyEconomyStore.Ready;error=recovery?"Coupling committed; server recovery required.":e.Message;Rejected.Add(client);}
+                catch(Exception e) {recovery=AgencyVesselMap.HasPendingJournal || AgencyEconomyStore.Enabled && !AgencyEconomyStore.Ready;error=recovery?"Coupling committed; server recovery required.":e.Message;if(recovery) Rejected.Add(client); else Refuse(client,data,error);}
             }
+            // A permission that is no longer valid is cancelled here, so that the player asks for a new one.
+            if(!completed && !recovery) {if(r!=null) Changed();return false;}
             var status=r??new Request {Client=client,Agency=client.AgencyId,Source=data.VesselId,Target=data.CoupledVesselId,Grant=data.GrantId};
-            status.Status=completed?DockConsentStatus.Completed:recovery?DockConsentStatus.RecoveryRequired:DockConsentStatus.Rejected;SendStatus(status,client,error??"",data.OperationId);
+            status.Status=completed?DockConsentStatus.Completed:DockConsentStatus.RecoveryRequired;SendStatus(status,client,error??"",data.OperationId);
             if(!completed) {client.DisconnectClient=true;return false;}
             Changed();return true;
+        }
+
+        /// <summary>
+        /// For the server this docking did not happen. The player gets both vessels as they are here, and then the answer. An
+        /// empty id in it means that the vessel does not exist.
+        /// </summary>
+        public static void Refuse(ClientStructure client,VesselCoupleMsgData data,string reason)
+        {
+            lock(AgencyVesselMap.TransactionGate)
+            {
+                global::Server.Log.LunaLog.Warning($"Refused the docking of {data.CoupledVesselId} to {data.VesselId} by {client.PlayerName}: {reason}");
+                var dominant=VesselMsgReader.SendStoredVessel(client,data.VesselId); var weak=VesselMsgReader.SendStoredVessel(client,data.CoupledVesselId);
+                SendStatus(new Request {Client=client,Agency=client.AgencyId,Source=dominant?data.VesselId:Guid.Empty,Target=weak?data.CoupledVesselId:Guid.Empty,Grant=data.GrantId,Status=DockConsentStatus.Rejected},client,reason,data.OperationId);
+            }
         }
     }
 }

@@ -1,6 +1,7 @@
 using LmpClient.Extensions;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.VesselPositionSys;
+using LmpClient.Systems.VesselProtoSys;
 using LmpClient.VesselUtilities;
 using System;
 using System.Linq;
@@ -32,12 +33,18 @@ namespace LmpClient.Systems.VesselUndockSys
             var vessel = FlightGlobals.FindVessel(VesselId);
             if (vessel == null) return;
 
+            //They would bring back the parts that leave now
+            VesselProtoSystem.Singleton.DropOldVersions(VesselId, v => v.GameTime <= GameTime && v.HasPart(PartFlightId));
+
             var protoPart = vessel.protoVessel.GetProtoPart(PartFlightId);
             if (protoPart != null)
             {
                 if (protoPart.partRef)
                 {
-                    var dockingNode = protoPart.partRef.FindModulesImplementing<ModuleDockingNode>().FirstOrDefault();
+                    var parent = protoPart.partRef.parent;
+                    var claw = ClawUtil.FindBetween(protoPart.partRef, parent);
+                    // The port of a part that a claw holds is not docked
+                    var dockingNode = claw ? null : protoPart.partRef.FindModulesImplementing<ModuleDockingNode>().FirstOrDefault();
                     if (dockingNode != null)
                     {
                         if (!DockingPortUtil.EnsureRecoverableForUndock(dockingNode,
@@ -59,7 +66,9 @@ namespace LmpClient.Systems.VesselUndockSys
 
                     protoPart.partRef.Undock(DockedInfo);
                     protoPart.partRef.vessel.id = NewVesselId;
-                    if (dockingNode != null) DockingPortUtil.SetUndocked(dockingNode);
+                    protoPart.partRef.vessel.StayOnRailsLike(vessel);
+                    if (claw) ClawUtil.SetReleased(claw, protoPart.partRef, parent);
+                    else if (dockingNode != null) DockingPortUtil.SetUndocked(dockingNode);
                     vessel.BackupVessel();
 
                     LockSystem.Singleton.FireVesselLocksEvents(NewVesselId);
