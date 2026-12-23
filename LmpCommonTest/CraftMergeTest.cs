@@ -28,6 +28,14 @@ namespace LmpCommonTest
             Assert.ThrowsException<FormatException>(() => CraftNode.Parse(text + "}\n"));
         }
 
+        /// <summary>Such a text has 500 bytes on its way, and ended the server.</summary>
+        [TestMethod]
+        public void ACraftWithEndlessNodesInNodesIsRefused()
+        {
+            var text = string.Concat(Enumerable.Repeat("N\n{\n", 100000)) + string.Concat(Enumerable.Repeat("}\n", 100000));
+            Assert.AreEqual("It has too many nodes in nodes", CraftCheck.FindFault(text, _ => true));
+        }
+
         [TestMethod]
         public void WhenOnlyOnePlayerChangedSomethingItIsTaken()
         {

@@ -12,7 +12,7 @@ namespace LmpCommon.Craft
     {
         /// <summary>A part of a stock craft has about 1.7 KB of text, which becomes 170 bytes.</summary>
         public const int MaxPacked = 2 * 1024 * 1024;
-        private const int MaxText = 40 * 1024 * 1024;
+        private const int MaxText = 8 * 1024 * 1024;
 
         public static byte[] Pack(string text)
         {

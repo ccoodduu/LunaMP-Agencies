@@ -10,20 +10,27 @@ namespace LmpCommon.Craft
     {
         private readonly Dictionary<string, HeldParts> _builders = new Dictionary<string, HeldParts>();
 
-        public int Number { get; private set; } = 1;
+        public int Number { get; private set; }
         public string Craft { get; private set; }
 
         /// <summary>Who made the last change</summary>
         public string Author { get; private set; }
 
-        public string Name => CraftNode.Parse(Craft)["ship"] ?? string.Empty;
+        public string Name { get; private set; }
         public IReadOnlyCollection<string> Builders => _builders.Keys;
 
         public SharedCraft(string builder, string craft)
         {
             _builders.Add(builder, new HeldParts());
-            Author = builder;
+            Take(builder, craft);
+        }
+
+        private void Take(string author, string craft)
+        {
+            Number++;
+            Author = author;
             Craft = craft;
+            Name = CraftNode.Parse(craft)["ship"] ?? string.Empty;
         }
 
         public int HeldBy(string builder) => _builders[builder].Count;
@@ -42,9 +49,7 @@ namespace LmpCommon.Craft
         {
             if (number != Number || !_builders.TryGetValue(builder, out var held)) return false;
             held.Update(Craft, craft, inHand);
-            Number++;
-            Author = builder;
-            Craft = craft;
+            Take(builder, craft);
             return true;
         }
 
@@ -70,9 +75,7 @@ namespace LmpCommon.Craft
 
             var craft = held.PutBack(Craft);
             if (craft == Craft || CraftCheck.FindFault(craft, _ => true) != null) return false;
-            Number++;
-            Author = builder;
-            Craft = craft;
+            Take(builder, craft);
             return true;
         }
     }

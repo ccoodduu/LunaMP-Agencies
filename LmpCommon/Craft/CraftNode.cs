@@ -10,6 +10,11 @@ namespace LmpCommon.Craft
     /// </summary>
     public class CraftNode
     {
+        /// <summary>
+        /// A few bytes can hold a text with nodes in nodes a hundred thousand deep, and whoever reads it ends. A pocket in a pocket is 10 deep.
+        /// </summary>
+        private const int MaxDepth = 50;
+
         public string Name = string.Empty;
         public List<KeyValuePair<string, string>> Values = new List<KeyValuePair<string, string>>();
         public List<CraftNode> Nodes = new List<CraftNode>();
@@ -30,6 +35,7 @@ namespace LmpCommon.Craft
                 if (line.Length == 0) continue;
                 if (line == "{")
                 {
+                    if (open.Count > MaxDepth) throw new FormatException("It has too many nodes in nodes");
                     var node = new CraftNode { Name = name };
                     open.Peek().Nodes.Add(node);
                     open.Push(node);

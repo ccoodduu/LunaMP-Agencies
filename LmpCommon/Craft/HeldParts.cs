@@ -10,8 +10,8 @@ namespace LmpCommon.Craft
     {
         private class PickedUp
         {
-            /// <summary>The craft when the parts were still on it</summary>
-            public string Craft;
+            /// <summary>The parts and what they hung on, as they were on the craft</summary>
+            public CraftNode Before;
 
             /// <summary>The held parts, each with its symmetry counterparts. KSP deletes those and makes them again when the part is placed.</summary>
             public Dictionary<string, string[]> Parts;
@@ -37,8 +37,16 @@ namespace LmpCommon.Craft
             var old = new CraftParts(CraftNode.Parse(before));
             var taken = inHand.Distinct().Where(id => old.Has(id) && !now.Has(id)).ToDictionary(id => id,
                 id => old.Nodes[id].All(CraftParts.Symmetry).Where(other => old.Has(other) && !now.Has(other)).ToArray());
-            if (taken.Count > 0) _pickedUp.Add(new PickedUp { Craft = before, Parts = taken });
+            if (taken.Count > 0) _pickedUp.Add(new PickedUp { Before = PieceWith(old, new HashSet<string>(taken.SelectMany(AllOf))), Parts = taken });
         }
+
+        /// <summary>A whole craft for each part that somebody takes off would be too much to keep.</summary>
+        private static CraftNode PieceWith(CraftParts craft, HashSet<string> ids) => new CraftNode
+        {
+            Nodes = craft.Order.Where(id => ids.Contains(id) || craft.Nodes[id].All(CraftParts.Link).Any(ids.Contains)).Select(id => craft.Nodes[id]).ToList()
+        };
+
+        private static IEnumerable<string> AllOf(KeyValuePair<string, string[]> held) => held.Value.Concat(new[] { held.Key });
 
         /// <summary>
         /// The craft with the held parts where they were. The last ones come first, because the others can have hung on them.
@@ -46,7 +54,10 @@ namespace LmpCommon.Craft
         public string PutBack(string craft)
         {
             foreach (var pickedUp in Enumerable.Reverse(_pickedUp))
-                craft = CraftMerge.Merge(Without(pickedUp.Craft, pickedUp.Parts.SelectMany(p => p.Value.Concat(new[] { p.Key }))), pickedUp.Craft, craft);
+            {
+                var before = pickedUp.Before.ToString();
+                craft = CraftMerge.Merge(Without(before, pickedUp.Parts.SelectMany(AllOf)), before, craft);
+            }
             return craft;
         }
 

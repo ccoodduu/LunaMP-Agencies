@@ -205,7 +205,7 @@ namespace LmpCommon.Craft
         /// </summary>
         public static List<CraftNode> WithForeignModules(List<CraftNode> nodes, List<CraftNode> other)
         {
-            var known = NodeKeys(nodes);
+            var known = new HashSet<string>(NodeKeys(nodes));
             return nodes.Concat(NodeKeys(other).Zip(other, (key, node) => new { key, node })
                 .Where(n => n.node.Name == "MODULE" && !known.Contains(n.key)).Select(n => n.node)).ToList();
         }

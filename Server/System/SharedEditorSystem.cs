@@ -20,6 +20,9 @@ namespace Server.System
     /// </summary>
     public static class SharedEditorSystem
     {
+        /// <summary>Everybody on the server gets the name.</summary>
+        private const int MaxName = 250;
+
         private class Session
         {
             public Guid Id;
@@ -174,7 +177,7 @@ namespace Server.System
                 if (fault == null)
                 {
                     craft = CraftText.Unpack(change.Data, change.NumBytes);
-                    fault = CraftCheck.FindFault(craft, _ => true);
+                    fault = CraftCheck.FindFault(craft, _ => true) ?? (CraftNode.Parse(craft)["ship"]?.Length > MaxName ? "its name is too long" : null);
                 }
             }
             catch (InvalidDataException e)
