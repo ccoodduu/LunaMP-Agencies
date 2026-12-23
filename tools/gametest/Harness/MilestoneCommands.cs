@@ -32,8 +32,10 @@ namespace LmpTestHarness
             {
                 var node = tree[i];
                 if (!node.IsReached) continue;
-                var next = ShareAchievementsSystem.IsRecord(node) && !node.IsComplete ? $", next step at {Traverse.Create(node).Field("rewardThreshold").GetValue()}" : "";
-                known[path + node.Id] = $"{(node.IsComplete ? "complete" : "reached")}, crew {node.IsCompleteManned}, no crew {node.IsCompleteUnmanned}{next}";
+                // KSP does not look for a crew when a record is set. After the next loading screen it says both.
+                var more = !ShareAchievementsSystem.IsRecord(node) ? $"crew {node.IsCompleteManned}, no crew {node.IsCompleteUnmanned}"
+                    : node.IsComplete ? "record" : $"record, next step at {Traverse.Create(node).Field("rewardThreshold").GetValue()}";
+                known[path + node.Id] = $"{(node.IsComplete ? "complete" : "reached")}, {more}";
                 Add(known, path + node.Id + "/", node.Subtree);
             }
         }
