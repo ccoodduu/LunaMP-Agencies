@@ -2125,6 +2125,9 @@ def gestures(games):
         for game in games:
             wait(f"{game.name} sees {clip}", 5, lambda: see(game, kerbal)["eva"]["clip"] == clip, game)
 
+    owner.send("window", "true")
+    time.sleep(1)
+    owner.shot("onfoot", whole_screen=True)
     all_of_them = [gesture["Value"] for gesture in owner.send("gestures")]
     for clip in [*all_of_them, all_of_them[0]]:
         wait("the kerbal stands still", 20, lambda: see(owner, kerbal)["eva"]["state"] == "Idle (Grounded)", owner)

@@ -10,12 +10,14 @@ namespace LmpClient.Systems.VesselEvaSys
     /// </summary>
     public static class Gestures
     {
-        /// <summary>The text of the button and the field in KSP's KerbalAnimationManager.</summary>
+        /// <summary>
+        /// The text of the button and the field in KSP's KerbalAnimationManager. KSP has no waving for kerbals on EVA.
+        /// </summary>
         public static readonly KeyValuePair<string, string>[] All =
         {
-            new KeyValuePair<string, string>("Look around", "idle_a"),
-            new KeyValuePair<string, string>("Greet", "idle_g"),
+            new KeyValuePair<string, string>("Salute", "idle_g"),
             new KeyValuePair<string, string>("Hop", "idle_i"),
+            new KeyValuePair<string, string>("Look around", "idle_a"),
             new KeyValuePair<string, string>("Fix helmet", "idle_c"),
         };
 

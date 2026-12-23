@@ -38,23 +38,22 @@ namespace LmpClient.Windows.Status
 #if DEBUG
             DrawDebugSection();
 #endif
-            DrawOnFootButtons();
+            DrawGestures();
             DrawBottomButtons();
             GUILayout.EndVertical();
         }
 
-        private static void DrawOnFootButtons()
+        private static bool OnFoot => HighLogic.LoadedSceneIsFlight && FlightGlobals.ActiveVessel && FlightGlobals.ActiveVessel.isEVA;
+
+        private static void DrawGestures()
         {
-            if (!HighLogic.LoadedSceneIsFlight || !FlightGlobals.ActiveVessel || !FlightGlobals.ActiveVessel.isEVA) return;
+            if (!OnFoot) return;
 
             GUILayout.BeginHorizontal();
             GUI.enabled = Gestures.Available;
             foreach (var gesture in Gestures.All)
                 if (GUILayout.Button(gesture.Key))
                     Gestures.Play(gesture.Value);
-            GUI.enabled = KscRover.Available;
-            if (GUILayout.Button(StatusTexts.RoverBtnTxt))
-                KscRover.Bring();
             GUI.enabled = true;
             GUILayout.EndHorizontal();
         }
@@ -70,6 +69,13 @@ namespace LmpClient.Windows.Status
                 GUI.enabled = KscWalkSystem.Singleton.Available;
                 if (GUILayout.Button(StatusTexts.WalkBtnTxt))
                     KscWalkSystem.Singleton.StartWalk();
+                GUI.enabled = true;
+            }
+            if (OnFoot)
+            {
+                GUI.enabled = KscRover.Available;
+                if (GUILayout.Button(StatusTexts.RoverBtnTxt))
+                    KscRover.Bring();
                 GUI.enabled = true;
             }
             GUILayout.EndHorizontal();
