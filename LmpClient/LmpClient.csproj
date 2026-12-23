@@ -246,6 +246,7 @@
     <Compile Include="Harmony\KerbalEVA_OnDeboardSeat.cs" />
     <Compile Include="Harmony\KerbalEVA_BoardSeat.cs" />
     <Compile Include="Harmony\KerbalRoster_SackAvailable.cs" />
+    <Compile Include="Harmony\KerbalRoster_ValidateAssignments.cs" />
     <Compile Include="Harmony\ModuleScienceExperiment_ResetExperiment.cs" />
     <Compile Include="Harmony\KscVesselMarkers_SpawnVesselMarkers.cs" />
     <Compile Include="Harmony\LaunchSiteClear_Test.cs" />

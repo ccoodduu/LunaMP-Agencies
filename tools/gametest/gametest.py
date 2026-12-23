@@ -234,10 +234,10 @@ class Server:
         text = path.read_text(encoding="utf-8-sig")
         path.write_text(text.replace("<AllowedParts>", f"<AllowedParts><string>{part}</string>"))
 
-    def kerbals(self, names):
-        """The state of the kerbals in the files of the server."""
-        files = {f.stem: f for f in (self.data / "Universe").rglob("Kerbals/*.txt")}
-        return {name: re.search(r"^\s*state = (\w+)", files[name].read_text(errors="replace"), re.M)[1] for name in names}
+    def kerbals(self, folder="Kerbals"):
+        """The state of every kerbal in the files of the server."""
+        return {f.stem: re.search(r"^\s*state = (\w+)", f.read_text(errors="replace"), re.M)[1]
+                for f in (self.data / "Universe" / folder).glob("*.txt")}
 
     def stop(self):
         self.process.kill()
@@ -1693,17 +1693,16 @@ def split(games):
         raise AssertionError(f"{before} became {mine} and {theirs}")
 
 
-def kerbals_are(games, names, state, seconds=20):
-    """Waits until the games and the server agree on the state of the kerbals."""
+def kerbals_are(games, assigned, seconds=20):
+    """Waits until only the given kerbals are assigned and the others available, in every game and on the server."""
     seen = {}
 
     def agree_on_it():
-        seen.update({game.name: {k: v for k, v in game.send("agency")["kerbals"].items() if k in names} for game in games})
-        seen["server"] = server.kerbals(names)
-        return all(states == dict.fromkeys(names, state) for states in seen.values())
+        seen.update({"server": server.kerbals(), **{game.name: game.send("agency")["kerbals"] for game in games}})
+        return all(states == {name: "Assigned" if name in assigned else "Available" for name in seen["server"]} for states in seen.values())
 
     try:
-        wait(f"{', '.join(names)}: {state} for everybody", seconds, agree_on_it)
+        wait(f"only {assigned} are assigned", seconds, agree_on_it)
     except TimeoutError as error:
         raise TimeoutError(f"{error}: {seen}") from None
 
@@ -1723,22 +1722,22 @@ def missing_part(games):
     to_space_center(owner)
     other.send("scene", "TRACKSTATION")
     other.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION")
-    launch(owner, "VAB/Jumping Flea.craft", "Runway")
+    crew += launch(owner, "VAB/Jumping Flea.craft", "Runway")
     second = active(owner)["id"]
     wait(f"{other.name} sees the second craft", 30, lambda: second in vessels(other), other)
     if craft in vessels(other):
         raise AssertionError(f"{other.name} has the part, so this proves nothing")
-    time.sleep(5)  # KSP looks for lost kerbals a second after a vessel was loaded
-    kerbals_are(games, crew, "Assigned", 1)
+    time.sleep(5)  # LMP lets KSP look for lost kerbals a second after a vessel was loaded
+    kerbals_are(games, crew, 1)
     other.send("disconnect")
     join(other)
     time.sleep(5)
-    kerbals_are(games, crew, "Assigned", 1)
+    kerbals_are(games, crew, 1)
     print(f"     {crew} stay aboard, also after {other.name} joins again")
 
     to_space_center(owner)
     server.clear()
-    kerbals_are(games, crew, "Available")
+    kerbals_are(games, [])
     print("     they are home after an admin removed the craft")
 
 

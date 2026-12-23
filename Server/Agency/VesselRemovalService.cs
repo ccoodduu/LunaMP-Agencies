@@ -64,6 +64,7 @@ namespace Server.Agency
             var released = new List<LockDefinition>();
             var names = new Dictionary<Guid, string>();
             var mapEntries = new List<Guid>();
+            var crew = new HashSet<string>();
             bool rules;
             lock (AgencyVesselMap.TransactionGate)
             {
@@ -82,7 +83,11 @@ namespace Server.Agency
                 if (accepted.Count == 0) return result;
                 foreach (var id in accepted)
                 {
-                    if (VesselStoreSystem.CurrentVessels.TryGetValue(id, out var vessel)) names[id] = TryName(vessel);
+                    if (VesselStoreSystem.CurrentVessels.TryGetValue(id, out var vessel))
+                    {
+                        names[id] = TryName(vessel);
+                        crew.UnionWith(vessel.GetCrew());
+                    }
                     if (names.ContainsKey(id) || AgencyVesselMap.Get(id) != null) mapEntries.Add(id);
                 }
                 // 2. Kill-list before touching the store, so a proto task already in flight observes it.
@@ -128,6 +133,7 @@ namespace Server.Agency
                 if (options.Target == VesselRemoveTarget.OtherClients && initiator != null) MessageQueuer.RelayMessage<VesselSrvMsg>(initiator, message);
                 else MessageQueuer.SendToAllClients<VesselSrvMsg>(message);
             }
+            if (options.AdminFilters) KerbalSystem.BringLostCrewHome(crew);
             if (rules)
             {
                 // Changed() resyncs the map, CommNet, visibility and economy once for the whole pass.

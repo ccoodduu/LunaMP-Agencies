@@ -8,6 +8,7 @@ using Server.Plugin;
 using Server.Server;
 using Server.System;
 using System;
+using System.Linq;
 
 namespace Server.Client
 {
@@ -49,7 +50,9 @@ namespace Server.Client
                     msgData.PlayerName = client.PlayerName;
 
                     MessageQueuer.RelayMessage<PlayerConnectionSrvMsg>(client, msgData);
+                    var crew = LockSystem.LockQuery.GetAllKerbalLocks(client.PlayerName).Select(held => held.KerbalName).ToHashSet();
                     LockSystem.ReleasePlayerLocks(client);
+                    KerbalSystem.BringLostCrewHome(crew);
                     AboardSystem.Leave(client);
                     WarpSystem.RemoveSubspace(client.Subspace);
                     SharedClockSystem.Leave(client);

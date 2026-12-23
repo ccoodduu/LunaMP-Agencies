@@ -137,7 +137,7 @@ namespace Server.Agency
             foreach (var vessel in VesselStoreSystem.CurrentVessels)
             {
                 if (!AgencyVesselMap.TryGetAgency(vessel.Key, out var owner)) continue;
-                foreach (var name in vessel.Value.Parts.GetAllValues().SelectMany(part => part.Fields.GetAll()).Where(field => field.Key == "crew").Select(field => field.Value))
+                foreach (var name in vessel.Value.GetCrew())
                     aboard[name] = owner;
             }
             return aboard;

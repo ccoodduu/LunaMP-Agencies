@@ -59,6 +59,7 @@ internal sealed record KerbalSnapshot(string Name, string ConfigNodeText)
 }
 internal sealed record KerbalRosterSnapshot(int Generation, IReadOnlyList<KerbalSnapshot> Kerbals) : BotSnapshot(Generation);
 internal sealed record KerbalProtoSnapshot(int Generation, KerbalSnapshot Kerbal) : BotSnapshot(Generation);
+internal sealed record KerbalLockSnapshot(int Generation, string Kerbal, string Player) : BotSnapshot(Generation);
 internal sealed record ControlSnapshot(int Generation, Guid VesselId, string Player, bool Granted, string Reason) : BotSnapshot(Generation);
 internal sealed record OwnershipResultSnapshot(int Generation, Guid RequestId, Guid VesselId, bool Success, string Reason) : BotSnapshot(Generation);
 internal sealed record DockStatusSnapshot(int Generation, Guid RequestId, Guid SourceVesselId, Guid TargetVesselId,
@@ -212,6 +213,11 @@ internal sealed class BotClient : IAsyncDisposable
     {
         d.Lock = new LockDefinition(LockType.Control, Name, vessel);
         d.Force = force;
+    });
+    public void AcquireKerbal(string kerbal) => Send<LockCliMsg, LockAcquireMsgData>(d =>
+    {
+        d.Lock = new LockDefinition(LockType.Kerbal, Name, kerbal);
+        d.Force = true;
     });
     public void AcquireAvatar(string kerbal) => Send<LockCliMsg, LockAcquireMsgData>(d =>
     {
@@ -480,6 +486,7 @@ internal sealed class BotClient : IAsyncDisposable
         WarpSubspacesReplyMsgData d => new SubspacesSnapshot(generation, Array.AsReadOnly(d.Subspaces.Take(d.SubspaceCount).Select(s => s.SubspaceTime).ToArray())),
         WarpNewSubspaceMsgData d => new NewSubspaceSnapshot(generation, d.ServerTimeDifference),
         PlayerConnectionLeaveMsgData d => new PlayerLeftSnapshot(generation, d.PlayerName),
+        LockAcquireMsgData d when d.Lock.Type == LockType.Kerbal => new KerbalLockSnapshot(generation, d.Lock.KerbalName, d.Lock.PlayerName),
         LockAcquireMsgData d when d.Lock.Type == LockType.Control => new ControlSnapshot(generation, d.Lock.VesselId, d.Lock.PlayerName, true, string.Empty),
         LockAcquireMsgData d when d.Lock.Type == LockType.Contract => new ContractLockSnapshot(generation, d.Lock.PlayerName, true),
         LockReleaseMsgData d when d.Lock.Type == LockType.Contract => new ContractLockSnapshot(generation, d.Lock.PlayerName, false),

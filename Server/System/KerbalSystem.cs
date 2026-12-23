@@ -9,9 +9,11 @@ using Server.Properties;
 using Server.Server;
 using Server.Settings.Structures;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Server.System
 {
@@ -61,6 +63,44 @@ namespace Server.System
             FileHandler.WriteToFile(globalPath, data.Kerbal.KerbalData, data.Kerbal.NumBytes);
 
             MessageQueuer.RelayMessage<KerbalSrvMsg>(client, data);
+        }
+
+        private static readonly Regex AssignedState = new Regex(@"^(\s*state = )Assigned", RegexOptions.Multiline);
+
+        /// <summary>
+        /// Makes kerbals available that are in no vessel, although they are assigned to one, and whose lock nobody has. Without names it
+        /// looks at all kerbals. A client cannot decide this, because it may miss a vessel.
+        /// </summary>
+        public static void BringLostCrewHome(ICollection<string> kerbals = null)
+        {
+            var aboard = VesselStoreSystem.CurrentVessels.Values.SelectMany(vessel => vessel.GetCrew()).ToHashSet();
+            var rosters = GeneralSettings.SettingsStore.AgencyKerbalsPerAgency
+                ? AgencyStore.Agencies.Keys.Select(id => (Agency: id, Path: AgencyKerbalStore.KerbalsPath(id)))
+                : new[] { (Agency: Guid.Empty, Path: KerbalsPath) };
+
+            foreach (var (agency, path) in rosters.Where(roster => FileHandler.FolderExists(roster.Path)).ToArray())
+            foreach (var file in FileHandler.GetFilesInPath(path))
+            {
+                var name = Path.GetFileNameWithoutExtension(file);
+                if (kerbals?.Contains(name) == false || aboard.Contains(name) || LockSystem.LockQuery.KerbalLockExists(name)) continue;
+
+                var saved = FileHandler.ReadFileText(file);
+                var text = AssignedState.Replace(saved, "$1Available", 1);
+                if (text == saved) continue;
+
+                FileHandler.WriteToFile(file, text);
+                LunaLog.Normal($"{name} was in no vessel any more and is available again");
+
+                var message = ServerContext.ServerMessageFactory.CreateNewMessageData<KerbalProtoMsgData>();
+                message.Kerbal = ToKerbalInfo(name, text);
+                if (agency == Guid.Empty)
+                {
+                    MessageQueuer.SendToAllClients<KerbalSrvMsg>(message);
+                    continue;
+                }
+                MessageQueuer.SendMessageToAgency<KerbalSrvMsg>(agency, message);
+                ShowToOtherAgencies(agency, name, text);
+            }
         }
 
         private static void ShowToOtherAgencies(Guid agencyId, string kerbalName, string kerbalText)
