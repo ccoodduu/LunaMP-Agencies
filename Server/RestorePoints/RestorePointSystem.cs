@@ -185,8 +185,18 @@ namespace Server.RestorePoints
                 return false;
             }
 
-            File.WriteAllLines(OrderFile, players.Prepend(point.File));
-            return true;
+            try
+            {
+                // Half an order would count at the next start, so it only gets its name when it is complete.
+                File.WriteAllLines(OrderFile + ".tmp", players.Prepend(point.File));
+                File.Move(OrderFile + ".tmp", OrderFile, true);
+                return true;
+            }
+            catch (Exception e)
+            {
+                LunaLog.Error($"Not going back, because {OrderFile} cannot be written: {e.Message}");
+                return false;
+            }
         }
 
         #endregion

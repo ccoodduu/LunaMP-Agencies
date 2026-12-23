@@ -123,6 +123,26 @@ public class QuicksaveTest
         Assert.AreEqual((SharedClockState.Idle, 1.0), (runs.State, runs.Segment.Rate));
     }
 
+    /// <summary>A disk that is full, or a program that blocks the file.</summary>
+    [TestMethod]
+    public async Task PlayersHearWhenTheServerCannotGoBackAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        var token = deadline.Token;
+        await using var server = await ServerProcess.StartAsync(TestContext, token, settings => settings.GameMode = GameMode.Sandbox);
+        await using var anna = Bot("Anna");
+        await JoinAsync(anna, server, token);
+        anna.Quicksave(QuicksaveAction.Save);
+        await NoticeAsync(anna, QuicksaveNotice.Saved, token);
+
+        var order = Directory.CreateDirectory(Path.Combine(server.Root, "RestorePoints", "GoBackTo.txt"));
+        anna.Quicksave(QuicksaveAction.Propose);
+        Assert.AreEqual(GoBackState.Idle, (await NoticeAsync(anna, QuicksaveNotice.NotPossible, token)).State);
+
+        order.Delete();
+        await GoBackAsync(server, () => anna.Quicksave(QuicksaveAction.Propose), token, anna);
+    }
+
     private static BotClient Bot(string name) => new(name, name.ToLowerInvariant() + "-" + Guid.NewGuid().ToString("N"));
 
     private static async Task JoinAsync(BotClient bot, ServerProcess server, CancellationToken token)
