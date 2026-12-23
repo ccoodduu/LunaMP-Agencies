@@ -20,6 +20,8 @@ namespace LmpClient.Windows.Status
 
         public const string GiveControlsBtnTxt = "Give the controls";
         public const string AskForControlsBtnTxt = "Ask for the controls";
+        public const string EngineerBtnTxt = "Engineer";
+        public const string NavigatorBtnTxt = "Navigator";
 
         public const string BuildTogetherBtnTxt = "Build together";
         public const string BuildAloneBtnTxt = "Build alone";

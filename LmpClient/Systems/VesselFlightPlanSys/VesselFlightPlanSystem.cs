@@ -1,4 +1,5 @@
 using LmpClient.Base;
+using LmpClient.Systems.Aboard;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.PlayerColorSys;
@@ -87,7 +88,7 @@ namespace LmpClient.Systems.VesselFlightPlanSys
 
         private void SendOwnPlans()
         {
-            if (_sceneEnds || !HighLogic.LoadedSceneIsFlight || !FlightGlobals.ready || VesselCommon.IsSpectating || !FlightGlobals.ActiveVessel) return;
+            if (_sceneEnds || !HighLogic.LoadedSceneIsFlight || !FlightGlobals.ready || !FlightGlobals.ActiveVessel) return;
 
             var active = FlightGlobals.ActiveVessel;
             if (_solver != active.patchedConicSolver)
@@ -96,7 +97,8 @@ namespace LmpClient.Systems.VesselFlightPlanSys
                 _sent.Remove(active.id);
             }
 
-            if (LockSystem.LockQuery.ControlLockBelongsToPlayer(active.id, Me)) SendIfChanged(active);
+            if (RoleControls.IsPlanner(active.id)) SendIfChanged(active);
+            if (VesselCommon.IsSpectating) return;
             foreach (var left in VesselCommon.GetSecondaryVessels().Where(v => _sent.ContainsKey(v.id)).ToList()) SendIfChanged(left);
         }
 
@@ -116,7 +118,7 @@ namespace LmpClient.Systems.VesselFlightPlanSys
 
         private void Correct(Guid vesselId)
         {
-            if (_sceneEnds || HighLogic.LoadedScene < GameScenes.SPACECENTER || LockSystem.LockQuery.ControlLockBelongsToPlayer(vesselId, Me)) return;
+            if (_sceneEnds || HighLogic.LoadedScene < GameScenes.SPACECENTER || RoleControls.IsPlanner(vesselId)) return;
 
             var vessel = FlightGlobals.FindVessel(vesselId);
             if (vessel) VesselPlan.Set(vessel, _received[vesselId]);

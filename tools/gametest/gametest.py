@@ -2369,10 +2369,10 @@ def comes_aboard(game, station):
     game.until("aboard", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"] and s["spectating"])
 
 
-def station_with_both(games):
+def station_with_both(games, craft=STATION, crew=4):
     """A brings a station with four kerbals to orbit, B flies to it from the tracking station. Waits until each has a kerbal."""
     pilot, passenger = games
-    launch(pilot, STATION, "LaunchPad", 4)
+    launch(pilot, craft, "LaunchPad", crew)
     pilot.send("orbit", 120)
     wait("the station is in orbit", 30, lambda: active(pilot)["situation"] == "ORBITING" and not active(pilot)["packed"], pilot)
     station = active(pilot)["id"]
@@ -2385,7 +2385,7 @@ def station_with_both(games):
 
     wait("each player has a kerbal and knows the other's", 20, each_has_a_kerbal)
     wait("every kerbal sits in a seat in both games", 10, lambda: all(
-        [c["inSeat"] for c in g.send("aboard")["crew"].values()] == [True] * 4 for g in games))
+        [c["inSeat"] for c in g.send("aboard")["crew"].values()] == [True] * crew for g in games))
     return station
 
 
@@ -2906,7 +2906,7 @@ def spacewalk(games):
             raise AssertionError(f"wrong pilots: {flies}")
 
     def comes_back(brings=0):
-        before, plan = rebuilds(), pilot.send("plan")
+        before, plan = rebuilds(), pilot.send("pilotplan")
         for _ in range(brings):
             passenger.send("experiment")
         passenger.send("tohatch", station)
@@ -2915,7 +2915,7 @@ def spacewalk(games):
         wait("both see the passenger aboard with the same kerbal", 30, lambda: passenger.send("status")["spectating"] and all(
             g.send("aboard")["crew"].get(kerbal, {}).get("player") == f"Player{passenger.name}" for g in games))
         time.sleep(3)
-        stands, now = apart(pilot.send("aboard")["feet"], place)[0], pilot.send("plan")
+        stands, now = apart(pilot.send("aboard")["feet"], place)[0], pilot.send("pilotplan")
         owners = [g.send("aboard")["crew"][kerbal]["owner"] for g in games]
         print(f"     {kerbal} is back with {brings} experiments, {rebuilds() - before} rebuilds, the pilot stands {stands * 100:.0f} cm from the old place, "
               f"plan {plan} became {now}, the kerbal belongs to {owners}")
@@ -2926,7 +2926,7 @@ def spacewalk(games):
         if owners != [f"Player{pilot.name}"] * 2:
             raise AssertionError(f"{kerbal} belongs to {owners}")
 
-    pilot.send("plan", "Mun")
+    pilot.send("pilotplan", "Mun")
     goes_outside(through_a_hatch)
     no_namesake()
     comes_back(brings=1)
@@ -3044,6 +3044,141 @@ def goes_out_and_in(goer, watchers, station, through_hatch=True):
     if builds() != before:
         mistakes.append(f"the station was built again when {goer.name} went out and in: {before} became {builds()}")
     return mistakes
+
+
+def roles(games):
+    """B asks to be the engineer: the stages, the action groups and the menus of the parts work for B, once for every press and with the same
+    result in both games, and the stages not for A any more until A takes them back. Then B is the navigator: the maneuvers are B's, and both
+    have the same target. A role ends when B gets the controls or leaves."""
+    pilot, passenger = games
+    ship = station_with_both(games, "VAB/Kerbal X.craft", 3)
+    us = {g.name: f"Player{g.name}" for g in games}
+
+    def have(what, **expected):
+        wait(what, 15, lambda: all({k: g.send("aboard")[k] for k in expected} == expected for g in games))
+
+    def craft():
+        return [g.send("ship") for g in games]
+
+    def both(what, view):
+        """Waits until both games show the same, which fulfils the condition."""
+        seen = []
+        try:
+            wait(what, 15, lambda: seen.append([view(c) for c in craft()]) or seen[-1][0] is not None and seen[-1][0] == seen[-1][1])
+        except TimeoutError as error:
+            raise TimeoutError(f"{error}: {seen[-1]}") from None
+        print(f"     {what}: {seen[-1][0]}", flush=True)
+        return seen[-1][0]
+
+    def presses(game, key):
+        """What a key changed in the game of the pilot, and in the other one."""
+        before = craft()
+        game.send("hold", key, 0.1)
+        time.sleep(4)
+        after = craft()
+        return [{k: (b[k], a[k]) for k in ("stage", "parts", "groups") if b[k] != a[k]} for b, a in zip(before, after)]
+
+    def group(changes, name):
+        return [{k: v for k, v in (c.get("groups") or ({}, {}))[1].items() if v != c["groups"][0][k]} if c.get("groups") else {} for c in changes]
+
+    if any(presses(passenger, "CustomActionGroup1")):
+        raise AssertionError("a passenger without a role has the action groups")
+    passenger.send("control", "ask", "Engineer")
+    wait("the pilot is asked", 10, lambda: pilot.send("control", "questions") == [f"{us[passenger.name]} asks to be the engineer."], pilot)
+    pilot.send("control", "press", "Give")
+    have("B is the engineer", pilot=us[pilot.name], engineer=us[passenger.name], navigator=None)
+
+    for key, name in (("CustomActionGroup1", "Custom01"), ("LANDING_GEAR", "Gear"), ("HEADLIGHT_TOGGLE", "Light")):
+        mine, theirs = presses(pilot, key), presses(passenger, key)
+        print(f"     {key}: A changes {mine}, B changes {group(theirs, name)}", flush=True)
+        if any(mine) or [list(c) for c in group(theirs, name)] != [[name]] * 2:
+            raise AssertionError(f"{key} works for the wrong player: {mine}, {theirs}")
+
+    for _ in range(2):
+        mine, theirs = presses(pilot, "LAUNCH_STAGES"), presses(passenger, "LAUNCH_STAGES")
+        print(f"     stages: A changes {mine}, B changes {[{k: c[k] for k in c if k != 'groups'} for c in theirs]}", flush=True)
+        if any(mine) or theirs[0]["stage"][0] - theirs[0]["stage"][1] != 1:
+            raise AssertionError("not one stage for each press of the engineer")
+    both("both have the same vessel", lambda c: (c["stage"], c["parts"]))
+
+    engine, now = max(craft()[0]["engines"].items(), key=lambda e: -e[1]["stage"])
+    was = both("the last engine", lambda c: c["engines"][engine]["on"])
+    passenger.send("menu", "press", engine, "Shutdown" if was else "Activate")
+    both("B switches the engine", lambda c: c["engines"][engine]["on"] is not was or None)
+    passenger.send("menu", "set", engine, "thrustPercentage", 40)
+    both("B limits the engine", lambda c: c["engines"][engine]["limit"] == 40 or None)
+
+    tank, giver = [t for t, _ in sorted(craft()[0]["tanks"].items(), key=lambda t: t[1]["stage"])][:2]
+    passenger.send("menu", "flow", tank, "LiquidFuel")
+    wait("B closes a tank", 15, lambda: not pilot.send("ship")["tanks"][tank]["open"], pilot)
+    passenger.send("menu", "flow", tank, "LiquidFuel")
+    wait("B opens it again", 15, lambda: pilot.send("ship")["tanks"][tank]["open"], pilot)
+    pilot.send("settank", tank, "LiquidFuel", 0)
+    wait("both see the empty tank", 15, lambda: all(c["tanks"][tank]["amount"] < 1 for c in craft()))
+    total = sum(t["amount"] for t in pilot.send("ship")["tanks"].values())
+    passenger.send("menu", "pump", tank, "LiquidFuel", giver)
+    wait("B pumps fuel", 20, lambda: pilot.send("ship")["tanks"][tank]["amount"] > 20, pilot)
+    passenger.send("menu", "stop", tank, "LiquidFuel")
+    time.sleep(5)
+    amounts = [{t: round(c["tanks"][t]["amount"]) for t in (tank, giver)} for c in craft()]
+    left = sum(t["amount"] for t in pilot.send("ship")["tanks"].values())
+    print(f"     pumped: {amounts}, {total:.1f} in all became {left:.1f}", flush=True)
+    if abs(total - left) > 0.5 or any(abs(amounts[0][t] - amounts[1][t]) > 1 for t in amounts[0]):
+        raise AssertionError("the games do not agree about the fuel, or some is lost")
+
+    pilot.send("control", "takeback", "Engineer")
+    have("A takes the role back", engineer=None)
+    mine, theirs = presses(pilot, "CustomActionGroup1"), presses(passenger, "CustomActionGroup1")
+    if not all(mine) or any(theirs):
+        raise AssertionError(f"the action groups are not A's again: {mine}, {theirs}")
+
+    pilot.send("plan", "add", 600, 0, 0, 50)
+    pilot.send("control", "give", us[passenger.name], "Navigator")
+    have("B is the navigator", engineer=None, navigator=us[passenger.name])
+
+    def plans():
+        return [[round(n[3], 1) for n in g.send("plans")["nodes"]] for g in games]
+
+    def same_plans(what, expected):
+        wait(what, 15, lambda: plans() == [expected] * 2)
+        may = [g.send("plans")["mayEdit"] for g in games]
+        print(f"     {what}: {plans()}, may change them: {may}", flush=True)
+        return may
+
+    if same_plans("B has the plan of A", [50]) != [False, True]:
+        raise AssertionError("not only the navigator plans")
+    passenger.send("plan", "change", 0, 120)
+    passenger.send("plan", "add", 1200, 0, 0, 30)
+    same_plans("A gets the plan of B", [120, 30])
+
+    def target(game):
+        return game.send("aboard")["target"]
+
+    pilot.send("target", "Mun")
+    wait("B has the target of A", 10, lambda: target(passenger) == "Mun", passenger)
+    passenger.send("target", "Minmus")
+    wait("A has the target of B", 10, lambda: target(pilot) == "Minmus", pilot)
+    passenger.send("target", "none")
+    wait("neither has a target", 10, lambda: [target(g) for g in games] == [None, None])
+
+    pilot.send("control", "give", us[passenger.name])
+    have("B gets the controls and needs no role", pilot=us[passenger.name], navigator=None)
+    if same_plans("the plan stays", [120, 30]) != [False, True]:
+        raise AssertionError("not only the pilot plans")
+    for role in ("Engineer", "Navigator"):
+        passenger.send("control", "give", us[pilot.name], role)
+    have("A has both roles", engineer=us[pilot.name], navigator=us[pilot.name])
+    to_space_center(pilot)
+    wait("the roles end when A leaves", 20, lambda: (lambda s: (s["engineer"], s["navigator"]))(passenger.send("aboard")) == (None, None), passenger)
+    if not passenger.send("plans")["mayEdit"] or not any(presses_alone(passenger, "CustomActionGroup1")):
+        raise AssertionError("B does not have everything again")
+
+
+def presses_alone(game, key):
+    before = game.send("ship")["groups"]
+    game.send("hold", key, 0.1)
+    time.sleep(2)
+    return [k for k, v in game.send("ship")["groups"].items() if v != before[k]]
 
 
 def hatch(games):
@@ -4045,7 +4180,7 @@ def shared_milestones(games):
     if "Kerbin/Rendezvous" not in known:
         faults.append(f"nobody counted the rendezvous: {known}")
 
-    b.send("report", "FirstLaunch", 40)
+    b.send("reach", "FirstLaunch", 40)
     a.send("revert")
     time.sleep(3)
     a.until("on the launch pad again", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"] and s["sceneAge"] > 5)
@@ -4920,7 +5055,7 @@ SCENARIOS = {f.__name__: f for f in (
     missing_part, fairings, hidden_craft, regroup, presets, same_mods, guests, burns_up, three_meet, three_on_foot, three_warp,
     three_docking, three_aboard, three_agencies, two_against_one, shared_milestones, late_meeting, assemblies, goals, samekerbal,
     spacewalk, props, unheard, onekerbal, board_and_split, steam, steam_password, steam_cold, host_without_lock, host,
-    host_goes_back, build_together, build_large, hatch, three_hatch, maneuvers, hidden_plan, markers,
+    host_goes_back, build_together, build_large, hatch, three_hatch, roles, maneuvers, hidden_plan, markers,
     mission_control)}
 
 

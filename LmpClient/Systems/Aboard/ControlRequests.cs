@@ -8,7 +8,7 @@ using UnityEngine;
 namespace LmpClient.Systems.Aboard
 {
     /// <summary>
-    /// A player aboard asks the pilot for the controls. Only the pilot's game knows whether the pilot is there, so it decides when the time is over.
+    /// A player aboard asks the pilot for the controls or for a role. Only the pilot's game knows whether the pilot is there, so it decides when the time is over.
     /// </summary>
     public class ControlRequests : SubSystem<AboardSystem>
     {
@@ -21,6 +21,7 @@ namespace LmpClient.Systems.Aboard
 
         private class Question
         {
+            public AboardRole Role;
             public float AskedAt;
             public PopupDialog Dialog;
         }
@@ -30,6 +31,7 @@ namespace LmpClient.Systems.Aboard
         private float _touchedAt;
 
         private string _askedPilot;
+        private AboardRole _askedRole;
         private Guid _askedVessel;
         private float _askedAt;
         private ScreenMessage _countdown;
@@ -39,41 +41,48 @@ namespace LmpClient.Systems.Aboard
         /// </summary>
         public int? SecondsLeft => _askedPilot == null ? (int?)null : ControlRequest.SecondsLeft(_askedAt, Time.realtimeSinceStartup);
 
-        public void Ask()
+        public void Ask(AboardRole role)
         {
             if (System.Pilot == null || System.IsPilot || _askedPilot != null) return;
 
             _askedPilot = System.Pilot;
+            _askedRole = role;
             _askedVessel = FlightGlobals.ActiveVessel.id;
             _askedAt = Time.realtimeSinceStartup;
-            System.MessageSender.SendControlRequest(_askedVessel);
+            System.MessageSender.SendControlRequest(_askedVessel, role);
         }
 
-        public void WasAsked(string playerName)
+        public void WasAsked(string playerName, AboardRole role)
         {
             Close(playerName);
-            var question = new Question { AskedAt = Time.realtimeSinceStartup };
+            var question = new Question { Role = role, AskedAt = Time.realtimeSinceStartup };
             string Countdown() => $"{ControlRequest.SecondsLeft(question.AskedAt, Time.realtimeSinceStartup)} s to answer. Without an answer " +
                                   (ControlRequest.SucceedsWithoutAnswer(question.AskedAt, _touchedAt)
-                                      ? $"{playerName} flies. Touch any key and you keep them."
-                                      : "you keep them, because you are flying.");
+                                      ? $"{playerName} {(role == AboardRole.Pilot ? "flies" : $"is the {RoleControls.NameOf(role)}")}. Touch any key and nothing changes."
+                                      : "nothing changes, because you are flying.");
 
             question.Dialog = PopupDialog.SpawnPopupDialog(new Vector2(0.5f, 0.7f), new Vector2(0.5f, 0.7f),
-                new MultiOptionDialog("LmpControlRequest" + playerName, $"{playerName} asks for the controls.", "Co-pilot", HighLogic.UISkin,
+                new MultiOptionDialog("LmpControlRequest" + playerName, $"{playerName} asks {RoleControls.WishFor(role)}.", "Co-pilot", HighLogic.UISkin,
                     new DialogGUILabel(Countdown, true),
-                    new DialogGUIButton("Give", () => Answer(playerName, true, false)),
-                    new DialogGUIButton("Keep", () => Answer(playerName, false, false))),
+                    new DialogGUIButton("Give", () => Answer(playerName, role, true, false)),
+                    new DialogGUIButton("Keep", () => Answer(playerName, role, false, false))),
                 true, HighLogic.UISkin, false);
             _questions[playerName] = question;
         }
 
-        public void Answer(string playerName, bool give, bool timeIsOver)
+        public void Answer(string playerName, AboardRole role, bool give, bool timeIsOver)
         {
             Close(playerName);
-            if (System.IsPilot) System.MessageSender.SendControlAnswer(FlightGlobals.ActiveVessel.id, playerName, give, timeIsOver);
+            if (System.IsPilot) System.MessageSender.SendControlAnswer(FlightGlobals.ActiveVessel.id, playerName, role, give, timeIsOver);
         }
 
-        public void WasRefused(bool timeIsOver) => End(timeIsOver ? $"{_askedPilot} did not answer, but is flying." : "The pilot does not give you the controls.");
+        public void WasRefused(bool timeIsOver)
+        {
+            // Without a question the pilot took a role back, and that is told where the role ends.
+            if (_askedPilot != null)
+                End(timeIsOver ? $"{_askedPilot} did not answer, but is flying."
+                    : _askedRole == AboardRole.Pilot ? "The pilot does not give you the controls." : $"The pilot does not make you the {RoleControls.NameOf(_askedRole)}.");
+        }
 
         public void Update()
         {
@@ -88,9 +97,9 @@ namespace LmpClient.Systems.Aboard
                 else if (ControlRequest.SecondsLeft(question.Value.AskedAt, Time.realtimeSinceStartup) == 0)
                 {
                     var give = ControlRequest.SucceedsWithoutAnswer(question.Value.AskedAt, _touchedAt);
-                    LunaLog.Log($"[LMP]: No answer to {question.Key}, who asked for the controls. Given: {give}");
-                    Answer(question.Key, give, true);
-                    if (give) LunaScreenMsg.PostScreenMessage($"{question.Key} asked for the controls and got them.", 20f, ScreenMessageStyle.UPPER_CENTER);
+                    LunaLog.Log($"[LMP]: No answer to {question.Key}, who asked {RoleControls.WishFor(question.Value.Role)}. Given: {give}");
+                    Answer(question.Key, question.Value.Role, give, true);
+                    if (give) LunaScreenMsg.PostScreenMessage($"{question.Key} asked {RoleControls.WishFor(question.Value.Role)}, and you did not answer. It is so now.", 20f, ScreenMessageStyle.UPPER_CENTER);
                 }
             }
 
@@ -101,8 +110,10 @@ namespace LmpClient.Systems.Aboard
         {
             if (FlightGlobals.ActiveVessel == null || FlightGlobals.ActiveVessel.id != _askedVessel) End(null);
             else if (System.IsPilot) End("You have the controls.");
+            else if (_askedRole != AboardRole.Pilot && System.Roles.IsOwn(_askedRole)) End(null);
             else if (System.Pilot != null && System.Pilot != _askedPilot) End($"{System.Pilot} has the controls now.");
-            else if (SecondsLeft > 0) ShowCountdown($"You asked {_askedPilot} for the controls: {SecondsLeft} s to answer.");
+            else if (SecondsLeft > 0)
+                ShowCountdown($"You asked {_askedPilot} {RoleControls.WishFor(_askedRole)}: {SecondsLeft} s to answer.");
             else if (Time.realtimeSinceStartup > _askedAt + ControlRequest.AnswerTime + Patience) End($"The game of {_askedPilot} does not answer.");
         }
 

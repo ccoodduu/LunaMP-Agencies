@@ -1,5 +1,6 @@
 using LmpClient.Base;
 using LmpClient.Base.Interface;
+using LmpCommon.Aboard;
 using LmpCommon.Message.Data.Aboard;
 using LmpCommon.Message.Interface;
 using System.Collections.Concurrent;
@@ -27,10 +28,16 @@ namespace LmpClient.Systems.Aboard
                     System.Remember(memory);
                     break;
                 case AboardControlRequestMsgData request:
-                    if (System.IsPilot && FlightGlobals.ActiveVessel.id == request.VesselId) System.Requests.WasAsked(request.PlayerName);
+                    if (System.IsPilot && FlightGlobals.ActiveVessel.id == request.VesselId) System.Requests.WasAsked(request.PlayerName, request.Role);
                     break;
                 case AboardControlAnswerMsgData answer:
                     System.Requests.WasRefused(answer.TimeIsOver);
+                    break;
+                case AboardOrderMsgData order when order.Kind == OrderKind.Target:
+                    System.Target.Set(order);
+                    break;
+                case AboardOrderMsgData order:
+                    System.Orders.Obey(order);
                     break;
             }
         }

@@ -1,6 +1,7 @@
 using LmpCommon.Aboard;
 using LmpCommon.Locks;
 using LmpCommon.Message.Data.Aboard;
+using LmpCommon.Message.Data.Lock;
 using LmpCommon.Message.Server;
 using Server.Agency;
 using Server.Client;
@@ -33,6 +34,7 @@ namespace Server.System
         {
             if (!Register.Remove(client.PlayerName, out var vesselId)) return;
 
+            foreach (var role in AboardRoles.ToGive) TakeBack(client.PlayerName, vesselId, role);
             var left = ServerContext.ServerMessageFactory.CreateNewMessageData<AboardStateMsgData>();
             left.VesselId = Guid.Empty;
             left.PlayerName = client.PlayerName;
@@ -64,13 +66,43 @@ namespace Server.System
 
             if (answer.Granted && VesselOwnershipSystem.CanControl(receiver, answer.VesselId))
             {
-                LockSystemSender.SendLockAcquireMessage(receiver, new LockDefinition(LockType.Control, receiver.PlayerName, answer.VesselId), true);
+                LockSystemSender.SendLockAcquireMessage(receiver, new LockDefinition(AboardRoles.LockOf(answer.Role), receiver.PlayerName, answer.VesselId), true);
             }
             else
             {
+                if (answer.Role != AboardRole.Pilot) TakeBack(receiver.PlayerName, answer.VesselId, answer.Role);
                 answer.Granted = false;
                 MessageQueuer.SendToClient<AboardSrvMsg>(receiver, answer);
             }
+        }
+
+        /// <summary>
+        /// From the engineer or the navigator to the pilot, who simulates the vessel. The pilot tells the navigator about the target.
+        /// </summary>
+        public static void HandleOrder(ClientStructure client, AboardOrderMsgData order)
+        {
+            if (!IsAboard(client.PlayerName, order.VesselId)) return;
+
+            string PlayerWith(AboardRole role) => LockSystem.LockQuery.GetLock(AboardRoles.LockOf(role), null, order.VesselId, null)?.PlayerName;
+            if (!Enum.GetValues(typeof(AboardRole)).Cast<AboardRole>().Any(role => PlayerWith(role) == client.PlayerName && AboardRoles.MayOrder(role, order.Kind))) return;
+
+            var pilot = PlayerWith(AboardRole.Pilot);
+            var receiver = pilot == client.PlayerName ? PlayerWith(AboardRole.Navigator) : pilot;
+            if (receiver != null && ClientRetriever.GetClientByName(receiver) is ClientStructure other) MessageQueuer.SendToClient<AboardSrvMsg>(other, order);
+        }
+
+        /// <summary>
+        /// Everybody hears of it, also the player who had the role
+        /// </summary>
+        private static void TakeBack(string playerName, Guid vesselId, AboardRole role)
+        {
+            var roleLock = new LockDefinition(AboardRoles.LockOf(role), playerName, vesselId);
+            if (!LockSystem.ReleaseLock(roleLock)) return;
+
+            var released = ServerContext.ServerMessageFactory.CreateNewMessageData<LockReleaseMsgData>();
+            released.Lock = roleLock;
+            released.LockResult = true;
+            MessageQueuer.SendToAllClients<LockSrvMsg>(released);
         }
 
         private static bool IsAboard(string playerName, Guid vesselId) => Register.IsAboard(playerName, vesselId, DateTime.UtcNow);

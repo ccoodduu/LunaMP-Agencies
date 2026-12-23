@@ -141,6 +141,8 @@ namespace LmpClient.Systems.Aboard
             SetupRoutine(new RoutineDefinition(100, RoutineExecution.Update, ReportProps));
             SetupRoutine(new RoutineDefinition(0, RoutineExecution.LateUpdate, ShowProps));
             SetupRoutine(new RoutineDefinition(0, RoutineExecution.Update, UpdateRequests));
+            SetupRoutine(new RoutineDefinition(100, RoutineExecution.Update, SendOrders));
+            SetupRoutine(new RoutineDefinition(500, RoutineExecution.Update, UpdateTarget));
         }
 
         protected override void OnDisabled()
@@ -154,6 +156,9 @@ namespace LmpClient.Systems.Aboard
             _hatches.Clear();
             _memory.Clear();
             Requests.Clear();
+            Roles.Clear();
+            Orders.Clear();
+            Target.Clear();
             Props.Clear();
             _reported = false;
             _afterRebuild = null;
@@ -568,7 +573,22 @@ namespace LmpClient.Systems.Aboard
 
         public ControlRequests Requests { get; } = new ControlRequests();
 
-        private void UpdateRequests() => Requests.Update();
+        /// <summary>
+        /// Who is the engineer and the navigator, what the engineer orders, and the target of the pilot and the navigator
+        /// </summary>
+        public RoleControls Roles { get; } = new RoleControls();
+        public Orders Orders { get; } = new Orders();
+        public SharedTarget Target { get; } = new SharedTarget();
+
+        private void UpdateRequests()
+        {
+            Requests.Update();
+            Roles.Update();
+        }
+
+        private void SendOrders() => Orders.SendCollected();
+
+        private void UpdateTarget() => Target.Update();
 
         #endregion
 

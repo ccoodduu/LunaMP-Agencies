@@ -53,12 +53,29 @@ namespace LmpClient.Systems.Aboard
             SendMessage(prop);
         }
 
-        public void SendControlRequest(Guid vesselId) => SendMessage(Create<AboardControlRequestMsgData>(vesselId));
+        public void SendControlRequest(Guid vesselId, AboardRole role)
+        {
+            var request = Create<AboardControlRequestMsgData>(vesselId);
+            request.Role = role;
+            SendMessage(request);
+        }
 
-        public void SendControlAnswer(Guid vesselId, string playerName, bool granted, bool timeIsOver)
+        public AboardOrderMsgData CreateOrder(Guid vesselId, OrderKind kind)
+        {
+            var order = Create<AboardOrderMsgData>(vesselId);
+            order.Kind = kind;
+            order.PartFlightId = order.FromPartFlightId = 0;
+            order.Index = -1;
+            order.Name = order.Value = null;
+            order.TargetVesselId = Guid.Empty;
+            return order;
+        }
+
+        public void SendControlAnswer(Guid vesselId, string playerName, AboardRole role, bool granted, bool timeIsOver)
         {
             var answer = Create<AboardControlAnswerMsgData>(vesselId);
             answer.PlayerName = playerName;
+            answer.Role = role;
             answer.Granted = granted;
             answer.TimeIsOver = timeIsOver;
             SendMessage(answer);

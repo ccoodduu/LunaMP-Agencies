@@ -1,5 +1,6 @@
 using HeadlessTest.Infrastructure;
 using LmpCommon.Aboard;
+using LmpCommon.Locks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.Linq;
@@ -220,6 +221,74 @@ public class AboardTest
         passenger.AnswerControl(Station, "Pilot", true);
         await stranger.WaitForAsync<ControlSnapshot>(s => s.Granted && s.Player == "Pilot", token);
         Assert.IsFalse(pilot.Transcript.Contains("Player = Stranger"), pilot.Transcript);
+    }
+
+    [TestMethod]
+    public async Task ThePilotGivesRolesAndOnlyTheyMayOrderAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        var token = deadline.Token;
+        await using var server = await ServerProcess.StartAsync(TestContext, token);
+        await using var pilot = Bot("Pilot");
+        await using var engineer = Bot("Engineer");
+        await using var navigator = Bot("Navigator");
+        var bots = new[] { pilot, engineer, navigator };
+        foreach (var bot in bots) await bot.ConnectAsync(server.Port, token);
+        pilot.AcquireControl(Station);
+        await engineer.WaitForAsync<ControlSnapshot>(s => s.Granted && s.Player == "Pilot", token);
+        void Aboard()
+        {
+            foreach (var bot in bots) bot.SendAboard(Station, string.Empty, 0);
+        }
+
+        Task Everybody(LockType role, string player, bool granted) => Task.WhenAll(bots.Select(b =>
+            b.WaitForAsync<RoleSnapshot>(s => s.Role == role && s.Player == player && s.Granted == granted, token)));
+
+        await RepeatUntilSeenAsync(pilot, s => s.Player == "Navigator", token, Aboard);
+        await RepeatUntilSeenAsync(navigator, s => s.Player == "Engineer", token, Aboard);
+
+        // Nobody takes a role, or gives one to anybody, but the pilot.
+        engineer.AcquireRole(Station, LockType.Engineer);
+        engineer.AnswerControl(Station, "Engineer", true, role: AboardRole.Engineer);
+        engineer.Order(Station, OrderKind.Stage);
+        engineer.RequestControl(Station, AboardRole.Engineer);
+        await pilot.WaitForAsync<ControlRequestSnapshot>(s => s.Player == "Engineer" && s.Role == AboardRole.Engineer, token);
+        Assert.IsFalse(pilot.Unread.Any(s => s is RoleSnapshot or OrderSnapshot));
+
+        var given = Everybody(LockType.Engineer, "Engineer", true);
+        pilot.AnswerControl(Station, "Engineer", true, role: AboardRole.Engineer);
+        await given;
+        given = Everybody(LockType.Navigator, "Navigator", true);
+        pilot.AnswerControl(Station, "Navigator", true, role: AboardRole.Navigator);
+        await given;
+        navigator.Order(Station, OrderKind.Stage);
+        navigator.Order(Station, OrderKind.Target, "Mun");
+        Assert.AreEqual("Navigator Target Mun", Text(await pilot.WaitForAsync<OrderSnapshot>(_ => true, token)));
+        engineer.Order(Station, OrderKind.Target, "Minmus");
+        engineer.Order(Station, OrderKind.Field, "thrustPercentage", "50");
+        Assert.AreEqual("Engineer Field thrustPercentage", Text(await pilot.WaitForAsync<OrderSnapshot>(_ => true, token)));
+        pilot.Order(Station, OrderKind.Target, "Duna");
+        Assert.AreEqual("Pilot Target Duna", Text(await navigator.WaitForAsync<OrderSnapshot>(_ => true, token)));
+
+        await using var late = Bot("Late");
+        await late.ConnectAsync(server.Port, token);
+        late.RequestLocks();
+        var locks = (await late.WaitForAsync<LocksSnapshot>(_ => true, token)).Locks;
+        CollectionAssert.IsSubsetOf(new[] { $"Engineer - {Station} - Engineer", $"Navigator - {Station} - Navigator" }, locks.ToArray());
+
+        // Back to the pilot: taken, with the controls, and with a player who leaves.
+        given = Everybody(LockType.Engineer, "Engineer", false);
+        pilot.AnswerControl(Station, "Engineer", false, role: AboardRole.Engineer);
+        await given;
+        given = Everybody(LockType.Navigator, "Navigator", false);
+        pilot.AnswerControl(Station, "Navigator", true);
+        await given;
+        navigator.AnswerControl(Station, "Engineer", true, role: AboardRole.Engineer);
+        await navigator.WaitForAsync<RoleSnapshot>(s => s.Granted && s.Player == "Engineer", token);
+        engineer.SendAboard(Guid.Empty, string.Empty, 0);
+        await navigator.WaitForAsync<RoleSnapshot>(s => !s.Granted && s.Player == "Engineer", token);
+
+        static string Text(OrderSnapshot order) => $"{order.Player} {order.Kind} {order.Name}";
     }
 
     /// <summary>

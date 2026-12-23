@@ -56,5 +56,16 @@ namespace LmpCommon.Locks
         /// A kerbal is one player at most and a player is one kerbal at a time. Who decides about the kerbal is the "Kerbal" lock.
         /// </summary>
         Avatar,
+
+        /// <summary>
+        /// The engineer of a vessel has the staging, the action groups and the menus of the parts. Only the pilot gives it away, and a vessel
+        /// has one at most.
+        /// </summary>
+        Engineer,
+
+        /// <summary>
+        /// The navigator of a vessel plans its maneuvers. Only the pilot gives it away, and a vessel has one at most.
+        /// </summary>
+        Navigator,
     }
 }

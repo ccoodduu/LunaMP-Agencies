@@ -1,5 +1,6 @@
 ﻿using LmpClient.Localization;
 using LmpClient.Systems.Aboard;
+using LmpCommon.Aboard;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.Chat;
 using LmpClient.Systems.CraftLibrary;
@@ -225,6 +226,30 @@ namespace LmpClient.Windows.Status
             DrawControlButton(playerStatus.PlayerName);
             GUILayout.Label(playerStatus.DisplayText, _stateTextStyle);
             GUILayout.EndHorizontal();
+            DrawRoles(playerStatus.PlayerName);
+        }
+
+        /// <summary>
+        /// The pilot gives roles to each player aboard and takes them back. A passenger asks the pilot, and gives the own ones back
+        /// </summary>
+        private static void DrawRoles(string playerName)
+        {
+            var aboard = AboardSystem.Singleton;
+            if (!aboard.Others.ContainsKey(playerName) || !aboard.IsPilot && aboard.Pilot != playerName) return;
+
+            GUILayout.BeginHorizontal();
+            foreach (var role in AboardRoles.ToGive)
+            {
+                var player = aboard.Roles.PlayerWith(role);
+                var has = player != null && player == (aboard.IsPilot ? playerName : SettingsSystem.CurrentSettings.PlayerName);
+                if (GUILayout.Toggle(has, role == AboardRole.Engineer ? StatusTexts.EngineerBtnTxt : StatusTexts.NavigatorBtnTxt, ToggleButtonStyle) == has) continue;
+
+                if (has) aboard.Roles.TakeBack(role);
+                else if (aboard.IsPilot) aboard.Requests.Answer(playerName, role, true, false);
+                else aboard.Requests.Ask(role);
+            }
+
+            GUILayout.EndHorizontal();
         }
 
         private static void DrawControlButton(string playerName)
@@ -234,12 +259,12 @@ namespace LmpClient.Windows.Status
 
             if (aboard.IsPilot)
             {
-                if (GUILayout.Button(StatusTexts.GiveControlsBtnTxt)) aboard.Requests.Answer(playerName, true, false);
+                if (GUILayout.Button(StatusTexts.GiveControlsBtnTxt)) aboard.Requests.Answer(playerName, AboardRole.Pilot, true, false);
             }
             else if (aboard.Pilot == playerName)
             {
                 if (aboard.Requests.SecondsLeft is int seconds) GUILayout.Label($"{seconds} s");
-                else if (GUILayout.Button(StatusTexts.AskForControlsBtnTxt)) aboard.Requests.Ask();
+                else if (GUILayout.Button(StatusTexts.AskForControlsBtnTxt)) aboard.Requests.Ask(AboardRole.Pilot);
             }
         }
 

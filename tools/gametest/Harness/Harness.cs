@@ -118,9 +118,12 @@ namespace LmpTestHarness
             _verbs["aboard"] = _ => AboardCommands.Aboard();
             _verbs["control"] = AboardCommands.Control;
             _verbs["tohatch"] = AboardCommands.ToHatch;
+            _verbs["menu"] = RoleCommands.Menu;
+            _verbs["settank"] = RoleCommands.SetTank;
+            _verbs["ship"] = _ => RoleCommands.State();
             _verbs["board"] = AboardCommands.Board;
             _verbs["experiment"] = _ => AboardCommands.Experiment();
-            _verbs["plan"] = AboardCommands.Plan;
+            _verbs["pilotplan"] = AboardCommands.Plan;
             _verbs["namesake"] = AboardCommands.Namesake;
             _verbs["seat"] = AboardCommands.Seat;
             _verbs["decouple"] = AboardCommands.Decouple;
@@ -133,7 +136,7 @@ namespace LmpTestHarness
             _verbs["acceptcontract"] = _ => AgencyCommands.AcceptContract();
             _verbs["paid"] = _ => MilestoneCommands.Paid();
             _verbs["milestones"] = _ => MilestoneCommands.Known();
-            _verbs["report"] = MilestoneCommands.Report;
+            _verbs["reach"] = MilestoneCommands.Report;
             _verbs["revert"] = _ => { FlightDriver.RevertToLaunch(); return null; };
             _verbs["clicksite"] = AgencyCommands.ClickLaunchSite;
             _verbs["createagency"] = AgencyCommands.Create;

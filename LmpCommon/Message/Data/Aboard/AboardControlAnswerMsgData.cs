@@ -1,10 +1,11 @@
 using Lidgren.Network;
+using LmpCommon.Aboard;
 using LmpCommon.Message.Types;
 
 namespace LmpCommon.Message.Data.Aboard
 {
     /// <summary>
-    /// The pilot gives the controls to the player, or refuses. Giving them needs no request.
+    /// The pilot gives the controls or a role to the player, or refuses. Giving needs no request. Refusing a role that the player has takes it back.
     /// </summary>
     public class AboardControlAnswerMsgData : AboardBaseMsgData
     {
@@ -12,6 +13,7 @@ namespace LmpCommon.Message.Data.Aboard
         internal AboardControlAnswerMsgData() { }
         public override AboardMessageType AboardMessageType => AboardMessageType.ControlAnswer;
 
+        public AboardRole Role;
         public bool Granted;
 
         /// <summary>
@@ -24,6 +26,7 @@ namespace LmpCommon.Message.Data.Aboard
         internal override void InternalSerialize(NetOutgoingMessage lidgrenMsg)
         {
             base.InternalSerialize(lidgrenMsg);
+            lidgrenMsg.Write((byte)Role);
             lidgrenMsg.Write(Granted);
             lidgrenMsg.Write(TimeIsOver);
         }
@@ -31,13 +34,14 @@ namespace LmpCommon.Message.Data.Aboard
         internal override void InternalDeserialize(NetIncomingMessage lidgrenMsg)
         {
             base.InternalDeserialize(lidgrenMsg);
+            Role = (AboardRole)lidgrenMsg.ReadByte();
             Granted = lidgrenMsg.ReadBoolean();
             TimeIsOver = lidgrenMsg.ReadBoolean();
         }
 
         internal override int InternalGetMessageSize()
         {
-            return base.InternalGetMessageSize() + sizeof(bool) * 2;
+            return base.InternalGetMessageSize() + sizeof(byte) + sizeof(bool) * 2;
         }
     }
 }
