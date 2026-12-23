@@ -233,6 +233,12 @@ namespace LmpClient.Systems.VesselPositionSys
         }
 
         /// <summary>
+        /// Whether something that happened to a vessel belongs to the moment that we show of it, or to one before.
+        /// </summary>
+        public static bool IsDue(Guid vesselId, double gameTime) =>
+            gameTime <= (TryGetShownTime(vesselId, out var shownTime) ? shownTime : TimeSyncSystem.UniversalTime);
+
+        /// <summary>
         /// Removes a vessel from the system
         /// </summary>
         public void RemoveVessel(Guid vesselId)

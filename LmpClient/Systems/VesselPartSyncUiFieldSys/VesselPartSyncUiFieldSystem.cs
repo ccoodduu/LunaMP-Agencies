@@ -1,6 +1,6 @@
 ﻿using LmpClient.Base;
 using LmpClient.Events;
-using LmpClient.Systems.TimeSync;
+using LmpClient.Systems.VesselPositionSys;
 using System;
 using System.Collections.Concurrent;
 using UnityEngine;
@@ -56,7 +56,7 @@ namespace LmpClient.Systems.VesselPartSyncUiFieldSys
 
             foreach (var keyVal in VesselPartsUiFieldsSyncs)
             {
-                while (keyVal.Value.TryPeek(out var update) && update.GameTime <= TimeSyncSystem.UniversalTime)
+                while (keyVal.Value.TryPeek(out var update) && VesselPositionSystem.IsDue(keyVal.Key, update.GameTime))
                 {
                     keyVal.Value.TryDequeue(out update);
                     update.ProcessPartMethodSync();

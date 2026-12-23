@@ -128,7 +128,7 @@ namespace LmpTestHarness
         /// </summary>
         public static object Decouple(string[] args)
         {
-            FlightGlobals.ActiveVessel.parts.First(p => p.flightID == uint.Parse(args[0])).decouple(0);
+            FlightGlobals.ActiveVessel.parts.First(p => p.flightID.ToString() == args[0] || p.partInfo.name.StartsWith(args[0])).decouple(0);
             return FlightGlobals.ActiveVessel.id;
         }
 

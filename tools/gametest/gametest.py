@@ -2015,7 +2015,7 @@ def seen_late(walker, watcher, kerbal, seconds):
 
     def path(places):
         first = dict(lat=done[0][1], lon=done[0][2])
-        return [(at, meters(first, dict(lat=lat, lon=lon))) for at, lat, lon in places]
+        return [(at, meters(first, dict(lat=lat, lon=lon))) for at, lat, lon, _ in places]
 
     done, seen = path(done), path(seen)
     walks = [(at, far) for (at, far), (_, before) in zip(done[5:], done) if far - before > 0.02]
@@ -2992,12 +2992,83 @@ def shared_milestones(games):
         raise AssertionError("\n       ".join(["", *faults]))
 
 
+def fast(games):
+    """A's rocket flies level at 300 m/s, drops its booster, and then flies at 100 m/s with A's kerbal on the ladder. B is on foot at
+    the space center, with a clock that is 3 s behind. B sees everything move as far in every frame as it should, and what belongs
+    together stay together."""
+    pilot, watcher = games
+    launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad")
+    walk_from_space_center([watcher])
+    rocket = active(pilot)["id"]
+    wait(f"{watcher.name} sees the rocket", 60, lambda: see(watcher, rocket) and see(watcher, rocket)["loaded"], watcher)
+    fall_behind(watcher, pilot, 3)
+    pilot.send("ignite")
+    wait("the rocket is high enough", 60, lambda: see(pilot, rocket)["alt"] > 1000, pilot)
+    faults = []
+
+    def measure(what, speed, *vessel_ids):
+        """How evenly the watcher sees the first vessel move, and how far the others are from where they are for the pilot."""
+        angle = pilot.send("cruise", speed, *vessel_ids)
+        time.sleep(4)
+        for game in games:
+            game.send("track", *vessel_ids)
+        time.sleep(8)
+        done, seen = (game.send("tracked") for game in games)
+        for game in games:
+            game.send("track")
+
+        def place(row, vessel):
+            return dict(zip(("lat", "lon", "alt"), row[1 + 3 * vessel:]))
+
+        def apart(row, vessel):
+            return math.hypot(meters(place(row, 0), place(row, vessel)), place(row, 0)["alt"] - place(row, vessel)["alt"])
+
+        steps = [meters(place(a, 0), place(b, 0)) for a, b in zip(seen, seen[1:])]
+        usual = sorted(steps)[len(steps) // 2]
+        still, jumps = (100 * sum(map(test, steps)) / len(steps) for test in (lambda s: s < 0.3 * usual, lambda s: s > 2.5 * usual))
+        sped = sum(steps) / (seen[-1][0] - seen[0][0])
+        print(f"     {what} at {speed} m/s, planet turned by {angle:.0f} degrees: seen at {sped:.0f} m/s, stands still in {still:.0f} % and "
+              f"jumps in {jumps:.0f} % of {len(steps)} frames", flush=True)
+        if still > 5 or jumps > 5 or abs(sped / speed - 1) > 0.1:
+            faults.append(f"{what}: {still:.0f} % still, {jumps:.0f} % jumps, {sped:.0f} m/s")
+        if not 45 < angle % 360 < 135:
+            faults.append(f"at {angle:.0f} degrees a mixture of the planet's directions and the world's does not show")
+        for vessel in range(1, len(vessel_ids)):
+            own = sorted(apart(row, vessel) for row in done)[len(done) // 2]
+            off = sorted(abs(apart(row, vessel) - own) for row in seen)
+            print(f"     they are {own:.1f} m from each other, seen up to {off[len(off) * 95 // 100]:.1f} m off", flush=True)
+            if off[len(off) * 95 // 100] > 1:
+                faults.append(f"{what}: {off[len(off) * 95 // 100]:.1f} m off")
+
+    measure("the rocket", 300, rocket)
+    parts = see(pilot, rocket)["parts"]
+    pilot.send("decouple", "solidBooster")
+    dropped = time.time()
+    booster = next(v["id"] for v in pilot.send("dump")["vessels"] if v["id"] != rocket and v["type"] != "EVA")
+    pilot.send("cruise", 300, rocket, booster)
+    wait(f"{watcher.name} sees the booster leave", 15, lambda: see(watcher, rocket)["parts"] < parts and see(watcher, booster), watcher)
+    print(f"     {watcher.name} sees the booster leave after {time.time() - dropped:.1f} s", flush=True)
+    if time.time() - dropped > 1.5:
+        faults.append(f"the booster left {time.time() - dropped:.1f} s late")
+    measure("the rocket beside its booster", 300, rocket, booster)
+    pilot.send("cruise", 20, rocket)
+    time.sleep(3)
+    kerbal = pilot.send("eva")
+    wait("the kerbal holds on to the ladder", 15, lambda: "Ladder" in see(pilot, kerbal)["eva"]["state"], pilot)
+    wait(f"{watcher.name} sees the kerbal", 15, lambda: see(watcher, kerbal) and see(watcher, kerbal)["loaded"], watcher)
+    measure("the rocket with a kerbal on the ladder", 100, rocket, kerbal)
+    pilot.send("cruise")
+    watcher.send("behind", 0)
+    if faults:
+        raise AssertionError("; ".join(faults))
+
+
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc,
     docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, seat, action_groups, aboard, copilot, board,
     split, delay, repack, walk_unpaid, gestures, rover, missing_part, fairings, hidden_craft, regroup, presets, same_mods, guests,
     burns_up, three_meet, three_on_foot, three_warp, three_docking, three_aboard, three_agencies, two_against_one,
-    shared_milestones, late_meeting)}
+    shared_milestones, late_meeting, fast)}
 
 
 def needed_players(name):

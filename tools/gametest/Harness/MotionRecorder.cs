@@ -1,39 +1,75 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using UnityEngine;
 
 namespace LmpTestHarness
 {
     /// <summary>
-    /// Where a vessel is in every physics frame, with the clock of the computer. Both games run on one computer, so the difference
-    /// is how late the other player sees it.
+    /// Where vessels are in every physics frame, with the clock of the computer. Both games run on one computer, so the difference
+    /// is how late the other player sees them.
     /// </summary>
     internal static class MotionRecorder
     {
         private static readonly List<double[]> Places = new List<double[]>();
-        private static Guid _vessel;
+        private static Guid[] _vessels = new Guid[0];
+
+        private static Guid[] _cruising = new Guid[0];
+        private static float _speed;
+        private static double _altitude;
 
         public static double Now => (DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds;
 
         public static object Track(string[] args)
         {
             Places.Clear();
-            _vessel = args.Length > 0 ? new Guid(args[0]) : Guid.Empty;
+            _vessels = args.Select(a => new Guid(a)).ToArray();
             return null;
         }
 
+        /// <summary>
+        /// Time, and then latitude, longitude and altitude of each vessel.
+        /// </summary>
         public static object Tracked() => Places;
 
-        public static void Record()
+        /// <summary>
+        /// Lets vessels fly level to the east at this speed, whatever their engines and the air do. Without vessels they are free again.
+        /// </summary>
+        public static object Cruise(string[] args)
         {
-            if (_vessel == Guid.Empty || !HighLogic.LoadedSceneIsFlight) return;
-            var vessel = FlightGlobals.FindVessel(_vessel);
-            if (!vessel || !vessel.loaded) return;
+            _speed = args.Length > 0 ? float.Parse(args[0], System.Globalization.CultureInfo.InvariantCulture) : 0;
+            _cruising = args.Skip(1).Select(a => new Guid(a)).ToArray();
+            if (_cruising.Length > 0) _altitude = FlightGlobals.FindVessel(_cruising[0]).altitude;
+            return FlightGlobals.GetHomeBody().directRotAngle;
+        }
 
-            // Not vessel.latitude: LMP sets that itself, and KSP only does so for some vessels.
-            vessel.mainBody.GetLatLonAlt(vessel.transform.position, out var latitude, out var longitude, out _);
-            Places.Add(new[] { Now, latitude, longitude });
+        public static void FixedUpdate()
+        {
+            if (!HighLogic.LoadedSceneIsFlight) return;
+            Record();
+
+            var lead = _cruising.Length > 0 ? FlightGlobals.FindVessel(_cruising[0]) : null;
+            if (!lead) return;
+            var east = Vector3.ProjectOnPlane(lead.mainBody.getRFrmVel(lead.transform.position), lead.upAxis).normalized;
+            var velocity = east * _speed + (Vector3)lead.upAxis * (float)(_altitude - lead.altitude);
+            foreach (var vessel in _cruising.Select(FlightGlobals.FindVessel).Where(v => v && !v.packed))
+                VesselCommands.SetVelocity(vessel, velocity);
+        }
+
+        private static void Record()
+        {
+            var vessels = _vessels.Select(FlightGlobals.FindVessel).ToArray();
+            if (vessels.Length == 0 || vessels.Any(v => !v || !v.loaded)) return;
+
+            var row = new List<double> { Now };
+            foreach (var vessel in vessels)
+            {
+                // Not vessel.latitude: LMP sets that itself, and KSP only does so for some vessels.
+                vessel.mainBody.GetLatLonAlt(vessel.transform.position, out var latitude, out var longitude, out var altitude);
+                row.AddRange(new[] { latitude, longitude, altitude });
+            }
+            Places.Add(row.ToArray());
         }
 
         /// <summary>

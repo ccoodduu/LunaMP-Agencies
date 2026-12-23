@@ -58,6 +58,7 @@ namespace LmpTestHarness
             _verbs["stumble"] = _ => { var eva = FlightGlobals.ActiveVessel.evaController; eva.fsm.RunEvent(eva.On_stumble); return null; };
             _verbs["track"] = MotionRecorder.Track;
             _verbs["tracked"] = _ => MotionRecorder.Tracked();
+            _verbs["cruise"] = MotionRecorder.Cruise;
             _verbs["freeze"] = MotionRecorder.Freeze;
             _verbs["record"] = _ => { EvaRecorder.Clear(); return null; };
             _verbs["recorded"] = _ => EvaRecorder.Changes;
@@ -130,7 +131,7 @@ namespace LmpTestHarness
             new HarmonyLib.Harmony("LmpTestHarness").PatchAll(typeof(Harness).Assembly);
         }
 
-        public void FixedUpdate() => MotionRecorder.Record();
+        public void FixedUpdate() => MotionRecorder.FixedUpdate();
 
         public void Update()
         {

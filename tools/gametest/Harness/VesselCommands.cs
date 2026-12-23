@@ -236,7 +236,7 @@ namespace LmpTestHarness
         private static Vector3 Middle(Vessel vessel) =>
             vessel.parts.Aggregate(Vector3.zero, (sum, part) => sum + part.transform.position) / vessel.parts.Count;
 
-        private static void SetVelocity(Vessel vessel, Vector3 velocity)
+        internal static void SetVelocity(Vessel vessel, Vector3 velocity)
         {
             foreach (var part in vessel.parts.Where(p => p.Rigidbody != null))
             {
