@@ -1529,7 +1529,8 @@ def aboard(games):
 
 
 def copilot(games):
-    """B asks A for the controls and gets them, the station turns on B's keys and not on A's, and A gets them back."""
+    """B asks A for the controls and gets them, the station turns on B's keys and not on A's, and A gets them back. When A does not
+    answer, B gets them only after A touched nothing for a minute."""
     pilot, passenger = games
     station = station_with_both(games)
 
@@ -1564,16 +1565,29 @@ def copilot(games):
             path = [[round(turned(a, b), 1) for a, b in zip(seen[0], s)] + [round(turned(*s), 1)] for s in seen]
             raise TimeoutError(f"{error}: turned since the start and difference {path}") from None
 
+    def ask():
+        passenger.send("control", "ask")
+        wait("the pilot is asked", 10, lambda: pilot.send("control", "state")["question"], pilot)
+
+    def no_answer():
+        """What both see 10 seconds after the request, and how long it takes until the passenger has an answer or the controls."""
+        ask()
+        start = time.time()
+        time.sleep(10)
+        seen = pilot.send("control", "state")["question"], passenger.send("control", "state")["waits"]
+        wait("the time is over", 30, lambda: passenger.send("control", "state")["waits"] is None, passenger)
+        if pilot.send("control", "state")["question"]:
+            raise AssertionError("the question is still on the screen")
+        return *seen, round(time.time() - start)
+
     log = {"A flies, A": try_the_keys(pilot), "A flies, B": try_the_keys(passenger)}
-    passenger.send("control", "ask")
-    wait("the pilot is asked", 10, lambda: pilot.send("control", "state"), pilot)
+    ask()
     pilot.send("control", "sas")
     pilot.send("control", "press", "Keep")
-    time.sleep(2)
+    wait("the passenger hears the answer", 10, lambda: passenger.send("control", "state")["waits"] is None, passenger)
     if not flies(pilot):
         raise AssertionError("the pilot refused and lost the controls")
-    passenger.send("control", "ask")
-    wait("the pilot is asked again", 10, lambda: pilot.send("control", "state"), pilot)
+    ask()
     pilot.send("control", "press", "Give")
     wait("the passenger flies", 10, lambda: flies(passenger))
     if not vessels(passenger)[station]["sas"]:
@@ -1585,6 +1599,17 @@ def copilot(games):
     wait("the pilot flies again", 10, lambda: flies(pilot))
     time.sleep(2)
     log["A flies again, A"] = try_the_keys(pilot)
+
+    # The pilot touches a key while the time runs, so the first request fails. A minute after the key the second one succeeds.
+    pilot.send("hold", "PITCH_DOWN", 0.2)
+    keeps = no_answer()
+    if not flies(pilot):
+        raise AssertionError(f"the pilot touched the controls and lost them: {keeps}")
+    gives = no_answer()
+    print(f"     the pilot does not answer: {keeps}, {gives}")
+    wait("the passenger flies without an answer", 10, lambda: flies(passenger))
+    if not all(28 <= seconds <= 36 and 15 <= waits <= 22 for _, waits, seconds in (keeps, gives)) or "you keep" not in keeps[0] or "flies" not in gives[0]:
+        raise AssertionError(f"the players see something else: {keeps}, {gives}")
     for name, (turns, differ) in log.items():
         print(f"     {name} holds the key: turned {turns[0]} degrees for A, {turns[1]} for B, {differ} apart")
     for name, (turns, differ) in log.items():

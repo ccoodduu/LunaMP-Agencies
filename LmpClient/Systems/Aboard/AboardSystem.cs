@@ -111,6 +111,7 @@ namespace LmpClient.Systems.Aboard
             SetupRoutine(new RoutineDefinition(100, RoutineExecution.Update, ReportPlace));
             SetupRoutine(new RoutineDefinition(0, RoutineExecution.LateUpdate, ShowOthers));
             SetupRoutine(new RoutineDefinition(500, RoutineExecution.Update, MoveHatches));
+            SetupRoutine(new RoutineDefinition(0, RoutineExecution.Update, UpdateRequests));
         }
 
         protected override void OnDisabled()
@@ -120,6 +121,7 @@ namespace LmpClient.Systems.Aboard
             _bodies.Clear();
             _hatches.Clear();
             _memory.Clear();
+            Requests.Clear();
             _reported = false;
             _afterRebuild = null;
             _place = null;
@@ -426,26 +428,9 @@ namespace LmpClient.Systems.Aboard
         /// </summary>
         public string Pilot => CurrentVessel == null ? null : LockSystem.LockQuery.GetControlLockOwner(CurrentVessel.id);
 
-        public void AskForControl()
-        {
-            if (CurrentVessel != null && !IsPilot) MessageSender.SendControlRequest(CurrentVessel.id);
-        }
+        public ControlRequests Requests { get; } = new ControlRequests();
 
-        public void AnswerControl(string playerName, bool give)
-        {
-            if (IsPilot) MessageSender.SendControlAnswer(CurrentVessel.id, playerName, give);
-        }
-
-        public void ControlWasRequested(Guid vesselId, string playerName)
-        {
-            if (!IsPilot || CurrentVessel.id != vesselId) return;
-
-            PopupDialog.SpawnPopupDialog(new Vector2(0.5f, 0.7f), new Vector2(0.5f, 0.7f),
-                new MultiOptionDialog("LmpControlRequest", $"{playerName} asks for the controls.", "Co-pilot", HighLogic.UISkin,
-                    new DialogGUIButton("Give", () => AnswerControl(playerName, true)),
-                    new DialogGUIButton("Keep", () => AnswerControl(playerName, false))),
-                true, HighLogic.UISkin, false);
-        }
+        private void UpdateRequests() => Requests.Update();
 
         #endregion
 

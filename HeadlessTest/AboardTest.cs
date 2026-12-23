@@ -169,7 +169,9 @@ public class AboardTest
         passenger.RequestControl(Station);
         await pilot.WaitForAsync<ControlRequestSnapshot>(s => s.Player == "Passenger" && s.VesselId == Station, token);
         pilot.AnswerControl(Station, "Passenger", false);
-        await passenger.WaitForAsync<ControlRefusedSnapshot>(s => s.VesselId == Station, token);
+        await passenger.WaitForAsync<ControlRefusedSnapshot>(s => s.VesselId == Station && !s.TimeIsOver, token);
+        pilot.AnswerControl(Station, "Passenger", false, timeIsOver: true);
+        await passenger.WaitForAsync<ControlRefusedSnapshot>(s => s.VesselId == Station && s.TimeIsOver, token);
 
         passenger.RequestControl(Station);
         await pilot.WaitForAsync<ControlRequestSnapshot>(s => s.Player == "Passenger", token);

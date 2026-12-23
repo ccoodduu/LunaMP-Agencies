@@ -13,6 +13,9 @@ Several players aboard one vessel, each with a kerbal of their own. They see eac
 - A hatch that one player opens is open for everybody aboard.
 - The status window has a button next to each player aboard: "Ask for the controls" next to the pilot, "Give the
   controls" for the pilot. The pilot gets a question and says yes or no. When the pilot leaves, the next one aboard flies.
+- A pilot has 30 seconds to answer, and both see them count down. Without an answer the other player flies if the pilot touched
+  nothing for the last 60 seconds: no key, no mouse button, no stick. Else the pilot keeps the controls and the other player
+  is told. A pilot who says "Keep" keeps them, and the other player can ask again.
 - When the part with your seat undocks or decouples, you stay that kerbal and follow when the vessels are 20 m apart. Nobody
   flies the part yet, so you do. Earlier the vessels could be inside each other, because two games never have them at exactly
   the same distance. With KSP's key for the next vessel you can go there at once.
@@ -28,6 +31,7 @@ Several players aboard one vessel, each with a kerbal of their own. They see eac
 | Life and roster state of a kerbal | The pilot, as today | Kerbal lock, unchanged |
 | Position and seat of a player's kerbal | That player | Nobody else moves it, also not a received vessel |
 | Seat of a kerbal without a player | The pilot | Crew in the vessel, as today. In a full part it changes places with a player |
+| Whether a pilot who does not answer is there | The pilot's game | Only it knows. A game that hangs loses the connection and with it the lock |
 | Who flies | The pilot; the server checks | Control lock. SAS stays on, the throttle goes to zero |
 
 When only the crew of a received vessel changed, the kerbals change seats in place. Until now the vessel was destroyed and
@@ -62,7 +66,7 @@ A new message group `Aboard`:
 - `ControlRequest`: from a player aboard, passed on to the pilot.
 - `ControlAnswer`: from the pilot, yes or no; yes also without a request. The server checks that the sender has the control lock,
   that the other player is aboard and may control the vessel (agency rules), moves the lock and tells everybody as with any
-  lock. A no goes to the one who asked.
+  lock. A no goes to the one who asked. It says whether the pilot answered or the time was over.
 
 ## What a later joiner gets
 

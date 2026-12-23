@@ -43,11 +43,12 @@ namespace LmpClient.Systems.Aboard
 
         public void SendControlRequest(Guid vesselId) => SendMessage(Create<AboardControlRequestMsgData>(vesselId));
 
-        public void SendControlAnswer(Guid vesselId, string playerName, bool granted)
+        public void SendControlAnswer(Guid vesselId, string playerName, bool granted, bool timeIsOver)
         {
             var answer = Create<AboardControlAnswerMsgData>(vesselId);
             answer.PlayerName = playerName;
             answer.Granted = granted;
+            answer.TimeIsOver = timeIsOver;
             SendMessage(answer);
         }
 

@@ -24,10 +24,10 @@ namespace LmpClient.Systems.Aboard
                     System.Remember(memory);
                     break;
                 case AboardControlRequestMsgData request:
-                    System.ControlWasRequested(request.VesselId, request.PlayerName);
+                    if (System.IsPilot && FlightGlobals.ActiveVessel.id == request.VesselId) System.Requests.WasAsked(request.PlayerName);
                     break;
-                case AboardControlAnswerMsgData _:
-                    LunaScreenMsg.PostScreenMessage("The pilot keeps the controls.", 5f, ScreenMessageStyle.UPPER_CENTER);
+                case AboardControlAnswerMsgData answer:
+                    System.Requests.WasRefused(answer.TimeIsOver);
                     break;
             }
         }

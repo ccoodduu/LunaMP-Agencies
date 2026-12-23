@@ -195,8 +195,20 @@ namespace LmpCommonTest
             answer.VesselId = request.VesselId;
             answer.PlayerName = "Passenger";
             answer.Granted = true;
+            answer.TimeIsOver = true;
             var receivedAnswer = (AboardControlAnswerMsgData)OverTheWire(factory.CreateNew<AboardSrvMsg>(answer), factory).Data;
-            Assert.AreEqual((request.VesselId, "Passenger", true), (receivedAnswer.VesselId, receivedAnswer.PlayerName, receivedAnswer.Granted));
+            Assert.AreEqual((request.VesselId, "Passenger", true, true),
+                (receivedAnswer.VesselId, receivedAnswer.PlayerName, receivedAnswer.Granted, receivedAnswer.TimeIsOver));
+        }
+
+        [TestMethod]
+        public void APilotWhoFliesKeepsTheControlsWithoutAnAnswer()
+        {
+            Assert.IsTrue(ControlRequest.SucceedsWithoutAnswer(askedAt: 100, touchedAt: 70), "nothing touched for a minute when the time is over");
+            Assert.IsFalse(ControlRequest.SucceedsWithoutAnswer(askedAt: 100, touchedAt: 71));
+            Assert.IsFalse(ControlRequest.SucceedsWithoutAnswer(askedAt: 100, touchedAt: 110), "touched during the countdown");
+            Assert.AreEqual((30, 1, 0, 0), (ControlRequest.SecondsLeft(100, 100), ControlRequest.SecondsLeft(100, 129.5f),
+                ControlRequest.SecondsLeft(100, 130), ControlRequest.SecondsLeft(100, 200)));
         }
 
         [TestMethod]

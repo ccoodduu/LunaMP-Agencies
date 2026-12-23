@@ -312,6 +312,7 @@
     <Compile Include="Systems\Aboard\AboardMessageHandler.cs" />
     <Compile Include="Systems\Aboard\AboardMessageSender.cs" />
     <Compile Include="Systems\Aboard\AboardSystem.cs" />
+    <Compile Include="Systems\Aboard\ControlRequests.cs" />
     <Compile Include="Systems\Aboard\CrewSeats.cs" />
     <Compile Include="Systems\Aboard\IWalker.cs" />
     <Compile Include="Systems\Aboard\KerbalBody.cs" />

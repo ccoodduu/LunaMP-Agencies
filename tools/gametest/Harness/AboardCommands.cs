@@ -88,21 +88,26 @@ namespace LmpTestHarness
 
         /// <summary>
         /// ask, give &lt;player&gt;, press &lt;button of the question&gt;, sas,
-        /// halt (stops the turn of the vessel at once), state. Returns the question that the pilot sees.
+        /// halt (stops the turn of the vessel at once), state. Returns the question that the pilot sees with its countdown, or null, and
+        /// how many seconds the player who asked still waits, or null.
         /// </summary>
         public static object Control(string[] args)
         {
-            var question = UnityEngine.Object.FindObjectsOfType<PopupDialog>().FirstOrDefault(d => d.dialogToDisplay?.name == "LmpControlRequest");
+            var question = UnityEngine.Object.FindObjectsOfType<PopupDialog>().FirstOrDefault(d => d.dialogToDisplay?.name.StartsWith("LmpControlRequest") == true);
             switch (args[0])
             {
-                case "ask": AboardSystem.Singleton.AskForControl(); break;
-                case "give": AboardSystem.Singleton.AnswerControl(args[1], true); break;
+                case "ask": AboardSystem.Singleton.Requests.Ask(); break;
+                case "give": AboardSystem.Singleton.Requests.Answer(args[1], true, false); break;
                 case "sas": FlightGlobals.ActiveVessel.ActionGroups.ToggleGroup(KSPActionGroup.SAS); break;
                 case "halt": Halt(FlightGlobals.ActiveVessel); break;
                 case "press": question.dialogToDisplay.Options.OfType<DialogGUIButton>().First(b => b.OptionText == args[1]).OptionSelected(); break;
             }
 
-            return question?.dialogToDisplay.message;
+            return new Dictionary<string, object>
+            {
+                ["question"] = question?.dialogToDisplay.Options.OfType<DialogGUILabel>().First().GetString(),
+                ["waits"] = AboardSystem.Singleton.Requests.SecondsLeft,
+            };
         }
 
         private static void Halt(Vessel vessel)
