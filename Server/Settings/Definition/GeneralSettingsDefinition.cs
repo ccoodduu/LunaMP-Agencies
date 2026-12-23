@@ -73,6 +73,9 @@ namespace Server.Settings.Definition
         [XmlComment(Value = "Play with the DLC Breaking Ground. true: nobody can join without it. false: nobody can use its parts and suits")]
         public bool DlcBreakingGround { get; set; } = false;
 
+        [XmlComment(Value = "Every player can let Steam friends join through their own game. true: only a player on the computer that runs this server can")]
+        public bool SteamOnlyThroughHost { get; set; } = false;
+
         [XmlComment(Value = "How many untracked asteroids to spawn into the universe. 0 = Disabled")]
         public int NumberOfAsteroids { get; set; } = 5;
 

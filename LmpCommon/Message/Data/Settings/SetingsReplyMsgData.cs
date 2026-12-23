@@ -94,6 +94,7 @@ namespace LmpCommon.Message.Data.Settings
         public double ToolingCostMultiplier = ToolingDefaults.ToolingCost, TooledLaunchMultiplier = ToolingDefaults.TooledLaunch, ToolingCombineMultiplier = ToolingDefaults.Combine, UntooledLaunchMultiplier = ToolingDefaults.UntooledLaunch;
         public double StockMaxDiscount = StockDefaults.MaxDiscount;
         public int StockFullDiscountUnits = StockDefaults.FullDiscountUnits;
+        public bool SteamOnlyThroughHost;
 
         public override string ClassName { get; } = nameof(SettingsReplyMsgData);
 
@@ -183,6 +184,7 @@ namespace LmpCommon.Message.Data.Settings
             lidgrenMsg.Write(stock.MaxDiscount);
             lidgrenMsg.Write(stock.FullDiscountUnits);
             lidgrenMsg.Write(AgencyClaimLaunchSites);
+            if (SteamOnlyThroughHost) lidgrenMsg.Write(true);
         }
 
         internal override void InternalDeserialize(NetIncomingMessage lidgrenMsg)
@@ -274,6 +276,7 @@ namespace LmpCommon.Message.Data.Settings
             AgencyVesselOwnership = lidgrenMsg.Position < lidgrenMsg.LengthBits && lidgrenMsg.ReadBoolean();
             AgencyCommNetOptIn = lidgrenMsg.Position < lidgrenMsg.LengthBits && lidgrenMsg.ReadBoolean();
             AgencyClaimLaunchSites = false;
+            SteamOnlyThroughHost = false;
             AgencyTooling = false;
             AgencyTrade = false;
             AgencyHideCraft = false;
@@ -312,6 +315,7 @@ namespace LmpCommon.Message.Data.Settings
                                     var stock = StockRates.Normalize(lidgrenMsg.ReadDouble(), lidgrenMsg.ReadInt32());
                                     StockMaxDiscount = stock.MaxDiscount; StockFullDiscountUnits = stock.FullDiscountUnits;
                                     AgencyClaimLaunchSites = lidgrenMsg.Position < lidgrenMsg.LengthBits && lidgrenMsg.ReadBoolean();
+                                    SteamOnlyThroughHost = lidgrenMsg.Position < lidgrenMsg.LengthBits && lidgrenMsg.ReadBoolean();
                                 }
                             }
                         }
@@ -323,7 +327,7 @@ namespace LmpCommon.Message.Data.Settings
         internal override int InternalGetMessageSize()
         {
             return base.InternalGetMessageSize() + sizeof(WarpMode) + sizeof(GameMode) + sizeof(TerrainQuality) + sizeof(GameDifficulty) +
-                sizeof(bool) * 36 + sizeof(double) * 10 + sizeof(int) * 10 + sizeof(float) * 19 + ConsoleIdentifier.GetByteCount();
+                sizeof(bool) * 37 + sizeof(double) * 10 + sizeof(int) * 10 + sizeof(float) * 19 + ConsoleIdentifier.GetByteCount();
         }
     }
 }

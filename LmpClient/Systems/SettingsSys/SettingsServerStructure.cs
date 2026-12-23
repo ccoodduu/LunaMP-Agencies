@@ -55,6 +55,7 @@ namespace LmpClient.Systems.SettingsSys
         public bool AgencyCommNetPerAgency { get; set; }
         public bool AgencyLaunchSitesPerAgency { get; set; }
         public bool AgencyClaimLaunchSites { get; set; }
+        public bool SteamOnlyThroughHost { get; set; }
         public bool AgencyVesselOwnership { get; set; }
     }
 }

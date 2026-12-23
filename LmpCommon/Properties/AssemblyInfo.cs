@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 [assembly: AssemblyTitle("LmpCommon")]
@@ -11,6 +12,7 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyCulture("")]
 
 [assembly: ComVisible(false)]
+[assembly: InternalsVisibleTo("LmpCommonTest")]
 [assembly: Guid("d4832184-1a94-4ffc-8d4c-3e3214f109f1")]
 
 [assembly: AssemblyVersion("0.30.0")]

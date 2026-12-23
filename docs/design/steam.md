@@ -10,35 +10,46 @@ Valve's relay when there is no direct way). We use that and ship no Steam librar
 
 - **What friends see.** While a player is on a server, their Steam presence has `connect = LmpAgencies:steam:<their own Steam id>`. It never
   contains an address.
-- **The way in is the friend, not the server.** The guest's game opens a UDP socket on its own machine, and LMP connects to that as if it were
+- **The way in is the friend, not the server.** The guest's game opens a UDP socket on its own computer, and LMP connects to that as if it were
   the server. Each packet goes to the friend's game over Steam, which passes it to the server that it is connected to itself, and back. The
-  server needs no Steam, no account and no change. It may run on the friend's PC or anywhere else.
-- **Directly when possible.** If the friend reached the server at a public address, their game tells it to the guest after accepting them. The
-  guest tries that first and Steam second. Then the guest stays online when the friend leaves.
-- **Size.** Steam carries at most 1200 bytes in an unreliable packet and LMP sends up to its MTU, so a packet is sent in parts and put
-  together again. A lost part loses the packet, as on any network; Lidgren sends again what must arrive.
-- **Own thread.** Both ends run beside the game's main loop, so a loading screen at the friend does not cut off the guest.
+  server needs no Steam and no account. It may run on the friend's PC or anywhere else. The friend's game has one socket for each guest, which
+  is connected to the server, so it takes packets from nobody else.
+- **Directly when possible.** If the friend reached the server at a public address, `Welcome` has it. The guest tries that first, and goes through
+  Steam only when nobody answered there. Then the guest stays online when the friend leaves.
+- **Size.** Steam carries at most 1200 bytes in an unreliable packet, and LMP sends up to about 8200, so a packet is sent in parts (8 at most) and
+  put together again. A lost part loses the packet; Lidgren sends again what must arrive. Its question for larger packets is not passed on.
+- **Own threads.** Both ends run beside the game's main loop, so a loading screen at the friend does not cut off a guest. Steam reports a new
+  guest on the main thread, so the guest asks for a minute before it gives up.
+- **Goodbyes.** After `Bye` packets still pass for a second, also when a game quits. Otherwise the server keeps the player's name taken.
 
 ## The five questions
 
 - **What the player sees.** *Join game* and invitations in Steam; friends who can be joined in our connection window; a list of friends to invite
-  while playing. Joining from another server asks first. If it fails, one sentence says why: no Steam, the friend is not on a server, does not
-  let friends in, or has another version.
-- **Who decides.** The friend's game. It answers only Steam friends, only while it is on a server and its player allows it (a client setting,
-  on by default). It passes packets to that one server and nowhere else, and limits guests, parts and memory. Both sockets listen on the own
-  machine only. The server still decides who may play: a password is asked of the guest and not passed on, bans and versions work as before.
-- **Messages.** None of LMP's change. Between the two games over Steam: `Hello` (protocol number), `Welcome` (the server's public address or
-  none), `Refused` (reason), `Data` (packet, part, parts) and `Bye`. Nothing is saved on the server.
-- **A player who joins later** is not affected. When the friend leaves, `Bye` tells the guest, who can join through somebody else. Without `Bye`,
-  LMP's own timeout ends it, and the friend's game closes the socket of a guest that has been silent for as long.
+  while playing. Outside the main menu the game asks first, then saves and leaves like KSP's own menu. If joining fails, one sentence says why.
+- **Who decides.** The player: a setting says whether friends, only those whom they invited, or nobody may join through their game. Others get
+  no answer. The server's host: with `SteamOnlyThroughHost` in `GeneralSettings.xml` only a player on the server's own computer can bring
+  friends; off by default. The server still decides who may play. Its password is asked of the guest once and not passed on by the friend.
+- **Messages.** The server's setting is one bit at the end of LMP's settings, written only when it is on, so other versions still understand each
+  other. Between the two games over Steam: `Hello` (version), `Welcome` (public address of the server or none), `Refused` (reason), `Data`
+  (packet, part, parts) and `Bye`, each with a random number that the guest chose for this connection. Nothing is saved on the server.
+- **A player who joins later** is not affected. When the friend leaves, `Bye` tells the guest. Without it, LMP's own timeout ends the connection,
+  and the friend's game forgets a guest that was silent for as long. A guest cannot bring guests; Steam then shows no *Join game*.
 - **A player without Steam** plays with everybody else as before, and joins by address.
+
+## What the players must know
+
+- Steam connects two friends directly when it can, so each can find out the other's internet address. The setting says so.
+- The friend's game passes on everything the guest sends, and a changed one could read it. LMP does not encrypt. So a guest cannot use the
+  admin window, whose password would pass there.
 
 ## Limits
 
 - Both need KSP on Steam. A copy of the game outside the Steam folder, which many use for mods, does not start Steam by itself; we then start it
-  with KSP's app id. Without Steam the window says so, and joining by address works as before.
-- KSP starts through a launcher. If that drops what Steam passes on, *Join game* only starts the game when it is closed; the list in our window then
-  joins with one click.
+  with KSP's app id. Without Steam the window says so.
+- With KSP closed, *Join game* starts the copy in the Steam folder, through KSP's launcher. If LMP is in another copy, or the launcher drops
+  what Steam passes on, the player starts the game and joins from the list in our window.
+- A friend who came from LMP's server list may have reached the server only by a hole in its router (NAT punching), which our new socket does not have.
+  Then the guest gets "the server does not answer" and uses the server list too.
 
 ## Proof
 
