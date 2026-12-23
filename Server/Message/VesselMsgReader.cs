@@ -176,6 +176,9 @@ namespace Server.Message
                 return;
             }
 
+            // The sender has not heard of the docking yet. The parts come with the other vessel.
+            if (CouplingSystem.IsWaiting(msgData.VesselId)) return;
+
             var vesselText = Encoding.UTF8.GetString(msgData.Data, 0, msgData.NumBytes);
             if (BringsNothing(client, msgData.VesselId, vesselText))
             {
@@ -334,7 +337,8 @@ namespace Server.Message
         {
             var msgData = (VesselSyncMsgData)message;
 
-            var allVessels = VesselStoreSystem.CurrentVessels.Keys.ToList();
+            // A vessel that just docked is part of another one in the games already. A second one there would tear both apart.
+            var allVessels = VesselStoreSystem.CurrentVessels.Keys.Where(id => !CouplingSystem.IsWaiting(id)).ToList();
 
             //Here we only remove the vessels that the client ALREADY HAS so we only send the vessels they DON'T have
             for (var i = 0; i < msgData.VesselsCount; i++)
