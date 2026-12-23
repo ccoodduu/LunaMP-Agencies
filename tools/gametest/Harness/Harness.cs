@@ -91,6 +91,7 @@ namespace LmpTestHarness
             _verbs["acceptdocking"] = AgencyCommands.AcceptDocking;
             _verbs["losepermission"] = DockingFaults.LosePermission;
             _verbs["breakoff"] = DockingFaults.BreakOff;
+            _verbs["wasrefused"] = _ => DockingFaults.WasRefused();
             _verbs["oldcopy"] = DockingFaults.OldCopy;
             _verbs["lateanswer"] = DockingFaults.LateAnswer;
             _verbs["pilot"] = a => LockSystem.LockQuery.GetControlLockOwner(new Guid(a[0]));

@@ -54,6 +54,11 @@ namespace LmpTestHarness
             return null;
         }
 
+        /// <summary>
+        /// Whether the server refused a docking of this player in the last seconds.
+        /// </summary>
+        public static object WasRefused() => (DateTime)AccessTools.Field(typeof(DockingCoordinator), "nextTry").GetValue(null) > DateTime.UtcNow;
+
         /// <summary>True until the docking came</summary>
         public static object Waiting(string[] args) => _losePermission || _breakOff || _oldCopy != null || _delay > 0;
 

@@ -870,21 +870,26 @@ def line_up(game, target, command="lineup", *place):
 
 def dock(guest, target, owner=None, docked=None):
     """With owned vessels the other agency has to accept, so give its player as the owner. The vessels can bounce off each other
-    before that. Then the player approaches again, as the game says."""
-    docked = docked or (lambda: any(state.startswith("Docked (dock") for state in guest.send("ports")))
+    before that. Then the player approaches again, as the game says. Anything else that went wrong is not tried again."""
+    def in_docked_state():
+        return any(state.startswith("Docked (dock") for state in guest.send("ports"))
+
+    docked = docked or in_docked_state
 
     def accepted_and_docked():
         if owner:
             owner.send("acceptdocking")
         return docked()
 
-    for last in (False, False, True) if owner else (True,):
+    for attempt in (1, 2, 3):
         line_up(guest, target)
         print(f"     ports: {guest.send('approach', target, 0.4, 0.15)}")
         try:
-            return wait("KSP docks the vessels", 10 if owner else 30, accepted_and_docked, guest)
+            wait("KSP docks the vessels", 10 if owner else 30, accepted_and_docked, guest)
+            print(f"     docked at attempt {attempt}")
+            return
         except TimeoutError:
-            if last:
+            if not owner or attempt == 3 or in_docked_state() or guest.send("wasrefused"):
                 raise
 
 
@@ -1155,14 +1160,15 @@ def claw(games, owned=False):
             other.send("eva")
             wait("nobody controls B's vessel", 20, lambda: vessels(grabber)[theirs]["control"] is None, grabber)
         before = agree(games, "both see the same vessels", 20, lambda v: len(crew_and_parts(v)) == (2 if pilot else 3) and crew_and_parts(v))
-        for last in (False, False, True) if owned else (True,):  # as in dock()
+        for attempt in (1, 2, 3):  # as in dock()
             line_up(grabber, theirs, "lineupclaw", *place)
             print(f"     grabs a {vessel_type}: {grabber.send('grab', theirs, 0.4, 0.15, *place)}")
             try:
                 wait("the claw grabs", 10 if owned else 30, grabs, grabber)
+                print(f"     grabbed at attempt {attempt}")
                 break
             except TimeoutError:
-                if last:
+                if not owned or attempt == 3 or len(vessels(grabber)) < len(before) or grabber.send("wasrefused"):
                     raise
         grabbed = agree(games, "both see that they are one", 30, lambda v: len(crew_and_parts(v)) == len(before) - 1 and crew_and_parts(v))
         remains = mine if vessel_type == "Lander" else theirs
