@@ -672,6 +672,7 @@ namespace Server.Agency
                     {
                         AgencyKerbalStore.TakeIn(next.Id, AgencyKerbalStore.CrewInCraftOf(agency.Id));
                         AgencyVesselMap.MoveAgency(agency.Id, next.Id);
+                        foreach (var client in ClientRetriever.GetAuthenticatedClients()) AgencyNetwork.SendVesselMapSyncTo(client);
                     }
                     catch (Exception e) { LunaLog.Error($"[Agency] The craft of '{agency.Name}' could not go to '{next.Name}': {e}"); }
                 }
