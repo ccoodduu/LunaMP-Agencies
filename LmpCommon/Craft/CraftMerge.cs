@@ -25,14 +25,14 @@ namespace LmpCommon.Craft
         /// </summary>
         private class Family
         {
-            /// <summary>Those that were on the craft before</summary>
-            public readonly List<string> Old = new List<string>();
+            /// <summary>Those that both players know. One of them can be new to our game when it has not shown the last few changes.</summary>
+            public readonly List<string> Shared = new List<string>();
 
             /// <summary>The craft that decides, or null when a player has removed the parts</summary>
             public CraftParts Winner;
         }
 
-        /// <summary>By each old part</summary>
+        /// <summary>By each shared part</summary>
         private readonly Dictionary<string, Family> _families = new Dictionary<string, Family>();
 
         /// <summary>The merged craft</summary>
@@ -58,7 +58,7 @@ namespace LmpCommon.Craft
             _before = new CraftParts(before);
             _mine = new CraftParts(ours);
             _theirs = new CraftParts(others);
-            foreach (var id in _theirs.Order.Union(_mine.Order).Where(id => !_before.Has(id))) _source[id] = _mine.Has(id) ? _mine : _theirs;
+            foreach (var id in _theirs.Order.Union(_mine.Order).Where(id => !IsShared(id))) _source[id] = _mine.Has(id) ? _mine : _theirs;
             FindFamilies();
             foreach (var family in _families.Values.Distinct()) Decide(family, WinnerOf(family));
 
@@ -98,40 +98,43 @@ namespace LmpCommon.Craft
 
         #region Families
 
+        private bool IsShared(string id) => _before.Has(id) || _mine.Has(id) && _theirs.Has(id);
+
         private void FindFamilies()
         {
-            foreach (var first in _before.Order.Where(id => !_families.ContainsKey(id)))
+            foreach (var first in _before.Order.Concat(_theirs.Order).Where(id => IsShared(id) && !_families.ContainsKey(id)))
             {
                 var family = new Family();
                 var next = new Stack<string>(new[] { first });
                 while (next.Count > 0)
                 {
                     var id = next.Pop();
-                    if (!_before.Has(id) || _families.ContainsKey(id)) continue;
+                    if (!IsShared(id) || _families.ContainsKey(id)) continue;
                     _families.Add(id, family);
-                    family.Old.Add(id);
-                    foreach (var other in _before.Nodes[id].All(CraftParts.Symmetry)) next.Push(other);
+                    family.Shared.Add(id);
+                    foreach (var craft in new[] { _before, _mine, _theirs }.Where(c => c.Has(id)))
+                        foreach (var other in craft.Nodes[id].All(CraftParts.Symmetry)) next.Push(other);
                 }
             }
         }
 
-        /// <summary>The new counterparts that a player has made</summary>
-        private IEnumerable<string> TwinsOf(Family family, CraftParts craft) => family.Old.Where(craft.Has)
-            .SelectMany(id => craft.Nodes[id].All(CraftParts.Symmetry)).Where(id => craft.Has(id) && !_before.Has(id)).Distinct();
+        /// <summary>The new counterparts that only this player has</summary>
+        private IEnumerable<string> TwinsOf(Family family, CraftParts craft) => family.Shared.Where(craft.Has)
+            .SelectMany(id => craft.Nodes[id].All(CraftParts.Symmetry)).Where(id => craft.Has(id) && !IsShared(id)).Distinct();
 
         private CraftParts WinnerOf(Family family)
         {
-            if (!family.Old.Any(_mine.Has) || !family.Old.Any(_theirs.Has)) return null;
-            return family.Old.Any(id => !_mine.Has(id) || !_mine.HangsAsIn(_before, id)) || TwinsOf(family, _mine).Any() ? _mine : _theirs;
+            if (!family.Shared.Any(_mine.Has) || !family.Shared.Any(_theirs.Has)) return null;
+            return family.Shared.Any(id => !_mine.Has(id) || !_before.Has(id) || !_mine.HangsAsIn(_before, id)) || TwinsOf(family, _mine).Any() ? _mine : _theirs;
         }
 
         private void Decide(Family family, CraftParts winner)
         {
             family.Winner = winner;
             foreach (var loser in new[] { _mine, _theirs }.Where(craft => craft != winner))
-                foreach (var id in family.Old.Concat(TwinsOf(family, loser))) _source.Remove(id);
+                foreach (var id in family.Shared.Concat(TwinsOf(family, loser))) _source.Remove(id);
             if (winner == null) return;
-            foreach (var id in family.Old.Where(winner.Has).Concat(TwinsOf(family, winner))) _source[id] = winner;
+            foreach (var id in family.Shared.Where(winner.Has).Concat(TwinsOf(family, winner))) _source[id] = winner;
         }
 
         /// <summary>
@@ -140,8 +143,8 @@ namespace LmpCommon.Craft
         private void TurnOver(Family family)
         {
             var winner = family.Winner == _mine ? _theirs : _mine;
-            var branch = family.Old.SelectMany(id => _mine.Branch(id).Concat(_theirs.Branch(id))).Where(_families.ContainsKey).Select(id => _families[id]).Distinct();
-            foreach (var other in branch.Where(f => f.Winner != null && f != family && (f.Old.Count > 1 || TwinsOf(f, _mine).Concat(TwinsOf(f, _theirs)).Any())).ToList())
+            var branch = family.Shared.SelectMany(id => _mine.Branch(id).Concat(_theirs.Branch(id))).Where(_families.ContainsKey).Select(id => _families[id]).Distinct();
+            foreach (var other in branch.Where(f => f.Winner != null && f != family && (f.Shared.Count > 1 || TwinsOf(f, _mine).Concat(TwinsOf(f, _theirs)).Any())).ToList())
                 Decide(other, winner);
             Decide(family, winner);
         }
@@ -172,9 +175,8 @@ namespace LmpCommon.Craft
                     // KSP puts only one part on a node, so they come from different players and ours is the second one.
                     var ours = _source[id] == _mine ? id : _source[first] == _mine ? first : null;
                     if (ours == null) continue;
-                    var family = _families.Values.FirstOrDefault(f => f.Winner == _mine && (f.Old.Contains(ours) || TwinsOf(f, _mine).Contains(ours)));
+                    var family = _families.Values.FirstOrDefault(f => f.Winner == _mine && (f.Shared.Contains(ours) || TwinsOf(f, _mine).Contains(ours)));
                     if (family != null) TurnOver(family);
-                    else if (_theirs.Has(ours)) _source[ours] = _theirs;
                     else
                     {
                         _source.Remove(ours);
@@ -195,10 +197,10 @@ namespace LmpCommon.Craft
         private bool ConnectOne()
         {
             var connected = Connected();
-            foreach (var family in _families.Values.Distinct().Where(f => f.Winner != null && f.Old.Any(id => _source.ContainsKey(id) && !connected.Contains(id))))
+            foreach (var family in _families.Values.Distinct().Where(f => f.Winner != null && f.Shared.Any(id => _source.ContainsKey(id) && !connected.Contains(id))))
             {
                 var other = family.Winner == _mine ? _theirs : _mine;
-                if (family.Old.Any(id => other.ParentOf(id) is string parent && connected.Contains(parent)) && _tried.Add(family.Old[0] + (other == _mine)))
+                if (family.Shared.Any(id => other.ParentOf(id) is string parent && connected.Contains(parent)) && _tried.Add(family.Shared[0] + (other == _mine)))
                 {
                     TurnOver(family);
                     return true;
@@ -252,7 +254,7 @@ namespace LmpCommon.Craft
             var part = new CraftNode { Name = CraftParts.Part };
             if (!_theirs.Has(id) || !_mine.Has(id) || !_before.Has(id))
             {
-                var only = (_mine.Has(id) ? _mine : _theirs).Nodes[id];
+                var only = _source[id].Nodes[id];
                 part.Values = only.Values.ToList();
                 part.Nodes = only.Nodes;
             }
