@@ -2359,6 +2359,16 @@ def sharedbase(games):
         funds = after[0]
 
 
+def comes_aboard(game, station):
+    """Flies to a station that another player flies, from the tracking station."""
+    game.send("scene", "TRACKSTATION")
+    game.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION")
+    wait(f"{game.name} finds the station", 30, lambda: station in vessels(game), game)
+    time.sleep(2)
+    game.send("fly", station)
+    game.until("aboard", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"] and s["spectating"])
+
+
 def station_with_both(games):
     """A brings a station with four kerbals to orbit, B flies to it from the tracking station. Waits until each has a kerbal."""
     pilot, passenger = games
@@ -2366,12 +2376,7 @@ def station_with_both(games):
     pilot.send("orbit", 120)
     wait("the station is in orbit", 30, lambda: active(pilot)["situation"] == "ORBITING" and not active(pilot)["packed"], pilot)
     station = active(pilot)["id"]
-    passenger.send("scene", "TRACKSTATION")
-    passenger.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION")
-    wait("the passenger finds the station", 30, lambda: station in vessels(passenger), passenger)
-    time.sleep(2)
-    passenger.send("fly", station)
-    passenger.until("aboard", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"] and s["spectating"])
+    comes_aboard(passenger, station)
 
     def each_has_a_kerbal():
         kerbals = {f"Player{g.name}": g.send("aboard")["own"] for g in games}
@@ -2440,6 +2445,12 @@ def apart(one, other):
         return float("inf"), 180.0
     cosine = min(1.0, abs(sum(a * b for a, b in zip(one["rotation"], other["rotation"]))))
     return math.dist(one["position"], other["position"]), math.degrees(2 * math.acos(cosine))
+
+
+def sits_down(game):
+    state = game.send("aboard")
+    seat = state["crew"][state["own"]]
+    game.send("freeiva", "sit", seat["part"], seat["seat"])
 
 
 def walk(game, seconds):
@@ -2983,53 +2994,80 @@ def cuts(frames):
     return found
 
 
+def goes_out_and_in(goer, watchers, station, through_hatch=True):
+    """Goes outside through a hatch of FreeIva and comes back through it, or from a seat to a seat as in KSP alone, and records every frame of
+    all games. Returns what is wrong."""
+    kerbal, places = goer.send("aboard")["own"], [w.send("aboard")["feet"] for w in watchers]
+    games, mistakes = [goer, *watchers], []
+
+    def builds():
+        return [g.log.read_text(errors="replace").count(f"Reloading vessel {station}") for g in games]
+
+    def recorded(what, how, seconds):
+        for game in games:
+            game.send("follow", kerbal, station)
+        time.sleep(0.5)
+        how()
+        time.sleep(seconds)
+        frames = {g.name: g.send("followed") for g in games}
+        (goer.run_dir / f"hatch {goer.name} {what}.json").write_text(json.dumps(frames))
+        jumps = cuts(frames[goer.name]) if through_hatch else []
+        print(f"     {goer.name} goes {what} and looks from {in_order(frames[goer.name], 1)}, the view jumps {len(jumps)} times {jumps}")
+        if jumps:
+            mistakes.append(f"the view of {goer.name} jumps on the way {what}: {jumps}")
+        for watcher in watchers:
+            seen = in_order(frames[watcher.name], 4)
+            inside = [frame[5] for frame in frames[watcher.name] if frame[4] == "inside"]
+            away = max((math.dist(place, inside[0 if what == "out" else -1]) for place in inside), default=0)
+            print(f"     {watcher.name} sees {kerbal} {seen}, inside at most {away:.2f} m from the hatch")
+            if [where for where, _, _ in seen] != (["inside", "outside"] if what == "out" else ["outside", "inside"]) or away > 0.8:
+                mistakes.append(f"{watcher.name} sees {goer.name} go {what}: {seen}, {away:.2f} m from the hatch")
+
+    before = builds()
+    if through_hatch:
+        exits = [i for i, h in enumerate(goer.send("freeiva", "hatches")) if h["outside"]]
+        goer.send("freeiva", "gohatch", exits[0])
+        time.sleep(2)
+    recorded("out", lambda: goer.send("freeiva", "open", exits[0]) if through_hatch else goer.send("eva", kerbal), 5)
+    if active(goer)["type"] != "EVA":
+        raise AssertionError(f"{goer.name} is not outside: {active(goer)}")
+    recorded("in", lambda: goer.send("hold", "EVA_Board", 0.1) if through_hatch else goer.send("board", station), 5)
+    if active(goer)["id"] != station or through_hatch and goer.send("freeiva", "state")["buckled"]:
+        raise AssertionError(f"{goer.name} does not stand inside: {active(goer)}, {goer.send('freeiva', 'state')}")
+    states = {g.name: g.send("aboard") for g in games}
+    for watcher, place in zip(watchers, places):
+        if through_hatch:
+            sees_the_other(states, goer, watcher)
+        stays_there(watcher, place)
+    if builds() != before:
+        mistakes.append(f"the station was built again when {goer.name} went out and in: {before} became {builds()}")
+    return mistakes
+
+
 def hatch(games):
     """B goes outside through a hatch of FreeIva and comes back through it, then A, who flies the station until then. The view of the one who
     goes never jumps. The other sees the kerbal in one place in every frame: at the hatch, never in its seat, never twice and never nowhere.
-    Needs --mods FreeIva,ModuleManager."""
+    B does the same once more from a seat, as without FreeIva. Needs --mods FreeIva,ModuleManager."""
     pilot, passenger = games
     station = station_with_both(games)
     for game in games:
         walk(game, 0.5)
-    mistakes = []
+    mistakes = goes_out_and_in(passenger, [pilot], station) + goes_out_and_in(pilot, [passenger], station)
+    sits_down(passenger)
+    if mistakes := mistakes + goes_out_and_in(passenger, [pilot], station, through_hatch=False):
+        raise AssertionError("; ".join(mistakes))
 
-    def goes_out_and_in(goer, watcher):
-        kerbal, place = goer.send("aboard")["own"], watcher.send("aboard")["feet"]
-        built = [g.log.read_text(errors="replace").count(f"Reloading vessel {station}") for g in games]
 
-        def recorded(what, how, seconds):
-            for game in games:
-                game.send("follow", kerbal, station)
-            time.sleep(0.5)
-            how()
-            time.sleep(seconds)
-            frames = {g.name: g.send("followed") for g in games}
-            (pilot.run_dir / f"hatch {goer.name} {what}.json").write_text(json.dumps(frames))
-            jumps, seen = cuts(frames[goer.name]), in_order(frames[watcher.name], 4)
-            inside = [frame[5] for frame in frames[watcher.name] if frame[4] == "inside"]
-            away = max((math.dist(place, inside[0 if what == "out" else -1]) for place in inside), default=0)
-            print(f"     {goer.name} goes {what} and looks from {in_order(frames[goer.name], 1)}, the view jumps {len(jumps)} times {jumps}")
-            print(f"     {watcher.name} sees {kerbal} {seen}, inside at most {away:.2f} m from the hatch")
-            if jumps or [where for where, _, _ in seen] != (["inside", "outside"] if what == "out" else ["outside", "inside"]) or away > 0.8:
-                mistakes.append(f"{goer.name} goes {what}, jumps {jumps}, seen {seen}, {away:.2f} m from the hatch")
-
-        exits = [i for i, h in enumerate(goer.send("freeiva", "hatches")) if h["outside"]]
-        goer.send("freeiva", "gohatch", exits[0])
-        time.sleep(2)
-        recorded("out", lambda: goer.send("freeiva", "open", exits[0]), 5)
-        if active(goer)["type"] != "EVA":
-            raise AssertionError(f"{goer.name} is not outside: {active(goer)}")
-        recorded("in", lambda: goer.send("hold", "EVA_Board", 0.1), 5)
-        if active(goer)["id"] != station or goer.send("freeiva", "state")["buckled"]:
-            raise AssertionError(f"{goer.name} does not stand inside: {active(goer)}, {goer.send('freeiva', 'state')}")
-        sees_the_other({g.name: g.send("aboard") for g in games}, goer, watcher)
-        stays_there(watcher, place)
-        if [g.log.read_text(errors="replace").count(f"Reloading vessel {station}") for g in games] != built:
-            mistakes.append(f"the station was built again when {goer.name} went out and in")
-
-    goes_out_and_in(passenger, pilot)
-    goes_out_and_in(pilot, passenger)
-    if mistakes:
+@players(3)
+def three_hatch(games):
+    """As hatch, and a third player aboard, who does not fly either, sees the same. Needs --mods FreeIva,ModuleManager."""
+    a, b, c = games
+    station = station_with_both([a, b])
+    comes_aboard(c, station)
+    wait("C has a kerbal", 20, lambda: c.send("aboard")["own"], c)
+    for game in games:
+        walk(game, 0.5)
+    if mistakes := goes_out_and_in(b, [a, c], station):
         raise AssertionError("; ".join(mistakes))
 
 
@@ -3706,12 +3744,7 @@ def three_aboard(games):
     time. Needs --mods FreeIva,ModuleManager."""
     a, b, c = games
     station = station_with_both([a, b])
-    c.send("scene", "TRACKSTATION")
-    c.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION")
-    wait("C finds the station", 30, lambda: station in vessels(c), c)
-    time.sleep(2)
-    c.send("fly", station)
-    c.until("aboard", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"] and s["spectating"])
+    comes_aboard(c, station)
     kerbals = {}
 
     def each_has_a_kerbal():
@@ -3763,8 +3796,7 @@ def three_aboard(games):
             raise AssertionError(f"the station does not turn the same: {turned}, {differ}")
 
     for game in games:  # FreeIva does not pass on the keys of a kerbal that walks
-        crew = game.send("aboard")["crew"][kerbals[f"Player{game.name}"]]
-        game.send("freeiva", "sit", crew["part"], crew["seat"])
+        sits_down(game)
     wait("everybody sees all three in their seats", 10, lambda: all(
         [c["inSeat"] for c in g.send("aboard")["crew"].values()] == [True] * 4 for g in games))
     for pilot, asker in ((a, b), (b, c)):
@@ -4368,7 +4400,7 @@ SCENARIOS = {f.__name__: f for f in (
     missing_part, fairings, hidden_craft, regroup, presets, same_mods, guests, burns_up, three_meet, three_on_foot, three_warp,
     three_docking, three_aboard, three_agencies, two_against_one, shared_milestones, late_meeting, assemblies, goals, samekerbal,
     spacewalk, props, unheard, onekerbal, board_and_split, steam, steam_password, steam_cold, host_without_lock, host,
-    host_goes_back, hatch)}
+    host_goes_back, hatch, three_hatch)}
 
 
 def needed_players(name):

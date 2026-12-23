@@ -57,6 +57,7 @@ back where you were.
   experiments it brought out of that copy, keeps its own parts, fuel, maneuvers and target, and sends its own vessel. If the
   part that was boarded has left the vessel since then, the kerbal is in that part.
 - The kerbal lock goes to the player who updates the vessel.
+- With FreeIva, a hatch is a way without a cut, for this player and for those who watch: [hatch.md](hatch.md).
 - With tooling, the server accepts the EVA and the boarding of a player's own kerbal also while a player of the same agency flies.
 
 ## The same kerbal again

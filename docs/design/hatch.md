@@ -5,9 +5,9 @@ A player with FreeIva goes outside through a hatch and comes back, and nothing j
 ## What FreeIva does alone
 
 It puts the kerbal outside at the hatch that was opened, and inside at the hatch that was boarded through. Two things break the
-passage: the camera is in the cabin in one frame and up to 30 m away in the next, and the kerbal inside begins without speed.
-For the others the kerbal goes to its seat, is gone for a moment, or is in two places, because the news of the two vessels
-arrive one after the other.
+passage: the camera is in the cabin in one frame and 27 m away in the next, and the kerbal inside begins without speed.
+Another player saw the kerbal back in its seat for 0.2 s, then nowhere for 0.16 s, then outside, because the news of the two
+vessels arrive one after the other.
 
 ## What the player sees
 
@@ -15,8 +15,8 @@ arrive one after the other.
 - In: KSP's key to board, at the hatch. The camera goes to the hatch and through it, and the kerbal floats on into the cabin.
   When KSP refuses (no free seat, experiments that do not fit), the camera goes back.
 - Another player sees the kerbal at the hatch the whole time: inside, then outside, and the other way round.
-- The EVA button, a seat, and a game without FreeIva stay as they are. With the mod Through The Eyes the player already is in the
-  eyes of the kerbal on both sides, so the camera does not move at all.
+- Going out from a seat with the EVA button, and a game without FreeIva, stay as they are. With the mod Through The Eyes the player already
+  can be in the eyes of the kerbal on both sides, so the camera is left to it.
 
 ## Who decides
 
@@ -34,7 +34,7 @@ then that the kerbal outside is gone and which vessel it boarded. The game of th
 
 ## A player who joins later
 
-Gets the vessels from the server as today. The server has the kerbal in one vessel at any moment: it takes who is outside out of the others.
+Gets the vessels from the server as today. The server takes who is outside out of every other vessel, so the kerbal is never in two.
 
 ## A player without FreeIva
 

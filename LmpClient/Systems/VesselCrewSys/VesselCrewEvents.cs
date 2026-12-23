@@ -12,6 +12,12 @@ namespace LmpClient.Systems.VesselCrewSys
     public class VesselCrewEvents : SubSystem<VesselCrewSystem>
     {
         /// <summary>
+        /// A kerbal that is not ready outside yet, and the vessel that it left
+        /// </summary>
+        private KerbalEVA _goesOut;
+        private Guid _left;
+
+        /// <summary>
         /// Event triggered when a kerbal boards a vessel
         /// </summary>
         public void OnCrewBoard(Guid kerbalId, string kerbalName, Vessel vessel)
@@ -35,7 +41,9 @@ namespace LmpClient.Systems.VesselCrewSys
         public void OnCrewEva(GameEvents.FromToAction<Part, Part> data)
         {
             LmpClient.Systems.Agency.ToolingClient.BindEva(data);
-            EvaReady.FireOnCrewEvaReady(data.to.FindModuleImplementing<KerbalEVA>());
+            _goesOut = data.to.FindModuleImplementing<KerbalEVA>();
+            _left = data.from != null ? data.from.vessel.id : Guid.Empty;
+            EvaReady.FireOnCrewEvaReady(_goesOut);
         }
 
         /// <summary>
@@ -43,7 +51,8 @@ namespace LmpClient.Systems.VesselCrewSys
         /// </summary>
         public void CrewEvaReady(Vessel evaVessel)
         {
-            VesselProtoSystem.Singleton.MessageSender.SendVesselMessage(evaVessel, true, "Kerbal EVA");
+            VesselProtoSystem.Singleton.MessageSender.SendVesselAtOnce(evaVessel, "Kerbal EVA");
+            _goesOut = null;
         }
 
         /// <summary>
@@ -51,6 +60,13 @@ namespace LmpClient.Systems.VesselCrewSys
         /// </summary>
         public void OnCrewModified(Vessel vessel)
         {
+            if (_goesOut != null && vessel.id == _left)
+            {
+                // The others hear first that the kerbal is outside. It would be nowhere in between.
+                CoroutineUtil.StartConditionRoutine("CrewLeft", () => { if (vessel) OnCrewModified(vessel); }, () => _goesOut == null, float.MaxValue);
+                return;
+            }
+
             if (!vessel.isEVA && LockSystem.LockQuery.UnloadedUpdateLockBelongsToPlayer(vessel.id, SettingsSystem.CurrentSettings.PlayerName))
                 VesselProtoSystem.Singleton.MessageSender.SendVesselMessage(vessel, false, "Crew modified");
         }
