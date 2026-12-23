@@ -2058,7 +2058,11 @@ def three_aboard(games):
         if min(turned) < 10 or max(differ) > 10:
             raise AssertionError(f"the station does not turn the same: {turned}, {differ}")
 
-    a.send("control", "sas") if vessels(a)[station]["sas"] else None
+    for game in games:  # FreeIva does not pass on the keys of a kerbal that walks
+        crew = game.send("aboard")["crew"][kerbals[f"Player{game.name}"]]
+        game.send("freeiva", "sit", crew["part"], crew["seat"])
+    wait("everybody sees all three in their seats", 10, lambda: all(
+        [c["inSeat"] for c in g.send("aboard")["crew"].values()] == [True] * 4 for g in games))
     for pilot, asker in ((a, b), (b, c)):
         asker.send("control", "ask")
         wait(f"{pilot.name} is asked", 10, lambda: questions(pilot) == [f"Player{asker.name} asks for the controls."], pilot)
@@ -2075,6 +2079,8 @@ def three_aboard(games):
     wait("C flies", 10, lambda: flies(c))
     wait("A is not asked any more", 10, lambda: not questions(a), a)
     turns(c)
+    for game in games:
+        walk(game, 1)
     everybody_sees("after the controls went around")
 
     to_space_center(c)
