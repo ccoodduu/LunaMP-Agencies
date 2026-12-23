@@ -325,7 +325,7 @@ namespace LmpCommonTest
             var steam = new FakeSteam(0);
             var rules = new SteamRules();
             rules.Plays(Remote, false, false);
-            using var host = new SteamHost(steam.Of(Host), rules, TimeSpan.FromSeconds(1), Console.WriteLine);
+            using var host = new SteamHost(steam.Of(Host), rules, TimeSpan.FromSeconds(3), Console.WriteLine);
             Account first = steam.Of(Guest), second = steam.Of(Guest);
             using var crashed = new SteamGuest(first, Host, TimeSpan.FromSeconds(5), Console.WriteLine);
             WaitFor("open", () => crashed.State == SteamGuestState.Open);
@@ -333,8 +333,10 @@ namespace LmpCommonTest
             using var back = new SteamGuest(second, Host, TimeSpan.FromSeconds(5), Console.WriteLine);
             WaitFor("open again", () => back.State == SteamGuestState.Open);
             Assert.AreEqual(1, host.Guests);
+            Thread.Sleep(4000);
+            Assert.AreEqual(1, host.Guests, "LMP says nothing yet, but the guest is there");
             second.Unplugged = true;
-            WaitFor("silence ends it", () => host.Guests == 0, 5);
+            WaitFor("silence ends it", () => host.Guests == 0, 6);
         }
 
         private static NetClient Join(SteamGuest guest)

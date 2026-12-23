@@ -107,6 +107,7 @@ namespace LmpCommon.Steam
 
                 _guests.TryGetValue(player, out var guest);
                 var connection = TunnelFrame.Connection(_buffer, length);
+                if (guest != null && guest.Connection == connection) guest.HeardAt = _clock.Elapsed;
                 if ((FrameType)_buffer[0] == FrameType.Hello)
                 {
                     Answer(player, guest, connection, TunnelFrame.Detail(_buffer, length));
@@ -114,7 +115,6 @@ namespace LmpCommon.Steam
                 }
 
                 if (guest == null || guest.Connection != connection) continue;
-                guest.HeardAt = _clock.Elapsed;
                 if ((FrameType)_buffer[0] == FrameType.Data)
                 {
                     if (guest.Received.TryAdd(_buffer, length, out var packet)) guest.Socket.Send(packet, null);
@@ -133,7 +133,7 @@ namespace LmpCommon.Steam
         {
             if (_stop || !_rules.MayAsk(player, _steam.IsFriend(player))) return;
 
-            // The guest asks until it hears an answer, so the same question can come twice.
+            // The guest asks until it hears an answer, and later to show that it is still there.
             if (guest == null || guest.Connection != connection)
             {
                 var refusal = version != TunnelFrame.Version ? SteamRefusal.OtherVersion
