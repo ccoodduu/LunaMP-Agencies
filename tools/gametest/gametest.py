@@ -3200,6 +3200,49 @@ def board_and_split(games):
         raise AssertionError(f"{before} became {after}")
 
 
+def boards_while_docking(games, ship_type):
+    """B climbs back into the own ship after A's station docked to it, but before B's game hears of that. Then both have one vessel with
+    everybody aboard, and the server too."""
+    pilot, walker = games
+    for game in games:
+        to_orbit(game, 120)
+    rendezvous(pilot, walker)
+    ship, kerbal = active(walker)["id"], walker.send("aboard")["own"]
+    set_type(games, active(pilot)["id"], "Rover")
+    set_type(games, ship, ship_type)
+    before = agree(games, "both see two vessels", 20, two_vessels)
+    walker.send("eva", kerbal)
+    wait("the walker is outside", 30, lambda: active(walker)["type"] == "EVA" and not active(walker)["packed"], walker)
+    wait("the pilot sees the kerbal outside", 20, lambda: kerbal not in vessels(pilot)[ship]["crew"], pilot)
+    walker.send("deaf", 120)
+    dock(pilot, ship)
+    if ship not in vessels(walker) or kerbal in vessels(walker)[ship]["crew"]:
+        raise AssertionError("B's game heard of the docking too early")
+    walker.send("tohatch", ship)
+    time.sleep(1)
+    walker.send("board", ship)
+    time.sleep(1)
+    walker.send("deaf", 0)
+    after = agree(games, "both see one vessel with everybody aboard", 30, lambda v: one_vessel(v) if total(crew_and_parts(v)) == total(before) else None)
+    print(f"     {before} became {after}")
+    merged, = [k for k, v in vessels(pilot).items() if v["type"] != "Debris"]
+    server.command("/backup now")
+    time.sleep(3)
+    stored = {f.stem: f.read_text(errors="replace") for f in (server.data / "Universe/Vessels").glob("*.txt")}
+    if set(stored) != {merged} or f"crew = {kerbal}" not in stored[merged]:
+        raise AssertionError(f"the server has {[(k, kerbal in v) for k, v in stored.items()]}, not {merged} with {kerbal}")
+
+
+def board_docked(games):
+    """B climbs into the own ship, which is part of A's station since a moment."""
+    boards_while_docking(games, "Probe")
+
+
+def board_docked_to(games):
+    """B climbs into the own ship, to which A's craft docked a moment ago."""
+    boards_while_docking(games, "Station")
+
+
 def behind(path, place, now):
     """How far a place is beside a path of places and times, and how long ago the path was there."""
     found = []
@@ -4691,7 +4734,7 @@ SCENARIOS = {f.__name__: f for f in (
     three_docking, three_aboard, three_agencies, two_against_one, shared_milestones, late_meeting, assemblies, goals, samekerbal,
     spacewalk, props, unheard, onekerbal, board_and_split, steam, steam_password, steam_cold, host_without_lock, host,
     host_goes_back, build_together, build_large, hatch, three_hatch,
-    experiments)}
+    experiments, board_docked, board_docked_to)}
 
 
 def needed_players(name):
