@@ -162,16 +162,6 @@ namespace Server.System
             MessageQueuer.SendToClient<MarkerSrvMsg>(client, message);
         }
 
-        public static void Remove(ClientStructure client, Guid id)
-        {
-            lock (Lock)
-            {
-                if (!_list.Remove(id, client.AgencyId)) return;
-                Save();
-            }
-            SendToAll();
-        }
-
         private static void SendTo(ClientStructure client)
         {
             var message = ServerContext.ServerMessageFactory.CreateNewMessageData<MarkerListMsgData>();
