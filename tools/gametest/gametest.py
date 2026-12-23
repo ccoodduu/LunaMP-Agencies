@@ -2042,18 +2042,26 @@ def burns_up(games):
 
 def guests(games):
     """B is docked to the station of A's agency, with crew aboard. A terminates the station. Only A's game knows it, and B's agency must hear
-    that its kerbals are missing. Needs --preset bases."""
-    host, guest = games
-    for game, site in ((host, "LaunchPad"), (guest, "Runway")):
-        launch(game, STATION, site)
-        game.send("orbit", 120)
-        wait(f"{game.name} is in orbit", 30, lambda: active(game)["situation"] == "ORBITING" and not active(game)["packed"], game)
+    that its kerbals are missing."""
+    separate = {"AgencyKerbalsPerAgency": "true", "AgencyVesselOwnership": "true"}
+    restart_server(games, **separate)
+    try:
+        guests_are_lost(*games)
+    finally:
+        for game in games:
+            to_space_center(game)
+        restart_server(games, **dict.fromkeys(separate, "false"))
+
+
+def guests_are_lost(host, guest):
+    to_orbit(host, 120)
+    to_orbit(guest, 120)
     station, crew = active(host)["id"], active(guest)["crew"]
-    agency = guest.send("agency")["id"]
+    agency = guest.send("agency")["id"].replace("-", "")
     rendezvous(host, guest)
-    set_type(games, active(guest)["id"], "Lander")
+    set_type((host, guest), active(guest)["id"], "Lander")
     dock(guest, station, host)
-    agree(games, "both see one vessel", 20, one_vessel)
+    agree((host, guest), "both see one vessel", 20, one_vessel)
     time.sleep(3)
     for game in (guest, host):
         to_space_center(game)
@@ -2065,8 +2073,8 @@ def guests(games):
     seen = {}
 
     def missing():
-        folder = next(f for f in (server.data / "Universe/Agencies").glob("*/Kerbals") if f.parent.name.replace("-", "") == agency.replace("-", ""))
-        seen.update({"server": server.kerbals(folder.relative_to(server.data / "Universe")), guest.name: guest.send("agency")["kerbals"]})
+        roster = next(f for f in (server.data / "Universe/Agencies").glob("*/Kerbals") if f.parent.name.replace("-", "") == agency)
+        seen.update({"server": server.kerbals(roster.relative_to(server.data / "Universe")), guest.name: guest.send("agency")["kerbals"]})
         return all(states.get(name) == "Missing" for states in seen.values() for name in crew)
 
     try:
