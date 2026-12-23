@@ -305,6 +305,9 @@ namespace LmpClient.Systems.Steam
                     _step = Step.Ask;
                     MainSystem.Singleton.Status = string.Format(Text.Waiting, FriendName);
                     break;
+                case Step.Ask when MainSystem.NetworkState != ClientState.Disconnected:
+                    GiveUp(null); // the player joined another server meanwhile
+                    break;
                 case Step.Ask when _guest.State == SteamGuestState.Open && _guest.PublicServer != null:
                     Connect(Step.ConnectDirectly, _guest.PublicServer);
                     break;
