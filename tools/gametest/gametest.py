@@ -1830,12 +1830,83 @@ def gestures(games):
         both_show("wkC_forward")
 
 
+def rover(games):
+    """A gets a rover at the space center, drives it, and B rides along. While B sits in it A gets no other one. When nobody uses
+    it and A goes away, it is gone. With --preset bases it has a price, and the agency gets that back."""
+    owner, friend = games
+    walkers = walk_from_space_center(games)
+    kerbals, names = ({name: kerbal[what] for name, kerbal in walkers.items()} for what in ("id", "name"))
+    for game in games:
+        for kerbal in kerbals.values():
+            wait(f"{game.name} sees both kerbals", 60, lambda: see(game, kerbal) and not see(game, kerbal)["packed"], game)
+    stand_up(owner, kerbals[owner.name], 0)
+
+    def rovers(game):
+        return [v for v in game.send("dump")["vessels"] if v["type"] == "Rover"]
+
+    def only_rover(what, but=None):
+        for game in games:
+            wait(f"{game.name} sees {what}", 30, lambda: [v for v in rovers(game) if v["loaded"] and not v["packed"] and v["id"] != but], game)
+        time.sleep(5)  # it may fall over or break while it settles
+        seen = [rovers(game) for game in games]
+        if any(len(s) != 1 for s in seen) or seen[0][0]["parts"] != seen[1][0]["parts"] or meters(seen[0][0], seen[1][0]) > 0.5:
+            raise AssertionError(f"not the same rover: {seen}")
+        return seen[0][0]
+
+    funds = [owner.send("agency")["funds"]]
+    owner.send("rover")
+    first = only_rover("a rover")
+    away = meters(first, see(owner, kerbals[owner.name]))
+    print(f"     {first['name']}: {first['parts']} parts, {first['situation']}, {away:.1f} m from the kerbal")
+    if away > 12 or len(owner.send("dump")["vessels"]) != 3:
+        raise AssertionError("the rover is somewhere else, or it lost parts")
+
+    owner.send("rover")
+    second = only_rover("another rover", but=first["id"])
+    funds.append(owner.send("agency")["funds"])
+    owner.send("sitdown", second["id"])
+    owner.until("sits in the rover", 20, lambda s: active(owner)["id"] == second["id"])
+    friend.send("stand", 3, 0, second["id"])
+    time.sleep(3)
+    friend.send("sitdown", second["id"])
+    for game in games:
+        wait(f"{game.name} sees two kerbals in the rover", 30, lambda: len(game.send("seated")) == 2, game)
+    start = see(owner, second["id"])
+    with holding(owner, "WHEEL_THROTTLE_UP"):
+        time.sleep(4)
+    owner.send("hold", "BRAKES", 3)
+    time.sleep(3)
+    ends = [see(game, second["id"]) for game in games]
+    print(f"     drove {meters(start, ends[0]):.1f} m, {meters(*ends):.2f} m apart")
+    if meters(start, ends[0]) < 3 or meters(*ends) > 1:
+        raise AssertionError("the rover did not drive, or the games disagree")
+
+    owner.send("leaveseat", names[owner.name])
+    for game in games:
+        wait(f"{game.name} sees one kerbal in the rover", 30, lambda: game.send("seated") == [names[friend.name]], game)
+    stand_up(owner, active(owner)["id"], 0)
+    owner.send("rover")
+    time.sleep(3)
+    if only_rover("the rover in use")["id"] != second["id"]:
+        raise AssertionError("A got another rover while B used the first")
+
+    friend.send("leaveseat", names[friend.name])
+    for game in games:
+        wait(f"{game.name} sees the empty rover", 30, lambda: not game.send("seated"), game)
+    to_space_center(owner)
+    wait("the rover is gone", 30, lambda: not rovers(friend), friend)
+    funds.append(owner.send("agency")["funds"])
+    print(f"     funds: {funds}")
+    if funds[0] and not (funds[1] < funds[0] - 1000 and funds[0] * 1.0001 > funds[2] > funds[0] - (funds[0] - funds[1]) * 0.2):
+        raise AssertionError("a rover has a price, and the agency gets nearly all of it back")
+
+
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc,
     docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, seat, action_groups, aboard, copilot, board,
     split, delay, repack,
     walk_unpaid,
-    gestures)}
+    gestures, rover)}
 
 
 def health(games):

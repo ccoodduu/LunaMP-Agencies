@@ -34,6 +34,7 @@ namespace LmpClient.Systems.KscWalk
         {
             base.OnEnabled();
             SetupRoutine(new RoutineDefinition(0, RoutineExecution.Update, StartWhenKerbalIsOurs));
+            SetupRoutine(new RoutineDefinition(2000, RoutineExecution.Update, TakeRoverAway));
             GameEvents.onFlightReady.Add(SendWalkingKerbal);
             ToolingClient.KerbalRefused = reason => LunaScreenMsg.PostScreenMessage($"The server did not accept the kerbal, so the others do not see it: {reason}", 15, ScreenMessageStyle.UPPER_CENTER);
         }
@@ -130,6 +131,11 @@ namespace LmpClient.Systems.KscWalk
                 KerbalSystem.Singleton.MessageSender.SendKerbal(vessel.GetVesselCrew().FirstOrDefault());
         }
 
+        private static void TakeRoverAway()
+        {
+            if (HighLogic.LoadedScene == GameScenes.SPACECENTER) KscRover.TakeAwayIfUnused();
+        }
+
         private static bool IsUsedByOther(string kerbal) => LockSystem.LockQuery.KerbalLockExists(kerbal) &&
             !LockSystem.LockQuery.KerbalLockBelongsToPlayer(kerbal, SettingsSystem.CurrentSettings.PlayerName);
 
@@ -138,9 +144,12 @@ namespace LmpClient.Systems.KscWalk
         /// </summary>
         private static Vessel OwnKerbalOutside() => FlightGlobals.Vessels.FirstOrDefault(v => v && v.isEVA
             && v.id == SettingsSystem.CurrentSettings.WalkingVessel && v.LandedOrSplashed
-            && v.mainBody == FlightGlobals.GetHomeBody() && Vector3d.Distance(v.GetWorldPos3D(), LaunchPad().Position) < ReachMeters
+            && IsNearLaunchPad(v)
             && !LockSystem.LockQuery.ControlLockExists(v.id)
             && (!AgencySystem.OwnershipEnabled || AgencySystem.Singleton.CanControlVessel(v.id)));
+
+        internal static bool IsNearLaunchPad(Vessel vessel) => vessel.mainBody == FlightGlobals.GetHomeBody()
+            && Vector3d.Distance(vessel.GetWorldPos3D(), LaunchPad().Position) < ReachMeters;
 
         private static IEnumerable<string> KerbalsAtHome()
         {

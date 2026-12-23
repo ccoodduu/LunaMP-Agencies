@@ -355,6 +355,7 @@
     <Compile Include="Systems\CraftLibrary\CraftQuarantine.cs" />
     <Compile Include="Systems\KscScene\KscSceneEvents.cs" />
     <Compile Include="Systems\KscScene\KscSceneSystem.cs" />
+    <Compile Include="Systems\KscWalk\KscRover.cs" />
     <Compile Include="Systems\KscWalk\KscWalkSystem.cs" />
     <Compile Include="Systems\Screenshot\ScreenshotStructures.cs" />
     <Compile Include="Systems\Screenshot\ScreenshotMessageHandler.cs" />

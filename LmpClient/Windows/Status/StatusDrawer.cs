@@ -52,6 +52,9 @@ namespace LmpClient.Windows.Status
             foreach (var gesture in Gestures.All)
                 if (GUILayout.Button(gesture.Key))
                     Gestures.Play(gesture.Value);
+            GUI.enabled = KscRover.Available;
+            if (GUILayout.Button(StatusTexts.RoverBtnTxt))
+                KscRover.Bring();
             GUI.enabled = true;
             GUILayout.EndHorizontal();
         }
