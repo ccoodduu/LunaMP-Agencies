@@ -30,7 +30,7 @@ ROOT = Path(os.environ.get("KSP_TEST_ROOT", Path.home() / "KSP-TestInstalls"))
 STEAM = Path(os.environ.get("KSP_DIR", r"C:\Program Files (x86)\Steam\steamapps\common\Kerbal Space Program" if WINDOWS
                             else ROOT / "ksp"))
 WINE = [] if WINDOWS else ["wine"]
-PORT = 8931
+PORT, SERVER_PORT = 8931, 8932  # the first is that of internet.py, or also the server
 IDLE_SECONDS = 600
 
 # KSP rewrites these, and writing through a hard link would change the Steam install.
@@ -160,7 +160,7 @@ def add_dlc_part(install):
 
 
 class Server:
-    def __init__(self, run_dir, source, zips, game_mode, preset):
+    def __init__(self, run_dir, source, zips, game_mode, preset, port):
         self.data, self.log = run_dir / "server", run_dir / "server.log"
         self.folder = source / "Server/bin/Release/net10.0"
         if zips:
@@ -168,7 +168,7 @@ class Server:
             self.folder = run_dir / "unpacked/LMPServer"
         (self.data / "Config").mkdir(parents=True)
         for kind, body in {
-            "Connection": f"<ListenAddress>127.0.0.1</ListenAddress><Port>{PORT}</Port><Upnp>false</Upnp>",
+            "Connection": f"<ListenAddress>127.0.0.1</ListenAddress><Port>{port}</Port><Upnp>false</Upnp>",
             "MasterServer": "<RegisterWithMasterServer>false</RegisterWithMasterServer>",
             "Website": "<EnableWebsite>false</EnableWebsite>",
             # Vessels inside the safety bubble around a launch site are not sent to the other players.
@@ -1688,7 +1688,7 @@ def health(games):
     return report
 
 
-def run(names, instances, mods, headless, screenshots_of, source, zips, game_mode, preset, rounds):
+def run(names, instances, mods, headless, screenshots_of, source, zips, game_mode, preset, rounds, ping):
     run_dir = REPO / "tools/gametest/runs" / datetime.now().strftime("%Y%m%d-%H%M%S")
     run_dir.mkdir(parents=True)
     print("run", run_dir, flush=True)
@@ -1707,7 +1707,8 @@ def run(names, instances, mods, headless, screenshots_of, source, zips, game_mod
         display = subprocess.Popen(["Xvfb", ":99", "-screen", "0", "1280x1024x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         wait("the display starts", 10, Path("/tmp/.X11-unix/X99").exists)
     global server
-    server, games, failed = Server(run_dir, source, zips, game_mode, preset), [], False
+    server, games, failed = Server(run_dir, source, zips, game_mode, preset, SERVER_PORT if ping else PORT), [], False
+    internet = ping and subprocess.Popen([sys.executable, str(REPO / "tools/gametest/internet.py"), str(PORT), str(SERVER_PORT), str(ping), "1"])
     try:
         for name in instances:
             games.append(Game(name, run_dir, headless and name != screenshots_of, name == screenshots_of))
@@ -1733,6 +1734,8 @@ def run(names, instances, mods, headless, screenshots_of, source, zips, game_mod
         for game in games:
             game.stop()
         server.stop()
+        if internet:
+            internet.kill()
         if not WINDOWS:
             # The next run starts as soon as the lock is free, so nothing of this one may be left.
             subprocess.run(["wineserver", "-k"], env=game_environment())
@@ -1762,6 +1765,7 @@ def main():
                                                               "but only its screenshots. Choose the one that watches (B)")
     parser.add_argument("--rounds", type=int, default=1, help="soak run: repeat all scenarios after the first so many times, and "
                                                               "print memory and exceptions")
+    parser.add_argument("--ping", type=int, default=0, metavar="MS", help="play as over the internet, with this ping and 1 percent lost packets")
     parser.add_argument("--no-idle-check", action="store_true")
     parser.add_argument("--wait-idle", type=float, default=0, metavar="HOURS", help="wait this long for the PC to be idle")
     args = parser.parse_args()
@@ -1775,7 +1779,7 @@ def main():
     if not args.no_idle_check and idle_seconds() < IDLE_SECONDS:
         sys.exit(f"The PC was used {idle_seconds():.0f} s ago; not starting the game.")
     sys.exit(run(args.scenarios, instances, [m for m in args.mods.split(",") if m],
-                 args.headless or not WINDOWS, args.screenshots, args.source.resolve(), args.zips and args.zips.resolve(), args.game_mode, args.preset, args.rounds))
+                 args.headless or not WINDOWS, args.screenshots, args.source.resolve(), args.zips and args.zips.resolve(), args.game_mode, args.preset, args.rounds, args.ping))
 
 
 if __name__ == "__main__":
