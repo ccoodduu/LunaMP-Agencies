@@ -18,9 +18,12 @@ namespace ServerTest
         private readonly Guid _station = Guid.NewGuid();
         private readonly Guid _outside = Guid.NewGuid();
 
+        private bool _modControl;
+
         [TestInitialize]
         public void Setup()
         {
+            _modControl = GeneralSettings.SettingsStore.ModControl;
             GeneralSettings.SettingsStore.ModControl = false;
             VesselStoreSystem.CurrentVessels.Clear();
         }
@@ -28,7 +31,7 @@ namespace ServerTest
         [TestCleanup]
         public void Cleanup()
         {
-            GeneralSettings.SettingsStore.ModControl = true;
+            GeneralSettings.SettingsStore.ModControl = _modControl;
             VesselStoreSystem.CurrentVessels.Clear();
         }
 
