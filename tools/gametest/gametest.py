@@ -2957,6 +2957,54 @@ def unheard(games):
     in_one_place("after a new connection")
 
 
+def in_order(frames, column):
+    """What a column of the recorded frames shows, one entry for each change: how often, how long, and what."""
+    runs = []
+    for frame in frames:
+        if not runs or runs[-1][0] != frame[column]:
+            runs.append([frame[column], frame[0], 0])
+        runs[-1][2] += 1
+    ends = [run[1] for run in runs[1:]] + [frames[-1][0]]
+    return [f"{what} {count}x {(end - start) * 1000:.0f} ms" for (what, start, count), end in zip(runs, ends)]
+
+
+def largest_step(frames, column):
+    """The largest distance between the places in two frames after each other, and which frames."""
+    return max(((round(math.dist(a[column], b[column]), 2), i) for i, (a, b) in enumerate(zip(frames, frames[1:])) if a[column] and b[column]),
+               default=(0, 0))
+
+
+def hatch(games):
+    """B goes outside through a hatch of FreeIva and comes back through it. Needs --mods FreeIva,ModuleManager."""
+    pilot, passenger = games
+    station = station_with_both(games)
+    kerbal = passenger.send("aboard")["own"]
+    walk(pilot, 1)
+    walk(passenger, 0.5)
+
+    def recorded(what, how, seconds):
+        for game in games:
+            game.send("follow", kerbal, station)
+        time.sleep(0.5)
+        how()
+        time.sleep(seconds)
+        frames = {g.name: g.send("followed") for g in games}
+        (pilot.run_dir / f"hatch {what}.json").write_text(json.dumps(frames))
+        for name, seen in frames.items():
+            print(f"     {what}, {name}: {', '.join(in_order(seen, 4))}; {', '.join(in_order(seen, 1))}; largest step of the kerbal "
+                  f"{largest_step(seen, 5)}, of the view {largest_step(seen, 2)}, of its direction {largest_step(seen, 3)}")
+        return frames
+
+    exits = [i for i, h in enumerate(passenger.send("freeiva", "hatches")) if h["outside"]]
+    print(f"     {len(exits)} hatches lead outside")
+    passenger.send("freeiva", "gohatch", exits[0])
+    time.sleep(2)
+    recorded("out", lambda: passenger.send("freeiva", "open", exits[0]), 5)
+    print(f"     {active(passenger)['type']} {active(passenger)['name']}")
+    recorded("in", lambda: passenger.send("hold", "EVA_Board", 0.2), 5)
+    print(f"     {active(passenger)['type']} {active(passenger)['name']} {passenger.send('freeiva', 'state')}")
+
+
 def onekerbal(games):
     """A station with one kerbal: A is the kerbal, B has none and looks through its eyes. A goes outside and comes back, and B can look again."""
     pilot, guest = games
@@ -4292,7 +4340,7 @@ SCENARIOS = {f.__name__: f for f in (
     missing_part, fairings, hidden_craft, regroup, presets, same_mods, guests, burns_up, three_meet, three_on_foot, three_warp,
     three_docking, three_aboard, three_agencies, two_against_one, shared_milestones, late_meeting, assemblies, goals, samekerbal,
     spacewalk, props, unheard, onekerbal, board_and_split, steam, steam_password, steam_cold, host_without_lock, host,
-    host_goes_back)}
+    host_goes_back, hatch)}
 
 
 def needed_players(name):

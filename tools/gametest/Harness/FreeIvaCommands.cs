@@ -9,7 +9,7 @@ namespace LmpTestHarness
 {
     /// <summary>
     /// Drives FreeIva through reflection, so the harness also loads without it: unbuckle, walk &lt;seconds&gt;, turn &lt;degrees&gt;, look &lt;kerbal&gt;,
-    /// hatches, open &lt;hatch&gt;, sit &lt;part&gt; &lt;seat&gt;, go &lt;part&gt; &lt;seat&gt; (stands where that seat is, as if it had walked there), state,
+    /// hatches, gohatch &lt;hatch&gt; (stands in front of it and looks at it), open &lt;hatch&gt;, sit &lt;part&gt; &lt;seat&gt;, go &lt;part&gt; &lt;seat&gt; (stands where that seat is, as if it had walked there), state,
     /// props (the things to take, by part and number), prop &lt;part&gt; &lt;number&gt; (where it is), grab &lt;part&gt; &lt;number&gt;, throw.
     /// </summary>
     internal static class FreeIvaCommands
@@ -42,6 +42,9 @@ namespace LmpTestHarness
                 case "open":
                     var hatch = Hatches()[int.Parse(args[1])];
                     AccessTools.Method(hatch.GetType(), "SetDesiredOpen").Invoke(hatch, new object[] { true });
+                    break;
+                case "gohatch":
+                    GoToHatch((Component)AccessTools.Field(addon, "KerbalIva").GetValue(instance), Hatches()[int.Parse(args[1])]);
                     break;
                 case "props":
                     return FlightGlobals.ActiveVessel.parts.Where(p => p.internalModel != null)
@@ -91,6 +94,14 @@ namespace LmpTestHarness
 
         private static List<InternalModule> Hatches() => FlightGlobals.ActiveVessel.parts.Where(p => p.internalModel != null)
             .SelectMany(p => p.internalModel.GetComponentsInChildren(AccessTools.TypeByName("FreeIva.FreeIvaHatch"))).Cast<InternalModule>().ToList();
+
+        private static void GoToHatch(Component body, InternalModule hatch)
+        {
+            var inwards = (Vector3)AccessTools.Field(hatch.GetType(), "inwardsDirection").GetValue(hatch);
+            body.transform.position = hatch.transform.TransformPoint(inwards * 0.4f);
+            AccessTools.Method(body.GetType(), "SetCameraOrientation").Invoke(body,
+                new object[] { Quaternion.LookRotation(-hatch.transform.TransformDirection(inwards), hatch.internalModel.transform.up) });
+        }
 
         private static InternalSeat Seat(string[] args) => PartOf(args).internalModel.seats[int.Parse(args[2])];
 

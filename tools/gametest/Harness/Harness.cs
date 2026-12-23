@@ -125,6 +125,8 @@ namespace LmpTestHarness
             _verbs["seat"] = AboardCommands.Seat;
             _verbs["decouple"] = AboardCommands.Decouple;
             _verbs["rebuild"] = _ => AboardCommands.Rebuild();
+            _verbs["follow"] = PassageRecorder.Follow;
+            _verbs["followed"] = _ => PassageRecorder.Followed();
             _verbs["agency"] = _ => AgencyCommands.State();
             _verbs["share"] = AgencyCommands.ShareCraft;
             _verbs["agencysend"] = AgencyCommands.Send;
