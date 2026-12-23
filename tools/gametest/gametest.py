@@ -3819,13 +3819,15 @@ def fast(games):
         fall_far_behind(watcher, pilot, 2)
         pilot.send("cruise", -300, rocket)
         time.sleep(1)
-        booster = pilot.send("decouple", "solidBooster")
         dropped = time.time()
+        booster = pilot.send("decouple", "solidBooster")
+        watcher.send("track", booster)  # begins with the first frame that has it
         pilot.send("cruise", -300, rocket, booster)
-        wait(f"{watcher.name} sees the booster leave", 15, lambda: see(watcher, rocket)["parts"] < parts, watcher)
-        print(f"     {watcher.name} sees the booster leave after {time.time() - dropped:.1f} s", flush=True)
-        if time.time() - dropped > 1.5:
-            faults.append(f"the booster left {time.time() - dropped:.1f} s late")
+        wait(f"{watcher.name} sees the booster leave", 15, lambda: see(watcher, rocket)["parts"] < parts and watcher.send("tracked"), watcher)
+        late = watcher.send("tracked")[0][0] - dropped
+        print(f"     {watcher.name} sees the booster leave after {late:.1f} s", flush=True)
+        if late > 1.5:
+            faults.append(f"the booster left {late:.1f} s late")
         measure("the rocket beside its booster", -300, rocket, booster)
         pilot.send("cruise", 20, rocket)
         time.sleep(3)
