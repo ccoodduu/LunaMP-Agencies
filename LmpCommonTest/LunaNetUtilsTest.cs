@@ -8,6 +8,15 @@ namespace LmpCommonTest
     [TestClass]
     public class LunaNetUtilsTest
     {
+        [TestMethod]
+        public void OwnAddressesAreThisComputer()
+        {
+            Assert.IsTrue(LunaNetUtils.IsThisComputer(IPAddress.Loopback));
+            Assert.IsTrue(LunaNetUtils.IsThisComputer(IPAddress.Loopback.MapToIPv6()));
+            Assert.IsTrue(LunaNetUtils.IsThisComputer(LunaNetUtils.GetOwnInternalIPv4Address()));
+            Assert.IsFalse(LunaNetUtils.IsThisComputer(IPAddress.Parse("8.8.8.8")));
+        }
+
         [TestMethod, Timeout(30000)]
         public void LidgrenStartsAgainWhileItStillEndsTheLastConnection()
         {

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Net;
 
@@ -33,8 +34,12 @@ namespace LmpCommon.Steam
         private readonly object _lock = new object();
         private readonly HashSet<ulong> _invited = new HashSet<ulong>();
         private SteamGuests _guests;
+        private readonly Func<IPAddress, bool> _isThisComputer;
         private IPEndPoint _server;
+        private bool _serverIsHere;
         private SteamRefusal? _refuses = SteamRefusal.NotOnServer;
+
+        public SteamRules(Func<IPAddress, bool> isThisComputer = null) => _isThisComputer = isThisComputer ?? LunaNetUtils.IsThisComputer;
 
         public SteamGuests Guests
         {
@@ -72,10 +77,11 @@ namespace LmpCommon.Steam
         {
             lock (_lock)
             {
+                if (!Equals(server, _server)) _serverIsHere = server != null && _isThisComputer(server.Address);
                 _server = server;
                 _refuses = server == null ? SteamRefusal.NotOnServer
                     : isGuest ? SteamRefusal.IsGuest
-                    : onlyThroughHost && !IPAddress.IsLoopback(TunnelFrame.Unmapped(server.Address)) ? SteamRefusal.OnlyThroughHost
+                    : onlyThroughHost && !_serverIsHere ? SteamRefusal.OnlyThroughHost
                     : (SteamRefusal?)null;
             }
         }

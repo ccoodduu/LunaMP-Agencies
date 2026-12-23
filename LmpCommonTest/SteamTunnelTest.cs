@@ -69,6 +69,13 @@ namespace LmpCommonTest
             Assert.IsNull(rules.Refuses, "the host plays on the computer of the server");
             rules.Plays(new IPEndPoint(IPAddress.Loopback.MapToIPv6(), 8800), false, true);
             Assert.IsNull(rules.Refuses, "Lidgren writes 127.0.0.1 as ::ffff:127.0.0.1");
+
+            var home = IPAddress.Parse("192.168.1.5");
+            rules = new SteamRules(address => address.Equals(home));
+            rules.Plays(new IPEndPoint(home, 8800), false, true);
+            Assert.IsNull(rules.Refuses, "the host uses the address in the home network");
+            rules.Plays(new IPEndPoint(IPAddress.Parse("192.168.1.6"), 8800), false, true);
+            Assert.AreEqual(SteamRefusal.OnlyThroughHost, rules.Refuses);
             foreach (var onlyThroughHost in new[] { true, false })
             {
                 rules.Plays(Local, true, onlyThroughHost);

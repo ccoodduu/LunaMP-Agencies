@@ -41,6 +41,23 @@ namespace LmpCommon
         }
 
         /// <summary>
+        /// Whether the address is one of this computer. The public address of a router is not.
+        /// </summary>
+        public static bool IsThisComputer(IPAddress address)
+        {
+            if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
+            if (IPAddress.IsLoopback(address)) return true;
+            try
+            {
+                return NetworkInterface.GetAllNetworkInterfaces().SelectMany(i => i.GetIPProperties().UnicastAddresses).Any(a => a.Address.Equals(address));
+            }
+            catch (NetworkInformationException)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
         /// Starts Lidgren. Right after a failed connection it is still ending the last one, and Start() does nothing then.
         /// </summary>
         public static void StartAndWait(this NetPeer peer)

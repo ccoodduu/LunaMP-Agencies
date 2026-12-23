@@ -28,7 +28,7 @@ Valve's relay when there is no direct way). We use that and ship no Steam librar
   while playing. Outside the main menu the game asks first, then saves and leaves like KSP's own menu. If joining fails, one sentence says why.
 - **Who decides.** The player: a setting says whether friends, only those whom they invited, or nobody may join through their game. Others get
   no answer. The server's host: with `SteamOnlyThroughHost` in `GeneralSettings.xml` only a player on the server's own computer can bring
-  friends; off by default. The server still decides who may play. Its password is asked of the guest once and not passed on by the friend.
+  friends, connected to an address of that computer; off by default. The server still decides who may play. Its password is asked of the guest once and not passed on by the friend.
 - **Messages.** The server's setting is one bit at the end of LMP's settings, written only when it is on, so other versions still understand each
   other. Between the two games over Steam: `Hello` (version), `Welcome` (public address of the server or none), `Refused` (reason), `Data`
   (packet, part, parts) and `Bye`, each with a random number that the guest chose for this connection. Nothing is saved on the server.
