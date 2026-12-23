@@ -322,6 +322,7 @@ namespace Server
                 LunaLog.Fatal(e is HandledException ? e.Message : $"Error in main server thread, Exception: {e}");
                 if (RestorePointSystem.All().Count > 0)
                     LunaLog.Normal("If the server does not start any more, go back to a restore point: see \"Going back\" in INSTALL.md, or start it with --list-points");
+                if (Environment.ExitCode == Supervisor.RestartExitCode) return;
                 Environment.ExitCode = 1;
                 if (OperatingSystem.IsWindows()) Console.ReadLine(); //Avoid closing automatically
             }
