@@ -121,7 +121,7 @@ namespace LmpCommonTest
         [DataRow("2a00:1450:400f::1", true)]
         public void OnlyAnAddressOnTheInternetIsTold(string address, bool told)
         {
-            var frame = TunnelFrame.Welcome(7, new IPEndPoint(IPAddress.Parse(address), 8801));
+            var frame = TunnelFrame.Welcome(7, 9, new IPEndPoint(IPAddress.Parse(address), 8801));
             var server = TunnelFrame.PublicServer(frame, frame.Length);
             Assert.AreEqual(told ? new IPEndPoint(TunnelFrame.Unmapped(IPAddress.Parse(address)), 8801) : null, server);
         }
@@ -129,8 +129,8 @@ namespace LmpCommonTest
         [TestMethod]
         public void AnAddressThatIsNotOnTheInternetIsNotBelieved()
         {
-            var frame = TunnelFrame.Welcome(7, Remote);
-            new byte[] { 192, 168, 1, 1 }.CopyTo(frame, 5);
+            var frame = TunnelFrame.Welcome(7, 9, Remote);
+            new byte[] { 192, 168, 1, 1 }.CopyTo(frame, 9);
             Assert.IsNull(TunnelFrame.PublicServer(frame, frame.Length));
             Assert.IsNull(TunnelFrame.PublicServer(frame, 5));
             Assert.IsNull(TunnelFrame.PublicServer(frame, 6));
@@ -310,6 +310,12 @@ namespace LmpCommonTest
             var welcome = Ask(Guest);
             Assert.AreEqual(SteamGuestState.Open, welcome.State);
             Assert.AreEqual(Remote, welcome.PublicServer);
+            var number = welcome.ServerNumber;
+            rules.Plays(Local, false, false);
+            Assert.AreNotEqual(number, Ask(Guest).ServerNumber, "another server");
+            rules.Plays(null, false, false);
+            rules.Plays(Remote, false, false);
+            Assert.AreEqual(number, Ask(Guest).ServerNumber, "the first one again");
 
             rules.Guests = SteamGuests.Invited;
             Assert.AreEqual(SteamGuestState.NoAnswer, Ask(Guest).State);

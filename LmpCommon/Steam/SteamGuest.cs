@@ -27,7 +27,7 @@ namespace LmpCommon.Steam
         private readonly ISteamPackets _steam;
         private readonly TimeSpan _patience;
         private readonly Action<string> _log;
-        private readonly uint _connection = TunnelFrame.Read(Guid.NewGuid().ToByteArray(), 0) | 1;
+        private readonly uint _connection = TunnelFrame.RandomNumber();
         private readonly TunnelSocket _socket = TunnelSocket.OnThisComputer();
         private readonly PacketParts _sent, _received;
         private readonly byte[] _buffer = new byte[ushort.MaxValue];
@@ -63,6 +63,9 @@ namespace LmpCommon.Steam
 
         /// <summary>In the state Open the address of the server on the internet, or null when only the friend can reach it.</summary>
         public IPEndPoint PublicServer => _publicServer;
+
+        /// <summary>In the state Open: another number is another server.</summary>
+        public uint ServerNumber { get; private set; }
 
         /// <summary>Steam knows that the friend cannot be reached.</summary>
         public void Unreachable() => Interlocked.CompareExchange(ref _state, (int)SteamGuestState.NoAnswer, (int)SteamGuestState.Asking);
@@ -137,6 +140,7 @@ namespace LmpCommon.Steam
                         _socket.Send(packet, _lmp);
                         break;
                     case FrameType.Welcome when State == SteamGuestState.Asking:
+                        ServerNumber = TunnelFrame.ServerNumber(_buffer, length);
                         _publicServer = TunnelFrame.PublicServer(_buffer, length);
                         _state = (int)SteamGuestState.Open;
                         break;

@@ -26,7 +26,7 @@ namespace LmpCommon.Steam
         /// <summary>Two channels, because a player can bring one friend and ask another.</summary>
         internal const int ToHost = 11, ToGuest = 12;
         internal const int ConnectionAt = 1;
-        private const int BodyAt = ConnectionAt + 4;
+        private const int BodyAt = ConnectionAt + 4, AddressAt = BodyAt + 4;
 
         internal static byte[] Hello(uint connection) => Frame(FrameType.Hello, connection, Version);
 
@@ -35,18 +35,20 @@ namespace LmpCommon.Steam
         internal static byte[] Bye(uint connection) => Frame(FrameType.Bye, connection);
 
         /// <param name="server">Told to the friend when it is on the internet, so that they can connect to it directly</param>
-        internal static byte[] Welcome(uint connection, IPEndPoint server)
+        /// <param name="number">See <see cref="SteamRules.ServerNumber"/></param>
+        internal static byte[] Welcome(uint connection, uint number, IPEndPoint server)
         {
             var address = Unmapped(server.Address);
-            if (!IsPublic(address)) return Frame(FrameType.Welcome, connection);
-
-            var bytes = address.GetAddressBytes();
-            var body = new byte[bytes.Length + 2];
-            bytes.CopyTo(body, 0);
-            body[bytes.Length] = (byte)server.Port;
-            body[bytes.Length + 1] = (byte)(server.Port >> 8);
+            var bytes = IsPublic(address) ? address.GetAddressBytes() : new byte[0];
+            var body = new byte[4 + bytes.Length + 2];
+            Write(body, 0, number);
+            bytes.CopyTo(body, 4);
+            body[body.Length - 2] = (byte)server.Port;
+            body[body.Length - 1] = (byte)(server.Port >> 8);
             return Frame(FrameType.Welcome, connection, body);
         }
+
+        internal static uint ServerNumber(byte[] frame, int length) => length < AddressAt ? 0 : Read(frame, BodyAt);
 
         internal static uint Connection(byte[] frame, int length) => length < BodyAt ? 0 : Read(frame, ConnectionAt);
 
@@ -58,11 +60,11 @@ namespace LmpCommon.Steam
         /// </summary>
         internal static IPEndPoint PublicServer(byte[] frame, int length)
         {
-            var size = length - BodyAt - 2;
+            var size = length - AddressAt - 2;
             if (size != 4 && size != 16) return null;
 
             var address = new byte[size];
-            Buffer.BlockCopy(frame, BodyAt, address, 0, size);
+            Buffer.BlockCopy(frame, AddressAt, address, 0, size);
             var server = new IPEndPoint(Unmapped(new IPAddress(address)), frame[length - 2] | frame[length - 1] << 8);
             return server.Port != 0 && IsPublic(server.Address) ? server : null;
         }
@@ -84,6 +86,8 @@ namespace LmpCommon.Steam
                 || bytes[0] == 172 && (bytes[1] & 0xF0) == 16
                 || bytes[0] == 192 && bytes[1] == 168);
         }
+
+        internal static uint RandomNumber() => Read(Guid.NewGuid().ToByteArray(), 0) | 1;
 
         internal static uint Read(byte[] frame, int at) => (uint)(frame[at] | frame[at + 1] << 8 | frame[at + 2] << 16 | frame[at + 3] << 24);
 

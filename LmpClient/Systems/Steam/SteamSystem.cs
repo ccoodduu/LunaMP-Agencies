@@ -33,7 +33,7 @@ namespace LmpClient.Systems.Steam
         /// <summary>How long we go on answering friends while nobody can join.</summary>
         private const float SecondsToAnswer = 30;
 
-        private readonly Dictionary<ulong, string> _passwords = new Dictionary<ulong, string>();
+        private readonly Dictionary<(ulong Friend, uint Server), string> _passwords = new Dictionary<(ulong, uint), string>();
         private ulong? _commandLineFriend;
         private bool _broken;
         private float _nextLook;
@@ -45,6 +45,7 @@ namespace LmpClient.Systems.Steam
         private bool _throughFriend;
         private Step _step;
         private ulong _friend;
+        private uint _server;
 
         public SteamSystem() => SetupRoutine(new RoutineDefinition(0, RoutineExecution.Update, FollowSteam));
 
@@ -220,8 +221,7 @@ namespace LmpClient.Systems.Steam
             Join(friend);
         }
 
-        /// <param name="password">Of the server, or null for the one that was used last</param>
-        public void Join(ulong friend, string password = null)
+        public void Join(ulong friend)
         {
             if (Link == null || !Link.IsFriend(friend))
             {
@@ -229,16 +229,19 @@ namespace LmpClient.Systems.Steam
                 return;
             }
 
-            if (password != null) _passwords[friend] = password;
             NeedsPassword = false;
             if (InGame) AskPlayer(friend);
             else Begin(friend);
         }
 
         /// <summary>
-        /// The same friend once more, with the password that the server wanted.
+        /// The same friend once more, with the password that the server wanted. If the friend is on another server now, that one does not get it.
         /// </summary>
-        public void JoinAgain(string password) => Join(_friend, password);
+        public void JoinAgain(string password)
+        {
+            _passwords[(_friend, _server)] = password;
+            Join(_friend);
+        }
 
         private void AskPlayer(ulong friend)
         {
@@ -336,7 +339,8 @@ namespace LmpClient.Systems.Steam
         {
             _step = step;
             _throughFriend = step == Step.ConnectThroughFriend;
-            _passwords.TryGetValue(_friend, out var password);
+            _server = _guest.ServerNumber;
+            _passwords.TryGetValue((_friend, _server), out var password);
             NetworkConnection.ConnectToServer(new[] { server }, password ?? "");
         }
 

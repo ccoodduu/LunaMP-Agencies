@@ -151,7 +151,7 @@ namespace LmpCommon.Steam
                 _log($"Steam host: a friend joins through this game, {_guests.Count} in all");
             }
 
-            if (_server != null) SendTo(player, TunnelFrame.Welcome(connection, _server));
+            if (_server != null) SendTo(player, TunnelFrame.Welcome(connection, _rules.ServerNumber, _server));
         }
 
         private bool ReceiveFromServer(Guest guest)

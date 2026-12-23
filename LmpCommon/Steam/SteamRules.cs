@@ -37,6 +37,7 @@ namespace LmpCommon.Steam
         private readonly Func<IPAddress, bool> _isThisComputer;
         private IPEndPoint _server;
         private bool _serverIsHere;
+        private readonly Dictionary<IPEndPoint, uint> _numbers = new Dictionary<IPEndPoint, uint>();
         private SteamRefusal? _refuses = SteamRefusal.NotOnServer;
 
         public SteamRules(Func<IPAddress, bool> isThisComputer = null) => _isThisComputer = isThisComputer ?? LunaNetUtils.IsThisComputer;
@@ -59,6 +60,14 @@ namespace LmpCommon.Steam
             get { lock (_lock) return _refuses == null ? _server : null; }
         }
 
+        /// <summary>
+        /// Tells the servers of this player apart, without saying where they are. A friend's game keeps the password for one server only.
+        /// </summary>
+        public uint ServerNumber
+        {
+            get { lock (_lock) return _server == null ? 0 : _numbers[_server]; }
+        }
+
         /// <summary>Whether Steam shows friends that they can join.</summary>
         public bool ShowsJoin
         {
@@ -79,6 +88,7 @@ namespace LmpCommon.Steam
             {
                 if (!Equals(server, _server)) _serverIsHere = server != null && _isThisComputer(server.Address);
                 _server = server;
+                if (server != null && !_numbers.ContainsKey(server)) _numbers[server] = TunnelFrame.RandomNumber();
                 _refuses = server == null ? SteamRefusal.NotOnServer
                     : isGuest ? SteamRefusal.IsGuest
                     : onlyThroughHost && !_serverIsHere ? SteamRefusal.OnlyThroughHost
