@@ -2284,7 +2284,7 @@ def shared_milestones(games):
     everything_once("after the launches")
     for game in games:
         game.send("ignite")  # a record of speed begins small, and then grows
-    time.sleep(1.5)
+        time.sleep(1)  # what two members reach within one ping is paid to both
     for game, kilometers in zip(games, (120, 200)):  # too far apart to meet
         game.send("orbit", kilometers)
     time.sleep(12)  # the boosters burn out

@@ -20,7 +20,7 @@ with sub-nodes such as `Kerbin/Orbit`. It also asks this tree which contracts ar
   meet in orbit both games notice it, and the first of the two names counts. The server stores it for that player's agency.
 - **Messages.** No new one. The server passes `AchievementsUpdate` on to the members of the agency instead of to everybody. A record is
   sent when KSP pays for a step of it. The server merges a report with what it has: completed stays completed, sub-milestones stay, the
-  higher record counts. So two reports that cross take nothing away.
+  higher record counts. So two reports that cross take nothing away. What two members reach within the time of a ping is still paid to both.
 - **A player who joins later** gets `ProgressTracking` of the agency with the other scenarios of the agency.
 - **Optional mods.** Not involved. A sub-node that a client does not know is skipped, like a whole node before.
 
