@@ -66,6 +66,15 @@ namespace LmpClient.Systems.VesselUndockSys
         #region Public methods
 
         /// <summary>
+        /// The new vessel follows its undocking, but every system has its own message queue. Call this method before loading a new vessel
+        /// </summary>
+        public void HandleReceivedUndocks()
+        {
+            ReadAndHandleAllReceivedMessages();
+            ProcessVesselUndocks();
+        }
+
+        /// <summary>
         /// Removes a vessel from the system
         /// </summary>
         public void RemoveVessel(Guid vesselId)

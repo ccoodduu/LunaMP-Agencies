@@ -19,6 +19,7 @@ namespace LmpCommon.Message.Data.Vessel
         public int Trigger;
         public Guid OperationId;
         public Guid GrantId;
+        /// <summary>Empty in a message with an operation: the docking failed in the game of the player who docked</summary>
         public byte[] MergedVesselData = Array.Empty<byte>();
 
         public override string ClassName { get; } = nameof(VesselCoupleMsgData);
@@ -33,7 +34,7 @@ namespace LmpCommon.Message.Data.Vessel
             lidgrenMsg.Write(SubspaceId);
             lidgrenMsg.Write(Trigger);
             if(OperationId!=Guid.Empty) {
-                if(MergedVesselData.Length==0 || MergedVesselData.Length>VesselOwnershipPolicy.MaxMergedVesselBytes) throw new System.IO.InvalidDataException();
+                if(MergedVesselData.Length>VesselOwnershipPolicy.MaxMergedVesselBytes) throw new System.IO.InvalidDataException();
                 GuidUtil.Serialize(OperationId,lidgrenMsg); GuidUtil.Serialize(GrantId,lidgrenMsg); lidgrenMsg.Write(MergedVesselData.Length); lidgrenMsg.Write(MergedVesselData);
             }
         }
@@ -50,7 +51,7 @@ namespace LmpCommon.Message.Data.Vessel
             OperationId=Guid.Empty; GrantId=Guid.Empty; MergedVesselData=Array.Empty<byte>();
             if(lidgrenMsg.Position<lidgrenMsg.LengthBits) {
                 VesselOwnershipWire.Require(lidgrenMsg,288); OperationId=GuidUtil.Deserialize(lidgrenMsg); GrantId=GuidUtil.Deserialize(lidgrenMsg);
-                int count=lidgrenMsg.ReadInt32(); if(OperationId==Guid.Empty || count<1 || count>VesselOwnershipPolicy.MaxMergedVesselBytes) throw new System.IO.InvalidDataException();
+                int count=lidgrenMsg.ReadInt32(); if(OperationId==Guid.Empty || count<0 || count>VesselOwnershipPolicy.MaxMergedVesselBytes) throw new System.IO.InvalidDataException();
                 VesselOwnershipWire.Require(lidgrenMsg,count*8); MergedVesselData=lidgrenMsg.ReadBytes(count);
             }
         }

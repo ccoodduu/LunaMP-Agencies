@@ -1,6 +1,8 @@
 ﻿using KSP.UI.Screens.Flight;
 using LmpClient.Extensions;
 using LmpClient.Systems.Aboard;
+using LmpClient.Systems.Lock;
+using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.VesselPositionSys;
 using LmpClient.Utilities;
 using System;
@@ -714,6 +716,11 @@ namespace LmpClient.VesselUtilities
             if (existingVessel != null)
             {
                 hadExistingVessel = true;
+                // The player who updates a vessel decides about it. A copy that another player sent earlier must not undo that
+                if (existingVessel.loaded && LockSystem.LockQuery.UpdateLockBelongsToPlayer(existingVessel.id, SettingsSystem.CurrentSettings.PlayerName) &&
+                    CrewSeats.BringsNothing(existingVessel, vesselProto))
+                    return VesselLoadOutcome.UnchangedEarlyOut;
+
                 // Compute structural counts using the in-world ProtoVessel as the source of truth
                 // when the existing vessel is unloaded/packed. For unloaded vessels (every vessel
                 // in the Tracking Station, every non-active vessel in flight) Vessel.parts is
