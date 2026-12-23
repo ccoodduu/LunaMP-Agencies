@@ -2476,7 +2476,7 @@ def revert_to_editor(games):
     pilot.send("ignite")
     wait("the rocket is in the air", 30, lambda: active(pilot)["alt"] > 1000, pilot)
     other.send("orbit", 400)
-    pilot.send("dive")
+    pilot.send("crash", "ground")
     wait("the kerbal is dead for both", 30, lambda: all(career(game)["kerbals"].get(crew[0]) not in ("Assigned", "Available") for game in games))
     wait("KSP shows its window after the crash", 30, lambda: pilot.send("reverts")["results"], pilot)
     offers_to_revert(pilot)
