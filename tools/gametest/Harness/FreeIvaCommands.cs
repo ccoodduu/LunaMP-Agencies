@@ -113,6 +113,8 @@ namespace LmpTestHarness
             return new Dictionary<string, object>
             {
                 ["part"] = part.flightID,
+                // Left on the camera when the interior it belongs to is gone
+                ["ghosts"] = InternalCamera.Instance.GetComponentsInChildren(AccessTools.TypeByName("FreeIva.PhysicalProp+CollisionTracker"), true).Length,
                 ["held"] = ReferenceEquals(AccessTools.Property(prop.GetType(), "HeldProp").GetValue(null, null), prop),
                 ["position"] = new[] { position.x, position.y, position.z },
                 ["rotation"] = new[] { rotation.x, rotation.y, rotation.z, rotation.w },

@@ -82,8 +82,51 @@ namespace LmpTestHarness
         public static object Board(string[] args)
         {
             var part = PartToBoard(args[0]);
-            AccessTools.Method(typeof(KerbalEVA), "proceedAndBoard").Invoke(FlightGlobals.ActiveVessel.evaController, new object[] { part });
+            FlightGlobals.ActiveVessel.evaController.BoardPart(part);
             return part.flightID;
+        }
+
+        /// <summary>
+        /// Gives the kerbal on EVA the result of an experiment to carry.
+        /// </summary>
+        public static object Experiment()
+        {
+            FlightGlobals.ActiveVessel.FindPartModuleImplementing<ModuleScienceContainer>().AddData(new ScienceData(1, 1, 0, "crewReport@KerbinInSpaceLow", "Report"));
+            return null;
+        }
+
+        /// <summary>
+        /// Plans a maneuver and sets a planet or moon as the target, when one is given. Returns what only the pilot has.
+        /// </summary>
+        public static object Plan(string[] args)
+        {
+            var vessel = FlightGlobals.ActiveVessel;
+            if (args.Length > 0)
+            {
+                vessel.patchedConicSolver.AddManeuverNode(Planetarium.GetUniversalTime() + 1000).DeltaV = new Vector3d(0, 0, 12);
+                vessel.patchedConicSolver.UpdateFlightPlan();
+                FlightGlobals.fetch.SetVesselTarget(FlightGlobals.Bodies.First(b => b.bodyName == args[0]));
+            }
+
+            return new Dictionary<string, object>
+            {
+                ["maneuvers"] = vessel.patchedConicSolver.maneuverNodes.Select(n => Math.Round(n.DeltaV.z, 1)).ToList(),
+                ["target"] = (FlightGlobals.fetch.VesselTarget as CelestialBody)?.bodyName,
+                ["experiments"] = vessel.FindPartModulesImplementing<ModuleScienceContainer>().Sum(c => c.GetData().Length),
+            };
+        }
+
+        /// <summary>
+        /// A kerbal with the same name as one of ours, from a vessel of another mission, goes outside. Returns our crew.
+        /// </summary>
+        public static object Namesake(string[] args)
+        {
+            var eva = VesselCommands.Find(args[0]).BackupVessel();
+            eva.vesselID = Guid.NewGuid();
+            eva.protoPartSnapshots[0].missionID += uint.Parse(args[2]);
+            eva.protoPartSnapshots[0].protoCrewNames[0] = args[1];
+            CrewSeats.KeepOutside(eva);
+            return FlightGlobals.ActiveVessel.GetVesselCrew().Select(k => k.name).ToList();
         }
 
         /// <summary>
@@ -157,6 +200,7 @@ namespace LmpTestHarness
             return new Dictionary<string, object>
             {
                 ["player"] = LockSystem.LockQuery.GetAvatarPlayer(kerbal.name),
+                ["owner"] = LockSystem.LockQuery.GetKerbalLockOwner(kerbal.name),
                 ["part"] = part.flightID,
                 ["partName"] = part.partInfo.name,
                 ["seat"] = kerbal.seatIdx,
