@@ -1760,34 +1760,36 @@ def steam_password(games):
     steam_friends(games)
     guest.send("steam", "public", 0)
     server.restart(Password="secret")
-    for game in games:
-        main_menu(game)
-    friend.send("connect", "127.0.0.1", PORT, "secret")
-    arrives(friend)
-    for password in (None, "wrong", "secret"):
-        if password is None:
-            steam_state(guest, "sees that the friend can be joined", 15, lambda s: s["friends"][f"Player{friend.name}"])
-            guest.send("steam", "join")
-        else:
-            guest.send("steam", "password", password)
-        if password != "secret":
-            steam_state(guest, f"is asked for the password after {password}", 60, lambda s: s["needsPassword"] and not s["joining"])
-    arrives(guest)
-    guest.send("disconnect")
-    main_menu(guest)
-    guest.send("steam", "owngame", "gametest-alone")
-    guest.until("space center of its own game", 60, lambda s: s["scene"] == "SPACECENTER" and s["sceneAge"] > 1)
-    launch(guest, "VAB/Jumping Flea.craft", "LaunchPad")
-    steam_state(guest, "sees that the friend can be joined", 15, lambda s: s["friends"][f"Player{friend.name}"])
-    guest.send("steam", "join")
-    steam_state(guest, "is asked", 10, lambda s: s["question"])
-    guest.send("steam", "answer", "Join")
-    arrives(guest)
-    saved = (guest.install / "saves/gametest-alone/persistent.sfs").read_text(errors="replace").count("sit = PRELAUNCH")
-    print(f"     vessels in the game that {guest.name} left: {saved}")
-    if saved != 1:
-        raise AssertionError("the flight of the guest's own game was not saved")
-    restart_server(games, Password="")
+    try:
+        for game in games:
+            main_menu(game)
+        friend.send("connect", "127.0.0.1", PORT, "secret")
+        arrives(friend)
+        for password in (None, "wrong", "secret"):
+            if password is None:
+                steam_state(guest, "sees that the friend can be joined", 15, lambda s: s["friends"][f"Player{friend.name}"])
+                guest.send("steam", "join")
+            else:
+                guest.send("steam", "password", password)
+            if password != "secret":
+                steam_state(guest, f"is asked for the password after {password}", 60, lambda s: s["needsPassword"] and not s["joining"])
+        arrives(guest)
+        guest.send("disconnect")
+        main_menu(guest)
+        guest.send("steam", "owngame", "gametest-alone")
+        guest.until("space center of its own game", 60, lambda s: s["scene"] == "SPACECENTER" and s["sceneAge"] > 1)
+        launch(guest, "VAB/Jumping Flea.craft", "LaunchPad")
+        steam_state(guest, "sees that the friend can be joined", 15, lambda s: s["friends"][f"Player{friend.name}"])
+        guest.send("steam", "join")
+        steam_state(guest, "is asked", 10, lambda s: s["question"])
+        guest.send("steam", "answer", "Join")
+        arrives(guest)
+        saved = (guest.install / "saves/gametest-alone/persistent.sfs").read_text(errors="replace").count("sit = PRELAUNCH")
+        print(f"     vessels in the game that {guest.name} left: {saved}")
+        if saved != 1:
+            raise AssertionError("the flight of the guest's own game was not saved")
+    finally:
+        restart_server(games, Password="")
 
 
 def steam_cold(games):
