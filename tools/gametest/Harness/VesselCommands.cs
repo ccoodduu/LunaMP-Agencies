@@ -73,6 +73,20 @@ namespace LmpTestHarness
 
         public static object Distance(string[] args) => Vector3.Distance(Middle(FlightGlobals.ActiveVessel), Middle(Find(args[0])));
 
+        /// <summary>
+        /// How far all loaded vessels are from each other, measured in one frame.
+        /// </summary>
+        public static object Distances()
+        {
+            var ships = FlightGlobals.VesselsLoaded.OrderBy(v => v.id).ToList();
+            return new Dictionary<string, object>
+            {
+                ["ut"] = Planetarium.GetUniversalTime(),
+                ["pairs"] = ships.SelectMany((a, i) => ships.Skip(i + 1).Select(b => new { Key = $"{a.id} {b.id}", Value = Vector3.Distance(Middle(a), Middle(b)) }))
+                    .ToDictionary(p => p.Key, p => p.Value),
+            };
+        }
+
         public static object Undock(string[] args)
         {
             var port = FlightGlobals.ActiveVessel.FindPartModulesImplementing<ModuleDockingNode>()

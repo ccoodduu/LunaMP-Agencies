@@ -3,6 +3,7 @@
     python tools/gametest/gametest.py setup            create the test installs A and B
     python tools/gametest/gametest.py run connect eva  build, start server and games once, run the scenarios in that order
 
+A third player C comes along when a scenario needs one (@players(3)). Scenarios for two then leave C in the space center.
 Windows: the installs are hard links to the Steam install plus real copies of everything KSP writes, so the Steam install
 and its saves stay untouched. The games start only when the PC has been idle for ten minutes (--no-idle-check to override).
 Linux: Scripts/setup-game.sh prepares everything. The Windows game runs in Wine without graphics. With --screenshots B
@@ -32,6 +33,7 @@ STEAM = Path(os.environ.get("KSP_DIR", r"C:\Program Files (x86)\Steam\steamapps\
 WINE = [] if WINDOWS else ["wine"]
 PORT, SERVER_PORT = 8931, 8932  # the first is that of internet.py, or also the server
 IDLE_SECONDS = 600
+SPARE_SPACE = 3 << 30  # for the logs, and for what else runs on this machine
 
 # KSP rewrites these, and writing through a hard link would change the Steam install.
 COPIED = {"PartDatabase.cfg", "Physics.cfg", "settings.cfg", "buildID64.txt", "Ships"}
@@ -70,21 +72,39 @@ def link_tree(source, target, link):
 def setup(names):
     for name in names:
         # In Wine two games that read the same file at the same moment get a sharing violation, and parts go missing.
-        link = os.link if WINDOWS or name == names[0] else shutil.copy2
-        install = ROOT / name
-        install.mkdir(parents=True, exist_ok=True)
-        for entry in STEAM.iterdir():
-            if entry.name in SKIPPED:
-                continue
-            if entry.is_dir() and entry.name in COPIED:
-                shutil.copytree(entry, install / entry.name, dirs_exist_ok=True)
-            elif entry.is_dir():
-                link_tree(entry, install / entry.name, link)
-            elif not (install / entry.name).exists():
-                (shutil.copy2 if entry.name in COPIED else link)(entry, install / entry.name)
-        (install / "saves").mkdir(exist_ok=True)
-        (install / "settings.cfg").write_text(SETTINGS)
-        print(f"{name}: {install}")
+        create(name, os.link if WINDOWS or name == names[0] else shutil.copy2)
+
+
+def create(name, link):
+    install = ROOT / name
+    install.mkdir(parents=True, exist_ok=True)
+    for entry in STEAM.iterdir():
+        if entry.name in SKIPPED:
+            continue
+        if entry.is_dir() and entry.name in COPIED:
+            shutil.copytree(entry, install / entry.name, dirs_exist_ok=True)
+        elif entry.is_dir():
+            link_tree(entry, install / entry.name, link)
+        elif not (install / entry.name).exists():
+            (shutil.copy2 if entry.name in COPIED else link)(entry, install / entry.name)
+    (install / "saves").mkdir(exist_ok=True)
+    (install / "settings.cfg").write_text(SETTINGS)
+    print(f"{name}: {install}", flush=True)
+
+
+def add_missing(instances):
+    """Creates the test install of a third player, which Scripts/setup-game.sh does not make. In Wine it takes 5 GB."""
+    for name in instances:
+        if (ROOT / name).exists():
+            continue
+        needed = 0 if WINDOWS else sum(f.stat().st_size for f in STEAM.rglob("*") if f.is_file())
+        free = shutil.disk_usage(ROOT).free
+        if free < needed + SPARE_SPACE:
+            sys.exit(f"No room for {name}: it takes {needed >> 20} MB and {free >> 20} MB are free")
+        unfinished = f"{name}.new"
+        shutil.rmtree(ROOT / unfinished, ignore_errors=True)
+        create(unfinished, os.link if WINDOWS else shutil.copy2)
+        (ROOT / unfinished).rename(ROOT / name)
 
 
 def build(source):
@@ -323,6 +343,15 @@ def idle_seconds():
 
 
 # --- scenarios: each gets the running games and leaves them connected ---
+
+def players(count):
+    """How many games a scenario gets. Without this mark two, and connect gets all."""
+    def mark(scenario):
+        scenario.players = count
+        return scenario
+    return mark
+
+
 
 def main_menu(game):
     game.until("notices that the server is gone", 60, lambda s: s["lmp"] == "Disconnected")
@@ -1670,10 +1699,125 @@ def split(games):
         raise AssertionError(f"{before} became {mine} and {theirs}")
 
 
+def the_others(games, one):
+    return [game for game in games if game is not one]
+
+
+def three_in_orbit(games):
+    """Everybody has a station of its own. B and C are 60 m from A on both sides. Returns the ids of the vessels by player."""
+    host = games[0]
+    for game in games:
+        to_orbit(game, 120)
+    ships = {game.name: active(game)["id"] for game in games}
+    for guest, meters_away in zip(games[1:], (60, -60)):
+        wait(f"{guest.name} knows A's vessel", 30, lambda: ships[host.name] in vessels(guest), guest)
+        guest.send("rendezvous", ships[host.name], meters_away)
+
+    def all_loaded(game):
+        there = vessels(game)
+        return all(v in there and there[v]["loaded"] and not there[v]["packed"] for v in ships.values())
+
+    for game in games:
+        wait(f"{game.name} loads all three vessels", 60, lambda: all_loaded(game), game)
+    return ships
+
+
+def differences(measured, truth):
+    """How much the distances that a player measured differ from the ones of another player, at the same game time."""
+    def at(ut, pair):
+        before, after = next(((a, b) for a, b in zip(truth, truth[1:]) if a["ut"] <= ut <= b["ut"]), (None, None))
+        if before is None:
+            return None
+        part = (ut - before["ut"]) / ((after["ut"] - before["ut"]) or 1)
+        return before["pairs"][pair] + part * (after["pairs"][pair] - before["pairs"][pair])
+
+    found = [(abs(m["pairs"][pair] - at(m["ut"], pair)), pair) for m in measured for pair in m["pairs"] if at(m["ut"], pair) is not None]
+    return found
+
+
+@players(3)
+def three_meet(games):
+    """Three vessels close together in orbit, then three kerbals on foot: everybody sees the same places and movements."""
+    ships = three_in_orbit(games)
+    names = {ship: name for name, ship in ships.items()}
+    time.sleep(3)
+
+    def measure(times):
+        seen = {game.name: [] for game in games}
+        for _ in range(times):
+            for game in games:
+                seen[game.name].append(game.send("distances"))
+        return seen
+
+    def compare(what, seen):
+        worst = 0
+        for game in games[1:]:
+            off, pair = max(differences(seen[game.name], seen[games[0].name]))
+            worst = max(worst, off)
+            print(f"     {what}: {game.name} sees {' and '.join(names[v] for v in pair.split())} at most {off:.2f} m nearer or farther than A does")
+        if worst > 1:
+            raise AssertionError(f"the players do not see the vessels in the same places: {seen}")
+
+    compare("at rest", measure(4))
+    games[1].send("approach", ships["A"], 50, 1.5)
+    time.sleep(2)
+    moving = measure(6)
+    pair = next(pair for pair in moving["A"][0]["pairs"] if ships["C"] not in pair)
+    path = [m["pairs"][pair] for m in moving["B"]]
+    print(f"     B comes from {path[0]:.1f} to {path[-1]:.1f} m")
+    if path[0] - path[-1] < 1:
+        raise AssertionError(f"B did not move: {path}")
+    compare("while B moves", moving)
+
+    kerbals = {name: kerbal["id"] for name, kerbal in walk_from_space_center(games).items()}
+    if len(set(kerbals.values())) != len(games):
+        raise AssertionError(f"not a kerbal for each player: {kerbals}")
+    for game in games:
+        for other in the_others(games, game):
+            kerbal = kerbals[other.name]
+            wait(f"{game.name} sees {other.name}'s kerbal", 60, lambda: see(game, kerbal) and see(game, kerbal)["loaded"], game)
+    for game in games:
+        stand_up(game, kerbals[game.name], 0)
+    for walker in games:
+        kerbal = kerbals[walker.name]
+        with holding(walker, "EVA_forward"):
+            for watcher in the_others(games, walker):
+                looks_the_same(walker, watcher, kerbal, f"{watcher.name} sees {walker.name} walk", clip="wkC_forward")
+        for watcher in the_others(games, walker):
+            looks_the_same(walker, watcher, kerbal, f"{watcher.name} sees {walker.name} stand", clip="idle")
+            same_place(walker, watcher, kerbal)
+            tag = see(watcher, kerbal)["tag"]
+            if not tag or tag["player"] != f"Player{walker.name}":
+                raise AssertionError(f"{watcher.name} sees {tag} above the kerbal of {walker.name}")
+
+    for game in games:
+        game.send("record")
+    with contextlib.ExitStack() as keys:
+        for game in games:
+            keys.enter_context(holding(game, "EVA_forward"))
+        time.sleep(3)
+    time.sleep(3)
+    for walker in games:
+        kerbal = kerbals[walker.name]
+        mine = movements(walker, kerbal)
+        for watcher in the_others(games, walker):
+            theirs = movements(watcher, kerbal)
+            delays = follow(mine, theirs)
+            if not delays or follow(theirs, mine) is None:
+                raise AssertionError(f"{watcher.name} sees other movements of {walker.name}:\n{mine}\n{theirs}")
+            same_place(walker, watcher, kerbal)
+            print(f"     all walk: {watcher.name} sees {len(delays)} movements of {walker.name}, {max(delays):.2f} s later at most, "
+                  f"{meters(see(walker, kerbal), see(watcher, kerbal)):.2f} m apart in the end")
+
+
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc,
     docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, seat, action_groups, aboard, copilot, board,
-    split)}
+    split, three_meet)}
+
+
+def needed_players(name):
+    return getattr(SCENARIOS[name], "players", 2)
 
 
 def health(games):
@@ -1695,6 +1839,7 @@ def run(names, instances, mods, headless, screenshots_of, source, zips, game_mod
     build(source)
     lock = one_run_at_a_time()
     print("started", datetime.now().strftime("%H:%M:%S"), flush=True)
+    add_missing(instances)
     for name in instances:
         deploy(name, mods, source, zips)
     if not WINDOWS and os.geteuid() == 0:  # builds in other checkouts slow the games down until the connection times out
@@ -1723,7 +1868,7 @@ def run(names, instances, mods, headless, screenshots_of, source, zips, game_mod
                     server.clear()
                     for game in games:
                         game.send("crewhome")
-                SCENARIOS[name](games)
+                SCENARIOS[name](games if name == "connect" else games[:needed_players(name)])
                 print(f"PASS {name} {time.time() - started:.0f} s{health(games) if rounds > 1 else ''}", flush=True)
             except Exception as error:
                 failed = True
@@ -1752,7 +1897,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("command", choices=["setup", "run"])
     parser.add_argument("scenarios", nargs="*")
-    parser.add_argument("--instances", default="A,B")
+    parser.add_argument("--instances", help="the test installs to use, by default A,B and as many more as the scenarios need")
     parser.add_argument("--mods", default="", help="folders in the test root's mods folder, comma-separated")
     parser.add_argument("--preset", help="start the server with this preset, see Documentation/Presets.md")
     parser.add_argument("--zips", type=Path, metavar="DIR", help="install the client and the server from the zips in this folder, "
@@ -1769,7 +1914,7 @@ def main():
     parser.add_argument("--no-idle-check", action="store_true")
     parser.add_argument("--wait-idle", type=float, default=0, metavar="HOURS", help="wait this long for the PC to be idle")
     args = parser.parse_args()
-    instances = args.instances.split(",")
+    instances = args.instances.split(",") if args.instances else list("ABC"[:max([2, *map(needed_players, args.scenarios)])])
     if args.command == "setup":
         setup(instances)
         return
