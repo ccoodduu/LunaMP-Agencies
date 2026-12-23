@@ -6,7 +6,9 @@ using LmpCommon.Quicksave;
 using LmpCommon.Time;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
+using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -157,6 +159,50 @@ public class QuicksaveTest
         await GoBackAsync(server, () => _ = server.TypeAsync($"/goback {Path.GetFileName(Directory.GetFiles(Path.Combine(server.Root, "RestorePoints"), "*(quicksave by Anna).zip").Single())}", "", token), token, anna);
         await JoinAsync(anna, server, token);
         await GoBackAloneAsync(server, anna, token);
+    }
+
+    /// <summary>
+    /// Anna's computer is busy, so her clock is late, and Bob answers later. In orbit that does not matter, but a burning rocket would
+    /// only coast for the difference.
+    /// </summary>
+    [TestMethod]
+    public async Task APointHasTheTimeOfTheRocketInTheAirAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        var token = deadline.Token;
+        await using var server = await ServerProcess.StartAsync(TestContext, token, settings => settings.GameMode = GameMode.Sandbox);
+        await using var anna = Bot("Anna");
+        await using var bob = Bot("Bob");
+        foreach (var bot in new[] { anna, bob }) await JoinAsync(bot, server, token);
+        var late = await anna.UniversalTimeAsync(token) - 1.5;
+
+        string Vessel(Guid id, string situation, double time) => AgencyVesselOwnershipTest.FixtureVessel(id, "Vessel", 1001).Replace("sit = ORBITING", $"sit = {situation}")
+            .Replace("body = Kerbin", FormattableString.Invariant($"body = Kerbin\nEPH = {time}"));
+        async Task FlyAsync(BotClient bot, string situation, double time)
+        {
+            var id = Guid.NewGuid();
+            bot.UploadVessel(id, Vessel(id, situation, time));
+            var other = bot == anna ? bob : anna;
+            await other.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == id, token);
+            bot.AcquireControl(id);
+            await other.WaitForAsync<ControlSnapshot>(s => s.VesselId == id && s.Player == bot.Name, token);
+        }
+
+        await FlyAsync(anna, "FLYING", late);
+        await FlyAsync(bob, "ORBITING", late - 1);
+        anna.Quicksave(QuicksaveAction.Save);
+        foreach (var bot in new[] { anna, bob })
+            bot.SendPlace((await bot.WaitForAsync<CaptureSnapshot>(_ => true, token)).Id, bot == anna ? late : late + 2, new PlayerPlace());
+        await NoticeAsync(anna, QuicksaveNotice.Saved, token);
+        await server.TypeAsync("/savepoint by the host", "saved", token);
+
+        var times = Directory.GetFiles(Path.Combine(server.Root, "RestorePoints"), "*.zip").Select(zip =>
+        {
+            using var archive = ZipFile.OpenRead(zip);
+            using var reader = new StreamReader(archive.GetEntry("Universe/RestorePoint.txt")!.Open());
+            return double.Parse(reader.ReadToEnd().Split('\n').Single(l => l.StartsWith("UniversalTime")).Split('=')[1], CultureInfo.InvariantCulture);
+        }).ToArray();
+        CollectionAssert.AreEqual(new[] { late, late }, times);
     }
 
     /// <summary>Bob's game takes long to load, and Anna crashes again meanwhile.</summary>

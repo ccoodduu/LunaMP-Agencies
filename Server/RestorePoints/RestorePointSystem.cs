@@ -26,6 +26,9 @@ namespace Server.RestorePoints
         private static string OrderFile => Path.Combine(Folder, "GoBackTo.txt");
         private static string InfoFile => Path.Combine(ServerContext.UniverseDirectory, PointInfo.FileName);
 
+        /// <summary>A time that is further away than this from that of the server belongs to a player in another time, or is wrong.</summary>
+        internal const double MaxSecondsOff = 10;
+
         private static readonly object SaveLock = new object();
         private static IReadOnlyList<RestorePoint> _lastList;
 
@@ -75,10 +78,27 @@ namespace Server.RestorePoints
                 BackupSystem.RunBackup(() =>
                 {
                     lock (AgencyStore.BackupLock)
-                        write(new PointInfo { UniversalTime = time ?? TimeSystem.UniversalTime, MadeBy = madeBy, Vessels = VesselStoreSystem.CurrentVessels.Count, Places = places ?? new Dictionary<string, PlayerPlace>() },
+                        write(new PointInfo { UniversalTime = TimeInTheAir() ?? time ?? TimeSystem.UniversalTime, MadeBy = madeBy, Vessels = VesselStoreSystem.CurrentVessels.Count, Places = places ?? new Dictionary<string, PlayerPlace>() },
                             file => file == AgencyLaunchSiteStore.MapFilePath ? launchSites : FileHandler.ReadFileIfExists(file));
                 });
             });
+        }
+
+        /// <summary>
+        /// The server has every vessel as it was up to some seconds ago, or longer when the clock of a game is late. A vessel in orbit goes
+        /// on from there to any other time, but one in the air would fall without its engine and wings. So the point gets the time of the
+        /// vessel that somebody flies in the air, as it is in the save. Of several it is the earliest: before its own time a falling
+        /// vessel is higher, and after it perhaps below the ground.
+        /// </summary>
+        private static double? TimeInTheAir()
+        {
+            var now = TimeSystem.UniversalTime;
+            var times = LockSystem.LockQuery.GetAllControlLocks()
+                .Select(l => VesselStoreSystem.CurrentVessels.TryGetValue(l.VesselId, out var vessel) ? vessel : null)
+                .Where(v => v?.Fields.GetSingle("sit")?.Value is "FLYING" or "SUB_ORBITAL")
+                .Select(v => double.TryParse(v.Orbit.GetSingle("EPH")?.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var time) ? time : double.NaN)
+                .Where(t => Math.Abs(t - now) < MaxSecondsOff).ToArray();
+            return times.Length > 0 ? times.Min() : null;
         }
 
         private static RestorePoint Save(string reason, string name, RestorePoint keep, Action<Action<PointInfo, Func<string, byte[]>>> whileNothingChanges)

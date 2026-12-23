@@ -38,11 +38,12 @@ screenshots are not in it. An empty folder is, because an agency with an empty f
 The server: it makes the points, counts the votes and restores. The rules of the vote are in `LmpCommon/Quicksave/GoBackVote.cs` and have
 unit tests.
 
-**A quicksave.** What the server knows of a vessel in flight can be 2.5 seconds old. So it asks every game first, for a time half a second
-ahead: the save has one clock, and a burning rocket that was taken a second earlier than the others would only coast for that second. At
-that time each game sends the vessels it updates and then its *place*: scene, vessel, kerbal, and whether it flies. The server makes the
-point when all have answered, or after 3 seconds. Its universal time is the one at which the vessels were taken, not the one at which the
-zip is written. The places are in `RestorePoint.txt`.
+**A quicksave.** What the server knows of a vessel in flight can be 2.5 seconds old. So it asks every game first. Each one sends the
+vessels it updates and then its *place*: scene, vessel, kerbal, and whether it flies. The server makes the point when all have answered,
+or after 3 seconds. Its universal time is the one at which the vessels were taken, not the one at which the zip is written. When somebody
+flies in the air, it is exactly the time of that vessel, for every point: games answer at different moments, and the clock of a busy
+computer can be seconds late. A vessel in orbit goes on from there to any time, but one in the air would fall without its engine. The
+places are in `RestorePoint.txt`.
 
 **Who has played since a point.** `Universe/LastPlayed.txt` says for each player until when. It is part of the universe, so each zip has
 its own copy, and a player whose time is another one now would lose something. This is also right after going back, when the times are
