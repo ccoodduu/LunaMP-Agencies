@@ -148,6 +148,15 @@ namespace LmpTestHarness
             return null;
         }
 
+        /// <summary>
+        /// Sends the active vessel down to the ground with 300 m/s. KSP only ends a flight with its window when the root part hits something.
+        /// </summary>
+        public static object Dive()
+        {
+            SetVelocity(FlightGlobals.ActiveVessel, -(Vector3)FlightGlobals.ActiveVessel.upAxis * 300);
+            return null;
+        }
+
         public static object Crash()
         {
             foreach (var part in FlightGlobals.ActiveVessel.parts.ToArray()) part.explode();

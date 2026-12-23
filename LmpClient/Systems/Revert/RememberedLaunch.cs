@@ -1,3 +1,4 @@
+using KSP.Localization;
 using System;
 using System.IO;
 using System.Linq;
@@ -30,7 +31,8 @@ namespace LmpClient.Systems.Revert
             _site = site;
             _crew = crew;
             _time = Planetarium.GetUniversalTime();
-            Name = Value(NameOf);
+            // The craft that come with KSP have a key here, and what it means as a comment.
+            Name = Localizer.Format(Value(NameOf).Split(new[] { "//" }, StringSplitOptions.None)[0].Trim());
         }
 
         private string Value(string key) => _craft.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith(key))?.Substring(key.Length) ?? "";

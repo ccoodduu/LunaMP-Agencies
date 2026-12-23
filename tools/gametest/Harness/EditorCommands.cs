@@ -20,7 +20,7 @@ namespace LmpTestHarness
         public static void Register(Dictionary<string, Func<string[], object>> verbs)
         {
             verbs["craft"] = _ => Craft();
-            verbs["craftload"] = a => { EditorDriver.StartAndLoadVessel(KSPUtil.ApplicationRootPath + "Ships/" + a[0], EditorFacility.VAB); return null; };
+            verbs["craftload"] = Load;
             verbs["craftname"] = a => { Editor.shipNameField.text = string.Join(" ", a); return null; };
             verbs["craftsave"] = _ => { AccessTools.Method(typeof(EditorLogic), "saveShip", Type.EmptyTypes).Invoke(Editor, null); return null; };
             verbs["craftnew"] = _ => { AccessTools.Method(typeof(EditorLogic), "OnNewShipConfirm").Invoke(Editor, null); return null; };
@@ -38,6 +38,14 @@ namespace LmpTestHarness
             verbs["share"] = _ => { Shared.Open(); return null; };
             verbs["sharejoin"] = a => { Shared.Join(Shared.Crafts.First(c => c.Players.Contains(a[0]))); return null; };
             verbs["shareleave"] = _ => { Shared.Leave(false); return null; };
+        }
+
+        /// <summary>KSP saves when a player clicks a building. Without that the next flight would begin with the funds of the last save.</summary>
+        private static object Load(string[] args)
+        {
+            GamePersistence.SaveGame("persistent", HighLogic.SaveFolder, SaveMode.OVERWRITE);
+            EditorDriver.StartAndLoadVessel(KSPUtil.ApplicationRootPath + "Ships/" + args[0], EditorFacility.VAB);
+            return null;
         }
 
         private static bool _nextLoadFails;
