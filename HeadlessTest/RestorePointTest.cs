@@ -112,6 +112,13 @@ public class RestorePointTest
         await File.WriteAllTextAsync(Path.Combine(server.Root, "Universe/AgencyVesselOwnership.json"), "{ damaged", token);
         await server.StartAgainAsync(token, answer: "go back to a restore point");
 
+        await File.WriteAllTextAsync(Path.Combine(server.Root, "Universe/Subspace.txt"), "0:damaged too", token);
+        await server.StartAgainAsync(token, options: new[] { "--goback", "works" });
+        await AssertVesselsAsync(server, anna, token, Station);
+
+        await server.KillAsync(token);
+        anna.ArmExpectedDisconnect(_ => true);
+        Directory.Delete(Path.Combine(server.Root, "Universe"), true);
         await server.StartAgainAsync(token, options: new[] { "--goback", "works" });
         await AssertVesselsAsync(server, anna, token, Station);
     }

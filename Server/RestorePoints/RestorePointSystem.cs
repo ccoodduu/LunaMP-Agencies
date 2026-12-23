@@ -208,7 +208,7 @@ namespace Server.RestorePoints
                 {
                     var point = Find(wanted);
                     if (point == null) LunaLog.Error($"There is no restore point '{wanted}'. --list-points shows all.");
-                    else if (Directory.Exists(universe)) Order(point, () => SaveFolder(RestorePoint.BeforeGoingBack, point));
+                    else Order(point, () => Directory.Exists(universe) ? SaveFolder(RestorePoint.BeforeGoingBack, point) : point);
                 }
 
                 if (!File.Exists(OrderFile)) return;
@@ -263,10 +263,17 @@ namespace Server.RestorePoints
 
         private static RestorePoint SaveFolder(string reason, RestorePoint keep = null) => Save(reason, null, keep, write => write(new PointInfo
         {
-            UniversalTime = ReadInfo()?.UniversalTime ?? TimeSystem.SavedUniversalTime(),
+            UniversalTime = SavedTime(),
             MadeBy = "server",
             Vessels = Directory.Exists(VesselStoreSystem.VesselsPath) ? Directory.GetFiles(VesselStoreSystem.VesselsPath, "*" + VesselStoreSystem.VesselFileFormat).Length : 0
         }, File.ReadAllBytes));
+
+        /// <summary>Also of a damaged universe there must be a point, or nobody could go back from it.</summary>
+        private static double SavedTime()
+        {
+            try { return ReadInfo()?.UniversalTime ?? TimeSystem.SavedUniversalTime(); }
+            catch (Exception) { return 0; }
+        }
 
         private static PointInfo ReadInfo() => File.Exists(InfoFile) ? PointInfo.Parse(File.ReadAllText(InfoFile)) : null;
 
