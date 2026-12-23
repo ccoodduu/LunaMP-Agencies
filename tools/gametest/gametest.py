@@ -700,6 +700,8 @@ def evamoves(games):
     arms = [[clip for _, clip, _ in movements(game, f"{kerbal} arms")] for game in games]
     if arms != [["openJetpack", "closeJetpack"]] * 2:
         raise AssertionError(f"the arms of the jetpack moved differently: {arms}")
+    if mine[0][0] < theirs[0][0] and mine[0][2] >= 0.5:  # the watcher loaded the kerbal during the first one
+        delays = delays[1:]
     delays.sort()
     print(f"     {len(delays)} movements in the same order, seen {delays[len(delays) // 2]:.2f} s later, {delays[-1]:.2f} s at most")
     if delays[-1] > 2:
