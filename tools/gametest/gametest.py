@@ -2808,7 +2808,8 @@ def gestures(games):
             picture_of(watcher, kerbal, clip)
         wait("the gesture ends", 20, lambda: see(owner, kerbal)["eva"]["state"] == "Idle (Grounded)", owner)
         time.sleep(1)
-        took = [next(seconds for _, name, seconds in movements(game, kerbal) if name == clip) for game in games]
+        pose = f"Idle{clip[-1].upper()}"  # the clip fades out at the speed of the game
+        took = [next(seconds for _, name, seconds in movements(game, f"{kerbal} pose") if name == pose) for game in games]
         print(f"     {clip}: {took[0]:.1f} s for {owner.name}, {took[1]:.1f} s for {watcher.name}", flush=True)
         if watcher.headless and abs(took[0] - took[1]) > 0.7:
             raise AssertionError("the gesture did not end at the same time")
