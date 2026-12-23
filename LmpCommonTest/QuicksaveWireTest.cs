@@ -42,10 +42,10 @@ namespace LmpCommonTest
             Assert.AreEqual(9, Copy(capture, _server.CreateNewMessageData<QuicksaveCaptureMsgData>()).Id);
 
             var place = _client.CreateNewMessageData<QuicksavePlaceMsgData>();
-            place.Id = 9;
+            (place.Id, place.Time) = (9, 12345.5);
             place.Place = new PlayerPlace { Scene = PlaceScene.Flight, VesselId = Guid.NewGuid(), Kerbal = "Bjørn Kerman", Flies = true };
             var arrived = Copy(place, _client.CreateNewMessageData<QuicksavePlaceMsgData>());
-            Assert.AreEqual((9, place.Place.ToString()), (arrived.Id, arrived.Place.ToString()));
+            Assert.AreEqual((9, 12345.5, place.Place.ToString()), (arrived.Id, arrived.Time, arrived.Place.ToString()));
 
             var state = _server.CreateNewMessageData<QuicksaveStateMsgData>();
             state.Info = new GoBackInfo

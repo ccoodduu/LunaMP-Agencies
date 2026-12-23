@@ -79,6 +79,7 @@ namespace LmpTestHarness
             _verbs["warpto"] = ClockCommands.WarpTo;
             _verbs["clock"] = _ => ClockCommands.Clock();
             _verbs["behind"] = ClockCommands.Behind;
+            _verbs["hang"] = ClockCommands.Hang;
             _verbs["slow"] = ClockCommands.Slow;
             _verbs["goback"] = GoBackCommands.Run;
             _verbs["acceptdocking"] = AgencyCommands.AcceptDocking;
@@ -111,6 +112,7 @@ namespace LmpTestHarness
         public void Update()
         {
             EvaRecorder.Record();
+            ClockCommands.HangIfAsked();
             if (Time.unscaledTime < _nextPoll) return;
             _nextPoll = Time.unscaledTime + 0.1f;
 

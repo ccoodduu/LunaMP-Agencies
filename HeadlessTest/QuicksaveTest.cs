@@ -38,16 +38,16 @@ public class QuicksaveTest
         // The vessel is only sent when the server asks for it, right before the place, and it must be in the save.
         var vessel = Guid.NewGuid();
         var place = new PlayerPlace { Scene = PlaceScene.Flight, VesselId = vessel, Kerbal = "Bill Kerman", Flies = true };
+        var taken = await anna.UniversalTimeAsync(token) + 5; // no time that the server could have by itself
         anna.Quicksave(QuicksaveAction.Save);
         foreach (var bot in new[] { anna, bob })
         {
             var capture = (await bot.WaitForAsync<CaptureSnapshot>(_ => true, token)).Id;
             if (bot == anna) anna.UploadVessel(vessel, AgencyVesselOwnershipTest.FixtureVessel(vessel, "Lander", 1001));
-            bot.SendPlace(capture, bot == anna ? place : new PlayerPlace { Scene = PlaceScene.TrackingStation });
+            bot.SendPlace(capture, bot == anna ? taken : double.NaN, bot == anna ? place : new PlayerPlace { Scene = PlaceScene.TrackingStation });
         }
 
         foreach (var bot in new[] { anna, bob }) CollectionAssert.AreEqual(new[] { "Anna" }, (await NoticeAsync(bot, QuicksaveNotice.Saved, token)).NoticePlayers);
-        var saved = await anna.UniversalTimeAsync(token);
         anna.Quicksave(QuicksaveAction.Save);
         await NoticeAsync(anna, QuicksaveNotice.TooSoon, token);
 
@@ -76,7 +76,7 @@ public class QuicksaveTest
         var held = await anna.WaitForAsync<SharedClockSnapshot>(_ => true, token);
         Assert.AreEqual((SharedClockState.Holding, 0.0), (held.State, held.Segment.Rate), "known before the first scene");
         CollectionAssert.AreEqual(new[] { "Anna", "Bob" }, held.Missing.ToArray());
-        Assert.AreEqual(saved, held.Segment.Time, 0.5);
+        Assert.AreEqual(taken, held.Segment.Time, 0.001, "the time at which the vessels were taken");
         anna.RequestVessels();
         await anna.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == vessel, token);
         Assert.AreEqual(place.ToString(), (await ReadyAsync(anna, token)).ToString());

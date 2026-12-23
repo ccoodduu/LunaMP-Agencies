@@ -33,13 +33,13 @@ namespace Server.System
             lock (ClockLock) _clock = new SharedClock(WarpContext.LatestSubspace.Time);
         }
 
-        /// <summary>The clock stands still from now on until these players are back.</summary>
-        public static void Hold(IEnumerable<string> players)
+        /// <summary>The clock stands still at this time until these players are back.</summary>
+        public static void Hold(IEnumerable<string> players, double time)
         {
             if (!Enabled) return;
             lock (ClockLock)
             {
-                _clock.Hold(players, Now);
+                _clock.Hold(players, time, Now);
                 FollowClock();
             }
         }

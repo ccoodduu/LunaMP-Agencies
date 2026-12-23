@@ -1229,7 +1229,7 @@ def save_together(player, games):
     return quicksave_point()
 
 
-def go_back(asker, games, answer=None):
+def go_back(asker, games, answer=None, late=None):
     """Holds F9, and the others answer in the window."""
     asker.send("hold", "QUICKLOAD", 1.5)
     for game in games:
@@ -1239,22 +1239,32 @@ def go_back(asker, games, answer=None):
     if answer == "Decline":
         wait(f"{asker.name} hears no", 10, lambda: asker.send("goback")["state"] == "Idle", asker)
         return None
-    return come_back(games)
+    return come_back(games, late)
 
 
-def come_back(games):
-    """Waits until everybody is back in an earlier universe and the clock runs. Returns what each game showed while it stood still."""
+def come_back(games, late=None):
+    """Waits until everybody is back in an earlier universe and the clock runs. Returns what each game showed while it stood still.
+    The late one hangs for ten seconds on the way, so the others have to wait."""
     for game in games:
         wait(f"{game.name} leaves", 20, lambda: game.send("goback")["underway"], game)
-    started, seen, back = time.time(), {game.name: [] for game in games}, {}
+    started, seen, back, hangs_until = time.time(), {game.name: [] for game in games}, {}, None
 
     def everybody_is_back():
-        for game in games:
-            state = game.send("goback")
-            if state["underway"] or game.send("status")["lmp"] != "Running":
+        nonlocal hangs_until
+        if hangs_until and time.time() < hangs_until:
+            asked = [game for game in games if game is not late]
+        else:
+            asked = games
+        for game in asked:
+            state, status = game.send("goback"), game.send("status")
+            if game is late and not hangs_until and status["scene"] == "SPACECENTER":
+                game.send("hang", 10)
+                hangs_until = time.time() + 10
                 continue
-            back.setdefault(game.name, time.time() - started)
-            if state["holding"] and (dump := game.send("dump")) and game.send("goback")["holding"]:
+            if not state["underway"] and status["lmp"] == "Running":
+                back.setdefault(game.name, time.time() - started)
+            if state["holding"] and status["scene"] in ("SPACECENTER", "FLIGHT") and status["sceneAge"] > 1 and (
+                    dump := game.send("dump")) and game.send("goback")["holding"]:
                 seen[game.name].append({**dump, "at": time.time(), "paused": state["paused"]})
         return len(back) == len(games) and not any(game.send("goback")["holding"] for game in games)
 
@@ -1302,7 +1312,7 @@ def quicksave(games):
     wait(f"{other.name} sees that the rocket is gone", 30, lambda: own[0] not in vessels(other), other)
     other.send("orbit", 400)
     go_back(pilot, games, "Decline")
-    seen = go_back(pilot, games, "Accept")
+    seen = go_back(pilot, games, "Accept", late=other)
     expect_clock_stood_still(seen, saved)
     after = agree(games, "both see both vessels again", 30, two_vessels)
     if after != before:
@@ -1315,10 +1325,10 @@ def quicksave(games):
     earlier, later = next(pair for pair in zip(samples, samples[1:]) if pair[0]["ut"] <= saved <= pair[1]["ut"])
     part = (saved - earlier["ut"]) / (later["ut"] - earlier["ut"])
     was = {what: flying(earlier, own[0])[what] * (1 - part) + flying(later, own[0])[what] * part for what in ("lat", "lon", "alt", "srfSpeed")}
-    held = [flying(dump, own[0]) for dump in seen[pilot.name] if dump["scene"] == "FLIGHT"]
-    now = held[-1] if held else active(pilot)
+    held = [flying(dump, own[0]) for dump in seen[pilot.name] if dump["scene"] == "FLIGHT" and dump["paused"]]
+    now = held[-1]
     print(f"     the rocket was at {was['alt']:.0f} m with {was['srfSpeed']:.0f} m/s, and is {now['alt'] - was['alt']:.1f} m higher and {meters(now, was):.1f} m away")
-    if held and (abs(now["alt"] - was["alt"]) > 25 or meters(now, was) > 25):
+    if abs(now["alt"] - was["alt"]) > 15 or meters(now, was) > 15:
         raise AssertionError(f"another place than at the save: {was}, {now}")
     if abs(active(other)["alt"] - 120_000) > 2_000:
         raise AssertionError(f"{other.name} is not in the orbit of the save: {active(other)['alt']:.0f} m")

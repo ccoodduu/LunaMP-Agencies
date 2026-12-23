@@ -24,6 +24,7 @@ namespace Server.System
     {
         private static readonly TimeSpan BetweenSaves = TimeSpan.FromSeconds(10);
         private static readonly TimeSpan PatienceForPlaces = TimeSpan.FromSeconds(3);
+        private const double MaxSecondsOff = 10;
         /// <summary>Who comes back later than this wants to play something else.</summary>
         private static readonly TimeSpan PlacesAreGoodFor = TimeSpan.FromMinutes(10);
 
@@ -33,7 +34,7 @@ namespace Server.System
         private static int _revision;
         private static RestorePoint _point;
 
-        private static readonly ConcurrentDictionary<string, PlayerPlace> Captured = new ConcurrentDictionary<string, PlayerPlace>();
+        private static readonly ConcurrentDictionary<string, (PlayerPlace Place, double Time)> Captured = new ConcurrentDictionary<string, (PlayerPlace, double)>();
         private static int _captureId;
         private static TimeSpan _lastSave = -BetweenSaves;
 
@@ -86,10 +87,10 @@ namespace Server.System
         }
 
         /// <summary>The first thing after going back: the clock stands still until these players are where they were.</summary>
-        public static void WaitFor(IReadOnlyCollection<string> players, IReadOnlyDictionary<string, PlayerPlace> places)
+        public static void WaitFor(IReadOnlyCollection<string> players, IReadOnlyDictionary<string, PlayerPlace> places, double time)
         {
             foreach (var player in players) PlacesToReturnTo[player] = places.TryGetValue(player, out var place) ? place : new PlayerPlace();
-            SharedClockSystem.Hold(players);
+            SharedClockSystem.Hold(players, time);
         }
 
         /// <summary>From now on the games know that the connection ends to go back, and join again by themselves.</summary>
@@ -108,7 +109,7 @@ namespace Server.System
 
         public static void HandlePlace(ClientStructure client, QuicksavePlaceMsgData message)
         {
-            if (message.Id == _captureId) Captured[client.PlayerName] = message.Place;
+            if (message.Id == _captureId) Captured[client.PlayerName] = (message.Place, message.Time);
         }
 
         /// <summary>
@@ -142,7 +143,10 @@ namespace Server.System
 
                 var missing = Players.Where(p => !Captured.ContainsKey(p)).ToArray();
                 if (missing.Length > 0) LunaLog.Debug($"The quicksave does not know where {string.Join(", ", missing)} was");
-                var saved = RestorePointSystem.Save(RestorePoint.Quicksave + client.PlayerName, madeBy: client.PlayerName, places: new Dictionary<string, PlayerPlace>(Captured));
+                // Saving takes a moment. The clock has to go back to when the vessels were where they are in the save.
+                var taken = Captured.Values.Select(c => c.Time).Where(t => Math.Abs(t - TimeSystem.UniversalTime) < MaxSecondsOff).DefaultIfEmpty(TimeSystem.UniversalTime).Max();
+                var saved = RestorePointSystem.Save(RestorePoint.Quicksave + client.PlayerName, madeBy: client.PlayerName, time: taken,
+                    places: Captured.ToDictionary(c => c.Key, c => c.Value.Place));
                 lock (VoteLock) Vote.Tell(saved != null ? QuicksaveNotice.Saved : QuicksaveNotice.NotSaved, client.PlayerName);
                 Publish();
             }

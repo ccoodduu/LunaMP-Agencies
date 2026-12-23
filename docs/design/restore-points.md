@@ -37,7 +37,8 @@ unit tests.
 
 **A quicksave.** What the server knows of a vessel in flight can be 2.5 seconds old. So it asks every game first. Each one sends the
 vessels it updates and then its *place*: scene, vessel, kerbal, and whether it flies. The server makes the point when all have answered,
-or after 3 seconds. The places are in `RestorePoint.txt`.
+or after 3 seconds. Its universal time is the one at which the vessels were taken, not the one at which the zip is written. The places are
+in `RestorePoint.txt`.
 
 **The clock** is a state `Holding` of `SharedClock`, with a time plan of rate 0. The new server process starts with it. `Missing` are the
 players it waits for; those are the names that were in the game when it went back, from `GoBackTo.txt`. A client says `Back` when it is in

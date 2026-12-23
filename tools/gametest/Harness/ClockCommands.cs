@@ -46,6 +46,24 @@ namespace LmpTestHarness
             return null;
         }
 
+        private static float _hangSeconds;
+
+        /// <summary>
+        /// The game hangs for so long, after this command is answered.
+        /// </summary>
+        public static object Hang(string[] args)
+        {
+            _hangSeconds = float.Parse(args[0], CultureInfo.InvariantCulture);
+            return null;
+        }
+
+        public static void HangIfAsked()
+        {
+            var seconds = _hangSeconds;
+            _hangSeconds = 0;
+            if (seconds > 0) System.Threading.Thread.Sleep((int)(seconds * 1000));
+        }
+
         [HarmonyPatch(typeof(Planetarium), "FixedUpdate")]
         private static class SlowComputer
         {

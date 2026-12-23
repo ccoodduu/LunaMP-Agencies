@@ -15,6 +15,8 @@ namespace LmpCommon.Message.Data.Quicksave
         public override QuicksaveMessageType QuicksaveMessageType => QuicksaveMessageType.Place;
 
         public int Id;
+        /// <summary>The universal time at which the client took its vessels</summary>
+        public double Time;
         /// <summary>A new object for every message that arrives, so it may be kept</summary>
         public PlayerPlace Place = new PlayerPlace();
 
@@ -23,6 +25,7 @@ namespace LmpCommon.Message.Data.Quicksave
         internal override void InternalSerialize(NetOutgoingMessage lidgrenMsg)
         {
             lidgrenMsg.Write(Id);
+            lidgrenMsg.Write(Time);
             lidgrenMsg.Write((byte)Place.Scene);
             GuidUtil.Serialize(Place.VesselId, lidgrenMsg);
             lidgrenMsg.Write(Place.Kerbal);
@@ -32,6 +35,7 @@ namespace LmpCommon.Message.Data.Quicksave
         internal override void InternalDeserialize(NetIncomingMessage lidgrenMsg)
         {
             Id = lidgrenMsg.ReadInt32();
+            Time = lidgrenMsg.ReadDouble();
             Place = new PlayerPlace
             {
                 Scene = (PlaceScene)lidgrenMsg.ReadByte(),
@@ -41,6 +45,6 @@ namespace LmpCommon.Message.Data.Quicksave
             };
         }
 
-        internal override int InternalGetMessageSize() => sizeof(int) + sizeof(byte) * 2 + GuidUtil.ByteSize + Place.Kerbal.GetByteCount();
+        internal override int InternalGetMessageSize() => sizeof(int) + sizeof(double) + sizeof(byte) * 2 + GuidUtil.ByteSize + Place.Kerbal.GetByteCount();
     }
 }

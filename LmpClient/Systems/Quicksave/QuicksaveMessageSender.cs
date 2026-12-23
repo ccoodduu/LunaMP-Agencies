@@ -23,10 +23,11 @@ namespace LmpClient.Systems.Quicksave
             SendMessage(request);
         }
 
-        public void SendPlace(int id, PlayerPlace place)
+        public void SendPlace(int id, double time, PlayerPlace place)
         {
             var data = NetworkMain.CliMsgFactory.CreateNewMessageData<QuicksavePlaceMsgData>();
             data.Id = id;
+            data.Time = time;
             data.Place = place;
             SendMessage(data);
         }

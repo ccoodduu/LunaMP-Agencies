@@ -231,7 +231,7 @@ namespace LmpCommonTest
         public void TheClockStandsStillUntilTheLastPlayerIsBack()
         {
             var clock = new SharedClock(5000);
-            clock.Hold(new[] { "A", "B" }, 10);
+            clock.Hold(new[] { "A", "B" }, 5010, 10);
             Assert.AreEqual(SharedClockState.Holding, clock.State);
             clock.Join("A");
             Assert.IsFalse(clock.Propose("A", 1000, 0, 40), "nobody warps meanwhile");
@@ -253,7 +253,7 @@ namespace LmpCommonTest
         public void TheClockRunsAgainWithoutAPlayerWhoDoesNotComeBack()
         {
             var clock = new SharedClock(5000);
-            clock.Hold(new[] { "A", "B" }, 10);
+            clock.Hold(new[] { "A", "B" }, 5010, 10);
             clock.Join("A");
             Assert.IsFalse(clock.GoOn("A", 20), "only who is back may decide");
             clock.Back("A", 20);
@@ -264,7 +264,7 @@ namespace LmpCommonTest
             CollectionAssert.AreEqual(new[] { "B" }, clock.NoticePlayers);
             Assert.AreEqual(1, clock.Plan.RateAt(200));
 
-            clock.Hold(new[] { "A", "B" }, 300);
+            clock.Hold(new[] { "A", "B" }, 5300, 300);
             clock.Join("A");
             clock.Back("A", 310);
             Assert.IsTrue(clock.GoOn("A", 311));

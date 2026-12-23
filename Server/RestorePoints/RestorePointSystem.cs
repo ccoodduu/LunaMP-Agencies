@@ -62,7 +62,8 @@ namespace Server.RestorePoints
         private static TimeSpan Interval => TimeSpan.FromMinutes(IntervalSettings.SettingsStore.RestorePointMinutesInterval);
 
         /// <summary>Saves the present. Returns null, and says why, when that is not possible.</summary>
-        public static RestorePoint Save(string reason, string name = null, string madeBy = "server", RestorePoint keep = null, IReadOnlyDictionary<string, PlayerPlace> places = null)
+        public static RestorePoint Save(string reason, string name = null, string madeBy = "server", RestorePoint keep = null, double? time = null,
+            IReadOnlyDictionary<string, PlayerPlace> places = null)
         {
             return Save(reason, name, keep, write =>
             {
@@ -74,7 +75,7 @@ namespace Server.RestorePoints
                 BackupSystem.RunBackup(() =>
                 {
                     lock (AgencyStore.BackupLock)
-                        write(new PointInfo { UniversalTime = TimeSystem.UniversalTime, MadeBy = madeBy, Vessels = VesselStoreSystem.CurrentVessels.Count, Places = places ?? new Dictionary<string, PlayerPlace>() },
+                        write(new PointInfo { UniversalTime = time ?? TimeSystem.UniversalTime, MadeBy = madeBy, Vessels = VesselStoreSystem.CurrentVessels.Count, Places = places ?? new Dictionary<string, PlayerPlace>() },
                             file => file == AgencyLaunchSiteStore.MapFilePath ? launchSites : FileHandler.ReadFileIfExists(file));
                 });
             });
@@ -287,7 +288,7 @@ namespace Server.RestorePoints
             {
                 TimeSystem.SetUniversalTime(info.UniversalTime);
                 LunaLog.Normal($"The universe goes on in {KerbinTime(info.UniversalTime)}");
-                if (_players.Length > 0) QuicksaveSystem.WaitFor(_players, info.Places);
+                if (_players.Length > 0) QuicksaveSystem.WaitFor(_players, info.Places, info.UniversalTime);
             }
 
             File.Delete(InfoFile);

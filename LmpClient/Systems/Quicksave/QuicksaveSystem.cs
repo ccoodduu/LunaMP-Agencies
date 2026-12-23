@@ -1,6 +1,7 @@
 using LmpClient.Base;
 using LmpClient.Systems.Aboard;
 using LmpClient.Systems.SettingsSys;
+using LmpClient.Systems.TimeSync;
 using LmpClient.Systems.VesselProtoSys;
 using LmpClient.VesselUtilities;
 using LmpCommon.Enums;
@@ -92,7 +93,7 @@ namespace LmpClient.Systems.Quicksave
             if (place.Scene == PlaceScene.Flight && !VesselCommon.IsSpectating)
                 foreach (var vessel in VesselCommon.GetSecondaryVessels().Concat(new[] { FlightGlobals.ActiveVessel }).ToArray())
                     VesselProtoSystem.Singleton.MessageSender.SendVesselAtOnce(vessel, "Quicksave");
-            MessageSender.SendPlace(id, place);
+            MessageSender.SendPlace(id, TimeSyncSystem.UniversalTime, place);
         }
 
         private static PlayerPlace CurrentPlace()

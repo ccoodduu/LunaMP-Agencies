@@ -214,7 +214,7 @@ internal sealed class BotClient : IAsyncDisposable
     public void SharedClock(SharedClockAction action, int id = 0, double rate = 0, double target = 0, bool physics = false)
         => Send<WarpCliMsg, SharedClockRequestMsgData>(d => { d.Action = action; d.Id = id; d.Rate = rate; d.Target = target; d.Physics = physics; });
     public void Quicksave(QuicksaveAction action, int id = 0) => Send<QuicksaveCliMsg, QuicksaveRequestMsgData>(d => { d.Action = action; d.Id = id; });
-    public void SendPlace(int capture, PlayerPlace place) => Send<QuicksaveCliMsg, QuicksavePlaceMsgData>(d => { d.Id = capture; d.Place = place; });
+    public void SendPlace(int capture, double time, PlayerPlace place) => Send<QuicksaveCliMsg, QuicksavePlaceMsgData>(d => { d.Id = capture; d.Time = time; d.Place = place; });
     public void RequestSubspaces() => Send<WarpCliMsg, WarpSubspacesRequestMsgData>(_ => { });
     public void CreateSubspace(double time) => Send<WarpCliMsg, WarpNewSubspaceMsgData>(d => { d.PlayerCreator = Name; d.ServerTimeDifference = time; });
     /// <summary>The universal time of a player who is in the furthest subspace</summary>

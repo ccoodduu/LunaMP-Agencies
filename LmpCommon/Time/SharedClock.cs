@@ -188,14 +188,14 @@ namespace LmpCommon.Time
             return Update(clock);
         }
 
-        /// <summary>Stops the clock at once, until all these players are back.</summary>
-        public void Hold(IEnumerable<string> players, double clock)
+        /// <summary>Stops the clock at once at this universal time, until all these players are back.</summary>
+        public void Hold(IEnumerable<string> players, double time, double clock)
         {
             _away.UnionWith(players);
             if (_away.Count == 0) return;
             State = SharedClockState.Holding;
             _deadline = clock + HoldSeconds;
-            Plan.Add(new ClockSegment { Start = clock, Time = Plan.TimeAt(clock), Rate = 0 }, clock);
+            Plan.Add(new ClockSegment { Start = clock, Time = time, Rate = 0 }, clock);
         }
 
         public bool Back(string player, double clock)
