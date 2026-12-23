@@ -4,6 +4,10 @@ Newest first. One entry per work session.
 
 ## 2026-12-23 — backlog
 
+- KSP ended without a message while a flight loaded, seen twice (exit code 9). LMP made assemblies in one thread, for its
+  XML files, while another thread listed all assemblies. KSP's Mono then lists a new one wrongly for the rest of the game, and stops when
+  anybody asks it for its types. LMP does the two one after the other now, and never asks such an assembly (`assemblies`, which causes the
+  fault on purpose and fails without the fix). Another mod that does the same can still cause it.
 - Three players work in the game: they see each other in orbit and on foot, warp together, one docks while the third watches, and three are
   aboard one station (`three_*`, also with 80 ms ping). Three agencies side by side, and a group of two against one, too.
 - Milestones of a group are paid once and known to every member, also when both reach orbit together, after a revert and for a new

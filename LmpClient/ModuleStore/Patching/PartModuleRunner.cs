@@ -23,9 +23,11 @@ namespace LmpClient.ModuleStore.Patching
         {
             if (_awakeTask != null) return;
 
+            //Not in the task: the main thread goes on and makes assemblies of its own, for the XML serializers. See AssemblyExtension
+            var assemblies = AppDomain.CurrentDomain.GetAssemblies();
             _awakeTask = Task.Run(() =>
             {
-                var partModules = AppDomain.CurrentDomain.GetAssemblies().SelectMany(a => a.GetLoadableTypes()
+                var partModules = assemblies.SelectMany(a => a.GetLoadableTypes()
                     .Where(myType => myType.IsClass && myType.IsSubclassOf(typeof(PartModule))))
                     .ToArray();
 

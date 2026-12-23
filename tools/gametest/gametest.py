@@ -1631,6 +1631,17 @@ def same_mods(games):
     other.until("sees the other player", 30, lambda s: f"Player{owner.name}" in s["players"])
 
 
+def assemblies(games):
+    """LMP looks through all assemblies, also after another thread made one while they were listed, as the XML serializers do. KSP ended at
+    once when it asked such an assembly for its types (exit code 9)."""
+    for game in games:
+        made, disguised = game.send("assemblies", 3000)
+        print(f"     {game.name}: {disguised} of {made} new assemblies look like files")
+        if not disguised:
+            raise AssertionError("the fault did not come up, so this proves nothing")
+
+
+
 def dlc(games):
     """A has a part of a DLC. The server plays without DLCs, so A cannot use it. When the server plays with that DLC, nobody
     without it can join."""
@@ -3072,7 +3083,7 @@ SCENARIOS = {f.__name__: f for f in (
     sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
     seat_and_gone, action_groups, aboard, copilot, board, split, missing_part, fairings, hidden_craft, regroup, presets, same_mods,
     guests, burns_up, three_meet, three_on_foot, three_warp, three_docking, three_aboard, three_agencies, two_against_one,
-    shared_milestones, late_meeting)}
+    shared_milestones, late_meeting, assemblies)}
 
 
 def needed_players(name):
