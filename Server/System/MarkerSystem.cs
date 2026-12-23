@@ -63,8 +63,12 @@ namespace Server.System
         public static void SendTo(ClientStructure client)
         {
             var message = ServerContext.ServerMessageFactory.CreateNewMessageData<MarkerListMsgData>();
-            lock (Lock) message.Markers = _list.SeenBy(client.AgencyId);
-            MessageQueuer.SendToClient<MarkerSrvMsg>(client, message);
+            // Sent under the lock, so that an older list never comes last.
+            lock (Lock)
+            {
+                message.Markers = _list.SeenBy(client.AgencyId);
+                MessageQueuer.SendToClient<MarkerSrvMsg>(client, message);
+            }
         }
 
         private static void SendToAll()
