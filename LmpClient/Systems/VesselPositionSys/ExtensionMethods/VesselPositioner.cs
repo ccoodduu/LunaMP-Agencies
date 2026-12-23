@@ -57,11 +57,23 @@ namespace LmpClient.Systems.VesselPositionSys.ExtensionMethods
             vessel.altitude = LunaMath.Lerp(update.LatLonAlt[2], target.LatLonAlt[2], percentage);
 
             var rotation = (Quaternion)lerpedBody.rotation * currentSurfaceRelRotation;
-            var position = vessel.situation <= Vessel.Situations.FLYING ?
-                lerpedBody.GetWorldSurfacePosition(vessel.latitude, vessel.longitude, vessel.altitude) :
-                vessel.orbit.getPositionAtUT(TimeSyncSystem.UniversalTime) - rotation * vessel.localCoM; //The orbit is that of the center of mass
+            SetVesselPositionAndRotation(vessel, GetPosition(vessel, update, lerpedBody, rotation), rotation);
+        }
 
-            SetVesselPositionAndRotation(vessel, position, rotation);
+        /// <summary>
+        /// In the air a vessel is where its owner said it was at the moment that we show, and in space where its orbit has it at our time. When
+        /// our clock is behind these are kilometers apart, so the change takes a second.
+        /// </summary>
+        private static Vector3d GetPosition(Vessel vessel, VesselPositionUpdate update, CelestialBody body, Quaternion rotation)
+        {
+            var goal = vessel.situation <= Vessel.Situations.FLYING ? 0 : 1;
+            update.OrbitShare = float.IsNaN(update.OrbitShare) ? goal : Mathf.MoveTowards(update.OrbitShare, goal, Time.fixedDeltaTime);
+
+            var toldPosition = update.OrbitShare < 1 ? body.GetWorldSurfacePosition(vessel.latitude, vessel.longitude, vessel.altitude) : Vector3d.zero;
+            if (update.OrbitShare <= 0) return toldPosition;
+
+            var orbitPosition = vessel.orbit.getPositionAtUT(TimeSyncSystem.UniversalTime) - rotation * vessel.localCoM; //The orbit is that of the center of mass
+            return update.OrbitShare >= 1 ? orbitPosition : Vector3d.Lerp(toldPosition, orbitPosition, Mathf.SmoothStep(0, 1, update.OrbitShare));
         }
 
         /// <summary>

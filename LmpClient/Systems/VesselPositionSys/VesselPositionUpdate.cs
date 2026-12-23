@@ -91,6 +91,9 @@ namespace LmpClient.Systems.VesselPositionSys
         public double ShownTime { get; private set; } = double.NaN;
         private bool FollowsMessages => !double.IsNaN(ShownTime);
 
+        /// <summary>From 0, the position that was sent, to 1, the one of the orbit. NaN before the first.</summary>
+        internal float OrbitShare { get; set; } = float.NaN;
+
         public bool StillMoving => Target != null && LerpPercentage < 1;
 
         public float CurrentFrame { get; set; }
