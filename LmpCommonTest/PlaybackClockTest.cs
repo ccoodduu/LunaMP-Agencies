@@ -101,9 +101,44 @@ namespace LmpCommonTest
         public void DoesNotCareAboutTheClockOfTheSender()
         {
             var shown = new Flight { Sender = t => 1000 + t - t * 0.05 % 3.5 }.Play();
-            IsSmooth(shown.Where(s => s.At % 70 < 69 && Math.Abs(s.Step) < 1));
+            IsSmooth(shown.Where(s => Math.Abs(s.Step) < 1));
             Assert.IsTrue(shown.Count(s => s.Step > 1) <= 1, "jumps more often than the clock");
             Assert.IsTrue(shown.OrderBy(s => s.Late).ElementAt(shown.Count * 98 / 100).Late < 0.3);
+        }
+
+        /// <summary>
+        /// While LMP sets the clock of a slow game the player flies on, so nobody may see a craft wait or jump. Everything else that happened
+        /// is sent with the game time, which has to fit to the place.
+        /// </summary>
+        [TestMethod]
+        public void ShowsNothingOfTheTimeThatAnotherGameSkips()
+        {
+            const double speed = 0.65;
+            double GameTime(double t) => 1000 + t * speed + Math.Floor(t * (1 - speed) / 3.5) * 3.5;
+            var clock = new PlaybackClock();
+            var crafts = new[] { (Id: Guid.NewGuid(), Every: 4), (Id: Guid.NewGuid(), Every: 9) };
+            var way = new List<(double Progress, double At)>[] { new List<(double, double)>(), new List<(double, double)>() };
+            var before = new double[2];
+            for (var i = 0; i < 3000; i++)
+            {
+                var now = i * Frame;
+                for (var c = 0; c < 2; c++) if (i % crafts[c].Every == 0) way[c].Add((clock.Received(crafts[c].Id, GameTime(now), now + 0.03), now));
+                var shown = clock.Advance(now + 0.035);
+                if (i < 250) continue;
+
+                var places = way.Select(w =>
+                {
+                    var next = w.FindIndex(m => m.Progress > clock.Progress);
+                    Assert.IsTrue(next > 0, $"no next message at {now} s");
+                    var (from, to) = (w[next - 1], w[next]);
+                    return from.At + (to.At - from.At) * (clock.Progress - from.Progress) / (to.Progress - from.Progress);
+                }).ToArray();
+                Assert.AreEqual(places[0], places[1], 0.001, $"the two are not at the same moment at {now} s");
+                if (i > 250) Assert.AreEqual(Frame, places[0] - before[0], Frame * 0.5, $"waits or jumps at {now} s");
+                Assert.IsTrue(Math.Abs(GameTime(places[0]) - shown) < 0.01 || Math.Abs(GameTime(places[0]) - shown) is > 3.49 and < 3.51 && GameTime(places[0] - 0.2) != GameTime(places[0]) - 0.2 * speed,
+                    $"shows {shown} for {GameTime(places[0])} at {now} s");
+                before = places;
+            }
         }
 
         /// <summary>

@@ -10,7 +10,9 @@ namespace LmpCommon.Time
     /// message only as long as the next ones may need to arrive. There is one for each player, not for each vessel: a kerbal on a ladder
     /// has to be shown at the same moment as the craft with the ladder. The messages arrive on another thread.
     ///
-    /// All its estimates are in the time of the other game, which goes slower than ours when that computer does not keep up.
+    /// All its estimates are in the time of the other game, which goes slower than ours when that computer does not keep up. LMP then sets
+    /// the clock of that game 3.5 s ahead now and then, and nothing moves in the time that it skips. So the playback does not follow the game
+    /// time itself, but a progress without the skipped times.
     /// </summary>
     public sealed class PlaybackClock
     {
@@ -26,15 +28,18 @@ namespace LmpCommon.Time
         /// <summary>A vessel that sends nothing for so many seconds no longer counts.</summary>
         private const double Silence = 1;
 
-        private sealed class Rhythm { internal double Since, LastArrival, LastGameTime, Interval; }
+        private sealed class Rhythm { internal double Since, LastArrival, LastProgress, Interval; }
 
         private readonly object _lock = new object();
         private readonly Dictionary<Guid, Rhythm> _vessels = new Dictionary<Guid, Rhythm>();
         private bool _started;
         private double _lastArrival, _lastFrame;
-        private double _newestGameTime, _newestArrival;
-        /// <summary>The game time of the other player when the last message arrived, from the messages that came through fastest.</summary>
-        private double _theirTime;
+        private double _newestProgress, _newestArrival;
+        /// <summary>The progress of the other game when the last message arrived, from the messages that came through fastest.</summary>
+        private double _theirProgress;
+        /// <summary>How much game time was skipped, in the newest message and in what we show. Between them, from which progress on.</summary>
+        private double _skipped, _skippedInShown;
+        private readonly Queue<(double From, double Skipped)> _skips = new Queue<(double, double)>();
         /// <summary>How far the other game goes between two messages, and the time that takes. A slow game goes less far.</summary>
         private double _gameStep = 0.05, _realStep = 0.05;
         private double _lateness;
@@ -43,59 +48,71 @@ namespace LmpCommon.Time
         /// <summary>Real time between two of our physics frames. It is more than KSP thinks when our game is slow.</summary>
         private double _frame = 0.02;
 
-        /// <summary>The game time of the other player to show now, NaN before the first message.</summary>
-        public double Shown { get; private set; } = double.NaN;
+        /// <summary>The progress to show now, NaN before the first message.</summary>
+        public double Progress { get; private set; } = double.NaN;
+
+        /// <summary>The game time of the other player at that progress.</summary>
+        public double Shown => Progress + _skippedInShown;
 
         /// <param name="gameTime">The time in the game of the sender.</param>
         /// <param name="now">Seconds of a clock of this computer that never jumps.</param>
-        public void Received(Guid vessel, double gameTime, double now)
+        /// <returns>The progress at which this message is to be shown.</returns>
+        public double Received(Guid vessel, double gameTime, double now)
         {
             lock (_lock)
             {
-                if (!_vessels.TryGetValue(vessel, out var rhythm)) _vessels[vessel] = rhythm = new Rhythm { Since = now, LastArrival = now, LastGameTime = gameTime, Interval = 0.05 };
-                else
-                {
-                    var gap = gameTime - rhythm.LastGameTime;
-                    if (gap >= 0 && gap < Silence) rhythm.Interval += (gap - rhythm.Interval) * MessageWeight;
-                    rhythm.LastArrival = now;
-                    rhythm.LastGameTime = gameTime;
-                }
+                var progress = gameTime - _skipped;
+                if (!_vessels.TryGetValue(vessel, out var rhythm)) _vessels[vessel] = rhythm = new Rhythm { Since = now, LastProgress = progress, Interval = 0.05 };
+                rhythm.LastArrival = now;
 
                 // Until now another player may have had it, whose last messages are still under way.
-                if (now - rhythm.Since < Silence && _vessels.Any(v => v.Value.Since < rhythm.Since)) return;
+                if (now - rhythm.Since < Silence && _vessels.Any(v => v.Value.Since < rhythm.Since)) return progress;
 
                 if (!_started)
                 {
                     _started = true;
-                    _theirTime = _newestGameTime = gameTime;
+                    _theirProgress = _newestProgress = progress;
                     _newestArrival = now;
                 }
                 else
                 {
-                    // Several vessels are sent at the same moment, and only the first says how fast the game runs.
-                    if (gameTime > _newestGameTime || gameTime < _newestGameTime - JumpBack)
+                    var passed = Math.Max(0, now - _lastArrival);
+                    var expected = _theirProgress + passed * Speed;
+                    if (progress > expected + JumpForward)
                     {
-                        if (gameTime > _newestGameTime && gameTime - _newestGameTime < 1 && now - _newestArrival < 1)
+                        _skipped += progress - expected;
+                        progress = expected;
+                        _skips.Enqueue((progress, _skipped));
+                    }
+
+                    var gap = progress - rhythm.LastProgress;
+                    if (gap >= 0 && gap < Silence) rhythm.Interval += (gap - rhythm.Interval) * MessageWeight;
+
+                    // Several vessels are sent at the same moment, and only the first says how fast the game runs.
+                    if (progress > _newestProgress || progress < _newestProgress - JumpBack)
+                    {
+                        if (progress > _newestProgress && progress - _newestProgress < 1 && now - _newestArrival < 1)
                         {
-                            _gameStep += (gameTime - _newestGameTime - _gameStep) * MessageWeight;
+                            _gameStep += (progress - _newestProgress - _gameStep) * MessageWeight;
                             _realStep += (now - _newestArrival - _realStep) * MessageWeight;
                         }
-                        _newestGameTime = gameTime;
+                        _newestProgress = progress;
                         _newestArrival = now;
                     }
 
-                    var passed = Math.Max(0, now - _lastArrival);
-                    var late = _theirTime + passed * Speed - gameTime;
+                    var late = _theirProgress + passed * Speed - progress;
                     // A pause, or a clock that was set back. One such message alone was only held up on the way.
                     _veryLate = late > JumpBack ? _veryLate + 1 : 0;
-                    if (late < 0 || _veryLate >= LateMessagesUntilReset) _theirTime = gameTime;
-                    else _theirTime = gameTime + Math.Max(0, late - Forgets * passed);
+                    if (late < 0 || _veryLate >= LateMessagesUntilReset) _theirProgress = progress;
+                    else _theirProgress = progress + Math.Max(0, late - Forgets * passed);
 
                     _lateness = Math.Max(0, _lateness - ForgetsLateness * passed);
                     if (late <= JumpBack) _lateness = Math.Max(_lateness, late);
                 }
 
+                rhythm.LastProgress = progress;
                 _lastArrival = now;
+                return progress;
             }
         }
 
@@ -120,13 +137,15 @@ namespace LmpCommon.Time
                 _lastFrame = now;
 
                 var buffer = Math.Max(ShortestBuffer, Math.Min(LongestBuffer, SlowestInterval(now) + _gameStep + _lateness + 0.02));
-                if (double.IsNaN(Shown)) _buffer = buffer;
+                if (double.IsNaN(Progress)) _buffer = buffer;
                 else _buffer += Math.Max(-BufferChange * passed, Math.Min(BufferChange * passed, buffer - _buffer));
 
-                var wanted = _theirTime + (now - _lastArrival) * Speed - _buffer;
-                var off = wanted - Shown;
-                if (double.IsNaN(Shown) || off > JumpForward || off < -JumpBack) Shown = wanted;
-                else Shown += _frame * Math.Max(0.2 * Speed, Speed + Math.Max(-1, Math.Min(3, 4 * off)));
+                var wanted = _theirProgress + (now - _lastArrival) * Speed - _buffer;
+                var off = wanted - Progress;
+                if (double.IsNaN(Progress) || off > JumpForward || off < -JumpBack) Progress = wanted;
+                else Progress += _frame * Math.Max(0.2 * Speed, Speed + Math.Max(-1, Math.Min(3, 4 * off)));
+
+                while (_skips.Count > 0 && _skips.Peek().From <= Progress) _skippedInShown = _skips.Dequeue().Skipped;
                 return Shown;
             }
         }

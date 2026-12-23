@@ -10,6 +10,18 @@ namespace LmpClient.Systems.VesselPositionSys
         /// <summary>The clock of the player who sent the last message.</summary>
         public PlaybackClock Clock { get; set; }
 
+        /// <summary>
+        /// Tells the clock of the player who sent this, and remembers at which progress of that player to show it.
+        /// </summary>
+        public void Enqueue(VesselPositionMsgData msgData, PlaybackClock clock, double progress)
+        {
+            Clock = clock;
+            _progress = progress;
+            Enqueue(msgData);
+        }
+
+        private double _progress;
+
         protected override void AssignFromMessage(VesselPositionUpdate value, VesselPositionMsgData msgData)
         {
             value.VesselId = msgData.VesselId;
@@ -20,6 +32,7 @@ namespace LmpClient.Systems.VesselPositionSys
             value.Landed = msgData.Landed;
             value.Splashed = msgData.Splashed;
             value.GameTimeStamp = msgData.GameTime;
+            value.Progress = _progress;
             value.HackingGravity = msgData.HackingGravity;
 
             Array.Copy(msgData.SrfRelRotation, value.SrfRelRotation, 4);

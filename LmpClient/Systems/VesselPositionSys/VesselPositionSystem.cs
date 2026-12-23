@@ -218,11 +218,11 @@ namespace LmpClient.Systems.VesselPositionSys
         /// <summary>
         /// Tells the clock of the player who updates this vessel that a message came. This runs on the thread of the network.
         /// </summary>
-        internal static PlaybackClock HearFromOwner(Guid vesselId, double gameTime)
+        internal static PlaybackClock HearFromOwner(Guid vesselId, double gameTime, out double progress)
         {
             var owner = LockSystem.LockQuery.GetUpdateLockOwner(vesselId) ?? vesselId.ToString();
             var clock = Clocks.GetOrAdd(owner, _ => new PlaybackClock());
-            clock.Received(vesselId, gameTime, RealTime);
+            progress = clock.Received(vesselId, gameTime, RealTime);
             return clock;
         }
 

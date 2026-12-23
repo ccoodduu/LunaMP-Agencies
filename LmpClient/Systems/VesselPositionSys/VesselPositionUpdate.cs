@@ -91,10 +91,10 @@ namespace LmpClient.Systems.VesselPositionSys
             {
                 if (!FollowsMessages) return Mathf.Clamp01(CurrentFrame / NumFrames);
 
-                var duration = Target.GameTimeStamp - GameTimeStamp;
+                var duration = Target.Progress - Progress;
                 if (duration <= 0) return 1;
-                if (_targetIsElsewhere) return ShownTime >= Target.GameTimeStamp ? 1 : 0;
-                return (float)(LunaMath.Clamp(ShownTime - GameTimeStamp, 0, duration + GoesOnFor) / duration);
+                if (_targetIsElsewhere) return _shownProgress >= Target.Progress ? 1 : 0;
+                return (float)(LunaMath.Clamp(_shownProgress - Progress, 0, duration + GoesOnFor) / duration);
             }
         }
 
@@ -108,6 +108,13 @@ namespace LmpClient.Systems.VesselPositionSys
         /// ahead of ours. Then an update waits until our time reaches it.
         /// </summary>
         public double ShownTime { get; private set; } = double.NaN;
+
+        /// <summary>
+        /// The same moment without the times that LMP skipped when it set the clock of the other player, see <see cref="LmpCommon.Time.PlaybackClock"/>.
+        /// </summary>
+        private double _shownProgress;
+        internal double Progress { get; set; }
+
         private bool FollowsMessages => !double.IsNaN(ShownTime);
 
         /// <summary>From 0, the position that was sent, to 1, the one of the orbit. NaN before the first.</summary>
@@ -157,6 +164,7 @@ namespace LmpClient.Systems.VesselPositionSys
             Landed = update.Landed;
             Splashed = update.Splashed;
             GameTimeStamp = update.GameTimeStamp;
+            Progress = update.Progress;
             HackingGravity = update.HackingGravity;
 
             Array.Copy(update.SrfRelRotation, SrfRelRotation, 4);
@@ -206,7 +214,7 @@ namespace LmpClient.Systems.VesselPositionSys
             if (Target == null || !FollowsMessages) return InterpolationFinished;
 
             //A clock that was set back would make us wait for a time that does not come
-            return Target.GameTimeStamp <= ShownTime || queue.TryPeek(out var next) && next.GameTimeStamp < Target.GameTimeStamp;
+            return Target.Progress <= _shownProgress || queue.TryPeek(out var next) && next.Progress < Target.Progress;
         }
 
         private void MoveTowards(VesselPositionUpdate targetUpdate, PositionUpdateQueue queue)
@@ -264,7 +272,7 @@ namespace LmpClient.Systems.VesselPositionSys
         /// </summary>
         private double MetersOffCourse()
         {
-            var seconds = Target.GameTimeStamp - GameTimeStamp;
+            var seconds = FollowsMessages ? Target.Progress - Progress : Target.GameTimeStamp - GameTimeStamp;
             var way = Body.GetRelSurfacePosition(Target.LatLonAlt[0], Target.LatLonAlt[1], Target.LatLonAlt[2]) - Body.GetRelSurfacePosition(LatLonAlt[0], LatLonAlt[1], LatLonAlt[2]);
             return (way - Velocity * seconds).magnitude - 100 * seconds * seconds;
         }
@@ -276,7 +284,10 @@ namespace LmpClient.Systems.VesselPositionSys
 
             var subspace = queue.TryPeek(out var next) ? next.SubspaceId : Target?.SubspaceId ?? -1;
             if (WarpSystem.Singleton.SubspaceIsEqualOrInThePast(subspace) && !WarpSystem.Singleton.CurrentlyWarping)
+            {
                 ShownTime = queue.Clock.Shown;
+                _shownProgress = queue.Clock.Progress;
+            }
         }
 
         private void InitializeOrbits()
