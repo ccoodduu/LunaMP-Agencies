@@ -137,14 +137,100 @@ namespace LmpCommonTest
             Set(mine, "engine_3", "istg", "4");
             mine.Values[0] = new KeyValuePair<string, string>("ship", "Mine");
             var theirs = Rocket();
+            theirs.Values[0] = new KeyValuePair<string, string>("ship", "Theirs");
+            theirs.Values[1] = new KeyValuePair<string, string>("type", "SPH");
+
+            var merged = Merge(Rocket(), mine, theirs);
+
+            Assert.AreEqual("Mine", merged["ship"]);
+            Assert.AreEqual("SPH", merged["type"]);
+        }
+
+        /// <summary>Half of the one order and half of the other would separate the wrong parts in flight.</summary>
+        [TestMethod]
+        public void TheStagesComeFromOnePlayer()
+        {
+            var mine = Rocket();
+            Set(mine, "engine_3", "istg", "4");
+            var theirs = Rocket();
             Set(theirs, "engine_3", "istg", "9");
             Set(theirs, "pod_1", "istg", "2");
+            Put(theirs, "booster_9", "tank_2", "1,8,0");
+            Set(theirs, "booster_9", "istg", "8");
 
             var merged = Merge(Rocket(), mine, theirs);
 
             Assert.AreEqual("4", Part(merged, "engine_3")["istg"]);
-            Assert.AreEqual("2", Part(merged, "pod_1")["istg"]);
-            Assert.AreEqual("Mine", merged["ship"]);
+            Assert.AreEqual("0", Part(merged, "pod_1")["istg"]);
+            Assert.AreEqual("8", Part(merged, "booster_9")["istg"], "A new part has only this one");
+            Assert.AreEqual("9", Part(Merge(Rocket(), Rocket(), theirs), "engine_3")["istg"]);
+        }
+
+        [TestMethod]
+        public void OfTwoPartsOnOneNodeOursHasNoPlace()
+        {
+            var mine = Rocket();
+            Remove(mine, "engine_3");
+            var common = CraftNode.Parse(mine.ToString());
+            PutBelow(mine, "nuke_7", "tank_2");
+            Put(mine, "fin_9", "nuke_7", "1,6,0");
+            var theirs = CraftNode.Parse(common.ToString());
+            PutBelow(theirs, "spark_8", "tank_2");
+
+            var merge = new CraftMerge(common.ToString(), mine.ToString(), theirs.ToString());
+
+            CollectionAssert.AreEquivalent(new[] { "pod_1", "tank_2", "spark_8" }, Ids(CraftNode.Parse(merge.Craft)));
+            CollectionAssert.AreEqual(new[] { "nuke_7" }, merge.WithoutPlace.ToArray(), "The fin comes with it");
+            Assert.IsTrue(Part(CraftNode.Parse(merge.Craft), "tank_2").All("attN").Contains("bottom,spark_8_0|-1|0"));
+        }
+
+        [TestMethod]
+        public void ANewPartIsNotLostWhenTheOtherPlayerTakesAwayWhatItHangsOn()
+        {
+            var mine = Rocket();
+            Put(mine, "fin_7", "engine_3", "1,6,0");
+            var theirs = Rocket();
+            Remove(theirs, "engine_3");
+            CollectionAssert.AreEqual(new[] { "fin_7" }, new CraftMerge(Rocket().ToString(), mine.ToString(), theirs.ToString()).WithoutPlace.ToArray());
+        }
+
+        [TestMethod]
+        public void TwoPartsThatPlayersPutOnEachOtherStayOnTheCraft()
+        {
+            var common = Rocket();
+            Put(common, "fin_7", "tank_2", "1,8,0");
+            Put(common, "lamp_8", "tank_2", "-1,8,0");
+            CraftNode mine = CraftNode.Parse(common.ToString()), theirs = CraftNode.Parse(common.ToString());
+            Remove(mine, "fin_7");
+            Put(mine, "fin_7", "lamp_8", "-2,8,0");
+            Remove(theirs, "lamp_8");
+            Put(theirs, "lamp_8", "fin_7", "2,8,0");
+
+            var merged = Merge(common, mine, theirs);
+
+            CollectionAssert.AreEquivalent(Ids(common), Ids(merged));
+            Assert.IsNull(CraftCheck.FindFault(merged.ToString().Replace("fin_", "fin_1"), _ => true));
+        }
+
+        [TestMethod]
+        public void ACraftThatKspCannotLoadIsFound()
+        {
+            string Fault(Action<CraftNode> change, params string[] unknown)
+            {
+                var craft = Rocket();
+                change(craft);
+                return CraftCheck.FindFault(craft.ToString(), name => !unknown.Contains(name));
+            }
+
+            Assert.IsNull(Fault(_ => { }));
+            Assert.AreEqual("it has no parts", Fault(c => c.Nodes.Clear()));
+            Assert.AreEqual("your game does not have tank", Fault(_ => { }, "tank"));
+            Assert.AreEqual("engine_3 is missing", Fault(c => c.Nodes.RemoveAll(n => n["part"] == "engine_3")));
+            Assert.AreEqual("its parts do not hang together", Fault(c => Part(c, "tank_2").Values.RemoveAll(v => v.Key == "link")));
+            Assert.AreEqual("its parts do not hang together", Fault(c => Part(c, "pod_1").Values.Add(new KeyValuePair<string, string>("link", "engine_3"))));
+            Assert.AreEqual("fin_8_9 is missing", Fault(c => Part(c, "pod_1").Values.Add(new KeyValuePair<string, string>("sym", "fin_8_9"))));
+            Assert.AreEqual("the number of lamp_3 is wrong", Fault(c => Put(c, "lamp_3", "pod_1", "1,10,0")));
+            Assert.AreEqual("A part without a place", Fault(c => Set(c, "pod_1", "pos", "NaN,1,2")));
         }
 
         [TestMethod]
@@ -232,11 +318,21 @@ PART
 
         private static void Put(CraftNode craft, string id, string parent, string position)
         {
-            Part(craft, parent).Values.Add(new KeyValuePair<string, string>("link", id));
+            var values = Part(craft, parent).Values;
+            values.Insert(values.FindLastIndex(v => v.Key == "istg" || v.Key == "link") + 1, new KeyValuePair<string, string>("link", id));
             var part = new CraftNode { Name = "PART" };
             foreach (var value in new[] { "part=" + id, "pos=" + position, "rot=0,0,0,1", "istg=0", $"srfN=srfAttach,{parent},,0|0|0" })
                 part.Values.Add(new KeyValuePair<string, string>(value.Substring(0, value.IndexOf('=')), value.Substring(value.IndexOf('=') + 1)));
             craft.Nodes.Add(part);
+        }
+
+        private static void PutBelow(CraftNode craft, string id, string parent)
+        {
+            Put(craft, id, parent, "0,6,0");
+            Part(craft, id).Values.RemoveAll(v => v.Key == "srfN");
+            Part(craft, id).Values.Add(new KeyValuePair<string, string>("attN", $"top,{parent}_0|1|0"));
+            var values = Part(craft, parent).Values;
+            values[values.FindIndex(v => v.Value.StartsWith("bottom,"))] = new KeyValuePair<string, string>("attN", $"bottom,{id}_0|-1|0");
         }
 
         private static void Remove(CraftNode craft, string id)

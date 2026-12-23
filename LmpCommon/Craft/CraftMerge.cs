@@ -6,169 +6,271 @@ namespace LmpCommon.Craft
 {
     /// <summary>
     /// Two players changed the same craft at the same moment. Puts what we changed on top of what the other one made of it, part by part.
+    /// How a part hangs on another one (parent, node and place) is one value, and so are the stages of the whole craft.
     /// </summary>
-    public static class CraftMerge
+    public class CraftMerge
     {
+        private static readonly string[] StageKeys = { "istg", "dstg", "sidx", "sqor", "sepI" };
+
+        private readonly CraftParts _before, _mine, _theirs;
+
+        /// <summary>The craft from which the merged one takes how a part hangs. Has no entry for a part that is gone.</summary>
+        private readonly Dictionary<string, CraftParts> _source = new Dictionary<string, CraftParts>();
+        private readonly string _root;
+
+        /// <summary>The merged craft</summary>
+        public string Craft { get; }
+
+        /// <summary>
+        /// New parts of ours without a place in the merged craft, because the other player was faster at the same node or took away what they
+        /// hang on. Each stands for the branch that begins with it.
+        /// </summary>
+        public IReadOnlyList<string> WithoutPlace { get; } = new string[0];
+
         /// <param name="common">The craft before both changes, as our game saves it</param>
-        /// <param name="mine">The craft with our changes</param>
+        /// <param name="mine">The craft with our changes, as our game saves it</param>
         /// <param name="theirs">The craft with the changes of the other player</param>
-        public static string Merge(string common, string mine, string theirs) =>
-            Merge(CraftNode.Parse(common), CraftNode.Parse(mine), CraftNode.Parse(theirs)).ToString();
+        public static string Merge(string common, string mine, string theirs) => new CraftMerge(common, mine, theirs).Craft;
 
-        private static CraftNode Merge(CraftNode common, CraftNode mine, CraftNode theirs)
+        public CraftMerge(string common, string mine, string theirs)
         {
+            Craft = theirs;
+            if (common == mine) return;
+
+            CraftNode before = CraftNode.Parse(common), ours = CraftNode.Parse(mine), others = CraftNode.Parse(theirs);
+            _before = new CraftParts(before);
+            _mine = new CraftParts(ours);
+            _theirs = new CraftParts(others);
+            var newRoot = _mine.Root != _before.Root;
             // Two new roots at once cannot be combined without a loss of parts.
-            if (Root(mine) != Root(common) && Root(theirs) != Root(common) && Root(mine) != Root(theirs)) return theirs;
+            if (newRoot && _theirs.Root != _before.Root && _mine.Root != _theirs.Root) return;
 
-            var before = Parts(common);
-            var ours = Parts(mine);
-            var other = Parts(theirs);
-            var parents = MergeParents(ParentsOf(common), ParentsOf(mine), ParentsOf(theirs));
+            _root = newRoot ? _mine.Root : _theirs.Root;
+            foreach (var id in _theirs.Order.Union(_mine.Order).Where(IsKept)) _source[id] = IsHungByUs(id) ? _mine : _theirs;
+            if (_root == null || !_source.ContainsKey(_root)) return;
 
-            var parts = new Dictionary<string, CraftNode>();
-            foreach (var part in other)
+            var withoutPlace = new HashSet<string>();
+            while (FreeOneNode(withoutPlace) || ConnectOne()) { }
+            var connected = Connected();
+            withoutPlace.UnionWith(_mine.Order.Where(id => IsOnlyOurs(id) && !connected.Contains(id)));
+            WithoutPlace = _mine.Order.Where(id => withoutPlace.Contains(id) && !withoutPlace.Contains(_mine.ParentOf(id) ?? string.Empty)).ToList();
+
+            var merged = new CraftNode { Name = others.Name, Values = MergeValues(before.Values, ours.Values, others.Values) };
+            merged.Nodes.AddRange(others.Nodes.Where(n => n.Name != CraftParts.Part));
+            merged.Nodes.AddRange(BuildParts(connected));
+            Craft = merged.ToString();
+        }
+
+        private bool IsOnlyOurs(string id) => !_before.Has(id) && !_theirs.Has(id);
+
+        private bool IsKept(string id) => _mine.Has(id) && _theirs.Has(id) || !_before.Has(id);
+
+        private bool IsHungByUs(string id) => !_theirs.Has(id) || _mine.Has(id) && (!_before.Has(id) || !_mine.HangsAsIn(_before, id));
+
+        private string ParentOf(string id) => id == _root ? null : _source[id].ParentOf(id);
+
+        #region Connections
+
+        /// <summary>
+        /// Two parts that hang on the same node of a third one: ours goes back to where it was, or has no place.
+        /// </summary>
+        private bool FreeOneNode(HashSet<string> withoutPlace)
+        {
+            var used = new Dictionary<string, string>();
+            foreach (var id in _source.Keys.OrderBy(id => _source[id] == _mine).ToList())
             {
-                before.TryGetValue(part.Key, out var old);
-                if (ours.TryGetValue(part.Key, out var our)) parts[part.Key] = old == null ? our : MergePart(old, our, part.Value);
-                else if (old == null) parts[part.Key] = part.Value;
+                var parent = ParentOf(id);
+                if (parent == null || !_source.ContainsKey(parent)) continue;
+                var source = _source[id];
+                foreach (var node in new[] { Node(parent, source.NodeWith(parent, id)), Node(id, source.NodeWith(id, parent)) }.Where(n => n != null))
+                {
+                    if (!used.TryGetValue(node, out var first))
+                    {
+                        used.Add(node, id);
+                        continue;
+                    }
+
+                    // KSP puts only one part on a node, so they come from different players and ours is the second one.
+                    var ours = _source[id] == _mine ? id : _source[first] == _mine ? first : null;
+                    if (ours == null) continue;
+                    if (_theirs.Has(ours)) _source[ours] = _theirs;
+                    else
+                    {
+                        _source.Remove(ours);
+                        withoutPlace.Add(ours);
+                    }
+                    return true;
+                }
             }
-
-            foreach (var part in ours.Where(p => !other.ContainsKey(p.Key) && !before.ContainsKey(p.Key))) parts[part.Key] = part.Value;
-
-            var merged = new CraftNode { Name = theirs.Name, Values = MergeValues(common.Values, mine.Values, theirs.Values) };
-            merged.Nodes.AddRange(theirs.Nodes.Where(n => n.Name != Part));
-            merged.Nodes.AddRange(Connected(Root(mine) != Root(common) ? Root(mine) : Root(theirs), parts, parents, Places(ours), Places(other)));
-            return merged;
+            return false;
         }
 
-        private const string Part = "PART", Link = "link", Symmetry = "sym", StackNode = "attN", SurfaceNode = "srfN";
-
-        /// <summary>For example mk1pod.v2_4294466236. KSP writes no underscore in the name of a part.</summary>
-        private static string Id(CraftNode part) => part["part"] ?? throw new FormatException("A part without a number");
-
-        private static Dictionary<string, CraftNode> Parts(CraftNode craft)
-        {
-            var parts = new Dictionary<string, CraftNode>();
-            foreach (var part in craft.Nodes.Where(n => n.Name == Part)) parts[Id(part)] = part;
-            return parts;
-        }
-
-        /// <summary>KSP takes the first part as the root.</summary>
-        private static string Root(CraftNode craft) => craft.Nodes.Where(n => n.Name == Part).Select(Id).FirstOrDefault();
-
-        private static Dictionary<string, string> ParentsOf(CraftNode craft)
-        {
-            var parents = new Dictionary<string, string>();
-            foreach (var part in craft.Nodes.Where(n => n.Name == Part))
-                foreach (var child in part.All(Link)) parents[child] = Id(part);
-            return parents;
-        }
+        private static string Node(string part, string name) => name == null ? null : part + " " + name;
 
         /// <summary>
-        /// Both players can put the same part on different ones. It hangs on one part only.
+        /// Two changes that are fine alone can take a part off the craft together: we put A on B and the other player B on A, or the other
+        /// player took away what we put it on. A part that both still have then hangs as the other one has it.
         /// </summary>
-        private static Dictionary<string, string> MergeParents(Dictionary<string, string> common, Dictionary<string, string> mine, Dictionary<string, string> theirs)
+        private bool ConnectOne()
         {
-            string Of(Dictionary<string, string> parents, string part) => parents.TryGetValue(part, out var parent) ? parent : null;
-            return mine.Keys.Union(theirs.Keys).ToDictionary(part => part, part => Of(mine, part) != Of(common, part) && Of(mine, part) != null || Of(theirs, part) == null
-                ? Of(mine, part) : Of(theirs, part));
+            var connected = Connected();
+            foreach (var id in _theirs.Order.Where(id => _source.ContainsKey(id) && _mine.Has(id) && !connected.Contains(id)))
+            {
+                var other = _source[id] == _mine ? _theirs : _mine;
+                if (other.ParentOf(id) is string parent && connected.Contains(parent) && _tried.Add(id + (other == _mine)))
+                {
+                    _source[id] = other;
+                    return true;
+                }
+            }
+            return false;
         }
 
-        /// <summary>
-        /// The parts that still hang on the root, without the connections to others. A part that somebody put on one that the other player
-        /// took away goes with it.
-        /// </summary>
-        private static List<CraftNode> Connected(string root, Dictionary<string, CraftNode> parts, Dictionary<string, string> parents,
-            Dictionary<string, CraftPlace> mine, Dictionary<string, CraftPlace> theirs)
+        private readonly HashSet<string> _tried = new HashSet<string>();
+
+        private HashSet<string> Connected()
         {
-            var children = parents.Where(p => p.Value != null && p.Key != root && parts.ContainsKey(p.Key)).ToLookup(p => p.Value, p => p.Key);
-            var order = new List<string>();
-            var next = new Stack<string>();
-            if (root != null && parts.ContainsKey(root)) next.Push(root);
+            var children = _source.Keys.Where(id => ParentOf(id) != null).ToLookup(ParentOf);
+            var connected = new HashSet<string>();
+            var next = new Stack<string>(new[] { _root });
             while (next.Count > 0)
             {
                 var id = next.Pop();
-                var part = parts[id];
-                order.Add(id);
+                if (!connected.Add(id)) continue;
+                foreach (var child in children[id]) next.Push(child);
+            }
+            return connected;
+        }
 
-                var links = part.All(Link).Where(children[id].Contains).Distinct().ToList();
-                links.AddRange(children[id].Except(links));
-                part.Values.RemoveAll(v => v.Key == Link && !links.Contains(v.Value));
-                foreach (var child in links.Except(part.All(Link)).ToList()) part.Values.Add(new KeyValuePair<string, string>(Link, child));
-                foreach (var child in Enumerable.Reverse(links))
+        #endregion
+
+        #region Parts
+
+        private IEnumerable<CraftNode> BuildParts(HashSet<string> connected)
+        {
+            var stages = _mine.Order.Any(id => _before.Has(id) && StageKeys.Any(key => _mine.Nodes[id][key] != _before.Nodes[id][key])) ? _mine : _theirs;
+            var order = new[] { _root }.Concat(_theirs.Order).Concat(_mine.Order).Distinct().Where(connected.Contains).ToList();
+            var children = order.Where(id => ParentOf(id) != null).ToLookup(ParentOf);
+
+            var parts = order.ToDictionary(id => id, id => BuildPart(id, stages, connected, children));
+            var next = new Queue<string>(new[] { _root });
+            while (next.Count > 0)
+            {
+                var id = next.Dequeue();
+                foreach (var child in children[id])
                 {
-                    next.Push(child);
-                    Follow(parts[child], part, mine, theirs);
+                    MoveAlong(parts[child], parts[id], _source[child].PlaceOf(id));
+                    next.Enqueue(child);
                 }
             }
+            return order.Select(id => parts[id]);
+        }
 
-            var present = new HashSet<string>(order);
-            foreach (var id in order)
+        private CraftNode BuildPart(string id, CraftParts stages, HashSet<string> connected, ILookup<string, string> children)
+        {
+            var part = new CraftNode { Name = CraftParts.Part };
+            if (!_theirs.Has(id) || !_mine.Has(id) || !_before.Has(id))
             {
-                bool IsNeighbour(string other) => present.Contains(other) &&
-                                                  (parents.TryGetValue(id, out var up) && up == other || parents.TryGetValue(other, out var down) && down == id);
-                parts[id].Values = parts[id].Values.Select(v => WithoutMissing(v, present, IsNeighbour)).Where(v => v.Key != null).ToList();
+                var only = (_mine.Has(id) ? _mine : _theirs).Nodes[id];
+                part.Values = only.Values.ToList();
+                part.Nodes = only.Nodes;
+            }
+            else
+            {
+                part.Values = MergeValues(_before.Nodes[id].Values, _mine.Nodes[id].Values, _theirs.Nodes[id].Values);
+                part.Nodes = WithForeignModules(MergeLists(_before.Nodes[id].Nodes, _mine.Nodes[id].Nodes, _theirs.Nodes[id].Nodes, NodeKeys,
+                    (a, b) => a.ToString() == b.ToString()), _theirs.Nodes[id].Nodes);
+                Take(part, _source[id].Nodes[id], CraftParts.IsAttachment);
+                Take(part, stages.Nodes[id], StageKeys.Contains);
             }
 
-            return order.Select(id => parts[id]).ToList();
+            part.Values.RemoveAll(v => v.Key == CraftParts.Symmetry && !connected.Contains(v.Value));
+            Hang(part, id, connected, children[id]);
+            return part;
         }
 
         /// <summary>
-        /// KSP saves where a part is in the room, not where on its parent. When one player moved the parent and the other one put this part on
-        /// it, the part goes along.
+        /// The modules of a part are the same as long as a game has the same mods. So nobody removes one: our game does not know it.
         /// </summary>
-        private static void Follow(CraftNode part, CraftNode parent, Dictionary<string, CraftPlace> mine, Dictionary<string, CraftPlace> theirs)
+        public static List<CraftNode> WithForeignModules(List<CraftNode> nodes, List<CraftNode> other)
         {
-            var place = CraftPlace.Of(part);
-            var source = mine.TryGetValue(Id(part), out var our) && our.Equals(place) ? mine : theirs;
-            var newParent = CraftPlace.Of(parent);
-            if (!source.TryGetValue(Id(parent), out var oldParent) || oldParent.Equals(newParent)) return;
-
-            var moved = place.MovedAlong(oldParent, newParent);
-            Set(part, "pos", moved.Position);
-            Set(part, "rot", moved.Rotation);
+            var known = NodeKeys(nodes);
+            return nodes.Concat(NodeKeys(other).Zip(other, (key, node) => new { key, node })
+                .Where(n => n.node.Name == "MODULE" && !known.Contains(n.key)).Select(n => n.node)).ToList();
         }
 
-        private static Dictionary<string, CraftPlace> Places(Dictionary<string, CraftNode> parts) => parts.ToDictionary(p => p.Key, p => CraftPlace.Of(p.Value));
-
-        private static void Set(CraftNode part, string key, string value)
+        /// <summary>
+        /// Writes what the part hangs on, and what hangs on it, into the part.
+        /// </summary>
+        private void Hang(CraftNode part, string id, HashSet<string> connected, IEnumerable<string> children)
         {
-            var index = part.Values.FindIndex(v => v.Key == key);
-            if (index >= 0) part.Values[index] = new KeyValuePair<string, string>(key, value);
-        }
+            var occupants = new Dictionary<string, string>();
+            foreach (var child in children)
+                if (_source[child].NodeWith(id, child) is string node) occupants[node] = child;
+            var parent = ParentOf(id);
+            if (parent != null && _source[id].NodeWith(id, parent) is string own) occupants[own] = parent;
 
-        private static KeyValuePair<string, string> WithoutMissing(KeyValuePair<string, string> value, HashSet<string> present, Func<string, bool> isNeighbour)
-        {
-            switch (value.Key)
+            for (var i = 0; i < part.Values.Count; i++)
             {
-                case Link:
-                case Symmetry:
-                    return present.Contains(value.Value) ? value : default(KeyValuePair<string, string>);
-                case SurfaceNode:
-                    var surface = value.Value.Split(',');
-                    return surface.Length < 2 || surface[1].Length == 0 || isNeighbour(surface[1]) ? value : default(KeyValuePair<string, string>);
-                case StackNode:
-                    // bottom,solidBooster.sm.v2_4294392496_0|-0.4|0_... or bottom,Null_0_0|-0.4|0_...
-                    var comma = value.Value.IndexOf(',');
-                    var words = value.Value.Substring(comma + 1).Split('_');
-                    if (words.Length < 3 || words[0] == "Null" || isNeighbour(words[0] + "_" + words[1])) return value;
-                    words[0] = "Null";
-                    words[1] = "0";
-                    return new KeyValuePair<string, string>(StackNode, value.Value.Substring(0, comma + 1) + string.Join("_", words));
-                default:
-                    return value;
+                if (part.Values[i].Key != CraftParts.StackNode) continue;
+                var node = part.Values[i].Value;
+                if (!occupants.TryGetValue(CraftParts.NodeName(node), out var occupant) && CraftParts.Occupant(node) is string old &&
+                    connected.Contains(old) && !WereNeighbours(id, old)) occupant = old;
+                part.Values[i] = new KeyValuePair<string, string>(CraftParts.StackNode, CraftParts.WithOccupant(node, occupant));
+            }
+
+            // Of a part and the one on its surface either can hold the connection: another root turns the craft around.
+            var surface = children.Where(child => _source[child].SurfaceOf(id) == child).Select(child => _source[child])
+                .Concat(new[] { _source[id] }.Where(source => parent != null && source.SurfaceOf(id) == parent)).LastOrDefault();
+            if (surface != null) Take(part, surface.Nodes[id], key => key == CraftParts.SurfaceNode);
+            else part.Values.RemoveAll(v => v.Key == CraftParts.SurfaceNode);
+
+            var links = part.All(CraftParts.Link).Where(children.Contains).ToList();
+            links.AddRange(children.Except(links));
+            var place = part.Values.FindIndex(v => v.Key == CraftParts.Link);
+            if (place < 0) place = part.Values.FindIndex(v => v.Key == CraftParts.Symmetry || v.Key == CraftParts.SurfaceNode || v.Key == CraftParts.StackNode);
+            if (place < 0) place = part.Values.Count;
+            part.Values.RemoveAll(v => v.Key == CraftParts.Link);
+            part.Values.InsertRange(place, links.Select(child => new KeyValuePair<string, string>(CraftParts.Link, child)));
+        }
+
+        private bool WereNeighbours(string a, string b) => new[] { _before, _mine, _theirs }.Any(craft => craft.ParentOf(a) == b || craft.ParentOf(b) == a);
+
+        /// <summary>
+        /// KSP saves where a part is in the room, not where on its parent.
+        /// </summary>
+        private static void MoveAlong(CraftNode part, CraftNode parent, CraftPlace oldParent)
+        {
+            var newParent = CraftPlace.Of(parent);
+            if (newParent.IsNear(oldParent)) return;
+            var moved = CraftPlace.Of(part).MovedAlong(oldParent, newParent);
+            part.Values[part.Values.FindIndex(v => v.Key == "pos")] = new KeyValuePair<string, string>("pos", moved.Position);
+            part.Values[part.Values.FindIndex(v => v.Key == "rot")] = new KeyValuePair<string, string>("rot", moved.Rotation);
+        }
+
+        /// <summary>
+        /// Takes all values of a kind from one craft.
+        /// </summary>
+        private static void Take(CraftNode part, CraftNode from, Func<string, bool> isWanted)
+        {
+            part.Values.RemoveAll(v => isWanted(v.Key) && from[v.Key] == null);
+            foreach (var value in from.Values.Where(v => isWanted(v.Key)))
+            {
+                var index = part.Values.FindIndex(v => v.Key == value.Key);
+                if (index >= 0) part.Values[index] = value;
+                else part.Values.Add(value);
             }
         }
 
-        private static CraftNode MergePart(CraftNode common, CraftNode mine, CraftNode theirs) => new CraftNode
-        {
-            Name = Part,
-            Values = MergeValues(common.Values, mine.Values, theirs.Values),
-            Nodes = MergeLists(common.Nodes, mine.Nodes, theirs.Nodes, NodeKeys, (a, b) => a.ToString() == b.ToString())
-        };
+        #endregion
+
+        #region Values
 
         private static List<KeyValuePair<string, string>> MergeValues(List<KeyValuePair<string, string>> common, List<KeyValuePair<string, string>> mine,
-            List<KeyValuePair<string, string>> theirs) => MergeLists(common, mine, theirs, ValueKeys, (a, b) => a.Value == b.Value);
+            List<KeyValuePair<string, string>> theirs) => MergeLists(common, mine, theirs, ValueKeys, IsSame);
+
+        private static bool IsSame(KeyValuePair<string, string> a, KeyValuePair<string, string> b) => a.Key == CraftParts.StackNode
+            ? CraftParts.WithOccupant(a.Value, null) == CraftParts.WithOccupant(b.Value, null) : a.Value == b.Value;
 
         /// <summary>
         /// What we changed since the common state is as we have it, everything else as the other player has it.
@@ -197,8 +299,8 @@ namespace LmpCommon.Craft
         /// A connection is there or not; a node of a part has a name; everything else with the same name is told apart by its order.
         /// </summary>
         private static List<string> ValueKeys(List<KeyValuePair<string, string>> values) => Numbered(values.Select(v =>
-            v.Key == Link || v.Key == Symmetry ? v.Key + " " + v.Value :
-            v.Key == StackNode ? v.Key + " " + v.Value.Split(',')[0] : v.Key));
+            v.Key == CraftParts.Link || v.Key == CraftParts.Symmetry ? v.Key + " " + v.Value :
+            v.Key == CraftParts.StackNode ? v.Key + " " + CraftParts.NodeName(v.Value) : v.Key));
 
         private static List<string> NodeKeys(List<CraftNode> nodes) => Numbered(nodes.Select(n => n.Name + " " + n["name"]));
 
@@ -212,5 +314,7 @@ namespace LmpCommon.Craft
                 return name + " #" + count;
             }).ToList();
         }
+
+        #endregion
     }
 }

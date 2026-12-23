@@ -7,165 +7,277 @@ using System.Linq;
 namespace LmpCommonTest
 {
     /// <summary>
-    /// Players who build one craft over slow connections, with a server that numbers the changes as SharedEditorSystem does.
+    /// Players who build one craft over slow connections, with the rules of the server and games that each save a craft a little differently.
     /// </summary>
     [TestClass]
     public class CraftSessionTest
     {
         [TestMethod]
-        public void NobodySendsWhatOthersChanged()
+        public void OneChangeMakesOneNewNumber()
         {
             var world = new World(1, 2);
             world.Settle();
-            world.Players[0].Add("fin", world.Random);
+            Assert.AreEqual(1, world.Server.Number, "Nobody has changed anything");
+            world.Players[0].Add(world.Random);
             world.Settle();
-            Assert.AreEqual(2, world.Number, "One change makes one new number, although every game saves the craft a little differently");
+            Assert.AreEqual(2, world.Server.Number);
             Assert.AreEqual(2, Parts(world.Players[1].Craft).Count);
         }
 
+        /// <summary>KSP leaves out the settings of a mod that it does not have when it saves the craft.</summary>
         [TestMethod]
-        public void AnEmptyEditorDoesNotEmptyTheCraft()
+        public void SettingsOfAModStayWhenAPlayerWithoutItChangesThePart()
         {
             var world = new World(1, 2);
             world.Settle();
-            world.Players[1].Craft = new CraftNode().ToString();
+            world.Players[1].Change(craft => Set(craft.Nodes[0], "istg", "7"));
             world.Settle();
-            Assert.AreEqual(1, world.Number);
-            world.Players[0].Add("fin", world.Random);
-            world.Settle();
-            Assert.AreEqual(2, Parts(world.Players[1].Craft).Count, "The player sees the craft again when somebody changes it");
+            var pod = Parts(world.Server.Craft)[0];
+            Assert.AreEqual("7", pod["istg"]);
+            Assert.AreEqual("OnlyPlayer0", pod.Nodes.Single()["name"], "The second game shows its own mod on the part, but the player has set nothing there");
         }
 
         [TestMethod]
-        public void EverybodyEndsWithTheSameWholeCraft()
+        public void UndoTakesBackOnlyOwnChanges()
         {
-            for (var seed = 0; seed < 300; seed++)
-            {
-                var world = new World(seed, 2 + seed % 3);
-                var added = new List<string>();
-                for (var step = 0; step < 60; step++)
-                {
-                    var player = world.Players[world.Random.Next(world.Players.Count)];
-                    if (world.Random.Next(4) == 0 && player.Ready)
-                    {
-                        if (world.Random.Next(3) > 0) added.Add(player.Add("part", world.Random));
-                        else player.Move(world.Random);
-                    }
-                    world.Step();
-                }
-                world.Settle();
+            var world = new World(1, 2);
+            Player ann = world.Players[0], bob = world.Players[1];
+            world.Settle();
+            var fin = ann.Add(world.Random);
+            world.Settle();
+            var lamp = bob.Add(world.Random);
+            world.Settle();
 
-                var crafts = world.Players.Select(p => Describe(p.Craft)).Distinct().ToArray();
-                Assert.AreEqual(1, crafts.Length, $"Seed {seed}:\n{string.Join("\n---\n", crafts)}");
-                CollectionAssert.AreEquivalent(added.Append("pod_1").ToArray(), Parts(world.Players[0].Craft).Select(p => p["part"]).ToArray(), $"Seed {seed}: nobody removed a part");
-                AssertIsTree(world.Players[0].Craft, seed);
+            ann.Undo();
+            world.Settle();
+            CollectionAssert.AreEquivalent(new[] { "pod_1", lamp }, Ids(bob.Craft));
+            Assert.IsFalse(ann.Undo(), "Ann has changed nothing else");
+
+            bob.PickUp(Parts(bob.Craft).Single(p => p["part"] == lamp));
+            world.Settle();
+            Assert.IsFalse(bob.Undo(), "The lamp would be in the hand and on the craft");
+            Assert.AreEqual(1, Parts(world.Server.Craft).Count);
+            Assert.AreNotEqual(fin, lamp);
+        }
+
+        [TestMethod]
+        public void PartsInTheHandComeBackWhenThePlayerGoes()
+        {
+            var world = new World(1, 2);
+            Player ann = world.Players[0], bob = world.Players[1];
+            world.Settle();
+            for (var i = 0; i < 12; i++)
+            {
+                bob.Add(world.Random);
+                world.Settle();
             }
+            var before = Describe(bob.Craft);
+
+            var parts = Parts(ann.Craft);
+            var outer = parts.First(p => p.All("link").Any() && p["part"] != "pod_1");
+            ann.PickUp(parts.Single(p => p["part"] == outer.All("link").First()));
+            world.Settle();
+            ann.PickUp(Parts(ann.Craft).Single(p => p["part"] == outer["part"]));
+            world.Settle();
+            Assert.IsTrue(Parts(bob.Craft).Count < parts.Count - 1);
+            Assert.AreEqual(parts.Count - Parts(bob.Craft).Count, world.Server.HeldBy("Player0"));
+
+            world.Leave(ann);
+            world.Settle();
+            Assert.AreEqual(before, Describe(bob.Craft));
         }
 
         [TestMethod]
-        public void ACraftStaysWholeWhenPlayersAlsoRemoveParts()
+        public void PartsThatThePlayerThrewAwayDoNotComeBack()
         {
+            var world = new World(1, 2);
+            Player ann = world.Players[0], bob = world.Players[1];
+            world.Settle();
+            var fin = ann.Add(world.Random);
+            world.Settle();
+            ann.PickUp(Parts(ann.Craft).Single(p => p["part"] == fin));
+            world.Settle();
+            Assert.AreEqual(1, world.Server.HeldBy("Player0"));
+            ann.Hand.Clear();
+            world.Settle();
+            Assert.AreEqual(0, world.Server.HeldBy("Player0"));
+            world.Leave(ann);
+            world.Settle();
+            CollectionAssert.AreEqual(new[] { "pod_1" }, Ids(bob.Craft));
+        }
+
+        [TestMethod]
+        public void NoPartGetsLostWhenNobodyRemovesOne()
+        {
+            var conflicts = 0;
             for (var seed = 0; seed < 300; seed++)
             {
                 var world = new World(seed, 2 + seed % 3);
-                for (var step = 0; step < 80; step++)
+                var added = new List<string> { "pod_1" };
+                world.Play(80, player =>
                 {
-                    var player = world.Players[world.Random.Next(world.Players.Count)];
-                    if (world.Random.Next(4) == 0 && player.Ready)
-                        switch (world.Random.Next(5))
-                        {
-                            case 0: player.Remove(world.Random); break;
-                            case 1: player.Move(world.Random); break;
-                            case 2: player.Reattach(world.Random); break;
-                            default: player.Add("part", world.Random); break;
-                        }
-                    world.Step();
-                }
+                    switch (world.Random.Next(6))
+                    {
+                        case 0: player.Move(world.Random); break;
+                        case 1: player.Reattach(world.Random); break;
+                        case 2: player.PutDown(world.Random); break;
+                        default: added.Add(player.Add(world.Random)); break;
+                    }
+                });
                 world.Settle();
+                conflicts += world.Players.Sum(p => p.Returned);
 
-                var crafts = world.Players.Select(p => Describe(p.Craft)).Distinct().ToArray();
-                Assert.AreEqual(1, crafts.Length, $"Seed {seed}:\n{string.Join("\n---\n", crafts)}");
-                AssertIsTree(world.Players[0].Craft, seed);
+                AssertSameWholeCraft(world, seed);
+                CollectionAssert.AreEquivalent(added.ToArray(), Ids(world.Server.Craft).Concat(world.Players.SelectMany(p => p.Hand).Select(p => p["part"])).ToArray(), $"Seed {seed}");
+            }
+            Assert.IsTrue(conflicts > 20, $"Only {conflicts} times two players used the same node");
+        }
+
+        [TestMethod]
+        public void TheCraftStaysWholeWhateverPlayersDo()
+        {
+            for (var seed = 0; seed < 600; seed++)
+            {
+                var world = new World(seed, 2 + seed % 3);
+                world.Play(100, player =>
+                {
+                    switch (world.Random.Next(12))
+                    {
+                        case 0: player.Move(world.Random); break;
+                        case 1: player.Reattach(world.Random); break;
+                        case 2: player.PickUp(world.Random); break;
+                        case 3: player.PutDown(world.Random); break;
+                        case 4: player.Hand.Clear(); break;
+                        case 5: player.Undo(); break;
+                        case 6: player.NewRoot(world.Random); break;
+                        case 7 when world.Players.Count > 2 && world.Random.Next(4) == 0: world.Leave(player); break;
+                        default: player.Add(world.Random); break;
+                    }
+                });
+                world.Settle();
+                AssertSameWholeCraft(world, seed);
             }
         }
 
         private static List<CraftNode> Parts(string craft) => CraftNode.Parse(craft).Nodes;
 
-        /// <summary>Without what differs between the games</summary>
-        private static string Describe(string craft) => string.Join("\n", Parts(craft).OrderBy(p => p["part"]).Select(p =>
-            p["part"] + " " + p["pos"] + " on " + p["srfN"] + " with " + string.Join(" ", p.All("link").OrderBy(l => l))));
+        private static string[] Ids(string craft) => Parts(craft).Select(p => p["part"]).ToArray();
 
-        private static void AssertIsTree(string craft, int seed)
+        private static void AssertSameWholeCraft(World world, int seed)
         {
-            var parts = Parts(craft).ToDictionary(p => p["part"]);
-            var reached = new List<string>();
-            void Visit(string id)
+            foreach (var player in world.Players)
             {
-                reached.Add(id);
-                Assert.IsTrue(reached.Count <= parts.Count, $"Seed {seed}: a part hangs on two others");
-                foreach (var child in parts[id].All("link"))
+                Assert.IsNull(CraftCheck.FindFault(player.Craft, _ => true), $"Seed {seed}");
+                Assert.AreEqual(Describe(world.Server.Craft), Describe(player.Craft), $"Seed {seed}: {player.Name}");
+            }
+
+            var parts = Parts(world.Server.Craft).ToDictionary(p => p["part"]);
+            foreach (var part in parts.Values)
+            {
+                Assert.IsTrue(part.Nodes.Any(m => m["name"] == part["madeWith"]), $"Seed {seed}: {part["part"]} has lost the settings of a mod");
+                foreach (var node in part.All("attN").Where(n => !n.Contains("Null")))
                 {
-                    Assert.AreEqual("srfAttach," + id, parts[child]["srfN"], $"Seed {seed}: {child} hangs on another part than {id}");
-                    Visit(child);
+                    var other = node.Split(',')[1].Substring(0, node.Split(',')[1].LastIndexOf('_'));
+                    Assert.IsTrue(part.All("link").Contains(other) || parts[other].All("link").Contains(part["part"]), $"Seed {seed}: {node} of {part["part"]} is not on it");
+                    Assert.IsTrue(parts[other].All("attN").Any(n => n.Contains("," + part["part"] + "_")), $"Seed {seed}: only one side knows of {node}");
                 }
             }
-            Visit(Parts(craft)[0]["part"]);
-            CollectionAssert.AreEquivalent(parts.Keys.ToArray(), reached, $"Seed {seed}");
+        }
+
+        /// <summary>Without what differs between the games</summary>
+        private static string Describe(string craft) => Ids(craft)[0] + "\n" + string.Join("\n", Parts(craft).OrderBy(p => p["part"]).Select(p =>
+            $"{p["part"]} {p["pos"]} on {p["srfN"]} {string.Join(" ", p.All("attN"))} with {string.Join(" ", p.All("link").OrderBy(l => l))}"));
+
+        private static void Set(CraftNode part, string key, string value)
+        {
+            part.Values.RemoveAll(v => v.Key == key);
+            part.Values.Add(new KeyValuePair<string, string>(key, value));
         }
 
         private class World
         {
             public readonly Random Random;
             public readonly List<Player> Players = new List<Player>();
-            public int Number = 1;
-            private readonly Queue<(Player From, int Number, string Craft)> _toServer = new Queue<(Player, int, string)>();
+            public readonly SharedCraft Server;
+            private readonly Queue<Action> _toServer = new Queue<Action>();
 
             public World(int seed, int players)
             {
                 Random = new Random(seed);
-                var pod = new CraftNode();
-                var part = new CraftNode { Name = "PART" };
-                foreach (var value in new[] { "part=pod_1", "pos=0,10,0", "rot=0,0,0,1" })
-                    part.Values.Add(new KeyValuePair<string, string>(value.Split('=')[0], value.Split('=')[1]));
-                pod.Nodes.Add(part);
+                var craft = new CraftNode();
+                craft.Nodes.Add(Player.NewPart("pod_1", "0,10,0", "Player0"));
+                Server = new SharedCraft("Player0", craft.ToString());
                 for (var i = 0; i < players; i++)
                 {
-                    var player = new Player { Name = "Player" + i, Craft = i == 0 ? pod.ToString() : new CraftNode().ToString() };
-                    player.Session = i == 0 ? CraftSession.Opened(player.Craft) : CraftSession.Joined();
-                    player.FromServer.Enqueue((1, "Player0", pod.ToString()));
+                    var player = new Player { Name = "Player" + i };
+                    player.Craft = i == 0 ? craft.ToString() : new CraftNode().ToString();
+                    player.Session = i == 0 ? CraftSession.Opened(craft.ToString()) : CraftSession.Joined();
+                    Server.Join(player.Name);
+                    player.FromServer.Enqueue((1, "Player0", craft.ToString()));
                     Players.Add(player);
                 }
             }
 
+            public void Play(int steps, Action<Player> act)
+            {
+                for (var step = 0; step < steps; step++)
+                {
+                    var player = Players[Random.Next(Players.Count)];
+                    if (Random.Next(4) == 0 && CraftCheck.HasParts(player.Craft)) act(player);
+                    Step();
+                }
+            }
+
             /// <summary>One thing happens somewhere: a message arrives, or a game loads or sends.</summary>
-            public void Step()
+            private void Step()
             {
                 if (Random.Next(3) == 0 && _toServer.Count > 0)
                 {
-                    var change = _toServer.Dequeue();
-                    if (change.Number != Number) return;
-                    Number++;
-                    foreach (var player in Players) player.FromServer.Enqueue((Number, change.From.Name, change.Craft));
+                    _toServer.Dequeue()();
                     return;
                 }
 
-                var one = Players[Random.Next(Players.Count)];
-                if (one.FromServer.Count > 0 && Random.Next(2) == 0)
+                var player = Players[Random.Next(Players.Count)];
+                if (player.FromServer.Count > 0 && Random.Next(2) == 0)
                 {
-                    var (number, author, craft) = one.FromServer.Dequeue();
-                    one.Session.Receive(number, author == one.Name, craft);
+                    var (number, author, craft) = player.FromServer.Dequeue();
+                    player.Session.Receive(number, author == player.Name, craft);
                 }
-                else if (one.Session.HasNews)
+                else if (player.Session.HasNews) player.LoadNews();
+                else if (player.Session.TakeChange(player.Craft) is string changed)
                 {
-                    one.Craft = one.AsSaved(one.Session.TakeNews(one.Craft));
-                    one.Session.Loaded(one.Craft);
+                    var number = player.Session.Number;
+                    var hand = player.InHand;
+                    _toServer.Enqueue(() =>
+                    {
+                        if (Server.Change(player.Name, number, changed, hand)) SendToAll();
+                    });
                 }
-                else if (one.Session.Changed(one.Craft) is string changed) _toServer.Enqueue((one, one.Session.Number, changed));
+                else if (string.Join(" ", player.InHand) != player.HandSent)
+                {
+                    var hand = player.InHand;
+                    player.HandSent = string.Join(" ", hand);
+                    _toServer.Enqueue(() => Server.Hold(player.Name, hand));
+                }
+            }
+
+            private void SendToAll()
+            {
+                foreach (var player in Players) player.FromServer.Enqueue((Server.Number, Server.Author, Server.Craft));
+            }
+
+            public void Leave(Player player)
+            {
+                Players.Remove(player);
+                _toServer.Enqueue(() =>
+                {
+                    if (Server.Leave(player.Name)) SendToAll();
+                });
             }
 
             public void Settle()
             {
-                for (var i = 0; i < 2000; i++) Step();
+                for (var i = 0; i < 3000; i++) Step();
             }
         }
 
@@ -174,83 +286,180 @@ namespace LmpCommonTest
             public string Name;
             public string Craft;
             public CraftSession Session;
+            public int Returned;
+            public string HandSent = string.Empty;
+
+            /// <summary>Branches of parts that are not on the craft</summary>
+            public readonly List<CraftNode> Hand = new List<CraftNode>();
             public readonly Queue<(int Number, string Author, string Craft)> FromServer = new Queue<(int, string, string)>();
             private static int _parts = 1;
 
-            public bool Ready => Parts(Craft).Count > 0;
+            public string[] InHand => Hand.Select(p => p["part"]).ToArray();
 
-            /// <summary>Every game writes some values in its own way.</summary>
+            /// <summary>
+            /// Every game writes some values in its own way, drops the settings of mods that it does not have, and adds those of its own mods.
+            /// </summary>
             public string AsSaved(string craft)
             {
                 var node = CraftNode.Parse(craft);
                 foreach (var part in node.Nodes)
                 {
-                    part.Values.RemoveAll(v => v.Key == "savedBy");
-                    part.Values.Add(new KeyValuePair<string, string>("savedBy", Name));
+                    Set(part, "savedBy", Name);
+                    part.Nodes.RemoveAll(m => m["name"] != "Only" + Name);
+                    if (part.Nodes.Count == 0) part.Nodes.Add(OwnModule(Name));
                 }
                 return node.ToString();
             }
 
-            public string Add(string name, Random random)
+            public void LoadNews()
+            {
+                var old = Craft;
+                Craft = AsSaved(Session.TakeNews(Craft, out var withoutPlace));
+                Session.Loaded(Craft);
+                foreach (var id in withoutPlace)
+                {
+                    Returned++;
+                    var before = CraftNode.Parse(old);
+                    var branch = Take(before, before.Nodes.Single(n => n["part"] == id)).Where(p => !Ids(Craft).Contains(p["part"])).ToList();
+                    Hand.AddRange(branch);
+                }
+            }
+
+            public bool Undo()
+            {
+                if (!(Session.Undo(Craft, InHand) is string craft)) return false;
+                if (CraftCheck.FindFault(craft, _ => true) == null) Craft = AsSaved(craft);
+                Session.Loaded(Craft);
+                return true;
+            }
+
+            public void Change(Action<CraftNode> change)
             {
                 var craft = CraftNode.Parse(Craft);
-                var id = name + "_" + ++_parts;
-                var part = new CraftNode { Name = "PART" };
-                part.Values.Add(new KeyValuePair<string, string>("part", id));
-                part.Values.Add(new KeyValuePair<string, string>("pos", $"{random.Next(9)},{random.Next(9)},{random.Next(9)}"));
-                part.Values.Add(new KeyValuePair<string, string>("rot", "0,0,0,1"));
-                Attach(craft, part, craft.Nodes[random.Next(craft.Nodes.Count)]);
-                craft.Nodes.Add(part);
+                change(craft);
                 Craft = craft.ToString();
+                Session.Observe(Craft);
+            }
+
+            public static CraftNode NewPart(string id, string position, string player)
+            {
+                var part = new CraftNode { Name = "PART" };
+                Set(part, "part", id);
+                Set(part, "pos", position);
+                Set(part, "rot", "0,0,0,1");
+                Set(part, "istg", "0");
+                part.Values.Add(new KeyValuePair<string, string>("attN", "top,Null_0_0|1|0"));
+                part.Values.Add(new KeyValuePair<string, string>("attN", "bottom,Null_0_0|-1|0"));
+                Set(part, "madeWith", "Only" + player);
+                part.Nodes.Add(OwnModule(player));
+                return part;
+            }
+
+            private static CraftNode OwnModule(string player)
+            {
+                var module = new CraftNode { Name = "MODULE" };
+                Set(module, "name", "Only" + player);
+                return module;
+            }
+
+            public string Add(Random random)
+            {
+                var id = "part_" + ++_parts;
+                Change(craft => Attach(craft, new List<CraftNode> { NewPart(id, Somewhere(random), Name) }, random));
                 return id;
             }
 
-            public void Move(Random random)
+            public void Move(Random random) => Change(craft => Set(Any(craft, random), "pos", Somewhere(random)));
+
+            public void Reattach(Random random) => Change(craft =>
             {
-                var craft = CraftNode.Parse(Craft);
-                var part = craft.Nodes[random.Next(craft.Nodes.Count)];
-                Replace(part, "pos", $"{random.Next(9)},{random.Next(9)},{random.Next(9)}");
-                Craft = craft.ToString();
+                if (craft.Nodes.Count > 1) Attach(craft, Take(craft, craft.Nodes[random.Next(1, craft.Nodes.Count)]), random);
+            });
+
+            public void PickUp(Random random)
+            {
+                var parts = Parts(Craft);
+                if (parts.Count > 1) PickUp(parts[random.Next(1, parts.Count)]);
             }
 
-            public void Remove(Random random)
+            public void PickUp(CraftNode part) => Change(craft => Hand.AddRange(Take(craft, craft.Nodes.Single(n => n["part"] == part["part"]))));
+
+            public void PutDown(Random random)
             {
-                var craft = CraftNode.Parse(Craft);
-                if (craft.Nodes.Count == 1) return;
-                foreach (var part in Take(craft, craft.Nodes[random.Next(1, craft.Nodes.Count)])) craft.Nodes.Remove(part);
-                Craft = craft.ToString();
+                if (Hand.Count == 0) return;
+                var hand = new CraftNode { Nodes = Hand.ToList() };
+                var children = Hand.SelectMany(p => p.All("link")).ToList();
+                var branch = Take(hand, Hand.First(p => !children.Contains(p["part"])));
+                Hand.RemoveAll(branch.Contains);
+                Change(craft => Attach(craft, branch, random));
             }
 
-            public void Reattach(Random random)
+            /// <summary>KSP turns the connections between the old and the new root around.</summary>
+            public void NewRoot(Random random) => Change(craft =>
             {
-                var craft = CraftNode.Parse(Craft);
-                if (craft.Nodes.Count == 1) return;
-                var part = craft.Nodes[random.Next(1, craft.Nodes.Count)];
-                var taken = Take(craft, part);
-                var left = craft.Nodes.Except(taken).ToList();
-                part.Values.RemoveAll(v => v.Key == "srfN");
-                Attach(craft, part, left[random.Next(left.Count)]);
-                Craft = craft.ToString();
-            }
+                var root = Any(craft, random);
+                CraftNode child = null;
+                for (var part = root; part != null;)
+                {
+                    var parent = craft.Nodes.FirstOrDefault(n => n.All("link").Contains(part["part"]));
+                    part.Values.RemoveAll(v => v.Key == "srfN");
+                    if (child != null)
+                    {
+                        part.Values.RemoveAll(v => v.Key == "link" && v.Value == child["part"]);
+                        child.Values.Add(new KeyValuePair<string, string>("link", part["part"]));
+                        if (!child.All("attN").Any(n => n.Contains("," + part["part"] + "_"))) Set(part, "srfN", "srfAttach," + child["part"]);
+                    }
+                    child = part;
+                    part = parent;
+                }
+                craft.Nodes.Remove(root);
+                craft.Nodes.Insert(0, root);
+            });
 
-            private static void Attach(CraftNode craft, CraftNode part, CraftNode parent)
+            private static CraftNode Any(CraftNode craft, Random random) => craft.Nodes[random.Next(craft.Nodes.Count)];
+
+            private static string Somewhere(Random random) => $"{random.Next(9)},{random.Next(9)},{random.Next(9)}";
+
+            /// <summary>On a free node below another part, otherwise on its surface</summary>
+            private static void Attach(CraftNode craft, List<CraftNode> branch, Random random)
             {
-                part.Values.Add(new KeyValuePair<string, string>("srfN", "srfAttach," + parent["part"]));
+                CraftNode parent = Any(craft, random), part = branch[0];
                 parent.Values.Add(new KeyValuePair<string, string>("link", part["part"]));
+                if (random.Next(2) == 0 && parent.All("attN").Contains("bottom,Null_0_0|-1|0") && part.All("attN").Contains("top,Null_0_0|1|0"))
+                {
+                    Occupy(parent, "bottom", part);
+                    Occupy(part, "top", parent);
+                }
+                else Set(part, "srfN", "srfAttach," + parent["part"]);
+                craft.Nodes.AddRange(branch);
             }
 
-            /// <summary>Takes the part off and returns it with all that hangs on it.</summary>
+            private static void Occupy(CraftNode part, string node, CraftNode other)
+            {
+                var index = part.Values.FindIndex(v => v.Key == "attN" && v.Value.StartsWith(node + ","));
+                part.Values[index] = new KeyValuePair<string, string>("attN", part.Values[index].Value.Replace("Null_0", other["part"]));
+            }
+
+            private static void Free(CraftNode part, CraftNode other) => part.Values = part.Values.Select(v =>
+                new KeyValuePair<string, string>(v.Key, v.Key == "attN" ? v.Value.Replace("," + other["part"] + "_", ",Null_0_") : v.Value)).ToList();
+
+            /// <summary>Takes the part off with all that hangs on it.</summary>
             private static List<CraftNode> Take(CraftNode craft, CraftNode part)
             {
-                foreach (var other in craft.Nodes) other.Values.RemoveAll(v => v.Key == "link" && v.Value == part["part"]);
+                var parent = craft.Nodes.FirstOrDefault(n => n.All("link").Contains(part["part"]));
+                parent?.Values.RemoveAll(v => v.Key == "link" && v.Value == part["part"]);
+                part.Values.RemoveAll(v => v.Key == "srfN");
+                parent?.Values.RemoveAll(v => v.Key == "srfN" && v.Value.EndsWith("," + part["part"]));
+                if (parent != null)
+                {
+                    Free(parent, part);
+                    Free(part, parent);
+                }
                 var taken = new List<CraftNode> { part };
-                for (var i = 0; i < taken.Count; i++)
-                    taken.AddRange(taken[i].All("link").Select(child => craft.Nodes.Single(n => n["part"] == child)));
+                for (var i = 0; i < taken.Count; i++) taken.AddRange(taken[i].All("link").Select(child => craft.Nodes.Single(n => n["part"] == child)));
+                foreach (var one in taken) craft.Nodes.Remove(one);
                 return taken;
             }
-
-            private static void Replace(CraftNode part, string key, string value) =>
-                part.Values[part.Values.FindIndex(v => v.Key == key)] = new KeyValuePair<string, string>(key, value);
         }
     }
 }
