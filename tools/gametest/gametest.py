@@ -1255,7 +1255,8 @@ def dock_behind(games):
 
 def dock_refused(games):
     """Vessels that belong to agencies, and the server sees a docking differently than the player who docked. First it refuses it:
-    both players get two vessels again, stay connected and can dock afterwards. Then a part breaks off before the server answered."""
+    both players get two vessels again, stay connected and can dock afterwards. Then a version of the station from before the docking
+    comes late, and at last a part breaks off before the server answered."""
     host, guest = games
 
     def in_flight():
@@ -1288,7 +1289,11 @@ def dock_refused(games):
         time.sleep(10)
         guest.send("retreat", station, 30)
         time.sleep(3)
+        guest.send("oldcopy", station)
         dock(guest, station, host)
+        if guest.send("dockingfault"):
+            raise AssertionError("the old copy did not come")
+        time.sleep(3)
         after = agree(games, "both see one vessel", 20, one_vessel)
         in_flight()
         if total(after) != total(before) or list(after) != [station]:

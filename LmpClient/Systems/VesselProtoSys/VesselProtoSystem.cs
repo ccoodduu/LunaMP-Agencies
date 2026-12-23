@@ -383,6 +383,20 @@ namespace LmpClient.Systems.VesselProtoSys
         }
 
         /// <summary>
+        /// Forgets the versions of a vessel that were sent before this part came to it
+        /// </summary>
+        public void DropVersionsBefore(Guid vesselId, uint partFlightId)
+        {
+            ReadAndHandleAllReceivedMessages();
+            if (!VesselProtos.TryGetValue(vesselId, out var queue)) return;
+            while (queue.TryPeek(out var version) && !version.HasPart(partFlightId))
+            {
+                queue.TryDequeue(out version);
+                queue.Recycle(version);
+            }
+        }
+
+        /// <summary>
         /// Loads what we have received for these vessels now, in this order, also when they were changed here a moment ago
         /// </summary>
         public void LoadReceivedVessels(params Guid[] vesselIds)

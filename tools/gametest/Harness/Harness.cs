@@ -91,6 +91,7 @@ namespace LmpTestHarness
             _verbs["acceptdocking"] = AgencyCommands.AcceptDocking;
             _verbs["losepermission"] = DockingFaults.LosePermission;
             _verbs["breakoff"] = DockingFaults.BreakOff;
+            _verbs["oldcopy"] = DockingFaults.OldCopy;
             _verbs["dockingfault"] = DockingFaults.Waiting;
             _verbs["freeiva"] = FreeIvaCommands.Run;
             _verbs["walk"] = _ => { Lmp("KscWalk.KscWalkSystem", "StartWalk"); return null; };
