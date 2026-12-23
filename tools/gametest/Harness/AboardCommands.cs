@@ -16,10 +16,14 @@ namespace LmpTestHarness
     internal static class AboardCommands
     {
         /// <summary>
-        /// KSP only puts a crew in the first part.
+        /// KSP fills the seats of the first part only.
         /// </summary>
         public static void FillSeats(VesselCrewManifest manifest, int crew)
         {
+            foreach (var part in manifest.PartManifests)
+                for (var seat = part.GetPartCrew().Length - 1; seat >= 0 && manifest.CrewCount > crew; seat--)
+                    if (part.GetPartCrew()[seat] != null) part.RemoveCrewFromSeat(seat);
+
             var available = HighLogic.CurrentGame.CrewRoster.Crew.Where(k => k.rosterStatus == ProtoCrewMember.RosterStatus.Available).ToList();
             foreach (var part in manifest.PartManifests)
                 for (var seat = 0; seat < part.GetPartCrew().Length && manifest.CrewCount < crew; seat++)
