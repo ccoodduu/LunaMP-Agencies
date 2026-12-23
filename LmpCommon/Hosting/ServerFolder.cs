@@ -82,12 +82,28 @@ namespace LmpCommon.Hosting
             }
         }
 
-        public void Tell(RunningServer server)
+        /// <summary>
+        /// Writes into the file that is there, because a game may be reading it. Whether the server is ready comes last, so a game that reads
+        /// half of it waits.
+        /// </summary>
+        /// <returns>False when something keeps the file, for example a virus scanner.</returns>
+        public bool TryTell(RunningServer server)
         {
-            var next = StatePath + ".new";
-            File.WriteAllLines(next, new[] { $"game={server.Game}", $"start={server.Start}", $"port={server.Port}", $"ready={server.Ready}" });
-            File.Delete(StatePath);
-            File.Move(next, StatePath);
+            for (var tries = 0; tries < 20; tries++)
+            {
+                try
+                {
+                    using (var writer = new StreamWriter(new FileStream(StatePath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete)))
+                        writer.Write($"game={server.Game}\nstart={server.Start}\nport={server.Port}\nready={server.Ready}\n");
+                    return true;
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    Thread.Sleep(100);
+                }
+            }
+
+            return false;
         }
 
         public bool IsAskedToStop(string start) => start.Length > 0 && File.Exists(StopPath(start));
@@ -112,13 +128,16 @@ namespace LmpCommon.Hosting
             var server = new RunningServer();
             try
             {
-                foreach (var line in File.ReadAllLines(StatePath))
+                using (var reader = new StreamReader(new FileStream(StatePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)))
                 {
-                    var value = line.Substring(line.IndexOf('=') + 1);
-                    if (line.StartsWith("game=")) server.Game = value;
-                    if (line.StartsWith("start=")) server.Start = value;
-                    if (line.StartsWith("port=")) int.TryParse(value, out server.Port);
-                    if (line.StartsWith("ready=")) bool.TryParse(value, out server.Ready);
+                    while (reader.ReadLine() is string line)
+                    {
+                        var value = line.Substring(line.IndexOf('=') + 1);
+                        if (line.StartsWith("game=")) server.Game = value;
+                        if (line.StartsWith("start=")) server.Start = value;
+                        if (line.StartsWith("port=")) int.TryParse(value, out server.Port);
+                        if (line.StartsWith("ready=")) bool.TryParse(value, out server.Ready);
+                    }
                 }
             }
             catch (IOException)

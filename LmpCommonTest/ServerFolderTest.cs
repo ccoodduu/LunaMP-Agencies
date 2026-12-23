@@ -4,6 +4,8 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace LmpCommonTest
 {
@@ -87,8 +89,8 @@ namespace LmpCommonTest
                 Assert.IsFalse(new ServerFolder(_path).TryTake(out _));
                 Assert.IsFalse(_folder.Find().Ready, "it has not said anything yet");
 
-                _folder.Tell(new RunningServer { Game = @"C:\Games=1\KSP", Start = "abc", Port = 8801, Ready = true });
-                _folder.Tell(new RunningServer { Game = @"C:\Games=2\KSP", Start = "abc", Port = 8802, Ready = true });
+                _folder.TryTell(new RunningServer { Game = @"C:\Games=1\KSP", Start = "abc", Port = 8801, Ready = true });
+                _folder.TryTell(new RunningServer { Game = @"C:\Games=2\KSP", Start = "abc", Port = 8802, Ready = true });
                 var server = _folder.Find();
                 Assert.AreEqual((@"C:\Games=2\KSP", "abc", 8802, true), (server.Game, server.Start, server.Port, server.Ready));
             }
@@ -112,6 +114,25 @@ namespace LmpCommonTest
 
             Assert.IsTrue(refused is IOException || refused is UnauthorizedAccessException, $"{refused}");
             Assert.IsNull(_folder.Find());
+        }
+
+        [TestMethod, Timeout(30000)]
+        public void TheGameReadsWhileTheServerWrites()
+        {
+            _folder.TryTake(out var held);
+            using (held)
+            using (var stop = new CancellationTokenSource())
+            {
+                var reader = Task.Run(() =>
+                {
+                    while (!stop.IsCancellationRequested)
+                        if (_folder.Find() is { Ready: true } server) Assert.AreEqual(("a game", "abc", 8800), (server.Game, server.Start, server.Port));
+                });
+                for (var i = 0; i < 2000; i++)
+                    Assert.IsTrue(_folder.TryTell(new RunningServer { Game = "a game", Start = "abc", Port = 8800, Ready = i % 2 == 0 }));
+                stop.Cancel();
+                reader.GetAwaiter().GetResult();
+            }
         }
 
         [TestMethod]

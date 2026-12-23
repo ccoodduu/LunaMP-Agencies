@@ -45,7 +45,11 @@ namespace Server.Hosting
             if (StartedByGame) _ = StopWhenAskedAsync(() => _folder.IsAskedToStop(Start), stop, TimeSpan.FromSeconds(5));
         }
 
-        private static void Tell(int port, bool ready) => _folder.Tell(new RunningServer { Game = Game, Start = Start, Port = port, Ready = ready });
+        private static void Tell(int port, bool ready)
+        {
+            if (!_folder.TryTell(new RunningServer { Game = Game, Start = Start, Port = port, Ready = ready }))
+                LunaLog.Warning("A game on this computer cannot see how far this server is");
+        }
 
         /// <summary>
         /// When saving fails, for example on a full disk, the server goes on and tries again.
