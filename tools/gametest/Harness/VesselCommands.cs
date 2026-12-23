@@ -206,7 +206,7 @@ namespace LmpTestHarness
         /// <summary>
         /// From the bottom of the vessel to the top.
         /// </summary>
-        private static IEnumerable<ModuleDockingNode> FreePorts(Vessel vessel) => vessel.FindPartModulesImplementing<ModuleDockingNode>()
+        internal static IEnumerable<ModuleDockingNode> FreePorts(Vessel vessel) => vessel.FindPartModulesImplementing<ModuleDockingNode>()
             .Where(p => p.fsm.currentStateName == "Ready")
             .OrderBy(p => Vector3.Dot(p.nodeTransform.position - vessel.transform.position, vessel.transform.up));
 

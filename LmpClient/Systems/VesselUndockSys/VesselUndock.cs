@@ -37,7 +37,10 @@ namespace LmpClient.Systems.VesselUndockSys
             {
                 if (protoPart.partRef)
                 {
-                    var dockingNode = protoPart.partRef.FindModulesImplementing<ModuleDockingNode>().FirstOrDefault();
+                    var parent = protoPart.partRef.parent;
+                    var claw = ClawUtil.FindBetween(protoPart.partRef, parent);
+                    // The port of a part that a claw holds is not docked
+                    var dockingNode = claw ? null : protoPart.partRef.FindModulesImplementing<ModuleDockingNode>().FirstOrDefault();
                     if (dockingNode != null)
                     {
                         if (!DockingPortUtil.EnsureRecoverableForUndock(dockingNode,
@@ -56,9 +59,6 @@ namespace LmpClient.Systems.VesselUndockSys
                     {
                     VesselUndockSystem.Singleton.ManuallyUndockingVesselId = protoPart.partRef.vessel.id;
                     VesselUndockSystem.Singleton.IgnoreEvents = true;
-
-                    var parent = protoPart.partRef.parent;
-                    var claw = ClawUtil.FindBetween(protoPart.partRef, parent);
 
                     protoPart.partRef.Undock(DockedInfo);
                     protoPart.partRef.vessel.id = NewVesselId;

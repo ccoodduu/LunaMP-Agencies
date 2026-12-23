@@ -18,7 +18,8 @@ namespace LmpClient.Harmony
         private static bool PrefixUndock(Part __instance, DockedVesselInfo newVesselInfo, ref Vessel __state)
         {
             if (!LmpClient.Systems.Agency.DockingCoordinator.BeforeTopologyChange(true)) { __state = null; return false; }
-            var dockingNode = __instance.FindModulesImplementing<ModuleDockingNode>().FirstOrDefault();
+            // The port of a part that a claw holds is not docked
+            var dockingNode = ClawUtil.FindBetween(__instance, __instance.parent) ? null : __instance.FindModulesImplementing<ModuleDockingNode>().FirstOrDefault();
             if (dockingNode != null && !DockingPortUtil.EnsureRecoverableForUndock(dockingNode,
                     "Part.Undock", out var failureReason))
             {

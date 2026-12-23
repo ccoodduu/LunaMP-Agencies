@@ -860,11 +860,11 @@ def total(view):
     return sum(parts for parts, _ in view.values()), sorted(kerbal for _, seats in view.values() for kerbal, _ in seats)
 
 
-def line_up(game, target, command="lineup"):
+def line_up(game, target, command="lineup", *place):
     """Goes to a place in front of the target, and waits until the other games have seen that."""
     there = False
     while not there:
-        there = game.send(command, target)
+        there = game.send(command, target, *place)
         time.sleep(2)
 
 
@@ -1127,8 +1127,8 @@ def claw_agencies(games):
 
 
 def claw(games, owned=False):
-    """A grabs B's vessel with a claw and lets it go again. First A's vessel is the one that remains, then B's, and at last nobody
-    controls B's vessel."""
+    """A grabs B's vessel with a claw and lets it go again. A's vessel is the one that remains, then B's, and at last nobody controls
+    B's vessel. The claw holds the cabin or a docking port."""
     grabber, other = games
     to_orbit(other, 120)
     to_orbit(grabber, 120, craft_with_claw(grabber))
@@ -1148,16 +1148,16 @@ def claw(games, owned=False):
             other.send("acceptdocking")
         return grabber.send("claws") == ["Grappled"]
 
-    rounds = [("Lander", grabber, other), ("Station", other, grabber)] + ([] if owned else [("Station", None, None)])
-    for vessel_type, pilot, passenger in rounds:
+    rounds = [("Lander", grabber, other), ("Lander", grabber, other, "port"), ("Station", other, grabber, "port")]
+    for vessel_type, pilot, passenger, *place in rounds + ([] if owned else [("Station", None, None)]):
         set_type(games, theirs, vessel_type)
         if pilot is None:
             other.send("eva")
             wait("nobody controls B's vessel", 20, lambda: vessels(grabber)[theirs]["control"] is None, grabber)
         before = agree(games, "both see the same vessels", 20, lambda v: len(crew_and_parts(v)) == (2 if pilot else 3) and crew_and_parts(v))
         for last in (False, False, True) if owned else (True,):  # as in dock()
-            line_up(grabber, theirs, "lineupclaw")
-            print(f"     grabs a {vessel_type}: {grabber.send('grab', theirs, 0.4, 0.15)}")
+            line_up(grabber, theirs, "lineupclaw", *place)
+            print(f"     grabs a {vessel_type}: {grabber.send('grab', theirs, 0.4, 0.15, *place)}")
             try:
                 wait("the claw grabs", 10 if owned else 30, grabs, grabber)
                 break
@@ -1174,6 +1174,9 @@ def claw(games, owned=False):
         time.sleep(3)
 
         flies.send("release")
+        # KSP does not know the port of a grabbed part as docked, and the others must not either.
+        for game in games:
+            ports_are(game, {"Ready"})
         apart = agree(games, "both see them apart", 30, lambda v: len(crew_and_parts(v)) == len(before) and crew_and_parts(v))
         if total(apart) != total(before) or sorted(p for p, _ in apart.values()) != sorted(p for p, _ in before.values()):
             raise AssertionError(f"{before} became {apart}")
