@@ -1,8 +1,10 @@
 using HeadlessTest.Infrastructure;
+using LmpCommon.Logbook;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Newtonsoft.Json.Linq;
 using Server.Settings.Definition;
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -163,6 +165,42 @@ public class WebsiteTest
         using var thief = new HttpClient(new SocketsHttpHandler { UseCookies = false }) { BaseAddress = browser.BaseAddress };
         thief.DefaultRequestHeaders.Add("Cookie", cookie);
         Assert.AreEqual(HttpStatusCode.Unauthorized, (await PostAsync(thief, "save", new { })).Code);
+    }
+
+    /// <summary>
+    /// The website shares its threads with the game, so a stranger who only opens connections must not slow down the players.
+    /// </summary>
+    [TestMethod]
+    public async Task SilentConnectionsDoNotHoldUpTheGameAndAreClosedAsync()
+    {
+        var token = _deadline.Token;
+        await using var server = await StartAsync();
+        await using var anna = new BotClient("Anna", "anna-" + Guid.NewGuid().ToString("N"));
+        await anna.ConnectAsync(server.Port, token);
+        var goal = Guid.NewGuid();
+        anna.ChangeGoal(GoalAction.Add, goal, "start");
+        var silent = Enumerable.Range(0, 150).Select(_ => new TcpClient("127.0.0.1", server.WebPort)).ToArray();
+        try
+        {
+            var slowest = TimeSpan.Zero;
+            for (var i = 0; i < 20; i++)
+            {
+                var watch = Stopwatch.StartNew();
+                anna.ChangeGoal(GoalAction.Edit, goal, $"goal {i}");
+                await anna.WaitForAsync<GoalsSnapshot>(g => g.Goals.Any(x => x.Text == $"goal {i}"), token);
+                if (watch.Elapsed > slowest) slowest = watch.Elapsed;
+                await Task.Delay(200, token);
+            }
+            TestContext.WriteLine($"slowest answer: {slowest.TotalMilliseconds:F0} ms");
+            Assert.IsTrue(slowest < TimeSpan.FromSeconds(1), $"a player waited {slowest.TotalSeconds:F1} s");
+            foreach (var connection in silent) Assert.AreEqual(0, await connection.Client.ReceiveAsync(new byte[1], token), "the server closes the connection");
+        }
+        finally
+        {
+            foreach (var connection in silent) connection.Dispose();
+        }
+        using var browser = Browser(server);
+        Assert.AreEqual(1, (await StateAsync(browser))["players"].Count(), "there is room for visitors again");
     }
 
     [TestMethod]

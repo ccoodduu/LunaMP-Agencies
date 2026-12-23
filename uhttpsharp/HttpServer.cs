@@ -20,6 +20,7 @@ using log4net;
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 using uhttpsharp.Listeners;
 using uhttpsharp.RequestProviders;
@@ -30,7 +31,13 @@ namespace uhttpsharp
     {
         private static readonly ILog Logger = LogManager.GetLogger(MethodBase.GetCurrentMethod().DeclaringType);
 
+        /// <summary>
+        /// Far more than the visitors of a game server need. Whoever opens more can only keep others from the website, not from the game.
+        /// </summary>
+        private const int MaxConnections = 100;
+
         private bool _isActive;
+        private int _connections;
 
         private readonly IList<IHttpRequestHandler> _handlers = new List<IHttpRequestHandler>();
         private readonly IList<IHttpListener> _listeners = new List<IHttpListener>();
@@ -74,7 +81,23 @@ namespace uhttpsharp
             {
                 try
                 {
-                    new HttpClientHandler(await listener.GetClient().ConfigureAwait(false), aggregatedHandler, _requestProvider);
+                    var client = await listener.GetClient().ConfigureAwait(false);
+                    if (Interlocked.Increment(ref _connections) > MaxConnections)
+                    {
+                        client.Close();
+                        Interlocked.Decrement(ref _connections);
+                        continue;
+                    }
+
+                    try
+                    {
+                        new HttpClientHandler(client, aggregatedHandler, _requestProvider, () => Interlocked.Decrement(ref _connections));
+                    }
+                    catch
+                    {
+                        Interlocked.Decrement(ref _connections);
+                        throw;
+                    }
                 }
                 catch (Exception e)
                 {

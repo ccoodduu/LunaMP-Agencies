@@ -23,6 +23,7 @@ using System.IO;
 using System.Net;
 using System.Reflection;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using uhttpsharp.Clients;
 using uhttpsharp.Headers;
@@ -42,9 +43,16 @@ namespace uhttpsharp
         private readonly IHttpRequestProvider _requestProvider;
         private readonly EndPoint _remoteEndPoint;
         private readonly Stream _stream;
+        private readonly Action _closed;
 
-        public HttpClientHandler(IClient client, Func<IHttpContext, Task> requestHandler, IHttpRequestProvider requestProvider)
+        /// <summary>
+        /// For a whole request to arrive, also the next one on the same connection, and for the answer to be taken
+        /// </summary>
+        private static readonly TimeSpan TimeLimit = TimeSpan.FromSeconds(10);
+
+        public HttpClientHandler(IClient client, Func<IHttpContext, Task> requestHandler, IHttpRequestProvider requestProvider, Action closed)
         {
+            _closed = closed;
             _remoteEndPoint = client.RemoteEndPoint;
             _client = client;
             _requestHandler = requestHandler;
@@ -61,6 +69,7 @@ namespace uhttpsharp
 
         private async Task ProcessAsync()
         {
+            var limit = new Timer(_ => _client.Close());
             try
             {
                 while (_client.Connected)
@@ -69,7 +78,9 @@ namespace uhttpsharp
                     var limitedStream = new NotFlushingStream(new LimitedStream(_stream, readLimit: 1024*1024, writeLimit: 1024*1024));
                     var streamReader = new StreamReader(limitedStream);
                     
+                    limit.Change(TimeLimit, Timeout.InfiniteTimeSpan);
                     var request = await _requestProvider.Provide(streamReader).ConfigureAwait(false);
+                    limit.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
 
                     if (request != null)
                     {
@@ -83,6 +94,7 @@ namespace uhttpsharp
 
                         if (context.Response != null)
                         {
+                            limit.Change(TimeLimit, Timeout.InfiniteTimeSpan);
                             var streamWriter = new StreamWriter(limitedStream) { AutoFlush = false };
                             
                             await WriteResponseAsync(context, streamWriter).ConfigureAwait(false);
@@ -107,6 +119,11 @@ namespace uhttpsharp
                 // Hate people who make bad calls.
                 Logger.Warn(string.Format("Error while serving : {0}", _remoteEndPoint), e);
                 _client.Close();
+            }
+            finally
+            {
+                limit.Dispose();
+                _closed();
             }
 
             Logger.InfoFormat("Lost Client {0}", _remoteEndPoint);
@@ -182,6 +199,18 @@ namespace uhttpsharp
         public override void Flush()
         {
             // _child.Flush();
+        }
+        public override Task FlushAsync(CancellationToken cancellationToken)
+        {
+            return Task.CompletedTask;
+        }
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+        {
+            return _child.ReadAsync(buffer, offset, count, cancellationToken);
+        }
+        public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+        {
+            return _child.WriteAsync(buffer, offset, count, cancellationToken);
         }
 
         public override long Seek(long offset, SeekOrigin origin)

@@ -1,4 +1,6 @@
 ﻿using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace uhttpsharp
 {
@@ -18,6 +20,25 @@ namespace uhttpsharp
         public override void Flush()
         {
             _child.Flush();
+        }
+        // Without these three, the base class would hold a thread of the pool as long as the other side is silent.
+        public override Task FlushAsync(CancellationToken cancellationToken)
+        {
+            return _child.FlushAsync(cancellationToken);
+        }
+        public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+        {
+            var retVal = await _child.ReadAsync(buffer, offset, count, cancellationToken).ConfigureAwait(false);
+
+            AssertReadLimit(retVal);
+
+            return retVal;
+        }
+        public override async Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+        {
+            await _child.WriteAsync(buffer, offset, count, cancellationToken).ConfigureAwait(false);
+
+            AssertWriteLimit(count);
         }
         
         public override long Seek(long offset, SeekOrigin origin)
