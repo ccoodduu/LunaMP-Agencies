@@ -49,8 +49,12 @@ namespace Server.System
             switch (request.Action)
             {
                 case QuicksaveAction.Ready:
-                    lock (VoteLock) Vote.Join(player);
-                    Publish(client);
+                    lock (VoteLock)
+                    {
+                        // The others must see that they wait for one more answer.
+                        var changesVote = Vote.Join(player) && Vote.State == GoBackState.Proposed;
+                        Publish(changesVote ? null : client);
+                    }
                     if (Clock.Elapsed < PlacesAreGoodFor && PlacesToReturnTo.TryRemove(player, out var place)) SendPlace(client, place);
                     break;
                 case QuicksaveAction.Save:

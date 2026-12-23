@@ -65,7 +65,6 @@ namespace LmpClient.Systems.Quicksave
             if (_step != Step.None) return;
             _beganAt = Time.realtimeSinceStartup;
             _place = null;
-            _left = false;
             GoTo(Step.Leaving);
             SaveUnfinishedCraft();
         }
@@ -138,6 +137,7 @@ namespace LmpClient.Systems.Quicksave
         {
             _step = step;
             _stepAt = Time.realtimeSinceStartup;
+            _left = false;
         }
 
         private void Leave()

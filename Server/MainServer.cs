@@ -367,9 +367,9 @@ namespace Server
 
         private static async Task EndAsync(string reason, int exitCode)
         {
+            if (Interlocked.Exchange(ref Ending, 1) == 1) return;
             // The universe is not loaded yet, so there is nothing to save and saving would overwrite it.
             if (!ServerContext.ServerRunning) Environment.Exit(0);
-            if (Interlocked.Exchange(ref Ending, 1) == 1) return;
             Environment.ExitCode = exitCode;
             try
             {
