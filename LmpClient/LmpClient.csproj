@@ -187,6 +187,7 @@
     <Compile Include="Harmony\EVAConstructionModeEditor_AttachPart.cs" />
     <Compile Include="Harmony\EVAConstructionModeEditor_DropAttachablePart.cs" />
     <Compile Include="Harmony\ModuleDockingNode_DockToVessel.cs" />
+    <Compile Include="Harmony\ModuleGrappleNode_Grapple.cs" />
     <Compile Include="Harmony\ModuleDockingNode_FindNodeApproaches.cs" />
     <Compile Include="Harmony\ModuleDockingNode_Undock.cs" />
     <Compile Include="Harmony\ModuleDockingNode_UndockSameVessel.cs" />
@@ -606,6 +607,7 @@
     <Compile Include="Systems\VesselLockSys\VesselLockEvents.cs" />
     <Compile Include="Systems\VesselLockSys\VesselLockSystem.cs" />
     <Compile Include="VesselUtilities\VesselLoader.cs" />
+    <Compile Include="VesselUtilities\ClawUtil.cs" />
     <Compile Include="VesselUtilities\DockingPortUtil.cs" />
     <Compile Include="VesselUtilities\UndockedPorts.cs" />
     <Compile Include="Systems\VesselProtoSys\VesselProtoMessageHandler.cs" />

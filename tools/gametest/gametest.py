@@ -814,8 +814,8 @@ def agree(games, what, timeout, view):
     return seen[0]
 
 
-def to_orbit(game, kilometers):
-    launch(game, STATION, "LaunchPad")
+def to_orbit(game, kilometers, craft=STATION):
+    launch(game, craft, "LaunchPad")
     game.send("orbit", kilometers)
     wait(f"{game.name} is in orbit", 30, lambda: active(game)["situation"] == "ORBITING" and not active(game)["packed"], game)
 
@@ -1097,6 +1097,69 @@ def undock_and_take_over(games):
     after = agree(games, "both see one vessel again", 20, one_vessel)
     if total(after) != total(before):
         raise AssertionError(f"{before} became {after}")
+
+
+def craft_with_claw(game):
+    """The stock station with a claw instead of the port at its top. KSP takes the settings of the claw from the part itself."""
+    parts = re.split(r"(?m)^(?=PART$)", (game.install / "Ships" / STATION).read_text("latin-1").replace("dockingPort2_4292925538", "GrapplingDevice_4292925538"))
+    for i, part in enumerate(parts):
+        if "part = GrapplingDevice_" in part:
+            part = re.sub(r"(?ms)^\t(MODULE|EVENTS|ACTIONS|PARTDATA)\n\t\{.*?^\t\}\n", "", part)
+            parts[i] = re.sub(r"(?m)^\tsrfN = .*\n", "", part).replace("attN = bottom,", "attN = top,")
+    craft = "VAB/Claw.craft"
+    (game.install / "Ships" / craft).write_text("".join(parts), "latin-1")
+    return craft
+
+
+def claw(games):
+    """A grabs B's vessel with a claw and lets it go again. First A's vessel is the one that remains, then B's, and at last nobody
+    controls B's vessel."""
+    grabber, other = games
+    to_orbit(other, 120)
+    to_orbit(grabber, 120, craft_with_claw(grabber))
+    rendezvous(other, grabber)
+    mine, theirs = active(grabber)["id"], active(other)["id"]
+
+    def claw_is(state):
+        try:
+            wait(f"the claw is {state} for both", 15, lambda: all(game.send("claws") == [state] for game in games))
+        except TimeoutError as error:
+            raise TimeoutError(f"{error}: {[game.send('claws') for game in games]}") from None
+
+    grabber.send("arm")
+    claw_is("Ready")
+    for vessel_type, pilot, passenger in (("Lander", grabber, other), ("Station", other, grabber), ("Station", None, None)):
+        set_type(games, theirs, vessel_type)
+        if pilot is None:
+            other.send("eva")
+            wait("nobody controls B's vessel", 20, lambda: vessels(grabber)[theirs]["control"] is None, grabber)
+        before = agree(games, "both see the same vessels", 20, lambda v: len(crew_and_parts(v)) == (2 if pilot else 3) and crew_and_parts(v))
+        line_up(grabber, theirs, "lineupclaw")
+        print(f"     grabs a {vessel_type}: {grabber.send('grab', theirs, 0.4, 0.15)}")
+        grabbed = agree(games, "both see that they are one", 30, lambda v: len(crew_and_parts(v)) == len(before) - 1 and crew_and_parts(v))
+        remains = mine if vessel_type == "Lander" else theirs
+        if total(grabbed) != total(before) or remains not in grabbed:
+            raise AssertionError(f"{before} became {grabbed}")
+        claw_is("Grappled")
+        flies = pilot or grabber
+        wait(f"{flies.name} flies it", 15, lambda: all(vessels(game)[remains]["control"] == f"Player{flies.name}" for game in games))
+        time.sleep(3)
+
+        flies.send("release")
+        apart = agree(games, "both see them apart", 30, lambda v: len(crew_and_parts(v)) == len(before) and crew_and_parts(v))
+        if total(apart) != total(before) or sorted(p for p, _ in apart.values()) != sorted(p for p, _ in before.values()):
+            raise AssertionError(f"{before} became {apart}")
+        new, = set(apart) - set(before)
+        flies.send("retreat", new, 30)
+        claw_is("Ready")
+        if vessel_type == "Lander":
+            theirs = new
+        else:
+            mine = new
+        if pilot:
+            wait(f"{passenger.name} controls the own vessel again", 30, lambda: active(passenger)["id"] == new
+                 and active(passenger)["control"] == f"Player{passenger.name}", passenger)
+        print(f"     released: {apart}")
 
 
 def fall_behind(slow, other, seconds):
@@ -1820,7 +1883,7 @@ def split(games):
 
 
 SCENARIOS = {f.__name__: f for f in (
-    connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc,
+    connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc,
     docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat, action_groups, aboard, copilot, board,
     split)}
 
