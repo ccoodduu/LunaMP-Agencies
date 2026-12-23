@@ -11,7 +11,8 @@ namespace Server.Web
     public enum LoginResult { Ok, WrongPassword, TooManyTries, NoPasswordSet }
 
     /// <summary>
-    /// Who may act as the host on the website: whoever typed the admin password. Sessions live in memory, so a restart ends them.
+    /// Who may act as the host: whoever knows the admin password. Wrong ones on the website and in the game count together, or somebody could
+    /// guess where nobody counts. Sessions of the website live in memory, so a restart ends them.
     /// </summary>
     public class HostLogin
     {
@@ -34,31 +35,41 @@ namespace Server.Web
         }
 
         /// <summary>
-        /// The website can be guessed at all day, unlike the window in the game, so a short password does not count here.
+        /// The website asks for a longer password than the game: a visitor does not need the password of the server, so strangers can guess there.
         /// </summary>
         public bool Possible => (_password() ?? "").Length >= MinimumPasswordLength;
 
-        public LoginResult TryLogin(IPAddress address, string password, out string session)
+        /// <param name="knownHost">Gave the right password before. Somebody else at the same address, like a guest behind the same router, must not
+        /// be able to shut the host out by guessing</param>
+        public LoginResult Check(IPAddress address, string password, bool knownHost = false)
         {
-            session = null;
-            if (!Possible) return LoginResult.NoPasswordSet;
+            if (string.IsNullOrEmpty(_password())) return LoginResult.NoPasswordSet;
             var from = AddressKey(address);
             lock (_lock)
             {
                 var now = _now();
                 _failures.RemoveAll(f => f.Time <= now - TryWindow);
-                if (_failures.Count >= TriesTogether || _failures.Count(f => f.Address == from) >= TriesPerAddress) return LoginResult.TooManyTries;
-                if (!CryptographicOperations.FixedTimeEquals(Hash(password), Hash(_password())))
-                {
-                    _failures.Add((from, now));
-                    return LoginResult.WrongPassword;
-                }
+                if (!knownHost && (_failures.Count >= TriesTogether || _failures.Count(f => f.Address == from) >= TriesPerAddress)) return LoginResult.TooManyTries;
+                if (CryptographicOperations.FixedTimeEquals(Hash(password), Hash(_password()))) return LoginResult.Ok;
+                if (!knownHost) _failures.Add((from, now));
+                return LoginResult.WrongPassword;
+            }
+        }
 
+        public LoginResult TryLogin(IPAddress address, string password, out string session)
+        {
+            session = null;
+            if (!Possible) return LoginResult.NoPasswordSet;
+            var result = Check(address, password);
+            if (result != LoginResult.Ok) return result;
+            lock (_lock)
+            {
+                var now = _now();
                 foreach (var old in _sessions.Where(s => s.Value <= now).Select(s => s.Key).ToArray()) _sessions.Remove(old);
                 session = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
                 _sessions.Add(session, now + SessionTime);
-                return LoginResult.Ok;
             }
+            return LoginResult.Ok;
         }
 
         public bool IsLoggedIn(string session)

@@ -31,8 +31,11 @@ visitors then count as one address, so a stranger who guesses passwords also mak
 
 - Nothing happens without the admin password. It is sent once, in the body of the request; after that the browser holds a random key that ends after 12
   hours, when you log out, or when the server restarts.
-- After 5 wrong passwords an address waits 10 minutes, and after 50 from all addresses everybody waits. Who is logged in stays logged in. The
-  log names the address of each wrong try, never what was typed.
+- After 5 wrong passwords an address waits 10 minutes, and after 50 from all addresses everybody waits. Wrong ones in the admin window of the game
+  count too. Who is logged in stays logged in, on the page and in the game. The log names the address of each wrong try, and in the game the
+  player, never what was typed.
+- Players behind one router share an address. If one of them guesses, you may have to wait before you can log in. The log says who it was, and
+  `/kick` and `/ban` in the server's window need no password.
 - Another website cannot press a button here through your browser.
 - Names, chat and vessel names from players are shown as text and never run.
 - With `AgencyHideCraft` visitors do not see the vessels. The host does, so do not log in if you play yourself and want to be surprised.

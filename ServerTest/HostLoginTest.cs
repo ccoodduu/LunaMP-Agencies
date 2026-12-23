@@ -57,6 +57,15 @@ namespace ServerTest
         }
 
         [TestMethod]
+        public void SomebodyAtTheSameAddressCannotShutOutAKnownHost()
+        {
+            for (var i = 0; i < HostLogin.TriesPerAddress; i++) _login.Check(Home, "wrong");
+            Assert.AreEqual(LoginResult.TooManyTries, _login.Check(Home, Password));
+            Assert.AreEqual(LoginResult.Ok, _login.Check(Home, Password, knownHost: true));
+            Assert.AreEqual(LoginResult.WrongPassword, _login.Check(Home, "wrong", knownHost: true));
+        }
+
+        [TestMethod]
         public void ManyAddressesTogetherHaveALimitToo()
         {
             for (var i = 0; i < HostLogin.TriesTogether; i++) Assert.AreEqual(LoginResult.WrongPassword, Try("wrong", IPAddress.Parse($"198.51.100.{i}")));
