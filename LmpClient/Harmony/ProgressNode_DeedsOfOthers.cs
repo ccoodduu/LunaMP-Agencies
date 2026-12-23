@@ -5,6 +5,7 @@ using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.ShareAchievements;
 using LmpClient.Systems.VesselCoupleSys;
+using LmpClient.Utilities;
 using LmpCommon.Agency;
 using LmpCommon.Enums;
 using System.Collections.Generic;
@@ -84,12 +85,40 @@ namespace LmpClient.Harmony
         private static void Postfix(ProgressNode __instance) => ShareAchievementsSystem.Singleton.RecordStepPaid(__instance);
     }
 
+    /// <summary>
+    /// KSP looks at a vessel only when it loads, and in one of the two games it may not be in orbit yet at that moment. So the member who
+    /// leaves the meeting to the other one looks again when it was not counted.
+    /// </summary>
     [HarmonyPatch(typeof(Rendezvous))]
     [HarmonyPatch("OnVesselLoaded")]
     public class ProgressNode_Rendezvous
     {
+        private const float SecondsForTheOther = 3;
+        private static bool _late;
+
         [HarmonyPrefix]
-        private static bool Prefix(Vessel __0) => DeedsOfOthers.CountsMeeting(__0);
+        private static bool Prefix(Rendezvous __instance, Vessel __0)
+        {
+            if (_late || DeedsOfOthers.CountsMeeting(__0)) return true;
+
+            CoroutineUtil.StartDelayedRoutine("LateRendezvous", () => CountLate(__instance, __0), SecondsForTheOther);
+            return false;
+        }
+
+        private static void CountLate(Rendezvous milestone, Vessel other)
+        {
+            if (milestone.IsComplete || !other || !other.loaded || !FlightGlobals.ActiveVessel || !DeedsOfOthers.Counts(FlightGlobals.ActiveVessel)) return;
+
+            _late = true;
+            try
+            {
+                AccessTools.Method(typeof(Rendezvous), "OnVesselLoaded").Invoke(milestone, new object[] { other });
+            }
+            finally
+            {
+                _late = false;
+            }
+        }
     }
 
     [HarmonyPatch]

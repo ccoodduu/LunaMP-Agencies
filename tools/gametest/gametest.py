@@ -2287,6 +2287,7 @@ def shared_milestones(games):
         time.sleep(1)  # what two members reach within one ping is paid to both
     for game, kilometers in zip(games, (120, 200)):  # too far apart to meet
         game.send("orbit", kilometers)
+        time.sleep(1)
     time.sleep(12)  # the boosters burn out
     if "Kerbin/Rendezvous" in everything_once("after the climb side by side")[0]:
         raise AssertionError("the two met too early, so the next step proves nothing")
