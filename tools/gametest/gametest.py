@@ -3200,6 +3200,40 @@ def board_and_split(games):
         raise AssertionError(f"{before} became {after}")
 
 
+def board_refused(games):
+    """Agencies pay for their designs, and nobody else boards their craft. B's kerbal tries to climb into A's craft and stays outside for both.
+    Then it climbs back into the own one. Needs --preset bases."""
+    restart_server(games, AgencyTooling="true")
+    crafts, kerbals = [], []
+    for game, site in zip(games, ("LaunchPad", "Runway")):
+        if refused := game.send("clicksite", "VAB/Jumping Flea.craft", site):
+            raise AssertionError(f"{game.name} may not launch from the {site}: {refused}")
+        game.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+        wait(f"{game.name} has the vessel on the ground", 60, lambda: not active(game)["packed"], game)
+        time.sleep(3)
+        crafts.append(active(game)["id"])
+    for game in games:  # the only seat of each craft is free after that
+        outside = game.send("eva")
+        wait(f"{game.name} is outside", 30, lambda: active(game)["id"] == outside and not active(game)["packed"], game)
+        kerbals.append(active(game)["name"])
+    walker, kerbal = games[1], kerbals[1]
+    outside = active(walker)["id"]
+
+    def places():
+        return [[k for k, v in vessels(g).items() if kerbal in v["crew"]] for g in games]
+
+    wait("both see the kerbal outside", 30, lambda: places() == [[outside]] * 2)
+    wait("B loads A's craft", 60, lambda: vessels(walker)[crafts[0]]["loaded"], walker)
+    for craft, expected in zip(crafts, (outside, crafts[1])):
+        walker.send("tohatch", craft)
+        time.sleep(1)
+        walker.send("board", craft)
+        time.sleep(8)
+        print(f"     {kerbal} climbs into the craft of {'A' if craft == crafts[0] else 'B'} and is {'outside' if places() == [[outside]] * 2 else 'aboard'}")
+        if places() != [[expected]] * 2 or active(walker)["id"] != expected:
+            raise AssertionError(f"{kerbal} is in {places()}, not in {expected}, and B in {active(walker)}")
+
+
 def boards_while_docking(games, ship_type):
     """B climbs back into the own ship after A's station docked to it, but before B's game hears of that. Then both have one vessel with
     everybody aboard, and the server too."""
@@ -4734,7 +4768,7 @@ SCENARIOS = {f.__name__: f for f in (
     three_docking, three_aboard, three_agencies, two_against_one, shared_milestones, late_meeting, assemblies, goals, samekerbal,
     spacewalk, props, unheard, onekerbal, board_and_split, steam, steam_password, steam_cold, host_without_lock, host,
     host_goes_back, build_together, build_large, hatch, three_hatch,
-    experiments, board_docked, board_docked_to)}
+    experiments, board_docked, board_docked_to, board_refused)}
 
 
 def needed_players(name):
