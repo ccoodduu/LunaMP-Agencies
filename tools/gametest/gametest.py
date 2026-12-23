@@ -530,7 +530,13 @@ def same_place(owner, watcher, kerbal):
         mine, theirs = see(owner, kerbal), see(watcher, kerbal)
         return meters(mine, theirs) < 0.1 and abs(mine["alt"] - theirs["alt"]) < 0.1
 
-    wait("both see the kerbal at the same place", 60, same, watcher)
+    try:
+        wait("both see the kerbal at the same place", 60, same, watcher)
+    except TimeoutError as error:
+        mine = see(owner, kerbal)
+        around = {game.name: {v["name"]: (round(meters(mine, v), 2), round(v["alt"] - mine["alt"], 2)) for v in game.send("dump")["vessels"]
+                              if v["loaded"]} for game in (owner, watcher)}
+        raise TimeoutError(f"{error}: meters along the ground and up from where {owner.name} has it: {around}") from None
     if time.time() - started > 5:
         print(f"     {watcher.name} saw the kerbal at the right place after {time.time() - started:.0f} s")
 
@@ -1928,7 +1934,11 @@ def three_docking(games):
         set_type(games, vessel, vessel_type)
 
     def all_see(what, count):
-        seen = agree(games, what, 30, everything(count))
+        try:
+            seen = agree(games, what, 30, everything(count))
+        except TimeoutError as error:
+            ports = {game.name: {name: v["ports"] for name, v in vessels(game).items()} for game in games}
+            raise TimeoutError(f"{error}, ports {ports}") from None
         now = sum(parts for parts, _, _ in seen.values()), sorted(kerbal for _, seats, _ in seen.values() for kerbal, _ in seats)
         docked = {name: sorted(state for state in ports.values() if state != "Ready") for name, (_, _, ports) in seen.items()}
         print(f"     {what}: { {next((n for n, s in ships.items() if s == name), name): (seen[name][0], [k for k, _ in seen[name][1]], docked[name]) for name in seen} }")
@@ -2121,6 +2131,11 @@ def launch_for_money(games, payers, game, site, craft="VAB/Jumping Flea.craft"):
     vessel = active(game)["id"]
     game.send("orbit", 120 + 20 * games.index(game))
     wait(f"{game.name} is in orbit", 30, lambda: active(game)["situation"] == "ORBITING", game)
+    time.sleep(3)
+    now = {g.name: g.send("agency")["funds"] for g in games}
+    print(f"     {game.name} is in orbit: {now}")
+    if any(now[g.name] != before[g.name] for g in games if g not in payers):
+        raise AssertionError(f"another agency was paid for what {game.name} did")
     return vessel
 
 
