@@ -95,7 +95,10 @@ namespace LmpClient.Systems.VesselPositionSys
                 var duration = Target.Progress - Progress;
                 if (duration <= 0 || Clock != Target.Clock) return 1;
                 if (_targetIsElsewhere) return _shownProgress >= Target.Progress ? 1 : 0;
-                return (float)(LunaMath.Clamp(_shownProgress - Progress, 0, duration + GoesOnFor) / duration);
+
+                //Two messages of nearly the same moment do not say how the vessel moves
+                var goesOnFor = duration < 0.01 ? 0 : GoesOnFor;
+                return (float)(LunaMath.Clamp(_shownProgress - Progress, 0, duration + goesOnFor) / duration);
             }
         }
 

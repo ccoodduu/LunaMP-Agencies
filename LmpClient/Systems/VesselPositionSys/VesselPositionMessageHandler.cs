@@ -9,6 +9,8 @@ namespace LmpClient.Systems.VesselPositionSys
 {
     public class VesselPositionMessageHandler : SubSystem<VesselPositionSystem>, IMessageHandler
     {
+        private readonly object _lock = new object();
+
         public ConcurrentQueue<IServerMessageBase> IncomingMessages { get; set; } = new ConcurrentQueue<IServerMessageBase>();
 
         public void HandleMessage(IServerMessageBase msg)
@@ -22,15 +24,17 @@ namespace LmpClient.Systems.VesselPositionSys
             if (!VesselCommon.DoVesselChecks(vesselId))
                 return;
 
-            var clock = VesselPositionSystem.HearFromOwner(msgData, out var progress);
-            if (!VesselPositionSystem.CurrentVesselUpdate.ContainsKey(vesselId))
+            //Every message is a task of its own, so two of them can be here at the same time
+            lock (_lock)
             {
-                VesselPositionSystem.CurrentVesselUpdate.TryAdd(vesselId, new VesselPositionUpdate(msgData));
-                VesselPositionSystem.TargetVesselUpdateQueue.TryAdd(vesselId, new PositionUpdateQueue { Clock = clock });
-            }
-            else if (VesselPositionSystem.TargetVesselUpdateQueue.TryGetValue(vesselId, out var queue))
-            {
-                queue.Enqueue(msgData, clock, progress);
+                var clock = VesselPositionSystem.HearFromOwner(msgData, out var progress);
+
+                //The vessel may be removed at any moment, so do not rely on having both of these or none
+                var queue = VesselPositionSystem.TargetVesselUpdateQueue.GetOrAdd(vesselId, _ => new PositionUpdateQueue { Clock = clock });
+                if (VesselPositionSystem.CurrentVesselUpdate.ContainsKey(vesselId))
+                    queue.Enqueue(msgData, clock, progress);
+                else
+                    VesselPositionSystem.CurrentVesselUpdate.TryAdd(vesselId, new VesselPositionUpdate(msgData));
             }
         }
     }
