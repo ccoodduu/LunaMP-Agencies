@@ -54,6 +54,7 @@ namespace Server.Client
                     crew = LockSystem.LockQuery.GetAllKerbalLocks(client.PlayerName).Select(held => held.KerbalName).ToArray();
                     LockSystem.ReleasePlayerLocks(client);
                     AboardSystem.Leave(client);
+                    SharedEditorSystem.Leave(client, false);
                     WarpSystem.RemoveSubspace(client.Subspace);
                     SharedClockSystem.Leave(client);
                 }
