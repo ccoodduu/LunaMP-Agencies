@@ -42,7 +42,7 @@ namespace LmpClient.Systems.Markers
                 if (!TryGetLabel(marker, out var text, out var position)) continue;
 
                 var place = new Rect(position.x - Size.x / 2, position.y - Size.y - DotSize, Size.x, Size.y);
-                var color = PlayerColorSystem.Singleton.GetPlayerColor(marker.Player);
+                var color = PlayerColorSystem.Singleton.GetPlayerTextColor(marker.Player);
                 GUI.Label(new Rect(place.position + Vector2.one, Size), text, _shadow);
                 _text.normal.textColor = color;
                 GUI.Label(place, text, _text);

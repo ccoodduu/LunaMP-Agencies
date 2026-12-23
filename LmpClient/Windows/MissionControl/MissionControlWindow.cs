@@ -23,11 +23,11 @@ namespace LmpClient.Windows.MissionControl
             public string Details;
         }
 
-        private const float WindowWidth = 460;
+        private const float WindowWidth = 480;
         private const float WindowHeight = 500;
         private const float StatusWindowWidth = 310;
-        private const float ListHeight = 110;
-        private const float NameWidth = 95;
+        private const float ListHeight = 95;
+        private const float NameWidth = 125;
         private const float ValueWidth = 120;
         private const float BarHeight = 10;
         private const float RefreshInterval = 0.5f;
@@ -125,7 +125,7 @@ namespace LmpClient.Windows.MissionControl
             if (Flights.Count == 0) GUILayout.Label(MissionControlTexts.NoFlights, _nameStyle);
             foreach (var flight in Flights)
             {
-                var color = ColorUtility.ToHtmlStringRGB(PlayerColorSystem.Singleton.GetPlayerColor(flight.Pilot));
+                var color = ColorUtility.ToHtmlStringRGB(PlayerColorSystem.Singleton.GetPlayerTextColor(flight.Pilot));
                 var row = $"<b>{flight.Name}</b>   <color=#{color}>{(flight.Pilot == null ? MissionControlTexts.NobodyFlies : MissionControlTexts.Pilot(flight.Pilot))}</color>   {flight.Details}";
                 if (GUILayout.Toggle(flight.Id == Chosen, row, _rowStyle) && flight.Id != Chosen)
                 {
@@ -134,7 +134,11 @@ namespace LmpClient.Windows.MissionControl
                 }
             }
             GUILayout.EndScrollView();
+            GUILayout.BeginHorizontal();
             _alsoUnmanned = GUILayout.Toggle(_alsoUnmanned, MissionControlTexts.AlsoUnmanned);
+            GUILayout.FlexibleSpace();
+            if (MapView.MapIsEnabled && _report != null && GUILayout.Button(MissionControlTexts.ShowOnMap)) ShowOnMap();
+            GUILayout.EndHorizontal();
         }
 
         private static void DrawReport(FlightReport report)
@@ -142,13 +146,12 @@ namespace LmpClient.Windows.MissionControl
             GUILayout.BeginHorizontal();
             GUILayout.Label(report.Name, _titleStyle);
             GUILayout.FlexibleSpace();
-            if (MapView.MapIsEnabled && GUILayout.Button(MissionControlTexts.ShowOnMap)) ShowOnMap();
-            GUILayout.EndHorizontal();
             GUILayout.Label(report.Situation, _valueStyle);
+            GUILayout.EndHorizontal();
 
             Row(MissionControlTexts.MissionTime, MissionControlTexts.Time(report.MissionTime), MissionControlTexts.Stage, report.Stage.ToString());
-            Row(MissionControlTexts.Altitude, MissionControlTexts.Length(report.Altitude),
-                MissionControlTexts.AboveGround, report.AboveGround == null ? MissionControlTexts.Unknown : MissionControlTexts.Length(report.AboveGround.Value));
+            if (report.AboveGround == null || report.IsOrbitalSpeed) Row(MissionControlTexts.Altitude, MissionControlTexts.Length(report.Altitude));
+            else Row(MissionControlTexts.Altitude, MissionControlTexts.Length(report.Altitude), MissionControlTexts.AboveGround, MissionControlTexts.Length(report.AboveGround.Value));
             Row(report.IsOrbitalSpeed ? MissionControlTexts.OrbitalSpeed : MissionControlTexts.SurfaceSpeed, MissionControlTexts.Speed(report.Speed));
             Row(MissionControlTexts.Apoapsis, End(report.Apoapsis, report.TimeToApoapsis));
             Row(MissionControlTexts.Periapsis, End(report.Periapsis, report.TimeToPeriapsis));

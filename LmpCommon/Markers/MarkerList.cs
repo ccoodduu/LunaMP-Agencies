@@ -9,7 +9,7 @@ namespace LmpCommon.Markers
     /// </summary>
     public class MarkerList
     {
-        public const int MaxLength = 100;
+        public const int MaxLength = 60;
         public const int MaxCount = 200;
         private const int MaxBodyLength = 50;
 

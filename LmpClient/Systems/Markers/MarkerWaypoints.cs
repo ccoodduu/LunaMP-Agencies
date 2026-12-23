@@ -3,6 +3,7 @@ using FinePrint.Utilities;
 using KSP.UI.Screens.Mapview;
 using LmpClient.Systems.PlayerColorSys;
 using LmpClient.Windows.Markers;
+using LmpCommon.Agency;
 using LmpCommon.Markers;
 using System;
 using System.Collections.Generic;
@@ -94,12 +95,12 @@ namespace LmpClient.Systems.Markers
             waypoint.SetFadeRange();
             WaypointManager.AddWaypoint(waypoint);
 
-            var color = PlayerColorSystem.Singleton.GetPlayerColor(marker.Player);
+            var color = PlayerColorSystem.Singleton.GetPlayerTextColor(marker.Player);
             waypoint.node.OnUpdateVisible += (node, icon) => icon.color = new Color(color.r, color.g, color.b, icon.color.a);
             waypoint.node.OnUpdateCaption += (node, caption) =>
             {
                 if (string.IsNullOrEmpty(caption.Header)) return;
-                caption.Header = $"<color=#{ColorUtility.ToHtmlStringRGB(color)}>{marker.Text}</color>";
+                caption.Header = $"<color=#{ColorUtility.ToHtmlStringRGB(color)}>{AgencyPresentationPolicy.EscapeTmp(marker.Text)}</color>";
                 caption.captionLine1 = MarkersTexts.SetBy(marker.Player);
                 caption.captionLine2 = MarkerLabels.TryGetDistance(marker, out var distance) ? MarkersTexts.Distance(distance) : null;
             };

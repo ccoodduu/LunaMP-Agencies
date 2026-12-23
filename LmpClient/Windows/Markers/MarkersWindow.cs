@@ -160,7 +160,7 @@ namespace LmpClient.Windows.Markers
         private static void DrawMarker(SharedMarker marker)
         {
             var before = GUI.contentColor;
-            GUI.contentColor = PlayerColorSystem.Singleton.GetPlayerColor(marker.Player);
+            GUI.contentColor = PlayerColorSystem.Singleton.GetPlayerTextColor(marker.Player);
             GUILayout.Label(marker.Text, GUILayout.ExpandWidth(true));
             GUI.contentColor = before;
 

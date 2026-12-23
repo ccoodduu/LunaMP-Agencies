@@ -3241,8 +3241,8 @@ def markers(games):
     first.send("marker", "own", "Secret", "true")
     seen = until("B sees the marker for all, and not that of A's agency", lambda a, b: set(a) == {"Launch pad", "Secret"} and set(b) == {"Launch pad"})
     pad = seen[second.name]["Launch pad"]
-    print(f"     for B it is {pad['distance']:.0f} m away, the vessels are {away:.0f} m apart: {pad['caption']}")
-    if pad["player"] != f"Player{first.name}" or abs(pad["distance"] - away) > 20 or pad["waypointOffBy"] > 100:  # the map is drawn with single precision
+    print(f"     for B it is {pad['distance']:.0f} m away, the vessels are {away:.0f} m apart")
+    if pad["player"] != f"Player{first.name}" or abs(pad["distance"] - away) > 20:
         raise AssertionError(f"the marker is not where A is: {pad}")
     second.send("marker", "look", "Launch pad")
     time.sleep(1)
@@ -3269,6 +3269,13 @@ def markers(games):
     print(f"     clicked at {place}, marked at {[found['lat'], found['lon']]}, {found['alt']:.0f} m high")
     if abs(found["lat"] - place[0]) > 0.5 or abs(found["lon"] - place[1]) > 0.5 or found["inSpace"]:
         raise AssertionError("not the place of the click")
+    time.sleep(1)
+    on_map = book(second)
+    print(f"     on the map: {on_map['Land here']['caption']!r}, waypoints {[round(m['waypointOffBy']) for m in on_map.values()]} m from their places")
+    if not all(part in on_map["Land here"]["caption"] for part in ("Land here", f"set by Player{second.name}", " away")):
+        raise AssertionError("the map does not say what the marker is")
+    if max(m["waypointOffBy"] for m in on_map.values()) > 100:  # the map is drawn with single precision
+        raise AssertionError("a waypoint is not where the marker is")
 
     second.send("orbit", 400)
     wait("B is in orbit", 30, lambda: active(second)["situation"] == "ORBITING", second)
@@ -3291,7 +3298,7 @@ def markers(games):
     first.send("scene", "TRACKSTATION")
     first.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION")
     seen = until("both have them after a restart", lambda a, b: set(a) == {"Start here", "Secret", "Meet here"} and set(b) == {"Start here", "Meet here"})
-    if not seen[first.name]["Start here"]["caption"]:
+    if not seen[first.name]["Meet here"]["caption"]:
         raise AssertionError("the marker is not on the map of the tracking station")
     for text in ("Start here", "Secret", "Meet here"):
         first.send("marker", "remove", text)

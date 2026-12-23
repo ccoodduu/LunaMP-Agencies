@@ -76,13 +76,15 @@ namespace LmpClient.Systems.VesselFlightPlanSys
                 path.SetColor(_color);
                 path.UpdatePR();
             }
+            // Created after the paths, because KSP's icon for the periapsis would cover a node that is at the same place.
+            while (_marks.Count < _plan.Length) _marks.Add(CreateMark(_marks.Count));
             foreach (var mark in _marks) mark.NodeUpdate();
         }
 
         public void Destroy()
         {
             foreach (var path in _paths) path.Terminate();
-            foreach (var mark in _marks) mark.Terminate();
+            RemoveMarks();
             if (_object) Object.Destroy(_object);
         }
 
@@ -105,16 +107,19 @@ namespace LmpClient.Systems.VesselFlightPlanSys
             for (var i = 0; i < orbits.Count; i++)
             {
                 if (i == _paths.Count)
+                {
                     _paths.Add(new PatchRendering($"{_object.name}, path {i}", Samples, Interpolations, orbits[i], MapView.DottedLinesMaterial, LineWidth, false, null));
+                    RemoveMarks();
+                }
                 _paths[i].patch = orbits[i];
             }
+            if (_marks.Count > _plan.Length) RemoveMarks();
+        }
 
-            while (_marks.Count > _plan.Length)
-            {
-                _marks[_marks.Count - 1].Terminate();
-                _marks.RemoveAt(_marks.Count - 1);
-            }
-            while (_marks.Count < _plan.Length) _marks.Add(CreateMark(_marks.Count));
+        private void RemoveMarks()
+        {
+            foreach (var mark in _marks) mark.Terminate();
+            _marks.Clear();
         }
 
         private MapNode CreateMark(int index)

@@ -15,14 +15,14 @@ A place that everybody finds again: "land here", "wreck with science", "meet at 
 
 ## Who decides
 
-The server keeps the list. It checks the text (one line, 100 characters), the numbers and the count (200 markers), and that the sender sees the marker to be
+The server keeps the list. It checks the text (one line, 60 characters), the numbers and the count (200 markers), and that the sender sees the marker to be
 changed. If two players change one, the last counts. A change of one that was removed is dropped.
 
 ## Messages
 
 A group of its own, `Marker`. From the client: *I am here* (asks for the list), *set* (new or changed) and *remove*. From the server: always the whole list that
-this player may see, after every change. That is a few hundred bytes and at most some 30 KB, for something that happens a few times
-an hour, and nothing can get out of step. Who joins another agency gets the list again.
+this player may see, after every change. That is a few hundred bytes and at most some 25 KB, for something that happens a few times
+an hour, and nothing can get out of step. Who joins another agency connects again and gets its list.
 
 ## The place
 
