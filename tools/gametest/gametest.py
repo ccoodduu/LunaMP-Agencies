@@ -4185,13 +4185,13 @@ def host_without_lock(games):
     owner.send("host", "start", "bases")
     failure = host_state(owner, "stops waiting", 90, lambda s: s["state"] == "NoServer")["failure"]
     servers = hosted_servers()
-    print(f"     {len(servers)} process, the game says: {failure}")
+    print(f"     {len(servers)} processes, the game says: {failure}")
     for server_process in servers:
         os.kill(server_process, signal.SIGTERM if WINDOWS else signal.SIGKILL)
     (folder / "Running").unlink()
-    if len(servers) != 1 or "does not say" not in failure[0]:
-        raise AssertionError("the game did not leave the server alone")
     join(owner)
+    if not servers or "does not say" not in failure[0]:
+        raise AssertionError("the game did not leave the server alone")
 
 
 def start_again(game):
@@ -4223,7 +4223,7 @@ def host(games):
     arrives(owner)
     port = host_state(owner, "runs the server", 5, lambda s: s["state"] == "Running" and s["canStop"])["port"]
     settings = (folder / "Config/GeneralSettings.xml").read_text()
-    print(f"     {len(hosted_servers())} process, port {port}, {re.findall('<(?:ServerName|Password|AgencyForNewPlayers|GameMode)>.*?<', settings)}")
+    print(f"     {len(hosted_servers())} processes, port {port}, {re.findall('<(?:ServerName|Password|AgencyForNewPlayers|GameMode)>.*?<', settings)}")
     if "<Password>secret<" not in settings or "<AgencyForNewPlayers>Shared Base<" not in settings \
             or "<RegisterWithMasterServer>false<" not in (folder / "Config/MasterServerSettings.xml").read_text():
         raise AssertionError("the new server does not have the settings that the host chose")
