@@ -28,7 +28,7 @@ public class RequireModsTest
         using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(1));
         var token = deadline.Token;
         await using var server = await ServerProcess.StartAsync(TestContext, token, settings => settings.GameMode = GameMode.Sandbox);
-        await using var player = new BotClient("Two Words", "words-" + Guid.NewGuid().ToString("N"));
+        await using var player = new BotClient("Player", "player-" + Guid.NewGuid().ToString("N"));
         await using var other = new BotClient("Other", "other-" + Guid.NewGuid().ToString("N"));
         await player.ConnectAsync(server.Port, token);
         await other.ConnectAsync(server.Port, token);
@@ -36,7 +36,7 @@ public class RequireModsTest
         var before = await File.ReadAllTextAsync(file, token);
 
         other.SendMods(Mods("SomebodyElse"));
-        await server.SendCommandAsync("/requiremods Two Words -Third", token);
+        await server.SendCommandAsync("/requiremods Player -Third", token);
         await player.WaitForAsync<ModsRequestSnapshot>(_ => true, token);
         other.SendMods(Mods("SomebodyElse"));
         player.SendMods(Mods("Tanks", "Third"));

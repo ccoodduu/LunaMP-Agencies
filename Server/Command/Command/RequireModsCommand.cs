@@ -12,20 +12,19 @@ namespace Server.Command.Command
         public override bool Execute(string commandArgs)
         {
             var words = (commandArgs ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            var player = string.Join(" ", words.TakeWhile(word => !IsMod(word)));
-            var mods = words.SkipWhile(word => !IsMod(word)).ToArray();
-            if (player == "" || !mods.All(IsMod))
+            var mods = words.Skip(1).ToArray();
+            if (words.Length == 0 || !mods.All(IsMod))
             {
                 LunaLog.Normal("Usage: /requiremods <player> [+mod] [-mod]");
                 LunaLog.Normal("  Everybody who joins from then on needs the mods of this player that change parts. Graphics stay optional.");
                 LunaLog.Normal("  A mod is named like its folder in GameData: with + everybody needs it, with - nobody does.");
-                return player == "" && mods.Length == 0;
+                return words.Length == 0;
             }
 
-            var client = ClientRetriever.GetClientByName(player);
+            var client = ClientRetriever.GetClientByName(words[0]);
             if (client == null)
             {
-                LunaLog.Error($"{player} is not connected");
+                LunaLog.Error($"{words[0]} is not connected");
                 return false;
             }
 
