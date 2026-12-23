@@ -68,6 +68,7 @@ namespace LmpCommon.Hosting
                 try
                 {
                     held = new FileStream(LockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                    ForgetTheServerBefore();
                     return true;
                 }
                 catch (IOException) when (tries < 10)
@@ -80,6 +81,13 @@ namespace LmpCommon.Hosting
                     return false;
                 }
             }
+        }
+
+        /// <summary>Until the new server says something, a game would read that the server is ready, and join too early.</summary>
+        private void ForgetTheServerBefore()
+        {
+            try { File.Delete(StatePath); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
         }
 
         /// <summary>
