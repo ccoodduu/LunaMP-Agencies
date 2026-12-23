@@ -14,7 +14,11 @@ namespace LmpClient.Systems.ShareAchievements
 
         private ShareAchievementsEvents ShareAchievementsEvents { get; } = new ShareAchievementsEvents();
 
-        protected override bool ShareSystemReady => ProgressTracking.Instance != null;
+        /// <summary>
+        /// During a revert KSP has the old achievements for a moment. What another player reports then waits until ours are back, or it
+        /// would save the old ones in their place.
+        /// </summary>
+        protected override bool ShareSystemReady => ProgressTracking.Instance != null && !Reverting;
 
         //We don't need to synchronize achievements in science mode because they have no effect and are not shown to the user.
         //They will only appear in the debug console.
