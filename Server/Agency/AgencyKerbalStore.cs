@@ -40,7 +40,8 @@ namespace Server.Agency
         /// </summary>
         private static void CreateStarters(Guid agencyId)
         {
-            var taken = AgencyStore.Agencies.Values.SelectMany(KerbalsInUse).Select(kerbal => kerbal.Name.Replace(" Kerman", "")).ToList();
+            var taken = AgencyStore.Agencies.Values.SelectMany(KerbalsInUse).Select(kerbal => kerbal.Name)
+                .Concat(VesselStoreSystem.CurrentVessels.Values.SelectMany(vessel => vessel.GetCrew())).Select(name => name.Replace(" Kerman", "")).ToList();
             var names = StarterNames.Any(name => Clashes(name, taken)) ? FreeNames(taken).Take(StarterNames.Length).ToArray() : StarterNames;
             if (names.Length < StarterNames.Length) names = StarterNames;
             var kerbals = new[] { Resources.Jebediah_Kerman, Resources.Bill_Kerman, Resources.Bob_Kerman, Resources.Valentina_Kerman };
@@ -119,7 +120,7 @@ namespace Server.Agency
 
         public static string AsCrew(string kerbalText) => KerbalType.Replace(kerbalText, "$1Crew", 1);
 
-        private static string State(string kerbalText) => KerbalState.Match(kerbalText).Groups[1].Value;
+        internal static string State(string kerbalText) => KerbalState.Match(kerbalText).Groups[1].Value;
 
         private static readonly Regex KerbalState = new Regex(@"^\s*state = (\w+)", RegexOptions.Multiline);
 
@@ -131,11 +132,37 @@ namespace Server.Agency
             Directory.Move(KerbalsPath(from), KerbalsPath(to));
         }
 
-        public static void CopyCrewAboard(Guid from, Guid to)
+        /// <summary>The kerbals of an agency that sit in any craft, also in one of another agency. They stay in the game when the agency ends.</summary>
+        public static (string Name, string Text)[] CrewInAnyCraft(Guid agencyId)
         {
-            var aboard = CrewAboard().Where(crew => crew.Value == from).Select(crew => crew.Key).ToHashSet();
-            foreach (var kerbal in Roster(from).Where(kerbal => aboard.Contains(kerbal.Name)))
-                FileHandler.CreateFile(KerbalPath(to, kerbal.Name), kerbal.Text);
+            var aboard = VesselStoreSystem.CurrentVessels.Values.SelectMany(vessel => vessel.GetCrew()).ToHashSet();
+            return Roster(agencyId).Where(kerbal => aboard.Contains(kerbal.Name)).ToArray();
+        }
+
+        /// <summary>
+        /// Saves what another agency reports about a kerbal that was in its craft: recovered, dead or missing. For the other agency it is a
+        /// foreign kerbal, and it keeps the type that its owner knows.
+        /// </summary>
+        public static bool TakeReport(string kerbalName, string report, out Guid owner, out string text)
+        {
+            text = null;
+            owner = AgencyStore.Agencies.Keys.FirstOrDefault(id => !CanSee(id, kerbalName) && State(FileHandler.ReadFileText(KerbalPath(id, kerbalName))) == "Assigned");
+            if (owner == Guid.Empty) return false;
+
+            var path = KerbalPath(owner, kerbalName);
+            text = KerbalType.Replace(report, KerbalType.Match(FileHandler.ReadFileText(path)).Value, 1);
+            FileHandler.WriteToFile(path, text);
+            return true;
+        }
+
+        /// <summary>Whoever plays in the agency saw them as kerbals of another one until now, so they get them again.</summary>
+        public static void TakeIn(Guid agencyId, IEnumerable<(string Name, string Text)> kerbals)
+        {
+            foreach (var (name, text) in kerbals.Where(kerbal => CanSee(agencyId, kerbal.Name)))
+            {
+                FileHandler.CreateFile(KerbalPath(agencyId, name), text);
+                KerbalSystem.SendKerbal(agencyId, name, text);
+            }
         }
 
         /// <summary>Who sits in a craft, and the agency that owns the craft.</summary>
@@ -145,7 +172,7 @@ namespace Server.Agency
             foreach (var vessel in VesselStoreSystem.CurrentVessels)
             {
                 if (!AgencyVesselMap.TryGetAgency(vessel.Key, out var owner)) continue;
-                foreach (var name in vessel.Value.Parts.GetAllValues().SelectMany(part => part.Fields.GetAll()).Where(field => field.Key == "crew").Select(field => field.Value))
+                foreach (var name in vessel.Value.GetCrew())
                     aboard[name] = owner;
             }
             return aboard;

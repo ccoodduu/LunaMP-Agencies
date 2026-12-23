@@ -12,7 +12,11 @@ namespace LmpClient.Systems.ShareAchievements
 
         private ShareAchievementsEvents ShareAchievementsEvents { get; } = new ShareAchievementsEvents();
 
-        protected override bool ShareSystemReady => ProgressTracking.Instance != null;
+        /// <summary>
+        /// During a revert KSP has the old achievements for a moment. What another player reports then waits until ours are back, or it
+        /// would save the old ones in their place.
+        /// </summary>
+        protected override bool ShareSystemReady => ProgressTracking.Instance != null && !Reverting;
 
         //We don't need to synchronize achievements in science mode because they have no effect and are not shown to the user.
         //They will only appear in the debug console.
@@ -51,6 +55,17 @@ namespace LmpClient.Systems.ShareAchievements
 
             _lastAchievements = null;
             Reverting = false;
+        }
+
+        public static bool IsRecord(ProgressNode node) => node.Id.StartsWith("Records");
+
+        /// <summary>
+        /// KSP pays for every step of a record of altitude, depth, speed or distance. The other members must know the last step at once,
+        /// or each of them is paid for it again.
+        /// </summary>
+        public void RecordStepPaid(ProgressNode record)
+        {
+            if (Enabled && !IgnoreEvents) MessageSender.SendAchievementsMessage(record);
         }
 
         public override void SaveState()

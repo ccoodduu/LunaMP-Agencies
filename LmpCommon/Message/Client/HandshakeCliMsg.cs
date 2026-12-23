@@ -19,7 +19,8 @@ namespace LmpCommon.Message.Client
         /// <inheritdoc />
         protected override Dictionary<ushort, Type> SubTypeDictionary { get; } = new Dictionary<ushort, Type>
         {
-            [(ushort)HandshakeMessageType.Request] = typeof(HandshakeRequestMsgData)
+            [(ushort)HandshakeMessageType.Request] = typeof(HandshakeRequestMsgData),
+            [(ushort)HandshakeMessageType.Mods] = typeof(HandshakeModsMsgData)
         };
 
         public override ClientMessageType MessageType => ClientMessageType.Handshake;

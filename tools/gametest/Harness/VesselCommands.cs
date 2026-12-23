@@ -33,9 +33,36 @@ namespace LmpTestHarness
             return null;
         }
 
+        /// <summary>
+        /// Almost straight down, from just above the atmosphere.
+        /// </summary>
+        public static object Fall()
+        {
+            var body = Planetarium.fetch.Home;
+            const double eccentricity = 0.95;
+            var top = body.Radius + body.atmosphereDepth + 1000;
+            FlightGlobals.fetch.SetShipOrbit(FlightGlobals.Bodies.IndexOf(body), eccentricity, top / (1 + eccentricity), 0, 0, Math.PI, 0, 0);
+            return null;
+        }
+
+        /// <summary>
+        /// The Terminate button of the tracking station.
+        /// </summary>
+        public static object Terminate(string[] args)
+        {
+            var station = UnityEngine.Object.FindObjectOfType<SpaceTracking>() ?? throw new InvalidOperationException("Not in the tracking station");
+            station.SetVessel(Find(args[0]), false);
+            AccessTools.Method(typeof(SpaceTracking), "OnVesselDeleteConfirm").Invoke(station, null);
+            return null;
+        }
+
+        /// <summary>
+        /// Puts the active vessel the given meters beside another one, optionally so many meters per second slower.
+        /// </summary>
         public static object Rendezvous(string[] args)
         {
-            FlightGlobals.fetch.SetShipOrbitRendezvous(Find(args[0]), new Vector3d(Number(args[1]), 0, 0), Vector3d.zero);
+            var slower = args.Length > 2 ? Number(args[2]) : 0;
+            FlightGlobals.fetch.SetShipOrbitRendezvous(Find(args[0]), new Vector3d(Number(args[1]), 0, 0), new Vector3d(0, -slower, 0));
             return null;
         }
 
@@ -90,6 +117,20 @@ namespace LmpTestHarness
 
         public static object Distance(string[] args) => Vector3.Distance(Middle(FlightGlobals.ActiveVessel), Middle(Find(args[0])));
 
+        /// <summary>
+        /// How far all loaded vessels are from each other, measured in one frame.
+        /// </summary>
+        public static object Distances()
+        {
+            var ships = FlightGlobals.VesselsLoaded.OrderBy(v => v.id).ToList();
+            return new Dictionary<string, object>
+            {
+                ["ut"] = Planetarium.GetUniversalTime(),
+                ["pairs"] = ships.SelectMany((a, i) => ships.Skip(i + 1).Select(b => new { Key = $"{a.id} {b.id}", Value = Vector3.Distance(Middle(a), Middle(b)) }))
+                    .ToDictionary(p => p.Key, p => p.Value),
+            };
+        }
+
         public static object Undock(string[] args)
         {
             var port = FlightGlobals.ActiveVessel.FindPartModulesImplementing<ModuleDockingNode>()
@@ -101,6 +142,9 @@ namespace LmpTestHarness
 
         public static object Ports() => FlightGlobals.VesselsLoaded.SelectMany(v => v.FindPartModulesImplementing<ModuleDockingNode>())
             .Select(p => p.fsm?.currentStateName).ToList();
+
+        public static object PortsOf(Vessel vessel) => vessel.FindPartModulesImplementing<ModuleDockingNode>()
+            .GroupBy(p => p.part.flightID).ToDictionary(g => g.Key, g => g.First().fsm?.currentStateName);
 
         /// <summary>
         /// Moves a kerbal to the other one of two docked vessels.
@@ -152,6 +196,18 @@ namespace LmpTestHarness
             Find(args[0]).ActionGroups.ToggleGroup((KSPActionGroup)Enum.Parse(typeof(KSPActionGroup), args[1]));
             return null;
         }
+
+        public static object OpenFairings(string[] args)
+        {
+            foreach (var fairing in Find(args[0]).FindPartModulesImplementing<ModuleProceduralFairing>()) fairing.DeployFairing();
+            return null;
+        }
+
+        public static List<string> Fairings(Vessel vessel) => vessel.loaded
+            ? vessel.FindPartModulesImplementing<ModuleProceduralFairing>()
+                .Select(f => Traverse.Create(f).Field("fsm").GetValue<KerbalFSM>()?.currentStateName).ToList()
+            : vessel.protoVessel?.protoPartSnapshots.SelectMany(p => p.modules).Where(m => m.moduleName == nameof(ModuleProceduralFairing))
+                .Select(m => m.moduleValues.GetValue("fsm")).ToList();
 
         public static Dictionary<string, string> Seats(Vessel vessel)
         {
