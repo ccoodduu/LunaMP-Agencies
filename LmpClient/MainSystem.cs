@@ -24,6 +24,8 @@ using LmpClient.Utilities;
 using LmpClient.Windows;
 using LmpCommon;
 using LmpCommon.Enums;
+using LmpCommon.ModFile.Structure;
+using LmpCommon.Xml;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -309,6 +311,7 @@ namespace LmpClient
             LmpBaseEvent.Awake();
             PlaytestDiagnostics.Configure(SettingsSystem.CurrentSettings.VerboseDiagnostics);
             HarmonyPatcher.Awake();
+            LunaXmlSerializer.Prepare<ModControlStructure>();
             PartModuleRunner.Awake();
             SetupDirectoriesIfNeeded();
             HandleCommandLineArgs();
