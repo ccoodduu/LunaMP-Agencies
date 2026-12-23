@@ -237,6 +237,7 @@
     <Compile Include="Harmony\FlightDriver_RevertToPrelaunch.cs" />
     <Compile Include="Harmony\FlightDriver_ReturnToEditor.cs" />
     <Compile Include="Harmony\FlightDriver_RevertToLaunch.cs" />
+    <Compile Include="Harmony\ProgressNode_DeedsOfOthers.cs" />
     <Compile Include="Harmony\ProtoVessel_AddCrew.cs" />
     <Compile Include="Harmony\Vessel_GoOnRails.cs" />
     <Compile Include="Harmony\Vessel_GoOffRails.cs" />
@@ -246,6 +247,7 @@
     <Compile Include="Harmony\KerbalEVA_OnDeboardSeat.cs" />
     <Compile Include="Harmony\KerbalEVA_BoardSeat.cs" />
     <Compile Include="Harmony\KerbalRoster_SackAvailable.cs" />
+    <Compile Include="Harmony\KerbalRoster_ValidateAssignments.cs" />
     <Compile Include="Harmony\ModuleScienceExperiment_ResetExperiment.cs" />
     <Compile Include="Harmony\KscVesselMarkers_SpawnVesselMarkers.cs" />
     <Compile Include="Harmony\LaunchSiteClear_Test.cs" />

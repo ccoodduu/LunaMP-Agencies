@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using LmpClient.Systems.TimeSync;
 using UnityEngine;
 
 namespace LmpTestHarness
@@ -45,7 +46,7 @@ namespace LmpTestHarness
             if (clip == null || Last.TryGetValue(what, out var last) && last == clip) return;
             Last[what] = clip;
             if (!Changes.TryGetValue(what, out var changes)) Changes[what] = changes = new List<object[]>();
-            changes.Add(new object[] { Math.Round(Planetarium.GetUniversalTime(), 2), clip });
+            changes.Add(new object[] { Math.Round(TimeSyncSystem.ServerClockSec, 2), clip });
         }
 
         public static object Describe(KerbalEVA eva)

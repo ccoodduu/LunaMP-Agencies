@@ -34,6 +34,7 @@ namespace Server.Command
             RegisterCommand("setfunds", new SetFundsCommand().Execute, "Set funds value");
             RegisterCommand("setscience", new SetScienceCommand().Execute, "Set science value");
             RegisterCommand("preset", new PresetCommand().Execute, "Writes a set of agency settings to GeneralSettings.xml. Usage: /preset [name]; without a name it lists them");
+            RegisterCommand("requiremods", new RequireModsCommand().Execute, "Everybody needs the mods of a connected player from now on, except graphics. Usage: /requiremods <player> [+mod] [-mod]");
             RegisterCommand("restartserver", new RestartServerCommand().Execute, "Restarts the server");
             RegisterCommand("stopserver", new StopServerCommand().Execute, "Saves everything and stops the server");
             RegisterCommand("savepoint", new SavePointCommand().Execute, "Saves the universe as a restore point that stays until you delete it. Usage: /savepoint [name]");

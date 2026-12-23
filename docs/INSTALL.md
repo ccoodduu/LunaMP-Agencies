@@ -26,9 +26,12 @@ Your own savegames are not touched. The shared game is in `saves/LunaMultiplayer
    `DlcMakingHistory` and `DlcBreakingGround` in `GeneralSettings.xml` say which DLCs belong to the game. With `true` nobody can
    join without that DLC. With `false`, the default, those who own it cannot use its parts, suits and launch sites.
 4. Start it again with `dotnet Server.dll`. Players on the internet need UDP port 8800 forwarded to this computer, or a common VPN.
-5. The universe is in the folder `Universe`. The server saves it regularly as a restore point, see below. Before an update, stop the
+5. To make sure that everybody has the same mods, join with yours and type `/requiremods YourPlayerName` in the window of the server.
+   It lists which mods everybody needs in the same version from then on, and which are up to each player, for example graphics.
+   `/requiremods YourPlayerName +SomeMod -OtherMod` changes that. Everybody has to join again then, and who misses a mod reads which.
+6. The universe is in the folder `Universe`. The server saves it regularly as a restore point, see below. Before an update, stop the
    server and copy the whole server folder anyway.
-6. To stop the server, type `/stopserver` or press Ctrl+C in its window. It saves everything first.
+7. To stop the server, type `/stopserver` or press Ctrl+C in its window. It saves everything first.
 
 Client and server must have the same build. The server refuses others and says which one it wants.
 

@@ -4,6 +4,7 @@ using LunaConfigNode.CfgNode;
 using Server.Log;
 using Server.Settings.Structures;
 using Server.System;
+using Server.System.Scenario;
 using System;
 using System.Globalization;
 using System.Linq;
@@ -61,7 +62,8 @@ namespace Server.Agency
             {
                 if (ScenarioStoreSystem.CurrentScenarios.TryGetValue(moduleName, out var configNode))
                 {
-                    AgencyScenarioStore.AddOrUpdate(agency.Id, moduleName, configNode);
+                    // A copy: what this agency does from now on is not for everybody.
+                    AgencyScenarioStore.AddOrUpdate(agency.Id, moduleName, ScenarioDataUpdater.ParseClientConfigNode(configNode.ToString(), moduleName));
                 }
             }
 
@@ -115,7 +117,7 @@ namespace Server.Agency
         /// <summary>
         /// Modules whose authoritative state lives on the server and is
         /// updated via ShareProgress* delta messages (Funds, Science,
-        /// Reputation, contract accept/complete, tech-node unlock). Client
+        /// Reputation, contract accept/complete, tech-node unlock, milestones). Client
         /// scenario uploads of these modules are dropped — accepting them
         /// would let stale local KSP state (e.g. uninitialised Funding =
         /// 0 during early scene transitions) clobber the server's value
@@ -127,6 +129,7 @@ namespace Server.Agency
             "Reputation",
             "ResearchAndDevelopment",
             "ContractSystem",
+            "ProgressTracking",
         };
 
         /// <summary>

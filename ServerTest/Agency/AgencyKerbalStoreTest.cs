@@ -110,6 +110,45 @@ namespace ServerTest.Agency
             AssertNoNameTwice(small, large);
         }
 
+        /// <summary>A client empties the seat of a kerbal that is in no roster, and saves the craft like that.</summary>
+        [TestMethod]
+        public void TheCrewOfACraftSurvivesTheEndOfItsAgency()
+        {
+            GeneralSettings.SettingsStore.AgencyKerbalsPerAgency = true;
+            GeneralSettings.SettingsStore.AgencyZeroStartingKerbals = false;
+            var group = AgencySystem.CreateAgency("Red", "ann", "Ann").Agency;
+            group.Members.Add(new Server.Agency.Agency.Member { UniqueId = "ben", DisplayName = "Ben" });
+            VesselStoreSystem.CurrentVessels[Guid.NewGuid()] = CommonAgencyTest.Craft("Jebediah Kerman");
+            AgencyVesselMap.Set(VesselStoreSystem.CurrentVessels.Keys.Single(), group.Id);
+            File.WriteAllText(AgencyKerbalStore.KerbalPath(group.Id, "Jebediah Kerman"), "name = Jebediah Kerman\nstate = Assigned\n");
+
+            Assert.IsTrue(AgencySystem.DeleteAgency(group.Id, "console", true, true).Success);
+            var owner = AgencySystem.GetAgencyForPlayer("ann");
+            var member = AgencySystem.GetAgencyForPlayer("ben");
+            StringAssert.Contains(File.ReadAllText(AgencyKerbalStore.KerbalPath(owner.Id, "Jebediah Kerman")), "Assigned");
+            Assert.AreEqual(5, Directory.GetFiles(AgencyKerbalStore.KerbalsPath(owner.Id)).Length, "Four new ones and who is aboard");
+            Assert.AreEqual(4, Directory.GetFiles(AgencyKerbalStore.KerbalsPath(member.Id)).Length);
+            Assert.AreEqual("Solo-Ben", member.Name, "A player who is offline keeps the name");
+            AssertNoNameTwice(owner, member);
+        }
+
+        /// <summary>Ben is docked to the station of Ann when he joins her group, so his kerbal sits in a craft that is hers.</summary>
+        [TestMethod]
+        public void AKerbalInTheCraftOfAnotherAgencySurvivesTheEndOfItsOwn()
+        {
+            GeneralSettings.SettingsStore.AgencyKerbalsPerAgency = true;
+            GeneralSettings.SettingsStore.AgencyZeroStartingKerbals = false;
+            var group = AgencySystem.CreateAgency("Red", "ann", "Ann").Agency;
+            var solo = AgencySystem.EnsureSoloAgency("ben", "Ben");
+            var guest = Path.GetFileNameWithoutExtension(Directory.GetFiles(AgencyKerbalStore.KerbalsPath(solo.Id))[0]);
+            VesselStoreSystem.CurrentVessels[Guid.NewGuid()] = CommonAgencyTest.Craft(guest);
+            AgencyVesselMap.Set(VesselStoreSystem.CurrentVessels.Keys.Single(), group.Id);
+
+            Assert.IsTrue(AgencySystem.AdminMoveMember("ben", group.Id).Success);
+            Assert.IsNull(AgencySystem.GetAgency(solo.Id));
+            Assert.IsTrue(File.Exists(AgencyKerbalStore.KerbalPath(group.Id, guest)));
+        }
+
         [TestMethod]
         public void OneRosterForEverybodyHasTheNewestStateOfEachKerbal()
         {

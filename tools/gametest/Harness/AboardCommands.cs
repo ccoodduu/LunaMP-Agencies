@@ -78,19 +78,25 @@ namespace LmpTestHarness
         }
 
         /// <summary>
-        /// ask, give &lt;player&gt;, press &lt;button of the question&gt;, sas,
-        /// halt (stops the turn of the vessel at once), state. Returns the question that the pilot sees.
+        /// ask, give &lt;player&gt;, press &lt;button of the question&gt; [player who asked], sas,
+        /// halt (stops the turn of the vessel at once), state, questions. Returns the question that the pilot sees, or all of them.
         /// </summary>
         public static object Control(string[] args)
         {
-            var question = UnityEngine.Object.FindObjectsOfType<PopupDialog>().FirstOrDefault(d => d.dialogToDisplay?.name == "LmpControlRequest");
+            var questions = UnityEngine.Object.FindObjectsOfType<PopupDialog>().Where(d => d.dialogToDisplay?.name.StartsWith("LmpControlRequest") == true)
+                .OrderBy(d => d.dialogToDisplay.message).ToList();
+            var question = args.Length > 2 ? questions.First(q => q.dialogToDisplay.message.StartsWith(args[2])) : questions.FirstOrDefault();
             switch (args[0])
             {
                 case "ask": AboardSystem.Singleton.AskForControl(); break;
                 case "give": AboardSystem.Singleton.AnswerControl(args[1], true); break;
                 case "sas": FlightGlobals.ActiveVessel.ActionGroups.ToggleGroup(KSPActionGroup.SAS); break;
                 case "halt": Halt(FlightGlobals.ActiveVessel); break;
-                case "press": question.dialogToDisplay.Options.OfType<DialogGUIButton>().First(b => b.OptionText == args[1]).OptionSelected(); break;
+                case "press":
+                    question.dialogToDisplay.Options.OfType<DialogGUIButton>().First(b => b.OptionText == args[1]).OptionSelected();
+                    question.Dismiss();
+                    break;
+                case "questions": return questions.Select(q => q.dialogToDisplay.message).ToList();
             }
 
             return question?.dialogToDisplay.message;

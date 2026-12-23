@@ -100,7 +100,9 @@ namespace LmpTestHarness
                 ["proposer"] = Field("Proposer"),
                 ["slowest"] = Field("Slowest"),
                 ["notice"] = Field("Notice")?.ToString(),
+                ["about"] = Field("NoticePlayers"),
                 ["missing"] = Field("Missing"),
+                ["id"] = Field("Id"),
             };
         }
     }
