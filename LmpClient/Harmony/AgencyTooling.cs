@@ -163,6 +163,10 @@ namespace LmpClient.Harmony
         {
             if (__state == null) return __exception;
             recovery = __state.Previous;
+            // KSP leaves out a kerbal on EVA. In the other suits than the first it counts what the kerbal carries for the part and again for the crew.
+            foreach (var part in __state.Physical.Where(p => __state.Parts.All(known => known.FlightId != p.flightID)))
+                __state.Parts.Add(new RecoveryPart { FlightId = part.flightID });
+            if (__state.Vessel.vesselType == VesselType.EVA) __state.Cargo.RemoveAll(c => c.CrewName == null);
             if (__exception != null) ToolingClient.RecoveryDisconnect("Recovery interrupted; reload authoritative state.");
             else
             {

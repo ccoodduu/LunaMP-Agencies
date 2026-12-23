@@ -1,15 +1,18 @@
 ﻿using LmpClient.Base;
 using LmpClient.Events;
+using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.TimeSync;
 using LmpClient.Systems.Warp;
 using LmpClient.VesselUtilities;
+using LmpCommon.Message.Data.Vessel;
 using LmpCommon.Time;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Profiling;
+using Stopwatch = System.Diagnostics.Stopwatch;
 
 namespace LmpClient.Systems.VesselPositionSys
 {
@@ -49,6 +52,16 @@ namespace LmpClient.Systems.VesselPositionSys
 
         public static ConcurrentDictionary<Guid, PositionUpdateQueue> TargetVesselUpdateQueue { get; } =
             new ConcurrentDictionary<Guid, PositionUpdateQueue>();
+
+        /// <summary>
+        /// By player, so that all craft of one player are shown at the same moment. A craft that nobody owns has one of its own.
+        /// </summary>
+        private static readonly ConcurrentDictionary<string, PlaybackClock> Clocks = new ConcurrentDictionary<string, PlaybackClock>();
+
+        /// <summary>
+        /// A clock that never jumps and that every thread can read.
+        /// </summary>
+        private static double RealTime => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
 
         private List<Vessel> SecondaryVesselsToUpdate { get; } = new List<Vessel>();
         private List<Vessel> AbandonedVesselsToUpdate { get; } = new List<Vessel>();
@@ -92,11 +105,16 @@ namespace LmpClient.Systems.VesselPositionSys
             GameEvents.onVesselSwitching.Remove(PositionEvents.OnVesselSwitching);
             CurrentVesselUpdate.Clear();
             TargetVesselUpdateQueue.Clear();
+            Clocks.Clear();
         }
 
         private void HandleVesselUpdates()
         {
             Profiler.BeginSample(nameof(HandleVesselUpdates));
+
+            var now = RealTime;
+            foreach (var clock in Clocks)
+                clock.Value.Advance(now);
 
             foreach (var keyVal in CurrentVesselUpdate)
             {
@@ -194,13 +212,37 @@ namespace LmpClient.Systems.VesselPositionSys
         /// </summary>
         public bool VesselHavePositionUpdatesQueued(Guid vesselId)
         {
-            if (TargetVesselUpdateQueue.TryGetValue(vesselId, out var positionQueue))
-            {
-                return positionQueue.Count > 0;
-            }
-
-            return false;
+            return TargetVesselUpdateQueue.TryGetValue(vesselId, out var positionQueue) && positionQueue.Count > 0 ||
+                   CurrentVesselUpdate.TryGetValue(vesselId, out var current) && current.StillMoving;
         }
+
+        /// <summary>
+        /// Tells the clock of the player who updates this vessel that a message came. This runs on the thread of the network.
+        /// </summary>
+        internal static PlaybackClock HearFromOwner(VesselPositionMsgData msgData, out double progress)
+        {
+            var owner = LockSystem.LockQuery.GetUpdateLockOwner(msgData.VesselId) ?? msgData.VesselId.ToString();
+            var velocity = new Vector3d(msgData.VelocityVector[0], msgData.VelocityVector[1], msgData.VelocityVector[2]).magnitude;
+            var clock = Clocks.GetOrAdd(owner, _ => new PlaybackClock());
+            progress = clock.Received(msgData.VesselId, msgData.GameTime, RealTime, velocity);
+            return clock;
+        }
+
+        /// <summary>
+        /// Which moment of its owner's game we show of this vessel. Everything else that is shown of the vessel should fit to it.
+        /// False when it is not known, see <see cref="VesselPositionUpdate.ShownTime"/>.
+        /// </summary>
+        public static bool TryGetShownTime(Guid vesselId, out double shownTime)
+        {
+            shownTime = CurrentVesselUpdate.TryGetValue(vesselId, out var current) ? current.ShownTime : double.NaN;
+            return !double.IsNaN(shownTime);
+        }
+
+        /// <summary>
+        /// Whether something that happened to a vessel belongs to the moment that we show of it, or to one before.
+        /// </summary>
+        public static bool IsDue(Guid vesselId, double gameTime) =>
+            gameTime <= (TryGetShownTime(vesselId, out var shownTime) ? shownTime : TimeSyncSystem.UniversalTime);
 
         /// <summary>
         /// Removes a vessel from the system

@@ -590,7 +590,8 @@ def looks_the_same(owner, watcher, kerbal, what, **expected):
 
     def same():
         for game in (owner, watcher):
-            seen[game.name] = {look: see(game, kerbal)["eva"][look] for look in LOOKS}
+            eva = see(game, kerbal)["eva"]
+            seen[game.name] = {look: eva[look] for look in LOOKS}
             if (seen[game.name]["clip"] or "").startswith("idle_"):  # KSP plays one now and then; the list of movements compares them
                 seen[game.name]["clip"] = "idle"
         mine, theirs = seen[owner.name], seen[watcher.name]
@@ -643,12 +644,18 @@ def follow(mine, theirs):
     return delays
 
 
+def outdated(mine, theirs, seconds):
+    """What theirs still shows although it ended in mine more than the given seconds ago."""
+    return [(clip, at) for at, clip, took in theirs if took > seconds and took != float("inf") and not any(
+        clip == same and start <= at + took - seconds <= start + length for start, same, length in mine)]
+
+
 def evamoves(games):
     """A's kerbal does what a kerbal can do at a launch pad. B's kerbal stands on the road to the pad and sees the same.
     Then B takes over the kerbal, and A sees it walk."""
     owner, watcher = games
-    walk_from_space_center([watcher])
     launch(owner, "VAB/Jumping Flea.craft", "LaunchPad")
+    walk_from_space_center([watcher])
     rocket = next(v["id"] for v in owner.send("dump")["vessels"] if v["active"])
     wait(f"{watcher.name} loads the rocket", 30, lambda: see(watcher, rocket) and see(watcher, rocket)["loaded"], watcher)
     kerbal = owner.send("eva")
@@ -713,23 +720,34 @@ def evamoves(games):
             game.send("gravity", 1)
         same("stands in normal gravity", clip="idle")
     finally:
-        played = [movements(game, kerbal) for game in games]
-        (owner.run_dir / "evamoves.json").write_text(json.dumps(dict(zip([g.name for g in games], played)), indent=1))
+        for game in games:  # a failure would leave it to the next scenario
+            game.send("gravity", 1)
+        played, poses = ([movements(game, which) for game in games] for which in (kerbal, f"{kerbal} pose"))
+        (owner.run_dir / "evamoves.json").write_text(json.dumps({"clips": played, "poses": poses}, indent=1))
 
-    mine, theirs = played
-    missing = {"ladder_down", "ladder_up", "jumpStill_start"} - {clip for _, clip, _ in theirs}
+    if not all(poses):
+        raise AssertionError("nobody recorded the poses, so this proves nothing")
+    if outdated(*poses, 1):
+        raise AssertionError(f"shown for more than a second after it was over: {outdated(*poses, 1)} in\n{poses[0]}\n{poses[1]}")
+    missing = {"ladder_down", "ladder_up", "jumpStill_start"} - {clip for _, clip, _ in played[1]}
     if missing:
         raise AssertionError(f"{watcher.name} did not see {missing}, see evamoves.json")
+    mine, theirs = poses  # not the clips: a short one does not fade in at 10 frames per second
+    mine = [move for move in mine if move[0] + move[2] > theirs[0][0]]  # over before the watcher had loaded the kerbal
     if not watcher.headless:  # its game stands still for a picture, and then it misses what KSP plays while the kerbal waits
-        mine, theirs = ([m for m in moves if not m[1].startswith("idle_")] for moves in played)
+        mine, theirs = ([m for m in moves if not re.fullmatch("Idle.", m[1])] for moves in (mine, theirs))
     delays = follow(mine, theirs)
     if delays is None or follow(theirs, mine) is None:
         raise AssertionError(f"other movements or another order, see evamoves.json:\n{mine}\n{theirs}")
     arms = [[clip for _, clip, _ in movements(game, f"{kerbal} arms")] for game in games]
     if arms != [["openJetpack", "closeJetpack"]] * 2:
         raise AssertionError(f"the arms of the jetpack moved differently: {arms}")
+    if mine[0][0] < theirs[0][0] and mine[0][2] >= 0.5:  # the watcher loaded the kerbal during the first one
+        delays = delays[1:]
     delays.sort()
     print(f"     {len(delays)} movements in the same order, seen {delays[len(delays) // 2]:.2f} s later, {delays[-1]:.2f} s at most")
+    if delays[-1] > 2:
+        raise AssertionError("a movement was seen too late")
 
     for game in games:
         game.send("record")
@@ -762,7 +780,7 @@ def evamoves(games):
     start = see(watcher, kerbal)
     with holding(watcher, "EVA_forward"):
         same("walks for the new owner", clip="wkC_forward")
-        time.sleep(1)
+        wait("the kerbal walks a meter for the new owner", 15, lambda: meters(start, see(watcher, kerbal)) > 1, watcher)  # a slow game takes longer
     same("stops for the new owner", clip="idle")
     ends = [see(game, kerbal) for game in games]
     print(f"     walked {meters(start, ends[1]):.1f} m for {watcher.name}, {meters(*ends):.2f} m apart")
@@ -1335,6 +1353,13 @@ def fall_behind(slow, other, seconds):
         wait(f"the clock of {slow.name} is {seconds} s behind", 45, behind)  # LMP slows the game down to 85 % at most
     except TimeoutError as error:
         raise TimeoutError(f"{error}: {seen}") from None
+
+
+def fall_far_behind(slow, other, seconds):
+    """Holds the clock of one game more than so many seconds behind. How far exactly does not matter for what is shown at the moment of the
+    positions, and a slow machine cannot hold it: its game falls back further, until LMP sets the clock at 3.5 s."""
+    slow.send("behind", seconds + 1)
+    wait(f"the clock of {slow.name} is {seconds} s behind", 60, lambda: other.send("clock")["ut"] - slow.send("clock")["ut"] > seconds, slow)
 
 
 def dock_behind(games):
@@ -2738,6 +2763,229 @@ def split(games):
           f"with {active(pilot)['parts']} parts: {list(crews.values())}")
     if mine["own"] != own or active(pilot)["id"] != station or sum(map(len, crews.values())) != 4 or own not in crews[other]:
         raise AssertionError(f"{before} became {mine} and {theirs}")
+
+
+def seen_late(walker, watcher, kerbal, seconds):
+    """Lets the kerbal walk and measures how late the watcher sees it: the median and nearly the worst, in seconds, and in how
+    many percent of the physics frames it stands still on the watcher's screen."""
+    for game in (walker, watcher):
+        game.send("track", kerbal)
+    with holding(walker, "EVA_forward"):
+        time.sleep(seconds)
+    time.sleep(1)
+    done, seen = (game.send("tracked") for game in (walker, watcher))
+    for game in (walker, watcher):
+        game.send("track")
+
+    def path(places):
+        first = dict(lat=done[0][1], lon=done[0][2])
+        return [(at, meters(first, dict(lat=lat, lon=lon))) for at, lat, lon, _ in places]
+
+    done, seen = path(done), path(seen)
+    walks = [(at, far) for (at, far), (_, before) in zip(done[5:], done) if far - before > 0.02]
+    middle = [(at, far) for at, far in seen if walks[0][1] + 0.5 < far < walks[-1][1] - 0.5]
+    late, place = [], 0
+    for at, far in middle:
+        while walks[place][1] < far:
+            place += 1
+        late.append(at - walks[place][0])
+    steps = [b[1] - a[1] for a, b in zip(middle, middle[1:])]
+    still = sum(step < 0.002 for step in steps) / len(steps) * 100
+    late.sort()
+    return round(late[len(late) // 2], 2), round(late[len(late) * 95 // 100], 2), round(still)
+
+
+def delay(games):
+    """How late and how smoothly B sees A's kerbal walk, also when one of the two games does not keep up."""
+    walker, watcher = games
+    kerbal = walk_from_space_center(games)[walker.name]["id"]
+    wait(f"{watcher.name} sees the kerbal", 60, lambda: see(watcher, kerbal) and not see(watcher, kerbal)["packed"], watcher)
+    stand_up(walker, kerbal, 0)
+    time.sleep(3)
+    result = {"both in time": seen_late(walker, watcher, kerbal, 10)}
+    for slow, other in (games, reversed(games)):
+        fall_far_behind(slow, other, 2)
+        result[f"{slow.name}'s clock 2 s behind"] = seen_late(walker, watcher, kerbal, 10)
+        slow.send("behind", 0)
+        time.sleep(12)
+    watcher.send("freeze", 8)
+    result[f"{watcher.name} stood still for 8 s"] = seen_late(walker, watcher, kerbal, 10)
+    for case, (median, worst, still) in result.items():
+        print(f"     {case}: seen {median:.2f} s later, {worst:.2f} s at most, stands still in {still} % of the frames", flush=True)
+    late = {case: numbers for case, numbers in result.items() if numbers[1] > 0.7 or numbers[2] > 20}
+    if late:
+        raise AssertionError(f"seen too late or not smoothly: {late}")
+
+
+def repack(games):
+    """A opens the parachute of a rocket at the top of its flight, cuts it, packs it again and opens it a second time. B sees all
+    of it without an engineer."""
+    owner, watcher = games
+    launch(owner, "VAB/Jumping Flea.craft", "LaunchPad")
+    launch(watcher, "VAB/Jumping Flea.craft", "Runway")
+    rocket = next(v["id"] for v in owner.send("dump")["vessels"] if v["active"])
+    wait(f"{watcher.name} loads the rocket", 60, lambda: see(watcher, rocket) and see(watcher, rocket)["loaded"], watcher)
+    owner.send("skills", False)
+    watcher.send("skills", True)
+
+    def both(*states):
+        def seen():
+            return [see(game, rocket)["parachutes"][0] for game in games]
+        try:
+            wait(f"the parachute is {states[0]} for both", 60, lambda: all(state in states for state in seen()))
+        except TimeoutError as error:
+            place = {what: see(owner, rocket)[what] for what in ("alt", "srfSpeed", "situation")}
+            raise TimeoutError(f"{error}: {seen()}, {place}") from None
+
+    owner.send("ignite")
+    heights = [0]
+
+    def falls():
+        heights.append(see(owner, rocket)["alt"])
+        return 1500 < heights[-1] < heights[-2]
+
+    wait("the rocket is at the top", 180, falls, owner)
+    for what in ("the first time", "a second time"):
+        owner.send("chute", "Deploy")
+        both("SEMIDEPLOYED", "DEPLOYED")
+        print(f"     open for both {what}, {see(owner, rocket)['alt']:.0f} m high", flush=True)
+        owner.send("chute", "CutParachute")
+        both("CUT")
+        if watcher.send("packforeign", rocket) != "CUT":
+            raise AssertionError(f"{watcher.name} packed the parachute of {owner.name}'s rocket, and nobody else knows")
+        owner.send("chute", "Repack")
+        both("STOWED")
+
+
+def walk_unpaid(games):
+    """Agencies pay for their designs, and still everybody can walk around and recover the kerbal. Needs --preset bases."""
+    restart_server(games, AgencyTooling="true")
+    try:
+        before = [game.send("agency")["funds"] for game in games]
+        walkaround(games)
+        kerbals = [active(game)["id"] for game in games]
+        for game, kerbal in zip(games, kerbals):
+            game.send("recover")
+            game.until("space center", 60, in_space_center)
+            wait(f"the recovered kerbal of {game.name} is gone on the server", 30, lambda: not list(server.data.rglob(f"{kerbal}.txt")), game)
+        wait("the server still talks to both", 5, lambda: all(in_space_center(game.send("status")) for game in games))
+        after = [game.send("agency")["funds"] for game in games]
+        print(f"     funds: {before} before, {after} after")
+        if any(late < early for early, late in zip(before, after)):  # KSP pays for its first records, which a walk sets too
+            raise AssertionError("a walk must not cost anything")
+        refused = [line for line in server.log.read_text(errors="replace").splitlines() if "registration rejected" in line]
+        if refused:
+            raise AssertionError(f"the server refused: {refused}")
+    finally:
+        restart_server(games, AgencyTooling="false")
+
+
+def gestures(games):
+    """A's kerbal makes every gesture of the menu and B sees the same. A kerbal that walks away ends its gesture."""
+    owner, watcher = games
+    kerbal = walk_from_space_center(games)[owner.name]["id"]
+    wait(f"{watcher.name} sees the kerbal", 60, lambda: see(watcher, kerbal) and see(watcher, kerbal)["loaded"], watcher)
+    stand_up(owner, kerbal, 0)
+
+    def both_show(clip):
+        for game in games:
+            wait(f"{game.name} sees {clip}", 5, lambda: see(game, kerbal)["eva"]["clip"] == clip, game)
+
+    owner.send("window", "true")
+    time.sleep(1)
+    owner.shot("onfoot", whole_screen=True)
+    all_of_them = [gesture["Value"] for gesture in owner.send("gestures")]
+    for clip in [*all_of_them, all_of_them[0]]:
+        wait("the kerbal stands still", 20, lambda: see(owner, kerbal)["eva"]["state"] == "Idle (Grounded)", owner)
+        for game in games:
+            game.send("record")
+        owner.send("gesture", clip)
+        both_show(clip)
+        if clip is not all_of_them[0]:
+            picture_of(watcher, kerbal, clip)
+        wait("the gesture ends", 20, lambda: see(owner, kerbal)["eva"]["state"] == "Idle (Grounded)", owner)
+        time.sleep(1)
+        pose = f"Idle{clip[-1].upper()}"  # the clip fades out at the speed of the game
+        took = [next(seconds for _, name, seconds in movements(game, f"{kerbal} pose") if name == pose) for game in games]
+        print(f"     {clip}: {took[0]:.1f} s for {owner.name}, {took[1]:.1f} s for {watcher.name}", flush=True)
+        if watcher.headless and abs(took[0] - took[1]) > 0.7:
+            raise AssertionError("the gesture did not end at the same time")
+
+    owner.send("gesture", all_of_them[0])
+    both_show(all_of_them[0])
+    with holding(owner, "EVA_forward"):
+        both_show("wkC_forward")
+
+
+def rover(games):
+    """A gets a rover at the space center, drives it, and B rides along. While B sits in it A gets no other one. When nobody uses
+    it and A goes away, it is gone. With --preset sharedbase it has a price, and the agency gets that back."""
+    owner, friend = games
+    walkers = walk_from_space_center(games)
+    kerbals, names = ({name: kerbal[what] for name, kerbal in walkers.items()} for what in ("id", "name"))
+    for game in games:
+        for kerbal in kerbals.values():
+            wait(f"{game.name} sees both kerbals", 60, lambda: see(game, kerbal) and not see(game, kerbal)["packed"], game)
+    stand_up(owner, kerbals[owner.name], 0)
+
+    def rovers(game):
+        return [v for v in game.send("dump")["vessels"] if v["type"] == "Rover"]
+
+    def only_rover(what, but=None):
+        for game in games:
+            wait(f"{game.name} sees {what}", 30, lambda: [v for v in rovers(game) if v["loaded"] and not v["packed"] and v["id"] != but], game)
+        time.sleep(5)  # it may fall over or break while it settles
+        seen = [rovers(game) for game in games]
+        if any(len(s) != 1 for s in seen) or seen[0][0]["parts"] != seen[1][0]["parts"] or meters(seen[0][0], seen[1][0]) > 0.5:
+            raise AssertionError(f"not the same rover: {seen}")
+        return seen[0][0]
+
+    funds = [owner.send("agency")["funds"]]
+    owner.send("rover")
+    first = only_rover("a rover")
+    away = meters(first, see(owner, kerbals[owner.name]))
+    print(f"     {first['name']}: {first['parts']} parts, {first['situation']}, {away:.1f} m from the kerbal")
+    if away > 12 or len(owner.send("dump")["vessels"]) != 3:
+        raise AssertionError("the rover is somewhere else, or it lost parts")
+
+    owner.send("rover")
+    second = only_rover("another rover", but=first["id"])
+    funds.append(owner.send("agency")["funds"])
+    owner.send("sitdown", second["id"])
+    owner.until("sits in the rover", 20, lambda s: active(owner)["id"] == second["id"])
+    friend.send("stand", 3, 0, second["id"])
+    time.sleep(3)
+    friend.send("sitdown", second["id"])
+    for game in games:
+        wait(f"{game.name} sees two kerbals in the rover", 30, lambda: len(game.send("seated")) == 2, game)
+    start = see(owner, second["id"])
+    with holding(owner, "WHEEL_THROTTLE_UP"):
+        time.sleep(4)
+    owner.send("hold", "BRAKES", 3)
+    time.sleep(3)
+    ends = [see(game, second["id"]) for game in games]
+    print(f"     drove {meters(start, ends[0]):.1f} m, {meters(*ends):.2f} m apart")
+    if meters(start, ends[0]) < 3 or meters(*ends) > 1:
+        raise AssertionError("the rover did not drive, or the games disagree")
+
+    owner.send("leaveseat", names[owner.name])
+    for game in games:
+        wait(f"{game.name} sees one kerbal in the rover", 30, lambda: game.send("seated") == [names[friend.name]], game)
+    stand_up(owner, active(owner)["id"], 0)
+    owner.send("rover")
+    time.sleep(3)
+    if only_rover("the rover in use")["id"] != second["id"]:
+        raise AssertionError("A got another rover while B used the first")
+
+    friend.send("leaveseat", names[friend.name])
+    for game in games:
+        wait(f"{game.name} sees the empty rover", 30, lambda: not game.send("seated"), game)
+    to_space_center(owner)
+    wait("the rover is gone", 30, lambda: not rovers(friend), friend)
+    funds.append(owner.send("agency")["funds"])
+    print(f"     funds: {funds}")
+    if funds[0] and not (funds[1] < funds[0] - 1000 and funds[0] * 1.0001 > funds[2] > funds[0] - (funds[0] - funds[1]) * 0.2):
+        raise AssertionError("a rover has a price, and the agency gets nearly all of it back")
 
 
 def goals(games):
@@ -4510,6 +4758,98 @@ def leave_buildings(games):
             raise AssertionError(f"{game.name} enters a ruin: {text}, {game.send('buildings')}")
         print(f"     {game.name}: {text}", flush=True)
     visitor.send("demolish", "AstronautComplex", "repair")
+def fast(games):
+    """A's rocket flies level at 300 m/s, drops its booster on the way back, and then flies at 100 m/s with A's kerbal on the ladder. B is
+    on foot at the space center, with a clock that is more than 2 s behind. B sees everything move as far in every frame as it should, and
+    what belongs together stay together."""
+    pilot, watcher = games
+    launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad")
+    walk_from_space_center([watcher])
+    rocket = active(pilot)["id"]
+    wait(f"{watcher.name} sees the rocket", 60, lambda: see(watcher, rocket) and see(watcher, rocket)["loaded"], watcher)
+    fall_far_behind(watcher, pilot, 2)
+    pilot.send("ignite")
+    wait("the rocket is high enough", 60, lambda: see(pilot, rocket)["alt"] > 1000, pilot)
+    faults = []
+
+    def measure(what, speed, *vessel_ids):
+        """How evenly the watcher sees the first vessel move, and how far the others are from where they are for the pilot."""
+        angle = pilot.send("cruise", speed, *vessel_ids)
+        time.sleep(4)
+        for game in games:
+            game.send("track", *vessel_ids)
+        time.sleep(8)
+        done, seen = (game.send("tracked") for game in games)
+        for game in games:
+            game.send("track")
+        (pilot.run_dir / f"{what}.json").write_text(json.dumps([done, seen]))
+
+        def place(row, vessel):
+            return dict(zip(("lat", "lon", "alt"), row[1 + 3 * vessel:]))
+
+        def apart(row, vessel):
+            return math.hypot(meters(place(row, 0), place(row, vessel)), place(row, 0)["alt"] - place(row, vessel)["alt"])
+
+        def steps(rows):
+            return [meters(place(a, 0), place(b, 0)) for a, b in zip(rows, rows[1:])]
+
+        def pace(rows):  # a game that does not keep up flies slower
+            return sum(steps(rows)) / (rows[-1][0] - rows[0][0])
+
+        if min(len(done), len(seen)) < 100:
+            raise AssertionError(f"{what} was not there all the time: {len(done)} and {len(seen)} frames")
+        usual = sorted(steps(seen))[len(seen) // 2]
+        still, jumps = (100 * sum(map(test, steps(seen))) / len(seen) for test in (lambda s: s < 0.3 * usual, lambda s: s > 2.5 * usual))
+        print(f"     {what} at {abs(speed)} m/s, planet turned by {angle % 360:.0f} degrees: {pace(done):.0f} m/s for {pilot.name}, "
+              f"{pace(seen):.0f} m/s for {watcher.name}, stands still in {still:.0f} % and jumps in {jumps:.0f} % of {len(seen)} frames", flush=True)
+        if still > 5 or jumps > 5 or abs(pace(seen) / pace(done) - 1) > 0.1:
+            faults.append(f"{what}: {still:.0f} % still, {jumps:.0f} % jumps, {pace(seen):.0f} m/s")
+        if not 90 <= angle % 360 <= 270:
+            faults.append(f"at {angle:.0f} degrees a mixture of the planet's directions and the world's does not show")
+        for vessel in range(1, len(vessel_ids)):
+            own = [(row[0], apart(row, vessel)) for row in done]  # the air moves them apart, so it matters when
+            off = sorted(min(abs(apart(row, vessel) - far) for at, far in own if row[0] - 2 < at <= row[0]) for row in seen if row[0] > own[0][0] + 1)
+            print(f"     they are {own[0][1]:.1f} to {own[-1][1]:.1f} m from each other, seen up to {off[len(off) * 95 // 100]:.1f} m off", flush=True)
+            if off[len(off) * 95 // 100] > 1:
+                faults.append(f"{what}: {off[len(off) * 95 // 100]:.1f} m off")
+
+    try:
+        measure("the rocket", 300, rocket)
+        parts = see(pilot, rocket)["parts"]
+        pilot.send("cruise", 20, rocket)  # a new vessel is loaded within 2 km only, so it must not get far
+        fall_far_behind(watcher, pilot, 2)
+        pilot.send("cruise", -300, rocket)
+        time.sleep(1)
+        dropped = time.time()
+        booster = pilot.send("decouple", "solidBooster")
+        watcher.send("track", booster)  # begins with the first frame that has it
+        pilot.send("cruise", -300, rocket, booster)
+        wait(f"{watcher.name} sees the booster leave", 15, lambda: see(watcher, rocket)["parts"] < parts and watcher.send("tracked"), watcher)
+        late = watcher.send("tracked")[0][0] - dropped
+        print(f"     {watcher.name} sees the booster leave after {late:.1f} s", flush=True)
+        if late > 1.5:
+            faults.append(f"the booster left {late:.1f} s late")
+        measure("the rocket beside its booster", -300, rocket, booster)
+        pilot.send("cruise", 20, rocket)
+        time.sleep(3)
+        kerbal = pilot.send("eva")
+        wait("the kerbal holds on to the ladder", 15, lambda: "Ladder" in (see(pilot, kerbal)["eva"]["state"] or ""), pilot)
+        wait(f"{watcher.name} sees the kerbal", 15, lambda: see(watcher, kerbal) and see(watcher, kerbal)["loaded"], watcher)
+        measure("the rocket with a kerbal on the ladder", 100, rocket, kerbal)
+    finally:
+        pilot.send("cruise")
+        watcher.send("behind", 0)
+    if faults:
+        raise AssertionError("; ".join(faults))
+
+
+def buildings_unpaid(games):
+    """The same where agencies pay for their designs. A walk is free there, and so is going in and coming out."""
+    restart_server(games, AgencyTooling="true")
+    funds = {game.name: game.send("agency")["funds"] for game in games}
+    buildings(games)
+    after = {game.name: game.send("agency")["funds"] for game in games}
+    print(f"     funds before {funds}, after {after}")
 
 
 SCENARIOS = {f.__name__: f for f in (
@@ -4519,7 +4859,7 @@ SCENARIOS = {f.__name__: f for f in (
     missing_part, fairings, hidden_craft, regroup, presets, same_mods, guests, burns_up, three_meet, three_on_foot, three_warp,
     three_docking, three_aboard, three_agencies, two_against_one, shared_milestones, late_meeting, assemblies, goals, samekerbal,
     spacewalk, props, unheard, onekerbal, board_and_split, steam, steam_password, steam_cold, host_without_lock, host,
-    host_goes_back, doors, buildings, leave_buildings)}
+    host_goes_back, doors, buildings, leave_buildings, delay, repack, walk_unpaid, gestures, rover, fast, buildings_unpaid)}
 
 
 def needed_players(name):
@@ -4586,7 +4926,7 @@ def run(names, instances, mods, headless, screenshots_of, source, zips, game_mod
                 print(f"PASS {name} {time.time() - started:.0f} s{health(games) if rounds > 1 else ''}", flush=True)
             except Exception as error:
                 failed = True
-                print(f"FAIL {name} {time.time() - started:.0f} s: {error}", flush=True)
+                print(f"FAIL {name} {time.time() - started:.0f} s: {str(error) or repr(error)}", flush=True)
                 if name == "connect" or any(game.process.poll() is not None for game in games):
                     break
     finally:

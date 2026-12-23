@@ -15,19 +15,22 @@ namespace LmpClient.Systems.VesselPositionSys
         {
             if (!(msg.Data is VesselPositionMsgData msgData)) return;
 
+            //An orbit without a size, see VesselPositionMessageSender. Another version may still send it
+            if (msgData.Orbit[2] == 0) return;
+
             var vesselId = msgData.VesselId;
             if (!VesselCommon.DoVesselChecks(vesselId))
                 return;
 
+            var clock = VesselPositionSystem.HearFromOwner(msgData, out var progress);
             if (!VesselPositionSystem.CurrentVesselUpdate.ContainsKey(vesselId))
             {
                 VesselPositionSystem.CurrentVesselUpdate.TryAdd(vesselId, new VesselPositionUpdate(msgData));
-                VesselPositionSystem.TargetVesselUpdateQueue.TryAdd(vesselId, new PositionUpdateQueue());
+                VesselPositionSystem.TargetVesselUpdateQueue.TryAdd(vesselId, new PositionUpdateQueue { Clock = clock });
             }
-            else
+            else if (VesselPositionSystem.TargetVesselUpdateQueue.TryGetValue(vesselId, out var queue))
             {
-                VesselPositionSystem.TargetVesselUpdateQueue.TryGetValue(vesselId, out var queue);
-                queue?.Enqueue(msgData);
+                queue.Enqueue(msgData, clock, progress);
             }
         }
     }

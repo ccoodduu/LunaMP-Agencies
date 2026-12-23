@@ -67,6 +67,37 @@ namespace LmpTestHarness
         }
 
         /// <summary>
+        /// Deploy, CutParachute or Repack, as with the buttons of the parachute.
+        /// </summary>
+        public static object Chute(string[] args)
+        {
+            foreach (var parachute in FlightGlobals.ActiveVessel.FindPartModulesImplementing<ModuleParachute>())
+                parachute.Events[args[0]].Invoke();
+            return null;
+        }
+
+        /// <summary>
+        /// Our kerbal next to another player's craft presses the button to pack its parachute, and is an engineer.
+        /// </summary>
+        public static object PackForeign(string[] args)
+        {
+            var parachute = Find(args[0]).FindPartModulesImplementing<ModuleParachute>().First();
+            var rules = HighLogic.CurrentGame.Parameters.CustomParams<GameParameters.AdvancedParams>();
+            var skills = rules.EnableKerbalExperience;
+            rules.EnableKerbalExperience = false;
+            parachute.Repack();
+            rules.EnableKerbalExperience = skills;
+            return parachute.deploymentState.ToString();
+        }
+
+        public static string ParachuteState(ModuleParachute parachute)
+        {
+            // Without graphics Unity does not advance an animation that nobody sees, and KSP waits for its end.
+            foreach (var animation in parachute.GetComponentsInChildren<Animation>(true)) animation.cullingType = AnimationCullingType.AlwaysAnimate;
+            return parachute.deploymentState.ToString();
+        }
+
+        /// <summary>
         /// Puts a free docking port of the active vessel in front of one of the target and lets it drift in, so KSP docks them itself.
         /// </summary>
         public static object Approach(string[] args)

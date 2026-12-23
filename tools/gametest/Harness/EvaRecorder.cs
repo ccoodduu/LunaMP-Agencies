@@ -1,14 +1,15 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using LmpClient.Systems.TimeSync;
+using HarmonyLib;
 using UnityEngine;
 
 namespace LmpTestHarness
 {
     /// <summary>
     /// What the kerbals on EVA show, and the order in which it changed. Many movements are shorter than the time between two
-    /// commands from gametest.py.
+    /// commands from gametest.py. With the clock of the computer: LMP sets the clock of a game, up to 3.5 s at once.
     /// </summary>
     internal static class EvaRecorder
     {
@@ -37,8 +38,29 @@ namespace LmpTestHarness
 
                 var id = vessel.id.ToString();
                 Remember(id, MainClip(animation));
+                Remember(id + " pose", Pose(eva));
                 Remember(id + " arms", Playing(animation).Where(s => s.layer == ArmsLayer).Select(s => s.name).FirstOrDefault());
             }
+        }
+
+        /// <summary>
+        /// The pose that the owner sent last, or that we show for another player's kerbal. An animation fades in at the speed of the
+        /// game, so on a slow machine it says too late when a pose began. By reflection for plain LunaMultiplayer.
+        /// </summary>
+        private static string Pose(KerbalEVA eva)
+        {
+            var remote = eva.GetComponent("RemoteKerbal") as MonoBehaviour;
+            if (remote && remote.enabled) return Look(remote, "_shown");
+
+            var system = AccessTools.TypeByName("LmpClient.Systems.VesselEvaSys.VesselEvaSystem");
+            var own = system == null ? null : (IDictionary)AccessTools.Field(system, "_own").GetValue(AccessTools.Property(system, "Singleton").GetValue(null, null));
+            return own != null && own.Contains(eva.vessel.id) ? Look(own[eva.vessel.id], "_sent") : null;
+        }
+
+        private static string Look(object of, string field)
+        {
+            var look = AccessTools.Field(of.GetType(), field).GetValue(of);
+            return look == null ? null : AccessTools.Field(look.GetType(), "Pose").GetValue(look).ToString();
         }
 
         private static void Remember(string what, string clip)
@@ -46,7 +68,7 @@ namespace LmpTestHarness
             if (clip == null || Last.TryGetValue(what, out var last) && last == clip) return;
             Last[what] = clip;
             if (!Changes.TryGetValue(what, out var changes)) Changes[what] = changes = new List<object[]>();
-            changes.Add(new object[] { Math.Round(TimeSyncSystem.ServerClockSec, 2), clip });
+            changes.Add(new object[] { Math.Round(MotionRecorder.Now, 2), clip });
         }
 
         public static object Describe(KerbalEVA eva)

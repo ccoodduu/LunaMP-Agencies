@@ -2,6 +2,7 @@ using LmpClient.Base;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.TimeSync;
+using LmpClient.Systems.VesselPositionSys;
 using LmpClient.VesselUtilities;
 using LmpCommon.Eva;
 using LmpCommon.Time;
@@ -62,10 +63,13 @@ namespace LmpClient.Systems.VesselEvaSys
         /// </summary>
         private void TakeDueLooks()
         {
-            var shownTime = TimeSyncSystem.UniversalTime - VesselCommon.PositionAndFlightStateMessageOffsetSec(0);
             foreach (var vessel in _upcoming)
+            {
+                if (!VesselPositionSystem.TryGetShownTime(vessel.Key, out var shownTime))
+                    shownTime = TimeSyncSystem.UniversalTime - VesselCommon.PositionAndFlightStateMessageOffsetSec(0);
                 while (vessel.Value.Count > 0 && vessel.Value.Peek().Key <= shownTime)
                     _current[vessel.Key] = vessel.Value.Dequeue().Value;
+            }
         }
 
         private void SendOwnKerbals()
@@ -84,8 +88,8 @@ namespace LmpClient.Systems.VesselEvaSys
                     _own[vessel.id] = tracker = new EvaPoseTracker();
 
                 var look = OwnKerbal.LookOf(kerbal, tracker);
-                if (tracker.ShouldSend(look, LunaComputerTime.UtcNow))
-                    MessageSender.SendLook(vessel.id, look);
+                if (tracker.ShouldSend(look, LunaComputerTime.UtcNow, TimeSyncSystem.UniversalTime))
+                    MessageSender.SendLook(vessel.id, look, tracker.GameTime);
             }
         }
     }

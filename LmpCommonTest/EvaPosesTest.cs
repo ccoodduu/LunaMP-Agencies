@@ -106,23 +106,27 @@ namespace LmpCommonTest
         }
 
         /// <summary>
-        /// A change goes out at once, but not more often than a position; what was held back goes out right after. The repeat
-        /// serves players who join later.
+        /// A change goes out at once, but not more often than a position; what was held back goes out right after. The first repeats
+        /// are for a message that got lost, the slow ones for players who join later.
         /// </summary>
         [TestMethod]
-        public void SendsChangesAndRepeatsSlowly()
+        public void SendsChangesAndRepeatsThem()
         {
+            bool Sends(EvaPoseTracker by, EvaLook look, double after) => by.ShouldSend(look, Start.AddSeconds(after), 1000 + after);
+
             var tracker = new EvaPoseTracker();
             var idle = new EvaLook { Pose = EvaPose.Idle, Speed = EvaLook.NormalSpeed };
             var walk = new EvaLook { Pose = EvaPose.WalkForward, Speed = EvaLook.NormalSpeed };
 
-            Assert.IsTrue(tracker.ShouldSend(idle, Start));
-            Assert.IsFalse(tracker.ShouldSend(idle, Start.AddSeconds(1)));
-            Assert.IsTrue(tracker.ShouldSend(walk, Start.AddSeconds(1)));
-            Assert.IsFalse(tracker.ShouldSend(idle, Start.AddSeconds(1.02)), "sooner than a position");
-            Assert.IsTrue(tracker.ShouldSend(idle, Start.AddSeconds(1.06)));
-            Assert.IsFalse(tracker.ShouldSend(idle, Start.AddSeconds(4)));
-            Assert.IsTrue(tracker.ShouldSend(idle, Start.AddSeconds(4.1)), "repeat");
+            Assert.IsTrue(Sends(tracker, idle, 0));
+            Assert.IsFalse(Sends(tracker, idle, 0.09));
+            Assert.IsTrue(Sends(tracker, walk, 0.095));
+            Assert.IsFalse(Sends(tracker, idle, 0.12), "sooner than a position");
+            Assert.IsTrue(Sends(tracker, idle, 0.15));
+
+            var sent = Enumerable.Range(0, 900).Select(i => 0.151 + i * 0.01).Where(after => Sends(tracker, idle, after)).Select(after => Math.Round(after - 0.15, 1)).ToArray();
+            CollectionAssert.AreEqual(new[] { 0.1, 0.3, 1, 4, 7 }, sent, string.Join(" ", sent));
+            Assert.AreEqual(1000.15, tracker.GameTime, 0.0001, "a repeat says when the pose began");
         }
     }
 }

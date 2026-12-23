@@ -14,6 +14,7 @@ namespace LmpClient.Windows.Status
         public const string SystemsBtnTxt = "Systems";
         public const string VesselsBtnTxt = "Vessels";
         public const string WalkBtnTxt = "Walk around";
+        public const string RoverBtnTxt = "Rover";
 
         public const string GiveControlsBtnTxt = "Give the controls";
         public const string AskForControlsBtnTxt = "Ask for the controls";

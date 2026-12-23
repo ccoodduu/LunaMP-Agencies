@@ -52,8 +52,16 @@ namespace LmpTestHarness
             _verbs["bubble"] = a => { SettingsSystem.ServerSettings.SafetyBubbleDistance = float.Parse(a[0], System.Globalization.CultureInfo.InvariantCulture); return null; };
             _verbs["skydiver"] = Skydiver;
             _verbs["parachute"] = Parachute;
+            _verbs["recover"] = _ => { GameEvents.OnVesselRecoveryRequested.Fire(FlightGlobals.ActiveVessel); return null; };
+            _verbs["chute"] = VesselCommands.Chute;
+            _verbs["packforeign"] = VesselCommands.PackForeign;
+            _verbs["skills"] = args => HighLogic.CurrentGame.Parameters.CustomParams<GameParameters.AdvancedParams>().EnableKerbalExperience = bool.Parse(args[0]);
             _verbs["sea"] = _ => Sea();
             _verbs["stumble"] = _ => { var eva = FlightGlobals.ActiveVessel.evaController; eva.fsm.RunEvent(eva.On_stumble); return null; };
+            _verbs["track"] = MotionRecorder.Track;
+            _verbs["tracked"] = _ => MotionRecorder.Tracked();
+            _verbs["cruise"] = MotionRecorder.Cruise;
+            _verbs["freeze"] = MotionRecorder.Freeze;
             _verbs["record"] = _ => { EvaRecorder.Clear(); return null; };
             _verbs["recorded"] = _ => EvaRecorder.Changes;
             _verbs["ignite"] = Ignite;
@@ -113,6 +121,9 @@ namespace LmpTestHarness
             _verbs["dockingfault"] = DockingFaults.Waiting;
             _verbs["freeiva"] = FreeIvaCommands.Run;
             _verbs["walk"] = _ => { Lmp("KscWalk.KscWalkSystem", "StartWalk"); return null; };
+            _verbs["rover"] = _ => { Lmp("KscWalk.KscRover", "Bring"); return null; };
+            _verbs["gestures"] = _ => AccessTools.Field(AccessTools.TypeByName("LmpClient.Systems.VesselEvaSys.Gestures"), "All").GetValue(null);
+            _verbs["gesture"] = a => { Lmp("VesselEvaSys.Gestures", "Play", a[0]); return null; };
             _verbs["window"] = a => { MainSystem.ToolbarShowGui = bool.Parse(a[0]); return null; };
             _verbs["look"] = Look;
             _verbs["aboard"] = _ => AboardCommands.Aboard();
@@ -164,6 +175,17 @@ namespace LmpTestHarness
             if (OnlyScreenshots) UnityEngine.Rendering.OnDemandRendering.renderFrameInterval = int.MaxValue;
 
             new HarmonyLib.Harmony("LmpTestHarness").PatchAll(typeof(Harness).Assembly);
+        }
+
+        public void FixedUpdate() => MotionRecorder.Record();
+
+        public System.Collections.IEnumerator Start()
+        {
+            while (true)
+            {
+                yield return new WaitForFixedUpdate();
+                MotionRecorder.Steer();
+            }
         }
 
         public void Update()
@@ -239,6 +261,7 @@ namespace LmpTestHarness
                 ["active"] = vessel == FlightGlobals.ActiveVessel,
                 ["loaded"] = vessel.loaded,
                 ["packed"] = vessel.packed,
+                ["parachutes"] = vessel.loaded ? vessel.FindPartModulesImplementing<ModuleParachute>().Select(VesselCommands.ParachuteState).ToList() : null,
                 ["situation"] = vessel.situation.ToString(),
                 ["body"] = vessel.mainBody.name,
                 ["lat"] = vessel.latitude,
