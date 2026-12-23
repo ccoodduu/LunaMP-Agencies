@@ -28,6 +28,7 @@ namespace Server.System.Vessel
         /// </summary>
         private static long _received;
         private static readonly ConcurrentDictionary<Guid, long> Stored = new ConcurrentDictionary<Guid, long>();
+        private static readonly ConcurrentDictionary<long, Task> BeingStored = new ConcurrentDictionary<long, Task>();
 
         #endregion
 
@@ -45,13 +46,18 @@ namespace Server.System.Vessel
         }
 
         /// <summary>
+        /// Ends when all vessels are stored that were received so far
+        /// </summary>
+        public static Task ReceivedAreStoredAsync() => Task.WhenAll(BeingStored.Values.Select(storing => storing.ContinueWith(_ => { })));
+
+        /// <summary>
         /// Raw updates a vessel in the dictionary and takes care of the locking in case we received another vessel message type
         /// </summary>
         public static Task RawConfigNodeInsertOrUpdate(Guid vesselId, string vesselDataInConfigNodeFormat, bool isNewVessel)
         {
             var ownershipEpoch=global::Server.Agency.AgencyVesselMap.CaptureEpoch();
             var order = Interlocked.Increment(ref _received);
-            return Task.Run(() =>
+            var storing = Task.Run(() =>
             {
                 // The insert is scheduled asynchronously, so a VesselRemove for the same vessel may arrive
                 // while this task is queued. Re-check the kill list before touching the store so a delayed
@@ -92,6 +98,9 @@ namespace Server.System.Vessel
                     KeepCrewOutside(vesselId, vessel);
                 }
             });
+            BeingStored[order] = storing;
+            storing.ContinueWith(_ => BeingStored.TryRemove(order, out var _));
+            return storing;
         }
     }
 }

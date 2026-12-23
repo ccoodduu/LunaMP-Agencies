@@ -68,8 +68,7 @@ namespace Server.Client
                 }
             }
 
-            try { KerbalSystem.BringLostCrewHome(crew); }
-            catch (Exception e) { LunaLog.Error($"Could not look for the crew that {client.PlayerName} had: {e.Message}"); }
+            if (crew.Length > 0) _ = KerbalSystem.BringLostCrewHomeAsync(client.PlayerName, crew);
 
             //As this is the last client that is connected to the server, run a safety backup once they disconnect
             if (ServerContext.Clients.Count == 0)
