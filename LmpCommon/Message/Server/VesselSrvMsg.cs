@@ -37,13 +37,16 @@ namespace LmpCommon.Message.Server
         };
 
         public override ServerMessageType MessageType => ServerMessageType.Vessel;
-        protected override int DefaultChannel => IsUnreliableMessage() ? 0 : 8;
+        /// <summary>The looks of kerbals have an own channel. In that of the positions, which come more often, a late one would be dropped.</summary>
+        protected override int DefaultChannel => IsLookOfKerbal ? 25 : IsUnreliableMessage() ? 0 : 8;
         public override NetDeliveryMethod NetDeliveryMethod => IsUnreliableMessage() ?
             NetDeliveryMethod.UnreliableSequenced : NetDeliveryMethod.ReliableOrdered;
 
+        private bool IsLookOfKerbal => Data.SubType == (ushort)VesselMessageType.Eva;
+
         private bool IsUnreliableMessage()
         {
-            return Data.SubType == (ushort)VesselMessageType.Position || Data.SubType == (ushort)VesselMessageType.Flightstate
+            return IsLookOfKerbal || Data.SubType == (ushort)VesselMessageType.Position || Data.SubType == (ushort)VesselMessageType.Flightstate
                    || Data.SubType == (ushort)VesselMessageType.Update || Data.SubType == (ushort)VesselMessageType.Resource;
         }
     }

@@ -19,8 +19,10 @@ When the lock comes to us, or nobody has it, KSP's state machine starts again in
 parachute or ladder, standing, swimming or floating. The parachute itself opens by its own synchronized state.
 
 **Which messages.** One new vessel message, `Eva`: pose, gear, thruster directions, side step and speed, 5 bytes and
-the usual vessel header. The owner sends it when something changes, at most every 50 ms, and repeats it every 3
-seconds. It is reliable and ordered. The server relays it and stores nothing. The mapping from KSP's states to poses
+the usual vessel header. The owner sends it when something changes, at most every 50 ms, repeats it after 0.1, 0.3 and 1
+second, and then every 3 seconds. A repeat carries the time of the change. It is unreliable, on a channel of its own: a
+reliable message that got lost comes 1.2 s late on a connection with 200 ms ping, and so do those after it, while the
+others see a pose that is over. The server relays it and stores nothing. The mapping from KSP's states to poses
 is in `LmpCommon/Eva`, without KSP types.
 
 **Who joins later.** Gets the kerbal's vessel from the server as before, with jetpack and lamp, and the pose with the

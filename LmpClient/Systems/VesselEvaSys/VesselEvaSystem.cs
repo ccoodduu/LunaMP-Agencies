@@ -88,8 +88,8 @@ namespace LmpClient.Systems.VesselEvaSys
                     _own[vessel.id] = tracker = new EvaPoseTracker();
 
                 var look = OwnKerbal.LookOf(kerbal, tracker);
-                if (tracker.ShouldSend(look, LunaComputerTime.UtcNow))
-                    MessageSender.SendLook(vessel.id, look);
+                if (tracker.ShouldSend(look, LunaComputerTime.UtcNow, TimeSyncSystem.UniversalTime))
+                    MessageSender.SendLook(vessel.id, look, tracker.GameTime);
             }
         }
     }
