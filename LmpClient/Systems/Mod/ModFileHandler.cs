@@ -1,6 +1,7 @@
 ﻿using LmpClient.Base;
 using LmpClient.Utilities;
 using LmpClient.Windows.Mod;
+using LmpCommon.ModFile;
 using LmpCommon.ModFile.Structure;
 using LmpCommon.Xml;
 using System.Collections.Generic;
@@ -28,6 +29,7 @@ namespace LmpClient.Systems.Mod
             {
                 LunaLog.LogError("[LMP]: Mod check failed!");
                 LunaLog.LogError(Sb.ToString());
+                System.Problems.AddRange(FindProblems(modFileData));
                 ModWindow.Singleton.Display = true;
                 return false;
             }
@@ -46,6 +48,14 @@ namespace LmpClient.Systems.Mod
             modFileInfo.MandatoryPlugins.ForEach(m => m.FilePath = m.FilePath.ToLower());
             modFileInfo.OptionalPlugins.ForEach(m => m.FilePath = m.FilePath.ToLower());
             modFileInfo.ForbiddenPlugins.ForEach(m => m.FilePath = m.FilePath.ToLower());
+        }
+
+        private static IEnumerable<string> FindProblems(ModControlStructure modInfo)
+        {
+            var missing = System.MissingExpansions.Select(expansion => $"{expansion} is missing");
+            var unwanted = System.ForbiddenFilesFound.Select(f => f.FilePath).Concat(System.NonListedFilesFound).Select(file => $"{file} is not allowed");
+            var different = System.MandatoryFilesDifferentSha.ToDictionary(file => file, file => System.GetInstalledVersion(file.FilePath));
+            return missing.Concat(ModRequirements.Problems(modInfo, System.MandatoryFilesNotFound, different, System.MandatoryPartsNotFound)).Concat(unwanted);
         }
 
         private static void SaveCurrentModConfigurationFile()
@@ -95,7 +105,8 @@ namespace LmpClient.Systems.Mod
                 return false;
             }
 
-            if (!modInfo.AllowNonListedPlugins && modInfo.MandatoryPlugins.All(f => f.FilePath != file.Key) && modInfo.OptionalPlugins.All(f => f.FilePath != file.Key))
+            //Plugins directly in GameData are newer in the list than the files of many servers
+            if (!modInfo.AllowNonListedPlugins && file.Key.Contains("/") && modInfo.MandatoryPlugins.All(f => f.FilePath != file.Key) && modInfo.OptionalPlugins.All(f => f.FilePath != file.Key))
             {
                 Sb.AppendLine($"Server does not allow external plugins and file {file.Key} is neither optional nor mandatory!");
                 System.NonListedFilesFound.Add(file.Key);

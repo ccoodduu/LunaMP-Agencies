@@ -136,6 +136,9 @@ def deploy(name, mods, source, zips):
     if name == "A":
         add_dlc_part(ROOT / name)
         add_mod_part(ROOT / name)
+    else:
+        with (data / "LmpTestHarness/LmpBrokenMod.dll").open("ab") as plugin:  # another file with the same version
+            plugin.write(b"\0")
     (luna / "Data").mkdir()
     (luna / "Data/settings.xml").write_text(
         f"<SettingStructure><PlayerName>Player{name}</PlayerName><DisclaimerAccepted>true</DisclaimerAccepted>"
@@ -1249,6 +1252,46 @@ def fairings(games):
     wait("the fairing is open for who joins later", 30, lambda: is_open(watcher), watcher)
 
 
+def same_mods(games):
+    """The host makes the mods of A the ones that everybody needs. A fits, and B reads what is wrong. With --mods it also shows that
+    graphics stay optional."""
+    owner, other = games
+
+    def take_over(changes):
+        before = server.log.read_text(errors="replace").count("To change that:")
+        server.command(f"/requiremods Player{owner.name} {changes}")
+        wait("the server writes the mods", 20, lambda: server.log.read_text(errors="replace").count("To change that:") > before)
+        log = server.log.read_text(errors="replace")
+        needed, free = (re.findall(rf"{line}: (.*)", log)[-1].strip().split(", ") for line in ("in the same version", "Up to each player"))
+        print(f"     needed: {needed}, optional: {free}")
+        return needed, free
+
+    def try_to_join(game):
+        game.send("disconnect")
+        main_menu(game)
+        game.send("connect", "127.0.0.1", PORT)
+        game.until("an answer", 120, lambda s: s["lmp"] == "Running" or s["lmp"] == "Disconnected" and "server" in s["lmpStatus"])
+        return game.send("status")
+
+    needed, free = take_over("+LmpTestHarness")
+    if not {"LmpTestMod", "LmpTestHarness"} <= set(needed) or {"Waterfall", "Firefly", "FireflyAPI", "FreeIva"} & set(needed) \
+            or {"B9PartSwitch", "ModuleManager"} & set(free):
+        raise AssertionError("the wrong mods are required")
+    refused = try_to_join(other)
+    print(f"     {other.name} reads: {refused['lmpStatus']}")
+    if refused["lmp"] != "Disconnected" or "LmpTestMod is missing" not in refused["lmpStatus"] \
+            or "LmpTestHarness: you have another file LmpTestHarness/LmpBrokenMod.dll" not in refused["lmpStatus"]:
+        raise AssertionError(f"{other.name} was not told what is wrong: {refused}")
+    if try_to_join(owner)["lmp"] != "Running":
+        raise AssertionError(f"{owner.name} does not fit the own mods: {owner.send('status')}")
+    owner.until("space center", 60, in_space_center)
+    launch(owner, "VAB/LmpModPart.craft", "LaunchPad")
+
+    take_over("-LmpTestMod")
+    join(other)
+    other.until("sees the other player", 30, lambda s: f"Player{owner.name}" in s["players"])
+
+
 def dlc(games):
     """A has a part of a DLC. The server plays without DLCs, so A cannot use it. When the server plays with that DLC, nobody
     without it can join."""
@@ -1445,6 +1488,32 @@ def hidden_craft(games):
 
 
 NEW_AGENCY_FUNDS = 25000
+
+
+def scene_change(games):
+    """An admin removes a craft of B while the flight of A loads. KSP then loads the game that it saved before. A must still see that the
+    craft is gone and its crew at home."""
+    loader, other = games
+    crew = launch(other, STATION, "LaunchPad")
+    other.send("orbit", 120)
+    wait("the craft is in orbit", 30, lambda: active(other)["situation"] == "ORBITING" and not active(other)["packed"], other)
+    craft = active(other)["id"]
+    to_space_center(other)
+    loader.send("scene", "TRACKSTATION")
+    loader.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION")
+    wait(f"{loader.name} knows the craft", 30, lambda: craft in vessels(loader), loader)
+    to_space_center(loader)
+    pilot = loader.send("launch", "VAB/Jumping Flea.craft", "LaunchPad")
+    server.command("/clearvessels * orbiting * *")
+    wait("the server removes the craft", 5, lambda: server.printed(f"Removed vessel: {craft}"))
+    during = loader.send("status")
+    loader.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+    time.sleep(5)
+    left = vessels(loader)
+    print(f"     removed {during['sceneAge']:.0f} s after the last scene of {loader.name} began, {crew} were aboard, the craft is left: {craft in left}")
+    if craft in left:
+        raise AssertionError("the removed craft came back")
+    kerbals_are(games, pilot, 5)
 
 
 def launch_like_a_player(game, site, kilometers):
@@ -1961,7 +2030,7 @@ SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc,
     docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, seat, action_groups, aboard, copilot, board,
     split, missing_part, fairings, hidden_craft, regroup,
-    presets)}
+    presets, same_mods, scene_change)}
 
 
 def health(games):

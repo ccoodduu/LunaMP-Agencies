@@ -3,6 +3,7 @@ using LmpClient.Base;
 using LmpClient.Localization;
 using LmpClient.Utilities;
 using LmpCommon;
+using LmpCommon.ModFile;
 using LmpCommon.ModFile.Structure;
 using LmpCommon.Xml;
 using System;
@@ -31,6 +32,9 @@ namespace LmpClient.Systems.Mod
         public List<DllFile> MandatoryFilesNotFound { get; } = new List<DllFile>();
         public List<DllFile> MandatoryFilesDifferentSha { get; } = new List<DllFile>();
         public List<MandatoryPart> MandatoryPartsNotFound { get; } = new List<MandatoryPart>();
+
+        /// <summary>For each mod what is missing or different, for the player to read</summary>
+        public List<string> Problems { get; } = new List<string>();
 
         public ModFileHandler ModFileHandler { get; } = new ModFileHandler();
 
@@ -66,6 +70,7 @@ namespace LmpClient.Systems.Mod
             MandatoryFilesNotFound.Clear();
             MandatoryFilesDifferentSha.Clear();
             MandatoryPartsNotFound.Clear();
+            Problems.Clear();
 
             ModControlData = null;
         }
@@ -80,6 +85,39 @@ namespace LmpClient.Systems.Mod
                 DllList.Add(GetRelativePath(modFile), fileHash);
             }
         }
+
+        /// <summary>
+        /// What this player has installed, for a server that wants the same for everybody. All that changes parts is mandatory.
+        /// </summary>
+        public ModControlStructure DescribeMods()
+        {
+            var changesParts = new HashSet<string>(PartLoader.LoadedPartsList.Where(p => p.partPrefab != null)
+                .SelectMany(p => p.partPrefab.Modules.Cast<PartModule>()).Select(m => m.GetType().Assembly).Distinct()
+                .Select(assembly => AssemblyLoader.loadedAssemblies.FirstOrDefault(a => a.assembly == assembly)?.path)
+                .Where(path => path != null).Select(GetRelativePath));
+
+            var mods = new ModControlStructure();
+            foreach (var modFile in GetModFiles())
+            {
+                (changesParts.Contains(GetRelativePath(modFile)) ? mods.MandatoryPlugins : mods.OptionalPlugins).Add(new DllFile
+                {
+                    FilePath = GetPathInGameData(modFile),
+                    Sha = Common.CalculateSha256FileHash(modFile),
+                    Text = ModRequirements.Describe(Path.GetFileNameWithoutExtension(modFile), GetVersion(modFile))
+                });
+            }
+
+            mods.MandatoryParts.AddRange(PartLoader.LoadedPartsList.Select(p => new MandatoryPart { PartName = p.name, Text = ModRequirements.ModOf(p.partUrl ?? "") })
+                .Where(p => p.Text != "" && !p.Text.StartsWith("Squad", StringComparison.OrdinalIgnoreCase)));
+            mods.AllowedParts.AddRange(PartLoader.LoadedPartsList.Select(p => p.name));
+            mods.AllowedResources.AddRange(PartResourceLibrary.Instance.resourceDefinitions.Cast<PartResourceDefinition>().Select(r => r.name));
+            return mods;
+        }
+
+        private static string GetVersion(string file) => FileVersionInfo.GetVersionInfo(file).FileVersion;
+
+        /// <param name="relativePath">A key of <see cref="DllList"/></param>
+        public string GetInstalledVersion(string relativePath) => GetVersion(GetModFiles().First(file => GetRelativePath(file) == relativePath));
 
         public void GenerateModControlFile(bool appendSha)
         {
@@ -97,7 +135,7 @@ namespace LmpClient.Systems.Mod
                 {
                     FilePath = GetRelativePath(modFile),
                     Sha = appendSha ? Common.CalculateSha256FileHash(modFile) : string.Empty,
-                    Text = $"{Path.GetFileNameWithoutExtension(modFile)}. Version: {FileVersionInfo.GetVersionInfo(modFile).FileVersion}"
+                    Text = ModRequirements.Describe(Path.GetFileNameWithoutExtension(modFile), GetVersion(modFile))
                 });
             }
 
@@ -190,6 +228,11 @@ namespace LmpClient.Systems.Mod
         {
             var gameDataDir = CommonUtil.CombinePaths(MainSystem.KspPath, "GameData");
 
+            foreach (var file in Directory.GetFiles(gameDataDir, "*.dll"))
+            {
+                yield return file;
+            }
+
             foreach (var modDirectory in Directory.GetDirectories(gameDataDir))
             {
                 var relPathFolder = modDirectory.Substring(modDirectory.ToLower().IndexOf("gamedata", StringComparison.Ordinal) + 9).Replace("\\", "/");
@@ -204,11 +247,11 @@ namespace LmpClient.Systems.Mod
             }
         }
 
-        private static string GetRelativePath(string file)
+        private static string GetRelativePath(string file) => GetPathInGameData(file).ToLowerInvariant();
+
+        private static string GetPathInGameData(string file)
         {
-            return file.ToLowerInvariant()
-                .Substring(file.ToLowerInvariant().IndexOf("gamedata", StringComparison.Ordinal) + 9)
-                .Replace('\\', '/');
+            return file.Substring(file.ToLowerInvariant().IndexOf("gamedata", StringComparison.Ordinal) + 9).Replace('\\', '/');
         }
 
         #endregion

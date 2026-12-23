@@ -59,6 +59,7 @@ internal sealed record KerbalSnapshot(string Name, string ConfigNodeText)
 }
 internal sealed record KerbalRosterSnapshot(int Generation, IReadOnlyList<KerbalSnapshot> Kerbals) : BotSnapshot(Generation);
 internal sealed record KerbalProtoSnapshot(int Generation, KerbalSnapshot Kerbal) : BotSnapshot(Generation);
+internal sealed record ModsRequestSnapshot(int Generation) : BotSnapshot(Generation);
 internal sealed record KerbalLockSnapshot(int Generation, string Kerbal, string Player) : BotSnapshot(Generation);
 internal sealed record ControlSnapshot(int Generation, Guid VesselId, string Player, bool Granted, string Reason) : BotSnapshot(Generation);
 internal sealed record OwnershipResultSnapshot(int Generation, Guid RequestId, Guid VesselId, bool Success, string Reason) : BotSnapshot(Generation);
@@ -224,6 +225,7 @@ internal sealed class BotClient : IAsyncDisposable
         d.Lock = new LockDefinition(LockType.Avatar, Name, kerbal);
         d.Force = false;
     });
+    public void SendMods(string mods) => Send<HandshakeCliMsg, HandshakeModsMsgData>(d => d.Mods = mods);
     public void RequestLocks() => Send<LockCliMsg, LockListRequestMsgData>(_ => { });
     public void SendAboard(Guid vessel, string kerbal, float x) => Send<AboardCliMsg, AboardStateMsgData>(d =>
     {
@@ -508,6 +510,7 @@ internal sealed class BotClient : IAsyncDisposable
         VesselProtoMsgData d => new VesselProtoSnapshot(generation, d.VesselId, Encoding.UTF8.GetString(d.Data, 0, d.NumBytes)),
         KerbalReplyMsgData d => new KerbalRosterSnapshot(generation, CopyRoster(d)),
         KerbalProtoMsgData d => new KerbalProtoSnapshot(generation, CopyKerbal(d.Kerbal)),
+        HandshakeModsRequestMsgData _ => new ModsRequestSnapshot(generation),
         HandshakeReplyMsgData d => new HandshakeSnapshot(generation, d.Response, d.Reason),
         AgencySyncAllMsgData d => new AgencySyncSnapshot(generation, d.MyAgencyId, Array.AsReadOnly(d.Agencies.Select(CopyAgency).ToArray()),
             d.LaunchSitesSnapshotPresent, d.LaunchSitesRevision,
