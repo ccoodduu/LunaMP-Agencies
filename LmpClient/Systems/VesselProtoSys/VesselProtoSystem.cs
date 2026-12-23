@@ -211,7 +211,7 @@ namespace LmpClient.Systems.VesselProtoSys
         /// </summary>
         public void CheckVesselsToLoad()
         {
-            if (HighLogic.LoadedScene < GameScenes.SPACECENTER || SceneLoading.IsRunning) return;
+            if (HighLogic.LoadedScene < GameScenes.SPACECENTER) return;
 
             //Snapshot current scene for off-thread diagnostics.
             VesselSyncDiagnostics.NotifyScene(HighLogic.LoadedScene);

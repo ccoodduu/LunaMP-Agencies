@@ -2,7 +2,6 @@
 using KSP.UI.Screens;
 using LmpClient.Base;
 using LmpClient.Events;
-using LmpClient.Utilities;
 using System;
 using System.Collections.Concurrent;
 using System.Linq;
@@ -147,7 +146,7 @@ namespace LmpClient.Systems.KerbalSys
         /// </summary>
         private void RemoveQueuedKerbals()
         {
-            if (KerbalSystemReady && !SceneLoading.IsRunning)
+            if (KerbalSystemReady)
             {
                 var refreshDialog = false;
                 while (KerbalsToRemove.TryDequeue(out var kerbalNameToRemove))
@@ -172,7 +171,7 @@ namespace LmpClient.Systems.KerbalSys
         /// </summary>
         private void LoadKerbals()
         {
-            if (KerbalSystemReady && HighLogic.LoadedScene >= GameScenes.SPACECENTER && !SceneLoading.IsRunning)
+            if (KerbalSystemReady && HighLogic.LoadedScene >= GameScenes.SPACECENTER)
             {
                 ProcessKerbalQueue();
 
