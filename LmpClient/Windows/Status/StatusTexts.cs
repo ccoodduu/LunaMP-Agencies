@@ -1,5 +1,8 @@
-﻿using LmpClient.Systems.TimeSync;
+﻿using LmpClient.Systems.SharedEditor;
+using LmpClient.Systems.TimeSync;
 using LmpClient.Systems.Warp;
+using LmpCommon.Message.Data.Editor;
+using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace LmpClient.Windows.Status
@@ -17,6 +20,13 @@ namespace LmpClient.Windows.Status
 
         public const string GiveControlsBtnTxt = "Give the controls";
         public const string AskForControlsBtnTxt = "Ask for the controls";
+
+        public const string BuildTogetherBtnTxt = "Build together";
+        public const string BuildAloneBtnTxt = "Build alone";
+        public const string JoinCraftBtnTxt = "Join";
+        public const string JoiningCraftTxt = "Joining...";
+        public const string InSphTxt = "in the SPH";
+        public const string InVabTxt = "in the VAB";
 
         public const string WarpingLabelTxt = "WARPING";
         public const string Debug1BtnTxt = "D1";
@@ -51,6 +61,24 @@ namespace LmpClient.Windows.Status
 
             return StringBuilder.ToString();
         }
+
+        /// <summary>The server sends new objects when something changes.</summary>
+        private static readonly ConditionalWeakTable<SharedCraftInfo, string> Builders = new ConditionalWeakTable<SharedCraftInfo, string>();
+
+        /// <summary>
+        /// For example "Mun Lander: Ann (holds 43 parts), Bob"
+        /// </summary>
+        public static string GetBuilders(SharedCraftInfo craft) => Builders.GetValue(craft, c =>
+        {
+            var text = new StringBuilder(SharedEditorSystem.CraftName(c)).Append(": ");
+            for (var i = 0; i < c.Players.Length; i++)
+            {
+                if (i > 0) text.Append(", ");
+                text.Append(c.Players[i]);
+                if (c.Held[i] > 0) text.Append(" (holds ").Append(c.Held[i]).Append(c.Held[i] == 1 ? " part)" : " parts)");
+            }
+            return text.ToString();
+        });
 
         private static void AppendDeltaTime(double subspaceTime)
         {
