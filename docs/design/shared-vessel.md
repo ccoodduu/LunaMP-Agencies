@@ -44,13 +44,18 @@ built again, which throws everybody aboard out of their seat. A player who is ne
 players inside, so there the received vessel also decides about the players' kerbals. If a rebuild is needed, you are put
 back where you were.
 
-## A passenger goes outside
+## A passenger goes outside and comes back
 
 - The passenger's game does what KSP does on every EVA: it takes the kerbal out of the vessel and sends it as a vessel of its own.
-- Each other game takes the kerbal out of the vessel in place when that news arrives. Nothing is built again, so everybody else
-  stays where they are. The pilot's game then sends the vessel with its new crew, as after every change of the crew.
-- The pilot's game can send the vessel just before it hears of the EVA. So a kerbal that is outside in this game is left out of
-  every vessel that arrives. When a kerbal boards, its removal is applied before the vessel that it boarded.
+- Each other game, and the server in its stored vessels, takes the kerbal out of the vessel in place when that news arrives. Nothing
+  is built again, so everybody else stays where they are. The pilot's game then sends the vessel with its new crew.
+- The pilot's game can send the vessel just before it hears of the EVA, or not hear of it while it loads another scene. So a kerbal
+  that is outside is left out of every other vessel, also by the server. The names of kerbals are not enough for that, because two
+  agencies can have the same ones: KSP gives a kerbal on EVA the mission number of the part it left.
+- The passenger who boards sends the whole vessel, but only the pilot decides about it. The pilot's game takes the kerbal and the
+  experiments it brought out of that copy, keeps its own parts, fuel, maneuvers and target, and sends its own vessel. If the
+  part that was boarded has left the vessel since then, the kerbal is in that part.
+- The kerbal lock goes to the player who updates the vessel.
 - With tooling, the server accepts the EVA and the boarding of a player's own kerbal also while a player of the same agency flies.
 
 ## The same kerbal again
@@ -79,7 +84,7 @@ A new message group `Aboard`:
 - `Prop`: a player holds a thing, let it go or used it up. It is named by the part and its number in the interior. After it was let go,
   its place is repeated ten times a second as long as it moves. Sent to the others aboard, reliably. Each game keeps a list and shows
   it also in interiors that are created later. Everybody sends the own things to a player who comes aboard, the pilot also those
-  of players who left. When the holder leaves, the thing stays where it is. One that flew 100 m away, through a wall that does not hold it, is gone. The server saves nothing: when nobody is aboard, all
+  of players who left. When the holder leaves or the vessel is built again, the thing stays where it is. One that flew 100 m away, through a wall that does not hold it, is gone. The server saves nothing: when nobody is aboard, all
   things are back in their first place, as in FreeIva.
 - `Memory`: which player left as which kerbal. The server sends all to a player who joins, and each change to everybody. The
   client chooses a kerbal with it, and the lock decides if two choose the same.

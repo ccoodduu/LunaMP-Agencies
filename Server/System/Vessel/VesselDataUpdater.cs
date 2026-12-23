@@ -76,6 +76,7 @@ namespace Server.System.Vessel
                     if (!isNewVessel && !VesselStoreSystem.VesselExists(vesselId)) return;
 
                     VesselStoreSystem.CurrentVessels.AddOrUpdate(vesselId, vessel, (key, existingVal) => vessel);
+                    KeepCrewOutside(vesselId, vessel);
                 }
             });
         }

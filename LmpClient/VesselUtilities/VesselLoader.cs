@@ -82,6 +82,7 @@ namespace LmpClient.VesselUtilities
 
             try
             {
+                CrewSeats.KeepOutside(newProto);
                 //Wire-side DiscoveryInfo defenders for newProto already ran in
                 //VesselSerializer.CreateSafeProtoVesselFromConfigNode. We deliberately
                 //do NOT call EnsureSafeDiscoveryInfo here: that pass exists to keep

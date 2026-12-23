@@ -146,6 +146,35 @@ public class AboardTest
         Assert.AreEqual("Bob Kerman", seen.Kerbal);
     }
 
+    /// <summary>
+    /// The pilot's game takes the kerbal out of the vessel, but it can be loading or have crashed.
+    /// </summary>
+    [TestMethod]
+    public async Task APassengerGoesOutsideAndThePilotDoesNotHearOfItAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        var token = deadline.Token;
+        await using var server = await ServerProcess.StartAsync(TestContext, token);
+        await using var pilot = Bot("Pilot");
+        await using var passenger = Bot("Passenger");
+        await pilot.ConnectAsync(server.Port, token);
+        await passenger.ConnectAsync(server.Port, token);
+        var station = Guid.NewGuid();
+        var outside = Guid.NewGuid();
+        string Vessel(Guid id, uint part, string type, params string[] crew) => AgencyVesselOwnershipTest.FixtureVessel(id, "Station", part)
+            .Replace("type = Ship", "type = " + type).Replace("parent = 0\n", "parent = 0\n" + string.Concat(crew.Select(c => $"crew = {c}\n")));
+        pilot.UploadVessel(station, Vessel(station, 1001, "Station", "Bill Kerman", "Bob Kerman"));
+        await passenger.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == station, token);
+        passenger.UploadVessel(outside, Vessel(outside, 1002, "EVA", "Bill Kerman"));
+        await pilot.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == outside, token);
+
+        await using var late = Bot("Late");
+        await late.ConnectAsync(server.Port, token);
+        late.RequestVessels();
+        var received = await late.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == station, token);
+        Assert.IsTrue(received.Text.Contains("Bob Kerman") && !received.Text.Contains("Bill Kerman"), received.Text);
+    }
+
     [TestMethod]
     public async Task ThePilotGivesTheControlsToAPlayerAboardAsync()
     {

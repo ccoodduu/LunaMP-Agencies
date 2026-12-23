@@ -49,21 +49,41 @@ namespace LmpClient.Systems.Aboard
         /// </summary>
         public static void KeepOutside(ProtoVessel received)
         {
+            var others = FlightGlobals.Vessels.Where(v => v != null && v.id != received.vesselID).ToList();
             if (received.vesselType == VesselType.EVA)
             {
-                foreach (var vessel in FlightGlobals.VesselsLoaded.Where(v => v.id != received.vesselID).ToList())
-                    foreach (var kerbal in vessel.GetVesselCrew().Where(k => Of(received).ContainsKey(k.name)).ToList())
-                        GoOutside(vessel, kerbal);
-                return;
+                var mission = received.protoPartSnapshots[0].missionID;
+                var outside = Of(received).Keys;
+                foreach (var vessel in others.Where(v => !v.isEVA))
+                {
+                    if (!vessel.loaded) TakeOut(vessel.protoVessel, mission, outside);
+                    else if (vessel.parts.Any(p => p.missionID == mission))
+                        foreach (var kerbal in vessel.GetVesselCrew().Where(k => outside.Contains(k.name) && !IsKerbal(PartOf(vessel, k)?.partInfo.name)).ToList())
+                            GoOutside(vessel, kerbal);
+                }
             }
+            else
+            {
+                foreach (var eva in others.Where(v => v.isEVA))
+                    TakeOut(received, eva.loaded ? eva.rootPart.missionID : eva.protoVessel.protoPartSnapshots[0].missionID, eva.GetVesselCrew().Select(k => k.name).ToList());
+            }
+        }
 
-            var outside = new HashSet<string>(FlightGlobals.Vessels.Where(v => v.isEVA && v.id != received.vesselID)
-                .SelectMany(v => v.GetVesselCrew()).Select(k => k.name));
-            foreach (var part in received.protoPartSnapshots)
+        /// <summary>
+        /// In a command seat the kerbal on EVA is a part of the vessel
+        /// </summary>
+        private static bool IsKerbal(string partName) => partName?.StartsWith("kerbalEVA") == true;
+
+        /// <param name="mission">KSP gives a kerbal on EVA the mission of the part it left. The name is not enough: agencies can have the same ones</param>
+        private static void TakeOut(ProtoVessel vessel, uint mission, ICollection<string> outside)
+        {
+            if (vessel == null || vessel.protoPartSnapshots.All(p => p.missionID != mission)) return;
+
+            foreach (var part in vessel.protoPartSnapshots.Where(p => !IsKerbal(p.partName)))
                 for (var i = part.protoCrewNames.Count - 1; i >= 0; i--)
                 {
                     if (!outside.Contains(part.protoCrewNames[i])) continue;
-                    LunaLog.Log($"[LMP]: {part.protoCrewNames[i]} is outside, not in {received.vesselName}");
+                    LunaLog.Log($"[LMP]: {part.protoCrewNames[i]} is outside, not in {vessel.vesselName}");
                     part.RemoveCrew(i);
                 }
         }

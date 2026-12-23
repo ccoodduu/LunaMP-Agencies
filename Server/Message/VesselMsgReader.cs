@@ -217,6 +217,7 @@ namespace Server.Message
                     // At the actual store write: a crew name leaving a stored craft may be about to board EVA.
                     if (existing) AgencyEconomyStore.RecordCrewDepartures(client, msgData.VesselId, parsed);
                     VesselStoreSystem.CurrentVessels[msgData.VesselId]=parsed;
+                    VesselDataUpdater.KeepCrewOutside(msgData.VesselId, parsed);
                     if(!existing && !topologyChild)
                     {
                         launched=parsed;
