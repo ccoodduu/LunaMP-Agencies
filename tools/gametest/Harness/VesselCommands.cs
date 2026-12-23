@@ -40,20 +40,6 @@ namespace LmpTestHarness
         }
 
         /// <summary>
-        /// Puts the active vessel the given meters higher, where it starts to fall.
-        /// </summary>
-        public static object Lift(string[] args)
-        {
-            var vessel = FlightGlobals.ActiveVessel;
-            vessel.IgnoreGForces(50);
-            // KSP puts a part back when the ground is between two positions, and over a kilometer it always is.
-            foreach (var part in vessel.parts.Where(p => p.collisionEnhancer)) part.collisionEnhancer.framesToSkip = 10;
-            vessel.SetPosition(vessel.transform.position + (Vector3)vessel.upAxis * (float)Number(args[0]));
-            SetVelocity(vessel, Vector3.zero);
-            return null;
-        }
-
-        /// <summary>
         /// Deploy, CutParachute or Repack, as with the buttons of the parachute.
         /// </summary>
         public static object Chute(string[] args)

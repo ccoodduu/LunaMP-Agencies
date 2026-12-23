@@ -50,7 +50,6 @@ namespace LmpTestHarness
             _verbs["skydiver"] = Skydiver;
             _verbs["parachute"] = Parachute;
             _verbs["recover"] = _ => { GameEvents.OnVesselRecoveryRequested.Fire(FlightGlobals.ActiveVessel); return null; };
-            _verbs["lift"] = VesselCommands.Lift;
             _verbs["chute"] = VesselCommands.Chute;
             _verbs["skills"] = args => HighLogic.CurrentGame.Parameters.CustomParams<GameParameters.AdvancedParams>().EnableKerbalExperience = bool.Parse(args[0]);
             _verbs["sea"] = _ => Sea();

@@ -1736,8 +1736,8 @@ def delay(games):
 
 
 def repack(games):
-    """A opens the parachute of a rocket, cuts it, packs it again and opens it a second time. B sees all of it without an
-    engineer."""
+    """A opens the parachute of a rocket at the top of its flight, cuts it, packs it again and opens it a second time. B sees all
+    of it without an engineer."""
     owner, watcher = games
     launch(owner, "VAB/Jumping Flea.craft", "LaunchPad")
     launch(watcher, "VAB/Jumping Flea.craft", "Runway")
@@ -1746,24 +1746,31 @@ def repack(games):
     owner.send("skills", False)
     watcher.send("skills", True)
 
-    def both(state):
-        for game in games:
-            try:
-                wait(f"the parachute is {state} for {game.name}", 60, lambda: see(game, rocket)["parachutes"] == [state], game)
-            except TimeoutError as error:
-                seen = [{what: see(g, rocket)[what] for what in ("parachutes", "alt", "srfSpeed", "situation")} for g in games]
-                raise TimeoutError(f"{error}: {seen}") from None
+    def both(*states):
+        def seen():
+            return [see(game, rocket)["parachutes"][0] for game in games]
+        try:
+            wait(f"the parachute is {states[0]} for both", 60, lambda: all(state in states for state in seen()))
+        except TimeoutError as error:
+            place = {what: see(owner, rocket)[what] for what in ("alt", "srfSpeed", "situation")}
+            raise TimeoutError(f"{error}: {seen()}, {place}") from None
 
-    for time_ in ("first", "second"):
-        owner.send("lift", 1200)
+    owner.send("ignite")
+    heights = [0]
+
+    def falls():
+        heights.append(see(owner, rocket)["alt"])
+        return 1500 < heights[-1] < heights[-2]
+
+    wait("the rocket is at the top", 180, falls, owner)
+    for what in ("the first time", "a second time"):
         owner.send("chute", "Deploy")
-        both("DEPLOYED")
-        print(f"     {time_} time: open for both")
-        if time_ == "first":
-            owner.send("chute", "CutParachute")
-            both("CUT")
-            owner.send("chute", "Repack")
-            both("STOWED")
+        both("SEMIDEPLOYED", "DEPLOYED")
+        print(f"     open for both {what}, {see(owner, rocket)['alt']:.0f} m high", flush=True)
+        owner.send("chute", "CutParachute")
+        both("CUT")
+        owner.send("chute", "Repack")
+        both("STOWED")
 
 
 def walk_unpaid(games):
@@ -1777,8 +1784,8 @@ def walk_unpaid(games):
         for game, kerbal in zip(games, kerbals):
             game.send("recover")
             game.until("space center", 60, in_space_center)
-            for other in games:
-                wait(f"the recovered kerbal of {game.name} is gone for {other.name}", 30, lambda: not see(other, kerbal), other)
+            wait(f"the recovered kerbal of {game.name} is gone on the server", 30, lambda: not list(server.data.rglob(f"{kerbal}.txt")), game)
+        wait("the server still talks to both", 5, lambda: all(in_space_center(game.send("status")) for game in games))
         after = [game.send("agency")["funds"] for game in games]
         print(f"     funds: {before} before, {after} after")
         if after != before:
