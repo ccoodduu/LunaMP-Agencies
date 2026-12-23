@@ -59,7 +59,7 @@ namespace LmpTestHarness
                 ["state"] = eva.fsm?.currentStateName,
                 ["remote"] = remote && remote.enabled,
                 ["clip"] = MainClip(animation),
-                ["playing"] = Playing(animation).ToDictionary(s => s.name, s => Math.Round(s.weight, 2)),
+                ["playing"] = Playing(animation).GroupBy(s => s.name).ToDictionary(s => s.Key, s => Math.Round(s.Max(copy => copy.weight), 2)),
                 ["jetpack"] = eva.JetpackDeployed,
                 ["thrusters"] = eva.part.fxGroups.Where(g => g.Active).Select(g => g.name).OrderBy(n => n).ToList(),
                 ["lamp"] = eva.headLamp.activeSelf,

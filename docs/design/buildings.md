@@ -11,10 +11,10 @@ says for every player in which building they are, also when they entered it from
 **How.** Mission control, R&D, administration and the astronaut complex are windows. KSP opens them in the overview only, but they work over
 the flight, so the player stays there: no loading, the kerbal is never unloaded, and nothing changes for its vessel or its locks. The VAB, the
 SPH and the tracking station are scenes. There the game leaves the flight as KSP does, and when the player leaves the building LMP
-loads the flight with the kerbal instead of the overview.
+loads the flight with the kerbal instead of the overview. The craft on the drawing board stays there for the next visit, as in KSP.
 
 **Where the doors are.** Every level of a building is another model, so `LmpCommon/Ksc/KscDoors.cs` has the doors for each level, measured
-from the models. The level is the one that the own agency has.
+from the models. The level is the one that the own agency has. Close to a door the key does not climb the steps, as it would in KSP.
 
 **Who decides.** Each client for its own kerbal. While the player is in a scene, the client keeps the locks (control, update, kerbal) of the
 waiting kerbal. So nobody else can take it, push it or see it fall, and its name stays above it. A launch or flying another vessel gives them

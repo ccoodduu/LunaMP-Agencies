@@ -4320,12 +4320,16 @@ def buildings_until(game, what, timeout, condition):
     return seen
 
 
+def go_to_door(game, building, door=0, meters=2):
+    wait(f"physics starts for {game.name}", 60, lambda: not active(game)["packed"], game)
+    game.send("godoor", building, door, meters)
+
+
 def go_in(game, building, door=0):
     """Stands before a door, reads the prompt and presses the key. Answers where the kerbal was and how much EVA fuel it had."""
-    wait(f"physics starts for {game.name}", 60, lambda: not active(game)["packed"], game)
-    game.send("godoor", building, door)
+    go_to_door(game, building, door)
     prompt = buildings_until(game, f"the prompt at the door of {building}", 20, lambda s: s["prompts"])["prompts"]
-    if "Enter" not in prompt[0]:
+    if len(prompt) != 1 or "Enter" not in prompt[0]:
         raise AssertionError(f"{game.name} cannot enter {building}: {prompt}")
     before = active(game), game.send("buildings")["fuel"]
     game.send("hold", "EVA_Use", 0.1)
@@ -4339,6 +4343,7 @@ OPENS_WINDOW = ("MissionControl", "AstronautComplex", "Administration", "Researc
 def is_inside(game, building):
     if building in SCENES:
         game.until(f"is in {building}", 60, lambda s: s["scene"] == SCENES[building] and s["sceneAge"] > 1)
+        buildings_until(game, f"can use {building}", 15, lambda s: s["here"] == building and "LMP_KscBuilding" not in s["locks"])
     else:
         buildings_until(game, f"{building} opens", 15, lambda s: s["screens"] and s["here"] == building)
 
@@ -4366,7 +4371,7 @@ def waits_at_door(watcher, visitor, kerbal, building):
 
 
 def came_out(visitor, watcher, kerbal, place, fuel):
-    """The visitor has the kerbal back where it was, can walk with it, and the watcher sees that."""
+    """The visitor has the kerbal back where it went in, can walk with it, and the watcher sees that."""
     visitor.until("is on foot again", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
     buildings_until(visitor, "nothing of the building is left", 15, lambda s: s["here"] == "None" and not s["screens"] and "LMP_KscBuilding" not in s["locks"])
     back = active(visitor)
@@ -4392,9 +4397,9 @@ def buildings(games):
         wait(f"{game.name} sees the other kerbal", 60, lambda: see(game, other) and see(game, other)["loaded"], game)
 
     for building in OPENS_WINDOW:
-        watcher.send("godoor", building, 0, 7)
+        go_to_door(watcher, building, meters=7)
         if not career and building != "AstronautComplex":
-            visitor.send("godoor", building, 0)
+            go_to_door(visitor, building)
             closed = buildings_until(visitor, f"the prompt at {building}", 20, lambda s: s["prompts"])["prompts"]
             visitor.send("hold", "EVA_Use", 0.1)
             time.sleep(2)
@@ -4410,7 +4415,7 @@ def buildings(games):
         came_out(visitor, watcher, mine, place, fuel)
 
     for building in SCENES:
-        watcher.send("godoor", building, 0, 7)
+        go_to_door(watcher, building, meters=7)
         place, fuel = go_in(visitor, building)
         is_inside(visitor, building)
         print(f"     {watcher.name} sees {waits_at_door(watcher, visitor, mine, building)['tag']['text']!r}", flush=True)
@@ -4468,7 +4473,7 @@ def leave_buildings(games):
     watcher.send("disconnect")
     join(watcher)
     goes_on_with(watcher, theirs)
-    watcher.send("godoor", "VehicleAssembly", 0, 9)
+    go_to_door(watcher, "VehicleAssembly", meters=9)
     waits_at_door(watcher, visitor, mine, "VehicleAssembly")
     print(f"     {watcher.name} joined later and sees the kerbal at the door", flush=True)
 
@@ -4504,7 +4509,7 @@ def leave_buildings(games):
 
     visitor.send("demolish", "AstronautComplex", "destroy")
     for game in games:
-        game.send("godoor", "AstronautComplex", 0, 3.5)
+        go_to_door(game, "AstronautComplex", meters=3.5)
         text = buildings_until(game, "the prompt at the ruin", 30, lambda s: s["prompts"])["prompts"][0]
         game.send("hold", "EVA_Use", 0.1)
         time.sleep(2)
@@ -4526,8 +4531,9 @@ def while_in_vab(games):
     watcher.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION" and s["sceneAge"] > 2)
 
     place = go_in(visitor, "VehicleAssembly")
-    is_inside(visitor, "VehicleAssembly")
+    visitor.until("the VAB opens", 60, lambda s: s["scene"] == "EDITOR")
     watcher.send("terminate", old)
+    is_inside(visitor, "VehicleAssembly")
     launch(watcher, "VAB/Jumping Flea.craft", "Runway")
     new = active(watcher)["id"]
     time.sleep(12)

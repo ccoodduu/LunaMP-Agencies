@@ -59,6 +59,11 @@ namespace LmpClient.Systems.KscWalk
         public override string SystemName { get; } = nameof(KscBuildingSystem);
 
         /// <summary>
+        /// The prompt is on the screen, or the kerbal is about to go in.
+        /// </summary>
+        public bool AsksToEnter { get; private set; }
+
+        /// <summary>
         /// The building that this player is in, whether on foot or from the overview.
         /// </summary>
         public KscBuilding Current
@@ -139,6 +144,7 @@ namespace LmpClient.Systems.KscWalk
 
         private void WatchTheDoors()
         {
+            AsksToEnter = _entering != KscBuilding.None;
             if (!HighLogic.LoadedSceneIsFlight || !FlightGlobals.ready) return;
 
             if (_window != KscBuilding.None)
@@ -170,6 +176,7 @@ namespace LmpClient.Systems.KscWalk
             else if (!IsOpen(building)) Prompt(string.Format(Text.Closed, name));
             else
             {
+                AsksToEnter = true;
                 Prompt(string.Format(Text.Enter, name, GameSettings.EVA_Use.name));
                 if (!GameSettings.EVA_Use.GetKeyDown()) return;
 
