@@ -1256,7 +1256,7 @@ def dock_behind(games):
 def dock_refused(games):
     """Vessels that belong to agencies, and the server sees a docking differently than the player who docked. First it refuses it:
     both players get two vessels again, stay connected and can dock afterwards. Then a version of the station from before the docking
-    comes late, and at last a part breaks off before the server answered."""
+    comes late, a part breaks off before the server answered, and at last the player leaves the flight before that."""
     host, guest = games
 
     def in_flight():
@@ -1319,6 +1319,18 @@ def dock_refused(games):
         finally:
             print(f"     broke off: {seen(host)}, {seen(guest)}")
         in_flight()
+
+        host.send("undock")
+        apart = agree(games, "both see two vessels", 30, two_vessels)
+        other, = set(apart) - {station}
+        host.send("retreat", other, 30)
+        time.sleep(3)
+        host.send("lateanswer", 10)
+        dock(host, other, guest, lambda: not host.send("dockingfault"))
+        to_space_center(host)
+        print(f"     A left before the answer: {host.send('pilot', station)} flies the station")
+        time.sleep(10)
+        wait("A gives the station up", 10, lambda: all(game.send("pilot", station) != f"Player{host.name}" for game in games))
     finally:
         for game in games:
             to_space_center(game)

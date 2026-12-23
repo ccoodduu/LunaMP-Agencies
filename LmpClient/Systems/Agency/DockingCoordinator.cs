@@ -223,6 +223,7 @@ namespace LmpClient.Systems.Agency
         {
             VesselPublicationGuard.Complete(ended.OperationId);
             InputLockManager.RemoveControlLock(InputLock);
+            if (!HighLogic.LoadedSceneIsFlight) VesselLockSystem.Singleton.ReleaseLocksOfLeftFlight();
         }
         /// <summary>
         /// The server refused the docking. It sent both vessels as it has them before this answer, so put them back

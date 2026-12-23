@@ -2,10 +2,12 @@ using System;
 using System.Linq;
 using HarmonyLib;
 using LmpClient.Network;
+using LmpClient.Systems.Agency;
 using LmpClient.Systems.VesselCoupleSys;
 using LmpClient.Systems.VesselProtoSys;
 using LmpClient.VesselUtilities;
 using LmpCommon.Message.Data.Vessel;
+using UnityEngine;
 
 namespace LmpTestHarness
 {
@@ -16,6 +18,7 @@ namespace LmpTestHarness
     {
         private static bool _losePermission, _breakOff;
         private static VesselProtoMsgData _oldCopy;
+        private static float _delay, _noAnswerUntil;
 
         public static object LosePermission(string[] args)
         {
@@ -42,8 +45,23 @@ namespace LmpTestHarness
             return copy.NumBytes;
         }
 
+        /// <summary>
+        /// The server's answer to the next docking is handled so many seconds later.
+        /// </summary>
+        public static object LateAnswer(string[] args)
+        {
+            _delay = float.Parse(args[0], System.Globalization.CultureInfo.InvariantCulture);
+            return null;
+        }
+
         /// <summary>True until the docking came</summary>
-        public static object Waiting(string[] args) => _losePermission || _breakOff || _oldCopy != null;
+        public static object Waiting(string[] args) => _losePermission || _breakOff || _oldCopy != null || _delay > 0;
+
+        [HarmonyPatch(typeof(VesselOwnershipClient), "Tick")]
+        private static class SlowLine
+        {
+            private static bool Prefix() => Time.realtimeSinceStartup > _noAnswerUntil;
+        }
 
         [HarmonyPatch(typeof(VesselCoupleMessageSender), "SendVesselCouple")]
         private static class BeforeTheAnswer
@@ -56,6 +74,9 @@ namespace LmpTestHarness
 
             private static void Postfix()
             {
+                if (_delay > 0) _noAnswerUntil = Time.realtimeSinceStartup + _delay;
+                _delay = 0;
+
                 if (_oldCopy != null)
                 {
                     var queue = new VesselProtoQueue();

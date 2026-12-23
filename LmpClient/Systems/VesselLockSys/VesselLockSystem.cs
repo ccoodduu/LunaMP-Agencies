@@ -102,6 +102,11 @@ namespace LmpClient.Systems.VesselLockSys
             VesselLockEvents.OnVesselChange(FlightGlobals.ActiveVessel);
         }
 
+        /// <summary>
+        /// While the server has not confirmed a docking we cannot release locks. Call it when the player left the flight in the meantime
+        /// </summary>
+        public void ReleaseLocksOfLeftFlight() => VesselLockEvents.LevelLoaded(HighLogic.LoadedScene);
+
         public void StartSpectating(Guid spectatingVesselId)
         {
             VesselCommon.IsSpectating = true;
