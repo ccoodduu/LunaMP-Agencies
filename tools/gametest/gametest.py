@@ -1500,8 +1500,8 @@ def aboard(games):
             raise AssertionError(f"the players see other seats: {seats}")
 
         # A kerbal without a player fills the pilot's part. Then a report comes that the passenger sits there.
-        other = next(k for k, c in before["crew"].items() if c["player"] is None)
         cabin, old_seat = before["crew"][own]["part"], before["crew"][own]["seat"]
+        other = next(k for k, c in before["crew"].items() if c["player"] is None and c["part"] != cabin)
         pilot.send("seat", other, cabin, old_seat)
         parts = pilot.send("seat", own, cabin, old_seat)
         print(f"     in a full part {own} and {other} change places: {parts[own] == cabin and parts[other] == part}, {len(parts)} kerbals aboard")
