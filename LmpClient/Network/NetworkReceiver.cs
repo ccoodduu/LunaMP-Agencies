@@ -19,6 +19,7 @@ using LmpClient.Systems.PlayerConnection;
 using LmpClient.Systems.Scenario;
 using LmpClient.Systems.Screenshot;
 using LmpClient.Systems.SettingsSys;
+using LmpClient.Systems.SharedEditor;
 using LmpClient.Systems.ShareAchievements;
 using LmpClient.Systems.ShareContracts;
 using LmpClient.Systems.ShareExperimentalParts;
@@ -309,6 +310,9 @@ namespace LmpClient.Network
                     break;
                 case ServerMessageType.Marker:
                     MarkerSystem.Singleton.EnqueueMessage(msg);
+                    break;
+                case ServerMessageType.Editor:
+                    SharedEditorSystem.Singleton.EnqueueMessage(msg);
                     break;
                 case ServerMessageType.Logbook:
                     LogbookSystem.Singleton.EnqueueMessage(msg);

@@ -31,3 +31,5 @@ it has passed, and note the result in STATUS.md.
     Manager: Steam shows KSP as closed, the server runs on, and the next start of KSP finds it. Press *Stop* in Steam while hosting: the server
     saves and ends. Log off while the server runs: afterwards at most half a minute is missing.
 14. **Things in the hand with FreeIva.** One player holds something, the other sees it move with the hand and where it is put down.
+15. **Building one craft together.** Two players in the VAB, one also in the SPH later: both place, move and remove parts, with symmetry, and one
+    undoes. Nothing vanishes, and the frame rate stays playable with a large rocket.

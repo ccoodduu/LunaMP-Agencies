@@ -138,16 +138,19 @@ namespace LmpTestHarness
             _verbs["joinagency"] = AgencyCommands.Join;
             _verbs["acceptjoin"] = _ => AgencyCommands.AcceptJoin();
             _verbs["editor"] = _ => DlcCommands.Editor();
+            EditorCommands.Register(_verbs);
+            _verbs["click"] = a => MouseCommands.Click(this, string.Join(" ", a));
+            _verbs["clicked"] = _ => MouseCommands.State;
             _verbs["hiddenparts"] = _ => DlcCommands.HiddenParts();
             _verbs["refusedparts"] = _ => DlcCommands.RefusedParts();
-            _verbs["plan"] = PlanCommands.Plan;
+            _verbs["maneuver"] = PlanCommands.Plan;
             _verbs["plans"] = _ => PlanCommands.State();
             _verbs["map"] = PlanCommands.Map;
             _verbs["target"] = PlanCommands.Target;
             _verbs["marker"] = MarkerCommands.Marker;
             _verbs["markers"] = _ => MarkerCommands.State();
             _verbs["openwindow"] = OpenWindow;
-            _verbs["report"] = MissionCommands.Report;
+            _verbs["flight_report"] = MissionCommands.Report;
             _verbs["flights"] = _ => MissionCommands.Flights();
             _verbs["throttle"] = MissionCommands.Throttle;
             _verbs["drain"] = MissionCommands.Drain;
@@ -586,6 +589,20 @@ namespace LmpTestHarness
             {
                 if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null && !OnlyScreenshots) return true;
                 __result = new object[0].GetEnumerator();
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// The same for the pictures that KSP draws of a saved craft and of the part in the hand
+        /// </summary>
+        [HarmonyPatch(typeof(ShipConstruction), "RenderCamera")]
+        private static class NoPicturesWithoutGraphics
+        {
+            private static bool Prefix(int width, int height, ref Texture2D __result)
+            {
+                if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null) return true;
+                __result = new Texture2D(width, height, TextureFormat.ARGB32, false);
                 return false;
             }
         }

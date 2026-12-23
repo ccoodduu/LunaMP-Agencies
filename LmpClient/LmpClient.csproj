@@ -345,6 +345,12 @@
     <Compile Include="Windows\MissionControl\FlightReport.cs" />
     <Compile Include="Windows\MissionControl\MissionControlTexts.cs" />
     <Compile Include="Windows\MissionControl\MissionControlWindow.cs" />
+    <Compile Include="Harmony\CraftNumbers.cs" />
+    <Compile Include="Harmony\EditorLogic_RestoreState.cs" />
+    <Compile Include="Systems\SharedEditor\EditorCraft.cs" />
+    <Compile Include="Systems\SharedEditor\SharedEditorMessageHandler.cs" />
+    <Compile Include="Systems\SharedEditor\SharedEditorMessageSender.cs" />
+    <Compile Include="Systems\SharedEditor\SharedEditorSystem.cs" />
     <Compile Include="Systems\Logbook\LogbookMessageHandler.cs" />
     <Compile Include="Systems\Logbook\LogbookMessageSender.cs" />
     <Compile Include="Systems\Logbook\LogbookSystem.cs" />
