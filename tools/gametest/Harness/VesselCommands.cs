@@ -71,6 +71,24 @@ namespace LmpTestHarness
             return null;
         }
 
+        /// <summary>
+        /// Lifts the active vessel by the given meters and lets it sink on its parachutes, open from the start.
+        /// </summary>
+        public static object Sink(string[] args)
+        {
+            var vessel = FlightGlobals.ActiveVessel;
+            vessel.SetPosition(vessel.transform.position + (Vector3)vessel.upAxis * (float)Number(args[0]));
+            SetVelocity(vessel, Vector3.zero);
+            foreach (var parachute in vessel.FindPartModulesImplementing<ModuleParachute>())
+            {
+                parachute.deployAltitude = (float)Number(args[0]) * 2;
+                parachute.part.force_activate();
+                parachute.Deploy();
+            }
+
+            return null;
+        }
+
         public static object Crash()
         {
             foreach (var part in FlightGlobals.ActiveVessel.parts.ToArray()) part.explode();

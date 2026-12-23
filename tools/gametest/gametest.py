@@ -1198,7 +1198,7 @@ def goback(games):
 
     went_back = time.time()
     server.type("/goback before the crash", "All systems up and running")
-    expect_clock_stood_still(come_back(games), saved, 3)
+    expect_clock_stood_still(come_back(games, late=other), saved, 3)
     for game, vessel in zip(games, own):
         fly(game, vessel)
     after = agree(games, "both see both vessels again", 30, two_vessels)
@@ -1502,35 +1502,40 @@ def warp(games):
 
 
 def fasttime(games):
-    """Two rockets fly side by side in the upper atmosphere, where a warp on rails is not possible. A asks for 3x and B accepts: for 20 s
-    both games simulate three times as fast. Afterwards the clocks agree, and both see both rockets at the same distance. Then B's
-    computer is too slow, and time runs normally for both instead of leaving B behind."""
+    """Two rockets sink on their parachutes, where a warp on rails is not possible. A asks for 3x and B accepts: for 20 s both games
+    simulate three times as fast. Afterwards the clocks agree, and both see both rockets in the same places. Then B's computer is too
+    slow, and time runs normally for both instead of leaving B behind."""
     first, second = games
-    for game in games:
-        launch(game, STATION, "LaunchPad")
-        game.send("orbit", 60)
-        wait(f"{game.name} is in the air", 30, lambda: active(game)["alt"] > 50_000 and not active(game)["packed"], game)
-    rendezvous(first, second)
+    for game, site in zip(games, ("LaunchPad", "Runway")):
+        launch(game, "VAB/Jumping Flea.craft", site)
     own = [active(game)["id"] for game in games]
     before = agree(games, "both see two vessels", 20, two_vessels)
+    for game in games:
+        game.send("sink", 3000)
+    for game in games:
+        wait(f"{game.name} sinks slowly", 60, lambda: active(game)["alt"] > 1000 and 1 < active(game)["srfSpeed"] < 15, game)
 
     def clocks():
         return [game.send("clock") for game in games]
 
-    def distances():
-        return first.send("distance", own[1]), second.send("distance", own[0])
+    def places():
+        """How far each rocket is from where its own game has it, for the other player."""
+        return [math.dist((0, mine["alt"]), (meters(mine, theirs), theirs["alt"])) for mine, theirs in
+                ((see(owner, vessel), see(watcher, vessel)) for owner, watcher, vessel in ((first, second, own[0]), (second, first, own[1])))]
 
     def same_time_and_place(label):
-        time.sleep(3)
-        seen, far = clocks(), distances()
-        apart = abs(seen[0]["difference"] - seen[1]["difference"])
-        print(f"     {label}: clocks {apart * 1000:.0f} ms apart, rockets {far[0]:.2f} m from each other for {first.name}, {far[1]:.2f} m for {second.name}")
-        if apart > 0.1 or any(c["rate"] != 1 or c["index"] != 0 for c in seen):
-            raise AssertionError(f"not the same time after {label}: {seen}")
-        if abs(far[0] - far[1]) > 1:
+        wait(f"both have the same time after {label}", 20, lambda: (c := clocks()) and abs(c[0]["difference"] - c[1]["difference"]) < 0.1
+             and all(x["rate"] == 1 and x["index"] == 0 and x["subspace"] != -1 for x in c))
+        time.sleep(1)
+        seen, far, heights = clocks(), places(), [active(game)["alt"] for game in games]
+        print(f"     {label}: clocks {abs(seen[0]['difference'] - seen[1]['difference']) * 1000:.0f} ms apart, the rockets are {heights[0]:.0f} and "
+              f"{heights[1]:.0f} m high, and {far[0]:.1f} and {far[1]:.1f} m from there for the other player")
+        # They sink with 7 m/s, are asked one after the other, and LMP shows the other one a quarter of a second later.
+        if max(far) > 10:
             raise AssertionError(f"not the same places after {label}: {far}")
         if agree(games, "both still see both rockets", 10, two_vessels) != before:
             raise AssertionError(f"{before} became {crew_and_parts(vessels(first))}")
+        return heights
 
     def ask_for(index):
         wait("KSP has no other warp in the air", 10, lambda: first.send("clock")["mode"] == "LOW", first)
@@ -1543,18 +1548,23 @@ def fasttime(games):
     same_time_and_place("before")
     ask_for(2)
     wait("both run at 3x", 10, lambda: all(c["rate"] == 3 and c["mode"] == "LOW" for c in clocks()))
-    started = [(time.time(), game.send("clock")["ut"]) for game in games]
+    started = [(time.time(), game.send("dump")) for game in games]
     worst, unlike = 0, 0
     while time.time() - started[0][0] < 20:
         worst = max(worst, *(abs(c["planned"]) for c in clocks()))
-        unlike = max(unlike, abs(distances()[0] - distances()[1]))
+        unlike = max(unlike, *places())
         for game in games:
             if any(not v["loaded"] or v["packed"] for v in vessels(game).values() if v["id"] in own):
                 raise AssertionError(f"{game.name} has a rocket on rails: {vessels(game)}")
-    speeds = [(game.send("clock")["ut"] - ut) / (time.time() - at) for game, (at, ut) in zip(games, started)]
-    print(f"     for 20 s time ran {speeds[0]:.2f}x and {speeds[1]:.2f}x as fast, at most {worst:.2f} s from the plan, distances differed by up to {unlike:.2f} m")
+    ended = [(time.time(), game.send("dump")) for game in games]
+    speeds = [(late["ut"] - early["ut"]) / (then - at) for (at, early), (then, late) in zip(started, ended)]
+    sinks = [(flying(early, v)["alt"] - flying(late, v)["alt"]) / (late["ut"] - early["ut"]) for (_, early), (_, late), v in zip(started, ended, own)]
+    print(f"     for 20 s time ran {speeds[0]:.2f}x and {speeds[1]:.2f}x as fast, at most {worst:.2f} s from the plan. The rockets sank with {sinks[0]:.1f} "
+          f"and {sinks[1]:.1f} m/s of game time, and were up to {unlike:.1f} m from their place for the other player")
     if any(abs(speed - 3) > 0.15 for speed in speeds) or worst > 1:
         raise AssertionError("the games did not follow the plan")
+    if any(not 3 < sink < 15 for sink in sinks) or unlike > 25:
+        raise AssertionError("the rockets did not move as they should")
     second.send("rate", 0)
     wait("B stopped it for both", 5, lambda: all(c["state"] == "Idle" for c in clocks()))
     same_time_and_place("20 s at 3x")
@@ -1568,8 +1578,8 @@ def fasttime(games):
         second.send("slow", 0)
     first.send("rate", 0)
     wait("A stopped it for both", 5, lambda: all(c["state"] == "Idle" for c in clocks()))
-    time.sleep(10)
-    same_time_and_place("a slow computer")
+    if min(same_time_and_place("a slow computer")) < 200:
+        raise AssertionError("the rockets have landed, so this proves nothing")
 
 
 def same_funds(game, other, agency_id):
