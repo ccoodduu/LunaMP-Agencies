@@ -149,6 +149,17 @@ namespace HeadlessTest.Infrastructure
             await RunAsync(cancellationToken, null, options);
         }
 
+        /// <summary>
+        /// Asks the server to end the way "docker stop", systemd and a reboot do, and returns its exit code. Only the process that was started
+        /// hears of it.
+        /// </summary>
+        public async Task<int> StopWithSignalAsync(string signal, CancellationToken cancellationToken)
+        {
+            using (var kill = Process.Start("kill", $"-s {signal} {_process.Id}")) await kill.WaitForExitAsync(cancellationToken);
+            await _process.WaitForExitAsync(cancellationToken).WaitAsync(TimeSpan.FromSeconds(20), cancellationToken);
+            return _process.ExitCode;
+        }
+
         public async Task KillAsync(CancellationToken cancellationToken)
         {
             if (!_process.HasExited) _process.Kill(entireProcessTree: true);

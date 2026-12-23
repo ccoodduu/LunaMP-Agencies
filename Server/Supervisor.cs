@@ -36,10 +36,14 @@ namespace Server
         {
             // Otherwise the console only passes on the letters of its code page
             if (OperatingSystem.IsWindows() && !Console.IsInputRedirected) Console.InputEncoding = Encoding.Unicode;
-            StartChild(arguments);
             using var interrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, Stop);
             using var terminate = PosixSignalRegistration.Create(PosixSignal.SIGTERM, Stop);
             using var hangUp = PosixSignalRegistration.Create(PosixSignal.SIGHUP, Stop);
+            lock (ChildLock)
+            {
+                if (_stopping != null) return 0;
+                StartChild(arguments);
+            }
             new Thread(PassOnWhatIsTyped) { IsBackground = true }.Start();
             while (true)
             {
@@ -76,6 +80,7 @@ namespace Server
         {
             lock (ChildLock)
             {
+                if (_child == null) return;
                 try
                 {
                     _child.StandardInput.WriteLine(line);
