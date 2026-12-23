@@ -75,6 +75,7 @@ namespace Server.System.Vessel
                     // non-permanent removal hits can come back.
                     if (!isNewVessel && !VesselStoreSystem.VesselExists(vesselId)) return;
 
+                    KeepFlightPlan(vesselId, vessel);
                     VesselStoreSystem.CurrentVessels.AddOrUpdate(vesselId, vessel, (key, existingVal) => vessel);
                 }
             });

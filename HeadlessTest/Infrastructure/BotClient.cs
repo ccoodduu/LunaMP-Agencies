@@ -3,6 +3,7 @@ using LmpCommon;
 using LmpCommon.Aboard;
 using LmpCommon.Agency;
 using LmpCommon.Enums;
+using LmpCommon.Maneuvers;
 using LmpCommon.Message;
 using LmpCommon.Message.Client;
 using LmpCommon.Message.Base;
@@ -76,6 +77,7 @@ internal sealed record ProgressSnapshot(int Generation, string Kind) : BotSnapsh
 internal sealed record LocksSnapshot(int Generation, IReadOnlyList<string> Locks) : BotSnapshot(Generation);
 internal sealed record AvatarSnapshot(int Generation, string Kerbal, string Player, bool Taken) : BotSnapshot(Generation);
 internal sealed record AboardSnapshot(int Generation, Guid VesselId, string Player, string Kerbal, float X) : BotSnapshot(Generation);
+internal sealed record FlightPlanSnapshot(int Generation, Guid VesselId, IReadOnlyList<PlannedManeuver> Maneuvers) : BotSnapshot(Generation);
 internal sealed record HatchSnapshot(int Generation, Guid VesselId, uint Part, bool Open) : BotSnapshot(Generation);
 internal sealed record ControlRequestSnapshot(int Generation, Guid VesselId, string Player) : BotSnapshot(Generation);
 internal sealed record ControlRefusedSnapshot(int Generation, Guid VesselId, string Player) : BotSnapshot(Generation);
@@ -243,6 +245,7 @@ internal sealed class BotClient : IAsyncDisposable
         d.EconomyLaunchId = d.EconomyLaunchToken = d.EconomyParentVesselId = d.EconomySplitOperationId = d.TradeEntitlementId = Guid.Empty;
         d.EconomyManifestIndices = Array.Empty<int>(); d.EconomySplitParentData = Array.Empty<byte>(); d.EconomyEvaCrew = null; d.EconomyCargo = null;
     });
+    public void SendPlan(Guid vessel, params PlannedManeuver[] maneuvers) => Send<VesselCliMsg, VesselFlightPlanMsgData>(d => { d.VesselId = vessel; d.Maneuvers = maneuvers; });
     public Guid OwnershipCommand(VesselOwnershipOperation operation, Guid vessel, Guid target = default, VesselDockingPolicy policy = VesselDockingPolicy.Nobody)
     {
         var request = Guid.NewGuid();
@@ -489,6 +492,7 @@ internal sealed class BotClient : IAsyncDisposable
         LockReleaseMsgData d when d.Lock.Type == LockType.Avatar => new AvatarSnapshot(generation, d.Lock.KerbalName, d.Lock.PlayerName, false),
         LockListReplyMsgData d => new LocksSnapshot(generation, Array.AsReadOnly(d.Locks.Take(d.LocksCount).Select(l => l.ToString()).ToArray())),
         AboardStateMsgData d => new AboardSnapshot(generation, d.VesselId, d.PlayerName, d.KerbalName, d.Position[0]),
+        VesselFlightPlanMsgData d => new FlightPlanSnapshot(generation, d.VesselId, Array.AsReadOnly(d.Maneuvers)),
         AboardHatchMsgData d => new HatchSnapshot(generation, d.VesselId, d.PartFlightId, d.Open),
         AboardControlRequestMsgData d => new ControlRequestSnapshot(generation, d.VesselId, d.PlayerName),
         AboardControlAnswerMsgData d => new ControlRefusedSnapshot(generation, d.VesselId, d.PlayerName),

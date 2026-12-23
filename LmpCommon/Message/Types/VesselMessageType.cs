@@ -18,5 +18,6 @@
         Couple = 13,
         Undock = 14,
         Eva = 15,
+        FlightPlan = 16,
     }
 }

@@ -24,11 +24,6 @@ namespace LmpClient.Systems.VesselProtoSys
 
         private static readonly HashSet<Guid> QueuedVesselsToSend = new HashSet<Guid>();
 
-        /// <summary>
-        /// Tracks last-sent maneuver node signatures per vessel to detect dV edits between ticks.
-        /// </summary>
-        private static readonly Dictionary<Guid, string> ManeuverSignatures = new Dictionary<Guid, string>();
-
         public readonly HashSet<Guid> VesselsUnableToLoad = new HashSet<Guid>();
 
         public ConcurrentDictionary<Guid, VesselProtoQueue> VesselProtos { get; } = new ConcurrentDictionary<Guid, VesselProtoQueue>();
@@ -101,7 +96,6 @@ namespace LmpClient.Systems.VesselProtoSys
             VesselProtos.Clear();
             VesselsUnableToLoad.Clear();
             QueuedVesselsToSend.Clear();
-            ManeuverSignatures.Clear();
             LastBroadcastDriftPartCount.Clear();
             LocalTopologyTracker.ClearAll();
         }
@@ -122,14 +116,10 @@ namespace LmpClient.Systems.VesselProtoSys
                 if (ShouldBroadcastDriftFor(FlightGlobals.ActiveVessel))
                     MessageSender.SendVesselMessage(FlightGlobals.ActiveVessel, reason: "Part count drift (active vessel)");
 
-                CheckAndSendManeuverChanges(FlightGlobals.ActiveVessel);
-
                 foreach (var vessel in VesselCommon.GetSecondaryVessels())
                 {
                     if (ShouldBroadcastDriftFor(vessel))
                         MessageSender.SendVesselMessage(vessel, reason: "Part count drift (secondary vessel)");
-
-                    CheckAndSendManeuverChanges(vessel);
                 }
             }
             catch (Exception e)
@@ -156,48 +146,6 @@ namespace LmpClient.Systems.VesselProtoSys
 
             LastBroadcastDriftPartCount[vessel.id] = liveCount;
             return true;
-        }
-
-        /// <summary>
-        /// Compare current maneuver-node signature with the last-sent signature and
-        /// broadcast when it changes (covers dV edits where KSP raises no event).
-        /// </summary>
-        private void CheckAndSendManeuverChanges(Vessel vessel)
-        {
-            if (vessel == null) return;
-            if (!LockSystem.LockQuery.UpdateLockBelongsToPlayer(vessel.id, SettingsSystem.CurrentSettings.PlayerName)) return;
-
-            var signature = GetManeuverSignature(vessel);
-            if (ManeuverSignatures.TryGetValue(vessel.id, out var lastSignature))
-            {
-                if (lastSignature == signature) return;
-
-                ManeuverSignatures[vessel.id] = signature;
-                MessageSender.SendVesselMessage(vessel, reason: "Maneuver node change");
-            }
-            else
-            {
-                // First sighting records a baseline and avoids a gratuitous send.
-                ManeuverSignatures[vessel.id] = signature;
-            }
-        }
-
-        /// <summary>
-        /// Build a stable signature of all maneuver nodes for change detection.
-        /// </summary>
-        private static string GetManeuverSignature(Vessel vessel)
-        {
-            var nodes = vessel?.patchedConicSolver?.maneuverNodes;
-            if (nodes == null || nodes.Count == 0) return string.Empty;
-
-            var parts = new string[nodes.Count];
-            for (var i = 0; i < nodes.Count; i++)
-            {
-                var dv = nodes[i].DeltaV;
-                parts[i] = $"{nodes[i].UT:F1}|{dv.x:F4},{dv.y:F4},{dv.z:F4}";
-            }
-
-            return string.Join(";", parts);
         }
 
         /// <summary>

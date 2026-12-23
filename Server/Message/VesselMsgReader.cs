@@ -68,6 +68,11 @@ namespace Server.Message
                 case VesselMessageType.Eva:
                     MessageQueuer.RelayMessage<VesselSrvMsg>(client, messageData);
                     break;
+                case VesselMessageType.FlightPlan:
+                    if (!VesselOwnershipSystem.CanControl(client, messageData.VesselId)) break;
+                    VesselDataUpdater.WriteFlightPlanDataToFile((VesselFlightPlanMsgData)messageData);
+                    MessageQueuer.RelayMessage<VesselSrvMsg>(client, messageData);
+                    break;
                 case VesselMessageType.ActionGroup:
                     VesselDataUpdater.WriteActionGroupDataToFile(messageData);
                     MessageQueuer.RelayMessage<VesselSrvMsg>(client, messageData);
@@ -216,6 +221,7 @@ namespace Server.Message
                     if (AgencyEconomyStore.ToolingEnabled && !AgencyEconomyStore.ValidatePublishedParts(msgData.VesselId, AgencyVesselMap.PartIds(parsed))) { DropVessel(client, msgData, "Split parts do not match the published craft."); return; }
                     // At the actual store write: a crew name leaving a stored craft may be about to board EVA.
                     if (existing) AgencyEconomyStore.RecordCrewDepartures(client, msgData.VesselId, parsed);
+                    VesselDataUpdater.KeepFlightPlan(msgData.VesselId, parsed);
                     VesselStoreSystem.CurrentVessels[msgData.VesselId]=parsed;
                     if(!existing && !topologyChild)
                     {

@@ -481,6 +481,11 @@
     <Compile Include="Systems\VesselEvaSys\VesselEvaMessageHandler.cs" />
     <Compile Include="Systems\VesselEvaSys\VesselEvaMessageSender.cs" />
     <Compile Include="Systems\VesselEvaSys\VesselEvaSystem.cs" />
+    <Compile Include="Systems\VesselFlightPlanSys\PlanOnMap.cs" />
+    <Compile Include="Systems\VesselFlightPlanSys\VesselFlightPlanMessageHandler.cs" />
+    <Compile Include="Systems\VesselFlightPlanSys\VesselFlightPlanMessageSender.cs" />
+    <Compile Include="Systems\VesselFlightPlanSys\VesselFlightPlanSystem.cs" />
+    <Compile Include="Systems\VesselFlightPlanSys\VesselPlan.cs" />
     <Compile Include="Systems\VesselUndockSys\VesselUndock.cs" />
     <Compile Include="Systems\VesselUndockSys\VesselUndockEvents.cs" />
     <Compile Include="Systems\VesselUndockSys\VesselUndockMessageHandler.cs" />

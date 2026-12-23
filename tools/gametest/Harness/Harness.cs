@@ -95,6 +95,9 @@ namespace LmpTestHarness
             _verbs["editor"] = _ => DlcCommands.Editor();
             _verbs["hiddenparts"] = _ => DlcCommands.HiddenParts();
             _verbs["refusedparts"] = _ => DlcCommands.RefusedParts();
+            _verbs["plan"] = PlanCommands.Plan;
+            _verbs["plans"] = _ => PlanCommands.State();
+            _verbs["map"] = PlanCommands.Map;
             _verbs["shot"] = Shot;
             _verbs["screen"] = Screenshot;
             _verbs["quit"] = _ => { Application.Quit(); return null; };

@@ -171,26 +171,24 @@ namespace LmpClient.Systems.VesselProtoSys
         }
 
         /// <summary>
-        /// Re-sends vessel proto when a maneuver node is added.
+        /// Writes down when a maneuver node is added.
         /// </summary>
         public void ManeuverNodeAdded(Vessel vessel, PatchedConicSolver solver)
         {
             if (VesselCommon.IsSpectating) return;
             if (!LockSystem.LockQuery.UpdateLockBelongsToPlayer(vessel.id, SettingsSystem.CurrentSettings.PlayerName)) return;
 
-            System.MessageSender.SendVesselMessage(vessel);
             WriteManeuverLog("ADDED", vessel, solver);
         }
 
         /// <summary>
-        /// Re-sends vessel proto when a maneuver node is removed.
+        /// Writes down when a maneuver node is removed.
         /// </summary>
         public void ManeuverNodeRemoved(Vessel vessel, PatchedConicSolver solver)
         {
             if (VesselCommon.IsSpectating) return;
             if (!LockSystem.LockQuery.UpdateLockBelongsToPlayer(vessel.id, SettingsSystem.CurrentSettings.PlayerName)) return;
 
-            System.MessageSender.SendVesselMessage(vessel);
             WriteManeuverLog("REMOVED", vessel, solver);
         }
 

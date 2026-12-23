@@ -1675,10 +1675,112 @@ def split(games):
         raise AssertionError(f"{before} became {mine} and {theirs}")
 
 
+def same_plan(one, other):
+    """KSP rounds the time of a maneuver when it saves it."""
+    return one is not None and other is not None and len(one) == len(other) and all(
+        abs(a - b) < 0.02 for x, y in zip(one, other) for a, b in zip(x, y))
+
+
+def same_paths(one, other):
+    return len(one) == len(other) and all(a["body"] == b["body"] and abs(a["inclination"] - b["inclination"]) < 0.1 and all(
+        abs(a[height] - b[height]) < 1000 for height in ("periapsis", "apoapsis")) for a, b in zip(one, other))
+
+
+def maneuvers(games):
+    """A plans maneuvers. B sees them on the map in A's color, and aboard A's vessel as nodes of the vessel, also after taking the
+    controls. The plan is still there when both have left. With hidden craft B does not see it."""
+    pilot, other = games
+    launch(other, "VAB/Jumping Flea.craft", "Runway")
+    to_orbit(pilot, 300)
+    ship = active(pilot)["id"]
+    seen = {}
+
+    def until(what, condition):
+        def met():
+            seen.update({game.name: {k: v for k, v in game.send("plans").items() if k != "saved"} | {"saved": plan_of(game)} for game in games})
+            return condition(seen[pilot.name], seen[other.name])
+
+        def plan_of(game):
+            return game.send("plans")["saved"].get(ship)
+
+        try:
+            wait(what, 15, met)
+        except TimeoutError as error:
+            raise TimeoutError(f"{error}: {json.dumps(seen)}") from None
+        print(f"     {what}: {[[round(v, 1) for v in node[1:]] for node in seen[other.name]['saved'] or []]}", flush=True)
+
+    def on_map(mine, theirs):
+        drawn = theirs["map"].get(ship)
+        return (drawn and same_plan(mine["nodes"], theirs["saved"]) and same_paths(mine["paths"], drawn["paths"])
+                and all(abs(a - b) < 0.01 for a, b in zip(mine["color"], drawn["color"])))
+
+    def real_nodes(mine, theirs):
+        return mine["nodes"] and same_plan(mine["nodes"], theirs["nodes"]) and same_paths(mine["paths"], theirs["paths"])
+
+    wait(f"{other.name} knows the vessel", 30, lambda: ship in vessels(other), other)
+    other.send("map", "true", 900)
+    pilot.send("plan", "add", 600, 0, 0, 200)
+    until("B sees the plan on the map", on_map)
+    print(f"     {seen[other.name]['map'][ship]}")
+    if seen[other.name]["map"][ship]["captions"][0].splitlines()[:2] != [f"True <b>Player{pilot.name} plans a maneuver</b>", "200.0 m/s"]:
+        raise AssertionError("the node does not say what it is")
+    pilot.send("plan", "add", 2400, 0, 30, 100)
+    other.shot("maneuvers", whole_screen=True)
+    pilot.send("plan", "drag", 5)
+    time.sleep(6)
+    until("B sees the end of dragging a node for 5 s", lambda mine, theirs: len(mine["nodes"]) == 2 and on_map(mine, theirs))
+    counts = seen[pilot.name]["plansSent"], seen[pilot.name]["vesselsSent"]
+    print(f"     messages during the 5 s: {counts[0]} plans, {counts[1]} whole vessels")
+    if not 3 <= counts[0] <= 12 or counts[1]:
+        raise AssertionError("too many or too few messages")
+
+    fly(other, ship)
+    other.until("aboard", 30, lambda s: s["spectating"])
+    until("aboard, B has the nodes", real_nodes)
+    if seen[other.name]["mayEdit"] or not seen[pilot.name]["mayEdit"]:
+        raise AssertionError("only the pilot may change the nodes")
+    pilot.send("plan", "change", 0, 321)
+    until("B sees A change a node", lambda mine, theirs: real_nodes(mine, theirs) and mine["nodes"][0][3] == 321)
+    pilot.send("control", "give", f"Player{other.name}")
+    wait("B flies", 15, lambda: not other.send("status")["spectating"] and pilot.send("status")["spectating"])
+    time.sleep(3)
+    until("B still has the nodes", lambda mine, theirs: real_nodes(mine, theirs) and mine["nodes"][0][3] == 321)
+    other.send("plan", "change", 1, -55)
+    until("A sees B change a node", lambda mine, theirs: real_nodes(mine, theirs) and theirs["nodes"][1][3] == -55)
+    plan = seen[other.name]["nodes"]
+
+    to_space_center(other)
+    pilot.until("flies again", 15, lambda s: not s["spectating"])
+    until("A still has the nodes", lambda mine, theirs: same_plan(mine["nodes"], plan) and same_plan(theirs["saved"], plan))
+    to_space_center(pilot)
+    time.sleep(2)
+    other.send("disconnect")
+    join(other)
+    fly(other, ship)
+    until("B finds the plan after joining again", lambda mine, theirs: same_plan(theirs["nodes"], plan) and same_plan(mine["saved"], plan))
+    other.send("plan", "clear")
+    until("A sees that the plan is gone", lambda mine, theirs: mine["saved"] == [] == theirs["nodes"])
+
+    try:
+        restart_server(games, AgencyHideCraft="true")
+        fly(pilot, ship)
+        launch(other, "VAB/Jumping Flea.craft", "Runway")
+        other.send("map", "true")
+        pilot.send("plan", "add", 600, 0, 0, 200)
+        until("B's game knows the plan of the hidden craft", lambda mine, theirs: mine["nodes"] and same_plan(mine["nodes"], theirs["saved"]))
+        time.sleep(2)
+        if other.send("plans")["map"]:
+            raise AssertionError(f"B sees the plan of a hidden craft: {other.send('plans')['map']}")
+    finally:
+        for game in games:
+            to_space_center(game)
+        restart_server(games, AgencyHideCraft="false")
+
+
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc,
     docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, seat, action_groups, aboard, copilot, board,
-    split)}
+    split, maneuvers)}
 
 
 def health(games):

@@ -17,8 +17,9 @@ namespace LmpClient.Systems.VesselLockSys
         #region Fields & properties
 
         public const string SpectateLock = "LMP_Spectating";
-        public const ControlTypes BlockAllControls = ControlTypes.ALLBUTCAMERAS ^ ControlTypes.MAP ^ ControlTypes.PAUSE ^
-                                                     ControlTypes.APPLAUNCHER_BUTTONS ^ ControlTypes.VESSEL_SWITCHING ^ ControlTypes.GUI;
+        public const ControlTypes BlockAllControls = (ControlTypes.ALLBUTCAMERAS ^ ControlTypes.MAP ^ ControlTypes.PAUSE ^
+                                                      ControlTypes.APPLAUNCHER_BUTTONS ^ ControlTypes.VESSEL_SWITCHING ^ ControlTypes.GUI) |
+                                                     ControlTypes.MANNODE_ADDEDIT | ControlTypes.MANNODE_DELETE;
 
         private ScreenMessage _spectateMessage;
 
