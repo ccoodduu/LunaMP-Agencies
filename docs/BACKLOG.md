@@ -37,6 +37,9 @@ internet and with the full mod set wait for the PCs (after Christmas); they are 
 22. [ ] "Walk around" on servers where agencies pay for their designs.
 23. [ ] Robotic parts move the same for everybody.
 24. [ ] The new windows and messages in Danish, through LMP's localization.
+41. [ ] Joining a friend through Steam: *Join game* in the friend list, invitations, a list of friends in the connection window, and a
+    connection without open ports ([design](design/steam.md)). Asked for by the user on 2026-12-23, so it goes before 26 to 40.
+42. [ ] Starting and stopping the server from the game, so that the host needs no second program. Goes with 41.
 
 ## Could
 
