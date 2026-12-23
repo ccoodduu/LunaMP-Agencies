@@ -3142,7 +3142,7 @@ def maneuvers(games):
     pilot.send("plan", "add", 600, 0, 0, 200)
     until("B sees the plan on the map", on_map)
     print(f"     {seen[other.name]['map'][ship]}")
-    if seen[other.name]["map"][ship]["captions"][0].splitlines()[:2] != [f"True <b>Player{pilot.name} plans a maneuver</b>", "200.0 m/s"]:
+    if not any(caption.startswith(f"True <b>Player{pilot.name} plans a maneuver</b>\n200.0 m/s\n") for caption in seen[other.name]["map"][ship]["captions"]):
         raise AssertionError("the node does not say what it is")
     pilot.send("plan", "add", 2400, 0, 30, 100)
     other.shot("maneuvers", whole_screen=True)
@@ -3154,6 +3154,8 @@ def maneuvers(games):
     if not 3 <= counts[0] <= 12 or counts[1]:
         raise AssertionError("too many or too few messages")
 
+    to_space_center(other)  # with the open map
+    time.sleep(3)
     fly(other, ship)
     other.until("aboard", 30, lambda s: s["spectating"])
     until("aboard, B has the nodes", real_nodes)
@@ -3328,6 +3330,7 @@ def mission_control(games):
 
     to_orbit(pilot, 300)
     ship = active(pilot)["id"]
+    wait("the station is in the list", 30, lambda: ground.send("flights") == [[ship, f"Player{pilot.name}"]], ground)
     pilot.send("plan", "add", 900, 0, 0, 200)
     pilot.send("throttle", 0.5)
     pilot.send("drain", "MonoPropellant", 0.25)

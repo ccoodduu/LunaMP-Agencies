@@ -2,6 +2,8 @@ using LmpClient.Base;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.Markers;
 using LmpClient.Systems.PlayerColorSys;
+using LmpClient.Systems.SettingsSys;
+using LmpClient.Utilities;
 using LmpCommon.Enums;
 using LmpCommon.Markers;
 using System;
@@ -23,7 +25,7 @@ namespace LmpClient.Windows.Markers
         private static GUIStyle _smallStyle;
         private static Vector2 _scroll;
         private static string _newText = string.Empty;
-        private static bool _onlyAgency;
+        private static bool? _onlyAgencyChoice;
         private static Guid _changing;
         private static string _changedText = string.Empty;
         private static bool _changedOnlyAgency;
@@ -35,6 +37,11 @@ namespace LmpClient.Windows.Markers
         private static MarkerSystem Markers => MarkerSystem.Singleton;
         private static bool SeveralAgencies => AgencySystem.Singleton.KnownAgencies.Count > 1;
         private static bool HasText => _newText.Trim().Length > 0;
+
+        /// <summary>
+        /// Where craft are hidden from rivals, a marker should not tell them where to look unless the player wants that.
+        /// </summary>
+        private static bool OnlyAgency => SeveralAgencies && (_onlyAgencyChoice ?? SettingsSystem.ServerSettings.AgencyHideCraft);
 
         public override bool Display
         {
@@ -67,7 +74,7 @@ namespace LmpClient.Windows.Markers
         {
             base.Update();
             if (!_picking) return;
-            if (!Display || !MapView.MapIsEnabled || !HasText) _picking = false;
+            if (!Display || !MapScreen.IsOpen || !HasText) _picking = false;
             else if (Input.GetMouseButtonDown(0)) _pressedAt = Input.mousePosition;
             else if (Input.GetMouseButtonUp(0) && !IsMouseOver && (Input.mousePosition - _pressedAt).magnitude < DragPixels) Pick(Input.mousePosition);
         }
@@ -90,7 +97,11 @@ namespace LmpClient.Windows.Markers
             GUI.SetNextControlName(TextField);
             _newText = GUILayout.TextField(_newText, MarkerList.MaxLength);
             GUILayout.EndHorizontal();
-            if (SeveralAgencies) _onlyAgency = GUILayout.Toggle(_onlyAgency, MarkersTexts.OnlyAgency);
+            if (SeveralAgencies)
+            {
+                var only = GUILayout.Toggle(OnlyAgency, MarkersTexts.OnlyAgency);
+                if (only != OnlyAgency) _onlyAgencyChoice = only;
+            }
 
             GUILayout.BeginHorizontal();
             if (_picking)
@@ -103,11 +114,11 @@ namespace LmpClient.Windows.Markers
                 GUI.enabled = HasText && MarkerSystem.CanMarkOwnPlace;
                 if (GUILayout.Button(new GUIContent(MarkersTexts.OwnPlace, MarkersTexts.OwnPlaceTooltip)))
                 {
-                    Markers.MarkOwnPlace(_newText, _onlyAgency && SeveralAgencies);
+                    Markers.MarkOwnPlace(_newText, OnlyAgency);
                     TextIsUsed();
                 }
-                GUI.enabled = HasText && MapView.MapIsEnabled;
-                if (GUILayout.Button(new GUIContent(MarkersTexts.OnMap, MapView.MapIsEnabled ? string.Empty : MarkersTexts.OnMapTooltip))) _picking = true;
+                GUI.enabled = HasText && MapScreen.IsOpen;
+                if (GUILayout.Button(new GUIContent(MarkersTexts.OnMap, MapScreen.IsOpen ? string.Empty : MarkersTexts.OnMapTooltip))) _picking = true;
                 GUI.enabled = true;
             }
             GUILayout.EndHorizontal();
@@ -115,7 +126,7 @@ namespace LmpClient.Windows.Markers
 
         private static void Pick(Vector3 mouse)
         {
-            if (Markers.MarkOnMap(mouse, _newText, _onlyAgency && SeveralAgencies))
+            if (Markers.MarkOnMap(mouse, _newText, OnlyAgency))
             {
                 _picking = false;
                 TextIsUsed();

@@ -653,6 +653,7 @@
     <Compile Include="Diagnostics\VesselSyncDiagnostics.cs" />
     <Compile Include="Diagnostics\PlaytestDiagnostics.cs" />
     <Compile Include="Utilities\CommonUtil.cs" />
+    <Compile Include="Utilities\MapScreen.cs" />
     <Compile Include="Extensions\ConfigNodeSerializer.cs" />
     <Compile Include="Systems\AsteroidComet\AsteroidCometSystem.cs" />
     <Compile Include="Base\Interface\ISystem.cs" />

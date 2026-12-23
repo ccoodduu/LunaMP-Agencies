@@ -1,5 +1,8 @@
 using LmpClient.Systems.Agency;
+using LmpClient.Systems.VesselFlightPlanSys;
+using LmpClient.Utilities;
 using LmpCommon.Markers;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -12,6 +15,7 @@ namespace LmpClient.Systems.Markers
     public struct MarkerPlace
     {
         private const float PixelsBesideOrbit = 8;
+        private const int OrbitSamples = 180;
 
         private readonly CelestialBody _body;
         private readonly double _latitude;
@@ -51,30 +55,29 @@ namespace LmpClient.Systems.Markers
         public static bool TryFindOnMap(Vector3 screenPosition, out MarkerPlace place)
         {
             place = default;
-            if (!MapView.MapIsEnabled || !PlanetariumCamera.Camera) return false;
+            if (!MapScreen.IsOpen || !PlanetariumCamera.Camera) return false;
 
-            var camera = PlanetariumCamera.Camera.transform.position;
+            Vector3d camera = PlanetariumCamera.Camera.transform.position;
             var ground = BodyAt(PlanetariumCamera.Camera.ScreenPointToRay(screenPosition), out var body);
             var orbit = OrbitAt(screenPosition, out var reference);
             if (orbit != null && (ground == null || (orbit.Value - camera).sqrMagnitude < (ground.Value - camera).sqrMagnitude))
             {
-                place = At(reference, orbit.Value, true);
+                place = At(reference, ScaledSpace.ScaledToLocalSpace(orbit.Value), true);
                 return true;
             }
             if (ground == null) return false;
 
-            place = At(body, ground.Value, false);
+            place = At(body, ScaledSpace.ScaledToLocalSpace(ground.Value), false);
             return true;
         }
 
-        private static MarkerPlace At(CelestialBody body, Vector3 scaled, bool inSpace)
+        private static MarkerPlace At(CelestialBody body, Vector3d world, bool inSpace)
         {
-            Vector3d world = ScaledSpace.ScaledToLocalSpace(scaled);
             var angles = body.GetLatitudeAndLongitude(world);
             return new MarkerPlace(body, angles.x, angles.y, inSpace ? body.GetAltitude(world) : body.TerrainAltitude(angles.x, angles.y), inSpace);
         }
 
-        private static Vector3? BodyAt(Ray ray, out CelestialBody nearest)
+        private static Vector3d? BodyAt(Ray ray, out CelestialBody nearest)
         {
             nearest = null;
             var distance = double.MaxValue;
@@ -87,31 +90,62 @@ namespace LmpClient.Systems.Markers
                 var beside = toCenter.sqrMagnitude - along * along;
                 if (along < 0 || beside > radius * radius) continue;
 
-                var hit = along - System.Math.Sqrt(radius * radius - beside);
+                var hit = along - Math.Sqrt(radius * radius - beside);
                 if (hit <= 0 || hit >= distance) continue;
                 distance = hit;
                 nearest = body;
             }
-            return nearest ? ray.GetPoint((float)distance) : (Vector3?)null;
+            return nearest ? ray.origin + (Vector3d)ray.direction * distance : (Vector3d?)null;
         }
 
-        private static Vector3? OrbitAt(Vector3 screenPosition, out CelestialBody reference)
+        /// <summary>
+        /// The orbit whose line is closest to the click. KSP has a test for that, but only for lines that it draws itself, and for the mouse.
+        /// </summary>
+        private static Vector3d? OrbitAt(Vector3 click, out CelestialBody reference)
         {
             reference = null;
-            Vector3? nearest = null;
+            Vector3d? nearest = null;
             var distance = PixelsBesideOrbit;
-            foreach (var renderer in Orbits())
+            foreach (var orbit in Orbits())
             {
-                if (!renderer.OrbitCast(screenPosition, out var hit, distance)) continue;
-                distance = Vector2.Distance(hit.orbitScreenPoint, screenPosition);
-                nearest = hit.orbitPoint;
-                reference = renderer.driver.orbit.referenceBody;
+                var pixels = FindNearest(orbit, click, out var place);
+                if (pixels >= distance) continue;
+                distance = pixels;
+                nearest = place;
+                reference = orbit.referenceBody;
             }
             return nearest;
         }
 
-        private static IEnumerable<OrbitRendererBase> Orbits() => FlightGlobals.Vessels
-            .Where(v => v && !v.LandedOrSplashed && VisibilityClient.CanSee(v)).Select(v => v.orbitDriver)
-            .Concat(FlightGlobals.Bodies.Select(b => b.orbitDriver)).Where(d => d && d.Renderer && d.Renderer.isActive).Select(d => d.Renderer);
+        private static float FindNearest(Orbit orbit, Vector3 click, out Vector3d nearest)
+        {
+            var end = orbit.eccentricity < 1 ? Math.PI : Math.Acos(-1 / orbit.eccentricity) * 0.99;
+            var step = 2 * end / OrbitSamples;
+            var best = Enumerable.Range(0, OrbitSamples + 1).Select(i => i * step - end).OrderBy(angle => PixelsTo(orbit, angle, click, out _)).First();
+            var distance = PixelsTo(orbit, best, click, out nearest);
+            for (; step > 1e-6; step /= 2)
+                foreach (var angle in new[] { best - step, best + step })
+                {
+                    var pixels = PixelsTo(orbit, angle, click, out var place);
+                    if (pixels >= distance) continue;
+                    distance = pixels;
+                    best = angle;
+                    nearest = place;
+                }
+            return distance;
+        }
+
+        private static float PixelsTo(Orbit orbit, double trueAnomaly, Vector3 click, out Vector3d place)
+        {
+            place = ScaledSpace.LocalToScaledSpace(orbit.getPositionFromTrueAnomaly(trueAnomaly));
+            var screen = PlanetariumCamera.Camera.WorldToScreenPoint(place);
+            return screen.z <= 0 ? float.MaxValue : Vector2.Distance(screen, click);
+        }
+
+        private static IEnumerable<Orbit> Orbits() => FlightGlobals.Vessels
+            .Where(v => v && v.orbitDriver && !v.LandedOrSplashed && VisibilityClient.CanSee(v) && MapViewFiltering.CheckAgainstFilter(v))
+            .SelectMany(v => v.PatchedConicsAttached && v.patchedConicSolver ? v.patchedConicSolver.flightPlan.Skip(1).Concat(new[] { v.orbit }) : new[] { v.orbit })
+            .Concat(VesselFlightPlanSystem.Singleton.OnMap.Values.SelectMany(p => p.Paths))
+            .Concat(FlightGlobals.Bodies.Where(b => b.orbitDriver).Select(b => b.orbitDriver.orbit));
     }
 }

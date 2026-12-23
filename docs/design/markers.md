@@ -11,7 +11,7 @@ A place that everybody finds again: "land here", "wreck with science", "meet at 
 - On the map a marker is one of KSP's waypoints in the color of its player, with the text and the distance. A click offers KSP's
   navigation, which shows the way on the navball; the window has a button for it as well.
 - In flight the text and the distance stand at the place itself, when the body is not in between. A switch in the window turns all of it off for oneself.
-- On a server with several agencies a marker can be for the own agency only.
+- On a server with several agencies a marker can be for the own agency only. Where craft are hidden from rivals, that is the first choice.
 
 ## Who decides
 

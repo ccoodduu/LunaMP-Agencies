@@ -2,6 +2,7 @@ using LmpClient.Base;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.PlayerColorSys;
+using LmpClient.Utilities;
 using LmpCommon.Enums;
 using System;
 using System.Collections.Generic;
@@ -137,7 +138,7 @@ namespace LmpClient.Windows.MissionControl
             GUILayout.BeginHorizontal();
             _alsoUnmanned = GUILayout.Toggle(_alsoUnmanned, MissionControlTexts.AlsoUnmanned);
             GUILayout.FlexibleSpace();
-            if (MapView.MapIsEnabled && _report != null && GUILayout.Button(MissionControlTexts.ShowOnMap)) ShowOnMap();
+            if (MapScreen.IsOpen && _report != null && GUILayout.Button(MissionControlTexts.ShowOnMap)) ShowOnMap();
             GUILayout.EndHorizontal();
         }
 

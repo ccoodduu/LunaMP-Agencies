@@ -3,6 +3,7 @@ using LmpClient.Systems.Agency;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.PlayerColorSys;
 using LmpClient.Systems.SettingsSys;
+using LmpClient.Utilities;
 using LmpClient.VesselUtilities;
 using LmpCommon.Maneuvers;
 using System;
@@ -123,7 +124,7 @@ namespace LmpClient.Systems.VesselFlightPlanSys
 
         private void ChoosePlansOnMap()
         {
-            if (_sceneEnds || !MapView.MapIsEnabled)
+            if (_sceneEnds || !MapScreen.IsOpen)
             {
                 ClearMap();
                 return;
@@ -159,8 +160,7 @@ namespace LmpClient.Systems.VesselFlightPlanSys
 
         private void DrawPlansOnMap()
         {
-            if (_onMap.Count == 0) return;
-            if (!MapView.MapIsEnabled) ClearMap();
+            if (_onMap.Count > 0 && !MapScreen.IsOpen) ClearMap();
             foreach (var plan in _onMap.Values)
                 if (plan.Vessel) plan.Draw();
         }
