@@ -16,16 +16,21 @@ with sub-nodes such as `Kerbin/Orbit`. It also asks this tree which contracts ar
 
 - **What the player sees.** Each milestone is paid once per agency, whoever of its members reaches it. Contracts stay the same for all members.
   The leaderboard still shows which agency was the first of all.
-- **Who decides.** The game that moves the vessel reports the milestone, see `DeedPolicy`. The server stores it for that player's agency.
-- **Messages.** No new one. The server passes `AchievementsUpdate` on to the members of the agency instead of to everybody. While a record
-  grows it is sent every two seconds; a higher one replaces a lower one.
+- **Who decides.** The game that moves the vessel reports the milestone, see `DeedPolicy`. When two members
+  meet in orbit both games notice it, and the first of the two names counts. The server stores it for that player's agency.
+- **Messages.** No new one. The server passes `AchievementsUpdate` on to the members of the agency instead of to everybody. A record is
+  sent when KSP pays for a step of it. The server merges a report with what it has: completed stays completed, sub-milestones stay, the
+  higher record counts. So two reports that cross take nothing away.
 - **A player who joins later** gets `ProgressTracking` of the agency with the other scenarios of the agency.
 - **Optional mods.** Not involved. A sub-node that a client does not know is skipped, like a whole node before.
 
 ## Saved data
 
-`Universe/Agencies/<id>/Scenarios/ProgressTracking.txt`, next to the agency's funds and contracts. An agency without this file, so every one
-in an older universe, starts with a copy of the common `Universe/Scenarios/ProgressTracking.txt` at its next milestone and gets the common
-one until then: nobody loses a milestone or is paid twice. In a universe with agencies the common file is no longer written.
+`Universe/Agencies/<id>/Scenarios/ProgressTracking.txt`, next to the agency's funds and contracts. An agency from before this change
+has no such file. It gets the common `Universe/Scenarios/ProgressTracking.txt`, and starts with a copy of it at its next milestone: nobody
+loses a milestone or is paid twice. A new agency starts with an empty file, also in an older universe. The common file is no longer written.
 
-A player who changes to another agency has the milestones of that one, as with funds and contracts. A new agency starts from scratch.
+Going back to an older build: it reads the common file again, so what was reached in the meantime is missing there and is paid once more.
+The files of the agencies stay, and count again after the next update.
+
+A player who changes to another agency has the milestones of that one, as with funds and contracts.
