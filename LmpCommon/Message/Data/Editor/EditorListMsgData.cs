@@ -21,14 +21,14 @@ namespace LmpCommon.Message.Data.Editor
         internal override void InternalSerialize(NetOutgoingMessage lidgrenMsg)
         {
             base.InternalSerialize(lidgrenMsg);
-            lidgrenMsg.Write(Crafts.Length);
+            lidgrenMsg.Write((ushort)Crafts.Length);
             foreach (var craft in Crafts) craft.Serialize(lidgrenMsg);
         }
 
         internal override void InternalDeserialize(NetIncomingMessage lidgrenMsg)
         {
             base.InternalDeserialize(lidgrenMsg);
-            Crafts = new SharedCraftInfo[lidgrenMsg.ReadInt32()];
+            Crafts = new SharedCraftInfo[lidgrenMsg.ReadUInt16()];
             for (var i = 0; i < Crafts.Length; i++)
             {
                 Crafts[i] = new SharedCraftInfo();
@@ -38,7 +38,7 @@ namespace LmpCommon.Message.Data.Editor
 
         internal override int InternalGetMessageSize()
         {
-            var size = base.InternalGetMessageSize() + sizeof(int);
+            var size = base.InternalGetMessageSize() + sizeof(ushort);
             foreach (var craft in Crafts) size += craft.GetByteCount();
             return size;
         }
@@ -59,7 +59,7 @@ namespace LmpCommon.Message.Data.Editor
             GuidUtil.Serialize(Id, lidgrenMsg);
             lidgrenMsg.Write(Name);
             lidgrenMsg.Write(Sph);
-            lidgrenMsg.Write(Players.Length);
+            lidgrenMsg.Write((ushort)Players.Length);
             for (var i = 0; i < Players.Length; i++)
             {
                 lidgrenMsg.Write(Players[i]);
@@ -72,7 +72,7 @@ namespace LmpCommon.Message.Data.Editor
             Id = GuidUtil.Deserialize(lidgrenMsg);
             Name = lidgrenMsg.ReadString();
             Sph = lidgrenMsg.ReadBoolean();
-            Players = new string[lidgrenMsg.ReadInt32()];
+            Players = new string[lidgrenMsg.ReadUInt16()];
             Held = new int[Players.Length];
             for (var i = 0; i < Players.Length; i++)
             {
@@ -83,7 +83,7 @@ namespace LmpCommon.Message.Data.Editor
 
         public int GetByteCount()
         {
-            var size = GuidUtil.ByteSize + Name.GetByteCount() + sizeof(bool) + sizeof(int);
+            var size = GuidUtil.ByteSize + Name.GetByteCount() + sizeof(bool) + sizeof(ushort);
             foreach (var player in Players) size += player.GetByteCount() + sizeof(int);
             return size;
         }

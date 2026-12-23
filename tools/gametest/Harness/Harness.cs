@@ -499,6 +499,15 @@ namespace LmpTestHarness
             }
         }
 
+        /// <summary>
+        /// The same for the icon that KSP draws of the part in the hand
+        /// </summary>
+        [HarmonyPatch(typeof(EditorLogicBase), "CreateSelectedPartIcon")]
+        private static class NoPartIconWithoutGraphics
+        {
+            private static bool Prefix() => SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null;
+        }
+
         [HarmonyPatch(typeof(KeyBinding), nameof(KeyBinding.GetKey))]
         private static class HeldKeys
         {

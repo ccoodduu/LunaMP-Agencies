@@ -22,20 +22,20 @@ namespace LmpCommon.Message.Data.Editor
         internal override void InternalSerialize(NetOutgoingMessage lidgrenMsg)
         {
             base.InternalSerialize(lidgrenMsg);
-            lidgrenMsg.Write(InHand.Length);
+            lidgrenMsg.Write((ushort)InHand.Length);
             foreach (var part in InHand) lidgrenMsg.Write(part);
         }
 
         internal override void InternalDeserialize(NetIncomingMessage lidgrenMsg)
         {
             base.InternalDeserialize(lidgrenMsg);
-            InHand = new string[lidgrenMsg.ReadInt32()];
+            InHand = new string[lidgrenMsg.ReadUInt16()];
             for (var i = 0; i < InHand.Length; i++) InHand[i] = lidgrenMsg.ReadString();
         }
 
         internal override int InternalGetMessageSize()
         {
-            var size = base.InternalGetMessageSize() + sizeof(int);
+            var size = base.InternalGetMessageSize() + sizeof(ushort);
             foreach (var part in InHand) size += part.GetByteCount();
             return size;
         }
