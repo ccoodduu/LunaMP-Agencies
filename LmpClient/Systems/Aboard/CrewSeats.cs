@@ -1,5 +1,6 @@
 using LmpClient.Systems.KerbalSys;
 using LmpClient.Systems.Lock;
+using LmpClient.Systems.SettingsSys;
 using LmpCommon.Aboard;
 using System.Collections.Generic;
 using System.Linq;
@@ -44,12 +45,105 @@ namespace LmpClient.Systems.Aboard
         }
 
         /// <summary>
-        /// The received vessel has the same parts, and nobody aboard who is not here
+        /// A kerbal on EVA is in no other vessel. The player who goes outside sends the kerbal, but the pilot sends the vessel and can
+        /// do so before that news arrives.
         /// </summary>
-        public static bool BringsNothing(Vessel vessel, ProtoVessel received)
+        public static void KeepOutside(ProtoVessel received)
         {
-            var parts = new HashSet<uint>(vessel.parts.Select(p => p.flightID));
-            return parts.SetEquals(received.protoPartSnapshots.Select(p => p.flightID)) && Of(received).Keys.All(Of(vessel).ContainsKey);
+            var others = FlightGlobals.Vessels.Where(v => v != null && v.id != received.vesselID).ToList();
+            if (received.vesselType == VesselType.EVA)
+            {
+                var mission = received.protoPartSnapshots[0].missionID;
+                var outside = Of(received).Keys;
+                foreach (var vessel in others.Where(v => !v.isEVA))
+                {
+                    if (!vessel.loaded) TakeOut(vessel.protoVessel, mission, outside);
+                    else if (vessel.parts.Any(p => p.missionID == mission))
+                        foreach (var kerbal in vessel.GetVesselCrew().Where(k => outside.Contains(k.name) && !IsKerbal(PartOf(vessel, k)?.partInfo.name)).ToList())
+                            GoOutside(vessel, kerbal);
+                }
+            }
+            else
+            {
+                foreach (var eva in others.Where(v => v.isEVA))
+                    TakeOut(received, eva.loaded ? eva.rootPart.missionID : eva.protoVessel.protoPartSnapshots[0].missionID, eva.GetVesselCrew().Select(k => k.name).ToList());
+            }
+        }
+
+        /// <summary>
+        /// In a command seat the kerbal on EVA is a part of the vessel
+        /// </summary>
+        private static bool IsKerbal(string partName) => partName?.StartsWith("kerbalEVA") == true;
+
+        /// <param name="mission">KSP gives a kerbal on EVA the mission of the part it left. The name is not enough: agencies can have the same ones</param>
+        private static void TakeOut(ProtoVessel vessel, uint mission, ICollection<string> outside)
+        {
+            if (vessel == null || vessel.protoPartSnapshots.All(p => p.missionID != mission)) return;
+
+            foreach (var part in vessel.protoPartSnapshots.Where(p => !IsKerbal(p.partName)))
+                for (var i = part.protoCrewNames.Count - 1; i >= 0; i--)
+                {
+                    if (!outside.Contains(part.protoCrewNames[i])) continue;
+                    LunaLog.Log($"[LMP]: {part.protoCrewNames[i]} is outside, not in {vessel.vesselName}");
+                    // KSP keeps the crew of a stored vessel twice.
+                    var kerbal = part.protoModuleCrew[i];
+                    part.RemoveCrew(i);
+                    vessel.RemoveCrew(kerbal);
+                }
+        }
+
+        private static void GoOutside(Vessel vessel, ProtoCrewMember kerbal)
+        {
+            LunaLog.Log($"[LMP]: {kerbal.name} left {vessel.vesselName} for an EVA");
+            StandUp(kerbal);
+            Leave(PartOf(vessel, kerbal), kerbal);
+            SitDown(kerbal, null, null);
+            Vessel.CrewWasModified(vessel);
+        }
+
+        /// <summary>
+        /// The player who updates a vessel decides about it: the parts, the fuel, the maneuvers. From a copy that another player sends, this
+        /// game only takes the kerbals who came aboard, with the experiments they brought. False when the copy has to be loaded, because it
+        /// brings parts or a kerbal in a part that this game does not have, as after a docking.
+        /// </summary>
+        public static bool KeepOwn(Vessel vessel, ProtoVessel received)
+        {
+            // All vessels of this player: the part that was boarded, or others with their crew, can have left since the copy was made.
+            var own = FlightGlobals.VesselsLoaded.Where(v => LockSystem.LockQuery.UpdateLockBelongsToPlayer(v.id, SettingsSystem.CurrentSettings.PlayerName)).ToList();
+            var aboard = new HashSet<string>(own.SelectMany(v => v.GetVesselCrew()).Select(k => k.name));
+            var arrivals = received.protoPartSnapshots.SelectMany(p => p.protoCrewNames
+                .Where(name => HighLogic.CurrentGame.CrewRoster[name] != null && !aboard.Contains(name))
+                .Select(name => new
+                {
+                    Kerbal = HighLogic.CurrentGame.CrewRoster[name],
+                    Part = own.Select(v => FindPart(v, p.flightID)).FirstOrDefault(part => part != null),
+                    Copy = p
+                })).ToList();
+            if (arrivals.Count == 0)
+                return new HashSet<uint>(vessel.parts.Select(p => p.flightID)).SetEquals(received.protoPartSnapshots.Select(p => p.flightID));
+            if (arrivals.GroupBy(a => a.Part).Any(a => a.Key == null || a.Key.protoModuleCrew.Count + a.Count() > a.Key.CrewCapacity)) return false;
+
+            foreach (var arrival in arrivals)
+            {
+                LunaLog.Log($"[LMP]: {arrival.Kerbal.name} came aboard {vessel.vesselName}");
+                // The body outside is destroyed at the end of this frame.
+                arrival.Kerbal.KerbalRef = null;
+                Enter(arrival.Part, arrival.Kerbal, null);
+                TakeExperiments(arrival.Part, arrival.Copy);
+                LockSystem.Singleton.AcquireKerbalLock(arrival.Kerbal.name);
+            }
+
+            // That sends the vessel. The copy replaced ours on the server and for the others.
+            foreach (var boarded in arrivals.Select(a => a.Part.vessel).Concat(new[] { vessel }).Distinct().ToList()) Vessel.CrewWasModified(boarded);
+            return true;
+        }
+
+        private static void TakeExperiments(Part part, ProtoPartSnapshot copy)
+        {
+            var container = part.FindModuleImplementing<ModuleScienceContainer>();
+            var brought = copy.FindModule(nameof(ModuleScienceContainer))?.moduleValues.GetNodes("ScienceData") ?? new ConfigNode[0];
+            foreach (var data in brought.Select(node => new ScienceData(node)))
+                if (container != null && !container.HasData(data)) container.AddData(data);
         }
 
         public static bool AreSame(ProtoVessel one, ProtoVessel other)
@@ -173,6 +267,9 @@ namespace LmpClient.Systems.Aboard
             var body = kerbal.KerbalRef;
             if (kerbal.seat == null)
             {
+                // The camera inside hangs on the body whose eyes it shows, and goes with it.
+                var camera = CameraManager.Instance;
+                if (body != null && camera.currentCameraMode == CameraManager.CameraMode.IVA && camera.IVACameraActiveKerbal == body) camera.SetCameraFlight();
                 if (body != null) Object.Destroy(body.gameObject);
                 kerbal.KerbalRef = null;
             }

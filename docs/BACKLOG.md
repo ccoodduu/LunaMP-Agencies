@@ -25,9 +25,9 @@ internet and with the full mod set wait for the PCs (after Christmas); they are 
 
 ## Should: features
 
-13. [ ] A passenger can go on EVA without asking for the controls.
-14. [ ] A player gets the same kerbal again after reconnecting.
-15. [ ] A request for the controls ends or succeeds by itself when the pilot does not answer.
+13. [x] A passenger can go on EVA without asking for the controls.
+14. [x] A player gets the same kerbal again after reconnecting.
+15. [x] A request for the controls ends or succeeds by itself when the pilot does not answer.
 16. [x] Faster time in the atmosphere (2x to 4x) with the shared clock, with everybody's consent.
 17. [x] A common quicksave: the server remembers a moment, and everybody goes back to it together.
 18. [x] The host can require the same mods and versions with one command.
@@ -37,13 +37,13 @@ internet and with the full mod set wait for the PCs (after Christmas); they are 
 22. [ ] "Walk around" on servers where agencies pay for their designs.
 23. [ ] Robotic parts move the same for everybody.
 24. [ ] The new windows and messages in Danish, through LMP's localization.
-41. [ ] Joining a friend through Steam: *Join game* in the friend list, invitations, a list of friends in the connection window, and a
+41. [x] Joining a friend through Steam: *Join game* in the friend list, invitations, a list of friends in the connection window, and a
     connection without open ports ([design](design/steam.md)). Asked for by the user on 2026-12-23, so it goes before 26 to 40.
-42. [ ] Starting and stopping the server from the game, so that the host needs no second program. Goes with 41.
+42. [x] Starting and stopping the server from the game, so that the host needs no second program. Goes with 41.
 
 ## Could
 
-25. [ ] Props that somebody holds in FreeIva are visible to the others.
+25. [x] Props that somebody holds in FreeIva are visible to the others.
 26. [ ] Roles aboard: pilot, engineer and navigator, each with a part of the controls.
 27. [ ] From EVA through a hatch into the vessel without a cut.
 28. [ ] Two players build one craft in the VAB.

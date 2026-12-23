@@ -1,4 +1,5 @@
 using HeadlessTest.Infrastructure;
+using LmpCommon.Aboard;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.Linq;
@@ -51,6 +52,38 @@ public class AboardTest
         await pilot.WaitForAsync<AvatarSnapshot>(s => !s.Taken && s.Kerbal == "Bill Kerman", token);
     }
 
+    /// <summary>
+    /// The player may come back from another computer, so the server knows it, and by the name.
+    /// </summary>
+    [TestMethod]
+    public async Task WhoWasWhichKerbalSurvivesARestartOfTheServerAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        var token = deadline.Token;
+        await using var server = await ServerProcess.StartAsync(TestContext, token);
+        await using var first = Bot("First");
+        await using var second = Bot("Second");
+        await first.ConnectAsync(server.Port, token);
+        await second.ConnectAsync(server.Port, token);
+        second.AcquireAvatar("Bill Kerman");
+        await first.WaitForAsync<AvatarSnapshot>(s => s.Taken && s.Kerbal == "Bill Kerman", token);
+        await second.DisconnectForReconnectAsync(token);
+        await first.WaitForAsync<MemorySnapshot>(s => s.Players == "Bill Kerman was Second", token);
+        await second.ConnectAsync(server.Port, token);
+        // Tries the kerbal of the other player on the way, and is still aboard when the server stops.
+        first.AcquireAvatar("Bill Kerman");
+        first.AcquireAvatar("Jebediah Kerman");
+        await second.WaitForAsync<AvatarSnapshot>(s => s.Taken && s.Kerbal == "Jebediah Kerman", token);
+        await server.RestartAsync(null, token);
+
+        await using var otherComputer = Bot("First");
+        await otherComputer.ConnectAsync(server.Port, token);
+        otherComputer.RequestLocks();
+        var memory = await otherComputer.WaitForAsync<MemorySnapshot>(_ => true, token);
+        Assert.AreEqual("Bill Kerman was Second, Jebediah Kerman was First", memory.Players);
+        Assert.IsFalse((await otherComputer.WaitForAsync<LocksSnapshot>(_ => true, token)).Locks.Any(l => l.StartsWith("Avatar")), "who left is no kerbal any more");
+    }
+
     [TestMethod]
     public async Task OnlyThoseAboardHearWhereAPlayerIsAsync()
     {
@@ -78,10 +111,14 @@ public class AboardTest
 
         walker.MoveHatch(Station, 7, true);
         await aboard.WaitForAsync<HatchSnapshot>(s => s.VesselId == Station && s.Part == 7 && s.Open, token);
+        walker.HoldProp(Station, 8, player: "Elsewhere");
+        walker.HoldProp(Station, 9);
+        var prop = await aboard.WaitForAsync<PropSnapshot>(_ => true, token);
+        Assert.AreEqual((Station, "Walker", 9u, PropState.Held), (prop.VesselId, prop.Player, prop.Part, prop.State), "nobody speaks for somebody else");
 
         await walker.DisconnectForReconnectAsync(token);
         await aboard.WaitForAsync<AboardSnapshot>(s => s.Player == "Walker" && s.VesselId == Guid.Empty, token);
-        Assert.IsFalse(elsewhere.Transcript.Contains(nameof(AboardSnapshot)) || elsewhere.Transcript.Contains(nameof(HatchSnapshot)), elsewhere.Transcript);
+        Assert.IsFalse(elsewhere.Transcript.Contains(nameof(AboardSnapshot)) || elsewhere.Transcript.Contains(nameof(HatchSnapshot)) || elsewhere.Transcript.Contains(nameof(PropSnapshot)), elsewhere.Transcript);
     }
 
     [TestMethod]
@@ -109,6 +146,35 @@ public class AboardTest
         Assert.AreEqual("Bob Kerman", seen.Kerbal);
     }
 
+    /// <summary>
+    /// The pilot's game takes the kerbal out of the vessel, but it can be loading or have crashed.
+    /// </summary>
+    [TestMethod]
+    public async Task APassengerGoesOutsideAndThePilotDoesNotHearOfItAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        var token = deadline.Token;
+        await using var server = await ServerProcess.StartAsync(TestContext, token);
+        await using var pilot = Bot("Pilot");
+        await using var passenger = Bot("Passenger");
+        await pilot.ConnectAsync(server.Port, token);
+        await passenger.ConnectAsync(server.Port, token);
+        var station = Guid.NewGuid();
+        var outside = Guid.NewGuid();
+        string Vessel(Guid id, uint part, string type, params string[] crew) => AgencyVesselOwnershipTest.FixtureVessel(id, "Station", part)
+            .Replace("type = Ship", "type = " + type).Replace("parent = 0\n", "parent = 0\n" + string.Concat(crew.Select(c => $"crew = {c}\n")));
+        pilot.UploadVessel(station, Vessel(station, 1001, "Station", "Bill Kerman", "Bob Kerman"));
+        await passenger.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == station, token);
+        passenger.UploadVessel(outside, Vessel(outside, 1002, "EVA", "Bill Kerman"));
+        await pilot.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == outside, token);
+
+        await using var late = Bot("Late");
+        await late.ConnectAsync(server.Port, token);
+        late.RequestVessels();
+        var received = await late.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == station, token);
+        Assert.IsTrue(received.Text.Contains("Bob Kerman") && !received.Text.Contains("Bill Kerman"), received.Text);
+    }
+
     [TestMethod]
     public async Task ThePilotGivesTheControlsToAPlayerAboardAsync()
     {
@@ -134,7 +200,9 @@ public class AboardTest
         passenger.RequestControl(Station);
         await pilot.WaitForAsync<ControlRequestSnapshot>(s => s.Player == "Passenger" && s.VesselId == Station, token);
         pilot.AnswerControl(Station, "Passenger", false);
-        await passenger.WaitForAsync<ControlRefusedSnapshot>(s => s.VesselId == Station, token);
+        await passenger.WaitForAsync<ControlRefusedSnapshot>(s => s.VesselId == Station && !s.TimeIsOver, token);
+        pilot.AnswerControl(Station, "Passenger", false, timeIsOver: true);
+        await passenger.WaitForAsync<ControlRefusedSnapshot>(s => s.VesselId == Station && s.TimeIsOver, token);
 
         passenger.RequestControl(Station);
         await pilot.WaitForAsync<ControlRequestSnapshot>(s => s.Player == "Passenger", token);

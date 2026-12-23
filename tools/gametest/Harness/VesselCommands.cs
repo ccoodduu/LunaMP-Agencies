@@ -227,7 +227,13 @@ namespace LmpTestHarness
             var vessel = FlightGlobals.ActiveVessel;
             var from = vessel.parts.First(p => p.protoModuleCrew.Any(c => c.name == args[0]));
             var to = vessel.parts.First(p => p.missionID != from.missionID && p.protoModuleCrew.Count < p.CrewCapacity);
-            var transfer = CrewTransfer.Create(from, from.protoModuleCrew.First(c => c.name == args[0]), delegate { });
+            var kerbal = from.protoModuleCrew.First(c => c.name == args[0]);
+            // As the button of the hatch does.
+            var hatch = CrewHatchController.fetch;
+            hatch.overrideTransfer = false;
+            GameEvents.onAttemptTransfer.Fire(kerbal, from, hatch);
+            if (hatch.overrideTransfer) return null;
+            var transfer = CrewTransfer.Create(from, kerbal, delegate { });
             transfer.MoveCrewTo(to);
             return to.flightID;
         }

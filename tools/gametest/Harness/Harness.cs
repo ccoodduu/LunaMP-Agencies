@@ -45,7 +45,7 @@ namespace LmpTestHarness
             _verbs["launch"] = Launch;
             _verbs["crewhome"] = _ => { SendCrewHome(); return null; };
             _verbs["lose"] = a => { HighLogic.CurrentGame.CrewRoster[a[0]].StartRespawnPeriod(); return null; };
-            _verbs["eva"] = _ => Eva();
+            _verbs["eva"] = Eva;
             _verbs["stand"] = Stand;
             _verbs["ground"] = Ground;
             _verbs["gravity"] = Gravity;
@@ -60,8 +60,10 @@ namespace LmpTestHarness
             _verbs["find"] = a => FindObjectsOfType<MonoBehaviour>().Where(m => m.GetType().Name.Contains(a[0]))
                 .Select(m => m.GetType().FullName + " on " + m.transform.root.name + "/" + m.name).Distinct().ToList();
             _verbs["hold"] = Hold;
+            _verbs["lasthold"] = _ => _lastHold;
             _verbs["switch"] = a => FlightGlobals.SetActiveVessel(FlightGlobals.Vessels.First(v => v.id == new Guid(a[0])));
             _verbs["iva"] = _ => CameraManager.Instance.SetCameraIVA();
+            _verbs["nextkerbal"] = _ => AboardCommands.NextKerbal();
             _verbs["orbit"] = VesselCommands.Orbit;
             _verbs["escape"] = _ => VesselCommands.Escape();
             _verbs["fall"] = _ => VesselCommands.Fall();
@@ -117,6 +119,9 @@ namespace LmpTestHarness
             _verbs["control"] = AboardCommands.Control;
             _verbs["tohatch"] = AboardCommands.ToHatch;
             _verbs["board"] = AboardCommands.Board;
+            _verbs["experiment"] = _ => AboardCommands.Experiment();
+            _verbs["plan"] = AboardCommands.Plan;
+            _verbs["namesake"] = AboardCommands.Namesake;
             _verbs["seat"] = AboardCommands.Seat;
             _verbs["decouple"] = AboardCommands.Decouple;
             _verbs["rebuild"] = _ => AboardCommands.Rebuild();
@@ -149,6 +154,10 @@ namespace LmpTestHarness
             _verbs["goal"] = LogbookCommands.Goal;
             _verbs["logbookwindow"] = LogbookCommands.Window;
             _verbs["explode"] = _ => { foreach (var part in FlightGlobals.ActiveVessel.parts.ToList()) part.explode(); return null; };
+#if STEAM
+            _verbs["steam"] = SteamCommands.Run;
+            _verbs["host"] = HostCommands.Run;
+#endif
             _verbs["shot"] = Shot;
             _verbs["screen"] = Screenshot;
             _verbs["quit"] = _ => { Application.Quit(); return null; };
@@ -163,6 +172,10 @@ namespace LmpTestHarness
         {
             EvaRecorder.Record();
             ClockCommands.HangIfAsked();
+#if STEAM
+            SteamCommands.StartFromEnvironment();
+            HostCommands.Watch();
+#endif
             if (Time.unscaledTime < _nextPoll) return;
             _nextPoll = Time.unscaledTime + 0.1f;
 
@@ -295,12 +308,16 @@ namespace LmpTestHarness
 
         private static object Connect(string[] args)
         {
-            // Both players run on one machine, so LMP would take them for the same person and give them one agency.
-            AccessTools.PropertySetter(typeof(MainSystem), nameof(MainSystem.UniqueIdentifier))
-                .Invoke(null, new object[] { "gametest-" + SettingsSystem.CurrentSettings.PlayerName });
-            NetworkConnection.ConnectToServer(args[0], int.Parse(args[1]), "");
+            BeAnotherPerson();
+            NetworkConnection.ConnectToServer(args[0], int.Parse(args[1]), args.Length > 2 ? args[2] : "");
             return null;
         }
+
+        /// <summary>
+        /// Both players run on one machine, so LMP would take them for the same person and give them one agency.
+        /// </summary>
+        internal static void BeAnotherPerson() => AccessTools.PropertySetter(typeof(MainSystem), nameof(MainSystem.UniqueIdentifier))
+            .Invoke(null, new object[] { "gametest-" + SettingsSystem.CurrentSettings.PlayerName });
 
         private static object Launch(string[] args)
         {
@@ -311,7 +328,10 @@ namespace LmpTestHarness
             var manifest = Crew(craft);
             if (args.Length > 2 && int.TryParse(args[2], out var crew)) AboardCommands.FillSeats(manifest, crew);
             else if (args.Length > 2) DlcCommands.Pocket(manifest, args[2]);
+            FlightDriver.LaunchSiteName = null;
             FlightDriver.StartWithNewLaunch(craft, HighLogic.CurrentGame.flagURL, site, manifest);
+            if (FlightDriver.LaunchSiteName != site) throw new InvalidOperationException("The launch was refused: " +
+                string.Join(" / ", ScreenMessages.Instance.ActiveMessages.Select(m => m.message).ToArray()));
             return manifest.GetAllCrew(false).Select(c => c.name).ToList();
         }
 
@@ -331,10 +351,13 @@ namespace LmpTestHarness
                 kerbal.rosterStatus = ProtoCrewMember.RosterStatus.Available;
         }
 
-        private static object Eva()
+        /// <summary>
+        /// Sends the first kerbal with a hatch outside, or the given one
+        /// </summary>
+        private static object Eva(string[] args)
         {
-            var part = FlightGlobals.ActiveVessel.parts.First(p => p.protoModuleCrew.Count > 0 && p.airlock != null);
-            var eva = FlightEVA.fetch.spawnEVA(part.protoModuleCrew[0], part, part.airlock, true);
+            var part = FlightGlobals.ActiveVessel.parts.First(p => p.airlock != null && p.protoModuleCrew.Any(k => args.Length == 0 || k.name == args[0]));
+            var eva = FlightEVA.fetch.spawnEVA(args.Length == 0 ? part.protoModuleCrew[0] : part.protoModuleCrew.Find(k => k.name == args[0]), part, part.airlock, true);
             if (eva == null) throw new InvalidOperationException("KSP refused the EVA");
             return eva.vessel.id.ToString();
         }
@@ -526,7 +549,27 @@ namespace LmpTestHarness
                         ?? throw new ArgumentException("No key binding named " + args[0]);
             Held[(KeyBinding)field.GetValue(null)] =
                 (Time.frameCount + 1, Time.unscaledTime + float.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture));
+            _lastHold = new Dictionary<string, object> { ["pitch"] = 0f, ["angle"] = 0f, ["locks"] = "" };
             return null;
+        }
+
+        private static Dictionary<string, object> _lastHold;
+
+        /// <summary>
+        /// What the last held key did: how far it moved the controls, how far the vessel turned since then, also more than once around, and
+        /// what blocked the controls. With this a key that the harness did not hold can be told from one that the game ignored.
+        /// </summary>
+        [HarmonyPatch(typeof(FlightInputHandler), "FixedUpdate")]
+        private static class LastHold
+        {
+            private static void Postfix()
+            {
+                var vessel = FlightGlobals.ActiveVessel;
+                if (_lastHold == null || vessel == null || vessel.packed) return;
+                _lastHold["pitch"] = Mathf.Max((float)_lastHold["pitch"], Mathf.Abs(vessel.ctrlState.pitch));
+                _lastHold["angle"] = (float)_lastHold["angle"] + vessel.angularVelocity.magnitude * Mathf.Rad2Deg * Time.fixedDeltaTime;
+                if (!InputLockManager.IsUnlocked(ControlTypes.PITCH)) _lastHold["locks"] = string.Join(", ", InputLockManager.lockStack.Keys);
+            }
         }
 
         /// <summary>

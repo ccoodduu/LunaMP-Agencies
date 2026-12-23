@@ -1,8 +1,10 @@
 ﻿using LmpClient.Localization;
 using LmpClient.Network;
 using LmpClient.Systems.SettingsSys;
+using LmpClient.Windows.Hosting;
 using LmpClient.Windows.Options;
 using LmpClient.Windows.ServerList;
+using LmpClient.Windows.Steam;
 using LmpCommon.Enums;
 using UnityEngine;
 
@@ -17,7 +19,9 @@ namespace LmpClient.Windows.Connection
             GUILayout.BeginVertical();
             DrawPlayerNameSection();
             DrawTopButtons();
-            DrawCustomServers();
+            var hosting = HostDrawer.Draw();
+            SteamDrawer.DrawFriendsToJoin();
+            if (!hosting) DrawCustomServers();
 
             GUILayout.Label(MainSystem.Singleton.Status, StatusStyle);
             GUILayout.EndVertical();

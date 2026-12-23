@@ -51,6 +51,11 @@ public class LostCrewTest
         other.AcquireKerbal("Flying Kerman");
         other.AcquireKerbal("Aboard Kerman");
         await other.WaitForAsync<KerbalLockSnapshot>(s => s.Kerbal == "Aboard Kerman", token);
+        do // the server stores a vessel a moment after it received it
+        {
+            other.RequestVessels();
+            await Task.Delay(100, token);
+        } while (!other.Unread.OfType<VesselProtoSnapshot>().Any(s => s.VesselId == flown));
         await server.SendCommandAsync("/clearvessels * * * *", token);
         await other.WaitForAsync<KerbalProtoSnapshot>(s => IsHome(s, "Aboard Kerman"), token);
         await other.WaitForAsync<VesselRemoveSnapshot>(s => s.VesselId == flown, token);

@@ -58,10 +58,26 @@ namespace LmpFreeIva
             _look.Invoke(controller, new object[] { interior.rotation * rotation });
             Feet(controller, out _, out var feet, out _);
             ((Component)controller).transform.position += interior.TransformPoint(position) - feet;
+            // KSP measures an acceleration that is not there after it built a vessel. The body keeps the speed from that, and would float away.
+            ((Component)controller).GetComponent<Rigidbody>().velocity = Vector3.zero;
             _setCurrentPart(part.internalModel);
         }
 
         public void MoveHatch(Part part, int index, bool open) => Hatches.Move(part, index, open);
+
+        public bool TryGetHeldProp(out Part part, out int index) => Props.TryGetHeld(out part, out index);
+
+        public void LetGoOfProp() => Props.LetGo();
+
+        public bool TryGetProp(Part home, int index, out Part part, out Vector3 position, out Quaternion rotation) =>
+            Props.TryGet(home, index, out part, out position, out rotation);
+
+        public void HoldProp(Part home, int index, Kerbal kerbal) => Props.Hold(home, index, kerbal);
+
+        public bool PutProp(Part home, int index, Part part, Vector3 position, Quaternion rotation, bool atOnce) =>
+            Props.Put(home, index, part, position, rotation, atOnce);
+
+        public void RemoveProp(Part home, int index) => Props.Remove(home, index);
 
         private void Feet(object controller, out AboardPosture posture, out Vector3 position, out Quaternion rotation)
         {

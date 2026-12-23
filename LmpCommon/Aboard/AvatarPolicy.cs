@@ -10,12 +10,14 @@ namespace LmpCommon.Aboard
     public static class AvatarPolicy
     {
         /// <summary>
-        /// The kerbal the player should be: the current one while it is aboard, else the first that nobody has. Null when there is none.
+        /// The kerbal the player should be: the current one while it is aboard, else the one that the player was last, else one that
+        /// no other player comes back to, else the first that nobody has. Null when there is none.
         /// </summary>
-        public static string Choose(IEnumerable<string> crew, string current, string player, Func<string, string> playerOf)
+        public static string Choose(IEnumerable<string> crew, string current, string player, Func<string, string> playerOf, AvatarMemory memory)
         {
             var free = crew.Where(k => IsFreeFor(k, player, playerOf)).ToList();
-            return free.Contains(current) ? current : free.FirstOrDefault();
+            return free.Contains(current) ? current
+                : memory.KerbalsOf(player).FirstOrDefault(free.Contains) ?? free.FirstOrDefault(k => memory.PlayerOf(k) == null) ?? free.FirstOrDefault();
         }
 
         /// <summary>
