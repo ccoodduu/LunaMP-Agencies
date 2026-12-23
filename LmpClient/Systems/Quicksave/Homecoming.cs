@@ -39,6 +39,8 @@ namespace LmpClient.Systems.Quicksave
         private volatile bool _farewell;
 
         public bool UnderWay => _step != Step.None;
+        /// <summary>Where this player is going, or null</summary>
+        public PlayerPlace Destination => _step == Step.Travelling && _revert == null ? _place : null;
         public bool IsReverting => UnderWay && _revert != null;
 
         public string Status

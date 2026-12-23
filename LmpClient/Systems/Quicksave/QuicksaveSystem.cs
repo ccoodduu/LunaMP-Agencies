@@ -96,14 +96,15 @@ namespace LmpClient.Systems.Quicksave
         public void Capture(int id)
         {
             var place = CurrentPlace();
-            if (place.Scene == PlaceScene.Flight && !VesselCommon.IsSpectating)
+            if (HighLogic.LoadedSceneIsFlight && FlightGlobals.ready && FlightGlobals.ActiveVessel && !VesselCommon.IsSpectating)
                 foreach (var vessel in VesselCommon.GetSecondaryVessels().Concat(new[] { FlightGlobals.ActiveVessel }).ToArray())
                     VesselProtoSystem.Singleton.MessageSender.SendVesselAtOnce(vessel, "Quicksave");
             MessageSender.SendPlace(id, TimeSyncSystem.UniversalTime, place);
         }
 
-        private static PlayerPlace CurrentPlace()
+        private PlayerPlace CurrentPlace()
         {
+            if (Homecoming.Destination != null) return Homecoming.Destination;
             if (HighLogic.LoadedScene == GameScenes.TRACKSTATION) return new PlayerPlace { Scene = PlaceScene.TrackingStation };
             if (!HighLogic.LoadedSceneIsFlight || !FlightGlobals.ready || !FlightGlobals.ActiveVessel) return new PlayerPlace();
             return new PlayerPlace
