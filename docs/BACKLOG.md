@@ -32,21 +32,24 @@ internet and with the full mod set wait for the PCs (after Christmas); they are 
 17. [x] A common quicksave: the server remembers a moment, and everybody goes back to it together.
 18. [x] The host can require the same mods and versions with one command.
 19. [ ] Updating in the game from releases of this repository (needs a release, so prepared only).
-20. [ ] More launch sites with Kerbal Konstructs.
+20. Dropped for now: more launch sites with Kerbal Konstructs. Everybody uses the launch pad and the runway.
 21. [x] Switching groups and presets in a universe with progress, in the game.
 22. [ ] "Walk around" on servers where agencies pay for their designs.
-23. [ ] Robotic parts move the same for everybody.
+23. [ ] Later: robotic parts move the same for everybody. They will not be used at the start, and it needs a PC with Breaking Ground.
 24. [ ] The new windows and messages in Danish, through LMP's localization.
 41. [x] Joining a friend through Steam: *Join game* in the friend list, invitations, a list of friends in the connection window, and a
     connection without open ports ([design](design/steam.md)). Asked for by the user on 2026-12-23, so it goes before 26 to 40.
 42. [x] Starting and stopping the server from the game, so that the host needs no second program. Goes with 41.
+43. [ ] Revert with everybody's consent: *Revert to launch* and *Revert to VAB* ask the others, like F9, and bring all back to the moment before
+    the launch.
+44. [ ] The presets `bases` and `rivals` no longer give each group a launch site of its own; the setting stays for who wants it.
 
 ## Could
 
 25. [x] Props that somebody holds in FreeIva are visible to the others.
 26. [ ] Roles aboard: pilot, engineer and navigator, each with a part of the controls.
 27. [ ] From EVA through a hatch into the vessel without a cut.
-28. [ ] Two players build one craft in the VAB.
+28. [x] Two players build one craft in the VAB or SPH. Left out for now: seeing the part that somebody holds, redo, undoing the other's work.
 29. [ ] Buildings at the space center that a kerbal can enter.
 30. [ ] Vehicles that stand ready at the space center.
 31. [ ] Waving and other gestures.
@@ -58,6 +61,6 @@ internet and with the full mod set wait for the PCs (after Christmas); they are 
 37. [x] A server that always runs: container and guide.
 38. [x] A website to run the server.
 39. [x] Discord messages when somebody is online.
-40. [ ] Mods with new parts, for example life support.
+40. Dropped for now: mods with new parts. Nobody uses any.
 
 Not planned: combat.
