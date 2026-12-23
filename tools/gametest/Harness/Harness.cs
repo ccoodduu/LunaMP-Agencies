@@ -93,6 +93,10 @@ namespace LmpTestHarness
             _verbs["decouple"] = AboardCommands.Decouple;
             _verbs["rebuild"] = _ => AboardCommands.Rebuild();
             _verbs["agency"] = _ => AgencyCommands.State();
+            _verbs["paid"] = _ => MilestoneCommands.Paid();
+            _verbs["milestones"] = _ => MilestoneCommands.Known();
+            _verbs["report"] = MilestoneCommands.Report;
+            _verbs["revert"] = _ => { FlightDriver.RevertToLaunch(); return null; };
             _verbs["clicksite"] = AgencyCommands.ClickLaunchSite;
             _verbs["createagency"] = AgencyCommands.Create;
             _verbs["joinagency"] = AgencyCommands.Join;
