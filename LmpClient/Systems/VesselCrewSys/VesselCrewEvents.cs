@@ -31,7 +31,7 @@ namespace LmpClient.Systems.VesselCrewSys
             {
                 // It can have docked to another one since then.
                 var boarded = FlightGlobals.FindVessel(vesselId) ?? FlightGlobals.ActiveVessel;
-                VesselRemoveSystem.Singleton.MessageSender.SendVesselRemove(kerbalId, true, "Kerbal boarded vessel", boarded.id);
+                VesselRemoveSystem.Singleton.MessageSender.SendVesselRemove(kerbalId, true, "Kerbal boarded vessel", boarded?.id ?? vesselId);
                 LockSystem.Singleton.ReleaseAllVesselLocks(new[] { kerbalName }, kerbalId);
                 VesselProtoSystem.Singleton.MessageSender.SendVesselMessage(boarded, false, "Crew boarded");
             });

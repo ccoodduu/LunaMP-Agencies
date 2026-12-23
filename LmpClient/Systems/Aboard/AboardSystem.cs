@@ -93,6 +93,11 @@ namespace LmpClient.Systems.Aboard
         private float _boardedAt;
 
         /// <summary>
+        /// What the others do not know yet while the own kerbal is on the way in
+        /// </summary>
+        private Action _tellOthers;
+
+        /// <summary>
         /// Null outside the cabin
         /// </summary>
         private Place? _place;
@@ -145,6 +150,7 @@ namespace LmpClient.Systems.Aboard
             base.OnEnabled();
             GameEvents.onAttemptEva.Add(AttemptEva);
             GameEvents.onAttemptTransfer.Add(AttemptTransfer);
+            GameEvents.onGameSceneLoadRequested.Add(SceneEnds);
             SetupRoutine(new RoutineDefinition(500, RoutineExecution.Update, TakeKerbal));
             SetupRoutine(new RoutineDefinition(100, RoutineExecution.Update, ReportPlace));
             SetupRoutine(new RoutineDefinition(0, RoutineExecution.LateUpdate, ShowOthers));
@@ -159,6 +165,7 @@ namespace LmpClient.Systems.Aboard
             base.OnDisabled();
             GameEvents.onAttemptEva.Remove(AttemptEva);
             GameEvents.onAttemptTransfer.Remove(AttemptTransfer);
+            GameEvents.onGameSceneLoadRequested.Remove(SceneEnds);
             _others.Clear();
             _bodies.Clear();
             _leaving.Clear();
@@ -168,6 +175,7 @@ namespace LmpClient.Systems.Aboard
             Props.Clear();
             _reported = false;
             _afterRebuild = null;
+            _tellOthers = null;
             _place = null;
             _kerbalVessel = Guid.Empty;
         }
@@ -364,19 +372,30 @@ namespace LmpClient.Systems.Aboard
         }
 
         /// <summary>
-        /// Tells the others that our kerbal came in, once it stands behind the hatch. They hear first where that is.
+        /// Tells the others that our kerbal came in, once it stands behind the hatch or when the flight ends. They hear first where that is.
         /// </summary>
         public void WhenInside(Guid vesselId, Action tellOthers)
         {
             _boardedVessel = vesselId;
             _boardedAt = Time.realtimeSinceStartup;
+            TellWhoCameIn();
+            _tellOthers = tellOthers;
             var latest = Time.realtimeSinceStartup + LongestWayIn;
-            CoroutineUtil.StartConditionRoutine("WhenInside", () =>
-            {
-                ReportPlace();
-                tellOthers();
-            }, () => Walker == null || !IsComingIn && CurrentVessel != null || Time.realtimeSinceStartup > latest, float.MaxValue);
+            CoroutineUtil.StartConditionRoutine("WhenInside", TellWhoCameIn,
+                () => Walker == null || !IsComingIn && CurrentVessel != null || Time.realtimeSinceStartup > latest, float.MaxValue);
         }
+
+        private void TellWhoCameIn()
+        {
+            if (_tellOthers == null) return;
+
+            ReportPlace();
+            var tellOthers = _tellOthers;
+            _tellOthers = null;
+            tellOthers();
+        }
+
+        private void SceneEnds(GameScenes next) => TellWhoCameIn();
 
         /// <summary>
         /// The own kerbal climbed into one of these vessels so short ago that not every game knew it when they docked
