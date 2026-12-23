@@ -19,6 +19,7 @@ import os
 import re
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -2998,7 +2999,7 @@ def start_again(game):
 
 
 def host(games):
-    """A starts a server from the game and joins it by itself. B joins too and stays when A goes to the main menu. A stops it, everything is
+    """A starts a server from the game, at first in vain, and joins it by itself. B joins too and stays when A goes to the main menu. A stops it, everything is
     saved, and it goes on later. It outlives a crash of A's game, which then finds it, and it ends with the game when A quits."""
     owner, friend = games
     folder = owner.install / HOST_FOLDER
@@ -3011,7 +3012,13 @@ def host(games):
     owner.send("host", "window")
     time.sleep(1)
     owner.shot("host", whole_screen=True)
-    owner.send("host", "start", "sharedbase", "secret")
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as other_program:
+        other_program.bind(("0.0.0.0", 8800))
+        owner.send("host", "start", "sharedbase", "secret")
+        failure = host_state(owner, "says why the server does not start", 60, lambda s: s["state"] == "NoServer" and s["failure"])["failure"]
+        owner.shot("failure", whole_screen=True)
+    print(f"     when the port is taken: {next((line for line in failure if 'Fatal' in line), failure)[:150]}")
+    owner.send("host", "start", "bases")
     arrives(owner)
     port = host_state(owner, "runs the server", 5, lambda s: s["state"] == "Running" and s["canStop"])["port"]
     settings = (folder / "Config/GeneralSettings.xml").read_text()
