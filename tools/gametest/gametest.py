@@ -1555,8 +1555,9 @@ def copilot(games):
         """How far the station turns in both games when the player holds a key, and how far the games differ after it stopped."""
         still()
         before = [rotation(g) for g in games]
-        player.send("hold", "PITCH_DOWN", 1.5)
-        time.sleep(2)
+        # Short, so it turns less than half around until it is stopped: the angle between two directions is the same after a full turn.
+        player.send("hold", "PITCH_DOWN", 0.3)
+        time.sleep(1)
         next(g for g in games if flies(g)).send("control", "halt")
         keys.append((player.name, player.send("lasthold")))
         still()
@@ -1621,8 +1622,7 @@ def copilot(games):
     for name, (turns, differ) in log.items():
         print(f"     {name} holds the key: turned {turns[0]} degrees for A, {turns[1]} for B, {differ} apart")
     for name, did in keys:
-        print(f"     key of {name}: held in {did['stepsHeld']} of {did['steps']} physics steps, pitch {did['pitch']:.2f}, up to {did['turns']:.0f} degrees/s, "
-              f"locks '{did['locks']}', physics clock {did['physicsClock'] - did['clock']:+.2f} s, game speed {did['timeScale']:.2f}")
+        print(f"     key of {name}: pitch {did['pitch']:.2f}, turned {did['angle']:.0f} degrees until it was stopped, locks '{did['locks']}'")
     for name, (turns, differ) in log.items():
         obeys = name.split()[0] == name[-1]
         if obeys and (min(turns) < 10 or differ > 10) or not obeys and max(turns) > 3:
@@ -1815,13 +1815,14 @@ def props(games):
     def takes(game, what):
         game.send("freeiva", "grab", part, number)
         time.sleep(1)
-        before = same(what)
+        before, stood = same(what), game.send("aboard")["feet"]
+        game.send("freeiva", "turn", 180)  # it may stand at a wall
         game.send("freeiva", "walk", 1)
         time.sleep(1)
-        stands_still(game)
-        after = same(f"{what} and walks")
-        if apart(before[1], after[1])[0] < 0.1:
-            raise AssertionError(f"the {name} did not come along: {before} {after}")
+        walked = apart(stood, stands_still(game))[0]
+        after = same(f"{what} and walks {walked * 100:.0f} cm")
+        if walked < 0.1 or apart(before[1], after[1])[0] < 0.1:
+            raise AssertionError(f"{game.name} walked {walked:.2f} m and the {name} came along: {before} {after}")
         return after
 
     try:
