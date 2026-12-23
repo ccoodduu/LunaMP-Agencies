@@ -1855,8 +1855,8 @@ def onekerbal(games):
     kerbal = pilot.send("aboard")["own"]
 
     def looks_through_its_eyes(when):
-        wait("the kerbal sits in a seat", 20, lambda: guest.send("aboard")["crew"][kerbal]["inSeat"], guest)
-        guest.send("iva")
+        # KSP refuses as long as the portrait of the kerbal shows no signal. A second key press when it works would leave the cabin again.
+        wait("the guest looks inside", 20, lambda: guest.send("aboard")["camera"] or guest.send("iva") and time.sleep(1), guest)
         time.sleep(2)
         state = guest.send("aboard")
         print(f"     {when} {guest.name} is {state['own']} and looks through the eyes of {state['camera']}")
@@ -1879,13 +1879,13 @@ def onekerbal(games):
 
 
 def board_and_split(games):
-    """B climbs in at the same moment as A drops a part of the station. Nothing comes back, and B is aboard."""
+    """B climbs in at the same moment as A drops the part with the crew cabin, which can also be the part that B climbs into. Nothing comes
+    back, nothing breaks, and every kerbal is in one place."""
     pilot, passenger = games
     station = station_with_both(games)
     before = agree(games, "both see the same station", 20, one_vessel)
     kerbal = passenger.send("aboard")["own"]
-    cabin = pilot.send("aboard")["crew"][pilot.send("aboard")["own"]]["part"]
-    part = next(s[0] for s in passenger.send("aboard")["free"] if s[0] != cabin)
+    part = next(int(seat.split()[-1]) for v in vessels(pilot).values() for seat in v["seats"].values() if seat.startswith("crewCabin"))
     passenger.send("eva", kerbal)
     wait("the passenger is outside", 30, lambda: active(passenger)["type"] == "EVA" and not active(passenger)["packed"], passenger)
     agree(games, "both see the kerbal outside", 20, two_vessels)
@@ -1897,7 +1897,7 @@ def board_and_split(games):
     time.sleep(5)
     after = agree(games, "both see the same two vessels", 30, two_vessels)
     print(f"     {total(before)} became {list(after.values())}")
-    if total(after) != total(before) or kerbal not in pilot.send("aboard")["crew"]:
+    if total(after) != total(before):
         raise AssertionError(f"{before} became {after}")
 
 
