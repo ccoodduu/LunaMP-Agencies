@@ -134,6 +134,8 @@ namespace LmpTestHarness
             _verbs["acceptjoin"] = _ => AgencyCommands.AcceptJoin();
             _verbs["editor"] = _ => DlcCommands.Editor();
             EditorCommands.Register(_verbs);
+            _verbs["click"] = a => MouseCommands.Click(this, string.Join(" ", a));
+            _verbs["clicked"] = _ => MouseCommands.State;
             _verbs["hiddenparts"] = _ => DlcCommands.HiddenParts();
             _verbs["refusedparts"] = _ => DlcCommands.RefusedParts();
             _verbs["logbook"] = _ => LogbookCommands.State();

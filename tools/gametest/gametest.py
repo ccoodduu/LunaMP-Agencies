@@ -3544,6 +3544,19 @@ def same_craft(games, what, expected=None, timeout=20):
     return seen[0]
 
 
+def click(game, button):
+    """Clicks on a button in the status window of LMP, with the mouse."""
+    game.send("window", True)
+    game.send("click", button)
+    states = []
+
+    def clicked():
+        states.append(game.send("clicked"))
+        return "clicked at" in states[-1] or "not drawn" in states[-1]
+    wait(f"{game.name} clicks on {button}", 30, clicked, game)
+    print(f"     {game.name} clicks on {button}: {states[-1]}")
+
+
 def build_together(games):
     """A and B build one craft in the VAB. Each sees the parts of the other, also when both place one at the same moment. Parts in the hand
     of a player who goes come back, undo takes back own changes only, and the craft that B had before is still there. When A adds a part
@@ -3560,17 +3573,27 @@ def build_together(games):
     probe = second.send("partnew", "probeCoreCube")
     second.send("partnew", "liquidEngine2.v2")
     second.send("partput", probe, "bottom", "top")
-    second.send("craftname", "Own")
+    own = f"Own {time.time():.0f}"
+    second.send("craftname", own)
     time.sleep(1)
-    first.send("share")
+    click(first, "Build together")
     wait("B hears of it", 10, lambda: [c["players"] for c in second.send("craft")["shared"]] == [[names[0]]], second)
     second.send("window", True)
     second.shot("a craft to join", whole_screen=True)
-    second.send("sharejoin", names[0])
+
+    blocked = second.install / "saves/LunaMultiplayer/Ships/VAB" / f"{own} (own).craft"
+    blocked.mkdir(parents=True)
+    click(second, "Join")
+    wait("B stays out, because the own craft cannot be saved", 10, lambda: not second.send("craft")["building"], second)
+    kept = second.send("craft")
+    if len(kept["parts"]) != 2 or kept["name"] != own:
+        raise AssertionError(f"B lost the own craft: {kept}")
+    blocked.rmdir()
+    click(second, "Join")
     same_craft(games, "B has joined", 2)
     joined = second.send("craft")
     print(f"     B: crew {joined['crew']}, files {joined['files']}")
-    if not joined["crew"] or not [f for f in joined["files"] if f.startswith("Own (own")]:
+    if not joined["crew"] or f"{own} (own)" not in joined["files"]:
         raise AssertionError("the pod has no crew, or the craft that B had before is lost")
 
     engine = second.send("partnew", "liquidEngine2.v2")

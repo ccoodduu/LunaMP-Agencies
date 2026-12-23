@@ -87,7 +87,8 @@ namespace LmpClient.Systems.SharedEditor
 
         #region Beginning and end
 
-        public static bool CanOpen => EditorCraft.HasParts && !EditorCraft.IsBusy;
+        /// <summary>The mouse button does not count: the player holds it while clicking.</summary>
+        public static bool CanOpen => EditorCraft.HasParts && !EditorCraft.IsInUse;
 
         public static bool IsInSameEditor(SharedCraftInfo craft) => EditorCraft.IsOpen && EditorCraft.IsSph == craft.Sph;
 

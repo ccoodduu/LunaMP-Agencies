@@ -40,11 +40,14 @@ namespace LmpClient.Systems.SharedEditor
         public static bool IsSph => EditorDriver.editorFacility == EditorFacility.SPH;
         public static bool IsLoading { get; private set; }
 
+        /// <summary>Whether the player drags something, or see <see cref="IsInUse"/></summary>
+        public static bool IsBusy => Input.GetMouseButton(0) || IsInUse;
+
         /// <summary>
-        /// Whether the player drags something or launches. The whole craft moves with the mouse when the root is in the hand.
+        /// Whether the player launches, or has the root in the hand: then the whole craft moves with the mouse.
         /// </summary>
-        public static bool IsBusy => Input.GetMouseButton(0) || InputLockManager.GetControlLock(LaunchLock) != ControlTypes.None ||
-                                     Editor.currentStateName == "st_place" && EditorLogic.SelectedPart != null && EditorLogic.SelectedPart == EditorLogic.RootPart;
+        public static bool IsInUse => InputLockManager.GetControlLock(LaunchLock) != ControlTypes.None ||
+                                      Editor.currentStateName == "st_place" && EditorLogic.SelectedPart != null && EditorLogic.SelectedPart == EditorLogic.RootPart;
 
         /// <summary>
         /// KSP allows undo at the same moments. The lock of the status window does not count: the player clicks there to join.
