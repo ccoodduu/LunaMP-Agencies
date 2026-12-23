@@ -1,0 +1,334 @@
+using LmpClient.Base;
+using LmpClient.Harmony;
+using LmpClient.Systems.SettingsSys;
+using LmpClient.Utilities;
+using LmpCommon.Craft;
+using LmpCommon.Message.Data.Editor;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace LmpClient.Systems.SharedEditor
+{
+    /// <summary>
+    /// Several players build one craft: sends the own changes, and loads those of the others into KSP's editor.
+    /// See docs/design/shared-editor.md
+    /// </summary>
+    public class SharedEditorSystem : MessageSystem<SharedEditorSystem, SharedEditorMessageSender, SharedEditorMessageHandler>
+    {
+        #region Fields & properties
+
+        /// <summary>From a change to the look at the craft. A slider changes it many times a second.</summary>
+        private const float AfterChange = 0.5f;
+
+        /// <summary>KSP does not tell of every change, for example of an autostrut. Each one needs a key or a mouse button.</summary>
+        private const float AfterInput = 1f;
+
+        /// <summary>To load a craft takes as long as KSP's undo.</summary>
+        private const float BetweenLoads = 2f;
+
+        /// <summary>The modules of a loaded part start in the frames after.</summary>
+        private const int FramesToSettle = 5;
+
+        private Guid _craftId;
+        private CraftSession _session;
+        private bool _isJoining;
+        private string _author;
+
+        private float _lookAt = float.PositiveInfinity;
+        private float _nextLoad;
+        private int _settledAt;
+        private string _handSent = string.Empty;
+
+        /// <summary>What others build, also in the other editor. Empty lines never occur: a craft without players is gone.</summary>
+        public IReadOnlyList<SharedCraftInfo> Crafts { get; private set; } = new SharedCraftInfo[0];
+
+        public bool IsBuilding => _session != null;
+        public int Number => _session?.Number ?? 0;
+        public SharedCraftInfo Current => IsBuilding ? Crafts.FirstOrDefault(c => c.Id == _craftId) : null;
+
+        private static string Me => SettingsSystem.CurrentSettings.PlayerName;
+
+        #endregion
+
+        #region Base overrides
+
+        public override string SystemName { get; } = nameof(SharedEditorSystem);
+
+        protected override void OnEnabled()
+        {
+            base.OnEnabled();
+            GameEvents.onEditorSetBackup.Add(PlayerChangedCraft);
+            GameEvents.onEditorShipModified.Add(CraftWasModified);
+            GameEvents.onEditorRestart.Add(OwnCraftBegins);
+            GameEvents.onEditorPodDeleted.Add(OwnCraftBegins);
+            GameEvents.onGameSceneLoadRequested.Add(SceneEnds);
+            SetupRoutine(new RoutineDefinition(0, RoutineExecution.Update, Work));
+            MessageSender.SendListRequest();
+        }
+
+        protected override void OnDisabled()
+        {
+            base.OnDisabled();
+            GameEvents.onEditorSetBackup.Remove(PlayerChangedCraft);
+            GameEvents.onEditorShipModified.Remove(CraftWasModified);
+            GameEvents.onEditorRestart.Remove(OwnCraftBegins);
+            GameEvents.onEditorPodDeleted.Remove(OwnCraftBegins);
+            GameEvents.onGameSceneLoadRequested.Remove(SceneEnds);
+            Stop();
+            Crafts = new SharedCraftInfo[0];
+        }
+
+        #endregion
+
+        #region Beginning and end
+
+        public static bool CanOpen => EditorCraft.HasParts && !EditorCraft.IsBusy;
+
+        public static bool IsInSameEditor(SharedCraftInfo craft) => EditorCraft.IsOpen && EditorCraft.IsSph == craft.Sph;
+
+        /// <summary>
+        /// Lets others build along on the craft in the editor.
+        /// </summary>
+        public void Open()
+        {
+            if (IsBuilding || !CanOpen) return;
+            var craft = EditorCraft.Save();
+            if (!TryPack(craft, out var packed)) return;
+
+            Start(Guid.NewGuid(), CraftSession.Opened(craft));
+            MessageSender.SendOpen(_craftId, EditorCraft.IsSph, packed);
+        }
+
+        public void Join(SharedCraftInfo craft)
+        {
+            if (IsBuilding || !IsInSameEditor(craft)) return;
+            Start(craft.Id, CraftSession.Joined());
+            _isJoining = true;
+            MessageSender.SendJoin(craft.Id);
+        }
+
+        /// <summary>
+        /// The others keep the craft, and so does this player.
+        /// </summary>
+        public void Leave(bool launched)
+        {
+            if (!IsBuilding) return;
+            MessageSender.SendLeave(_craftId, launched);
+            Stop();
+        }
+
+        private void Start(Guid craftId, CraftSession session)
+        {
+            Stop();
+            _craftId = craftId;
+            _session = session;
+            CraftNumbers.AreRandom = true;
+        }
+
+        private void Stop()
+        {
+            _session = null;
+            _isJoining = false;
+            _lookAt = float.PositiveInfinity;
+            _nextLoad = 0;
+            _settledAt = 0;
+            _handSent = string.Empty;
+            CraftNumbers.AreRandom = false;
+        }
+
+        private void LeaveBecause(string reason)
+        {
+            Leave(false);
+            Say($"You build alone again: {reason}.");
+        }
+
+        /// <summary>New, Load, the other editor, or the root was thrown away</summary>
+        private void OwnCraftBegins()
+        {
+            if (!IsBuilding || EditorCraft.IsLoading) return;
+            Leave(false);
+            Say("You build alone again.");
+        }
+
+        private void SceneEnds(GameScenes next) => Leave(next == GameScenes.FLIGHT);
+
+        #endregion
+
+        #region News from the server
+
+        public void ListArrived(SharedCraftInfo[] crafts)
+        {
+            var old = Crafts;
+            Crafts = crafts;
+            foreach (var craft in crafts)
+            {
+                var before = old.FirstOrDefault(c => c.Id == craft.Id)?.Players ?? new string[0];
+                var name = CraftName(craft);
+                foreach (var player in craft.Players.Except(before).Where(p => p != Me))
+                    if (IsBuilding && craft.Id == _craftId) Say($"{player} builds with you.");
+                    else if (before.Length == 0) Say($"{player} builds {name} in the {(craft.Sph ? "SPH" : "VAB")}. You can join there from the status window.");
+            }
+
+            if (_isJoining && Number == 0 && crafts.All(c => c.Id != _craftId))
+            {
+                Stop();
+                Say("Nobody builds this craft any longer.");
+            }
+        }
+
+        public void CraftArrived(Guid craftId, int number, string author, string craft)
+        {
+            if (!IsBuilding || craftId != _craftId) return;
+            _session.Receive(number, author == Me, craft);
+            if (_session.HasNews) _author = author;
+            else LookIn(0);
+        }
+
+        public void BuilderLeft(Guid craftId, string player, bool launched)
+        {
+            if (!IsBuilding || craftId != _craftId) return;
+            if (player == Me)
+            {
+                Stop();
+                Say("You build alone again: the server did not accept your craft.");
+            }
+            else Say(launched ? $"{player} launches the craft. You can go on with yours." : $"{player} no longer builds with you.");
+        }
+
+        #endregion
+
+        #region Own changes
+
+        private void LookIn(float seconds) => _lookAt = Math.Min(_lookAt, Time.realtimeSinceStartup + seconds);
+
+        /// <summary>One step for undo: KSP has just saved the craft.</summary>
+        private void PlayerChangedCraft(ShipConstruct ship)
+        {
+            if (!IsBuilding || EditorCraft.IsLoading || ship.parts.Count == 0) return;
+            _settledAt = 0;
+            _session.Observe(EditorCraft.Text(ShipConstruction.ShipConfig));
+            LookIn(AfterChange);
+        }
+
+        private void CraftWasModified(ShipConstruct ship)
+        {
+            if (IsBuilding && !EditorCraft.IsLoading) LookIn(AfterChange);
+        }
+
+        private void Work()
+        {
+            if (!IsBuilding || !EditorCraft.IsOpen) return;
+            if (Input.anyKeyDown) LookIn(AfterInput);
+            if (EditorCraft.IsBusy) return;
+
+            if (_settledAt > 0 && Time.frameCount >= _settledAt)
+            {
+                _settledAt = 0;
+                _session.Settled(EditorCraft.Save());
+            }
+
+            if (_session.HasNews)
+            {
+                if (Time.realtimeSinceStartup >= _nextLoad && EditorCraft.CanLoad) LoadNews();
+            }
+            else if (Time.realtimeSinceStartup >= _lookAt) SendChange();
+        }
+
+        private void SendChange()
+        {
+            _lookAt = float.PositiveInfinity;
+            var change = _session.TakeChange(EditorCraft.Save());
+            var inHand = _session.TakenOff(EditorCraft.InHand());
+            if (change != null)
+            {
+                if (!TryPack(change, out var packed))
+                {
+                    Leave(false);
+                    return;
+                }
+                MessageSender.SendCraft(_craftId, _session.Number, packed, inHand);
+            }
+            else if (string.Join(" ", inHand) != _handSent) MessageSender.SendHand(_craftId, inHand);
+            _handSent = string.Join(" ", inHand);
+        }
+
+        private static bool TryPack(string craft, out byte[] packed)
+        {
+            packed = CraftText.Pack(craft);
+            if (packed.Length <= CraftText.MaxPacked) return true;
+            Say("This craft is too large to build it together.");
+            return false;
+        }
+
+        #endregion
+
+        #region Loading
+
+        private void LoadNews()
+        {
+            var own = EditorCraft.Save();
+            var news = _session.TakeNews(own, out var withoutPlace);
+            if (CraftCheck.FindFault(news, EditorCraft.HasPart) is string fault)
+            {
+                LeaveBecause(fault);
+                return;
+            }
+
+            if (_isJoining)
+            {
+                _isJoining = false;
+                if (EditorCraft.HasParts) Say($"Your own craft is saved as {EditorCraft.SaveBeside(own)}.");
+                EditorCraft.ForgetFile();
+            }
+
+            foreach (var id in withoutPlace)
+                if (EditorCraft.TakeOff(id, out var isInHand) is string title)
+                    Say($"{_author} was faster at the place of your {title}. It is {(isInHand ? "in your hand" : "beside the craft")}.");
+
+            if (!Load(news)) return;
+            _nextLoad = Time.realtimeSinceStartup + BetweenLoads;
+            SendChange();
+        }
+
+        /// <summary>
+        /// Takes back the last own change. What others changed since then stays.
+        /// </summary>
+        public void Undo()
+        {
+            if (!EditorCraft.CanLoad) return;
+            if (_session.HasNews) LoadNews();
+            if (!IsBuilding) return;
+
+            var craft = _session.Undo(EditorCraft.Save(), EditorCraft.InHand());
+            if (craft == null) Say("You have nothing to take back, or the part is still in your hand.");
+            else if (Load(craft)) LookIn(0);
+        }
+
+        private bool Load(string craft)
+        {
+            try
+            {
+                var began = Time.realtimeSinceStartup;
+                EditorCraft.Load(craft);
+                _session.Loaded(EditorCraft.Save());
+                _settledAt = Time.frameCount + FramesToSettle;
+                LunaLog.Log($"[LMP]: Loaded number {_session.Number} of the common craft in {(Time.realtimeSinceStartup - began) * 1000:0} ms");
+                return true;
+            }
+            catch (Exception e)
+            {
+                LunaLog.LogError($"[LMP]: Could not load the common craft: {e}");
+                LeaveBecause("the craft could not be loaded");
+                return false;
+            }
+        }
+
+        #endregion
+
+        public static string CraftName(SharedCraftInfo craft) => KSP.Localization.Localizer.Format(craft.Name);
+
+        private static void Say(string text) => LunaScreenMsg.PostScreenMessage(text, 7f, ScreenMessageStyle.UPPER_CENTER);
+    }
+}

@@ -79,7 +79,7 @@ internal sealed record ContractsSnapshot(int Generation, IReadOnlyList<Guid> Con
 internal sealed record ProgressSnapshot(int Generation, string Kind) : BotSnapshot(Generation);
 internal sealed record MilestoneSnapshot(int Generation, string Id, string ConfigNodeText) : BotSnapshot(Generation);
 internal sealed record SharedCraftsSnapshot(int Generation, IReadOnlyList<SharedCraftInfo> Crafts) : BotSnapshot(Generation);
-internal sealed record SharedCraftSnapshot(int Generation, Guid Id, int Number, string Author, string Name, string Text) : BotSnapshot(Generation);
+internal sealed record SharedCraftSnapshot(int Generation, Guid Id, int Number, string Author, string Text) : BotSnapshot(Generation);
 internal sealed record BuilderLeftSnapshot(int Generation, string Player, bool Launched) : BotSnapshot(Generation);
 internal sealed record LocksSnapshot(int Generation, IReadOnlyList<string> Locks) : BotSnapshot(Generation);
 internal sealed record AvatarSnapshot(int Generation, string Kerbal, string Player, bool Taken) : BotSnapshot(Generation);
@@ -214,21 +214,26 @@ internal sealed class BotClient : IAsyncDisposable
         d.NumBytes = d.Data.Length;
         d.Details = null;
     });
-    public void OpenCraft(Guid craft, string name, string text, bool sph = false) => Send<EditorCliMsg, EditorOpenMsgData>(d =>
+    public void OpenCraft(Guid craft, string text, bool sph = false) => Send<EditorCliMsg, EditorOpenMsgData>(d =>
     {
-        Fill(d, craft, 0, name, text);
+        Fill(d, craft, 0, text);
         d.Sph = sph;
     });
-    public void ChangeCraft(Guid craft, int number, string name, string text) => Send<EditorCliMsg, EditorCraftMsgData>(d => Fill(d, craft, number, name, text));
+    public void ChangeCraft(Guid craft, int number, string text, params string[] inHand) => Send<EditorCliMsg, EditorCraftMsgData>(d => Fill(d, craft, number, text, inHand));
+    public void HoldParts(Guid craft, params string[] inHand) => Send<EditorCliMsg, EditorHandMsgData>(d =>
+    {
+        d.CraftId = craft;
+        d.InHand = inHand;
+    });
     public void JoinCraft(Guid craft) => Send<EditorCliMsg, EditorJoinMsgData>(d => d.CraftId = craft);
     public void LeaveCraft(bool launched) => Send<EditorCliMsg, EditorLeaveMsgData>(d => d.Launched = launched);
     public void RequestCrafts() => Send<EditorCliMsg, EditorListMsgData>(_ => { });
-    private void Fill(EditorCraftMsgData d, Guid craft, int number, string name, string text)
+    private void Fill(EditorCraftMsgData d, Guid craft, int number, string text, params string[] inHand)
     {
         d.CraftId = craft;
         d.PlayerName = Name;
         d.Number = number;
-        d.CraftName = name;
+        d.InHand = inHand;
         d.Data = CraftText.Pack(text);
         d.NumBytes = d.Data.Length;
     }
@@ -514,7 +519,7 @@ internal sealed class BotClient : IAsyncDisposable
         SettingsReplyMsgData d => new SettingsSnapshot(generation, d.AgencyHideCraft, d.AgencyCommNetPerAgency && d.AgencyCommNetOptIn, d.AgencyLaunchSitesPerAgency && d.AgencyClaimLaunchSites),
         ShareProgressContractsMsgData d => new ContractsSnapshot(generation, d.Contracts.Take(d.ContractCount).Select(c => c.ContractGuid).ToArray()),
         ShareProgressAchievementsMsgData d => new MilestoneSnapshot(generation, d.Id, Encoding.UTF8.GetString(d.Data, 0, d.NumBytes)),
-        EditorCraftMsgData d => new SharedCraftSnapshot(generation, d.CraftId, d.Number, d.PlayerName, d.CraftName, CraftText.Unpack(d.Data, d.NumBytes)),
+        EditorCraftMsgData d => new SharedCraftSnapshot(generation, d.CraftId, d.Number, d.PlayerName, CraftText.Unpack(d.Data, d.NumBytes)),
         EditorListMsgData d => new SharedCraftsSnapshot(generation, d.Crafts),
         EditorLeaveMsgData d => new BuilderLeftSnapshot(generation, d.PlayerName, d.Launched),
         ShareProgressFundsMsgData _ => new ProgressSnapshot(generation, "funds"),

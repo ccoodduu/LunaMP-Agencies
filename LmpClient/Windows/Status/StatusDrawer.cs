@@ -6,6 +6,7 @@ using LmpClient.Systems.KscWalk;
 using LmpClient.Systems.PlayerColorSys;
 using LmpClient.Systems.Screenshot;
 using LmpClient.Systems.SettingsSys;
+using LmpClient.Systems.SharedEditor;
 using LmpClient.Systems.Status;
 using LmpClient.Systems.Warp;
 using LmpClient.Windows.Admin;
@@ -34,11 +35,37 @@ namespace LmpClient.Windows.Status
 
             DrawTopButtons();
             DrawSubspaces();
+            DrawSharedEditor();
 #if DEBUG
             DrawDebugSection();
 #endif
             DrawBottomButtons();
             GUILayout.EndVertical();
+        }
+
+        private static void DrawSharedEditor()
+        {
+            if (!HighLogic.LoadedSceneIsEditor) return;
+            var editor = SharedEditorSystem.Singleton;
+            if (editor.IsBuilding)
+            {
+                GUILayout.Label(editor.Current == null ? StatusTexts.JoiningCraftTxt : StatusTexts.GetBuilders(editor.Current));
+                if (GUILayout.Button(StatusTexts.BuildAloneBtnTxt)) editor.Leave(false);
+                return;
+            }
+
+            GUI.enabled = SharedEditorSystem.CanOpen;
+            if (GUILayout.Button(StatusTexts.BuildTogetherBtnTxt)) editor.Open();
+            GUI.enabled = true;
+            foreach (var craft in editor.Crafts)
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Label(StatusTexts.GetBuilders(craft));
+                GUILayout.FlexibleSpace();
+                if (!SharedEditorSystem.IsInSameEditor(craft)) GUILayout.Label(craft.Sph ? StatusTexts.InSphTxt : StatusTexts.InVabTxt);
+                else if (GUILayout.Button(StatusTexts.JoinCraftBtnTxt)) editor.Join(craft);
+                GUILayout.EndHorizontal();
+            }
         }
 
         private static void DrawBottomButtons()

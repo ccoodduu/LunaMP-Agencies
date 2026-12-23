@@ -7,5 +7,6 @@ namespace LmpCommon.Message.Types
         Join = 2,
         Leave = 3,
         Craft = 4,
+        Hand = 5,
     }
 }

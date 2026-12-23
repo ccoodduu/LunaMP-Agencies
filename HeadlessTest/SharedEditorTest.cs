@@ -1,4 +1,5 @@
 using HeadlessTest.Infrastructure;
+using LmpCommon.Craft;
 using LmpCommon.Enums;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
@@ -29,7 +30,11 @@ public class SharedEditorTest
         foreach (var bot in new[] { ann, bob, eve }) await bot.ConnectAsync(server.Port, token);
         var craft = Guid.NewGuid();
 
-        ann.OpenCraft(craft, "Mun Lander", "pod");
+        string Craft(string name, params string[] parts) => $"ship = {name}\n" + string.Concat(parts.Select((part, i) =>
+            $"PART\n{{\npart = {part}\npos = 0,{i},0\nrot = 0,0,0,1\n{(i == 0 ? string.Concat(parts.Skip(1).Select(p => $"link = {p}\n")) : "")}}}\n"));
+        string Parts(string text) => string.Join(" ", CraftNode.Parse(text).Nodes.Select(n => n["part"]));
+
+        ann.OpenCraft(craft, Craft("Mun Lander", "pod_1"));
         Assert.AreEqual(1, (await ann.WaitForAsync<SharedCraftSnapshot>(_ => true, token)).Number, "The author must know the number for the next change");
         var offered = await bob.WaitForAsync<SharedCraftsSnapshot>(s => s.Crafts.Count == 1, token);
         Assert.AreEqual("Mun Lander", offered.Crafts[0].Name);
@@ -37,39 +42,50 @@ public class SharedEditorTest
 
         bob.JoinCraft(craft);
         var joined = await bob.WaitForAsync<SharedCraftSnapshot>(_ => true, token);
-        Assert.AreEqual("pod", joined.Text);
+        Assert.AreEqual("pod_1", Parts(joined.Text));
         Assert.AreEqual(1, joined.Number);
 
-        bob.ChangeCraft(craft, 1, "Mun Lander", "pod, tank");
+        bob.ChangeCraft(craft, 1, Craft("Mun Lander", "pod_1", "tank_2"));
         foreach (var builder in new[] { ann, bob })
         {
             var second = await builder.WaitForAsync<SharedCraftSnapshot>(s => s.Number == 2, token);
-            Assert.AreEqual("pod, tank", second.Text);
+            Assert.AreEqual("pod_1 tank_2", Parts(second.Text));
             Assert.AreEqual("Bob", second.Author);
         }
 
-        ann.ChangeCraft(craft, 1, "Mun Lander", "pod, fin"); // Ann did not know of the tank yet
-        ann.ChangeCraft(craft, 2, "Mun Lander", "pod, tank, fin");
+        ann.ChangeCraft(craft, 1, Craft("Mun Lander", "pod_1", "fin_3")); // Ann did not know of the tank yet
+        ann.ChangeCraft(craft, 2, Craft("Mun Lander", "pod_1", "tank_2", "fin_3"));
         foreach (var builder in new[] { ann, bob })
         {
             var third = await builder.WaitForAsync<SharedCraftSnapshot>(s => s.Number == 3, token);
-            Assert.AreEqual("pod, tank, fin", third.Text, "A change of an older craft would take the tank away");
+            Assert.AreEqual("pod_1 tank_2 fin_3", Parts(third.Text), "A change of an older craft would take the tank away");
         }
 
-        eve.ChangeCraft(craft, 3, "Broken", "nothing");
+        eve.ChangeCraft(craft, 3, Craft("Broken", "nothing_9"));
         eve.JoinCraft(craft);
-        Assert.AreEqual("pod, tank, fin", (await eve.WaitForAsync<SharedCraftSnapshot>(_ => true, token)).Text, "Only builders can change it");
+        Assert.AreEqual("pod_1 tank_2 fin_3", Parts((await eve.WaitForAsync<SharedCraftSnapshot>(_ => true, token)).Text), "Only builders can change it");
+
+        eve.ChangeCraft(craft, 3, Craft("Mun Lander", "pod_1", "fin_3"), "tank_2");
+        var held = await bob.WaitForAsync<SharedCraftsSnapshot>(s => s.Crafts.Single().Held.Sum() == 1, token);
+        Assert.AreEqual(1, held.Crafts[0].Held[Array.IndexOf(held.Crafts[0].Players, "Eve")]);
+        Assert.AreEqual("pod_1 fin_3", Parts((await bob.WaitForAsync<SharedCraftSnapshot>(s => s.Number == 4, token)).Text));
+        await eve.DisconnectForReconnectAsync(token);
+        Assert.IsFalse((await bob.WaitForAsync<BuilderLeftSnapshot>(s => s.Player == "Eve", token)).Launched);
+        Assert.AreEqual("pod_1 fin_3 tank_2", Parts((await bob.WaitForAsync<SharedCraftSnapshot>(s => s.Number == 5, token)).Text), "Eve had the tank in the hand");
 
         ann.LeaveCraft(launched: true);
         Assert.IsTrue((await bob.WaitForAsync<BuilderLeftSnapshot>(s => s.Player == "Ann", token)).Launched);
-        await eve.DisconnectForReconnectAsync(token);
-        Assert.IsFalse((await bob.WaitForAsync<BuilderLeftSnapshot>(s => s.Player == "Eve", token)).Launched);
-        bob.ChangeCraft(craft, 3, "Mun Lander 2", "tank");
+        bob.ChangeCraft(craft, 5, Craft("Mun Lander 2", "tank_2"));
         var renamed = await ann.WaitForAsync<SharedCraftsSnapshot>(s => s.Crafts.Count == 1 && s.Crafts[0].Name == "Mun Lander 2", token);
         CollectionAssert.AreEqual(new[] { "Bob" }, renamed.Crafts[0].Players, "The craft stays without the player who began it");
 
-        bob.LeaveCraft(launched: false);
-        await ann.WaitForAsync<SharedCraftsSnapshot>(s => s.Crafts.Count == 0, token);
+        ann.JoinCraft(craft);
+        await ann.WaitForAsync<SharedCraftSnapshot>(s => s.Number == 6, token);
+        bob.ChangeCraft(craft, 6, Craft("Mun Lander 2", "tank_2", "tank_2"));
+        await bob.WaitForAsync<BuilderLeftSnapshot>(s => s.Player == "Bob", token);
+        await ann.WaitForAsync<BuilderLeftSnapshot>(s => s.Player == "Bob", token);
+        ann.LeaveCraft(launched: false);
+        await bob.WaitForAsync<SharedCraftsSnapshot>(s => s.Crafts.Count == 0, token);
         server.ThrowIfExited();
     }
 
@@ -93,7 +109,7 @@ public class SharedEditorTest
         await rival.ConnectAsync(server.Port, token);
         var craft = Guid.NewGuid();
 
-        ann.OpenCraft(craft, "Secret", "pod");
+        ann.OpenCraft(craft, "ship = Secret\nPART\n{\npart = pod_1\npos = 0,0,0\nrot = 0,0,0,1\n}\n");
         await bob.WaitForAsync<SharedCraftsSnapshot>(s => s.Crafts.Count == 1, token);
         rival.JoinCraft(craft);
         Assert.AreEqual(0, (await rival.WaitForAsync<SharedCraftsSnapshot>(_ => true, token)).Crafts.Count);

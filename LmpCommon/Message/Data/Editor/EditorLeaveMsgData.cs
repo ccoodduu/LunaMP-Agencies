@@ -5,7 +5,7 @@ using LmpCommon.Message.Types;
 namespace LmpCommon.Message.Data.Editor
 {
     /// <summary>
-    /// From the player who leaves, and from the server to those who stay
+    /// From the player who leaves, and from the server to those who stay. With the own name: the server did not accept a change.
     /// </summary>
     public class EditorLeaveMsgData : EditorBaseMsgData
     {

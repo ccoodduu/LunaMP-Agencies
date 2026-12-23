@@ -51,13 +51,20 @@ namespace LmpCommon.Message.Data.Editor
         public bool Sph;
         public string[] Players = new string[0];
 
+        /// <summary>How many parts of the craft each player has in the hand</summary>
+        public int[] Held = new int[0];
+
         public void Serialize(NetOutgoingMessage lidgrenMsg)
         {
             GuidUtil.Serialize(Id, lidgrenMsg);
             lidgrenMsg.Write(Name);
             lidgrenMsg.Write(Sph);
             lidgrenMsg.Write(Players.Length);
-            foreach (var player in Players) lidgrenMsg.Write(player);
+            for (var i = 0; i < Players.Length; i++)
+            {
+                lidgrenMsg.Write(Players[i]);
+                lidgrenMsg.Write(Held[i]);
+            }
         }
 
         public void Deserialize(NetIncomingMessage lidgrenMsg)
@@ -66,13 +73,18 @@ namespace LmpCommon.Message.Data.Editor
             Name = lidgrenMsg.ReadString();
             Sph = lidgrenMsg.ReadBoolean();
             Players = new string[lidgrenMsg.ReadInt32()];
-            for (var i = 0; i < Players.Length; i++) Players[i] = lidgrenMsg.ReadString();
+            Held = new int[Players.Length];
+            for (var i = 0; i < Players.Length; i++)
+            {
+                Players[i] = lidgrenMsg.ReadString();
+                Held[i] = lidgrenMsg.ReadInt32();
+            }
         }
 
         public int GetByteCount()
         {
             var size = GuidUtil.ByteSize + Name.GetByteCount() + sizeof(bool) + sizeof(int);
-            foreach (var player in Players) size += player.GetByteCount();
+            foreach (var player in Players) size += player.GetByteCount() + sizeof(int);
             return size;
         }
     }

@@ -9,6 +9,7 @@ using Server.Server;
 using Server.Settings.Structures;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 
 namespace Server.System
@@ -19,110 +20,116 @@ namespace Server.System
     /// </summary>
     public static class SharedEditorSystem
     {
-        private const int MaxName = 256;
-
-        private class SharedCraft
+        private class Session
         {
             public Guid Id;
             public Guid AgencyId;
             public bool Sph;
-            public string Name;
-            public int Number = 1;
-            public string Author;
-            public byte[] Data;
-            public readonly List<ClientStructure> Builders = new List<ClientStructure>();
+            public SharedCraft Craft;
+            public readonly List<ClientStructure> Clients = new List<ClientStructure>();
         }
 
-        private static readonly object CraftsLock = new object();
-        private static readonly Dictionary<Guid, SharedCraft> Crafts = new Dictionary<Guid, SharedCraft>();
+        private static readonly object SessionsLock = new object();
+        private static readonly Dictionary<Guid, Session> Sessions = new Dictionary<Guid, Session>();
 
         public static void Open(ClientStructure client, EditorOpenMsgData open)
         {
-            lock (CraftsLock)
+            lock (SessionsLock)
             {
-                if (open.CraftId == Guid.Empty || Crafts.ContainsKey(open.CraftId) || !IsAcceptable(client, open)) return;
-
+                if (open.CraftId == Guid.Empty || Sessions.ContainsKey(open.CraftId)) return;
                 Leave(client, false);
-                var craft = new SharedCraft { Id = open.CraftId, AgencyId = client.AgencyId, Sph = open.Sph };
-                Crafts.Add(craft.Id, craft);
-                craft.Builders.Add(client);
-                Take(craft, client, open);
-                LunaLog.Debug($"{client.PlayerName} lets others build along: {craft.Name}");
-                SendCraft(craft, client);
+                if (!TryRead(client, open, out var craft)) return;
+
+                var session = new Session { Id = open.CraftId, AgencyId = client.AgencyId, Sph = open.Sph, Craft = new SharedCraft(client.PlayerName, craft) };
+                Sessions.Add(session.Id, session);
+                session.Clients.Add(client);
+                LunaLog.Debug($"{client.PlayerName} lets others build along: {session.Craft.Name}");
+                SendCraft(session, client);
                 SendListToAll();
             }
         }
 
         public static void Join(ClientStructure client, Guid craftId)
         {
-            lock (CraftsLock)
+            lock (SessionsLock)
             {
-                if (!Crafts.TryGetValue(craftId, out var craft) || !MayJoin(client, craft))
+                if (!Sessions.TryGetValue(craftId, out var session) || !MayJoin(client, session))
                 {
                     SendList(client);
                     return;
                 }
 
-                if (!craft.Builders.Contains(client))
+                if (!session.Clients.Contains(client))
                 {
                     Leave(client, false);
-                    craft.Builders.Add(client);
+                    session.Clients.Add(client);
+                    session.Craft.Join(client.PlayerName);
                 }
 
-                SendCraft(craft, client);
+                SendCraft(session, client);
                 SendListToAll();
             }
         }
 
         public static void Leave(ClientStructure client, bool launched)
         {
-            lock (CraftsLock)
+            lock (SessionsLock)
             {
-                var craft = Crafts.Values.FirstOrDefault(c => c.Builders.Contains(client));
-                if (craft == null) return;
+                var session = Sessions.Values.FirstOrDefault(s => s.Clients.Contains(client));
+                if (session == null) return;
 
-                craft.Builders.Remove(client);
-                foreach (var builder in craft.Builders)
+                session.Clients.Remove(client);
+                var partsCameBack = session.Craft.Leave(client.PlayerName);
+                foreach (var builder in session.Clients)
                 {
-                    var left = ServerContext.ServerMessageFactory.CreateNewMessageData<EditorLeaveMsgData>();
-                    left.CraftId = craft.Id;
-                    left.PlayerName = client.PlayerName;
-                    left.Launched = launched;
-                    MessageQueuer.SendToClient<EditorSrvMsg>(builder, left);
+                    SendLeft(session.Id, client.PlayerName, launched, builder);
+                    if (partsCameBack) SendCraft(session, builder);
                 }
 
-                if (craft.Builders.Count == 0) Crafts.Remove(craft.Id);
+                if (session.Clients.Count == 0) Sessions.Remove(session.Id);
                 SendListToAll();
             }
         }
 
-        /// <summary>
-        /// A change that was made on an older craft is not taken. Its author already has the newer one on the way, and sends the change again
-        /// on top of that.
-        /// </summary>
         public static void Change(ClientStructure client, EditorCraftMsgData change)
         {
-            lock (CraftsLock)
+            lock (SessionsLock)
             {
-                if (!Crafts.TryGetValue(change.CraftId, out var craft) || !craft.Builders.Contains(client) || change.Number != craft.Number ||
-                    !IsAcceptable(client, change)) return;
+                if (!Sessions.TryGetValue(change.CraftId, out var session) || !session.Clients.Contains(client) || change.Number != session.Craft.Number) return;
+                if (!TryRead(client, change, out var craft))
+                {
+                    Leave(client, false);
+                    return;
+                }
 
-                var oldName = craft.Name;
-                Take(craft, client, change);
-                craft.Number++;
-                foreach (var builder in craft.Builders) SendCraft(craft, builder);
-                if (craft.Name != oldName) SendListToAll();
+                var oldName = session.Craft.Name;
+                var wasHeld = session.Craft.HeldBy(client.PlayerName);
+                if (!session.Craft.Change(client.PlayerName, change.Number, craft, change.InHand)) return;
+                foreach (var builder in session.Clients) SendCraft(session, builder);
+                if (session.Craft.Name != oldName || session.Craft.HeldBy(client.PlayerName) != wasHeld) SendListToAll();
+            }
+        }
+
+        public static void Hold(ClientStructure client, EditorHandMsgData hand)
+        {
+            lock (SessionsLock)
+            {
+                if (Sessions.TryGetValue(hand.CraftId, out var session) && session.Craft.Hold(client.PlayerName, hand.InHand)) SendListToAll();
             }
         }
 
         public static void SendList(ClientStructure client)
         {
-            lock (CraftsLock)
+            lock (SessionsLock)
             {
                 var list = ServerContext.ServerMessageFactory.CreateNewMessageData<EditorListMsgData>();
-                list.Crafts = Crafts.Values.Where(c => MayJoin(client, c)).Select(c => new SharedCraftInfo
+                list.Crafts = Sessions.Values.Where(s => MayJoin(client, s)).Select(s => new SharedCraftInfo
                 {
-                    Id = c.Id, Name = c.Name, Sph = c.Sph, Players = c.Builders.Select(b => b.PlayerName).ToArray()
+                    Id = s.Id,
+                    Name = s.Craft.Name,
+                    Sph = s.Sph,
+                    Players = s.Clients.Select(c => c.PlayerName).ToArray(),
+                    Held = s.Clients.Select(c => s.Craft.HeldBy(c.PlayerName)).ToArray()
                 }).ToArray();
                 MessageQueuer.SendToClient<EditorSrvMsg>(client, list);
             }
@@ -133,36 +140,58 @@ namespace Server.System
             foreach (var client in ServerContext.Clients.Values.Where(c => c.Authenticated)) SendList(client);
         }
 
-        private static void SendCraft(SharedCraft craft, ClientStructure client)
+        private static void SendCraft(Session session, ClientStructure client)
         {
             var data = ServerContext.ServerMessageFactory.CreateNewMessageData<EditorCraftMsgData>();
-            data.CraftId = craft.Id;
-            data.PlayerName = craft.Author;
-            data.Number = craft.Number;
-            data.CraftName = craft.Name;
-            data.Data = craft.Data;
-            data.NumBytes = craft.Data.Length;
+            data.CraftId = session.Id;
+            data.PlayerName = session.Craft.Author;
+            data.Number = session.Craft.Number;
+            data.InHand = new string[0];
+            data.Data = CraftText.Pack(session.Craft.Craft);
+            data.NumBytes = data.Data.Length;
             MessageQueuer.SendToClient<EditorSrvMsg>(client, data);
         }
 
-        private static void Take(SharedCraft craft, ClientStructure client, EditorCraftMsgData change)
+        private static void SendLeft(Guid craftId, string player, bool launched, ClientStructure client)
         {
-            craft.Name = change.CraftName;
-            craft.Author = client.PlayerName;
-            craft.Data = change.Data.Take(change.NumBytes).ToArray();
+            var left = ServerContext.ServerMessageFactory.CreateNewMessageData<EditorLeaveMsgData>();
+            left.CraftId = craftId;
+            left.PlayerName = player;
+            left.Launched = launched;
+            MessageQueuer.SendToClient<EditorSrvMsg>(client, left);
         }
 
-        private static bool IsAcceptable(ClientStructure client, EditorCraftMsgData change)
+        /// <summary>
+        /// A craft with a fault would empty the editors of the others. Its author is told and does not take part any longer.
+        /// </summary>
+        private static bool TryRead(ClientStructure client, EditorCraftMsgData change, out string craft)
         {
-            if (change.NumBytes > 0 && change.NumBytes <= CraftText.MaxPacked && change.NumBytes <= change.Data.Length && change.CraftName.Length <= MaxName) return true;
-            LunaLog.Warning($"The craft that {client.PlayerName} builds with others is not accepted: {change.NumBytes} bytes");
+            craft = null;
+            string fault;
+            try
+            {
+                fault = change.NumBytes > CraftText.MaxPacked ? "it is too large" : null;
+                if (fault == null)
+                {
+                    craft = CraftText.Unpack(change.Data, change.NumBytes);
+                    fault = CraftCheck.FindFault(craft, _ => true);
+                }
+            }
+            catch (InvalidDataException e)
+            {
+                fault = e.Message;
+            }
+
+            if (fault == null) return true;
+            LunaLog.Warning($"The craft that {client.PlayerName} builds with others is not accepted: {fault}");
+            SendLeft(change.CraftId, client.PlayerName, false, client);
             return false;
         }
 
         /// <summary>
         /// In a career the members of an agency share the unlocked parts and pay together.
         /// </summary>
-        private static bool MayJoin(ClientStructure client, SharedCraft craft) =>
-            GeneralSettings.SettingsStore.GameMode == GameMode.Sandbox || client.AgencyId == craft.AgencyId;
+        private static bool MayJoin(ClientStructure client, Session session) =>
+            GeneralSettings.SettingsStore.GameMode == GameMode.Sandbox || client.AgencyId == session.AgencyId;
     }
 }

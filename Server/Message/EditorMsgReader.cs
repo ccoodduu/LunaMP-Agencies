@@ -27,6 +27,9 @@ namespace Server.Message
                 case EditorCraftMsgData craft:
                     SharedEditorSystem.Change(client, craft);
                     break;
+                case EditorHandMsgData hand:
+                    SharedEditorSystem.Hold(client, hand);
+                    break;
             }
         }
     }

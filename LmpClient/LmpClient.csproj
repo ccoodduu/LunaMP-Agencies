@@ -318,6 +318,12 @@
     <Compile Include="Systems\Aboard\IWalker.cs" />
     <Compile Include="Systems\Aboard\KerbalBody.cs" />
     <Compile Include="Systems\Aboard\PlayerAboard.cs" />
+    <Compile Include="Harmony\CraftNumbers.cs" />
+    <Compile Include="Harmony\EditorLogic_RestoreState.cs" />
+    <Compile Include="Systems\SharedEditor\EditorCraft.cs" />
+    <Compile Include="Systems\SharedEditor\SharedEditorMessageHandler.cs" />
+    <Compile Include="Systems\SharedEditor\SharedEditorMessageSender.cs" />
+    <Compile Include="Systems\SharedEditor\SharedEditorSystem.cs" />
     <Compile Include="Systems\Admin\AdminMessageHandler.cs" />
     <Compile Include="Systems\Admin\AdminMessageSender.cs" />
     <Compile Include="Systems\Admin\AdminSystem.cs" />

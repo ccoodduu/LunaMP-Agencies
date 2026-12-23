@@ -98,6 +98,9 @@ namespace LmpCommon.Craft
             return craft.ToString();
         }
 
+        /// <summary>Those of the parts that were on the craft</summary>
+        public string[] TakenOff(IEnumerable<string> parts) => parts.Where(_takenOff.ContainsKey).ToArray();
+
         public void Receive(int number, bool isOwn, string craft)
         {
             if (number <= Number) return;
@@ -141,9 +144,12 @@ namespace LmpCommon.Craft
             var after = new CraftParts(CraftNode.Parse(last.After));
             if (CraftNode.Parse(last.Before).Nodes.Select(n => n[CraftParts.Id]).Any(id => inHand.Contains(id) && !after.Has(id))) return null;
 
+            var undone = CraftMerge.Merge(last.After, last.Before, craft);
+            if (CraftCheck.FindFault(undone, _ => true) != null) return null;
+
             _ownChanges.RemoveAt(_ownChanges.Count - 1);
             _loadingFrom = null;
-            return _loading = CraftMerge.Merge(last.After, last.Before, craft);
+            return _loading = undone;
         }
 
         /// <summary>

@@ -26,8 +26,6 @@ namespace LmpCommon.Craft
             Craft = craft;
         }
 
-        public static bool IsWhole(string craft) => CraftCheck.FindFault(craft, _ => true) == null;
-
         public int HeldBy(string builder) => _builders[builder].Count;
 
         public void Join(string builder)
@@ -71,7 +69,7 @@ namespace LmpCommon.Craft
             if (held.Count == 0 || !_builders.Any()) return false;
 
             var craft = held.PutBack(Craft);
-            if (craft == Craft || !IsWhole(craft)) return false;
+            if (craft == Craft || CraftCheck.FindFault(craft, _ => true) != null) return false;
             Number++;
             Author = builder;
             Craft = craft;

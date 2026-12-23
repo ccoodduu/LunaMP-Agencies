@@ -24,6 +24,7 @@ namespace LmpCommon.Message.Server
             [(ushort)EditorMessageType.Join] = typeof(EditorJoinMsgData),
             [(ushort)EditorMessageType.Leave] = typeof(EditorLeaveMsgData),
             [(ushort)EditorMessageType.Craft] = typeof(EditorCraftMsgData),
+            [(ushort)EditorMessageType.Hand] = typeof(EditorHandMsgData),
         };
 
         public override ServerMessageType MessageType => ServerMessageType.Editor;
