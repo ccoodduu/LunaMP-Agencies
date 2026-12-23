@@ -1785,16 +1785,20 @@ def three_on_foot(games):
             keys.enter_context(holding(game, "EVA_forward"))
         time.sleep(3)
     time.sleep(3)
+    # Now and then KSP lets a kerbal that waits look around, also between two of these requests.
+    seen = {game.name: {name: [m for m in movements(game, kerbal) if not m[1].startswith("idle_")] for name, kerbal in kerbals.items()}
+            for game in games}
+    (games[0].run_dir / "three_on_foot.json").write_text(json.dumps(seen, indent=1))
     for walker in games:
-        kerbal = kerbals[walker.name]
-        mine = movements(walker, kerbal)
+        kerbal, mine = kerbals[walker.name], seen[walker.name][walker.name]
         for watcher in the_others(games, walker):
-            theirs = movements(watcher, kerbal)
-            delays = follow(mine, theirs)
-            if not delays or follow(theirs, mine) is None:
+            theirs = seen[watcher.name][walker.name]
+            starts = [next((i for i, m in enumerate(moves) if m[1] == "wkC_forward"), None) for moves in (mine, theirs)]
+            delays = None if None in starts else follow(mine[starts[0]:], theirs[starts[1]:])
+            if delays is None or follow(theirs[starts[1]:], mine[starts[0]:]) is None:
                 raise AssertionError(f"{watcher.name} sees other movements of {walker.name}:\n{mine}\n{theirs}")
             same_place(walker, watcher, kerbal)
-            print(f"     all walk: {watcher.name} sees {len(delays)} movements of {walker.name}, {max(delays):.2f} s later at most, "
+            print(f"     all walk: {watcher.name} sees {walker.name} start and stop {', '.join(f'{delay:.2f}' for delay in delays)} s later, "
                   f"{meters(see(walker, kerbal), see(watcher, kerbal)):.2f} m apart in the end")
 
 
