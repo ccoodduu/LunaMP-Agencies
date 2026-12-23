@@ -4,6 +4,7 @@ using LmpClient.Windows.Mod;
 using LmpCommon.ModFile;
 using LmpCommon.ModFile.Structure;
 using LmpCommon.Xml;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -24,7 +25,6 @@ namespace LmpClient.Systems.Mod
 
             SaveCurrentModConfigurationFile();
 
-            SetAllPathsToLowercase(modFileData);
             if (!CheckFilesAndExpansions(modFileData))
             {
                 LunaLog.LogError("[LMP]: Mod check failed!");
@@ -42,13 +42,6 @@ namespace LmpClient.Systems.Mod
 
         #region Check mod files
 
-
-        private static void SetAllPathsToLowercase(ModControlStructure modFileInfo)
-        {
-            modFileInfo.MandatoryPlugins.ForEach(m => m.FilePath = m.FilePath.ToLower());
-            modFileInfo.OptionalPlugins.ForEach(m => m.FilePath = m.FilePath.ToLower());
-            modFileInfo.ForbiddenPlugins.ForEach(m => m.FilePath = m.FilePath.ToLower());
-        }
 
         private static IEnumerable<string> FindProblems(ModControlStructure modInfo)
         {
@@ -97,7 +90,8 @@ namespace LmpClient.Systems.Mod
 
         private static bool CheckExistingFile(ModControlStructure modInfo, KeyValuePair<string, string> file)
         {
-            var forbiddenItem = modInfo.ForbiddenPlugins.FirstOrDefault(f => f.FilePath == file.Key);
+            bool IsFile(string path) => string.Equals(path, file.Key, StringComparison.OrdinalIgnoreCase);
+            var forbiddenItem = modInfo.ForbiddenPlugins.FirstOrDefault(f => IsFile(f.FilePath));
             if (forbiddenItem != null)
             {
                 Sb.AppendLine($"Banned file {file.Key} exists on client!");
@@ -106,7 +100,7 @@ namespace LmpClient.Systems.Mod
             }
 
             //Plugins directly in GameData are newer in the list than the files of many servers
-            if (!modInfo.AllowNonListedPlugins && file.Key.Contains("/") && modInfo.MandatoryPlugins.All(f => f.FilePath != file.Key) && modInfo.OptionalPlugins.All(f => f.FilePath != file.Key))
+            if (!modInfo.AllowNonListedPlugins && file.Key.Contains("/") && !modInfo.MandatoryPlugins.Any(f => IsFile(f.FilePath)) && !modInfo.OptionalPlugins.Any(f => IsFile(f.FilePath)))
             {
                 Sb.AppendLine($"Server does not allow external plugins and file {file.Key} is neither optional nor mandatory!");
                 System.NonListedFilesFound.Add(file.Key);

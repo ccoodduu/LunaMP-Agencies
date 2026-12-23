@@ -19,7 +19,7 @@ namespace LmpClient.Systems.Mod
     {
         #region Fields & properties
 
-        public Dictionary<string, string> DllList { get; } = new Dictionary<string, string>();
+        public Dictionary<string, string> DllList { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         public bool ModControl { get; set; } = true;
 
         public ModControlStructure ModControlData { get; set; }
@@ -116,8 +116,9 @@ namespace LmpClient.Systems.Mod
 
         private static string GetVersion(string file) => FileVersionInfo.GetVersionInfo(file).FileVersion;
 
-        /// <param name="relativePath">A key of <see cref="DllList"/></param>
-        public string GetInstalledVersion(string relativePath) => GetVersion(GetModFiles().First(file => GetRelativePath(file) == relativePath));
+        /// <param name="path">A plugin, relative to GameData</param>
+        public string GetInstalledVersion(string path) =>
+            GetVersion(GetModFiles().First(file => string.Equals(GetPathInGameData(file), path, StringComparison.OrdinalIgnoreCase)));
 
         public void GenerateModControlFile(bool appendSha)
         {
