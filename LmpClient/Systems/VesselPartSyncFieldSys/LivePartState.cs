@@ -39,6 +39,9 @@ namespace LmpClient.Systems.VesselPartSyncFieldSys
             }
         }
 
+        /// <summary>Whether we repeat what the owner of the parachute did.</summary>
+        internal static bool Packing { get; private set; }
+
         /// <summary>
         /// KSP only lets an engineer pack a parachute. It would look for one on our vessel and not on that of its owner.
         /// </summary>
@@ -47,12 +50,14 @@ namespace LmpClient.Systems.VesselPartSyncFieldSys
             var rules = HighLogic.CurrentGame.Parameters.CustomParams<GameParameters.AdvancedParams>();
             var kerbalsHaveSkills = rules.EnableKerbalExperience;
             rules.EnableKerbalExperience = false;
+            Packing = true;
             try
             {
                 parachute.Repack();
             }
             finally
             {
+                Packing = false;
                 rules.EnableKerbalExperience = kerbalsHaveSkills;
             }
         }
