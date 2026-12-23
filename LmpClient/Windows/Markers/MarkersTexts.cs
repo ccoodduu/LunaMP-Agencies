@@ -42,7 +42,8 @@ namespace LmpClient.Windows.Markers
             }
         }
 
-        public static string SetBy(string player) => $"set by {player}";
+        public static string SetBy(SharedMarker marker) =>
+            marker.ChangedBy.Length == 0 ? $"set by {marker.Player}" : $"set by {marker.Player}, text by {marker.ChangedBy}";
 
         public static string Distance(double meters) => $"{Length(meters)} away";
 

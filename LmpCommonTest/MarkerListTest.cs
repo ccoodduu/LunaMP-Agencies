@@ -30,10 +30,18 @@ namespace LmpCommonTest
             Assert.AreEqual(MarkerRefusal.None, list.Set(secret, "Ann", Ours, out _));
             CollectionAssert.AreEqual(new[] { "Land here" }, list.SeenBy(Theirs).Select(m => m.Text).ToArray());
 
-            // Another player changes the text. The place and the player who set it stay.
-            Assert.AreEqual(MarkerRefusal.None, list.Set(new SharedMarker { Id = open.Id, Text = "Land there" }, "Bob", Theirs, out _));
+            // A player of another agency changes the text, and tries to take the marker from the others. The place, the player who set it and
+            // who sees it stay.
+            Assert.AreEqual(MarkerRefusal.None, list.Set(new SharedMarker { Id = open.Id, Text = "Land there", AgencyId = Theirs }, "Bob", Theirs, out _));
             var changed = list.SeenBy(Theirs).Single();
-            Assert.AreEqual(("Land there", "Ann", "Mun", 1.5), (changed.Text, changed.Player, changed.Body, changed.Latitude));
+            Assert.AreEqual(("Land there", "Ann", "Bob", "Mun", 1.5), (changed.Text, changed.Player, changed.ChangedBy, changed.Body, changed.Latitude));
+            Assert.AreEqual(2, list.SeenBy(Ours).Length);
+
+            // The own agency can do that, and take the text back.
+            list.Set(new SharedMarker { Id = open.Id, Text = "Land here", AgencyId = Ours }, "Ann", Ours, out _);
+            Assert.AreEqual(0, list.SeenBy(Theirs).Length);
+            Assert.AreEqual("", list.Markers[0].ChangedBy);
+            list.Set(new SharedMarker { Id = open.Id, Text = "Land here" }, "Ann", Ours, out _);
 
             Assert.AreEqual(MarkerRefusal.Gone, list.Set(new SharedMarker { Id = secret.Id, Text = "Found it" }, "Bob", Theirs, out _));
             Assert.IsFalse(list.Remove(secret.Id, Theirs));
@@ -136,7 +144,7 @@ namespace LmpCommonTest
             var server = new ServerMessageFactory();
             var sent = server.CreateNewMessageData<MarkerListMsgData>();
             var marker = Marker("Møn", Ours);
-            (marker.Player, marker.InSpace) = ("Æsa", true);
+            (marker.Player, marker.InSpace, marker.ChangedBy, marker.OwnerAgencyId) = ("Æsa", true, "Bø", Theirs);
             sent.Markers = new[] { marker, Marker("b") };
             var received = server.CreateNewMessageData<MarkerListMsgData>();
             Copy(sent, received);
@@ -158,8 +166,8 @@ namespace LmpCommonTest
         }
 
         private static void AreEqual(SharedMarker one, SharedMarker other) => Assert.AreEqual(
-            (one.Id, one.Text, one.Player, one.AgencyId, one.Body, (one.Latitude, one.Longitude, one.Altitude, one.InSpace)),
-            (other.Id, other.Text, other.Player, other.AgencyId, other.Body, (other.Latitude, other.Longitude, other.Altitude, other.InSpace)));
+            (one.Id, one.Text, one.Player, one.AgencyId, one.Body, one.ChangedBy, one.OwnerAgencyId, (one.Latitude, one.Longitude, one.Altitude, one.InSpace)),
+            (other.Id, other.Text, other.Player, other.AgencyId, other.Body, other.ChangedBy, other.OwnerAgencyId, (other.Latitude, other.Longitude, other.Altitude, other.InSpace)));
 
         private static readonly NetClient Peer = new NetClient(new NetPeerConfiguration("marker-wire"));
 

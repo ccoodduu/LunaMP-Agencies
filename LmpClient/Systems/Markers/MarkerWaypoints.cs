@@ -101,7 +101,7 @@ namespace LmpClient.Systems.Markers
             {
                 if (string.IsNullOrEmpty(caption.Header)) return;
                 caption.Header = $"<color=#{ColorUtility.ToHtmlStringRGB(color)}>{AgencyPresentationPolicy.EscapeTmp(marker.Text)}</color>";
-                caption.captionLine1 = MarkersTexts.SetBy(marker.Player);
+                caption.captionLine1 = MarkersTexts.SetBy(marker);
                 caption.captionLine2 = MarkerLabels.TryGetDistance(marker, out var distance) ? MarkersTexts.Distance(distance) : null;
             };
             return waypoint;

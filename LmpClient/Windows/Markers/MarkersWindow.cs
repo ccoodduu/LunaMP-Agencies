@@ -164,7 +164,7 @@ namespace LmpClient.Windows.Markers
         private static string Details(SharedMarker marker)
         {
             var body = MarkerPlace.BodyOf(marker);
-            var details = $"{MarkersTexts.Place(marker, body ? body.bodyDisplayName.LocalizeRemoveGender() : marker.Body)}, {MarkersTexts.SetBy(marker.Player)}";
+            var details = $"{MarkersTexts.Place(marker, body ? body.bodyDisplayName.LocalizeRemoveGender() : marker.Body)}, {MarkersTexts.SetBy(marker)}";
             if (MarkerLabels.TryGetDistance(marker, out var distance)) details += $", {MarkersTexts.Distance(distance)}";
             return marker.AgencyId == Guid.Empty || !SeveralAgencies ? details : $"{details}. {MarkersTexts.OnlyAgency}.";
         }
@@ -193,7 +193,8 @@ namespace LmpClient.Windows.Markers
             GUILayout.BeginVertical();
             GUI.SetNextControlName(TextField + "Change");
             _changedText = GUILayout.TextField(_changedText, MarkerList.MaxLength);
-            if (SeveralAgencies) _changedOnlyAgency = GUILayout.Toggle(_changedOnlyAgency, MarkersTexts.OnlyAgency);
+            if (SeveralAgencies && marker.OwnerAgencyId == AgencySystem.Singleton.MyAgencyId)
+                _changedOnlyAgency = GUILayout.Toggle(_changedOnlyAgency, MarkersTexts.OnlyAgency);
             GUILayout.EndVertical();
             var save = GUILayout.Button(MarkersTexts.Save, GUILayout.ExpandWidth(false));
             if (save && _changedText.Trim().Length > 0) Markers.Change(marker, _changedText, _changedOnlyAgency);

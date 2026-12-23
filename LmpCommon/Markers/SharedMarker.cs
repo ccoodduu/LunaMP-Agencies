@@ -16,6 +16,16 @@ namespace LmpCommon.Markers
         public string Player = string.Empty;
 
         /// <summary>
+        /// The other player who wrote the text that it has now, or empty
+        /// </summary>
+        public string ChangedBy = string.Empty;
+
+        /// <summary>
+        /// The agency of the player who set it. Only that one decides who sees it.
+        /// </summary>
+        public Guid OwnerAgencyId;
+
+        /// <summary>
         /// The only agency that sees it. Empty for everybody.
         /// </summary>
         public Guid AgencyId;

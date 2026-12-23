@@ -11,6 +11,8 @@ namespace LmpCommon.Message.Data.Marker
             GuidUtil.Serialize(marker.Id, lidgrenMsg);
             lidgrenMsg.Write(marker.Text);
             lidgrenMsg.Write(marker.Player);
+            lidgrenMsg.Write(marker.ChangedBy);
+            GuidUtil.Serialize(marker.OwnerAgencyId, lidgrenMsg);
             GuidUtil.Serialize(marker.AgencyId, lidgrenMsg);
             lidgrenMsg.Write(marker.Body);
             lidgrenMsg.Write(marker.Latitude);
@@ -24,6 +26,8 @@ namespace LmpCommon.Message.Data.Marker
             Id = GuidUtil.Deserialize(lidgrenMsg),
             Text = lidgrenMsg.ReadString(),
             Player = lidgrenMsg.ReadString(),
+            ChangedBy = lidgrenMsg.ReadString(),
+            OwnerAgencyId = GuidUtil.Deserialize(lidgrenMsg),
             AgencyId = GuidUtil.Deserialize(lidgrenMsg),
             Body = lidgrenMsg.ReadString(),
             Latitude = lidgrenMsg.ReadDouble(),
@@ -32,7 +36,7 @@ namespace LmpCommon.Message.Data.Marker
             InSpace = lidgrenMsg.ReadBoolean(),
         };
 
-        internal static int GetByteCount(this SharedMarker marker) => GuidUtil.ByteSize * 2 + marker.Text.GetByteCount() + marker.Player.GetByteCount() +
+        internal static int GetByteCount(this SharedMarker marker) => GuidUtil.ByteSize * 3 + marker.Text.GetByteCount() + marker.Player.GetByteCount() + marker.ChangedBy.GetByteCount() +
                                                                        marker.Body.GetByteCount() + sizeof(double) * 3 + sizeof(bool);
     }
 }

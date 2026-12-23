@@ -46,6 +46,7 @@ namespace LmpTestHarness
             return new Dictionary<string, object>
             {
                 ["player"] = marker.Player,
+                ["changedBy"] = marker.ChangedBy,
                 ["onlyAgency"] = marker.AgencyId != Guid.Empty,
                 ["body"] = marker.Body,
                 ["inSpace"] = marker.InSpace,

@@ -26,7 +26,7 @@ namespace LmpCommon.Markers
         public SharedMarker[] SeenBy(Guid agency) => Markers.Where(m => Sees(m, agency)).Select(m => m.Copy()).ToArray();
 
         /// <summary>
-        /// Adds the marker, or changes the text of the one with the same id and who sees it.
+        /// Adds the marker, or changes the text of the one with the same id. Its own agency can also change who sees it.
         /// </summary>
         public MarkerRefusal Set(SharedMarker wanted, string player, Guid agency, out bool changed)
         {
@@ -39,7 +39,9 @@ namespace LmpCommon.Markers
             if (existing != null)
             {
                 if (!Sees(existing, agency)) return MarkerRefusal.Gone;
+                if (existing.OwnerAgencyId != agency) agencyId = existing.AgencyId;
                 changed = existing.Text != text || existing.AgencyId != agencyId;
+                if (existing.Text != text) existing.ChangedBy = player == existing.Player ? string.Empty : player;
                 existing.Text = text;
                 existing.AgencyId = agencyId;
                 return MarkerRefusal.None;
@@ -54,6 +56,8 @@ namespace LmpCommon.Markers
             var marker = wanted.Copy();
             marker.Text = text;
             marker.Player = player;
+            marker.ChangedBy = string.Empty;
+            marker.OwnerAgencyId = agency;
             marker.AgencyId = agencyId;
             Markers.Add(marker);
             changed = true;

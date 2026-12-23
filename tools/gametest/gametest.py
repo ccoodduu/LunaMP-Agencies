@@ -4130,7 +4130,7 @@ def markers(games):
 
     second.send("marker", "change", "Launch pad", "Start here", "false")
     seen = until("A sees the new text", lambda a, b: "Start here" in a and "Start here" in b and "Launch pad" not in a)
-    if seen[first.name]["Start here"]["player"] != f"Player{first.name}" or not seen[second.name]["Start here"]["navigating"]:
+    if (seen[first.name]["Start here"]["player"], seen[first.name]["Start here"]["changedBy"]) != (f"Player{first.name}", f"Player{second.name}") or not seen[second.name]["Start here"]["navigating"]:
         raise AssertionError(f"the change took the player or the navigation from the marker: {seen}")
 
     second.send("map", "true", 900)
