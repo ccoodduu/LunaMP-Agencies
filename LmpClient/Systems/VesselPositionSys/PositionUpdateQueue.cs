@@ -32,6 +32,7 @@ namespace LmpClient.Systems.VesselPositionSys
             value.Landed = msgData.Landed;
             value.Splashed = msgData.Splashed;
             value.GameTimeStamp = msgData.GameTime;
+            value.Clock = Clock;
             value.Progress = _progress;
             value.HackingGravity = msgData.HackingGravity;
 
