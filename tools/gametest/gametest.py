@@ -135,26 +135,41 @@ def deploy(name, mods, source, zips):
             shutil.copy2(library, data / "LmpTestHarness")
     if name == "A":
         add_dlc_part(ROOT / name)
+        add_mod_part(ROOT / name)
+    else:
+        with (data / "LmpTestHarness/LmpBrokenMod.dll").open("ab") as plugin:  # another file with the same version
+            plugin.write(b"\0")
     (luna / "Data").mkdir()
     (luna / "Data/settings.xml").write_text(
         f"<SettingStructure><PlayerName>Player{name}</PlayerName><DisclaimerAccepted>true</DisclaimerAccepted>"
         "</SettingStructure>")
 
 
-DLC_PART = "lmpTestDlcPart"
+DLC_PART, MOD_PART = "lmpTestDlcPart", "lmpTestModPart"
+
+
+def add_part(install, name, folder, craft_name):
+    """Gives an install a fin that the other one does not have, and a craft with that fin. Returns the text of the craft without it."""
+    fin = (install / "GameData/Squad/Parts/Aero/basicFin/basicFin.cfg").read_text(encoding="utf-8-sig")
+    folder = install / "GameData" / folder
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{name}.cfg").write_text(
+        fin.replace("name = basicFin", f"name = {name}").replace("mesh = basicFin.mu", "MODEL { model = Squad/Parts/Aero/basicFin/basicFin }"))
+    ships = install / "Ships/VAB"
+    craft = (ships / "Jumping Flea.craft").read_text(encoding="utf-8-sig")
+    (ships / f"{craft_name}.craft").write_text(craft.replace("basicFin_", f"{name}_"))
+    return craft
+
+
+def add_mod_part(install):
+    add_part(install, MOD_PART, "LmpTestMod/Parts", "LmpModPart")
 
 
 def add_dlc_part(install):
-    """The test installs have no DLC. LMP recognizes the part of one by its folder, so A gets a fin in the folder of Breaking Ground,
-    a craft with that fin, and a craft that carries it as cargo."""
-    fin = (install / "GameData/Squad/Parts/Aero/basicFin/basicFin.cfg").read_text(encoding="utf-8-sig")
-    folder = install / "GameData/SquadExpansion/Serenity/Parts"
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / f"{DLC_PART}.cfg").write_text(
-        fin.replace("name = basicFin", f"name = {DLC_PART}").replace("mesh = basicFin.mu", "MODEL { model = Squad/Parts/Aero/basicFin/basicFin }"))
+    """The test installs have no DLC. LMP recognizes the part of one by its folder, so A gets a part in the folder of Breaking Ground,
+    also in a craft that carries it as cargo."""
+    craft = add_part(install, DLC_PART, "SquadExpansion/Serenity/Parts", "LmpDlcPart")
     ships = install / "Ships/VAB"
-    craft = (ships / "Jumping Flea.craft").read_text(encoding="utf-8-sig")
-    (ships / "LmpDlcPart.craft").write_text(craft.replace("part = basicFin_", f"part = {DLC_PART}_"))
     cargo = f"MODULE\n{{\nname = ModuleInventoryPart\nSTOREDPARTS\n{{\nSTOREDPART\n{{\npartName = {DLC_PART}\n}}\n}}\n}}\n"
     (ships / "LmpDlcCargo.craft").write_text(craft.replace("\tMODULE\n", cargo + "\tMODULE\n", 1))
 
@@ -188,11 +203,17 @@ class Server:
             cwd=self.folder, stdin=subprocess.PIPE, stdout=self.log.open("a"), stderr=subprocess.STDOUT)
         wait("server start", 60, lambda: self.log.read_text(errors="replace").count(ready) > before)
 
+    def command(self, text):
+        self.process.stdin.write(f"{text}\n".encode())
+        self.process.stdin.flush()
+
     def clear(self):
         """Removes every vessel, so the next scenario starts with empty launch sites and an empty sky."""
-        self.process.stdin.write(b"/clearvessels * * * *\n")
-        self.process.stdin.flush()
+        self.command("/clearvessels * * * *")
         time.sleep(2)
+
+    def printed(self, text):
+        return text in self.log.read_text(errors="replace")
 
     def restart(self, **settings):
         self.quit()
@@ -202,8 +223,7 @@ class Server:
 
     def quit(self):
         """Stops like an admin does. The backup is for Windows, where the signal ends the process at once."""
-        self.process.stdin.write(b"/backup now\n")
-        self.process.stdin.flush()
+        self.command("/backup now")
         time.sleep(1)
         self.process.send_signal(signal.SIGTERM)
         self.process.wait(30)
@@ -215,6 +235,17 @@ class Server:
         if changed != 1:
             raise RuntimeError(f"no setting {name}")
         path.write_text(text)
+
+    def allow(self, part):
+        """Adds a part to the ones that the server allows. Only while the server is stopped."""
+        path = self.data / "Config/LMPModControl.xml"
+        text = path.read_text(encoding="utf-8-sig")
+        path.write_text(text.replace("<AllowedParts>", f"<AllowedParts><string>{part}</string>"))
+
+    def kerbals(self, folder="Kerbals"):
+        """The state of every kerbal in the files of the server."""
+        return {f.stem: re.search(r"^\s*state = (\w+)", f.read_text(errors="replace"), re.M)[1]
+                for f in (self.data / "Universe" / folder).glob("*.txt")}
 
     def stop(self):
         self.process.kill()
@@ -1192,6 +1223,80 @@ def action_groups(games):
         raise AssertionError("the lights changed on the wrong vessel")
 
 
+def fairings(games):
+    """The fairing of a nearby rocket opens while A flies another craft. B must see it on the rocket, and also when B joins again."""
+    pilot, watcher = games
+    launch(pilot, "VAB/ComSat Lx.craft", "LaunchPad")
+    rocket = active(pilot)["id"]
+    launch(pilot, "VAB/Jumping Flea.craft", "Runway")
+    wait("the pilot may change the rocket", 30, lambda: vessels(pilot).get(rocket, {}).get("update") == f"Player{pilot.name}"
+         and vessels(pilot)[rocket]["loaded"], pilot)
+    walk_from_space_center([watcher])
+    wait("the watcher loads the rocket", 30, lambda: vessels(watcher).get(rocket, {}).get("loaded"), watcher)
+    closed = [vessels(game)[rocket]["fairings"] for game in games]
+    pilot.send("openfairings", rocket)
+
+    def is_open(game):
+        return vessels(game).get(rocket, {}).get("fairings") == ["st_flight_deployed"]
+
+    for game in games:
+        wait(f"{game.name} sees the open fairing", 10, lambda: is_open(game), game)
+    if closed != [["st_idle"]] * 2:
+        raise AssertionError(f"the fairing was open before: {closed}")
+    watcher.send("disconnect")
+    join(watcher)
+    watcher.send("scene", "TRACKSTATION")
+    watcher.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION")
+    wait("the fairing is open for who joins later", 30, lambda: is_open(watcher), watcher)
+
+    def sent(game):
+        return game.log.read_text(errors="replace").count("Detected fairings deployed!")
+
+    wait("KSP writes its log", 60, lambda: sent(pilot), pilot)
+    print(f"     the fairing is open for both, also after {watcher.name} joined again, messages sent: {[sent(game) for game in games]}")
+    if sent(watcher):
+        raise AssertionError("the player who only watches told the others")
+
+
+def same_mods(games):
+    """The host makes the mods of A the ones that everybody needs, and everybody has to join again. A fits, and B reads what is wrong. With
+    --mods it also shows that graphics stay optional."""
+    owner, other = games
+
+    def take_over(changes):
+        before = server.log.read_text(errors="replace").count("To change that:")
+        server.command(f"/requiremods Player{owner.name} {changes}")
+        wait("the server writes the mods", 20, lambda: server.log.read_text(errors="replace").count("To change that:") > before)
+        log = server.log.read_text(errors="replace")
+        needed, free = (re.findall(rf"{line}: (.*)", log)[-1].strip().split(", ") for line in ("in the same version", "Up to each player"))
+        print(f"     needed: {needed}, optional: {free}")
+        for game in games:
+            game.until("reads why the connection ended", 30, lambda s: s["lmp"] == "Disconnected" and "which mods everybody needs" in s["lmpStatus"])
+            main_menu(game)
+        return needed, free
+
+    needed, free = take_over("+LmpTestHarness")
+    if not {"LmpTestMod", "LmpTestHarness"} <= set(needed) or {"Waterfall", "Firefly", "FireflyAPI", "FreeIva"} & set(needed) \
+            or {"B9PartSwitch", "ModuleManager"} & set(free):
+        raise AssertionError("the wrong mods are required")
+    join(owner)
+    other.send("connect", "127.0.0.1", PORT)
+    other.until("an answer", 120, lambda s: s["lmp"] == "Running" or s["lmp"] == "Disconnected" and "do not fit" in s["lmpStatus"])
+    refused = other.send("status")
+    print(f"     {other.name} reads: {refused['lmpStatus']}")
+    if refused["lmp"] != "Disconnected" or "LmpTestMod is missing" not in refused["lmpStatus"] \
+            or "LmpTestHarness: you have another file LmpTestHarness/LmpBrokenMod.dll" not in refused["lmpStatus"]:
+        raise AssertionError(f"{other.name} was not told what is wrong: {refused}")
+    launch(owner, "VAB/LmpModPart.craft", "LaunchPad")
+
+    server.command(f"/requiremods Player{owner.name} -LmpTestMod -LmpTestHarness")
+    owner.until("reads why the connection ended", 30, lambda s: s["lmp"] == "Disconnected" and "which mods everybody needs" in s["lmpStatus"])
+    for game in games:
+        main_menu(game)
+        join(game)
+    other.until("sees the other player", 30, lambda s: f"Player{owner.name}" in s["players"])
+
+
 def dlc(games):
     """A has a part of a DLC. The server plays without DLCs, so A cannot use it. When the server plays with that DLC, nobody
     without it can join."""
@@ -1354,6 +1459,185 @@ def bases(games):
     print(f"     offered contracts: {[len(o) for o in offered]}, kerbals: {[game.send('agency')['kerbals'] for game in games]}")
     if not all(offered) or offered[0] & offered[1]:
         raise AssertionError("each agency needs contracts of its own")
+
+
+def hidden_craft(games):
+    """B watches a craft of A's agency. Meanwhile an admin removes another craft, and then A stops sharing its craft. B goes to the space
+    center, and does not get the removed craft back from the save of before the flight. Needs --preset rivals."""
+    owner, watcher = games
+    agency = watcher.send("agency")["id"]
+    if agency == owner.send("agency")["id"]:
+        raise AssertionError("the players are in the same agency")
+    launch(owner, "VAB/Jumping Flea.craft", "LaunchPad")
+    owner.send("orbit", 120)
+    wait("the first craft is in orbit", 30, lambda: active(owner)["situation"] == "ORBITING" and not active(owner)["packed"], owner)
+    removed = active(owner)["id"]
+    launch(owner, "VAB/Jumping Flea.craft", "LaunchPad")
+    watched = active(owner)["id"]
+    watcher.send("scene", "TRACKSTATION")
+    watcher.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION")
+    wait(f"{watcher.name} has both craft", 30, lambda: {removed, watched} <= set(vessels(watcher)), watcher)
+    hidden = [vessels(watcher)[craft]["visible"] for craft in (removed, watched)]
+    owner.send("share", agency, "true")
+    wait(f"{watcher.name} sees both craft", 15, lambda: all(vessels(watcher)[craft]["visible"] for craft in (removed, watched)), watcher)
+    fly(watcher, watched)
+    watcher.until("spectating", 15, lambda s: s["spectating"])
+    server.command("/clearvessels * orbiting * *")
+    for game in games:
+        wait(f"{game.name} loses the removed craft", 15, lambda: removed not in vessels(game), game)
+    owner.send("share", agency, "false")
+    watcher.until("space center", 60, in_space_center)
+    watcher.send("scene", "TRACKSTATION")
+    watcher.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION")
+    time.sleep(3)
+    left = vessels(watcher)
+    print(f"     seen before sharing {hidden}, afterwards {watcher.name} has {[(v['situation'], v['visible']) for v in left.values()]}")
+    if any(hidden) or set(left) != {watched} or left[watched]["visible"]:
+        raise AssertionError(f"{watcher.name} has other craft than the server, or sees a hidden one: {left}")
+
+
+NEW_AGENCY_FUNDS = 25000
+
+
+def launch_like_a_player(game, site, kilometers):
+    """A launch that costs funds and claims a free site. Puts the craft into orbit, which leaves the site empty and earns funds, and
+    leaves the flight. Returns the craft and its crew."""
+    to_space_center(game)
+    refused = game.send("clicksite", "VAB/Jumping Flea.craft", site)
+    if refused:
+        raise AssertionError(f"{game.name} may not launch from the {site}: {refused}")
+    game.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+    wait(f"{game.name} has the vessel on the ground", 60, lambda: not active(game)["packed"], game)
+    game.send("orbit", kilometers)
+    wait(f"{game.name} is in orbit", 30, lambda: active(game)["situation"] == "ORBITING" and not active(game)["packed"], game)
+    craft = active(game)
+    to_space_center(game)
+    return craft["id"], craft["crew"]
+
+
+def career(game):
+    """What the agency of a player owns, in the player's game. The agency of a craft is only known when agencies own their craft."""
+    state = game.send("agency")
+    return {"id": state["id"], "funds": round(state["funds"]), "accepted": sorted(state["accepted"]), "kerbals": state["kerbals"],
+            "craft": sorted(craft for craft, owner in state["craft"].items() if owner == state["id"]),
+            "sites": sorted(site for site, owner in state["sites"].items() if owner == state["id"])}
+
+
+def careers_are(games, what, **expected):
+    """Waits until every given game shows the expected career, and all the same one."""
+    seen = {}
+
+    def as_expected():
+        seen.update({game.name: career(game) for game in games})
+        return all(state == seen[games[0].name] and all(state[key] == value for key, value in expected.items()) for state in seen.values())
+
+    try:
+        wait(what, 20, as_expected)
+    except TimeoutError as error:
+        raise TimeoutError(f"{error}: expected {expected}, seen {json.dumps(seen)}") from None
+    print(f"     {what}: {seen[games[0].name]}", flush=True)
+    return seen[games[0].name]
+
+
+def changes_agency(game, change):
+    """The server ends the connection of a player who changes the agency, and the player joins again."""
+    change()
+    main_menu(game)
+    join(game)
+    return game.send("agency")["id"]
+
+
+def regroup(games):
+    """Everybody starts alone. A founds a group, B joins it and leaves it again, and an admin dissolves it. Needs --preset bases."""
+    founder, joiner = games
+    start = {game.name: career(game) for game in games}
+    first, first_crew = launch_like_a_player(founder, "LaunchPad", 120)
+    second, second_crew = launch_like_a_player(joiner, "Runway", 140)
+    careers_are([joiner], f"{joiner.name} alone", craft=[second], sites=["Runway"])
+
+    red = changes_agency(founder, lambda: founder.send("agencysend", "SendCreate", "Red Base"))
+    own = {name: "Assigned" if name in first_crew else "Available" for name in start[founder.name]["kerbals"]}
+    careers_are([founder], "the group of one", id=red, funds=NEW_AGENCY_FUNDS, craft=[first], kerbals=own)
+    contract = founder.send("acceptcontract")
+    paid = careers_are([founder], "the group has a contract", accepted=[contract])["funds"]
+
+    joiner.send("agencysend", "SendJoinRequest", red)
+    wait("the request arrives", 10, lambda: server.printed("JoinRequestPosted agency='Red Base'"))
+    changes_agency(joiner, lambda: founder.send("agencysend", "SendApproveJoin", red, f"gametest-Player{joiner.name}"))
+    both = {**own, **{name: "Assigned" for name in second_crew}}
+    careers_are(games, "the group of two", id=red, funds=paid, craft=sorted((first, second)), kerbals=both, accepted=[contract])
+    launch_like_a_player(joiner, "Runway", 160)
+    third = career(joiner)
+    careers_are(games, "after a launch by who joined", id=red, accepted=[contract], sites=third["sites"], craft=third["craft"], kerbals=third["kerbals"])
+    if len(third["craft"]) != 3 or third["funds"] == paid or "Runway" not in third["sites"]:
+        raise AssertionError(f"the launch did not count for the group: {third}")
+    fly(joiner, first)
+    if active(joiner)["control"] != f"Player{joiner.name}":
+        raise AssertionError(f"{joiner.name} may not fly the craft of the group: {active(joiner)}")
+    to_space_center(joiner)
+
+    solo = changes_agency(joiner, lambda: joiner.send("agencysend", "SendLeave"))
+    alone = careers_are([joiner], f"{joiner.name} alone again", id=solo, funds=NEW_AGENCY_FUNDS, craft=[], sites=[], accepted=[])
+    if len(alone["kerbals"]) != 4 or set(alone["kerbals"]) & set(third["kerbals"]) or solo == start[joiner.name]["id"]:
+        raise AssertionError(f"not a new agency: {alone}")
+    careers_are([founder], "the group without the one who left", **third)
+
+    dissolved = changes_agency(founder, lambda: server.command("/deleteagency \"Red Base\" --force"))
+    left = careers_are([founder], "after the group was dissolved", id=dissolved, funds=NEW_AGENCY_FUNDS, accepted=[], sites=[])
+    crews = {game.name: {v["id"]: v["crew"] for v in vessels_from_station(game).values()} for game in games}
+    print(f"     crews: {crews}")
+    if any(sorted(crews[game.name]) != third["craft"] or not all(crews[game.name].values()) for game in games):
+        raise AssertionError(f"craft or crews are gone: {crews}, {left}")
+
+
+def vessels_from_station(game):
+    game.send("scene", "TRACKSTATION")
+    game.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION")
+    time.sleep(12)  # the server sends missing vessels when a client asks, every 10 s
+    return vessels(game)
+
+
+def presets(games):
+    """The host goes from one shared base to separate bases, back, and to separate bases again. Needs --preset sharedbase."""
+    keeper, other = games
+
+    def switch(preset):
+        server.command(f"/preset {preset}")
+        time.sleep(1)
+        restart_server(games)
+
+    first, first_crew = launch_like_a_player(keeper, "LaunchPad", 120)
+    contract = keeper.send("acceptcontract")
+    shared = careers_are(games, "the shared base", accepted=[contract])
+    if shared["kerbals"][first_crew[0]] != "Assigned":
+        raise AssertionError(f"{first_crew} is not aboard: {shared}")
+
+    switch("bases")
+    same = {key: shared[key] for key in ("id", "funds", "accepted", "kerbals")}
+    careers_are(games, "together in separate bases", craft=[first], sites=[], **same)
+    solo = changes_agency(other, lambda: other.send("agencysend", "SendLeave"))
+    own = career(other)
+    second, second_crew = launch_like_a_player(other, "Runway", 140)
+    careers_are([other], f"{other.name}'s own base", id=solo, craft=[second], sites=["Runway"], accepted=[])
+    careers_are([keeper], "the shared base without it", craft=[first], **same)
+    if own["funds"] != NEW_AGENCY_FUNDS or set(own["kerbals"]) & set(shared["kerbals"]):
+        raise AssertionError(f"not a new agency: {own}")
+
+    switch("sharedbase")
+    careers_are([keeper], "the shared base is back", id=shared["id"], funds=shared["funds"], accepted=[contract])
+    log = server.log.read_text(errors="replace")
+    command = re.findall(r"in '.*?': (/moveplayeragency .+)", log)[-1].strip()
+    print(f"     the server says how to bring {other.name} back: {command}")
+    changes_agency(other, lambda: server.command(command))
+    everybody = {name: "Assigned" if name in first_crew + second_crew else "Available" for name in {**shared["kerbals"], **own["kerbals"]}}
+    careers_are(games, "together again", id=shared["id"], funds=shared["funds"], accepted=[contract], kerbals=everybody)
+
+    switch("bases")
+    careers_are(games, "together in separate bases again", id=shared["id"], funds=shared["funds"], accepted=[contract], kerbals=everybody,
+                craft=sorted((first, second)))
+    fly(other, second)
+    if active(other)["control"] != f"Player{other.name}" or active(other)["crew"] != second_crew:
+        raise AssertionError(f"{other.name} lost the craft or its crew: {active(other)}")
 
 
 def refused_everywhere(game, craft, site):
@@ -1675,10 +1959,149 @@ def split(games):
         raise AssertionError(f"{before} became {mine} and {theirs}")
 
 
+def kerbals_are(games, assigned, seconds=20):
+    """Waits until only the given kerbals are assigned and the others available, in every game and on the server."""
+    seen = {}
+
+    def agree_on_it():
+        seen.update({"server": server.kerbals(), **{game.name: game.send("agency")["kerbals"] for game in games}})
+        return all(states == {name: "Assigned" if name in assigned else "Available" for name in seen["server"]} for states in seen.values())
+
+    try:
+        wait(f"only {assigned} are assigned", seconds, agree_on_it)
+    except TimeoutError as error:
+        raise TimeoutError(f"{error}: {seen}") from None
+
+
+def missing_part(games):
+    """A flies a craft with a part of a mod that B does not have. B does not get the craft, but its crew must stay aboard for everybody.
+    When an admin removes the craft, the crew comes home."""
+    owner, other = games
+    server.quit()
+    server.allow(MOD_PART)
+    server.start()
+    for game in games:
+        main_menu(game)
+        join(game)
+    crew = launch(owner, "VAB/LmpModPart.craft", "LaunchPad")
+    craft = active(owner)["id"]
+    to_space_center(owner)
+    other.send("scene", "TRACKSTATION")
+    other.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION")
+    crew += launch(owner, "VAB/Jumping Flea.craft", "Runway")
+    second = active(owner)["id"]
+    wait(f"{other.name} sees the second craft", 30, lambda: second in vessels(other), other)
+    if craft in vessels(other):
+        raise AssertionError(f"{other.name} has the part, so this proves nothing")
+    time.sleep(5)  # LMP lets KSP look for lost kerbals a second after a vessel was loaded
+    kerbals_are(games, crew, 1)
+    other.send("disconnect")
+    join(other)
+    time.sleep(5)
+    kerbals_are(games, crew, 1)
+    print(f"     {crew} stay aboard, also after {other.name} joins again")
+    other.send("lose", crew[-1])  # like KSP does when a part with a kerbal breaks in this game only
+    kerbals_are(games, crew, 5)
+
+    # Who is near a craft that nobody flies has the locks of its crew.
+    on_foot = walk_from_space_center([other])[other.name]["name"]
+    to_space_center(owner)
+    wait(f"{other.name} looks after the second craft", 30, lambda: vessels(other).get(second, {}).get("update") == f"Player{other.name}", other)
+    server.clear()
+    kerbals_are(games, [on_foot])
+    print(f"     they are home after an admin removed the craft, only {on_foot} is outside")
+
+
+def burns_up(games):
+    """A craft with crew falls into the atmosphere while A flies another one. Nobody sees it burn, and its crew stays dead for everybody,
+    also after the server started again."""
+    pilot = games[0]
+    dead = launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad")
+    craft = active(pilot)["id"]
+    pilot.send("fall")
+    to_space_center(pilot)
+    flying = launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad")
+    started = time.time()
+    wait("KSP destroys the falling craft", 240, lambda: craft not in vessels(pilot), pilot)
+    print(f"     it burned up {time.time() - started:.0f} s after the next launch")
+
+    def states():
+        return [{name: known[name] for name in dead + flying} for known in (server.kerbals(), *(game.send("agency")["kerbals"] for game in games))]
+
+    expected = [{**dict.fromkeys(dead, "Dead"), **dict.fromkeys(flying, "Assigned")}] * 3
+    try:
+        wait("everybody knows that the crew is dead", 15, lambda: states() == expected)
+        restart_server(games)
+        time.sleep(5)
+        if states() != expected:
+            raise AssertionError("the crew changed when the server started again")
+    except (TimeoutError, AssertionError) as error:
+        raise AssertionError(f"{error}: {states()}") from None
+    print(f"     {dead} are dead, {flying} still fly")
+
+
+def guests(games):
+    """B is docked to the station of A's agency, with crew aboard. A terminates the station. Only A's game knows it, and B's agency must hear
+    that its kerbals are missing."""
+    separate = {"AgencyKerbalsPerAgency": "true", "AgencyVesselOwnership": "true"}
+    restart_server(games, **separate)
+    try:
+        guests_are_lost(*games)
+    finally:
+        for game in games:
+            to_space_center(game)
+        restart_server(games, **dict.fromkeys(separate, "false"))
+
+
+def guests_are_lost(host, guest):
+    to_orbit(host, 120)
+    to_orbit(guest, 120)
+    station, crew = active(host)["id"], active(guest)["crew"]
+    agency = guest.send("agency")["id"].replace("-", "")
+    rendezvous(host, guest)
+    set_type((host, guest), active(guest)["id"], "Lander")
+
+    def docked():
+        host.send("acceptdocking")
+        return any(state.startswith("Docked (dock") for state in guest.send("ports"))
+
+    for last in (False, False, True):  # the ports can bounce off each other before A's agency has accepted, and the game says to approach again
+        print(f"     ports: {guest.send('approach', station, 0.4, 0.15)}")
+        try:
+            wait("KSP docks the vessels", 8, docked, guest)
+            break
+        except TimeoutError:
+            print(f"     not docked, {guest.send('distance', station):.0f} m apart")
+            if last:
+                raise
+    agree((host, guest), "both see one vessel", 20, one_vessel)
+    time.sleep(3)
+    for game in (guest, host):
+        to_space_center(game)
+    host.send("scene", "TRACKSTATION")
+    host.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION")
+    wait(f"{host.name} finds the station", 30, lambda: station in vessels(host), host)
+    time.sleep(2)
+    host.send("terminate", station)
+    seen = {}
+
+    def missing():
+        roster = next(f for f in (server.data / "Universe/Agencies").glob("*/Kerbals") if f.parent.name.replace("-", "") == agency)
+        seen.update({"server": server.kerbals(roster.relative_to(server.data / "Universe")), guest.name: guest.send("agency")["kerbals"]})
+        return all(states.get(name) == "Missing" for states in seen.values() for name in crew)
+
+    try:
+        wait(f"{guest.name}'s agency hears of its crew", 30, missing)
+    except TimeoutError as error:
+        raise TimeoutError(f"{error}: {crew} in {seen}") from None
+    print(f"     {crew} were aboard: {seen[guest.name]}")
+
+
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc,
     docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, seat, action_groups, aboard, copilot, board,
-    split)}
+    split, missing_part, fairings, hidden_craft, regroup,
+    presets, same_mods, guests, burns_up)}
 
 
 def health(games):

@@ -43,6 +43,7 @@ namespace LmpTestHarness
             _verbs["scene"] = LoadScene;
             _verbs["launch"] = Launch;
             _verbs["crewhome"] = _ => { SendCrewHome(); return null; };
+            _verbs["lose"] = a => { HighLogic.CurrentGame.CrewRoster[a[0]].StartRespawnPeriod(); return null; };
             _verbs["eva"] = _ => Eva();
             _verbs["stand"] = Stand;
             _verbs["gravity"] = Gravity;
@@ -61,6 +62,8 @@ namespace LmpTestHarness
             _verbs["iva"] = _ => CameraManager.Instance.SetCameraIVA();
             _verbs["orbit"] = VesselCommands.Orbit;
             _verbs["escape"] = _ => VesselCommands.Escape();
+            _verbs["fall"] = _ => VesselCommands.Fall();
+            _verbs["terminate"] = VesselCommands.Terminate;
             _verbs["rendezvous"] = VesselCommands.Rendezvous;
             _verbs["approach"] = VesselCommands.Approach;
             _verbs["undock"] = VesselCommands.Undock;
@@ -70,6 +73,7 @@ namespace LmpTestHarness
             _verbs["transfer"] = VesselCommands.Transfer;
             _verbs["fly"] = VesselCommands.Fly;
             _verbs["toggle"] = VesselCommands.Toggle;
+            _verbs["openfairings"] = VesselCommands.OpenFairings;
             _verbs["sitdown"] = VesselCommands.Board;
             _verbs["leaveseat"] = VesselCommands.LeaveSeat;
             _verbs["seated"] = _ => VesselCommands.Seated();
@@ -91,6 +95,9 @@ namespace LmpTestHarness
             _verbs["decouple"] = AboardCommands.Decouple;
             _verbs["rebuild"] = _ => AboardCommands.Rebuild();
             _verbs["agency"] = _ => AgencyCommands.State();
+            _verbs["share"] = AgencyCommands.ShareCraft;
+            _verbs["agencysend"] = AgencyCommands.Send;
+            _verbs["acceptcontract"] = _ => AgencyCommands.AcceptContract();
             _verbs["clicksite"] = AgencyCommands.ClickLaunchSite;
             _verbs["editor"] = _ => DlcCommands.Editor();
             _verbs["hiddenparts"] = _ => DlcCommands.HiddenParts();
@@ -195,6 +202,9 @@ namespace LmpTestHarness
                 : vessel.parts.Count(p => p.attachJoint && p.attachJoint.Joint && !float.IsInfinity(p.attachJoint.Joint.breakForce));
             info["engines"] = !vessel.loaded ? null : vessel.FindPartModulesImplementing<ModuleEngines>()
                 .Select(e => new Dictionary<string, object> { ["ignited"] = e.EngineIgnited, ["throttle"] = e.currentThrottle }).ToList();
+
+            info["visible"] = AgencyCommands.CanSee(vessel);
+            info["fairings"] = VesselCommands.Fairings(vessel);
 
             var eva = vessel.loaded ? vessel.FindPartModuleImplementing<KerbalEVA>() : null;
             if (eva != null) info["eva"] = EvaRecorder.Describe(eva);

@@ -59,6 +59,8 @@ internal sealed record KerbalSnapshot(string Name, string ConfigNodeText)
 }
 internal sealed record KerbalRosterSnapshot(int Generation, IReadOnlyList<KerbalSnapshot> Kerbals) : BotSnapshot(Generation);
 internal sealed record KerbalProtoSnapshot(int Generation, KerbalSnapshot Kerbal) : BotSnapshot(Generation);
+internal sealed record ModsRequestSnapshot(int Generation) : BotSnapshot(Generation);
+internal sealed record KerbalLockSnapshot(int Generation, string Kerbal, string Player) : BotSnapshot(Generation);
 internal sealed record ControlSnapshot(int Generation, Guid VesselId, string Player, bool Granted, string Reason) : BotSnapshot(Generation);
 internal sealed record OwnershipResultSnapshot(int Generation, Guid RequestId, Guid VesselId, bool Success, string Reason) : BotSnapshot(Generation);
 internal sealed record DockStatusSnapshot(int Generation, Guid RequestId, Guid SourceVesselId, Guid TargetVesselId,
@@ -213,11 +215,17 @@ internal sealed class BotClient : IAsyncDisposable
         d.Lock = new LockDefinition(LockType.Control, Name, vessel);
         d.Force = force;
     });
+    public void AcquireKerbal(string kerbal) => Send<LockCliMsg, LockAcquireMsgData>(d =>
+    {
+        d.Lock = new LockDefinition(LockType.Kerbal, Name, kerbal);
+        d.Force = true;
+    });
     public void AcquireAvatar(string kerbal) => Send<LockCliMsg, LockAcquireMsgData>(d =>
     {
         d.Lock = new LockDefinition(LockType.Avatar, Name, kerbal);
         d.Force = false;
     });
+    public void SendMods(string mods) => Send<HandshakeCliMsg, HandshakeModsMsgData>(d => d.Mods = mods);
     public void RequestLocks() => Send<LockCliMsg, LockListRequestMsgData>(_ => { });
     public void SendAboard(Guid vessel, string kerbal, float x) => Send<AboardCliMsg, AboardStateMsgData>(d =>
     {
@@ -232,6 +240,7 @@ internal sealed class BotClient : IAsyncDisposable
     {
         d.VesselId = vessel; d.PlayerName = player; d.Granted = granted;
     });
+    public void RemoveVessel(Guid vessel) => Send<VesselCliMsg, VesselRemoveMsgData>(d => { d.VesselId = vessel; d.AddToKillList = true; d.Reason = "Recovered"; });
     public void UploadVessel(Guid vessel, string text) => Send<VesselCliMsg, VesselProtoMsgData>(d =>
     {
         d.VesselId = vessel;
@@ -480,6 +489,7 @@ internal sealed class BotClient : IAsyncDisposable
         WarpSubspacesReplyMsgData d => new SubspacesSnapshot(generation, Array.AsReadOnly(d.Subspaces.Take(d.SubspaceCount).Select(s => s.SubspaceTime).ToArray())),
         WarpNewSubspaceMsgData d => new NewSubspaceSnapshot(generation, d.ServerTimeDifference),
         PlayerConnectionLeaveMsgData d => new PlayerLeftSnapshot(generation, d.PlayerName),
+        LockAcquireMsgData d when d.Lock.Type == LockType.Kerbal => new KerbalLockSnapshot(generation, d.Lock.KerbalName, d.Lock.PlayerName),
         LockAcquireMsgData d when d.Lock.Type == LockType.Control => new ControlSnapshot(generation, d.Lock.VesselId, d.Lock.PlayerName, true, string.Empty),
         LockAcquireMsgData d when d.Lock.Type == LockType.Contract => new ContractLockSnapshot(generation, d.Lock.PlayerName, true),
         LockReleaseMsgData d when d.Lock.Type == LockType.Contract => new ContractLockSnapshot(generation, d.Lock.PlayerName, false),
@@ -501,6 +511,7 @@ internal sealed class BotClient : IAsyncDisposable
         VesselProtoMsgData d => new VesselProtoSnapshot(generation, d.VesselId, Encoding.UTF8.GetString(d.Data, 0, d.NumBytes)),
         KerbalReplyMsgData d => new KerbalRosterSnapshot(generation, CopyRoster(d)),
         KerbalProtoMsgData d => new KerbalProtoSnapshot(generation, CopyKerbal(d.Kerbal)),
+        HandshakeModsRequestMsgData _ => new ModsRequestSnapshot(generation),
         HandshakeReplyMsgData d => new HandshakeSnapshot(generation, d.Response, d.Reason),
         AgencySyncAllMsgData d => new AgencySyncSnapshot(generation, d.MyAgencyId, Array.AsReadOnly(d.Agencies.Select(CopyAgency).ToArray()),
             d.LaunchSitesSnapshotPresent, d.LaunchSitesRevision,

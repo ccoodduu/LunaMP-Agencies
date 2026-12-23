@@ -27,10 +27,32 @@ namespace LmpTestHarness
                 ["fundsOnServer"] = ((System.Collections.IEnumerable)agencies.Field("KnownAgencies").GetValue()).Cast<object>().Select(Traverse.Create)
                     .ToDictionary(a => a.Property("Key").GetValue().ToString(), a => a.Property("Value").Field("Funds").GetValue()),
                 ["sites"] = agencies.Property("LaunchSitesSnapshot").Property("Assignments").GetValue(),
-                ["contracts"] = ContractSystem.Instance == null ? null
-                    : ContractSystem.Instance.Contracts.Where(c => c.ContractState == Contract.State.Offered).Select(c => c.ContractGuid).ToList(),
+                ["contracts"] = Contracts(Contract.State.Offered)?.Select(c => c.ContractGuid).ToList(),
+                ["accepted"] = Contracts(Contract.State.Active)?.Select(c => c.ContractGuid).ToList(),
+                ["craft"] = agencies.Field("VesselAgencyMap").GetValue(),
                 ["kerbals"] = HighLogic.CurrentGame.CrewRoster.Crew.ToDictionary(k => k.name, k => k.rosterStatus.ToString()),
             };
+        }
+
+        private static IEnumerable<Contract> Contracts(Contract.State state) =>
+            ContractSystem.Instance == null ? null : ContractSystem.Instance.Contracts.Where(c => c.ContractState == state);
+
+        public static object AcceptContract()
+        {
+            var contract = Contracts(Contract.State.Offered).First();
+            if (!contract.Accept()) throw new InvalidOperationException("KSP refused the contract");
+            return contract.ContractGuid;
+        }
+
+        /// <summary>
+        /// Sends what a button in the agency window sends: the method of LMP's message sender and its arguments.
+        /// </summary>
+        public static object Send(string[] args)
+        {
+            var sender = Agencies.Property("MessageSender").GetValue();
+            var method = AccessTools.Method(sender.GetType(), args[0]);
+            method.Invoke(sender, method.GetParameters().Zip(args.Skip(1), (p, text) => p.ParameterType == typeof(Guid) ? new Guid(text) : (object)text).ToArray());
+            return null;
         }
 
         /// <summary>
@@ -43,6 +65,21 @@ namespace LmpTestHarness
             foreach (var request in requests) Agencies.Property("MessageSender").Method("RespondDock", request, true).GetValue();
             return requests.Count;
         }
+
+        /// <summary>
+        /// Shows all craft of this player's agency to another agency, or hides them again, like the button in the agency window.
+        /// </summary>
+        public static object ShareCraft(string[] args)
+        {
+            var request = (Guid)AccessTools.Method(Visibility, "SetAgencyShare").Invoke(null, new object[] { new Guid(args[0]), bool.Parse(args[1]) });
+            if (request == Guid.Empty) throw new InvalidOperationException("The visibility settings did not arrive yet");
+            return null;
+        }
+
+        public static bool? CanSee(Vessel vessel) =>
+            (bool?)(Visibility == null ? null : AccessTools.Method(Visibility, "CanSee", new[] { typeof(Vessel) }).Invoke(null, new object[] { vessel }));
+
+        private static readonly Type Visibility = AccessTools.TypeByName("LmpClient.Systems.Agency.VisibilityClient");
 
         /// <summary>
         /// Clicks the launch pad or runway in the space center and launches a craft there. KSP's checks before a launch and LMP's
