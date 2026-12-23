@@ -9,17 +9,17 @@ internet and with the full mod set wait for the PCs (after Christmas); they are 
 1. [ ] Internet: every scenario with 80 ms ping, jitter and lost packets (`--ping 80`), then 200 ms. Fix what fails. So far 12 of 16 pass at
    80 ms and 8 of 9 at 200 ms; the others are being fixed (docking, poses on foot, `copilot`).
 2. [x] Three and more players in the game: seeing each other, warp, docking watched by a third, three aboard.
-3. [ ] A guide and a test for getting an old state back from the server's backup.
+3. [x] A guide and a test for getting an old state back from the server's backup.
 
 ## Should: known faults
 
 4. [x] The crew of a vessel that one player cannot load (missing mod) goes missing for everybody.
 5. [x] `VesselFairingEvents` sends the fairing of the active vessel instead of the one it happened on.
-6. [ ] A connection that ends within 0.5 s of using a claw or seat can lose the smaller vessel.
-7. [ ] Undocking within 0.1 s of a crew transfer leaves the passenger a vessel that accelerates by itself.
-8. [ ] Ports dock again when the passenger flies on before the two are 1 m apart.
+6. [x] A connection that ends within 0.5 s of using a claw or seat can lose the smaller vessel.
+7. [x] Undocking within 0.1 s of a crew transfer leaves the passenger a vessel that accelerates by itself.
+8. [x] Ports dock again when the passenger flies on before the two are 1 m apart.
 9. [ ] A parachute on another player's rocket that was packed again does not open a second time there.
-10. [ ] The claw: grabbing and releasing another player's vessel.
+10. [x] The claw: grabbing and releasing another player's vessel.
 11. [x] `AgencyVisibility.ClearHiddenSelection` goes to the space center without saving and may show vessels that are gone.
 12. [x] A crash (exit code 9) while a flight loads, seen twice.
 
@@ -28,8 +28,8 @@ internet and with the full mod set wait for the PCs (after Christmas); they are 
 13. [ ] A passenger can go on EVA without asking for the controls.
 14. [ ] A player gets the same kerbal again after reconnecting.
 15. [ ] A request for the controls ends or succeeds by itself when the pilot does not answer.
-16. [ ] Faster time in the atmosphere (2x to 4x) with the shared clock, with everybody's consent.
-17. [ ] A common quicksave: the server remembers a moment, and everybody goes back to it together.
+16. [x] Faster time in the atmosphere (2x to 4x) with the shared clock, with everybody's consent.
+17. [x] A common quicksave: the server remembers a moment, and everybody goes back to it together.
 18. [x] The host can require the same mods and versions with one command.
 19. [ ] Updating in the game from releases of this repository (needs a release, so prepared only).
 20. [ ] More launch sites with Kerbal Konstructs.
@@ -53,11 +53,11 @@ internet and with the full mod set wait for the PCs (after Christmas); they are 
 32. [ ] The maneuver nodes of others on the map.
 33. [ ] Common markers and notes on the map and on planets.
 34. [ ] Mission control: the data of a flight without being aboard.
-35. [ ] A common list of goals and a log of the missions.
+35. [x] A common list of goals and a log of the missions.
 36. [ ] Voice in the game, louder when close.
-37. [ ] A server that always runs: container and guide.
-38. [ ] A website to run the server.
-39. [ ] Discord messages when somebody is online.
+37. [x] A server that always runs: container and guide.
+38. [x] A website to run the server.
+39. [x] Discord messages when somebody is online.
 40. [ ] Mods with new parts, for example life support.
 
 Not planned: combat.

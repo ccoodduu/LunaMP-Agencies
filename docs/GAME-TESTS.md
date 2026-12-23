@@ -23,3 +23,7 @@ it has passed, and note the result in STATUS.md.
 10. **Joining through Steam**, with two PCs and two Steam accounts that are friends. One hosts and plays. The other joins (a) with *Join game* in Steam's
     friend list while KSP runs, (b) the same with KSP closed, where Steam may start its own copy without the mods, (c) from the list in our window, (d) by invitation. No port is open in the router. Then
     the host leaves, and the guest is told so.
+11. **Quicksave on two PCs.** F5, fly on, hold F9: the other sees who asks and how many minutes back, and accepts with the mouse. Both are back
+    in the same place. Then close the server's window with the X and start it again: nothing is lost.
+12. **The website and Discord.** The host opens the website of the server on the own PC, logs in, reads the log and kicks a player. With a webhook, a
+    message arrives in Discord when somebody joins.
