@@ -6,6 +6,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 
 namespace Server.System
 {
@@ -15,6 +16,7 @@ namespace Server.System
     public static class MissionWatcher
     {
         private static readonly TimeSpan BounceTime = TimeSpan.FromSeconds(30);
+        private static readonly TimeSpan TimeUntilDead = TimeSpan.FromSeconds(5);
         private static readonly string[] Standing = { "LANDED", "SPLASHED", "PRELAUNCH" };
         private static readonly string[] NoCraft = { "Debris", "EVA", "Flag", "SpaceObject", "Unknown", "DroppedPart", "DeployedSciencePart", "DeployedScienceController", "DeployedGroundPart" };
         private static readonly Regex KerbalState = new Regex(@"^\s*state\s*=\s*(\w+)", RegexOptions.Multiline | RegexOptions.Compiled);
@@ -27,6 +29,7 @@ namespace Server.System
             public DateTime LeftGround;
         }
 
+        private static readonly ConcurrentDictionary<string, bool> MaybeDead = new ConcurrentDictionary<string, bool>();
         private static readonly ConcurrentDictionary<Guid, Flight> Flights = new ConcurrentDictionary<Guid, Flight>();
 
         /// <summary>
@@ -87,12 +90,21 @@ namespace Server.System
             return entry;
         }
 
-        public static void KerbalChanged(ClientStructure client, string kerbal, string before, string after)
+        /// <summary>
+        /// Call before the file of the kerbal changes. A game that loads reports its crews as missing until it has their vessels, so
+        /// only a kerbal who is still gone after a while is dead.
+        /// </summary>
+        public static void KerbalChanged(ClientStructure client, string kerbal, string file, string after)
         {
-            if (!IsDead(after) || string.IsNullOrEmpty(before) || IsDead(before)) return;
+            if (!IsDead(after) || !FileHandler.FileExists(file) || IsDead(FileHandler.ReadFileText(file)) || !MaybeDead.TryAdd(file, true)) return;
             var entry = Entry(client, MissionLogKind.Death, WarpSystem.GetUniversalTime(client.Subspace));
             entry.Subject = kerbal;
-            MissionLogSystem.Add(entry);
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(TimeUntilDead);
+                MaybeDead.TryRemove(file, out _);
+                if (FileHandler.FileExists(file) && IsDead(FileHandler.ReadFileText(file))) MissionLogSystem.Add(entry);
+            });
         }
 
         private static bool IsDead(string kerbal)

@@ -94,8 +94,11 @@ public class MissionLogTest
             log["Entries"].Select(e => ((LmpCommon.Logbook.MissionLogKind)(int)e["Kind"]).ToString()).ToArray());
     }
 
+    /// <summary>
+    /// When a server restarts with a crew in orbit, every game that joins first reports that crew as missing and then as assigned.
+    /// </summary>
     [TestMethod]
-    public async Task AKerbalWhoDiesIsWrittenDownOnceAsync()
+    public async Task AKerbalWhoStaysDeadIsWrittenDownOnceAsync()
     {
         using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(1));
         var token = deadline.Token;
@@ -103,12 +106,14 @@ public class MissionLogTest
         await using var anna = new BotClient("Anna", "anna-" + Guid.NewGuid().ToString("N"));
         await anna.ConnectAsync(server.Port, token);
         anna.RequestKerbals();
-        var jeb = (await anna.WaitForAsync<KerbalRosterSnapshot>(_ => true, token)).Kerbals.Single(k => k.Name == "Jebediah Kerman").ConfigNodeText;
-        foreach (var state in new[] { "Assigned", "Dead", "Dead", "Available", "Missing" })
-            anna.SendKerbal("Jebediah Kerman", global::System.Text.RegularExpressions.Regex.Replace(jeb, @"state = \w+", "state = " + state));
-        while (server.LogTail.Split("Mission log: Anna lost Jebediah Kerman").Length < 3) await Task.Delay(50, token);
+        var crew = (await anna.WaitForAsync<KerbalRosterSnapshot>(_ => true, token)).Kerbals.ToDictionary(k => k.Name, k => k.ConfigNodeText);
+        foreach (var (name, states) in new[] { ("Bill Kerman", "Assigned Missing Assigned"), ("Jebediah Kerman", "Assigned Dead Missing") })
+        foreach (var state in states.Split(' '))
+            anna.SendKerbal(name, global::System.Text.RegularExpressions.Regex.Replace(crew[name], @"state = \w+", "state = " + state));
+        await server.WaitForLogAsync("Mission log: Anna lost Jebediah Kerman", token);
+        await Task.Delay(1000, token);
         await server.TypeAsync("/backup now", token);
         await server.WaitForLogAsync("Manual backup completed", token);
-        Assert.AreEqual(2, JObject.Parse(File.ReadAllText(Path.Combine(server.Root, "Universe", "MissionLog.json")))["Entries"].Count());
+        Assert.AreEqual(1, JObject.Parse(File.ReadAllText(Path.Combine(server.Root, "Universe", "MissionLog.json")))["Entries"].Count());
     }
 }

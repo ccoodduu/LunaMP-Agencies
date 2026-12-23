@@ -21,7 +21,7 @@ It reads the messages that pass through it anyway, so no client has to report an
 | Docking | Two vessels are joined by docking ports. Both players are named when the second vessel had another pilot |
 | Landing | A craft (no debris, no kerbal on foot) touches a body other than Kerbin. Less than 30 seconds after it stood there is a bounce |
 | Record | A piloted craft is the first to pass a step of height above Kerbin (10, 70, 250, 1000, 10000 km) or of speed near it (340, 1000, 2200, 3200, 5000 m/s) |
-| Death | The state of a kerbal becomes dead or missing |
+| Death | The state of a kerbal becomes dead or missing and stays so for 5 seconds. A game that joins reports its crews as missing for a moment |
 
 Steps, because a climbing rocket breaks the last record twenty times a second.
 
