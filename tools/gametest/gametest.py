@@ -1527,35 +1527,6 @@ def scene_change(games):
     kerbals_are(games, pilot, 5)
 
 
-NEW_AGENCY_FUNDS = 25000
-
-
-def scene_change(games):
-    """An admin removes a craft of B while the flight of A loads. KSP then loads the game that it saved before. A must still see that the
-    craft is gone and its crew at home."""
-    loader, other = games
-    crew = launch(other, STATION, "LaunchPad")
-    other.send("orbit", 120)
-    wait("the craft is in orbit", 30, lambda: active(other)["situation"] == "ORBITING" and not active(other)["packed"], other)
-    craft = active(other)["id"]
-    to_space_center(other)
-    loader.send("scene", "TRACKSTATION")
-    loader.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION")
-    wait(f"{loader.name} knows the craft", 30, lambda: craft in vessels(loader), loader)
-    to_space_center(loader)
-    pilot = loader.send("launch", "VAB/Jumping Flea.craft", "LaunchPad")
-    server.command("/clearvessels * orbiting * *")
-    wait("the server removes the craft", 5, lambda: server.printed(f"Removed vessel: {craft}"))
-    during = loader.send("status")
-    loader.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
-    time.sleep(5)
-    left = vessels(loader)
-    print(f"     removed {during['sceneAge']:.0f} s after the last scene of {loader.name} began, {crew} were aboard, the craft is left: {craft in left}")
-    if craft in left:
-        raise AssertionError("the removed craft came back")
-    kerbals_are(games, pilot, 5)
-
-
 def launch_like_a_player(game, site, kilometers):
     """A launch that costs funds and claims a free site. Puts the craft into orbit, which leaves the site empty and earns funds, and
     leaves the flight. Returns the craft and its crew."""
