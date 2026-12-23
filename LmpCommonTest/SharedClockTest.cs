@@ -226,5 +226,49 @@ namespace LmpCommonTest
             Assert.IsFalse(_clock.Wish("A", 0, 101));
             Assert.AreEqual(1000, _clock.Plan.RateAt(102));
         }
+
+        [TestMethod]
+        public void TheClockStandsStillUntilTheLastPlayerIsBack()
+        {
+            var clock = new SharedClock(5000);
+            clock.Hold(new[] { "A", "B" }, 10);
+            Assert.AreEqual(SharedClockState.Holding, clock.State);
+            clock.Join("A");
+            Assert.IsFalse(clock.Propose("A", 1000, 0, 40), "nobody warps meanwhile");
+            Assert.IsTrue(clock.Back("A", 50));
+            Assert.IsFalse(clock.Back("A", 50));
+            Assert.IsFalse(clock.Back("C", 50), "nobody waits for a stranger");
+            CollectionAssert.AreEqual(new[] { "B" }, clock.Missing);
+            Assert.AreEqual((5010.0, 0.0), (clock.Plan.TimeAt(60), clock.Plan.RateAt(60)));
+
+            clock.Join("B");
+            Assert.IsTrue(clock.Back("B", 60));
+            Assert.AreEqual((SharedClockState.Idle, SharedClockNotice.Resumed), (clock.State, clock.Notice));
+            Assert.AreEqual(0, clock.NoticePlayers.Length);
+            Assert.AreEqual(5010, clock.Plan.TimeAt(60 + Lead), 1e-6, "everybody hears it before the clock runs");
+            Assert.AreEqual(5015, clock.Plan.TimeAt(65 + Lead), 1e-6);
+        }
+
+        [TestMethod]
+        public void TheClockRunsAgainWithoutAPlayerWhoDoesNotComeBack()
+        {
+            var clock = new SharedClock(5000);
+            clock.Hold(new[] { "A", "B" }, 10);
+            clock.Join("A");
+            Assert.IsFalse(clock.GoOn("A", 20), "only who is back may decide");
+            clock.Back("A", 20);
+            clock.Leave("A", 21);
+            Assert.AreEqual(SharedClockState.Holding, clock.State, "a lost connection does not start the clock");
+            Assert.IsFalse(clock.Tick(10 + SharedClock.HoldSeconds - 1));
+            Assert.IsTrue(clock.Tick(10 + SharedClock.HoldSeconds));
+            CollectionAssert.AreEqual(new[] { "B" }, clock.NoticePlayers);
+            Assert.AreEqual(1, clock.Plan.RateAt(200));
+
+            clock.Hold(new[] { "A", "B" }, 300);
+            clock.Join("A");
+            clock.Back("A", 310);
+            Assert.IsTrue(clock.GoOn("A", 311));
+            Assert.AreEqual(1, clock.Plan.RateAt(312));
+        }
     }
 }

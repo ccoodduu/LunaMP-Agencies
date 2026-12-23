@@ -3,7 +3,7 @@ using LmpCommon.Message.Types;
 
 namespace LmpCommon.Message.Data.Warp
 {
-    public enum SharedClockAction { Ready, Propose, Accept, Decline, Stop, Wish, Limit }
+    public enum SharedClockAction { Ready, Propose, Accept, Decline, Stop, Wish, Limit, Back, GoOn }
 
     public class SharedClockRequestMsgData : WarpBaseMsgData
     {

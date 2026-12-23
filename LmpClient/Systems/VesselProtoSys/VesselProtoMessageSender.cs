@@ -59,6 +59,19 @@ namespace LmpClient.Systems.VesselProtoSys
             }
         }
 
+        /// <summary>
+        /// Queues the vessel before it returns, so what is sent next arrives after it. Costs a moment, unlike the other way.
+        /// </summary>
+        public void SendVesselAtOnce(Vessel vessel, string reason)
+        {
+            if (LmpClient.Systems.Agency.VesselPublicationGuard.Pending || !vessel || vessel.state == Vessel.State.DEAD || !vessel.orbitDriver || !vessel.orbitDriver.Ready() ||
+                VesselRemoveSystem.Singleton.VesselWillBeKilled(vessel.id)) return;
+
+            vessel.protoVessel = vessel.BackupVessel();
+            var cargo = LmpClient.Systems.Agency.ToolingClient.Enabled ? LmpClient.Systems.Agency.ToolingManifestBuilder.CaptureCargo(vessel.protoVessel) : null;
+            PrepareAndSendProtoVessel(vessel.protoVessel, false, reason, LmpClient.Systems.Agency.VesselPublicationGuard.CaptureEpoch(), cargo);
+        }
+
         #region Private methods
 
         private void SendVesselMessage(ProtoVessel protoVessel, bool forceReload, string reason)

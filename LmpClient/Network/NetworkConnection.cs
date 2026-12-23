@@ -65,11 +65,19 @@ namespace LmpClient.Network
             ConnectToServer(endpoints, password);
         }
 
+        private static IPEndPoint[] _lastEndpoints;
+        private static string _lastPassword;
+
+        /// <summary>To the server of the last connection</summary>
+        public static void ConnectAgain() => ConnectToServer(_lastEndpoints, _lastPassword);
+
         public static void ConnectToServer(IPEndPoint[] endpoints, string password)
         {
             if (MainSystem.NetworkState > ClientState.Disconnected || endpoints == null || endpoints.Length == 0)
                 return;
 
+            _lastEndpoints = endpoints;
+            _lastPassword = password;
             MainSystem.NetworkState = ClientState.Connecting;
 
             SystemBase.TaskFactory.StartNew(() =>

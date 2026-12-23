@@ -251,6 +251,7 @@
     <Compile Include="Harmony\LaunchSiteClear_Test.cs" />
     <Compile Include="Harmony\KSCPauseMenu_QuickLoad.cs" />
     <Compile Include="Harmony\QuickSaveLoad_QuickLoad.cs" />
+    <Compile Include="Harmony\QuicksavePatches.cs" />
     <Compile Include="Harmony\ProtoCrewMember_Die.cs" />
     <Compile Include="Harmony\ShipConstruction_FindVesselsLandedAt.cs" />
     <Compile Include="Harmony\SpaceTracking_FlyVessel.cs" />
@@ -309,6 +310,10 @@
     <Compile Include="Harmony\CameraManager_SetCameraIVA.cs" />
     <Compile Include="Harmony\FlightEVA_spawnEVA.cs" />
     <Compile Include="Harmony\InternalModel_Initialize.cs" />
+    <Compile Include="Systems\Quicksave\Homecoming.cs" />
+    <Compile Include="Systems\Quicksave\QuicksaveMessageHandler.cs" />
+    <Compile Include="Systems\Quicksave\QuicksaveMessageSender.cs" />
+    <Compile Include="Systems\Quicksave\QuicksaveSystem.cs" />
     <Compile Include="Systems\Aboard\AboardMessageHandler.cs" />
     <Compile Include="Systems\Aboard\AboardMessageSender.cs" />
     <Compile Include="Systems\Aboard\AboardSystem.cs" />
@@ -703,6 +708,7 @@
     <Compile Include="Windows\Vessels\Structures\VesselDisplay.cs" />
     <Compile Include="Windows\WindowUtil.cs" />
     <Compile Include="Windows\WindowsHandler.cs" />
+    <Compile Include="Windows\GoBack\GoBackWindow.cs" />
     <Compile Include="Windows\WarpTogether\WarpTogetherWindow.cs" />
   </ItemGroup>
   <ItemGroup>

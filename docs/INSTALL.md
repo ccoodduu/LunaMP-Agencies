@@ -34,8 +34,13 @@ Client and server must have the same build. The server refuses others and says w
 
 ## Going back
 
-Somebody crashed into the station, or something else went wrong? The host can go back to an earlier moment. Everything returns to how it
-was then, for everybody: vessels, kerbals, funds and the clock.
+Somebody crashed into the station, or something else went wrong? Everybody can go back to an earlier moment together. Everything returns
+to how it was then, for everybody: vessels, kerbals, funds and the clock.
+
+**Players** use KSP's keys. F5 saves the game for everybody. Holding F9 for a second asks the others to go back to the last such save, and
+when all have accepted, each game returns to the vessel in which its player was. Only the last save can be chosen.
+
+**The host** can go back further.
 
 The server keeps **restore points** in the folder `RestorePoints`. It makes one every 15 minutes while somebody plays, when the last
 player leaves, and when it starts. Older ones become fewer: one per hour for a day, then one per day for a month.
@@ -43,7 +48,8 @@ player leaves, and when it starts. Older ones become fewer: one per hour for a d
 **While the server runs**, type into its window:
 
 - `/listpoints` shows all points, the newest first, with a number.
-- `/goback 3` goes back to number 3 of that list. All players are sent to the main menu. After a few seconds they can join again.
+- `/goback 3` goes back to number 3 of that list. All players leave to the main menu and join again by themselves. The clock stands
+  still until they are back.
 - `/savepoint before the landing` makes a point with a name. It stays until you delete its file. `/goback before the landing` returns to it.
 
 The server always saves the present before it goes back. If you chose the wrong point, type `/listpoints` again, choose

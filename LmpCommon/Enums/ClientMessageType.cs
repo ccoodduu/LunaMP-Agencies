@@ -23,5 +23,6 @@
         ShareProgress = 19,
         Agency = 20,
         Aboard = 21,
+        Quicksave = 22,
     }
 }

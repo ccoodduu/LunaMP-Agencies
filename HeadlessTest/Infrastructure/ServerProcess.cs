@@ -108,10 +108,19 @@ namespace HeadlessTest.Infrastructure
         /// <summary>Types a command and waits for a line of its answer.</summary>
         public async Task<string> TypeAsync(string command, string answer, CancellationToken cancellationToken)
         {
-            int before;
-            lock (_tailLock) before = _lines;
+            var before = Lines;
             await _process.StandardInput.WriteLineAsync(command);
             await _process.StandardInput.FlushAsync(cancellationToken);
+            return await WaitForLineAsync(answer, before, cancellationToken);
+        }
+
+        public int Lines { get { lock (_tailLock) return _lines; } }
+
+        /// <summary>Waits until the server can be joined again, after it had written this many lines.</summary>
+        public Task WaitForRestartAsync(int linesBefore, CancellationToken cancellationToken) => WaitForLineAsync(Ready, linesBefore, cancellationToken);
+
+        private async Task<string> WaitForLineAsync(string answer, int before, CancellationToken cancellationToken)
+        {
             while (true)
             {
                 ThrowIfExited();

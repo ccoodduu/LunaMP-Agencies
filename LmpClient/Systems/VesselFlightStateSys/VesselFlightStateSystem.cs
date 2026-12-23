@@ -139,7 +139,7 @@ namespace LmpClient.Systems.VesselFlightStateSys
         {
             Profiler.BeginSample(nameof(SendFlightState));
 
-            if (FlightStateSystemReady && TimeToSendFlightStateUpdate && !VesselCommon.IsSpectating && !FlightGlobals.ActiveVessel.isEVA)
+            if (FlightStateSystemReady && TimeToSendFlightStateUpdate && !VesselCommon.IsSpectating && !FlightGlobals.ActiveVessel.isEVA && !WarpSystem.Singleton.SharedWarp.StandsStill)
             {
                 MessageSender.SendCurrentFlightState();
                 LastVesselFlightStateSentTime = LunaComputerTime.UtcNow;

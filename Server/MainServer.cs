@@ -288,6 +288,7 @@ namespace Server
                 TaskContainer.Add(LongRunTaskFactory.StartNew(ClientMainThread.ThreadMainAsync, cancellationToken));
 
                 TaskContainer.Add(LongRunTaskFactory.StartNew(() => SharedClockSystem.RunAsync(cancellationToken), cancellationToken));
+                TaskContainer.Add(LongRunTaskFactory.StartNew(() => QuicksaveSystem.RunAsync(cancellationToken), cancellationToken));
                 TaskContainer.Add(LongRunTaskFactory.StartNew(() => BackupSystem.PerformBackupsAsync(cancellationToken), cancellationToken));
                 TaskContainer.Add(LongRunTaskFactory.StartNew(() => RestorePointSystem.RunAsync(cancellationToken), cancellationToken));
                 TaskContainer.Add(LongRunTaskFactory.StartNew(LidgrenServer.StartReceivingMessagesAsync, cancellationToken));

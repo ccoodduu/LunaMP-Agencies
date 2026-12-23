@@ -68,13 +68,13 @@ namespace LmpCommon.Message.Data.Warp
             Info.Proposer.GetByteCount() + Info.Slowest.GetByteCount() +
             Info.NoticePlayers.GetByteCount(Info.NoticePlayers.Length) + Info.Missing.GetByteCount(Info.Missing.Length);
 
-        private static void WriteNames(NetOutgoingMessage lidgrenMsg, string[] names)
+        internal static void WriteNames(NetOutgoingMessage lidgrenMsg, string[] names)
         {
             lidgrenMsg.Write((ushort)names.Length);
             foreach (var name in names) lidgrenMsg.Write(name);
         }
 
-        private static string[] ReadNames(NetIncomingMessage lidgrenMsg)
+        internal static string[] ReadNames(NetIncomingMessage lidgrenMsg)
         {
             var names = new string[lidgrenMsg.ReadUInt16()];
             for (var i = 0; i < names.Length; i++) names[i] = lidgrenMsg.ReadString();

@@ -1,3 +1,4 @@
+using LmpCommon.Quicksave;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -187,13 +188,17 @@ namespace Server.RestorePoints
         public int Vessels;
         /// <summary>A zip has a checksum for the content of each file, but not for their names.</summary>
         public uint? Names;
+        /// <summary>Where the players were. Only a quicksave knows.</summary>
+        public IReadOnlyDictionary<string, PlayerPlace> Places = new Dictionary<string, PlayerPlace>();
 
         public override string ToString() => string.Join(Environment.NewLine,
             "#The server made this restore point. When it starts with this folder it takes the time from here and deletes this file.",
             $"UniversalTime = {UniversalTime.ToString("R", CultureInfo.InvariantCulture)}",
             $"MadeBy = {MadeBy}",
             $"Vessels = {Vessels}",
-            $"Names = {Names}") + Environment.NewLine;
+            $"Names = {Names}") + Environment.NewLine + string.Concat(Places.Select(p => $"{PlaceOf}{p.Key} = {p.Value}{Environment.NewLine}"));
+
+        private const string PlaceOf = "Place.";
 
         /// <summary>Null without a usable time.</summary>
         public static PointInfo Parse(string text)
@@ -207,7 +212,9 @@ namespace Server.RestorePoints
             return new PointInfo
             {
                 UniversalTime = ut, MadeBy = madeBy ?? "", Vessels = vessels,
-                Names = uint.TryParse(values.GetValueOrDefault("Names"), NumberStyles.None, CultureInfo.InvariantCulture, out var names) ? names : null
+                Names = uint.TryParse(values.GetValueOrDefault("Names"), NumberStyles.None, CultureInfo.InvariantCulture, out var names) ? names : null,
+                Places = values.Where(v => v.Key.StartsWith(PlaceOf, StringComparison.Ordinal)).Select(v => (Player: v.Key.Substring(PlaceOf.Length), Place: PlayerPlace.Parse(v.Value)))
+                    .Where(p => p.Place != null).ToDictionary(p => p.Player, p => p.Place)
             };
         }
     }

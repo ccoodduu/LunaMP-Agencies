@@ -1,6 +1,6 @@
 using ByteSizeLib;
+using LmpCommon.Quicksave;
 using Server.Agency;
-using Server.Command.Command;
 using Server.Context;
 using Server.Log;
 using Server.Settings.Structures;
@@ -62,7 +62,7 @@ namespace Server.RestorePoints
         private static TimeSpan Interval => TimeSpan.FromMinutes(IntervalSettings.SettingsStore.RestorePointMinutesInterval);
 
         /// <summary>Saves the present. Returns null, and says why, when that is not possible.</summary>
-        public static RestorePoint Save(string reason, string name = null, string madeBy = "server", RestorePoint keep = null)
+        public static RestorePoint Save(string reason, string name = null, string madeBy = "server", RestorePoint keep = null, IReadOnlyDictionary<string, PlayerPlace> places = null)
         {
             return Save(reason, name, keep, write =>
             {
@@ -74,7 +74,7 @@ namespace Server.RestorePoints
                 BackupSystem.RunBackup(() =>
                 {
                     lock (AgencyStore.BackupLock)
-                        write(new PointInfo { UniversalTime = TimeSystem.UniversalTime, MadeBy = madeBy, Vessels = VesselStoreSystem.CurrentVessels.Count },
+                        write(new PointInfo { UniversalTime = TimeSystem.UniversalTime, MadeBy = madeBy, Vessels = VesselStoreSystem.CurrentVessels.Count, Places = places ?? new Dictionary<string, PlayerPlace>() },
                             file => file == AgencyLaunchSiteStore.MapFilePath ? launchSites : FileHandler.ReadFileIfExists(file));
                 });
             });
@@ -160,14 +160,16 @@ namespace Server.RestorePoints
                 return false;
             }
 
-            if (!Order(point, () => Save(RestorePoint.BeforeGoingBack, keep: point))) return false;
-            var what = $"The server goes back to {When(point.Time)} {point.Label}, join again in a few seconds";
-            new SayCommand().Execute(what);
-            _ = MainServer.RestartAsync(what);
+            if (!Order(point, () => Save(RestorePoint.BeforeGoingBack, keep: point), QuicksaveSystem.Players)) return false;
+            QuicksaveSystem.AnnounceGoingBack(point);
+            // Time to resend a lost packet, before the connection ends
+            Thread.Sleep(500);
+            _ = MainServer.RestartAsync($"{GoBackInfo.Farewell}{When(point.Time)} {point.Label}");
             return true;
         }
 
-        private static bool Order(RestorePoint point, Func<RestorePoint> savePresent)
+        /// <summary>The first line of the order is the file, the others are the players who come along.</summary>
+        private static bool Order(RestorePoint point, Func<RestorePoint> savePresent, params string[] players)
         {
             var problem = UniverseArchive.Problem(Path.Combine(Folder, point.File));
             if (problem != null)
@@ -182,7 +184,7 @@ namespace Server.RestorePoints
                 return false;
             }
 
-            File.WriteAllText(OrderFile, point.File);
+            File.WriteAllLines(OrderFile, players.Prepend(point.File));
             return true;
         }
 
@@ -210,12 +212,14 @@ namespace Server.RestorePoints
                 }
 
                 if (!File.Exists(OrderFile)) return;
-                var zip = Path.Combine(Folder, Path.GetFileName(File.ReadAllText(OrderFile).Trim()));
+                var order = File.ReadAllLines(OrderFile);
+                var zip = Path.Combine(Folder, Path.GetFileName(order[0].Trim()));
                 LunaLog.Normal($"Going back to {Path.GetFileName(zip)}");
                 var problem = UniverseArchive.Problem(zip);
                 if (problem != null) throw new InvalidDataException(problem);
                 UniverseSwap.Run(universe, folder => UniverseArchive.Unpack(zip, folder));
                 _isAtPoint = true;
+                _players = order.Skip(1).Where(p => p != "").ToArray();
             }
             catch (Exception e)
             {
@@ -244,6 +248,7 @@ namespace Server.RestorePoints
         }
 
         private static bool _isAtPoint;
+        private static string[] _players = Array.Empty<string>();
 
         /// <summary>A point of what this start finds. None when it is what a point has already.</summary>
         public static void SaveAtStart()
@@ -258,24 +263,24 @@ namespace Server.RestorePoints
 
         private static RestorePoint SaveFolder(string reason, RestorePoint keep = null) => Save(reason, null, keep, write => write(new PointInfo
         {
-            UniversalTime = TimeOfPoint() ?? TimeSystem.SavedUniversalTime(),
+            UniversalTime = ReadInfo()?.UniversalTime ?? TimeSystem.SavedUniversalTime(),
             MadeBy = "server",
             Vessels = Directory.Exists(VesselStoreSystem.VesselsPath) ? Directory.GetFiles(VesselStoreSystem.VesselsPath, "*" + VesselStoreSystem.VesselFileFormat).Length : 0
         }, File.ReadAllBytes));
 
-        private static double? TimeOfPoint() => File.Exists(InfoFile) ? PointInfo.Parse(File.ReadAllText(InfoFile))?.UniversalTime : null;
+        private static PointInfo ReadInfo() => File.Exists(InfoFile) ? PointInfo.Parse(File.ReadAllText(InfoFile)) : null;
 
         /// <summary>
         /// The clock runs with the real one, also while the server is off. After going back it has to go on where the point is.
         /// </summary>
         public static void ContinueAtPoint()
         {
-            if (!File.Exists(InfoFile)) return;
-            var time = TimeOfPoint();
-            if (time != null)
+            var info = ReadInfo();
+            if (info != null)
             {
-                TimeSystem.SetUniversalTime(time.Value);
-                LunaLog.Normal($"The universe goes on in {KerbinTime(time.Value)}");
+                TimeSystem.SetUniversalTime(info.UniversalTime);
+                LunaLog.Normal($"The universe goes on in {KerbinTime(info.UniversalTime)}");
+                if (_players.Length > 0) QuicksaveSystem.WaitFor(_players, info.Places);
             }
 
             File.Delete(InfoFile);

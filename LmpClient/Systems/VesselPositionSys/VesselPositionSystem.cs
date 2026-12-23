@@ -2,6 +2,7 @@
 using LmpClient.Events;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.TimeSync;
+using LmpClient.Systems.Warp;
 using LmpClient.VesselUtilities;
 using LmpCommon.Time;
 using System;
@@ -114,7 +115,7 @@ namespace LmpClient.Systems.VesselPositionSys
         {
             Profiler.BeginSample(nameof(SendVesselPositionUpdates));
 
-            if (PositionUpdateSystemReady && TimeToSendVesselUpdate && !VesselCommon.IsSpectating)
+            if (PositionUpdateSystemReady && TimeToSendVesselUpdate && !VesselCommon.IsSpectating && !WarpSystem.Singleton.SharedWarp.StandsStill)
             {
                 MessageSender.SendVesselPositionUpdate(FlightGlobals.ActiveVessel);
                 LastVesselUpdatesSentTime = LunaComputerTime.UtcNow;

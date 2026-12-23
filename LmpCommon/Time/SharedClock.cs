@@ -4,9 +4,9 @@ using System.Linq;
 
 namespace LmpCommon.Time
 {
-    public enum SharedClockState { Idle, Proposed, Warping }
+    public enum SharedClockState { Idle, Proposed, Warping, Holding }
 
-    public enum SharedClockNotice { None, Declined, NoAnswer, Withdrawn, Stopped, Arrived }
+    public enum SharedClockNotice { None, Declined, NoAnswer, Withdrawn, Stopped, Arrived, Resumed }
 
     /// <summary>
     /// What the players know about the shared clock. A higher revision replaces a lower one.
@@ -26,7 +26,7 @@ namespace LmpCommon.Time
         public SharedClockNotice Notice;
         /// <summary>The players that the notice is about</summary>
         public string[] NoticePlayers = new string[0];
-        /// <summary>The players who have not answered the proposal</summary>
+        /// <summary>The players who have not answered the proposal, or for whom the clock stands still</summary>
         public string[] Missing = new string[0];
         public ClockSegment Segment;
     }
@@ -40,6 +40,8 @@ namespace LmpCommon.Time
         public const double AnswerSeconds = 30;
         /// <summary>A change must reach all players before it counts</summary>
         public const double LeadSeconds = 0.3;
+        /// <summary>A game with many mods needs one minute to join and load a flight</summary>
+        public const double HoldSeconds = 120;
 
         private class Player
         {
@@ -50,6 +52,7 @@ namespace LmpCommon.Time
         }
 
         private readonly Dictionary<string, Player> _players = new Dictionary<string, Player>();
+        private readonly HashSet<string> _away = new HashSet<string>();
         private double _deadline;
 
         public SharedClock(double difference) => Plan = new ClockPlan(difference);
@@ -66,9 +69,9 @@ namespace LmpCommon.Time
         /// <summary>The players that the notice is about</summary>
         public string[] NoticePlayers { get; private set; } = new string[0];
 
-        /// <summary>The players who have not answered the proposal</summary>
-        public string[] Missing => State != SharedClockState.Proposed ? new string[0] :
-            _players.Where(p => !p.Value.Accepted).Select(p => p.Key).OrderBy(n => n, StringComparer.Ordinal).ToArray();
+        /// <summary>The players who have not answered the proposal, or for whom the clock stands still</summary>
+        public string[] Missing => (State == SharedClockState.Holding ? _away : State != SharedClockState.Proposed ? Enumerable.Empty<string>() :
+            _players.Where(p => !p.Value.Accepted).Select(p => p.Key)).OrderBy(n => n, StringComparer.Ordinal).ToArray();
 
         /// <summary>The player who keeps the warp at its rate</summary>
         public string Slowest => State != SharedClockState.Warping ? "" :
@@ -90,6 +93,7 @@ namespace LmpCommon.Time
         public bool Leave(string player, double clock)
         {
             if (!_players.Remove(player)) return false;
+            if (State == SharedClockState.Holding) return true;
             if (_players.Count == 0 || State == SharedClockState.Proposed && player == Proposer) End(SharedClockNotice.Withdrawn, clock, player);
             else Update(clock);
             return true;
@@ -97,7 +101,7 @@ namespace LmpCommon.Time
 
         public bool Propose(string player, double rate, double target, double clock)
         {
-            if (!_players.TryGetValue(player, out var entry) || !(rate > 1) || double.IsInfinity(rate) || double.IsNaN(target)) return false;
+            if (State == SharedClockState.Holding || !_players.TryGetValue(player, out var entry) || !(rate > 1) || double.IsInfinity(rate) || double.IsNaN(target)) return false;
             if (target > 0 && target <= Plan.TimeAt(clock)) return false;
             if (State == SharedClockState.Warping)
             {
@@ -170,8 +174,39 @@ namespace LmpCommon.Time
             return Update(clock);
         }
 
+        /// <summary>Stops the clock at once, until all these players are back.</summary>
+        public void Hold(IEnumerable<string> players, double clock)
+        {
+            _away.UnionWith(players);
+            if (_away.Count == 0) return;
+            State = SharedClockState.Holding;
+            _deadline = clock + HoldSeconds;
+            Plan.Add(new ClockSegment { Start = clock, Time = Plan.TimeAt(clock), Rate = 0 }, clock);
+        }
+
+        public bool Back(string player, double clock)
+        {
+            if (State != SharedClockState.Holding || !_away.Remove(player)) return false;
+            if (_away.Count == 0) End(SharedClockNotice.Resumed, clock);
+            return true;
+        }
+
+        /// <summary>Somebody who is back does not want to wait for the others any more.</summary>
+        public bool GoOn(string player, double clock)
+        {
+            if (State != SharedClockState.Holding || !_players.ContainsKey(player) || _away.Contains(player)) return false;
+            End(SharedClockNotice.Resumed, clock, Missing);
+            return true;
+        }
+
         public bool Tick(double clock)
         {
+            if (State == SharedClockState.Holding && clock >= _deadline)
+            {
+                End(SharedClockNotice.Resumed, clock, Missing);
+                return true;
+            }
+
             if (State == SharedClockState.Proposed && clock >= _deadline)
             {
                 End(SharedClockNotice.NoAnswer, clock, Missing);
@@ -196,6 +231,7 @@ namespace LmpCommon.Time
         private void End(SharedClockNotice notice, double clock, params string[] players)
         {
             State = SharedClockState.Idle;
+            _away.Clear();
             Target = 0;
             Notice = notice;
             NoticePlayers = players;

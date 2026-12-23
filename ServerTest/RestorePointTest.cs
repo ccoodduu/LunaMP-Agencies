@@ -87,6 +87,16 @@ namespace ServerTest
         }
 
         [TestMethod]
+        public void OnlyTheLastFiveQuicksavesStay()
+        {
+            var quick = Enumerable.Range(0, 8).Select(i => Point(Now.AddDays(-i), RestorePoint.Quicksave + "Anna")).ToArray();
+            var auto = Point(Now.AddDays(-7).AddHours(-3));
+            Assert.IsTrue(quick.All(p => p.IsQuicksave) && !auto.IsQuicksave);
+            CollectionAssert.AreEquivalent(quick.Skip(5).ToArray(), RestorePoint.Expired(quick.Append(auto), Now).ToArray(),
+                "and they do not count as the last point of a day");
+        }
+
+        [TestMethod]
         public void ThinningOutEveryQuarterOfAnHourKeepsTheSameAsThinningOutOnce()
         {
             var all = Enumerable.Range(0, 5 * 24 * 4).Select(i => Point(Now.AddMinutes(-15 * i))).Reverse().ToArray();
@@ -200,6 +210,14 @@ namespace ServerTest
 
             AssertUniverse("StartTime.txt", result == "new" ? "Vessels/new.txt" : "Vessels/a.txt");
             Assert.AreEqual(result, File.ReadAllText(Path.Combine(Universe, "StartTime.txt")));
+        }
+
+        [TestMethod]
+        public void TheInfoRemembersWhereThePlayersWere()
+        {
+            var place = new LmpCommon.Quicksave.PlayerPlace { Scene = LmpCommon.Quicksave.PlaceScene.Flight, VesselId = Guid.NewGuid(), Kerbal = "Bob Kerman", Flies = true };
+            var info = PointInfo.Parse(new PointInfo { Places = new Dictionary<string, LmpCommon.Quicksave.PlayerPlace> { ["Anna-1"] = place } }.ToString());
+            Assert.AreEqual(("Anna-1", place.ToString()), (info.Places.Single().Key, info.Places.Single().Value.ToString()));
         }
 
         private bool Write() => UniverseArchive.Write(Zip, Universe, new PointInfo { UniversalTime = 12345.678901234567, MadeBy = "Anna", Vessels = 1 }, File.ReadAllBytes);

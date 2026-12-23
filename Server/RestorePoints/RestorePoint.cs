@@ -9,11 +9,12 @@ namespace Server.RestorePoints
 {
     /// <summary>
     /// A saved state of the universe. Everything the server must know to list and thin out the points is in the name of the file:
-    /// "2026-12-23 20-15-00 (auto).zip" made by the server, or "2026-12-23 20-15-00 before the Mun.zip" with a name that the host chose.
+    /// "2026-12-23 20-15-00 (auto).zip" or "... (quicksave by Anna).zip" made by the server, or "2026-12-23 20-15-00 before the Mun.zip" with a name that the host chose.
     /// </summary>
     public class RestorePoint
     {
-        public const string Auto = "auto", Start = "start", BeforeGoingBack = "before going back", BeforeUpdate = "before update";
+        public const string Auto = "auto", Start = "start", BeforeGoingBack = "before going back", BeforeUpdate = "before update", Quicksave = "quicksave by ";
+        private const int KeepQuicksaves = 5;
         public const string Extension = ".zip";
         private const string TimeFormat = "yyyy-MM-dd HH-mm-ss";
         private static readonly Regex FileFormat = new Regex(@"^(\d{4}-\d\d-\d\d \d\d-\d\d-\d\d) (?:\((.+)\)|(.+))$");
@@ -26,6 +27,7 @@ namespace Server.RestorePoints
         public string Reason { get; }
         /// <summary>What the host called it, or null</summary>
         public string Name { get; }
+        public bool IsQuicksave => Reason != null && Reason.StartsWith(Quicksave, StringComparison.Ordinal);
         public string Label => Name ?? $"({Reason})";
 
         private RestorePoint(string file, DateTime time, string reason, string name)
@@ -61,15 +63,17 @@ namespace Server.RestorePoints
         /// <summary>
         /// The points that are not needed any more. Of those that the server made, all of the last two hours stay, then the last one of each
         /// hour for a day, and the last one of each day for a month: the end of an evening is what somebody wants back.
+        /// Of the quicksaves only the last ones stay.
         /// </summary>
         public static IEnumerable<RestorePoint> Expired(IEnumerable<RestorePoint> points, DateTime now)
         {
-            var made = points.Where(p => p.Reason != null).OrderByDescending(p => p.Time).ToArray();
+            var byServer = points.Where(p => p.Reason != null).OrderByDescending(p => p.Time).ToArray();
+            var made = byServer.Where(p => !p.IsQuicksave).ToArray();
             var lastOfHour = made.GroupBy(p => p.Time.Date.AddHours(p.Time.Hour)).Select(g => g.First()).ToHashSet();
             var lastOfDay = made.GroupBy(p => p.Time.Date).Select(g => g.First()).ToHashSet();
-            return made.Where(p => now - p.Time > KeepAll
+            return byServer.Where(p => p.IsQuicksave).Skip(KeepQuicksaves).Concat(made.Where(p => now - p.Time > KeepAll
                                    && !(lastOfHour.Contains(p) && now - p.Time <= KeepHourly)
-                                   && !(lastOfDay.Contains(p) && now - p.Time <= KeepDaily)).ToArray();
+                                   && !(lastOfDay.Contains(p) && now - p.Time <= KeepDaily))).ToArray();
         }
 
         /// <summary>By the number in the list, which starts at 1, or by name or file name. Of two with the same name the newer one.</summary>
