@@ -135,26 +135,38 @@ def deploy(name, mods, source, zips):
             shutil.copy2(library, data / "LmpTestHarness")
     if name == "A":
         add_dlc_part(ROOT / name)
+        add_mod_part(ROOT / name)
     (luna / "Data").mkdir()
     (luna / "Data/settings.xml").write_text(
         f"<SettingStructure><PlayerName>Player{name}</PlayerName><DisclaimerAccepted>true</DisclaimerAccepted>"
         "</SettingStructure>")
 
 
-DLC_PART = "lmpTestDlcPart"
+DLC_PART, MOD_PART = "lmpTestDlcPart", "lmpTestModPart"
+
+
+def add_part(install, name, folder, craft_name):
+    """Gives an install a fin that the other one does not have, and a craft with that fin. Returns the text of the craft without it."""
+    fin = (install / "GameData/Squad/Parts/Aero/basicFin/basicFin.cfg").read_text(encoding="utf-8-sig")
+    folder = install / "GameData" / folder
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{name}.cfg").write_text(
+        fin.replace("name = basicFin", f"name = {name}").replace("mesh = basicFin.mu", "MODEL { model = Squad/Parts/Aero/basicFin/basicFin }"))
+    ships = install / "Ships/VAB"
+    craft = (ships / "Jumping Flea.craft").read_text(encoding="utf-8-sig")
+    (ships / f"{craft_name}.craft").write_text(craft.replace("basicFin_", f"{name}_"))
+    return craft
+
+
+def add_mod_part(install):
+    add_part(install, MOD_PART, "LmpTestMod/Parts", "LmpModPart")
 
 
 def add_dlc_part(install):
-    """The test installs have no DLC. LMP recognizes the part of one by its folder, so A gets a fin in the folder of Breaking Ground,
-    a craft with that fin, and a craft that carries it as cargo."""
-    fin = (install / "GameData/Squad/Parts/Aero/basicFin/basicFin.cfg").read_text(encoding="utf-8-sig")
-    folder = install / "GameData/SquadExpansion/Serenity/Parts"
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / f"{DLC_PART}.cfg").write_text(
-        fin.replace("name = basicFin", f"name = {DLC_PART}").replace("mesh = basicFin.mu", "MODEL { model = Squad/Parts/Aero/basicFin/basicFin }"))
+    """The test installs have no DLC. LMP recognizes the part of one by its folder, so A gets a part in the folder of Breaking Ground,
+    also in a craft that carries it as cargo."""
+    craft = add_part(install, DLC_PART, "SquadExpansion/Serenity/Parts", "LmpDlcPart")
     ships = install / "Ships/VAB"
-    craft = (ships / "Jumping Flea.craft").read_text(encoding="utf-8-sig")
-    (ships / "LmpDlcPart.craft").write_text(craft.replace("part = basicFin_", f"part = {DLC_PART}_"))
     cargo = f"MODULE\n{{\nname = ModuleInventoryPart\nSTOREDPARTS\n{{\nSTOREDPART\n{{\npartName = {DLC_PART}\n}}\n}}\n}}\n"
     (ships / "LmpDlcCargo.craft").write_text(craft.replace("\tMODULE\n", cargo + "\tMODULE\n", 1))
 
@@ -215,6 +227,17 @@ class Server:
         if changed != 1:
             raise RuntimeError(f"no setting {name}")
         path.write_text(text)
+
+    def allow(self, part):
+        """Adds a part to the ones that the server allows. Only while the server is stopped."""
+        path = self.data / "Config/LMPModControl.xml"
+        text = path.read_text(encoding="utf-8-sig")
+        path.write_text(text.replace("<AllowedParts>", f"<AllowedParts><string>{part}</string>"))
+
+    def kerbals(self, names):
+        """The state of the kerbals in the files of the server."""
+        files = {f.stem: f for f in (self.data / "Universe").rglob("Kerbals/*.txt")}
+        return {name: re.search(r"^\s*state = (\w+)", files[name].read_text(errors="replace"), re.M)[1] for name in names}
 
     def stop(self):
         self.process.kill()
@@ -1670,10 +1693,59 @@ def split(games):
         raise AssertionError(f"{before} became {mine} and {theirs}")
 
 
+def kerbals_are(games, names, state, seconds=20):
+    """Waits until the games and the server agree on the state of the kerbals."""
+    seen = {}
+
+    def agree_on_it():
+        seen.update({game.name: {k: v for k, v in game.send("agency")["kerbals"].items() if k in names} for game in games})
+        seen["server"] = server.kerbals(names)
+        return all(states == dict.fromkeys(names, state) for states in seen.values())
+
+    try:
+        wait(f"{', '.join(names)}: {state} for everybody", seconds, agree_on_it)
+    except TimeoutError as error:
+        raise TimeoutError(f"{error}: {seen}") from None
+
+
+def missing_part(games):
+    """A flies a craft with a part of a mod that B does not have. B does not get the craft, but its crew must stay aboard for everybody.
+    When an admin removes the craft, the crew comes home."""
+    owner, other = games
+    server.quit()
+    server.allow(MOD_PART)
+    server.start()
+    for game in games:
+        main_menu(game)
+        join(game)
+    crew = launch(owner, "VAB/LmpModPart.craft", "LaunchPad")
+    craft = active(owner)["id"]
+    to_space_center(owner)
+    other.send("scene", "TRACKSTATION")
+    other.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION")
+    launch(owner, "VAB/Jumping Flea.craft", "Runway")
+    second = active(owner)["id"]
+    wait(f"{other.name} sees the second craft", 30, lambda: second in vessels(other), other)
+    if craft in vessels(other):
+        raise AssertionError(f"{other.name} has the part, so this proves nothing")
+    time.sleep(5)  # KSP looks for lost kerbals a second after a vessel was loaded
+    kerbals_are(games, crew, "Assigned", 1)
+    other.send("disconnect")
+    join(other)
+    time.sleep(5)
+    kerbals_are(games, crew, "Assigned", 1)
+    print(f"     {crew} stay aboard, also after {other.name} joins again")
+
+    to_space_center(owner)
+    server.clear()
+    kerbals_are(games, crew, "Available")
+    print("     they are home after an admin removed the craft")
+
+
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc,
     docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, seat, action_groups, aboard, copilot, board,
-    split)}
+    split, missing_part)}
 
 
 def health(games):
