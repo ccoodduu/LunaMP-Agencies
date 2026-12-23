@@ -23,6 +23,7 @@ namespace HeadlessTest.Infrastructure
         private const string Ready = "All systems up and running.";
         private string _expected = Ready;
         private int _lines;
+        private bool _inTerminal;
         private readonly object _tailLock = new object();
         private readonly CancellationTokenSource _drainCancellation = new CancellationTokenSource();
         private TaskCompletionSource<bool> _ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -165,6 +166,37 @@ namespace HeadlessTest.Infrastructure
             return _process.ExitCode;
         }
 
+        /// <summary>Kills the server and starts it again in a terminal of its own.</summary>
+        public Task StartAgainInTerminalAsync(CancellationToken cancellationToken)
+        {
+            _inTerminal = true;
+            return StartAgainAsync(cancellationToken);
+        }
+
+        /// <summary>Closes the terminal, as somebody does who closes its window. Returns whether every process of the server ends by itself.</summary>
+        public async Task<bool> CloseTerminalAsync(CancellationToken cancellationToken)
+        {
+            _process.Kill();
+            await _process.WaitForExitAsync(cancellationToken);
+            for (var i = 0; i < 100; i++)
+            {
+                if ((await ProcessIdsAsync(cancellationToken)).Length == 0) return true;
+                await Task.Delay(200, cancellationToken);
+            }
+
+            foreach (var id in await ProcessIdsAsync(cancellationToken)) Process.GetProcessById(id).Kill();
+            return false;
+        }
+
+        /// <summary>All processes of this server. Only they have its folder on their command line.</summary>
+        private async Task<int[]> ProcessIdsAsync(CancellationToken cancellationToken)
+        {
+            using var find = Process.Start(new ProcessStartInfo("pgrep", $"-f {Root}") { RedirectStandardOutput = true });
+            var found = await find.StandardOutput.ReadToEndAsync(cancellationToken);
+            await find.WaitForExitAsync(cancellationToken);
+            return found.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToArray();
+        }
+
         public async Task KillAsync(CancellationToken cancellationToken)
         {
             if (!_process.HasExited) _process.Kill(entireProcessTree: true);
@@ -191,6 +223,13 @@ namespace HeadlessTest.Infrastructure
                 start.ArgumentList.Add(preset);
             }
             foreach (var option in options) start.ArgumentList.Add(option);
+            if (_inTerminal)
+            {
+                var command = string.Join(' ', start.ArgumentList.Prepend(start.FileName).Select(a => $"'{a}'"));
+                start.FileName = "script";
+                start.ArgumentList.Clear();
+                foreach (var argument in new[] { "-qfc", command, "/dev/null" }) start.ArgumentList.Add(argument);
+            }
             _process = Process.Start(start) ?? throw new InvalidOperationException("Could not start isolated server process.");
             _context.WriteLine($"Server pid={_process.Id} root={Root} port={Port} artifacts={_artifacts}");
             _stdout = DrainAsync(_process.StandardOutput, "stdout");

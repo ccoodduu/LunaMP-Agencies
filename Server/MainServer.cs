@@ -390,8 +390,10 @@ namespace Server
             {
                 LunaLog.Error($"The server could not end in an orderly way: {e}");
             }
-
-            QuitSignal.TrySetResult(true);
+            finally
+            {
+                QuitSignal.TrySetResult(true);
+            }
         }
     }
 }

@@ -73,7 +73,14 @@ namespace Server
         private static void PassOnWhatIsTyped()
         {
             // The pipe stays open at the end of the input: its end tells the child that this process is gone.
-            while (Console.ReadLine() is { } line) Tell(line);
+            try
+            {
+                while (Console.ReadLine() is { } line) Tell(line);
+            }
+            catch (IOException)
+            {
+                // Somebody closed the terminal, and the signal for that ends the server
+            }
         }
 
         private static void Tell(string line)

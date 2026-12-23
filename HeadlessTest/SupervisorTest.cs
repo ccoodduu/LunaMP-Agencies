@@ -48,6 +48,24 @@ public class SupervisorTest
         Assert.AreEqual(0, await server.StopWithSignalAsync("TERM", deadline.Token));
     }
 
+    /// <summary>Nobody can write to a terminal that is gone, and the server writes a lot while it ends.</summary>
+    [TestMethod]
+    public async Task AClosedTerminalSavesTheUniverseAndEndsTheServerAsync()
+    {
+        if (!OperatingSystem.IsLinux()) Assert.Inconclusive("The test needs the command \"script\" of Linux");
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        var token = deadline.Token;
+        await using var server = await ServerProcess.StartAsync(TestContext, token, settings => settings.GameMode = GameMode.Sandbox);
+        await server.StartAgainInTerminalAsync(token);
+        await using var player = new BotClient("Player", "player-" + Guid.NewGuid().ToString("N"));
+        await using var watcher = new BotClient("Watcher", "watcher-" + Guid.NewGuid().ToString("N"));
+        var file = await UploadVesselAsync(server, player, watcher, token);
+
+        foreach (var bot in new[] { player, watcher }) bot.ArmExpectedDisconnect(_ => true);
+        Assert.IsTrue(await server.CloseTerminalAsync(token), "the server goes on without a terminal");
+        Assert.IsTrue(File.Exists(file), "the vessel is lost");
+    }
+
     [TestMethod]
     public async Task RestartServerSavesAndStartsAgainAlsoTwiceAsync()
     {
