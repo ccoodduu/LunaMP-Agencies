@@ -323,7 +323,8 @@ namespace LmpCommonTest
                     Hand.AddRange(Take(before, before.Nodes.Single(n => n["part"] == id)));
                 }
 
-                var onCraft = Ids(Craft);
+                var onCraft = Ids(Craft).ToList();
+                for (var i = 0; i < onCraft.Count; i++) onCraft.AddRange(Hand.Where(p => p["part"] == onCraft[i]).SelectMany(p => p.All("link")).Except(onCraft).ToList());
                 Hand.RemoveAll(p => onCraft.Contains(p["part"]));
                 foreach (var part in Hand)
                     foreach (var gone in part.All("link").Intersect(onCraft).ToList())

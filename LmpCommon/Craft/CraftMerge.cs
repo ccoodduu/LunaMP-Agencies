@@ -23,7 +23,7 @@ namespace LmpCommon.Craft
 
         /// <summary>
         /// New parts of ours without a place in the merged craft, because the other player was faster at the same node or took away what they
-        /// hang on. Each stands for the branch that begins with it. The outermost come first: one can hang on another, with old parts in between.
+        /// hang on. Each stands for the branch that begins with it. Those farthest from the root come first: one can hang on another, with old parts in between.
         /// </summary>
         public IReadOnlyList<string> WithoutPlace { get; } = new string[0];
 
@@ -41,17 +41,16 @@ namespace LmpCommon.Craft
             _before = new CraftParts(before);
             _mine = new CraftParts(ours);
             _theirs = new CraftParts(others);
+            foreach (var id in _theirs.Order.Union(_mine.Order).Where(IsKept)) _source[id] = IsHungByUs(id) ? _mine : _theirs;
+
             var newRoot = _mine.Root != _before.Root;
-            if (newRoot && _theirs.Root != _before.Root && _mine.Root != _theirs.Root)
+            _root = newRoot ? _mine.Root : _theirs.Root;
+            if (_root == null || !_source.ContainsKey(_root) || newRoot && _theirs.Root != _before.Root && _mine.Root != _theirs.Root)
             {
                 // Two new roots turn the same connections around in two ways. Ours counts for nothing, so that no part is lost.
                 WithoutPlace = OuterParts(_mine.Order.Where(IsOnlyOurs));
                 return;
             }
-
-            _root = newRoot ? _mine.Root : _theirs.Root;
-            foreach (var id in _theirs.Order.Union(_mine.Order).Where(IsKept)) _source[id] = IsHungByUs(id) ? _mine : _theirs;
-            if (_root == null || !_source.ContainsKey(_root)) return;
 
             var withoutPlace = new HashSet<string>();
             while (FreeOneNode(withoutPlace) || ConnectOne()) { }
@@ -197,7 +196,7 @@ namespace LmpCommon.Craft
             }
 
             part.Values.RemoveAll(v => v.Key == CraftParts.Symmetry && !connected.Contains(v.Value));
-            Hang(part, id, connected, children[id]);
+            Hang(part, id, children[id]);
             return part;
         }
 
@@ -214,7 +213,7 @@ namespace LmpCommon.Craft
         /// <summary>
         /// Writes what the part hangs on, and what hangs on it, into the part.
         /// </summary>
-        private void Hang(CraftNode part, string id, HashSet<string> connected, IEnumerable<string> children)
+        private void Hang(CraftNode part, string id, IEnumerable<string> children)
         {
             var occupants = new Dictionary<string, string>();
             foreach (var child in children)
@@ -226,8 +225,7 @@ namespace LmpCommon.Craft
             {
                 if (part.Values[i].Key != CraftParts.StackNode) continue;
                 var node = part.Values[i].Value;
-                if (!occupants.TryGetValue(CraftParts.NodeName(node), out var occupant) && CraftParts.Occupant(node) is string old &&
-                    connected.Contains(old) && !WereNeighbours(id, old)) occupant = old;
+                occupants.TryGetValue(CraftParts.NodeName(node), out var occupant);
                 part.Values[i] = new KeyValuePair<string, string>(CraftParts.StackNode, CraftParts.WithOccupant(node, occupant));
             }
 
@@ -245,8 +243,6 @@ namespace LmpCommon.Craft
             part.Values.RemoveAll(v => v.Key == CraftParts.Link);
             part.Values.InsertRange(place, links.Select(child => new KeyValuePair<string, string>(CraftParts.Link, child)));
         }
-
-        private bool WereNeighbours(string a, string b) => new[] { _before, _mine, _theirs }.Any(craft => craft.ParentOf(a) == b || craft.ParentOf(b) == a);
 
         /// <summary>
         /// KSP saves where a part is in the room, not where on its parent.

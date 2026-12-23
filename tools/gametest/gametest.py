@@ -2827,7 +2827,8 @@ def same_craft(games, what, expected=None, timeout=20):
 
 def build_together(games):
     """A and B build one craft in the VAB. Each sees the parts of the other, also when both place one at the same moment. Parts in the hand
-    of a player who goes come back, undo takes back own changes only, and the craft that B had before is still there."""
+    of a player who goes come back, undo takes back own changes only, and the craft that B had before is still there. When A adds a part
+    that B's game does not have, B keeps the craft without it."""
     first, second = games
     names = [f"Player{game.name}" for game in games]
     for game in games:
@@ -2912,6 +2913,19 @@ def build_together(games):
     same_craft(games, "B took the engine off", 5)
     second.send("partput", tank, "bottom", "top")
     same_craft(games, "B put the engine back", 7)
+
+    foreign = first.send("partnew", DLC_PART)
+    first.send("partput", tank, 45, 0)
+    wait("B does not take part any longer", 10, lambda: not second.send("craft")["building"], second)
+    alone = second.send("craft")
+    print(f"     a part that B does not have: B builds alone with {len(alone['parts'])} parts, together are {alone['shared'][0]['players']}")
+    if len(alone["parts"]) != 7:
+        raise AssertionError("B lost the craft")
+    first.send("partpick", foreign)
+    first.send("partdelete")
+    time.sleep(2)
+    second.send("sharejoin", names[0])
+    same_craft(games, "B is there again, after A took that part away", 7)
     for game in games:
         game.shot("same craft")
 
