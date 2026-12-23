@@ -1241,16 +1241,21 @@ def fairings(games):
 
     for game in games:
         wait(f"{game.name} sees the open fairing", 10, lambda: is_open(game), game)
-    time.sleep(3)
-    sent = [game.log.read_text(errors="replace").count("Detected fairings deployed!") for game in games]
-    print(f"     the fairing was {closed} and is open for both, messages sent: {sent}")
-    if closed != [["st_idle"]] * 2 or sent[1]:
-        raise AssertionError("the fairing was open before, or the player who only watches told the others")
+    if closed != [["st_idle"]] * 2:
+        raise AssertionError(f"the fairing was open before: {closed}")
     watcher.send("disconnect")
     join(watcher)
     watcher.send("scene", "TRACKSTATION")
     watcher.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION")
     wait("the fairing is open for who joins later", 30, lambda: is_open(watcher), watcher)
+
+    def sent(game):
+        return game.log.read_text(errors="replace").count("Detected fairings deployed!")
+
+    wait("KSP writes its log", 60, lambda: sent(pilot), pilot)
+    print(f"     the fairing is open for both, also after {watcher.name} joined again, messages sent: {[sent(game) for game in games]}")
+    if sent(watcher):
+        raise AssertionError("the player who only watches told the others")
 
 
 def same_mods(games):
