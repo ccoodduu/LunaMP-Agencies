@@ -1291,13 +1291,18 @@ def save_together(player, games):
     return quicksave_point()
 
 
-def go_back(asker, games, answer=None, late=None):
+def ask_to_go_back(asker, games, answer):
     """Holds F9, and the others answer in the window, or the asker who is alone."""
     asker.send("hold", "QUICKLOAD", 1.5)
     for game in games:
         if game is not asker or len(games) == 1:
             wait(f"{game.name} is asked", 10, lambda: game.send("goback")["missing"] == [f"Player{game.name}"], game)
             game.send("goback", answer)
+
+
+def go_back(asker, games, answer, late=None):
+    """Asks, and waits until everybody is back or the asker has heard no."""
+    ask_to_go_back(asker, games, answer)
     if answer == "Decline":
         wait(f"{asker.name} hears no", 10, lambda: asker.send("goback")["state"] == "Idle", asker)
         return None
@@ -1989,7 +1994,7 @@ def station_with_both(games):
 
 def quicksave_alone(games):
     """A saves, then B launches a rocket and leaves. A alone cannot throw that away. After another save A goes back alone, but has to
-    confirm it."""
+    confirm it. The next time A stops on the way, and the clock runs."""
     pilot, other = games
     to_orbit(pilot, 120)
     stay = active(pilot)["id"]
@@ -2007,6 +2012,11 @@ def quicksave_alone(games):
     go_back(pilot, [pilot], "Accept")
     if active(pilot)["id"] != stay or abs(active(pilot)["alt"] - 120_000) > 2_000 or len(vessels(pilot)) != 2:
         raise AssertionError(f"not the state of the second save: {vessels(pilot)}")
+
+    ask_to_go_back(pilot, [pilot], "Accept")
+    wait("A is on the server again, but not in the station", 60, lambda: (c := pilot.send("goback"))["holding"] and c["status"] == "Returning to your place", pilot)
+    pilot.send("goback", "GiveUp")
+    wait("the clock does not wait for somebody who does not come", 10, lambda: not (c := pilot.send("goback"))["holding"] and not c["underway"], pilot)
     join(other)
 
 

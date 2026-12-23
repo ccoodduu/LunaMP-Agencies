@@ -10,7 +10,7 @@ namespace LmpTestHarness
     /// </summary>
     internal static class GoBackCommands
     {
-        /// <summary>Without an argument the state, else presses a button: Accept, Decline, or GoOn while the clock stands still.</summary>
+        /// <summary>Without an argument the state, else presses a button: Accept, Decline, GiveUp on the way ("Stop this"), or GoOn while the clock stands still.</summary>
         public static object Run(string[] args)
         {
             var type = AccessTools.TypeByName("LmpClient.Systems.Quicksave.QuicksaveSystem") ?? throw new InvalidOperationException("This LMP has no common quicksave");
@@ -18,7 +18,7 @@ namespace LmpTestHarness
             var warp = AccessTools.Property(typeof(WarpSystem), "SharedWarp").GetValue(WarpSystem.Singleton, null);
             if (args.Length > 0)
             {
-                var target = args[0] == "GoOn" ? warp : system;
+                var target = args[0] == "GoOn" ? warp : args[0] == "GiveUp" ? AccessTools.Property(type, "Homecoming").GetValue(system, null) : system;
                 AccessTools.Method(target.GetType(), args[0]).Invoke(target, null);
                 return null;
             }

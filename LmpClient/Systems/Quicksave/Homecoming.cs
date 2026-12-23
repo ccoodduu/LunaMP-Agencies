@@ -80,6 +80,8 @@ namespace LmpClient.Systems.Quicksave
         {
             LunaLog.Log($"[LMP]: Gave up coming back at step {_step}");
             _step = Step.None;
+            // The others must not wait for somebody who does not come.
+            if (MainSystem.NetworkState >= ClientState.Running) WarpSystem.Singleton.SharedWarp.Back();
         }
 
         public void ReturnTo(PlayerPlace place)
