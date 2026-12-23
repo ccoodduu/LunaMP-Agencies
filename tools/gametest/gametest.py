@@ -1222,12 +1222,12 @@ def action_groups(games):
 def fairings(games):
     """The fairing of a nearby rocket opens while A flies another craft. B must see it on the rocket, and also when B joins again."""
     pilot, watcher = games
-    walk_from_space_center([watcher])
     launch(pilot, "VAB/ComSat Lx.craft", "LaunchPad")
     rocket = active(pilot)["id"]
     launch(pilot, "VAB/Jumping Flea.craft", "Runway")
     wait("the pilot may change the rocket", 30, lambda: vessels(pilot).get(rocket, {}).get("update") == f"Player{pilot.name}"
          and vessels(pilot)[rocket]["loaded"], pilot)
+    walk_from_space_center([watcher])
     wait("the watcher loads the rocket", 30, lambda: vessels(watcher).get(rocket, {}).get("loaded"), watcher)
     closed = [vessels(game)[rocket]["fairings"] for game in games]
     pilot.send("openfairings", rocket)
