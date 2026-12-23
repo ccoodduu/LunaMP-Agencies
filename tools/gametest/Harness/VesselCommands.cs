@@ -71,6 +71,12 @@ namespace LmpTestHarness
             return null;
         }
 
+        public static object Crash()
+        {
+            foreach (var part in FlightGlobals.ActiveVessel.parts.ToArray()) part.explode();
+            return null;
+        }
+
         public static object Distance(string[] args) => Vector3.Distance(Middle(FlightGlobals.ActiveVessel), Middle(Find(args[0])));
 
         public static object Undock(string[] args)

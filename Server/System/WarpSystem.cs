@@ -51,6 +51,8 @@ namespace Server.System
             return true;
         }
 
+        internal static double SavedDifference() => FileHandler.FileExists(SubspaceFile) ? GetLatestSubspaceLineFromFile().Value : 0;
+
         #region Private methods
 
         private static void LoadSavedSubspace()

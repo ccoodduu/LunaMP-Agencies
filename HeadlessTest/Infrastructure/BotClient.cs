@@ -42,7 +42,7 @@ internal sealed record VisibilityStateBot(int Generation, VisibilitySnapshot Sta
 internal sealed record VisibilityResultBot(int Generation, Guid RequestId, bool Success, string Reason) : BotSnapshot(Generation);
 internal abstract record BotSnapshot(int Generation);
 internal sealed record StatusSnapshot(int Generation, NetConnectionStatus Status, string Reason) : BotSnapshot(Generation);
-internal sealed record HandshakeSnapshot(int Generation, HandshakeReply Response, string Reason) : BotSnapshot(Generation);
+internal sealed record HandshakeSnapshot(int Generation, HandshakeReply Response, string Reason, long ServerStartTime) : BotSnapshot(Generation);
 internal sealed record AgencySnapshot(Guid Id, string Name, bool IsSolo, IReadOnlyList<string> Members, double Funds, float Science);
 internal sealed record SiteAssignmentSnapshot(string SiteId, Guid AgencyId);
 internal sealed record AgencySyncSnapshot(int Generation, Guid MyAgencyId, IReadOnlyList<AgencySnapshot> Agencies,
@@ -118,6 +118,7 @@ internal sealed class BotClient : IAsyncDisposable
     {
         await OpenConnectionAsync(port, cancellationToken);
         var handshake = await HandshakeAsync(AgenciesBuild.Number, cancellationToken);
+        _serverStartTime = handshake.ServerStartTime;
         if (handshake.Response != HandshakeReply.HandshookSuccessfully)
             throw new InvalidOperationException($"{Name} handshake rejected: {handshake.Response}: {handshake.Reason}");
         var sync = await WaitForAsync<AgencySyncSnapshot>(_ => true, cancellationToken);
@@ -206,6 +207,14 @@ internal sealed class BotClient : IAsyncDisposable
         => Send<WarpCliMsg, SharedClockRequestMsgData>(d => { d.Action = action; d.Id = id; d.Rate = rate; d.Target = target; });
     public void RequestSubspaces() => Send<WarpCliMsg, WarpSubspacesRequestMsgData>(_ => { });
     public void CreateSubspace(double time) => Send<WarpCliMsg, WarpNewSubspaceMsgData>(d => { d.PlayerCreator = Name; d.ServerTimeDifference = time; });
+    /// <summary>The universal time of a player who is in the furthest subspace</summary>
+    public async Task<double> UniversalTimeAsync(CancellationToken cancellationToken)
+    {
+        RequestSubspaces();
+        var difference = (await WaitForAsync<SubspacesSnapshot>(_ => true, cancellationToken)).Times.Max();
+        return TimeSpan.FromTicks(DateTime.UtcNow.Ticks - _serverStartTime).TotalSeconds + difference;
+    }
+    private long _serverStartTime;
     public void RequestKerbals() => Send<KerbalCliMsg, KerbalsRequestMsgData>(_ => { });
     public void RequestVessels() => Send<VesselCliMsg, VesselSyncMsgData>(d => { d.VesselIds = Array.Empty<Guid>(); d.VesselsCount = 0; });
     public void AcquireControl(Guid vessel, bool force = false) => Send<LockCliMsg, LockAcquireMsgData>(d =>
@@ -243,6 +252,7 @@ internal sealed class BotClient : IAsyncDisposable
         d.EconomyLaunchId = d.EconomyLaunchToken = d.EconomyParentVesselId = d.EconomySplitOperationId = d.TradeEntitlementId = Guid.Empty;
         d.EconomyManifestIndices = Array.Empty<int>(); d.EconomySplitParentData = Array.Empty<byte>(); d.EconomyEvaCrew = null; d.EconomyCargo = null;
     });
+    public void RemoveVessel(Guid vessel) => Send<VesselCliMsg, VesselRemoveMsgData>(d => { d.VesselId = vessel; d.AddToKillList = true; d.Reason = "Headless crash"; });
     public Guid OwnershipCommand(VesselOwnershipOperation operation, Guid vessel, Guid target = default, VesselDockingPolicy policy = VesselDockingPolicy.Nobody)
     {
         var request = Guid.NewGuid();
@@ -501,7 +511,7 @@ internal sealed class BotClient : IAsyncDisposable
         VesselProtoMsgData d => new VesselProtoSnapshot(generation, d.VesselId, Encoding.UTF8.GetString(d.Data, 0, d.NumBytes)),
         KerbalReplyMsgData d => new KerbalRosterSnapshot(generation, CopyRoster(d)),
         KerbalProtoMsgData d => new KerbalProtoSnapshot(generation, CopyKerbal(d.Kerbal)),
-        HandshakeReplyMsgData d => new HandshakeSnapshot(generation, d.Response, d.Reason),
+        HandshakeReplyMsgData d => new HandshakeSnapshot(generation, d.Response, d.Reason, d.ServerStartTime),
         AgencySyncAllMsgData d => new AgencySyncSnapshot(generation, d.MyAgencyId, Array.AsReadOnly(d.Agencies.Select(CopyAgency).ToArray()),
             d.LaunchSitesSnapshotPresent, d.LaunchSitesRevision,
             Array.AsReadOnly(d.LaunchSites.Select(site => new SiteAssignmentSnapshot(site.SiteId, site.AgencyId)).ToArray())),

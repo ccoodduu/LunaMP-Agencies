@@ -27,7 +27,7 @@ namespace LmpAgenciesUpdater
     public static class UpdateInstaller
     {
         /// <summary>Top-level server entries the update never writes. A package that contains one is rejected.</summary>
-        public static readonly string[] ServerProtected = { "Universe", "Config", "logs", "Plugins", "update-staging" };
+        public static readonly string[] ServerProtected = { "Universe", "RestorePoints", "Config", "logs", "Plugins", "update-staging" };
 
         // Names handed to the fault injector, in the order they are reached. A test throws from one of them to simulate a
         // failure at that point and checks that everything was put back.

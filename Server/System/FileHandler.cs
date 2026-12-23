@@ -146,6 +146,18 @@ namespace Server.System
         }
 
         /// <summary>
+        /// Thread safe file reading method
+        /// </summary>
+        /// <returns>Bytes of the file, or null when there is none</returns>
+        public static byte[] ReadFileIfExists(string path)
+        {
+            lock (GetLockSemaphore(path))
+            {
+                return File.Exists(path) ? File.ReadAllBytes(path) : null;
+            }
+        }
+
+        /// <summary>
         /// Thread safe file text reading method
         /// </summary>
         /// <param name="path">Path to the file</param>

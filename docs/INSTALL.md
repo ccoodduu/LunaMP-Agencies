@@ -26,6 +26,43 @@ Your own savegames are not touched. The shared game is in `saves/LunaMultiplayer
    `DlcMakingHistory` and `DlcBreakingGround` in `GeneralSettings.xml` say which DLCs belong to the game. With `true` nobody can
    join without that DLC. With `false`, the default, those who own it cannot use its parts, suits and launch sites.
 4. Start it again with `dotnet Server.dll`. Players on the internet need UDP port 8800 forwarded to this computer, or a common VPN.
-5. The universe is in the folder `Universe`. Stop the server and copy it before every update.
+5. The universe is in the folder `Universe`. The server saves it regularly as a restore point, see below. Before an update, stop the
+   server and copy the whole server folder anyway.
+6. To stop the server, type `/stopserver` or press Ctrl+C in its window. It saves everything first.
 
 Client and server must have the same build. The server refuses others and says which one it wants.
+
+## Going back
+
+Somebody crashed into the station, or something else went wrong? The host can go back to an earlier moment. Everything returns to how it
+was then, for everybody: vessels, kerbals, funds and the clock.
+
+The server keeps **restore points** in the folder `RestorePoints`. It makes one every 15 minutes while somebody plays, when the last
+player leaves, and when it starts. Older ones become fewer: one per hour for a day, then one per day for a month.
+
+**While the server runs**, type into its window:
+
+- `/listpoints` shows all points, the newest first, with a number.
+- `/goback 3` goes back to number 3 of that list. All players are sent to the main menu. After a few seconds they can join again.
+- `/savepoint before the landing` makes a point with a name. It stays until you delete its file. `/goback before the landing` returns to it.
+
+The server always saves the present before it goes back. If you chose the wrong point, type `/listpoints` again, choose
+*(before going back)*, and everything is as before.
+
+**When the server does not start any more**, the universe is perhaps damaged. Take the newest point from a time when all was well:
+
+1. Close the window of the server.
+2. Open a terminal in the folder of the server. On Windows, right-click an empty place in the folder and choose *Open in Terminal*.
+3. Type `dotnet Server.dll --list-points` to see the points.
+4. Type `dotnet Server.dll --goback 3`, with the number of the point. The server starts with it. From then on start it as always.
+
+**By hand**, without the server:
+
+1. Close the window of the server.
+2. Rename the folder `Universe` to `Universe-old`. Do not delete it.
+3. Open the folder `RestorePoints` and there the zip that you want. Their names begin with date and time.
+4. Copy the folder `Universe` out of the zip to where the old one was, next to `Server.dll`. Start the server.
+
+Settings are not part of a point. A point is no protection against a broken disk: copy the folder `RestorePoints` to another
+computer now and then. `RestorePointMinutesInterval` in `Config/IntervalSettings.xml` changes the 15 minutes; `0` turns the
+automatic points off.

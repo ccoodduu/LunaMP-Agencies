@@ -1,4 +1,5 @@
 using Server.Diagnostics;
+using Lidgren.Network;
 using LmpCommon;
 using LmpCommon.Time;
 using Server.Agency;
@@ -9,6 +10,7 @@ using Server.Events;
 using Server.Exit;
 using Server.Log;
 using Server.Plugin;
+using Server.RestorePoints;
 using Server.Server;
 using Server.Settings;
 using Server.Settings.Structures;
@@ -22,7 +24,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -42,10 +44,12 @@ namespace Server
 
         public static readonly CancellationTokenSource CancellationTokenSrc = new CancellationTokenSource();
 
-        private static bool IsRestart = false;
+        private static PosixSignalRegistration[] Signals;
+        private static int Ending;
         private static bool MemoryDiagnosticsEnabled;
         private static bool VerboseDiagnosticsEnabled;
         private static string Preset;
+        private static string PointToGoBackTo;
 
         public static Task Main(string[] args)
         {
@@ -86,12 +90,27 @@ namespace Server
             };
             presetOption.AcceptOnlyFromAmong(ServerPresets.Names.ToArray());
 
+            Option<bool> listPointsOption = new("--list-points")
+            {
+                Description = "List the restore points and exit"
+            };
+
+            Option<string> goBackOption = new("--goback")
+            {
+                Description = "Go back to a restore point, by its number or name in --list-points, and start. Stop the server first; while it runs, type /goback there"
+            };
+
+            Option<int> supervisorOption = new(Supervisor.Option) { Hidden = true };
+
             RootCommand rootCommand = new("Luna Multiplayer Server");
             rootCommand.Options.Add(dataDirectoryOption);
             rootCommand.Options.Add(memoryDiagnosticsOption);
             rootCommand.Options.Add(verboseDiagnosticsOption);
             rootCommand.Options.Add(downgradeEconomyOption);
             rootCommand.Options.Add(presetOption);
+            rootCommand.Options.Add(listPointsOption);
+            rootCommand.Options.Add(goBackOption);
+            rootCommand.Options.Add(supervisorOption);
 
             rootCommand.SetAction((parseResult, cancellationToken) =>
             {
@@ -104,12 +123,32 @@ namespace Server
                     Environment.ExitCode = AgencyEconomyDowngrade.Run(ServerContext.UniverseDirectory);
                     return Task.CompletedTask;
                 }
+                if (parseResult.GetValue(listPointsOption))
+                {
+                    RestorePointSystem.PrintList();
+                    return Task.CompletedTask;
+                }
                 Preset = parseResult.GetValue(presetOption);
+                PointToGoBackTo = parseResult.GetValue(goBackOption);
+                LastingArguments = new[] { dataDirectoryOption.Name, Path.TrimEndingDirectorySeparator(ServerContext.DataDirectory) }
+                    .Concat(MemoryDiagnosticsEnabled ? new[] { memoryDiagnosticsOption.Name } : Array.Empty<string>())
+                    .Concat(VerboseDiagnosticsEnabled ? new[] { verboseDiagnosticsOption.Name } : Array.Empty<string>()).ToArray();
+                Supervisor.ProcessId = parseResult.GetValue(supervisorOption);
+                if (!Supervisor.IsPresent && !Debugger.IsAttached)
+                {
+                    Environment.ExitCode = Supervisor.Run(args, LastingArguments);
+                    return Task.CompletedTask;
+                }
                 return RunServerAsync(cancellationToken);
             });
 
             return rootCommand.Parse(args).InvokeAsync(new InvocationConfiguration {ProcessTerminationTimeout = null}, CancellationTokenSrc.Token);
         }
+
+        /// <summary>
+        /// A preset or a restore point on the command line is for one start. After a restart it would undo what the host did meanwhile.
+        /// </summary>
+        private static string[] LastingArguments = Array.Empty<string>();
 
         private static async Task RunServerAsync(CancellationToken cancellationToken)
         {
@@ -132,8 +171,12 @@ namespace Server
                     ExitSignal.Exit += (sender, args) => _ = ExitAsync();
                 else
                 {
-                    //Register the ctrl+c event and exit signal if we are on linux
-                    Console.CancelKeyPress += (sender, args) => _ = ExitAsync();
+                    //Register the ctrl+c event and exit signals if we are on linux
+                    Signals = new[] { PosixSignal.SIGINT, PosixSignal.SIGTERM, PosixSignal.SIGHUP }.Select(signal => PosixSignalRegistration.Create(signal, context =>
+                    {
+                        context.Cancel = true;
+                        _ = ExitAsync();
+                    })).ToArray();
                 }
 
                 //We disable quick edit as otherwise when you select some text for copy/paste then you can't write to the console and server freezes
@@ -159,12 +202,18 @@ namespace Server
                 // Truncate the craft create/remove audit file so each server run starts with a clean log.
                 CraftCreationAndRemovalLog.Initialize();
 
+                RestorePointSystem.GoBackIfOrdered(PointToGoBackTo);
                 Universe.CheckUniverse();
                 LoadSettingsAndGroups();
+                RestorePointSystem.SaveAtStart();
 
                 // Opt-in self-update, before anything is loaded or listened on. When the helper has been started this process
                 // must leave at once: the helper waits for it to exit, swaps the files and relaunches the server.
-                if (await AgenciesServerUpdater.TryUpdateAtBootAsync(AgenciesServerUpdater.HttpFetch, AppContext.BaseDirectory, Environment.GetCommandLineArgs().Skip(1).ToArray(), Environment.CurrentDirectory, psi => Process.Start(psi)))
+                if (await AgenciesServerUpdater.TryUpdateAtBootAsync(AgenciesServerUpdater.HttpFetch, AppContext.BaseDirectory, LastingArguments, Environment.CurrentDirectory, psi =>
+                    {
+                        RestorePointSystem.SaveBeforeUpdate();
+                        Process.Start(psi);
+                    }, pidOverride: Supervisor.IsPresent ? Supervisor.ProcessId : null))
                     Environment.Exit(0);
 
                 PlaytestDiagnostics.Configure(VerboseDiagnosticsEnabled);
@@ -219,6 +268,7 @@ namespace Server
                 LmpPluginHandler.LoadPlugins();
                 WarpSystem.Reset();
                 TimeSystem.Reset();
+                RestorePointSystem.ContinueAtPoint();
 
                 LunaLog.Normal($"Starting '{GeneralSettings.SettingsStore.ServerName}' on Address {ConnectionSettings.SettingsStore.ListenAddress} Port {ConnectionSettings.SettingsStore.Port}... ");
 
@@ -239,6 +289,7 @@ namespace Server
 
                 TaskContainer.Add(LongRunTaskFactory.StartNew(() => SharedClockSystem.RunAsync(cancellationToken), cancellationToken));
                 TaskContainer.Add(LongRunTaskFactory.StartNew(() => BackupSystem.PerformBackupsAsync(cancellationToken), cancellationToken));
+                TaskContainer.Add(LongRunTaskFactory.StartNew(() => RestorePointSystem.RunAsync(cancellationToken), cancellationToken));
                 TaskContainer.Add(LongRunTaskFactory.StartNew(LidgrenServer.StartReceivingMessagesAsync, cancellationToken));
                 TaskContainer.Add(LongRunTaskFactory.StartNew(LidgrenMasterServer.RegisterWithMasterServerAsync, cancellationToken));
                 TaskContainer.Add(LongRunTaskFactory.StartNew(LidgrenMasterServer.CheckNATTypeAsync, cancellationToken));
@@ -263,18 +314,12 @@ namespace Server
                 LmpPluginHandler.FireOnServerStop();
 
                 LunaLog.Normal("So long and thanks for all the fish!");
-
-                if (IsRestart)
-                {
-                    //Start new server
-                    var serverExePath = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) + "\\Server.exe";
-                    var newProcLmpServer = new ProcessStartInfo { FileName = serverExePath };
-                    Process.Start(newProcLmpServer);
-                }
             }
             catch (Exception e)
             {
                 LunaLog.Fatal(e is HandledException ? e.Message : $"Error in main server thread, Exception: {e}");
+                if (RestorePointSystem.All().Count > 0)
+                    LunaLog.Normal("If the server does not start any more, go back to a restore point: see \"Going back\" in INSTALL.md, or start it with --list-points");
                 Console.ReadLine(); //Avoid closing automatically
             }
         }
@@ -312,33 +357,35 @@ namespace Server
         /// <summary>
         /// Runs the exit logic
         /// </summary>
-        private static async Task ExitAsync()
-        {
-            LunaLog.Normal("Exiting... Please wait until all threads are finished");
-            ExitEvent.Exit();
-
-            await CancellationTokenSrc.CancelAsync();
-            await Task.WhenAll(TaskContainer);
-
-            ServerContext.Shutdown("Server is shutting down");
-
-            QuitSignal.TrySetResult(true);
-        }
+        public static Task ExitAsync() => EndAsync("Server is shutting down", 0);
 
         /// <summary>
-        /// Runs the restart logic
+        /// Ends this process in the same way, but the supervisor starts the next one
         /// </summary>
-        public static async Task RestartAsync()
+        public static Task RestartAsync(string reason) => EndAsync(reason, Supervisor.RestartExitCode);
+
+        private static async Task EndAsync(string reason, int exitCode)
         {
-            //Perform Backups
-            await BackupSystem.PerformBackupsAsync(CancellationTokenSrc.Token);
-            LunaLog.Normal("Restarting...  Please wait until all threads are finished");
+            // The universe is not loaded yet, so there is nothing to save and saving would overwrite it.
+            if (!ServerContext.ServerRunning) Environment.Exit(0);
+            if (Interlocked.Exchange(ref Ending, 1) == 1) return;
+            Environment.ExitCode = exitCode;
+            try
+            {
+                LunaLog.Normal($"{reason}. Please wait until everything is saved");
+                // Windows ends the process a few seconds after somebody closed the window, so this comes first.
+                BackupSystem.RunBackup();
+                ServerContext.Shutdown(reason);
 
-            ServerContext.Shutdown("Server is restarting");
-            await CancellationTokenSrc.CancelAsync();
-            await Task.WhenAll(TaskContainer);
-
-            IsRestart = true;
+                await CancellationTokenSrc.CancelAsync();
+                await Task.WhenAll(TaskContainer);
+                for (var i = 0; i < 30 && LidgrenServer.Server.Status != NetPeerStatus.NotRunning; i++) await Task.Delay(100);
+                ExitEvent.Exit();
+            }
+            catch (Exception e)
+            {
+                LunaLog.Error($"The server could not end in an orderly way: {e}");
+            }
 
             QuitSignal.TrySetResult(true);
         }

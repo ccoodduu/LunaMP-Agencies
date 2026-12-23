@@ -188,10 +188,17 @@ class Server:
             cwd=self.folder, stdin=subprocess.PIPE, stdout=self.log.open("a"), stderr=subprocess.STDOUT)
         wait("server start", 60, lambda: self.log.read_text(errors="replace").count(ready) > before)
 
+    def type(self, command, answer=None):
+        """Types a command, and waits until the server writes something new with this text."""
+        before = self.log.read_text(errors="replace").count(answer) if answer else 0
+        self.process.stdin.write(command.encode() + b"\n")
+        self.process.stdin.flush()
+        if answer:
+            wait(f"the server answers {command}", 60, lambda: self.log.read_text(errors="replace").count(answer) > before)
+
     def clear(self):
         """Removes every vessel, so the next scenario starts with empty launch sites and an empty sky."""
-        self.process.stdin.write(b"/clearvessels * * * *\n")
-        self.process.stdin.flush()
+        self.type("/clearvessels * * * *")
         time.sleep(2)
 
     def restart(self, **settings):
@@ -201,12 +208,15 @@ class Server:
         self.start()
 
     def quit(self):
-        """Stops like an admin does. The backup is for Windows, where the signal ends the process at once."""
-        self.process.stdin.write(b"/backup now\n")
-        self.process.stdin.flush()
+        """Stops like an admin does. Plain LunaMultiplayer does not know the command. On Windows a signal ends the process at once."""
+        self.type("/backup now")
         time.sleep(1)
-        self.process.send_signal(signal.SIGTERM)
-        self.process.wait(30)
+        self.type("/stopserver")
+        try:
+            self.process.wait(15)
+        except subprocess.TimeoutExpired:
+            self.process.send_signal(signal.SIGTERM)
+            self.process.wait(30)
 
     def set(self, name, value):
         """Changes a general setting. Only while the server is stopped."""
@@ -1164,6 +1174,42 @@ def restart(games):
         raise AssertionError(f"the players do not control their vessels: {pilots}")
 
 
+def goback(games):
+    """The host saves a restore point. Then A's rocket is destroyed with its crew and A launches another one. The host goes back:
+    the first rocket and its kerbal are there again for both, the second one never was, and the clock is that of the point."""
+    pilot, other = games
+    launch(other, "VAB/Jumping Flea.craft", "Runway")
+    crew = launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad")
+    own = [active(game)["id"] for game in games]
+    before = agree(games, "both see both vessels", 30, two_vessels)
+    time.sleep(3)
+    server.type("/savepoint before the crash", "Restore point before the crash saved")
+    saved, saved_at = pilot.send("status")["ut"], time.time()
+
+    pilot.send("crash")
+    wait(f"{other.name} sees that the rocket is gone", 30, lambda: own[0] not in vessels(other), other)
+    launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad")
+    second = active(pilot)["id"]
+    wait(f"{other.name} sees the second rocket", 30, lambda: second in vessels(other), other)
+    time.sleep(3)
+
+    went_back = time.time()
+    server.type("/goback before the crash", "All systems up and running")
+    for game in games:
+        main_menu(game)
+        join(game)
+    for game, vessel in zip(games, own):
+        fly(game, vessel)
+    after = agree(games, "both see both vessels again", 30, two_vessels)
+    times, now = [game.send("status")["ut"] for game in games], time.time()
+    print(f"     {went_back - saved_at:.0f} s after the point the server went back, {now - went_back:.0f} s later the clocks are "
+          f"{[round(t - saved) for t in times]} s after the point, crew {active(pilot)['crew']}")
+    if after != before or active(pilot)["crew"] != crew:
+        raise AssertionError(f"{before} became {after}")
+    if not 0 < min(times) - saved < now - went_back + 1 or max(times) - min(times) > 2:
+        raise AssertionError("the time is not that of the point")
+
+
 def action_groups(games):
     """A switches the lights of a nearby vessel that A does not sit in. B must see it on that vessel, not on A's own."""
     pilot, watcher = games
@@ -1673,7 +1719,7 @@ def split(games):
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc,
     docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, seat, action_groups, aboard, copilot, board,
-    split)}
+    split, goback)}
 
 
 def health(games):

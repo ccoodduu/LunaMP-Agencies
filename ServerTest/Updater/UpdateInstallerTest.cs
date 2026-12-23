@@ -747,7 +747,7 @@ namespace ServerTest.Updater
         [TestMethod]
         public void Server_ProtectedNamesAreTheDocumentedOnes()
         {
-            CollectionAssert.AreEquivalent(new[] { "Universe", "Config", "logs", "Plugins", "update-staging" }, UpdateInstaller.ServerProtected);
+            CollectionAssert.AreEquivalent(new[] { "Universe", "RestorePoints", "Config", "logs", "Plugins", "update-staging" }, UpdateInstaller.ServerProtected);
         }
 
         [DataTestMethod]

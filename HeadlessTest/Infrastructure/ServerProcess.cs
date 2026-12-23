@@ -20,6 +20,9 @@ namespace HeadlessTest.Infrastructure
     {
         private readonly TestContext _context;
         private readonly Queue<string> _tail = new Queue<string>();
+        private const string Ready = "All systems up and running.";
+        private string _expected = Ready;
+        private int _lines;
         private readonly object _tailLock = new object();
         private readonly CancellationTokenSource _drainCancellation = new CancellationTokenSource();
         private TaskCompletionSource<bool> _ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -98,16 +101,50 @@ namespace HeadlessTest.Infrastructure
                 ThrowIfExited();
                 await Task.Delay(50, cancellationToken);
             }
-            _process.Kill(entireProcessTree: true);
-            await _process.WaitForExitAsync(cancellationToken);
-            await Task.WhenAll(_stdout, _stderr).WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
-            _process.Dispose();
-            lock (_tailLock) _tail.Clear();
-            _ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            await KillAsync(cancellationToken);
             await RunAsync(cancellationToken, preset);
         }
 
-        private async Task RunAsync(CancellationToken cancellationToken, string preset)
+        /// <summary>Types a command and waits for a line of its answer.</summary>
+        public async Task<string> TypeAsync(string command, string answer, CancellationToken cancellationToken)
+        {
+            int before;
+            lock (_tailLock) before = _lines;
+            await _process.StandardInput.WriteLineAsync(command);
+            await _process.StandardInput.FlushAsync(cancellationToken);
+            while (true)
+            {
+                ThrowIfExited();
+                lock (_tailLock)
+                {
+                    var found = _tail.TakeLast(_lines - before).FirstOrDefault(l => l.Contains(answer, StringComparison.Ordinal));
+                    if (found != null) return found;
+                }
+                await Task.Delay(20, cancellationToken);
+            }
+        }
+
+        /// <summary>Goes back to a restore point and waits until the server can be joined again.</summary>
+        public Task GoBackAsync(string point, CancellationToken cancellationToken) => TypeAsync("/goback " + point, Ready, cancellationToken);
+
+        /// <summary>Kills the server without any warning and starts it again, for example with other files.</summary>
+        public async Task StartAgainAsync(CancellationToken cancellationToken, string answer = Ready, params string[] options)
+        {
+            await KillAsync(cancellationToken);
+            _expected = answer;
+            await RunAsync(cancellationToken, null, options);
+        }
+
+        public async Task KillAsync(CancellationToken cancellationToken)
+        {
+            if (!_process.HasExited) _process.Kill(entireProcessTree: true);
+            await _process.WaitForExitAsync(cancellationToken);
+            await Task.WhenAll(_stdout, _stderr).WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
+            lock (_tailLock) _tail.Clear();
+            _ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+
+        private async Task RunAsync(CancellationToken cancellationToken, string preset, params string[] options)
         {
             var runtime = Path.Combine(AppContext.BaseDirectory, "server");
             var start = new ProcessStartInfo(ResolveDotnetHost())
@@ -123,6 +160,7 @@ namespace HeadlessTest.Infrastructure
                 start.ArgumentList.Add("--preset");
                 start.ArgumentList.Add(preset);
             }
+            foreach (var option in options) start.ArgumentList.Add(option);
             _process = Process.Start(start) ?? throw new InvalidOperationException("Could not start isolated server process.");
             _context.WriteLine($"Server pid={_process.Id} root={Root} port={Port} artifacts={_artifacts}");
             _stdout = DrainAsync(_process.StandardOutput, "stdout");
@@ -158,6 +196,7 @@ namespace HeadlessTest.Infrastructure
                 lock (_tailLock)
                 {
                     _tail.Enqueue(stream + ": " + line);
+                    _lines++;
                     while (_tail.Count > 200) _tail.Dequeue();
                 }
                 if (written < 2 * 1024 * 1024)
@@ -166,7 +205,7 @@ namespace HeadlessTest.Infrastructure
                     written += line.Length + 1;
                     if (written >= 2 * 1024 * 1024) await writer.WriteLineAsync("[capture limit reached; continuing to drain]");
                 }
-                if (line.Contains("All systems up and running.", StringComparison.Ordinal)) _ready.TrySetResult(true);
+                if (line.Contains(_expected, StringComparison.Ordinal)) _ready.TrySetResult(true);
             }
         }
 

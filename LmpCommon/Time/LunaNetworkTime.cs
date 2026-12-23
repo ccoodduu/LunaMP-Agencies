@@ -17,6 +17,7 @@ namespace LmpCommon.Time
         public static float SimulatedMsTimeOffset { get; set; } = 0;
 
         private static readonly Timer Timer;
+        private static readonly ManualResetEvent FirstAnswer = new ManualResetEvent(false);
 
         /// <summary>
         /// We sync time with time provider every 30 seconds. This limits the number of clients/servers in the same machine to 6
@@ -33,6 +34,11 @@ namespace LmpCommon.Time
         /// Get correctly sync UTC time from internet
         /// </summary>
         public static DateTime UtcNow => LunaComputerTime.UtcNow + TimeDifference.Negate() + TimeSpan.FromMilliseconds(SimulatedMsTimeOffset);
+
+        /// <summary>
+        /// The clock can jump when the first answer comes. Waits until then, or until it is clear that there is none.
+        /// </summary>
+        public static void WaitForFirstAnswer(TimeSpan patience) => FirstAnswer.WaitOne(patience);
 
         /// <summary>
         /// Here we refresh the time difference between our OS clock and the time providers clock.
@@ -66,6 +72,8 @@ namespace LmpCommon.Time
                     {
                         // ignored
                     }
+
+                    FirstAnswer.Set();
 
                     //Make it sleep for 5 seconds to force other instances to advance the timer in case they try to flood the server
                     Thread.Sleep(5000);

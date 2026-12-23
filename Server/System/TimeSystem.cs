@@ -28,6 +28,30 @@ namespace Server.System
             FileHandler.WriteToFile(StartTimeFile, content);
         }
 
+        /// <summary>The time of the players who are the furthest</summary>
+        public static double UniversalTime => ServerSeconds + WarpContext.LatestSubspace.Time;
+
+        private static double ServerSeconds => TimeUtil.TicksToSeconds(LunaNetworkTime.UtcNow.Ticks - TimeContext.StartTime.Ticks);
+
+        /// <summary>
+        /// The start time has a resolution of one second in its file, so the rest goes into the time difference of the subspace.
+        /// </summary>
+        public static void SetUniversalTime(double time)
+        {
+            LunaNetworkTime.WaitForFirstAnswer(TimeSpan.FromSeconds(2));
+            var now = LunaNetworkTime.UtcNow;
+            TimeContext.StartTime = new DateTime(now.Ticks - now.Ticks % TimeSpan.TicksPerSecond);
+            WarpContext.LatestSubspace.Time = time - ServerSeconds;
+            SharedClockSystem.Reset();
+            BackupStartTime();
+            WarpSystem.BackupSubspaces();
+        }
+
+        internal static bool HasSavedTime => FileHandler.FileExists(StartTimeFile);
+
+        /// <summary>The time at which the server would go on with its files as they are</summary>
+        internal static double SavedUniversalTime() => TimeUtil.TicksToSeconds(LunaNetworkTime.UtcNow.Ticks - GetStoredStartTimeFromFile().Ticks) + WarpSystem.SavedDifference();
+
         #region Private methods
 
         private static void LoadSavedStartTime()
