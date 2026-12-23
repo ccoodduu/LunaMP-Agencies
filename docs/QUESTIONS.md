@@ -19,6 +19,8 @@ Each open question has the default we work with until it is answered. Answered o
     **Default:** that also counts for a player who left right after the quicksave.
 13. **How long does the server keep the state from before going back?** **Default:** 7 days, so that a player who was away can still ask for it.
 14. **Discord says "is online" again** for everybody after the server restarts or goes back. **Default:** stays so.
+15. **Building together closes an open part menu** and takes the offset or rotate tool off the part whenever a change of the other player
+    arrives. Does that get in the way? **Default:** stays so.
 
 ## Answered
 
