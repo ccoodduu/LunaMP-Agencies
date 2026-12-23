@@ -46,6 +46,7 @@ namespace Server.System
                 ScenarioStoreSystem.BackupScenarios();
                 AgencyStore.PersistAll();
                 AgencyScenarioStore.BackupAll();
+                MissionLogSystem.Save();
                 LunaLog.Debug("Backups done");
             }
         }

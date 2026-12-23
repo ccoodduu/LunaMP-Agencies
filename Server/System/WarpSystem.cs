@@ -108,6 +108,14 @@ namespace Server.System
         }
 
         /// <summary>
+        /// Returns the universal time in seconds, as the players of the given subspace see it
+        /// </summary>
+        public static double GetUniversalTime(int subspace)
+        {
+            return TimeUtil.TicksToSeconds(GetSubspaceTime(subspace) - TimeContext.StartTime.Ticks);
+        }
+
+        /// <summary>
         /// Returns the subspaces that runs in an earlier time (this means the subspaces that have a LOWER time difference)
         /// </summary>
         public static int[] GetPastSubspaces(int subspace)

@@ -243,6 +243,15 @@ internal sealed class BotClient : IAsyncDisposable
         d.EconomyLaunchId = d.EconomyLaunchToken = d.EconomyParentVesselId = d.EconomySplitOperationId = d.TradeEntitlementId = Guid.Empty;
         d.EconomyManifestIndices = Array.Empty<int>(); d.EconomySplitParentData = Array.Empty<byte>(); d.EconomyEvaCrew = null; d.EconomyCargo = null;
     });
+    public void SendSituation(Guid vessel, string name, string situation, string body) => Send<VesselCliMsg, VesselUpdateMsgData>(d =>
+    {
+        d.VesselId = vessel; d.Name = name; d.Type = "Ship"; d.Situation = situation; d.BodyName = body;
+        d.LandedAt = d.DisplayLandedAt = d.AutoCleanReason = "";
+    });
+    public void SendPosition(Guid vessel, string body, double altitude, double speed) => Send<VesselCliMsg, VesselPositionMsgData>(d =>
+    {
+        d.VesselId = vessel; d.BodyName = body; d.LatLonAlt[2] = altitude; d.VelocityVector[0] = speed; d.VelocityVector[1] = d.VelocityVector[2] = 0;
+    });
     public Guid OwnershipCommand(VesselOwnershipOperation operation, Guid vessel, Guid target = default, VesselDockingPolicy policy = VesselDockingPolicy.Nobody)
     {
         var request = Guid.NewGuid();

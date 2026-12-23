@@ -99,6 +99,13 @@ A stop saves the universe and tells the players. So does a reboot or shutdown of
 The server can show who is online, and let you send messages, kick, save and stop from a browser or a phone. It is off until you turn it on:
 `WEBSITE.md` (in the server zip in `LMPServer`) says how. *Save and stop* on that page restarts a server in Docker, since Docker starts it again.
 
+## Messages in Discord
+
+The server can write in a channel when somebody comes or leaves, when two players dock, for the first landing on a body and for a record. In
+Discord, open the settings of the channel, *Integrations*, *Webhooks*, *New Webhook*, *Copy Webhook URL*. Paste the address between
+`<WebhookUrl>` and `</WebhookUrl>` in `data/Config/DiscordSettings.xml` and restart the server. Whoever has this address can write in the channel, so
+show it to nobody. If it got out, delete the webhook in Discord and make a new one.
+
 ## Copy the universe
 
 Do this before every update, and keep a copy on another machine:

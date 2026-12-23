@@ -48,6 +48,7 @@ namespace Server.System
                     FileHandler.FolderCreate(dir);
 
                 var path = AgencyKerbalStore.KerbalPath(client.AgencyId, data.Kerbal.KerbalName);
+                MissionWatcher.KerbalChanged(client, data.Kerbal.KerbalName, FileHandler.FileExists(path) ? FileHandler.ReadFileText(path) : "", text);
                 FileHandler.WriteToFile(path, data.Kerbal.KerbalData, data.Kerbal.NumBytes);
                 LunaLog.Debug($"[Agency] Saved kerbal '{data.Kerbal.KerbalName}' for agency {client.AgencyId} (from {client.PlayerName})");
 
@@ -58,6 +59,8 @@ namespace Server.System
 
             LunaLog.Debug($"Saving kerbal {data.Kerbal.KerbalName} from {client.PlayerName}");
             var globalPath = Path.Combine(KerbalsPath, $"{data.Kerbal.KerbalName}.txt");
+            MissionWatcher.KerbalChanged(client, data.Kerbal.KerbalName, FileHandler.FileExists(globalPath) ? FileHandler.ReadFileText(globalPath) : "",
+                Encoding.UTF8.GetString(data.Kerbal.KerbalData, 0, data.Kerbal.NumBytes));
             FileHandler.WriteToFile(globalPath, data.Kerbal.KerbalData, data.Kerbal.NumBytes);
 
             MessageQueuer.RelayMessage<KerbalSrvMsg>(client, data);

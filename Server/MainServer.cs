@@ -5,6 +5,7 @@ using Server.Agency;
 using Server.Client;
 using Server.Command;
 using Server.Context;
+using Server.Discord;
 using Server.Events;
 using Server.Exit;
 using Server.Log;
@@ -192,6 +193,7 @@ namespace Server
                 if (AgencyEconomyStore.Enabled && !AgencyEconomyStore.Ready) throw new global::System.IO.InvalidDataException("Economy recovery required.");
                 AgencyVesselMap.ClearPendingSplits();
                 AgencyLaunchSiteStore.Load();
+                MissionLogSystem.Load();
                 AgencyMigration.RunIfNeeded();
                 AgencySystem.EnsureCommonAgency();
 
@@ -247,6 +249,7 @@ namespace Server
 
                 TaskContainer.Add(LongRunTaskFactory.StartNew(() => SharedClockSystem.RunAsync(cancellationToken), cancellationToken));
                 TaskContainer.Add(LongRunTaskFactory.StartNew(() => BackupSystem.PerformBackupsAsync(cancellationToken), cancellationToken));
+                TaskContainer.Add(DiscordSystem.RunAsync(cancellationToken));
                 TaskContainer.Add(LongRunTaskFactory.StartNew(LidgrenServer.StartReceivingMessagesAsync, cancellationToken));
                 TaskContainer.Add(LongRunTaskFactory.StartNew(LidgrenMasterServer.RegisterWithMasterServerAsync, cancellationToken));
                 TaskContainer.Add(LongRunTaskFactory.StartNew(LidgrenMasterServer.CheckNATTypeAsync, cancellationToken));

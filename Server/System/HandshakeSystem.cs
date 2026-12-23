@@ -6,6 +6,7 @@ using LmpCommon.Message.Server;
 using Server.Agency;
 using Server.Client;
 using Server.Context;
+using Server.Discord;
 using Server.Log;
 using Server.Plugin;
 using Server.Server;
@@ -80,6 +81,7 @@ namespace Server.System
                 var msgData = ServerContext.ServerMessageFactory.CreateNewMessageData<PlayerConnectionJoinMsgData>();
                 msgData.PlayerName = client.PlayerName;
                 MessageQueuer.RelayMessage<PlayerConnectionSrvMsg>(client, msgData);
+                DiscordSystem.PlayerJoined(client.PlayerName);
 
                 LunaLog.Debug($"Online Players: {ServerContext.PlayerCount}, connected: {ClientRetriever.GetClients().Length}");
             }
