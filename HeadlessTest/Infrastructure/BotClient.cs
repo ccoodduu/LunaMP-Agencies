@@ -146,6 +146,15 @@ internal sealed class BotClient : IAsyncDisposable
         return sync;
     }
 
+    /// <summary>Like <see cref="ConnectAsync"/>, for a handshake that the server is expected to refuse. Returns the reason.</summary>
+    public async Task<string> ConnectRefusedAsync(int port, CancellationToken cancellationToken = default)
+    {
+        await OpenConnectionAsync(port, cancellationToken);
+        ArmExpectedDisconnect(_ => true);
+        _ = HandshakeAsync(AgenciesBuild.Number, cancellationToken);
+        return (await WaitForDisconnectAsync(cancellationToken)).Reason;
+    }
+
     /// <summary>Handshakes with the given agencies build. The server is expected to refuse it and then close the connection, so that disconnect is armed as expected.</summary>
     public async Task<HandshakeSnapshot> ConnectRejectedAsync(int port, int agenciesBuild, CancellationToken cancellationToken = default)
     {
