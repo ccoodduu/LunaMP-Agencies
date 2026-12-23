@@ -55,8 +55,8 @@ namespace LmpClient.Windows.Markers
         {
             WindowRect = new Rect(50, Screen.height / 2f - WindowHeight / 2, WindowWidth, WindowHeight);
             MoveRect = new Rect(0, 0, int.MaxValue, TitleHeight);
-            _textStyle = new GUIStyle(Skin.label) { normal = { textColor = Color.white }, fontStyle = FontStyle.Bold };
-            _smallStyle = new GUIStyle(Skin.label) { fontSize = 12, normal = { textColor = XKCDColors.KSPNeutralUIGrey }, wordWrap = true };
+            _textStyle = new GUIStyle(Skin.label) { normal = { textColor = Color.white }, fontStyle = FontStyle.Bold, richText = false };
+            _smallStyle = new GUIStyle(Skin.label) { fontSize = 12, normal = { textColor = XKCDColors.KSPNeutralUIGrey }, wordWrap = true, richText = false };
         }
 
         protected override void DrawGui()

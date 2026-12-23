@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Text;
 
 namespace LmpCommon.Markers
 {
@@ -74,10 +76,30 @@ namespace LmpCommon.Markers
         private static bool IsPlace(SharedMarker marker) => marker.Body.Length <= MaxBodyLength &&
             Math.Abs(marker.Latitude) <= 90 && Math.Abs(marker.Longitude) <= 360 && Math.Abs(marker.Altitude) < 1e15;
 
+        /// <summary>
+        /// One line that can be seen: no line breaks, and no characters that only change the direction or the look of the others.
+        /// </summary>
         private static string Clean(string text)
         {
-            var line = new string(text.Select(c => char.IsControl(c) ? ' ' : c).ToArray()).Trim();
-            return line.Length > MaxLength ? line.Substring(0, MaxLength).Trim() : line;
+            var line = new StringBuilder(text.Length);
+            foreach (var c in text)
+                switch (char.GetUnicodeCategory(c))
+                {
+                    case UnicodeCategory.Control:
+                    case UnicodeCategory.LineSeparator:
+                    case UnicodeCategory.ParagraphSeparator:
+                        line.Append(' ');
+                        break;
+                    case UnicodeCategory.Format:
+                        break;
+                    default:
+                        line.Append(c);
+                        break;
+                }
+
+            var clean = line.ToString().Trim();
+            if (clean.Length <= MaxLength) return clean;
+            return clean.Substring(0, char.IsHighSurrogate(clean[MaxLength - 1]) ? MaxLength - 1 : MaxLength).Trim();
         }
     }
 }

@@ -31,12 +31,15 @@ namespace LmpClient.Windows.MissionControl
         private const float NameWidth = 125;
         private const float ValueWidth = 120;
         private const float BarHeight = 10;
+        private const float RowHeight = 24;
+        private const float RowPadding = 6;
+        private const float RowGap = 12;
         private const float RefreshInterval = 0.5f;
         private const string LockName = "LMP_MissionControlLock";
 
         private static readonly Color BarBackground = new Color(0, 0, 0, 0.5f);
 
-        private static GUIStyle _nameStyle, _valueStyle, _titleStyle, _rowStyle;
+        private static GUIStyle _nameStyle, _valueStyle, _titleStyle;
         private static readonly List<Flight> Flights = new List<Flight>();
         private static Vector2 _listScroll, _reportScroll;
         private static FlightReport _report;
@@ -61,10 +64,9 @@ namespace LmpClient.Windows.MissionControl
         {
             WindowRect = new Rect(Screen.width * 0.9f - StatusWindowWidth - WindowWidth, Screen.height / 2f - WindowHeight / 2, WindowWidth, WindowHeight);
             MoveRect = new Rect(0, 0, int.MaxValue, TitleHeight);
-            _nameStyle = new GUIStyle(Skin.label) { normal = { textColor = XKCDColors.KSPNeutralUIGrey }, wordWrap = false };
-            _valueStyle = new GUIStyle(Skin.label) { normal = { textColor = Color.white }, fontStyle = FontStyle.Bold, wordWrap = false };
+            _nameStyle = new GUIStyle(Skin.label) { normal = { textColor = XKCDColors.KSPNeutralUIGrey }, wordWrap = false, richText = false };
+            _valueStyle = new GUIStyle(Skin.label) { normal = { textColor = Color.white }, fontStyle = FontStyle.Bold, wordWrap = false, richText = false };
             _titleStyle = new GUIStyle(_valueStyle) { fontSize = 16 };
-            _rowStyle = new GUIStyle(Skin.button) { alignment = TextAnchor.MiddleLeft, richText = true };
         }
 
         public override void Update()
@@ -126,9 +128,14 @@ namespace LmpClient.Windows.MissionControl
             if (Flights.Count == 0) GUILayout.Label(MissionControlTexts.NoFlights, _nameStyle);
             foreach (var flight in Flights)
             {
-                var color = ColorUtility.ToHtmlStringRGB(PlayerColorSystem.Singleton.GetPlayerTextColor(flight.Pilot));
-                var row = $"<b>{flight.Name}</b>   <color=#{color}>{(flight.Pilot == null ? MissionControlTexts.NobodyFlies : MissionControlTexts.Pilot(flight.Pilot))}</color>   {flight.Details}";
-                if (GUILayout.Toggle(flight.Id == Chosen, row, _rowStyle) && flight.Id != Chosen)
+                var row = GUILayoutUtility.GetRect(0, RowHeight, GUILayout.ExpandWidth(true));
+                var choose = GUI.Toggle(row, flight.Id == Chosen, string.Empty, Skin.button) && flight.Id != Chosen;
+                row.xMin += RowPadding;
+                DrawInRow(ref row, flight.Name, Color.white);
+                DrawInRow(ref row, flight.Pilot == null ? MissionControlTexts.NobodyFlies : MissionControlTexts.Pilot(flight.Pilot),
+                    PlayerColorSystem.Singleton.GetPlayerTextColor(flight.Pilot));
+                DrawInRow(ref row, flight.Details, Color.white);
+                if (choose)
                 {
                     Chosen = flight.Id;
                     _refreshAt = 0;
@@ -140,6 +147,19 @@ namespace LmpClient.Windows.MissionControl
             GUILayout.FlexibleSpace();
             if (MapScreen.IsOpen && _report != null && GUILayout.Button(MissionControlTexts.ShowOnMap)) ShowOnMap();
             GUILayout.EndHorizontal();
+        }
+
+        /// <summary>
+        /// Not one text with colors in it: the player writes the name of the vessel, and could write such colors as well.
+        /// </summary>
+        private static void DrawInRow(ref Rect row, string text, Color color)
+        {
+            var before = GUI.contentColor;
+            GUI.contentColor = color;
+            var size = _valueStyle.CalcSize(new GUIContent(text));
+            GUI.Label(new Rect(row.x, row.center.y - size.y / 2, Mathf.Clamp(row.width, 0, size.x), size.y), text, _valueStyle);
+            GUI.contentColor = before;
+            row.xMin += size.x + RowGap;
         }
 
         private static void DrawReport(FlightReport report)

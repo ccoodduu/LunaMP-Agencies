@@ -97,6 +97,17 @@ namespace LmpCommonTest
 
             Assert.AreEqual(MarkerRefusal.None, list.Set(Marker(new string('x', 500)), "Ann", Ours, out _));
             Assert.AreEqual(MarkerList.MaxLength, list.Markers[0].Text.Length);
+
+            foreach (var (text, shown) in new[]
+            {
+                ("a\u2028b\u2029c\r\nd", "a b c  d"), ("\u202Eerobmun\u202C \u200Bone\uFEFF", "erobmun one"),
+                (new string('x', MarkerList.MaxLength - 1) + "\U0001F680", new string('x', MarkerList.MaxLength - 1)),
+            })
+            {
+                Assert.AreEqual(MarkerRefusal.None, list.Set(Marker(text), "Ann", Ours, out _));
+                Assert.AreEqual(shown, list.Markers.Last().Text);
+            }
+            Assert.AreEqual(MarkerRefusal.NoText, list.Set(Marker("\u200B\u202E"), "Ann", Ours, out _));
         }
 
         /// <summary>
