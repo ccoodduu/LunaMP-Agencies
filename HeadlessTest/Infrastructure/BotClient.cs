@@ -75,6 +75,7 @@ internal sealed record SettingsSnapshot(int Generation, bool HideCraft, bool Rel
 internal sealed record ContractLockSnapshot(int Generation, string Player, bool Held) : BotSnapshot(Generation);
 internal sealed record ContractsSnapshot(int Generation, IReadOnlyList<Guid> Contracts) : BotSnapshot(Generation);
 internal sealed record ProgressSnapshot(int Generation, string Kind) : BotSnapshot(Generation);
+internal sealed record MilestoneSnapshot(int Generation, string Id, string ConfigNodeText) : BotSnapshot(Generation);
 internal sealed record LocksSnapshot(int Generation, IReadOnlyList<string> Locks) : BotSnapshot(Generation);
 internal sealed record AvatarSnapshot(int Generation, string Kerbal, string Player, bool Taken) : BotSnapshot(Generation);
 internal sealed record AboardSnapshot(int Generation, Guid VesselId, string Player, string Kerbal, float X) : BotSnapshot(Generation);
@@ -201,6 +202,13 @@ internal sealed class BotClient : IAsyncDisposable
     });
     public IReadOnlyList<Guid> UnreadContracts { get { lock (_gate) { ThrowIfFaulted(); return _pending.OfType<ContractsSnapshot>().SelectMany(c => c.Contracts).ToArray(); } } }
     public void SendFunds(double funds) => Send<ShareProgressCliMsg, ShareProgressFundsMsgData>(d => { d.Funds = funds; d.Reason = "Headless"; });
+    public void SendMilestone(string id, string text) => Send<ShareProgressCliMsg, ShareProgressAchievementsMsgData>(d =>
+    {
+        d.Id = id;
+        d.Data = Encoding.UTF8.GetBytes(text);
+        d.NumBytes = d.Data.Length;
+        d.Details = null;
+    });
     public void AcquireContractLock() => Send<LockCliMsg, LockAcquireMsgData>(d => { d.Lock = new LockDefinition(LockType.Contract, Name); d.Force = false; });
     public void LeaveAgency() => Send<AgencyCliMsg, AgencyLeaveMsgData>(_ => { });
     public void RequestSettings() => Send<SettingsCliMsg, SettingsRequestMsgData>(_ => { });
@@ -482,6 +490,7 @@ internal sealed class BotClient : IAsyncDisposable
             .ToDictionary(s => s.Module, s => Encoding.UTF8.GetString(s.Data, 0, s.NumBytes))),
         SettingsReplyMsgData d => new SettingsSnapshot(generation, d.AgencyHideCraft, d.AgencyCommNetPerAgency && d.AgencyCommNetOptIn, d.AgencyLaunchSitesPerAgency && d.AgencyClaimLaunchSites),
         ShareProgressContractsMsgData d => new ContractsSnapshot(generation, d.Contracts.Take(d.ContractCount).Select(c => c.ContractGuid).ToArray()),
+        ShareProgressAchievementsMsgData d => new MilestoneSnapshot(generation, d.Id, Encoding.UTF8.GetString(d.Data, 0, d.NumBytes)),
         ShareProgressFundsMsgData _ => new ProgressSnapshot(generation, "funds"),
         ShareProgressScienceMsgData _ => new ProgressSnapshot(generation, "science"),
         ShareProgressReputationMsgData _ => new ProgressSnapshot(generation, "reputation"),

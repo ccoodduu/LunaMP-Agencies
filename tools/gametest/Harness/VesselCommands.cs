@@ -56,9 +56,13 @@ namespace LmpTestHarness
             return null;
         }
 
+        /// <summary>
+        /// Puts the active vessel the given meters beside another one, optionally so many meters per second slower.
+        /// </summary>
         public static object Rendezvous(string[] args)
         {
-            FlightGlobals.fetch.SetShipOrbitRendezvous(Find(args[0]), new Vector3d(Number(args[1]), 0, 0), Vector3d.zero);
+            var slower = args.Length > 2 ? Number(args[2]) : 0;
+            FlightGlobals.fetch.SetShipOrbitRendezvous(Find(args[0]), new Vector3d(Number(args[1]), 0, 0), new Vector3d(0, -slower, 0));
             return null;
         }
 
@@ -96,6 +100,20 @@ namespace LmpTestHarness
 
         public static object Distance(string[] args) => Vector3.Distance(Middle(FlightGlobals.ActiveVessel), Middle(Find(args[0])));
 
+        /// <summary>
+        /// How far all loaded vessels are from each other, measured in one frame.
+        /// </summary>
+        public static object Distances()
+        {
+            var ships = FlightGlobals.VesselsLoaded.OrderBy(v => v.id).ToList();
+            return new Dictionary<string, object>
+            {
+                ["ut"] = Planetarium.GetUniversalTime(),
+                ["pairs"] = ships.SelectMany((a, i) => ships.Skip(i + 1).Select(b => new { Key = $"{a.id} {b.id}", Value = Vector3.Distance(Middle(a), Middle(b)) }))
+                    .ToDictionary(p => p.Key, p => p.Value),
+            };
+        }
+
         public static object Undock(string[] args)
         {
             var port = FlightGlobals.ActiveVessel.FindPartModulesImplementing<ModuleDockingNode>()
@@ -107,6 +125,9 @@ namespace LmpTestHarness
 
         public static object Ports() => FlightGlobals.VesselsLoaded.SelectMany(v => v.FindPartModulesImplementing<ModuleDockingNode>())
             .Select(p => p.fsm?.currentStateName).ToList();
+
+        public static object PortsOf(Vessel vessel) => vessel.FindPartModulesImplementing<ModuleDockingNode>()
+            .GroupBy(p => p.part.flightID).ToDictionary(g => g.Key, g => g.First().fsm?.currentStateName);
 
         /// <summary>
         /// Moves a kerbal to the other one of two docked vessels.
