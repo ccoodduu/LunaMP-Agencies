@@ -706,6 +706,8 @@ namespace LmpClient.VesselUtilities
             if (HighLogic.CurrentGame?.flightState == null)
                 return VesselLoadOutcome.Failed;
 
+            CrewSeats.KeepOutside(vesselProto);
+
             var reloadingOwnVessel = FlightGlobals.ActiveVessel && vesselProto.vesselID == FlightGlobals.ActiveVessel.id;
             var hadExistingVessel = false;
 

@@ -231,6 +231,7 @@ namespace LmpClient.Systems.VesselProtoSys
                 {
                     if (!keyVal.Value.TryPeek(out var vesselProto)) continue;
                     if (vesselProto.GameTime > TimeSyncSystem.UniversalTime) continue;
+                    VesselRemoveSystem.HandleReceivedRemovals();
 
                     //Delay incoming proto applies briefly after local topology mutations.
                     if (LocalTopologyTracker.IsQuarantined(keyVal.Key, out var firstObservation))

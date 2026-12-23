@@ -107,6 +107,7 @@ namespace LmpClient.Systems.Aboard
         protected override void OnEnabled()
         {
             base.OnEnabled();
+            GameEvents.onAttemptEva.Add(AttemptEva);
             SetupRoutine(new RoutineDefinition(500, RoutineExecution.Update, TakeKerbal));
             SetupRoutine(new RoutineDefinition(100, RoutineExecution.Update, ReportPlace));
             SetupRoutine(new RoutineDefinition(0, RoutineExecution.LateUpdate, ShowOthers));
@@ -117,6 +118,7 @@ namespace LmpClient.Systems.Aboard
         protected override void OnDisabled()
         {
             base.OnDisabled();
+            GameEvents.onAttemptEva.Remove(AttemptEva);
             _others.Clear();
             _bodies.Clear();
             _hatches.Clear();
@@ -173,12 +175,7 @@ namespace LmpClient.Systems.Aboard
 
             var vessel = CurrentVessel;
             if (vessel == null) return;
-            if (KerbalIsAway(vessel, own))
-            {
-                if (vessel == CurrentVessel)
-                    LunaScreenMsg.PostScreenMessage($"{own} is in the part that left. You follow when it is {SafeGap} m away.", 1f, ScreenMessageStyle.UPPER_CENTER);
-                return;
-            }
+            if (KerbalIsAway(vessel, own)) return;
 
             var camera = KerbalOfCamera?.protoCrewMember.name;
             var wanted = AvatarPolicy.Choose(vessel.GetVesselCrew().Select(k => k.name).Where(MayBe), camera != null && IsFree(camera) ? camera : own,
@@ -214,14 +211,21 @@ namespace LmpClient.Systems.Aboard
             }
             if (_kerbalVessel != vessel.id || !VesselCommon.IsSpectating) return false;
 
-            var other = FlightGlobals.VesselsLoaded.FirstOrDefault(v => v != vessel && !v.isEVA && IsCrew(v, own));
+            var other = FlightGlobals.VesselsLoaded.FirstOrDefault(v => v != vessel && IsCrew(v, own));
             if (other == null)
             {
                 _kerbalLeftAt = _kerbalLeftAt ?? Time.realtimeSinceStartup;
                 return Time.realtimeSinceStartup < _kerbalLeftAt + WaitForKerbal;
             }
 
-            if (!LockSystem.LockQuery.ControlLockExists(other.id) && Gap(vessel, other) < SafeGap) return true;
+            // KSP goes there itself as soon as the kerbal is ready.
+            if (other.isEVA) return true;
+
+            if (!LockSystem.LockQuery.ControlLockExists(other.id) && Gap(vessel, other) < SafeGap)
+            {
+                LunaScreenMsg.PostScreenMessage($"{own} is in the part that left. You follow when it is {SafeGap} m away.", 1f, ScreenMessageStyle.UPPER_CENTER);
+                return true;
+            }
 
             LunaLog.Log($"[LMP]: {own} left with vessel {other.id}, following");
             if (KerbalOfCamera != null) CameraManager.Instance.SetCameraFlight();
@@ -237,6 +241,19 @@ namespace LmpClient.Systems.Aboard
             other.parts.Min(o => (p.transform.position - o.transform.position).sqrMagnitude)));
 
         private static bool IsCrew(Vessel vessel, string kerbalName) => vessel.GetVesselCrew().Any(k => k.name == kerbalName);
+
+        /// <summary>
+        /// KSP and FreeIva both ask here before a kerbal goes outside. The pilot may send anybody who is not another player, a passenger
+        /// only the own kerbal.
+        /// </summary>
+        private void AttemptEva(ProtoCrewMember kerbal, Part part, Transform airlock)
+        {
+            if (VesselCommon.IsSpectating ? kerbal.name == OwnKerbal : IsFree(kerbal.name)) return;
+
+            FlightEVA.fetch.overrideEVA = true;
+            LunaScreenMsg.PostScreenMessage(IsFree(kerbal.name) ? $"Only the pilot can send {kerbal.name} outside." : $"{kerbal.name} is another player.",
+                3f, ScreenMessageStyle.UPPER_CENTER);
+        }
 
         private void ReportPlace()
         {

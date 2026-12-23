@@ -63,6 +63,12 @@ namespace LmpClient.Systems.VesselRemoveSys
         #region Public
 
         /// <summary>
+        /// Every system has its own message queue. Call this before the definition of a vessel is applied: a removal that was sent earlier,
+        /// for example of a kerbal that boarded this vessel, has to come first.
+        /// </summary>
+        public void HandleReceivedRemovals() => ReadAndHandleAllReceivedMessages();
+
+        /// <summary>
         /// Clears the dictionary, you should call this method when switching scene
         /// </summary>
         public void ClearSystem()

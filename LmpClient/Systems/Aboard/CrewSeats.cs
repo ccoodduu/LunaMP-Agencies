@@ -43,6 +43,40 @@ namespace LmpClient.Systems.Aboard
             return fits;
         }
 
+        /// <summary>
+        /// A kerbal on EVA is in no other vessel. The player who goes outside sends the kerbal, but the pilot sends the vessel and can
+        /// do so before that news arrives.
+        /// </summary>
+        public static void KeepOutside(ProtoVessel received)
+        {
+            if (received.vesselType == VesselType.EVA)
+            {
+                foreach (var vessel in FlightGlobals.VesselsLoaded.Where(v => v.id != received.vesselID).ToList())
+                    foreach (var kerbal in vessel.GetVesselCrew().Where(k => Of(received).ContainsKey(k.name)).ToList())
+                        GoOutside(vessel, kerbal);
+                return;
+            }
+
+            var outside = new HashSet<string>(FlightGlobals.Vessels.Where(v => v.isEVA && v.id != received.vesselID)
+                .SelectMany(v => v.GetVesselCrew()).Select(k => k.name));
+            foreach (var part in received.protoPartSnapshots)
+                for (var i = part.protoCrewNames.Count - 1; i >= 0; i--)
+                {
+                    if (!outside.Contains(part.protoCrewNames[i])) continue;
+                    LunaLog.Log($"[LMP]: {part.protoCrewNames[i]} is outside, not in {received.vesselName}");
+                    part.RemoveCrew(i);
+                }
+        }
+
+        private static void GoOutside(Vessel vessel, ProtoCrewMember kerbal)
+        {
+            LunaLog.Log($"[LMP]: {kerbal.name} left {vessel.vesselName} for an EVA");
+            StandUp(kerbal);
+            Leave(PartOf(vessel, kerbal), kerbal);
+            SitDown(kerbal, null, null);
+            Vessel.CrewWasModified(vessel);
+        }
+
         public static bool AreSame(ProtoVessel one, ProtoVessel other)
         {
             if (one == null) return false;

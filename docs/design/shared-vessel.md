@@ -6,8 +6,9 @@ Several players aboard one vessel, each with a kerbal of their own. They see eac
 
 - You come aboard as today: switch to the vessel, fly to it from the tracking station, or board it with your kerbal.
   You get a kerbal there: the one you boarded with, else the one you were last, else the first one that nobody has.
-  The camera key takes you to another free kerbal, never to one that another player has. The pilot cannot send another
-  player's kerbal on EVA.
+  The camera key takes you to another free kerbal, never to one that another player has.
+- You can go outside with your own kerbal while another player flies, and board again. KSP's rules for the hatch, the
+  atmosphere and time warp stay. The pilot can also send the kerbals outside that are no player, a passenger cannot.
 - With FreeIva you leave the seat and walk. The others see your kerbal walk, in the same place of the same part. When you
   sit down somewhere else, your kerbal has that seat for everybody.
 - A hatch that one player opens is open for everybody aboard.
@@ -38,6 +39,15 @@ When only the crew of a received vessel changed, the kerbals change seats in pla
 built again, which throws everybody aboard out of their seat. A player who is near but not aboard hears no reports from the
 players inside, so there the received vessel also decides about the players' kerbals. If a rebuild is needed, you are put
 back where you were.
+
+## A passenger goes outside
+
+- The passenger's game does what KSP does on every EVA: it takes the kerbal out of the vessel and sends it as a vessel of its own.
+- Each other game takes the kerbal out of the vessel in place when that news arrives. Nothing is built again, so everybody else
+  stays where they are. The pilot's game then sends the vessel with its new crew, as after every change of the crew.
+- The pilot's game can send the vessel just before it hears of the EVA. So a kerbal that is outside in this game is left out of
+  every vessel that arrives. When a kerbal boards, its removal is applied before the vessel that it boarded.
+- With tooling, the server accepts the EVA and the boarding of a player's own kerbal also while a player of the same agency flies.
 
 ## The same kerbal again
 
@@ -82,5 +92,5 @@ the others walk in every part whose interior the game has loaded, and otherwise 
 
 ## Not in this step
 
-A passenger cannot start an EVA: ask for the controls first. Props held in FreeIva are not shown. KSP saves no seat numbers in a
+Props held in FreeIva are not shown. KSP saves no seat numbers in a
 vessel, so two kerbals without a player can sit in each other's seat on the other screen, in the same part.

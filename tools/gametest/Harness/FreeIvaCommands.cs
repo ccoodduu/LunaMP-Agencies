@@ -36,6 +36,7 @@ namespace LmpTestHarness
                         ["name"] = h.name,
                         ["connected"] = (UnityEngine.Object)AccessTools.Property(h.GetType(), "ConnectedHatch").GetValue(h, null) != null,
                         ["open"] = AccessTools.Property(h.GetType(), "DesiredOpen").GetValue(h, null),
+                        ["outside"] = AccessTools.Property(h.GetType(), "CanEVA").GetValue(h, null),
                     }).ToList();
                 case "open":
                     var hatch = Hatches()[int.Parse(args[1])];

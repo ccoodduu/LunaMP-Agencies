@@ -836,7 +836,7 @@ namespace Server.Agency
                 {
                     RequireActor(client);
                     if (AgencyVesselMap.IsDeleted(message.VesselId) || AgencyVesselMap.IsDeleted(message.EconomyParentVesselId)) throw new InvalidOperationException("Craft was deleted.");
-                    RequireVessel(client, message.EconomyParentVesselId, "EVA registration is not authorized.");
+                    RequireVessel(client, message.EconomyParentVesselId, "EVA registration is not authorized.", message.EconomyEvaCrew);
                     if (string.IsNullOrWhiteSpace(message.EconomyEvaCrew) || vessel.Fields.GetSingle("type")?.Value != "EVA" || VesselStoreSystem.VesselExists(message.VesselId))
                         throw new InvalidOperationException("Invalid EVA registration.");
                     var parentId = message.EconomyParentVesselId;
@@ -886,16 +886,18 @@ namespace Server.Agency
             }
         }
 
-        private static void RequireVessel(ClientStructure client, Guid id, string unauthorized)
+        /// <param name="passenger">The kerbal that goes in or out. Another player may fly the craft when it is the kerbal of this player.</param>
+        private static void RequireVessel(ClientStructure client, Guid id, string unauthorized, string passenger = null)
         {
             if (!VesselStoreSystem.VesselExists(id) || !VesselOwnershipPolicy.CanControl(AgencyVesselMap.Get(id), client.AgencyId)) throw new InvalidOperationException(unauthorized);
+            if (passenger != null && LockSystem.LockQuery.GetAvatarPlayer(passenger) == client.PlayerName) return;
             if (LockSystem.LockQuery.ControlLockExists(id) && !LockSystem.LockQuery.ControlLockBelongsToPlayer(id, client.PlayerName)) throw new InvalidOperationException("Craft is controlled by another pilot.");
         }
 
         private static void BoardEva(EconomyDocument candidate, ClientStructure client, EconomyCommand command)
         {
             RequireVessel(client, command.VesselId, "Craft boarding is not authorized.");
-            RequireVessel(client, command.ParentVesselId, "Craft boarding is not authorized.");
+            RequireVessel(client, command.ParentVesselId, "Craft boarding is not authorized.", command.CrewName);
             if (command.VesselId == command.ParentVesselId || command.VesselData == null || command.VesselData.Length == 0 || command.VesselData.Length > 2 * 1024 * 1024 || string.IsNullOrWhiteSpace(command.CrewName))
                 throw new InvalidOperationException("Invalid boarding envelope.");
             var eva = VesselStoreSystem.CurrentVessels[command.VesselId];

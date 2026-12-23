@@ -368,6 +368,39 @@ namespace ServerTest.Agency
             }
         }
 
+        /// <summary>A passenger may go out and in as the own kerbal while another member of the agency flies, not with a crewmate.</summary>
+        [TestMethod]
+        public void APassengerGoesOutAndInWhileAnotherPlayerFlies()
+        {
+            using (var fixture = new AgencyEconomyTest.Fixture())
+            {
+                var parent = Parent(fixture, 2141, "Bob", "Bill");
+                var pilotLock = new LockDefinition(LockType.Control, Clone(fixture, "pilot", 0).PlayerName, parent);
+                var avatar = new LockDefinition(LockType.Avatar, fixture.Client.PlayerName, "Bob");
+                Assert.IsTrue(LockSystem.AcquireLock(pilotLock, true, out _));
+                Assert.IsTrue(LockSystem.AcquireLock(avatar, false, out _));
+                try
+                {
+                    StringAssert.Contains(Register(fixture, parent, "Bill", 2142).Reason, "another pilot");
+                    var registered = Register(fixture, parent, "Bob", 2143);
+                    Assert.IsTrue(registered.Success, registered.Reason);
+                    VesselStoreSystem.CurrentVessels[parent] = new Server.System.Vessel.Classes.Vessel(Proto(parent, 2141, "Bill"));
+
+                    var boarding = new EconomyCommand { Operation = EconomyOperation.BoardEva, VesselId = registered.VesselId, ParentVesselId = parent, CrewName = "Bob", VesselData = Encoding.UTF8.GetBytes(Proto(parent, 2141, "Bill", "Bob")) };
+                    Assert.IsTrue(LockSystem.ReleaseLock(avatar));
+                    StringAssert.Contains(fixture.Execute(boarding).Reason, "another pilot");
+                    Assert.IsTrue(LockSystem.AcquireLock(avatar, false, out _));
+                    var boarded = fixture.Execute(boarding);
+                    Assert.IsTrue(boarded.Success, boarded.Reason);
+                }
+                finally
+                {
+                    LockSystem.ReleaseLock(avatar);
+                    LockSystem.ReleaseLock(pilotLock);
+                }
+            }
+        }
+
         [TestMethod]
         public void BoardingAndRecoveryNameTheirOwnOperationWhenNotAuthorized()
         {

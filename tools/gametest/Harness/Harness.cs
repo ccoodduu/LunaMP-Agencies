@@ -43,7 +43,7 @@ namespace LmpTestHarness
             _verbs["scene"] = LoadScene;
             _verbs["launch"] = Launch;
             _verbs["crewhome"] = _ => { SendCrewHome(); return null; };
-            _verbs["eva"] = _ => Eva();
+            _verbs["eva"] = Eva;
             _verbs["stand"] = Stand;
             _verbs["gravity"] = Gravity;
             _verbs["bubble"] = a => { SettingsSystem.ServerSettings.SafetyBubbleDistance = float.Parse(a[0], System.Globalization.CultureInfo.InvariantCulture); return null; };
@@ -273,10 +273,13 @@ namespace LmpTestHarness
                 kerbal.rosterStatus = ProtoCrewMember.RosterStatus.Available;
         }
 
-        private static object Eva()
+        /// <summary>
+        /// Sends the first kerbal with a hatch outside, or the given one
+        /// </summary>
+        private static object Eva(string[] args)
         {
-            var part = FlightGlobals.ActiveVessel.parts.First(p => p.protoModuleCrew.Count > 0 && p.airlock != null);
-            var eva = FlightEVA.fetch.spawnEVA(part.protoModuleCrew[0], part, part.airlock, true);
+            var part = FlightGlobals.ActiveVessel.parts.First(p => p.airlock != null && p.protoModuleCrew.Any(k => args.Length == 0 || k.name == args[0]));
+            var eva = FlightEVA.fetch.spawnEVA(args.Length == 0 ? part.protoModuleCrew[0] : part.protoModuleCrew.Find(k => k.name == args[0]), part, part.airlock, true);
             if (eva == null) throw new InvalidOperationException("KSP refused the EVA");
             return eva.vessel.id.ToString();
         }

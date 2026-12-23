@@ -1695,6 +1695,85 @@ def split(games):
         raise AssertionError(f"{before} became {mine} and {theirs}")
 
 
+def spacewalk(games):
+    """B goes outside and comes back while A flies: first through a hatch of FreeIva, then with the EVA button. A stands still all the time, its
+    game does not build the station again when B leaves, and B's kerbal is never in two places. B cannot send A's kerbal outside."""
+    pilot, passenger = games
+    station = station_with_both(games)
+    kerbal, other = (g.send("aboard")["own"] for g in (passenger, pilot))
+    walk(pilot, 1)
+    place = pilot.send("aboard")["feet"]
+    try:
+        passenger.send("eva", other)
+        raise AssertionError(f"{passenger.name} sent {other} outside")
+    except RuntimeError as refused:
+        print(f"     {passenger.name} tries to send {other} outside: {refused}")
+
+    def rebuilds():
+        return pilot.log.read_text(errors="replace").count(f"Reloading vessel {station}")
+
+    def through_a_hatch():
+        walk(passenger, 0.5)
+        for number, hatch in enumerate(passenger.send("freeiva", "hatches")):
+            if hatch["outside"]:
+                passenger.send("freeiva", "open", number)
+                time.sleep(4)
+                if active(passenger)["type"] == "EVA":
+                    print(f"     {kerbal} leaves through {hatch['name']}")
+                    return
+        raise AssertionError("no hatch leads outside")
+
+    def distance(game, outside):
+        a, b = (vessels(game)[v] for v in (station, outside))
+        return math.hypot(meters(a, b) * (1 + a["alt"] / 600_000), a["alt"] - b["alt"])
+
+    def goes_outside(how):
+        before = rebuilds()
+        how()
+        wait("the passenger is outside", 30, lambda: active(passenger)["type"] == "EVA" and not active(passenger)["packed"], passenger)
+        outside = active(passenger)["id"]
+        crews = agree(games, "both see the kerbal outside", 20, lambda v: outside in v and {k: sorted(x["crew"]) for k, x in v.items()})
+        if crews[outside] != [kerbal] or len(crews[station]) != 3 or kerbal in crews[station]:
+            raise AssertionError(f"{kerbal} went outside: {crews}")
+        meanwhile = [distance(g, outside) for g in games]
+        for _ in range(10):
+            time.sleep(1)
+            for game in games:
+                places = [k for k, v in vessels(game).items() if kerbal in v["crew"]]
+                if places != [outside]:
+                    raise AssertionError(f"{game.name} sees {kerbal} in {places}, not only in {outside}")
+        meters_away = [distance(g, outside) for g in games]
+        flies = [{v["control"] for k, v in vessels(g).items() if k == vessel} for g in games for vessel in (station, outside)]
+        stands = apart(pilot.send("aboard")["feet"], place)[0]
+        print(f"     {kerbal} is {[round(m, 1) for m in meanwhile]} m from the station, 10 s later {[round(m, 1) for m in meters_away]} m, "
+              f"the pilot stands {stands * 100:.0f} cm from the old place, {rebuilds() - before} rebuilds")
+        if stands > 0.05 or rebuilds() != before:
+            raise AssertionError("the pilot did not stay in the cabin")
+        if max(meters_away) > 50 or abs(meters_away[0] - meters_away[1]) > 3:
+            raise AssertionError(f"the kerbal does not stay near the station: {meters_away}")
+        if flies != [{f"Player{pilot.name}"}, {f"Player{passenger.name}"}] * 2 or passenger.send("aboard")["own"] != kerbal:
+            raise AssertionError(f"wrong pilots: {flies}")
+
+    def comes_back():
+        passenger.send("tohatch", station)
+        time.sleep(1)
+        passenger.send("board", station)
+        wait("both see the passenger aboard with the same kerbal", 30, lambda: passenger.send("status")["spectating"] and all(
+            g.send("aboard")["crew"].get(kerbal, {}).get("player") == f"Player{passenger.name}" for g in games))
+        stands_again(pilot, place)
+        time.sleep(3)
+
+    goes_outside(through_a_hatch)
+    comes_back()
+    goes_outside(lambda: passenger.send("eva", kerbal))
+    comes_back()
+    walk(passenger, 0.5)
+    time.sleep(1)
+    states = {g.name: g.send("aboard") for g in games}
+    (pilot.run_dir / "spacewalk.json").write_text(json.dumps(states, indent=1))
+    sees_the_other(states, passenger, pilot)
+
+
 def samekerbal(games):
     """B is the same kerbal again after the space center, a new connection and a restart of the server, unless A was it since then."""
     pilot, passenger = games
@@ -1758,7 +1837,7 @@ def samekerbal(games):
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc,
     docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, seat, action_groups, aboard, copilot, board,
-    split, samekerbal)}
+    split, samekerbal, spacewalk)}
 
 
 def health(games):

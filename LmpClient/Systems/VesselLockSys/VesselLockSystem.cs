@@ -101,8 +101,6 @@ namespace LmpClient.Systems.VesselLockSys
             LockSystem.Singleton.AcquireSpectatorLock();
             LockSystem.Singleton.ReleaseAllPlayerSpecifiedLocks(LockType.Control, LockType.Update, LockType.Kerbal, LockType.UnloadedUpdate);
 
-            //Disable "EVA" button
-            HighLogic.CurrentGame.Parameters.Flight.CanEVA = false;
             SpectateEvent.onStartSpectating.Fire();
         }
 
@@ -123,9 +121,6 @@ namespace LmpClient.Systems.VesselLockSys
                 if (!LockSystem.LockQuery.UnloadedUpdateLockExists(vessel.id))
                     LockSystem.Singleton.AcquireUnloadedUpdateLock(vessel.id);
             }
-
-            if (HighLogic.CurrentGame?.Parameters?.Flight != null)
-                HighLogic.CurrentGame.Parameters.Flight.CanEVA = true;
 
             if (PauseMenu.exists && PauseMenu.isOpen)
                 PauseMenu.canSaveAndExit = FlightGlobals.ClearToSave();
