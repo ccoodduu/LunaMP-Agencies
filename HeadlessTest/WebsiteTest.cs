@@ -161,17 +161,18 @@ public class WebsiteTest
     }
 
     [TestMethod]
-    public async Task LoggingOutEndsTheSessionOnTheServerAsync()
+    public async Task TheSessionIsFoundBetweenOtherCookiesAndEndsOnTheServerWithTheLogoutAsync()
     {
         await using var server = await StartAsync();
         using var browser = Browser(server);
         string cookie;
         using (var login = await browser.PostAsync("/api/login", new StringContent(new JObject { ["password"] = Password }.ToString(), Encoding.UTF8, "application/json")))
             cookie = login.Headers.GetValues("Set-Cookie").Single().Split(';')[0];
-        Assert.AreEqual(HttpStatusCode.OK, (await PostAsync(browser, "logout", new { })).Code);
-
         using var thief = new HttpClient(new SocketsHttpHandler { UseCookies = false }) { BaseAddress = browser.BaseAddress };
-        thief.DefaultRequestHeaders.Add("Cookie", cookie);
+        // Cookies of all programs on localhost come together, whatever their port.
+        thief.DefaultRequestHeaders.Add("Cookie", $"token=YWJj==; empty=; {cookie}; other=a=b");
+        Assert.AreEqual(HttpStatusCode.OK, (await PostAsync(thief, "save", new { })).Code);
+        Assert.AreEqual(HttpStatusCode.OK, (await PostAsync(browser, "logout", new { })).Code);
         Assert.AreEqual(HttpStatusCode.Unauthorized, (await PostAsync(thief, "save", new { })).Code);
     }
 
