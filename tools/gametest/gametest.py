@@ -4315,7 +4315,7 @@ def build_together(games):
     own = f"Own {time.time():.0f}"
     second.send("craftname", own)
     time.sleep(1)
-    click(first, "Build together", "share")
+    click(first, "Build together", "shareopen")
     wait("B hears of it", 10, lambda: [c["players"] for c in second.send("craft")["shared"]] == [[names[0]]], second)
     second.send("window", True)
     second.shot("a craft to join", whole_screen=True)
@@ -4451,7 +4451,7 @@ def build_large(games):
     first.until("editor", 90, lambda s: s["scene"] == "EDITOR")
     wait("the craft is there", 60, lambda: len(first.send("craft")["parts"] or ()) == 126, first)
     time.sleep(3)
-    first.send("share")
+    first.send("shareopen")
     wait("B hears of it", 20, lambda: second.send("craft")["shared"], second)
     second.send("sharejoin", f"Player{first.name}")
     large = same_craft(games, "B has joined", 126, 60)
