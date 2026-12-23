@@ -25,13 +25,15 @@ Valve's relay when there is no direct way). We use that and ship no Steam librar
 ## The five questions
 
 - **What the player sees.** *Join game* and invitations in Steam; friends who can be joined in our connection window; a list of friends to invite
-  while playing. Outside the main menu the game asks first, then saves and leaves like KSP's own menu. If joining fails, one sentence says why.
+  while playing. Outside the main menu the game asks first, then saves and leaves like KSP's own menu; from the editor
+  the player goes to the main menu first, because of an unsaved craft. If joining fails, one sentence says why.
 - **Who decides.** The player: a setting says whether friends, only those whom they invited, or nobody may join through their game. Others get
   no answer. The server's host: with `SteamOnlyThroughHost` in `GeneralSettings.xml` only a player on the server's own computer can bring
-  friends; off by default. The server still decides who may play. Its password is asked of the guest once and not passed on by the friend.
+  friends, connected to an address of that computer; off by default. The server still decides who may play. Its password is asked of the
+  guest once for each server of a friend, and the friend does not pass it on.
 - **Messages.** The server's setting is one bit at the end of LMP's settings, written only when it is on, so other versions still understand each
-  other. Between the two games over Steam: `Hello` (version), `Welcome` (public address of the server or none), `Refused` (reason), `Data`
-  (packet, part, parts) and `Bye`, each with a random number that the guest chose for this connection. Nothing is saved on the server.
+  other. Between the two games over Steam: `Hello` (version; repeated, so that a guest whose LMP is silent does not count as gone), `Welcome`
+  (a random number for the server, and its public address or none), `Refused` (reason), `Data` (packet, part, parts) and `Bye`, each with a random number that the guest chose for this connection. Nothing is saved on the server.
 - **A player who joins later** is not affected. When the friend leaves, `Bye` tells the guest. Without it, LMP's own timeout ends the connection,
   and the friend's game forgets a guest that was silent for as long. A guest cannot bring guests; Steam then shows no *Join game*.
 - **A player without Steam** plays with everybody else as before, and joins by address.
@@ -48,6 +50,7 @@ Valve's relay when there is no direct way). We use that and ship no Steam librar
   with KSP's app id. Without Steam the window says so.
 - With KSP closed, *Join game* starts the copy in the Steam folder, through KSP's launcher. If LMP is in another copy, or the launcher drops
   what Steam passes on, the player starts the game and joins from the list in our window.
+- If Steam is closed while KSP runs, joining through Steam only works again after a new start of KSP.
 - A friend who came from LMP's server list may have reached the server only by a hole in its router (NAT punching), which our new socket does not have.
   Then the guest gets "the server does not answer" and uses the server list too.
 

@@ -93,17 +93,7 @@ namespace LmpClient.Network
                     {
                         var client = NetworkMain.ClientConnection;
 
-                        if (client.Status == NetPeerStatus.NotRunning)
-                        {
-                            LunaLog.Log("[LMP]: Starting client");
-                            client.Start();
-                        }
-
-                        while (client.Status != NetPeerStatus.Running)
-                        {
-                            // Still trying to start up
-                            Thread.Sleep(50);
-                        }
+                        client.StartAndWait();
 
                         var outMsg = client.CreateMessage(password.GetByteCount());
                         outMsg.Write(password);
@@ -124,6 +114,9 @@ namespace LmpClient.Network
                             Thread.Sleep(50);
                         }
 
+                        // The next attempt can have begun already, and this one must not end it.
+                        if (attempt != Volatile.Read(ref _attempt)) return;
+
                         if (client.ConnectionStatus == NetConnectionStatus.Connected)
                         {
                             LunaLog.Log($"[LMP]: Connected to {endpoint.Address}:{endpoint.Port}");
@@ -142,7 +135,6 @@ namespace LmpClient.Network
                     }
                 }
 
-                // The next attempt can have begun already.
                 if (attempt == Volatile.Read(ref _attempt) && MainSystem.NetworkState < ClientState.Connected)
                 {
                     Disconnect(MainSystem.NetworkState == ClientState.Connecting ? "Initial connection timeout" : "Cancelled connection");

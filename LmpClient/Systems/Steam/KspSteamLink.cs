@@ -14,7 +14,7 @@ namespace LmpClient.Systems.Steam
     {
         private const uint KspAppId = 220200;
 
-        private static int _triedProcess;
+        private static (int Process, int User) _tried;
 
         private readonly bool _startedHere;
         private readonly List<object> _callbacks = new List<object>();
@@ -35,40 +35,47 @@ namespace LmpClient.Systems.Steam
             }));
         }
 
+        /// <summary>Steam runs, but refuses, for example because this account does not have KSP.</summary>
+        public static bool Refused { get; private set; }
+
         /// <summary>
-        /// Answers null when Steam does not run or does not know the game.
+        /// Answers null when Steam does not run, nobody is logged in, or it refuses.
         /// </summary>
         public static ISteamLink TryStart()
         {
             if (SteamManager.Initialized) return new KspSteamLink(false);
 
             // KSP leaves Steam alone in a copy outside the Steam folder.
-            var process = SteamProcess();
-            if (process == 0 || process == _triedProcess) return null;
+            var steam = RunningSteam();
+            if (steam == _tried) return null;
 
-            _triedProcess = process;
+            _tried = steam;
+            Refused = false;
+            if (steam.Process == 0 || steam.User == 0) return null;
+
             Environment.SetEnvironmentVariable("SteamAppId", KspAppId.ToString());
             if (Packsize.Test() && DllCheck.Test() && SteamAPI.Init()) return new KspSteamLink(true);
 
             LunaLog.LogWarning("[LMP]: Steam runs, but does not start for this game");
+            Refused = true;
             return null;
         }
 
         /// <summary>
-        /// Or 0. Windows only, where Steam writes it down.
+        /// Zeros without Steam, and no user until somebody is logged in. Windows only, where Steam writes it down.
         /// </summary>
-        private static int SteamProcess()
+        private static (int Process, int User) RunningSteam()
         {
             using (var key = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam\ActiveProcess"))
             {
-                if (!(key?.GetValue("pid") is int process) || process == 0) return 0;
+                if (!(key?.GetValue("pid") is int process) || process == 0) return default((int, int));
                 try
                 {
-                    using (Process.GetProcessById(process)) return process;
+                    using (Process.GetProcessById(process)) return (process, key.GetValue("ActiveUser") as int? ?? 0);
                 }
                 catch (ArgumentException)
                 {
-                    return 0;
+                    return default((int, int));
                 }
             }
         }

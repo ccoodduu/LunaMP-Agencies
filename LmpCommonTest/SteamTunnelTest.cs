@@ -69,6 +69,13 @@ namespace LmpCommonTest
             Assert.IsNull(rules.Refuses, "the host plays on the computer of the server");
             rules.Plays(new IPEndPoint(IPAddress.Loopback.MapToIPv6(), 8800), false, true);
             Assert.IsNull(rules.Refuses, "Lidgren writes 127.0.0.1 as ::ffff:127.0.0.1");
+
+            var home = IPAddress.Parse("192.168.1.5");
+            rules = new SteamRules(address => address.Equals(home));
+            rules.Plays(new IPEndPoint(home, 8800), false, true);
+            Assert.IsNull(rules.Refuses, "the host uses the address in the home network");
+            rules.Plays(new IPEndPoint(IPAddress.Parse("192.168.1.6"), 8800), false, true);
+            Assert.AreEqual(SteamRefusal.OnlyThroughHost, rules.Refuses);
             foreach (var onlyThroughHost in new[] { true, false })
             {
                 rules.Plays(Local, true, onlyThroughHost);
@@ -114,7 +121,7 @@ namespace LmpCommonTest
         [DataRow("2a00:1450:400f::1", true)]
         public void OnlyAnAddressOnTheInternetIsTold(string address, bool told)
         {
-            var frame = TunnelFrame.Welcome(7, new IPEndPoint(IPAddress.Parse(address), 8801));
+            var frame = TunnelFrame.Welcome(7, 9, new IPEndPoint(IPAddress.Parse(address), 8801));
             var server = TunnelFrame.PublicServer(frame, frame.Length);
             Assert.AreEqual(told ? new IPEndPoint(TunnelFrame.Unmapped(IPAddress.Parse(address)), 8801) : null, server);
         }
@@ -122,8 +129,8 @@ namespace LmpCommonTest
         [TestMethod]
         public void AnAddressThatIsNotOnTheInternetIsNotBelieved()
         {
-            var frame = TunnelFrame.Welcome(7, Remote);
-            new byte[] { 192, 168, 1, 1 }.CopyTo(frame, 5);
+            var frame = TunnelFrame.Welcome(7, 9, Remote);
+            new byte[] { 192, 168, 1, 1 }.CopyTo(frame, 9);
             Assert.IsNull(TunnelFrame.PublicServer(frame, frame.Length));
             Assert.IsNull(TunnelFrame.PublicServer(frame, 5));
             Assert.IsNull(TunnelFrame.PublicServer(frame, 6));
@@ -303,6 +310,12 @@ namespace LmpCommonTest
             var welcome = Ask(Guest);
             Assert.AreEqual(SteamGuestState.Open, welcome.State);
             Assert.AreEqual(Remote, welcome.PublicServer);
+            var number = welcome.ServerNumber;
+            rules.Plays(Local, false, false);
+            Assert.AreNotEqual(number, Ask(Guest).ServerNumber, "another server");
+            rules.Plays(null, false, false);
+            rules.Plays(Remote, false, false);
+            Assert.AreEqual(number, Ask(Guest).ServerNumber, "the first one again");
 
             rules.Guests = SteamGuests.Invited;
             Assert.AreEqual(SteamGuestState.NoAnswer, Ask(Guest).State);
@@ -325,7 +338,7 @@ namespace LmpCommonTest
             var steam = new FakeSteam(0);
             var rules = new SteamRules();
             rules.Plays(Remote, false, false);
-            using var host = new SteamHost(steam.Of(Host), rules, TimeSpan.FromSeconds(1), Console.WriteLine);
+            using var host = new SteamHost(steam.Of(Host), rules, TimeSpan.FromSeconds(3), Console.WriteLine);
             Account first = steam.Of(Guest), second = steam.Of(Guest);
             using var crashed = new SteamGuest(first, Host, TimeSpan.FromSeconds(5), Console.WriteLine);
             WaitFor("open", () => crashed.State == SteamGuestState.Open);
@@ -333,8 +346,10 @@ namespace LmpCommonTest
             using var back = new SteamGuest(second, Host, TimeSpan.FromSeconds(5), Console.WriteLine);
             WaitFor("open again", () => back.State == SteamGuestState.Open);
             Assert.AreEqual(1, host.Guests);
+            Thread.Sleep(4000);
+            Assert.AreEqual(1, host.Guests, "LMP says nothing yet, but the guest is there");
             second.Unplugged = true;
-            WaitFor("silence ends it", () => host.Guests == 0, 5);
+            WaitFor("silence ends it", () => host.Guests == 0, 6);
         }
 
         private static NetClient Join(SteamGuest guest)

@@ -3,6 +3,7 @@
 <SteamText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
   <Friends>Steam friends:</Friends>
   <NoSteam>Start Steam to join a friend.</NoSteam>
+  <SteamRefuses>Steam does not start for KSP. Does this Steam account have the game?</SteamRefuses>
   <NobodyPlays>Nobody can be joined right now.</NobodyPlays>
   <Join>Join</Join>
   <Cancel>Cancel</Cancel>

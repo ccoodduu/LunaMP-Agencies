@@ -30,7 +30,8 @@ Your own savegames are not touched. The shared game is in `saves/LunaMultiplayer
    `Shared` (one time for everybody, a warp needs everybody's consent) or `Subspace` (everybody warps alone).
    `DlcMakingHistory` and `DlcBreakingGround` in `GeneralSettings.xml` say which DLCs belong to the game. With `true` nobody can
    join without that DLC. With `false`, the default, those who own it cannot use its parts, suits and launch sites.
-   With `SteamOnlyThroughHost` set to `true` players cannot bring their Steam friends, only you can, from this computer.
+   With `SteamOnlyThroughHost` set to `true` players cannot bring their Steam friends. Only you can, when you play on this
+   computer and connect to `127.0.0.1` or its address in your home network, not to the public address of your router.
 4. Start it again with `dotnet Server.dll`. Steam friends join through your game. Others on the internet need UDP port 8800 forwarded to
    this computer, or a common VPN.
 5. To make sure that everybody has the same mods, join with yours and type `/requiremods YourPlayerName` in the window of the server.

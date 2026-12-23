@@ -33,7 +33,7 @@ namespace LmpClient.Systems.Steam
         /// <summary>How long we go on answering friends while nobody can join.</summary>
         private const float SecondsToAnswer = 30;
 
-        private readonly Dictionary<ulong, string> _passwords = new Dictionary<ulong, string>();
+        private readonly Dictionary<(ulong Friend, uint Server), string> _passwords = new Dictionary<(ulong, uint), string>();
         private ulong? _commandLineFriend;
         private bool _broken;
         private float _nextLook;
@@ -45,6 +45,7 @@ namespace LmpClient.Systems.Steam
         private bool _throughFriend;
         private Step _step;
         private ulong _friend;
+        private uint _server;
 
         public SteamSystem() => SetupRoutine(new RoutineDefinition(0, RoutineExecution.Update, FollowSteam));
 
@@ -53,6 +54,9 @@ namespace LmpClient.Systems.Steam
 
         /// <summary>Or null without Steam.</summary>
         public ISteamLink Link { get; private set; }
+
+        /// <summary>What the player has to do about it.</summary>
+        public static string WhyNoSteam => KspSteamLink.Refused ? Text.SteamRefuses : Text.NoSteam;
         public SteamRules Rules { get; } = new SteamRules();
         public List<SteamFriend> Friends { get; private set; } = new List<SteamFriend>();
 
@@ -139,12 +143,13 @@ namespace LmpClient.Systems.Steam
 
         private void Look()
         {
-            if (HighLogic.LoadedScene < GameScenes.MAINMENU || Time.realtimeSinceStartup < _nextLook) return;
+            if (Time.realtimeSinceStartup < _nextLook) return;
             _nextLook = Time.realtimeSinceStartup + SecondsBetweenLooks;
 
             if (Link == null)
             {
-                var link = HighLogic.LoadedScene == GameScenes.MAINMENU ? KspSteamLink.TryStart() : null;
+                // An invitation can come while KSP still loads.
+                var link = SteamManager.Initialized || HighLogic.LoadedScene == GameScenes.MAINMENU ? KspSteamLink.TryStart() : null;
                 if (link != null) Use(link);
             }
 
@@ -216,25 +221,27 @@ namespace LmpClient.Systems.Steam
             Join(friend);
         }
 
-        /// <param name="password">Of the server, or null for the one that was used last</param>
-        public void Join(ulong friend, string password = null)
+        public void Join(ulong friend)
         {
             if (Link == null || !Link.IsFriend(friend))
             {
-                Say(Link == null ? Text.NoSteam : Text.NoFriend);
+                Say(Link == null ? WhyNoSteam : Text.NoFriend);
                 return;
             }
 
-            if (password != null) _passwords[friend] = password;
             NeedsPassword = false;
             if (InGame) AskPlayer(friend);
             else Begin(friend);
         }
 
         /// <summary>
-        /// The same friend once more, with the password that the server wanted.
+        /// The same friend once more, with the password that the server wanted. If the friend is on another server now, that one does not get it.
         /// </summary>
-        public void JoinAgain(string password) => Join(_friend, password);
+        public void JoinAgain(string password)
+        {
+            _passwords[(_friend, _server)] = password;
+            Join(_friend);
+        }
 
         private void AskPlayer(ulong friend)
         {
@@ -259,13 +266,17 @@ namespace LmpClient.Systems.Steam
         }
 
         /// <summary>
-        /// Saves a game without multiplayer first, like the button in KSP's own menu. Where that one is not there or grey, the player has to
-        /// come to the main menu.
+        /// Saves a game without multiplayer first, like the button in KSP's own menu. Where that one is not there or grey, and in the editor with
+        /// its unsaved craft, the player has to come to the main menu.
         /// </summary>
         private static void LeaveGame(string friendName)
         {
             var scene = HighLogic.LoadedScene;
-            if (MainSystem.NetworkState >= ClientState.Running)
+            if (scene == GameScenes.EDITOR)
+            {
+                LunaScreenMsg.PostScreenMessage(string.Format(Text.LeaveFirst, friendName), 10, ScreenMessageStyle.UPPER_CENTER);
+            }
+            else if (MainSystem.NetworkState >= ClientState.Running)
             {
                 MainSystem.Singleton.DisconnectFromGame();
             }
@@ -305,6 +316,9 @@ namespace LmpClient.Systems.Steam
                     _step = Step.Ask;
                     MainSystem.Singleton.Status = string.Format(Text.Waiting, FriendName);
                     break;
+                case Step.Ask when MainSystem.NetworkState != ClientState.Disconnected:
+                    GiveUp(null); // the player joined another server meanwhile
+                    break;
                 case Step.Ask when _guest.State == SteamGuestState.Open && _guest.PublicServer != null:
                     Connect(Step.ConnectDirectly, _guest.PublicServer);
                     break;
@@ -325,7 +339,8 @@ namespace LmpClient.Systems.Steam
         {
             _step = step;
             _throughFriend = step == Step.ConnectThroughFriend;
-            _passwords.TryGetValue(_friend, out var password);
+            _server = _guest.ServerNumber;
+            _passwords.TryGetValue((_friend, _server), out var password);
             NetworkConnection.ConnectToServer(new[] { server }, password ?? "");
         }
 

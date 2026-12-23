@@ -3,6 +3,7 @@
 <SteamText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
   <Friends>Steam-venner:</Friends>
   <NoSteam>Start Steam for at joine en ven.</NoSteam>
+  <SteamRefuses>Steam starter ikke for KSP. Har denne Steam-konto spillet?</SteamRefuses>
   <NobodyPlays>Der er ingen at joine lige nu.</NobodyPlays>
   <Join>Join</Join>
   <Cancel>Annuller</Cancel>
