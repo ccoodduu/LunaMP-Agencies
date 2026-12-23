@@ -240,6 +240,10 @@ namespace LmpCommonTest
             Assert.AreEqual("fin_8_9 is missing", Fault(c => Part(c, "pod_1").Values.Add(new KeyValuePair<string, string>("sym", "fin_8_9"))));
             Assert.AreEqual("the number of lamp_3 is wrong", Fault(c => Put(c, "lamp_3", "pod_1", "1,10,0")));
             Assert.AreEqual("A part without a place", Fault(c => Set(c, "pod_1", "pos", "NaN,1,2")));
+            Assert.AreEqual("istg = x means nothing", Fault(c => Set(c, "engine_3", "istg", "x")));
+            Assert.AreEqual("symMethod = Round means nothing", Fault(c => Part(c, "tank_2").Values.Add(new KeyValuePair<string, string>("symMethod", "Round"))));
+            Assert.AreEqual("attN = bottom means nothing", Fault(c => Part(c, "tank_2").Values.Add(new KeyValuePair<string, string>("attN", "bottom"))));
+            Assert.AreEqual("type = Hangar means nothing", Fault(c => c.Values[1] = new KeyValuePair<string, string>("type", "Hangar")));
         }
 
         [TestMethod]
@@ -392,7 +396,7 @@ PART
             var values = Part(craft, parent).Values;
             values.Insert(values.FindLastIndex(v => v.Key == "istg" || v.Key == "link") + 1, new KeyValuePair<string, string>("link", id));
             var part = new CraftNode { Name = "PART" };
-            foreach (var value in new[] { "part=" + id, "pos=" + position, "rot=0,0,0,1", "istg=0", $"srfN=srfAttach,{parent},,0|0|0" })
+            foreach (var value in new[] { "part=" + id, "pos=" + position, "rot=0,0,0,1", "istg=0", $"srfN=srfAttach,{parent},,0|0|0,0|0|0,0|0|0" })
                 part.Values.Add(new KeyValuePair<string, string>(value.Substring(0, value.IndexOf('=')), value.Substring(value.IndexOf('=') + 1)));
             craft.Nodes.Add(part);
         }

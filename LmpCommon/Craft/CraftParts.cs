@@ -89,19 +89,19 @@ namespace LmpCommon.Craft
 
         public static bool IsAttachment(string key) => key == "pos" || key == "rot" || AttachmentKeys.Contains(key);
 
-        // bottom,solidBooster.sm.v2_4294392496_0|-0.4|0_... or bottom,Null_0_0|-0.4|0_...
+        // bottom,solidBooster.sm.v2_4294392496_0|-0.4|0_... or bottom,Null_0_0|-0.4|0_..., in old crafts without the place
         public static string NodeName(string node) => node.Substring(0, node.IndexOf(',') + 1).TrimEnd(',');
 
         public static string Occupant(string node)
         {
             var words = node.Substring(node.IndexOf(',') + 1).Split(new[] { '_' }, 3);
-            return words.Length < 3 || words[0] == "Null" ? null : words[0] + "_" + words[1];
+            return words.Length < 2 || words[0] == "Null" ? null : words[0] + "_" + words[1];
         }
 
         public static string WithOccupant(string node, string part)
         {
             var words = node.Substring(node.IndexOf(',') + 1).Split(new[] { '_' }, 3);
-            return words.Length < 3 ? node : NodeName(node) + "," + (part ?? Nobody) + "_" + words[2];
+            return NodeName(node) + "," + (part ?? Nobody) + (words.Length < 3 ? string.Empty : "_" + words[2]);
         }
     }
 }

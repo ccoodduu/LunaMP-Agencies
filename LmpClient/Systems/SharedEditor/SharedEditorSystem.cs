@@ -299,7 +299,7 @@ namespace LmpClient.Systems.SharedEditor
                 if (EditorCraft.TakeOff(id, out var isInHand) is string title)
                     Say($"{_author} was faster at the place of your {title}. It is {(isInHand ? "in your hand" : "beside the craft")}.");
 
-            if (!Load(news)) return;
+            if (!Load(news, own)) return;
             _nextLoad = Time.realtimeSinceStartup + BetweenLoads;
             SendChange();
         }
@@ -313,17 +313,18 @@ namespace LmpClient.Systems.SharedEditor
             if (_session.HasNews) LoadNews();
             if (!IsBuilding) return;
 
-            var craft = _session.Undo(EditorCraft.Save(), EditorCraft.InHand());
+            var own = EditorCraft.Save();
+            var craft = _session.Undo(own, EditorCraft.InHand());
             if (craft == null) Say("You have nothing to take back, or the part is still in your hand.");
-            else if (Load(craft)) LookIn(0);
+            else if (Load(craft, own)) LookIn(0);
         }
 
-        private bool Load(string craft)
+        private bool Load(string craft, string own)
         {
             try
             {
                 var began = Time.realtimeSinceStartup;
-                EditorCraft.Load(craft);
+                EditorCraft.Load(craft, own);
                 _session.Loaded(EditorCraft.Save());
                 _settledAt = Time.frameCount + FramesToSettle;
                 LunaLog.Log($"[LMP]: Loaded number {_session.Number} of the common craft in {(Time.realtimeSinceStartup - began) * 1000:0} ms");

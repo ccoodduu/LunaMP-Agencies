@@ -24,9 +24,11 @@ namespace LmpCommon.Craft
         public static string FindFault(string craft, Func<string, bool> isKnown)
         {
             CraftParts parts;
+            CraftNode node;
             try
             {
-                parts = new CraftParts(CraftNode.Parse(craft));
+                node = CraftNode.Parse(craft);
+                parts = new CraftParts(node);
                 foreach (var id in parts.Order) parts.PlaceOf(id);
             }
             catch (FormatException e)
@@ -35,6 +37,8 @@ namespace LmpCommon.Craft
             }
 
             if (parts.Order.Count == 0) return "it has no parts";
+
+            if (CraftFields.FindFault(node) is string value) return $"{value} means nothing";
 
             var unknown = parts.Order.Select(PartName).Distinct().Where(name => !isKnown(name)).ToArray();
             if (unknown.Length > 0) return $"your game does not have {string.Join(", ", unknown)}";

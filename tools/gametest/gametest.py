@@ -3635,6 +3635,26 @@ def build_together(games):
     second.send("partput", tank, "bottom", "top")
     same_craft(games, "B put the engine back", 7)
 
+    first.send("partroot", tank)
+    if same_craft(games, "A chose the tank as the root", 7)["root"] != tank:
+        raise AssertionError("the root is still the pod")
+    second.send("partroot", pod)
+    same_craft(games, "B chose the pod again", 7)
+
+    second.send("craftfails")
+    fin = first.send("partnew", "basicFin")
+    first.send("partput", tank, 300, 0)
+    wait("B does not take part any longer", 10, lambda: not second.send("craft")["building"], second)
+    alone = second.send("craft")
+    print(f"     B could not load the craft and has {len(alone['parts'])} parts, {alone['beside']} beside it")
+    if len(alone["parts"]) != 7 or alone["beside"] or alone["root"] != pod:
+        raise AssertionError("B has not got the own craft back")
+    second.send("sharejoin", names[0])
+    same_craft(games, "B is there again, after the failed load", 8)
+    first.send("partpick", fin)
+    first.send("partdelete")
+    same_craft(games, "A took the fin away", 7)
+
     foreign = first.send("partnew", DLC_PART)
     first.send("partput", tank, 45, 0)
     wait("B does not take part any longer", 10, lambda: not second.send("craft")["building"], second)

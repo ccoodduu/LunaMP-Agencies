@@ -25,6 +25,8 @@ namespace LmpTestHarness
             verbs["craftsave"] = _ => { AccessTools.Method(typeof(EditorLogic), "saveShip", Type.EmptyTypes).Invoke(Editor, null); return null; };
             verbs["craftnew"] = _ => { AccessTools.Method(typeof(EditorLogic), "OnNewShipConfirm").Invoke(Editor, null); return null; };
             verbs["craftundo"] = _ => { AccessTools.Method(typeof(EditorLogic), "RestoreState").Invoke(Editor, new object[] { -1 }); return null; };
+            verbs["craftfails"] = _ => { _nextLoadFails = true; return null; };
+            verbs["partroot"] = NewRoot;
             verbs["craftlaunch"] = _ => { Editor.launchVessel(); return null; };
             verbs["partnew"] = NewPart;
             verbs["partput"] = Put;
@@ -36,6 +38,30 @@ namespace LmpTestHarness
             verbs["share"] = _ => { Shared.Open(); return null; };
             verbs["sharejoin"] = a => { Shared.Join(Shared.Crafts.First(c => c.Players.Contains(a[0]))); return null; };
             verbs["shareleave"] = _ => { Shared.Leave(false); return null; };
+        }
+
+        private static bool _nextLoadFails;
+
+        /// <summary>KSP throws in the middle of a craft when it cannot read a value, and leaves the parts that it has made so far.</summary>
+        [HarmonyPatch(typeof(ShipConstruct), nameof(ShipConstruct.LoadShip), typeof(ConfigNode))]
+        private static class FailedLoad
+        {
+            private static void Postfix()
+            {
+                if (!_nextLoadFails) return;
+                _nextLoadFails = false;
+                throw new FormatException("The test wants this load to fail");
+            }
+        }
+
+        /// <summary>What the root tool does when the player clicks the new root, and puts the craft down again</summary>
+        private static object NewRoot(string[] args)
+        {
+            var part = Find(args[0]);
+            if (!EditorReRootUtil.MakeRoot(part, EditorLogic.RootPart)) throw new InvalidOperationException($"{args[0]} cannot be the root");
+            AccessTools.Field(typeof(EditorLogic), "rootPart").SetValue(Editor, part);
+            Editor.SetBackup();
+            return null;
         }
 
         private static object Craft() => new
@@ -56,7 +82,7 @@ namespace LmpTestHarness
                 nodes = p.attachNodes.Where(n => n.attachedPart != null).ToDictionary(n => n.id, n => Id(n.attachedPart)),
                 fuel = p.Resources.Select(r => Math.Round(r.amount, 2)).ToList(),
             }),
-            root = Editor?.ship.parts.Count > 0 ? Id(Editor.ship.parts[0]) : null,
+            root = Editor?.ship.parts.Count > 0 ? Id(Editor.ship.parts[0].localRoot) : null,
             hand = Editor == null || EditorLogic.SelectedPart == null || Editor.ship.parts.Contains(EditorLogic.SelectedPart) ? null : Id(EditorLogic.SelectedPart),
             beside = Editor == null ? 0 : Part.allParts.Count(p => p != null && p.partInfo != null && !Editor.ship.parts.Contains(p)),
             crew = ShipConstruction.ShipManifest?.GetAllCrew(false).Where(k => k != null).Select(k => k.name).ToList(),

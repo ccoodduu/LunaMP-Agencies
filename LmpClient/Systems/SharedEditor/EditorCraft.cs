@@ -78,15 +78,34 @@ namespace LmpClient.Systems.SharedEditor
         }
 
         /// <summary>
-        /// Puts the craft in the place of the one in the editor. The caller has checked it: KSP destroys the old one first.
+        /// Puts the craft in the place of the one in the editor. KSP destroys that one first, so when it cannot load the new one, the player gets
+        /// the own one again and the exception goes on.
         /// </summary>
-        public static void Load(string craft)
+        public static void Load(string craft, string own)
         {
             IsLoading = true;
+            var loose = new HashSet<Part>(Beside());
             try
             {
                 ThrowAway(CraftCheck.PartsOf(craft));
                 Replace(craft);
+            }
+            catch (Exception)
+            {
+                foreach (var part in Part.allParts.Where(p => p != null && !loose.Contains(p)).ToList())
+                {
+                    if (part == null) continue; // It went with the one it hung on.
+                    FlightGlobals.PersistentLoadedPartIds.Remove(part.persistentId);
+                    UnityEngine.Object.DestroyImmediate(part.gameObject);
+                }
+                Editor.ship.parts.Clear();
+
+                if (CraftCheck.HasParts(own))
+                {
+                    ThrowAway(CraftCheck.PartsOf(own));
+                    Replace(own);
+                }
+                throw;
             }
             finally
             {
@@ -121,6 +140,10 @@ namespace LmpClient.Systems.SharedEditor
             var bytes = Encoding.UTF8.GetBytes(craft);
             ShipConstruction.backups.Add(bytes.DeserializeToConfigNode(bytes.Length));
             RestoreState.Invoke(Editor, new object[] { 1 });
+
+            // KSP says nothing when it stops in the middle.
+            var expected = CraftCheck.PartsOf(craft).Count;
+            if (Editor.ship.parts.Count != expected) throw new InvalidDataException($"KSP loaded {Editor.ship.parts.Count} of {expected} parts");
 
             Editor.shipNameField.text = Localizer.Format(Editor.ship.shipName);
             Editor.shipDescriptionField.text = Localizer.Format(Editor.ship.shipDescription);
