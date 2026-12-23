@@ -25,6 +25,7 @@ Dockerfile*
 docker-compose.yml
 
 data/
+universe-*.tar.gz
 TestResults/
 Artifacts/
 tools/gametest/

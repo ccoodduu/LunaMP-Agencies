@@ -27,10 +27,11 @@ Copy the zip to the machine, for example with `scp LunaMultiplayer-Agencies-Serv
 sudo apt install -y unzip
 mkdir lunamultiplayer && cd lunamultiplayer
 unzip ../LunaMultiplayer-Agencies-Server-*.zip
-sudo install -d -o 1000 -g 1000 data
+sudo install -d -m 700 -o 1000 -g 1000 data
 ```
 
-All other commands are typed in this folder. `data` holds everything that is yours:
+All other commands are typed in this folder. `data` holds everything that is yours. Other users of the machine cannot read it, because your
+passwords are in it:
 
 | Folder in `data` | What it is |
 |---|---|
@@ -112,7 +113,7 @@ Do this before every update, and keep a copy on another machine:
 
 ```bash
 sudo docker compose stop
-sudo tar czf universe-$(date +%F).tar.gz data
+sudo sh -c 'umask 077; tar czf universe-$(date +%F).tar.gz data'
 sudo docker compose start
 ```
 
