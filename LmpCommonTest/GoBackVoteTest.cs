@@ -121,6 +121,7 @@ namespace LmpCommonTest
                 Assert.AreEqual((place.Scene, place.VesselId, place.Kerbal, place.Flies), (read.Scene, read.VesselId, read.Kerbal, read.Flies));
             }
 
+            Assert.AreEqual(1, new PlayerPlace { Scene = PlaceScene.Flight, Kerbal = "Bob\nVessels = 7" }.ToString().Split('\n').Length);
             foreach (var nonsense in new[] { null, "", "7", "Somewhere", "Flight", "Flight; x; pilot; Bob" }) Assert.IsNull(PlayerPlace.Parse(nonsense), nonsense);
         }
     }

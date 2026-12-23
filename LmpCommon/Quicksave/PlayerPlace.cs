@@ -18,7 +18,8 @@ namespace LmpCommon.Quicksave
         /// <summary>The player had the controls of the vessel</summary>
         public bool Flies;
 
-        public override string ToString() => Scene != PlaceScene.Flight ? Scene.ToString() : $"{Scene}; {VesselId}; {(Flies ? "pilot" : "aboard")}; {Kerbal}";
+        /// <summary>One line, because it is one in the file of the restore point</summary>
+        public override string ToString() => Scene != PlaceScene.Flight ? Scene.ToString() : $"{Scene}; {VesselId}; {(Flies ? "pilot" : "aboard")}; {Kerbal.Replace('\n', ' ').Replace('\r', ' ')}";
 
         /// <summary>Null when the text is something else</summary>
         public static PlayerPlace Parse(string text)
