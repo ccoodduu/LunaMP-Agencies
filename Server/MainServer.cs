@@ -101,6 +101,7 @@ namespace Server
             };
 
             Option<int> supervisorOption = new(Supervisor.Option) { Hidden = true };
+            Option<bool> restartedOption = new(Supervisor.RestartOption) { Hidden = true };
 
             RootCommand rootCommand = new("Luna Multiplayer Server");
             rootCommand.Options.Add(dataDirectoryOption);
@@ -111,6 +112,7 @@ namespace Server
             rootCommand.Options.Add(listPointsOption);
             rootCommand.Options.Add(goBackOption);
             rootCommand.Options.Add(supervisorOption);
+            rootCommand.Options.Add(restartedOption);
 
             rootCommand.SetAction((parseResult, cancellationToken) =>
             {
@@ -134,6 +136,7 @@ namespace Server
                     .Concat(MemoryDiagnosticsEnabled ? new[] { memoryDiagnosticsOption.Name } : Array.Empty<string>())
                     .Concat(VerboseDiagnosticsEnabled ? new[] { verboseDiagnosticsOption.Name } : Array.Empty<string>()).ToArray();
                 Supervisor.ProcessId = parseResult.GetValue(supervisorOption);
+                IsRestarted = parseResult.GetValue(restartedOption);
                 if (!Supervisor.IsPresent && !Debugger.IsAttached)
                 {
                     Environment.ExitCode = Supervisor.Run(args, LastingArguments);
@@ -149,6 +152,7 @@ namespace Server
         /// A preset or a restore point on the command line is for one start. After a restart it would undo what the host did meanwhile.
         /// </summary>
         private static string[] LastingArguments = Array.Empty<string>();
+        private static bool IsRestarted;
 
         private static async Task RunServerAsync(CancellationToken cancellationToken)
         {
@@ -209,7 +213,8 @@ namespace Server
 
                 // Opt-in self-update, before anything is loaded or listened on. When the helper has been started this process
                 // must leave at once: the helper waits for it to exit, swaps the files and relaunches the server.
-                if (await AgenciesServerUpdater.TryUpdateAtBootAsync(AgenciesServerUpdater.HttpFetch, AppContext.BaseDirectory, LastingArguments, Environment.CurrentDirectory, psi =>
+                // Only when the host starts it: after a restart or going back the players join again with the build that they have.
+                if (!IsRestarted && !RestorePointSystem.IsAtPoint && await AgenciesServerUpdater.TryUpdateAtBootAsync(AgenciesServerUpdater.HttpFetch, AppContext.BaseDirectory, LastingArguments, Environment.CurrentDirectory, psi =>
                     {
                         RestorePointSystem.SaveBeforeUpdate();
                         Process.Start(psi);

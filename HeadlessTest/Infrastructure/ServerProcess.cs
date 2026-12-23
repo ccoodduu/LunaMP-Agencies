@@ -10,6 +10,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -119,6 +120,9 @@ namespace HeadlessTest.Infrastructure
             await _process.StandardInput.FlushAsync(cancellationToken);
             return await WaitForLineAsync(answer, before, cancellationToken);
         }
+
+        /// <summary>How many of the last starts have looked for a new build to install.</summary>
+        public int UpdateChecks => Regex.Matches(LogTail, "Agencies update (available|check)|for an agencies update").Count;
 
         public int Lines { get { lock (_tailLock) return _lines; } }
 

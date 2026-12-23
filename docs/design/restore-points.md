@@ -63,7 +63,8 @@ Windows: it waited for a loop that does not end.
 - Ctrl+C, a closed window and a signal of a service all make the child save everything and tell the players. When the supervisor
   is killed, the child notices the closed pipe and ends in the same way. A preset or a restore point on the command line counts for the
   first start only.
-- The updater waits until the supervisor is gone, because that one also keeps the files of the server open.
+- The updater waits until the supervisor is gone, because that one also keeps the files of the server open. It only runs when the host
+  starts the server: after a restart or going back the players join again with the build that they have.
 
 ## How the files are saved and put back
 

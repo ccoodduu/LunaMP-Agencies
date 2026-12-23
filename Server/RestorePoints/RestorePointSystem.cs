@@ -229,7 +229,7 @@ namespace Server.RestorePoints
                 var problem = UniverseArchive.Problem(zip);
                 if (problem != null) throw new InvalidDataException(problem);
                 UniverseSwap.Run(universe, folder => UniverseArchive.Unpack(zip, folder));
-                _isAtPoint = true;
+                IsAtPoint = true;
                 _players = order.Skip(1).Where(p => p != "").ToArray();
             }
             catch (Exception e)
@@ -258,13 +258,14 @@ namespace Server.RestorePoints
             }
         }
 
-        private static bool _isAtPoint;
+        /// <summary>This start went back.</summary>
+        public static bool IsAtPoint { get; private set; }
         private static string[] _players = Array.Empty<string>();
 
         /// <summary>A point of what this start finds. None when it is what a point has already.</summary>
         public static void SaveAtStart()
         {
-            if (_isAtPoint) return;
+            if (IsAtPoint) return;
             var newest = All().FirstOrDefault();
             if (Interval <= TimeSpan.Zero || !TimeSystem.HasSavedTime) return;
             if (newest == null || !UniverseArchive.IsSame(Path.Combine(Folder, newest.File), ServerContext.UniverseDirectory)) SaveFolder(RestorePoint.Start);

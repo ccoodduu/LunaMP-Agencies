@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
@@ -16,6 +17,8 @@ namespace Server
     internal static class Supervisor
     {
         public const string Option = "--supervisor";
+        /// <summary>In the child: the server asked to be started again, the host did not start it.</summary>
+        public const string RestartOption = "--restarted";
         public const string StopCommand = "/stopserver";
         /// <summary>The child ends with this exit code when it wants to be started again.</summary>
         public const int RestartExitCode = 75;
@@ -52,7 +55,7 @@ namespace Server
                 {
                     if (_child.ExitCode != RestartExitCode || _stopping != null) return _child.ExitCode == RestartExitCode ? 0 : _child.ExitCode;
                     _child.Dispose();
-                    StartChild(argumentsAfterRestart);
+                    StartChild(argumentsAfterRestart.Append(RestartOption));
                 }
             }
         }

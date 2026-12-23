@@ -74,6 +74,7 @@ public class SupervisorTest
         await using var server = await ServerProcess.StartAsync(TestContext, token, settings => settings.GameMode = GameMode.Sandbox);
         await using var player = new BotClient("Player", "player-" + Guid.NewGuid().ToString("N"));
         await using var watcher = new BotClient("Watcher", "watcher-" + Guid.NewGuid().ToString("N"));
+        Assert.AreEqual(1, server.UpdateChecks, "a start by the host may install a new build");
         for (var i = 0; i < 2; i++)
         {
             var file = await UploadVesselAsync(server, player, watcher, token);
@@ -88,6 +89,8 @@ public class SupervisorTest
             await player.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == vessel, token);
             await player.DisconnectForReconnectAsync(token);
         }
+
+        Assert.AreEqual(1, server.UpdateChecks, "a restart must not, because the players have the old one");
 
         if (!OperatingSystem.IsWindows()) Assert.AreEqual(0, await server.StopWithSignalAsync("TERM", token), "the signal does not reach the server that was started again");
     }

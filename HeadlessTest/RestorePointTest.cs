@@ -116,6 +116,7 @@ public class RestorePointTest
 
         await File.WriteAllTextAsync(Path.Combine(server.Root, "Universe/Subspace.txt"), "0:damaged too", token);
         await server.StartAgainAsync(token, options: new[] { "--goback", "works" });
+        Assert.AreEqual(0, server.UpdateChecks, "going back must not install another build");
         await AssertVesselsAsync(server, anna, token, Station);
 
         await server.KillAsync(token);
