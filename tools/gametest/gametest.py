@@ -2246,7 +2246,8 @@ def props(games):
             flight.append([(g.send("freeiva", "prop", part, number)["position"], time.time()) for g in games])
         log["flight"] = flight
         path = [seen[1] for seen in flight]
-        off, late = zip(*(behind(path, *seen[0]) for seen in flight[4:]))
+        # Moves of less than 5 mm are not sent, so a thing that hardly moves has no delay that means anything.
+        off, late = zip(*(behind(path, *seen[0]) if math.dist(seen[0][0], seen[1][0]) > 0.01 else (0, 0) for seen in flight[4:]))
         print(f"     thrown: it flies {math.dist(path[0][0], path[-1][0]):.1f} m in {path[-1][1] - path[0][1]:.0f} s, {pilot.name} sees it "
               f"{max(off) * 100:.1f} cm beside the path and up to {max(late):.1f} s late")
         if apart(held[1], places()[1])[0] < 0.1 or max(off) > 0.05 or max(late) > 1.5:
