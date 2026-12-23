@@ -59,6 +59,10 @@
       <HintPath>..\External\KSPLibraries\Assembly-CSharp.dll</HintPath>
       <Private>False</Private>
     </Reference>
+    <Reference Include="Assembly-CSharp-firstpass">
+      <HintPath>..\External\KSPLibraries\Assembly-CSharp-firstpass.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
     <Reference Include="CachedQuickLz, Version=1.3.1.0, Culture=neutral, processorArchitecture=MSIL">
       <HintPath>..\External\Nuget\CachedQuickLz.1.3.1\lib\net46\CachedQuickLz.dll</HintPath>
     </Reference>
@@ -304,6 +308,7 @@
     <Compile Include="Localization\Structures\OptionsWindowText.cs" />
     <Compile Include="Localization\Structures\ServerListWindowText.cs" />
     <Compile Include="Localization\Structures\StatusWindowText.cs" />
+    <Compile Include="Localization\Structures\SteamText.cs" />
     <Compile Include="LunaLog.cs" />
     <Compile Include="Base\MessageSystem.cs" />
     <Compile Include="Harmony\CameraManager_SetCameraIVA.cs" />
@@ -356,6 +361,10 @@
     <Compile Include="Systems\KscScene\KscSceneEvents.cs" />
     <Compile Include="Systems\KscScene\KscSceneSystem.cs" />
     <Compile Include="Systems\KscWalk\KscWalkSystem.cs" />
+    <Compile Include="Systems\Steam\ISteamLink.cs" />
+    <Compile Include="Systems\Steam\KspSteamLink.cs" />
+    <Compile Include="Systems\Steam\SteamSystem.cs" />
+    <Compile Include="Windows\Steam\SteamDrawer.cs" />
     <Compile Include="Systems\Screenshot\ScreenshotStructures.cs" />
     <Compile Include="Systems\Screenshot\ScreenshotMessageHandler.cs" />
     <Compile Include="Systems\Screenshot\ScreenshotMessageSender.cs" />
@@ -722,6 +731,7 @@
     <Content Include="Localization\XML\Danish\ScreenText.xml" />
     <Content Include="Localization\XML\Danish\ServerListWindowText.xml" />
     <Content Include="Localization\XML\Danish\StatusWindowText.xml" />
+    <Content Include="Localization\XML\Danish\SteamText.xml" />
     <Content Include="Localization\XML\Danish\UpdateWindowText.xml" />
     <Content Include="Localization\XML\Dutch\AdminWindowText.xml" />
     <Content Include="Localization\XML\Dutch\BannedPartsResourcesWindowText.xml" />
@@ -756,6 +766,7 @@
     <Content Include="Localization\XML\English\ScreenText.xml" />
     <Content Include="Localization\XML\English\ServerListWindowText.xml" />
     <Content Include="Localization\XML\English\StatusWindowText.xml" />
+    <Content Include="Localization\XML\English\SteamText.xml" />
     <Content Include="Localization\XML\English\UpdateWindowText.xml" />
     <Content Include="Localization\XML\French\AdminWindowText.xml" />
     <Content Include="Localization\XML\French\BannedPartsResourcesWindowText.xml" />

@@ -19,11 +19,13 @@ using LmpClient.Systems.ModApi;
 using LmpClient.Systems.Network;
 using LmpClient.Systems.Scenario;
 using LmpClient.Systems.SettingsSys;
+using LmpClient.Systems.Steam;
 using LmpClient.Systems.Warp;
 using LmpClient.Utilities;
 using LmpClient.Windows;
 using LmpCommon;
 using LmpCommon.Enums;
+using LmpCommon.Steam;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -363,6 +365,7 @@ namespace LmpClient
         {
             NetworkConnection.Disconnect("Quit game");
             NetworkState = ClientState.Disconnected;
+            SteamSystem.Singleton.Stop();
             LunaLog.ProcessLogMessages();
             //Drain the vessel-sync diagnostic's in-memory buffer before the process
             //ends. With AutoFlush=false the periodic FlushIfDirty in NotifyScene
@@ -534,6 +537,9 @@ namespace LmpClient
                 {
                     CommonUtil.OutputLogFilePath = commands[logFileIndex];
                 }
+
+                if (SteamJoinString.TryFind(commands, out var friend))
+                    SteamSystem.Singleton.JoinWhenReady(friend);
 
                 var addressIndex = commands.IndexOf("-lmp") + 1;
                 if (addressIndex > 0 && commands.Length > addressIndex)

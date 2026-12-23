@@ -1,5 +1,6 @@
 ﻿using Lidgren.Network;
 using LmpClient.Systems.PlayerColorSys;
+using LmpCommon.Steam;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -34,6 +35,8 @@ namespace LmpClient.Systems.SettingsSys
         public int ChatBuffer { get; set; } = 30;
         public bool AutoExpandMtu { get; set; } = false;
         public float TimeoutSeconds { get; set; } = 15;
+        /// <summary>Who may join a server through this player's game, over Steam.</summary>
+        public SteamGuests SteamGuests { get; set; } = SteamGuests.Friends;
         public ServerFilters ServerFilters { get; set; } = new ServerFilters();
 
         /// <summary>

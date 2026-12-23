@@ -7,6 +7,7 @@ using LmpClient.Systems.PlayerColorSys;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Utilities;
 using LmpClient.Windows.Status;
+using LmpClient.Windows.Steam;
 using LmpCommon.Agency;
 using LmpCommon.Enums;
 using LmpCommon.Time;
@@ -168,6 +169,8 @@ namespace LmpClient.Windows.Options
                     SettingsSystem.CurrentSettings.IgnoreSyncChecks = settingSyncCheck;
                     SettingsSystem.SaveSettings();
                 }
+
+                SteamDrawer.DrawSetting();
             }
         }
 

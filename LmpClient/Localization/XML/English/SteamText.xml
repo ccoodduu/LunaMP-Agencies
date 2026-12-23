@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-16"?>
+
+<SteamText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <Friends>Steam friends:</Friends>
+  <NoSteam>Start Steam to join a friend.</NoSteam>
+  <NobodyPlays>Nobody can be joined right now.</NobodyPlays>
+  <Join>Join</Join>
+  <Cancel>Cancel</Cancel>
+  <PasswordNeeded>The server of {0} wants a password:</PasswordNeeded>
+  <Question>Leave this game and join {0}?</Question>
+  <Stay>Stay</Stay>
+  <LeaveFirst>You join {0} as soon as you are in the main menu.</LeaveFirst>
+  <Waiting>Waiting for {0}...</Waiting>
+  <NoAnswer>{0} does not answer.</NoAnswer>
+  <NotOnServer>{0} is not on a server.</NotOnServer>
+  <OnlyThroughHost>Only the host of this server can bring friends. Join the host instead of {0}.</OnlyThroughHost>
+  <IsGuest>{0} joined through a friend too. Join that friend.</IsGuest>
+  <OtherVersion>{0} has another version of Luna Multiplayer.</OtherVersion>
+  <Full>Too many players have joined through {0}.</Full>
+  <NoFriend>You can only join your Steam friends.</NoFriend>
+  <ServerSilent>{0} answers, but the server does not.</ServerSilent>
+  <FriendLeft>{0} left the server, and you were connected through their game.</FriendLeft>
+  <Invite>Invite</Invite>
+  <InviteFriends>Invite friends</InviteFriends>
+  <NobodyOnline>No Steam friend is online.</NobodyOnline>
+  <Invited>{0} is invited.</Invited>
+  <NotInvited>Steam did not send the invitation to {0}.</NotInvited>
+  <WhoMayJoin>Who may join through Steam:</WhoMayJoin>
+  <MayFriends>Friends</MayFriends>
+  <MayInvited>Only invited</MayInvited>
+  <MayNobody>Nobody</MayNobody>
+  <AddressWarning>Whoever joins through you can find out your internet address, and you theirs.</AddressWarning>
+  <NoAdmin>You are connected through {0}, whose game could read the password. Join by address to use this window.</NoAdmin>
+</SteamText>

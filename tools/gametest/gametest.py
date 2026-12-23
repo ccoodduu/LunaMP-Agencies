@@ -1675,10 +1675,104 @@ def split(games):
         raise AssertionError(f"{before} became {mine} and {theirs}")
 
 
+def steam_friends(games):
+    """Both games get a Steam that is not the real one. Each is the other's friend, and packets need 40 ms."""
+    ids, ports = [76561198000000001, 76561198000000002], [PORT + 2, PORT + 3]
+    for own, other in ((0, 1), (1, 0)):
+        calls = games[own].send("steam", "state")["steamCalls"]
+        if calls:
+            raise AssertionError(f"{games[own].name} called the real Steam {calls} times, which is not there")
+        games[own].send("steam", "start", ids[own], ports[own], ids[other], f"Player{games[other].name}", ports[other], 40)
+
+
+def steam_state(game, what, timeout, condition):
+    wait(f"{game.name}: {what}", timeout, lambda: condition(game.send("steam", "state")), game)
+    return game.send("steam", "state")
+
+
+def arrives(game, timeout=120):
+    """The game may be on another server or in the main menu before."""
+    game.until("space center through Steam", timeout, lambda s: s["scene"] == "SPACECENTER" and s["lmp"] == "Running" and s["sceneAge"] > 1)
+
+
+def steam(games):
+    """B is invited and joins through A's game, where nobody answers directly. B stays when A's game freezes, and hears it when A leaves.
+    Then B joins from the list of friends, directly, and stays when A leaves."""
+    friend, guest = games
+    steam_friends(games)
+    friend.send("steam", "setting", "Invited")
+    steam_state(friend, "shows no Join game when only invited friends may", 10, lambda s: s["presence"] is None and s["friends"])
+    guest.send("steam", "public", 9)  # a port where nobody answers
+    friend.send("steam", "invite")
+    question = steam_state(guest, "is asked", 10, lambda s: s["question"])["question"]
+    guest.send("steam", "answer", "Join")
+    arrives(guest)
+    state = steam_state(guest, "is connected through the friend", 5, lambda s: s["through"] == f"Player{friend.name}")
+    print(f"     asked: {question} Then connected to {state['server']}, Join game: {state['presence']}")
+    if state["server"].endswith(f":{PORT}") or state["presence"] or friend.send("steam", "state")["guests"] != 1:
+        raise AssertionError(f"B is not a guest of A: {state}, {friend.send('steam', 'state')}")
+
+    launch(guest, "VAB/Jumping Flea.craft", "Runway")
+    launch(friend, "VAB/Jumping Flea.craft", "LaunchPad")
+    seen = agree(games, "both see both vessels", 40, two_vessels)
+    carried = friend.send("steam", "freeze", 20, timeout=90)
+    to_space_center(friend)
+    status = guest.send("status")
+    print(f"     {carried} packets went through A's game while it was frozen for 20 s, then {guest.name} was {status['lmp']} with {status['players']}")
+    if carried < 100 or status["lmp"] != "Running":
+        raise AssertionError(f"B did not stay: {status}, {seen}")
+
+    friend.send("disconnect")
+    guest.until("hears that the friend left", 10, lambda s: s["lmp"] == "Disconnected" and f"Player{friend.name} left the server" in s["lmpStatus"])
+    for game in games:
+        main_menu(game)
+    friend.send("steam", "setting", "Friends")
+    join(friend)
+    guest.send("steam", "public", PORT)
+    steam_state(guest, "sees that the friend can be joined", 15, lambda s: s["friends"][f"Player{friend.name}"])
+    guest.send("steam", "join")
+    arrives(guest)
+    state = steam_state(guest, "is connected directly", 5, lambda s: not s["joining"])
+    friend.send("disconnect")
+    main_menu(friend)
+    status = guest.send("status")
+    print(f"     connected to {state['server']}, and {status['lmp']} after {friend.name} left")
+    if state["through"] or status["lmp"] != "Running":
+        raise AssertionError(f"B did not stay on the server: {state}, {status}")
+    join(friend)
+
+
+def steam_password(games):
+    """The server wants a password. The friend's game does not pass it on, so the guest is asked for it, and only once."""
+    friend, guest = games
+    steam_friends(games)
+    guest.send("steam", "public", 0)
+    server.restart(Password="secret")
+    for game in games:
+        main_menu(game)
+    friend.send("connect", "127.0.0.1", PORT, "secret")
+    arrives(friend)
+    for password in (None, "wrong", "secret"):
+        if password is None:
+            steam_state(guest, "sees that the friend can be joined", 15, lambda s: s["friends"][f"Player{friend.name}"])
+            guest.send("steam", "join")
+        else:
+            guest.send("steam", "password", password)
+        if password != "secret":
+            steam_state(guest, f"is asked for the password after {password}", 60, lambda s: s["needsPassword"] and not s["joining"])
+    arrives(guest)
+    guest.send("disconnect")
+    main_menu(guest)
+    steam_state(guest, "can join again", 15, lambda s: s["friends"][f"Player{friend.name}"])
+    guest.send("steam", "join")
+    arrives(guest)
+    restart_server(games, Password="")
+
+
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc,
     docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, seat, action_groups, aboard, copilot, board,
-    split)}
+    split, steam, steam_password)}
 
 
 def health(games):

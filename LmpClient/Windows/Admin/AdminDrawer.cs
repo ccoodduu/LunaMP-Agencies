@@ -3,6 +3,7 @@ using LmpClient.Systems.Admin;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.Status;
+using LmpClient.Systems.Steam;
 using LmpCommon.Message.Types;
 using System;
 using System.Linq;
@@ -31,6 +32,13 @@ namespace LmpClient.Windows.Admin
         {
             GUILayout.BeginVertical();
             GUI.DragWindow(MoveRect);
+
+            if (SteamSystem.Singleton.ConnectedThrough != null)
+            {
+                GUILayout.Label(string.Format(LocalizationContainer.SteamText.NoAdmin, SteamSystem.Singleton.ConnectedThrough));
+                GUILayout.EndVertical();
+                return;
+            }
 
             GUILayout.BeginHorizontal();
             GUILayout.Label(LocalizationContainer.AdminWindowText.Password);

@@ -16,6 +16,7 @@ namespace LmpClient.Network
     {
         private static readonly object DisconnectLock = new object();
         public static volatile bool ResetRequested;
+        private static int _attempt;
 
         /// <summary>
         /// Disconnects the network system. You should kill threads ONLY from main thread
@@ -71,6 +72,7 @@ namespace LmpClient.Network
                 return;
 
             MainSystem.NetworkState = ClientState.Connecting;
+            var attempt = Interlocked.Increment(ref _attempt);
 
             SystemBase.TaskFactory.StartNew(() =>
             {
@@ -140,7 +142,8 @@ namespace LmpClient.Network
                     }
                 }
 
-                if (MainSystem.NetworkState < ClientState.Connected)
+                // The next attempt can have begun already.
+                if (attempt == Volatile.Read(ref _attempt) && MainSystem.NetworkState < ClientState.Connected)
                 {
                     Disconnect(MainSystem.NetworkState == ClientState.Connecting ? "Initial connection timeout" : "Cancelled connection");
                 }
