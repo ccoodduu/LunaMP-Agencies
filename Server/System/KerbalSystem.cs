@@ -8,6 +8,7 @@ using Server.Log;
 using Server.Properties;
 using Server.Server;
 using Server.Settings.Structures;
+using Server.System.Vessel;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -124,6 +125,16 @@ namespace Server.System
                 try { BringHome(agency, name, file); }
                 catch (Exception e) { LunaLog.Error($"Could not look whether {name} is lost: {e.Message}"); }
             }
+        }
+
+        /// <summary>
+        /// For a player who left. The last vessel of that player can still wait to be stored.
+        /// </summary>
+        public static async Task BringLostCrewHomeAsync(string playerName, ICollection<string> kerbals)
+        {
+            await VesselDataUpdater.ReceivedAreStoredAsync();
+            try { BringLostCrewHome(kerbals); }
+            catch (Exception e) { LunaLog.Error($"Could not look for the crew that {playerName} had: {e.Message}"); }
         }
 
         private static void BringHome(Guid agency, string name, string file)

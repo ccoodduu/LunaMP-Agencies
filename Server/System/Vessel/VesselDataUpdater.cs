@@ -28,13 +28,12 @@ namespace Server.System.Vessel
         /// </summary>
         private static long _received;
         private static readonly ConcurrentDictionary<Guid, long> Stored = new ConcurrentDictionary<Guid, long>();
+        private static readonly ConcurrentDictionary<long, Task> BeingStored = new ConcurrentDictionary<long, Task>();
 
         #endregion
 
-        private static int _waiting;
-
         /// <summary>Vessels have arrived that are not in the store yet.</summary>
-        public static bool IsBusy => Volatile.Read(ref _waiting) > 0;
+        public static bool IsBusy => !BeingStored.IsEmpty;
 
         /// <summary>
         /// Sets ORBIT IDENT from the reference body name when provided (e.g. from position or update messages).
@@ -50,14 +49,18 @@ namespace Server.System.Vessel
         }
 
         /// <summary>
+        /// Ends when all vessels are stored that were received so far
+        /// </summary>
+        public static Task ReceivedAreStoredAsync() => Task.WhenAll(BeingStored.Values.Select(storing => storing.ContinueWith(_ => { })));
+
+        /// <summary>
         /// Raw updates a vessel in the dictionary and takes care of the locking in case we received another vessel message type
         /// </summary>
         public static Task RawConfigNodeInsertOrUpdate(Guid vesselId, string vesselDataInConfigNodeFormat, bool isNewVessel)
         {
             var ownershipEpoch=global::Server.Agency.AgencyVesselMap.CaptureEpoch();
             var order = Interlocked.Increment(ref _received);
-            Interlocked.Increment(ref _waiting);
-            var insert = Task.Run(() =>
+            var storing = new Task(() =>
             {
                 // The insert is scheduled asynchronously, so a VesselRemove for the same vessel may arrive
                 // while this task is queued. Re-check the kill list before touching the store so a delayed
@@ -95,10 +98,13 @@ namespace Server.System.Vessel
 
                     VesselStoreSystem.CurrentVessels.AddOrUpdate(vesselId, vessel, (key, existingVal) => vessel);
                     CouplingSystem.VesselStored(vesselId, vessel);
+                    KeepCrewOutside(vesselId, vessel);
                 }
             });
-            _ = insert.ContinueWith(_ => Interlocked.Decrement(ref _waiting), TaskScheduler.Default);
-            return insert;
+            BeingStored[order] = storing;
+            storing.ContinueWith(_ => BeingStored.TryRemove(order, out var _), TaskScheduler.Default);
+            storing.Start(TaskScheduler.Default);
+            return storing;
         }
     }
 }

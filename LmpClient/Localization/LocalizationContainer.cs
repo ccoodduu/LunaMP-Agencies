@@ -32,6 +32,7 @@ namespace LmpClient.Localization
         public static RevertDialogText RevertDialogText = new RevertDialogText();
         public static ServerListFiltersText ServerListFiltersText = new ServerListFiltersText();
         public static LogbookWindowText LogbookWindowText = new LogbookWindowText();
+        public static SteamText SteamText = new SteamText();
 
         private static readonly string LocalizationFolder = CommonUtil.CombinePaths(MainSystem.KspPath, "GameData", "LunaMultiplayer", "Localization");
 
@@ -94,6 +95,7 @@ namespace LmpClient.Localization
             LoadWindowTexts(language, ref RevertDialogText);
             LoadWindowTexts(language, ref ServerListFiltersText);
             LoadWindowTexts(language, ref LogbookWindowText);
+            LoadWindowTexts(language, ref SteamText);
         }
 
         /// <summary>
@@ -127,6 +129,7 @@ namespace LmpClient.Localization
                 LunaXmlSerializer.WriteToXmlFile(RevertDialogText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(RevertDialogText)}.xml"));
                 LunaXmlSerializer.WriteToXmlFile(ServerListFiltersText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(ServerListFiltersText)}.xml"));
                 LunaXmlSerializer.WriteToXmlFile(LogbookWindowText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(LogbookWindowText)}.xml"));
+                LunaXmlSerializer.WriteToXmlFile(SteamText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(SteamText)}.xml"));
             }
 
             LoadLanguage(currentLanguage);

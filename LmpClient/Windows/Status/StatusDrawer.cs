@@ -17,6 +17,7 @@ using LmpClient.Windows.Debug;
 using LmpClient.Windows.Logbook;
 using LmpClient.Windows.Options;
 using LmpClient.Windows.Screenshots;
+using LmpClient.Windows.Steam;
 using LmpClient.Windows.Systems;
 using LmpClient.Windows.Vessels;
 using LmpCommon;
@@ -39,6 +40,7 @@ namespace LmpClient.Windows.Status
 #if DEBUG
             DrawDebugSection();
 #endif
+            SteamDrawer.DrawInvitations();
             DrawBottomButtons();
             GUILayout.EndVertical();
         }
@@ -192,11 +194,12 @@ namespace LmpClient.Windows.Status
 
             if (aboard.IsPilot)
             {
-                if (GUILayout.Button(StatusTexts.GiveControlsBtnTxt)) aboard.AnswerControl(playerName, true);
+                if (GUILayout.Button(StatusTexts.GiveControlsBtnTxt)) aboard.Requests.Answer(playerName, true, false);
             }
-            else if (aboard.Pilot == playerName && GUILayout.Button(StatusTexts.AskForControlsBtnTxt))
+            else if (aboard.Pilot == playerName)
             {
-                aboard.AskForControl();
+                if (aboard.Requests.SecondsLeft is int seconds) GUILayout.Label($"{seconds} s");
+                else if (GUILayout.Button(StatusTexts.AskForControlsBtnTxt)) aboard.Requests.Ask();
             }
         }
 

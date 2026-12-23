@@ -3,6 +3,7 @@ using LmpClient.Network;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Windows.Options;
 using LmpClient.Windows.ServerList;
+using LmpClient.Windows.Steam;
 using LmpCommon.Enums;
 using UnityEngine;
 
@@ -17,6 +18,7 @@ namespace LmpClient.Windows.Connection
             GUILayout.BeginVertical();
             DrawPlayerNameSection();
             DrawTopButtons();
+            SteamDrawer.DrawFriendsToJoin();
             DrawCustomServers();
 
             GUILayout.Label(MainSystem.Singleton.Status, StatusStyle);

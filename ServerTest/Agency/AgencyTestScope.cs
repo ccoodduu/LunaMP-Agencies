@@ -44,6 +44,9 @@ namespace ServerTest.Agency
             _previousZeroStartingKerbals = GeneralSettings.SettingsStore.AgencyZeroStartingKerbals;
             _previousHideCraft = GeneralSettings.SettingsStore.AgencyHideCraft;
             GeneralSettings.SettingsStore.AgencyHideCraft = false;
+            var modControl = GeneralSettings.SettingsStore.ModControl;
+            _restore.Add(() => GeneralSettings.SettingsStore.ModControl = modControl);
+            GeneralSettings.SettingsStore.ModControl = false; // the vessels of the tests have no parts of KSP
             SaveAndReplacePrivateField(typeof(AgencyVisibilityStore), "_document", new VisibilityDocument());
             SaveAndReplacePrivateField(typeof(AgencyVisibilityStore), "_loadError", null);
             SaveAndReplacePrivateField(typeof(AgencyVisibilityStore), "_snapshotRevision", 0L);
