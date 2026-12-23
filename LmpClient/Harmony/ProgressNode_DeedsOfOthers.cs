@@ -30,6 +30,16 @@ namespace LmpClient.Harmony
                 SettingsSystem.CurrentSettings.PlayerName, agencies.GetVesselAgency(vessel.id), agencies.MyAgencyId);
         }
 
+        internal static bool CountsMeeting(Vessel other)
+        {
+            if (!Counts(FlightGlobals.ActiveVessel)) return false;
+            if (other == null || MainSystem.NetworkState < ClientState.Running) return true;
+
+            var agencies = AgencySystem.Singleton;
+            return !DeedPolicy.IsMeetingOfAnother(LockSystem.LockQuery.GetControlLockOwner(other.id), SettingsSystem.CurrentSettings.PlayerName,
+                agencies.GetVesselAgency(other.id), agencies.MyAgencyId);
+        }
+
         internal static IEnumerable<MethodBase> Handlers<T>(string name = null) => typeof(CelestialBodyOrbit).Assembly.GetTypes()
             .Where(t => t.Namespace == typeof(CelestialBodyOrbit).Namespace && typeof(ProgressNode).IsAssignableFrom(t))
             .SelectMany(t => t.GetMethods(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.DeclaredOnly))
@@ -72,6 +82,14 @@ namespace LmpClient.Harmony
     {
         [HarmonyPostfix]
         private static void Postfix(ProgressNode __instance) => ShareAchievementsSystem.Singleton.RecordStepPaid(__instance);
+    }
+
+    [HarmonyPatch(typeof(Rendezvous))]
+    [HarmonyPatch("OnVesselLoaded")]
+    public class ProgressNode_Rendezvous
+    {
+        [HarmonyPrefix]
+        private static bool Prefix(Vessel __0) => DeedsOfOthers.CountsMeeting(__0);
     }
 
     [HarmonyPatch]

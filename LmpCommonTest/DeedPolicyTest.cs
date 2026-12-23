@@ -25,6 +25,22 @@ namespace LmpCommonTest
         }
 
         [TestMethod]
+        public void OfTwoMembersWhoMeetExactlyOneCountsIt()
+        {
+            Assert.AreNotEqual(DeedPolicy.IsMeetingOfAnother("Ann", "Bob", Mine, Mine), DeedPolicy.IsMeetingOfAnother("Bob", "Ann", Mine, Mine));
+            Assert.AreNotEqual(DeedPolicy.IsMeetingOfAnother("Ann", "Bob", Guid.Empty, Mine), DeedPolicy.IsMeetingOfAnother("Bob", "Ann", Guid.Empty, Mine),
+                "The agency of a new vessel is not known at once");
+        }
+
+        [TestMethod]
+        public void WhoMeetsAnotherAgencyOrAVesselWithoutPilotCountsIt()
+        {
+            foreach (var other in new[] { "Ann", "Zoe" }) Assert.IsFalse(DeedPolicy.IsMeetingOfAnother(other, "Bob", Theirs, Mine));
+            Assert.IsFalse(DeedPolicy.IsMeetingOfAnother(null, "Bob", Mine, Mine));
+            Assert.IsFalse(DeedPolicy.IsMeetingOfAnother("Bob", "Bob", Mine, Mine));
+        }
+
+        [TestMethod]
         public void WhoeverIsNearAVesselThatNobodyFliesMovesItButDoesNotEarnForItsAgency()
         {
             Assert.IsTrue(DeedPolicy.IsDeedOfAnother("me", "me", Theirs, Mine));
