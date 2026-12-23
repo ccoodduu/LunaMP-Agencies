@@ -1,6 +1,7 @@
 ﻿using LmpClient.Events;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
+using System.Linq;
 using UnityEngine;
 
 namespace LmpClient.Extensions
@@ -192,7 +193,6 @@ namespace LmpClient.Extensions
                 collisionEnhancer.enabled = !immortal;
             }
 
-            var flightIntegrator = vessel.GetComponent<FlightIntegrator>();
             if (flightIntegrator)
             {
                 flightIntegrator.enabled = !immortal;
@@ -201,7 +201,7 @@ namespace LmpClient.Extensions
             if (vessel.loaded)
             {
                 LunaLog.Log($"Making vessel {vessel.id} {(immortal ? "immortal" : "mortal")}");
-                foreach (var part in vessel.Parts)
+                foreach (var part in vessel.Parts.Where(p => p && p.IsImmortal() != immortal))
                 {
                     part.SetImmortal(immortal);
                 }

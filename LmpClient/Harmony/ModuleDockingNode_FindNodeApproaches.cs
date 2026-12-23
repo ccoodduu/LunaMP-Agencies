@@ -25,7 +25,7 @@ namespace LmpClient.Harmony
             if (!__result) return;
 
             var player = SettingsSystem.CurrentSettings.PlayerName;
-            if (mustStayApart || VesselCommon.IsSpectating ||
+            if (VesselCommon.IsSpectating ||
                 !LockSystem.LockQuery.UpdateLockBelongsToPlayer(__instance.vessel.id, player) &&
                 !LockSystem.LockQuery.UpdateLockBelongsToPlayer(__result.vessel.id, player))
                 __result = null;
