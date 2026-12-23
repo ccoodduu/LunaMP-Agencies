@@ -27,3 +27,7 @@ it has passed, and note the result in STATUS.md.
     in the same place. Then close the server's window with the X and start it again: nothing is lost.
 12. **The website and Discord.** The host opens the website of the server on the own PC, logs in, reads the log and kicks a player. With a webhook, a
     message arrives in Discord when somebody joins.
+13. **Hosting from the game on Windows with Steam.** *Host a game*, Start: the firewall may ask once, and the game joins. End KSP in the Task
+    Manager: Steam shows KSP as closed, the server runs on, and the next start of KSP finds it. Press *Stop* in Steam while hosting: the server
+    saves and ends. Log off while the server runs: afterwards at most half a minute is missing.
+14. **Things in the hand with FreeIva.** One player holds something, the other sees it move with the hand and where it is put down.
