@@ -224,7 +224,7 @@ internal sealed class BotClient : IAsyncDisposable
     {
         d.VesselId = vessel; d.PartFlightId = part; d.NewVesselId = newVessel; d.DockedInfoName = "Undocked"; d.DockedInfoRootPartUId = part; d.DockedInfoVesselType = 0;
     });
-    public void RemoveVessel(Guid vessel) => Send<VesselCliMsg, VesselRemoveMsgData>(d => { d.VesselId = vessel; d.AddToKillList = false; d.Reason = "Coupled/Docked"; });
+    public void RemoveCoupledVessel(Guid vessel) => Send<VesselCliMsg, VesselRemoveMsgData>(d => { d.VesselId = vessel; d.AddToKillList = false; d.Reason = "Coupled/Docked"; });
     public void AcquireControl(Guid vessel, bool force = false) => Send<LockCliMsg, LockAcquireMsgData>(d =>
     {
         d.Lock = new LockDefinition(LockType.Control, Name, vessel);

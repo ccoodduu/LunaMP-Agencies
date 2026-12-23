@@ -61,7 +61,7 @@ public class DockingOrderTest
         await host.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == kerbal, token);
 
         guest.CompleteDock(Guid.Empty, Guid.Empty, rover, 1001, kerbal, 2001, "");
-        guest.RemoveVessel(kerbal);
+        guest.RemoveCoupledVessel(kerbal);
         await host.WaitForAsync<VesselCoupleSnapshot>(s => s.CoupledVesselId == kerbal, token);
         await guest.DisconnectForReconnectAsync(token);
 
