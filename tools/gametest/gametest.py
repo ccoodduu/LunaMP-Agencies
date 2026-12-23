@@ -2289,9 +2289,12 @@ def presets(games):
 def refused_everywhere(game, craft, site):
     """The click in the space center is refused, and so is the last step, which every way to launch ends in."""
     print(f"     {game.name} is told: {game.send('clicksite', craft, site)}")
-    game.send("launch", craft, site)
-    time.sleep(5)
-    if game.send("status")["scene"] != "SPACECENTER":
+    try:
+        game.send("launch", craft, site)
+    except RuntimeError as error:
+        if "The launch was refused" not in str(error):
+            raise
+    else:
         raise AssertionError(f"{game.name} launched from the {site} of the other agency")
 
 
