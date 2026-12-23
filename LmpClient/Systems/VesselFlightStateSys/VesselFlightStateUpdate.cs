@@ -96,7 +96,9 @@ namespace LmpClient.Systems.VesselFlightStateSys
 
             var followsPosition = VesselPositionSystem.TryGetShownTime(VesselId, out var shownTime);
             VesselFlightStateSystem.TargetFlightStateQueue.TryGetValue(VesselId, out var queue);
-            while (queue != null && (Target == null || (followsPosition ? Target.GameTimeStamp <= shownTime : InterpolationFinished)) && queue.TryDequeue(out var targetUpdate))
+            //A clock that was set back would make us wait for a time that does not come
+            bool NextIsDue() => followsPosition ? Target.GameTimeStamp <= shownTime || queue.TryPeek(out var next) && next.GameTimeStamp < Target.GameTimeStamp : InterpolationFinished;
+            while (queue != null && (Target == null || NextIsDue()) && queue.TryDequeue(out var targetUpdate))
             {
                 if (Target == null)
                 {
