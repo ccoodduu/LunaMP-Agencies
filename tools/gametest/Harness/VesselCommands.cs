@@ -86,6 +86,16 @@ namespace LmpTestHarness
             .Select(p => p.fsm?.currentStateName).ToList();
 
         /// <summary>
+        /// Whether KSP moves the vessel, and which parts LMP protects because they belong to somebody else.
+        /// </summary>
+        public static object Forces(string[] args)
+        {
+            var vessel = Find(args[0]);
+            return $"integrator {(vessel.GetComponent<FlightIntegrator>()?.enabled == true ? "on" : "off")}, " +
+                $"{vessel.parts.Count(p => float.IsPositiveInfinity(p.crashTolerance))} of {vessel.parts.Count} parts immortal, root {float.IsPositiveInfinity(vessel.rootPart.crashTolerance)}";
+        }
+
+        /// <summary>
         /// Moves a kerbal to the other one of two docked vessels.
         /// </summary>
         public static object Transfer(string[] args)

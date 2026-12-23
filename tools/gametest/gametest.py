@@ -1012,6 +1012,41 @@ def rejoin_docked(games):
         raise AssertionError(f"{before} became {apart}")
 
 
+def undock_at_once(games):
+    """The pilot undocks right after a kerbal changed seats, when the passenger's game can still be busy with that. The passenger
+    follows the own vessel, and both drift side by side. Before, that vessel accelerated by itself."""
+    host, guest = games
+    to_orbit(host, 120)
+    to_orbit(guest, 120)
+    rendezvous(host, guest)
+    set_type(games, active(guest)["id"], "Lander")
+    before = agree(games, "both see two vessels", 20, two_vessels)
+    dock(guest, active(host)["id"])
+    (parts, seats), = agree(games, "both see one vessel", 20, one_vessel).values()
+    station = active(host)["id"]
+    wait("A controls both", 10, lambda: active(guest)["control"] == f"Player{host.name}", guest)
+    time.sleep(2)
+
+    host.send("transfer", seats[0][0])
+    host.send("undock")
+    apart = agree(games, "both see two vessels", 30, two_vessels)
+    if total(apart) != total(before):
+        raise AssertionError(f"{before} became {apart}")
+    own, = set(apart) - {station}
+    host.send("retreat", own, 30)
+    wait("the passenger follows the own vessel and controls it", 30,
+         lambda: active(guest)["id"] == own and active(guest)["control"] == f"Player{guest.name}", guest)
+    time.sleep(1)
+    track = []
+    for _ in range(6):
+        track.append((round(host.send("distance", own), 1), round(guest.send("distance", station), 1)))
+        time.sleep(1)
+    print(f"     distances for A and B: {track}, B's vessel: {guest.send('forces', own)}")
+    for game, distances in zip(games, zip(*track)):
+        if max(distances) - min(distances) > 3:
+            raise AssertionError(f"the vessels do not drift side by side in the game of {game.name}: {distances}")
+
+
 def fall_behind(slow, other, seconds):
     """Holds the clock of one game behind, as after a hitch."""
     slow.send("behind", seconds)
@@ -1734,7 +1769,7 @@ def split(games):
 
 
 SCENARIOS = {f.__name__: f for f in (
-    connect, eva, freeiva, plume, docking, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc,
+    connect, eva, freeiva, plume, docking, undock_at_once, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc,
     docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat, action_groups, aboard, copilot, board,
     split)}
 

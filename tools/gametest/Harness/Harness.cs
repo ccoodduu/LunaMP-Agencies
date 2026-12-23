@@ -67,6 +67,7 @@ namespace LmpTestHarness
             _verbs["retreat"] = VesselCommands.Retreat;
             _verbs["distance"] = VesselCommands.Distance;
             _verbs["ports"] = _ => VesselCommands.Ports();
+            _verbs["forces"] = VesselCommands.Forces;
             _verbs["transfer"] = VesselCommands.Transfer;
             _verbs["fly"] = VesselCommands.Fly;
             _verbs["toggle"] = VesselCommands.Toggle;
