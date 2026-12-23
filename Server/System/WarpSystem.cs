@@ -51,6 +51,8 @@ namespace Server.System
             return true;
         }
 
+        internal static double SavedDifference() => FileHandler.FileExists(SubspaceFile) ? GetLatestSubspaceLineFromFile().Value : 0;
+
         #region Private methods
 
         private static void LoadSavedSubspace()
@@ -105,6 +107,14 @@ namespace Server.System
         public static long GetSubspaceTime(int subspace)
         {
             return LunaNetworkTime.UtcNow.Ticks + GetSubspaceTimeDifference(subspace);
+        }
+
+        /// <summary>
+        /// Returns the universal time in seconds, as the players of the given subspace see it
+        /// </summary>
+        public static double GetUniversalTime(int subspace)
+        {
+            return TimeUtil.TicksToSeconds(GetSubspaceTime(subspace) - TimeContext.StartTime.Ticks);
         }
 
         /// <summary>

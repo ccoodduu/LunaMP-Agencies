@@ -32,8 +32,6 @@ namespace uhttpsharp
 
     public class CookiesStorage : ICookiesStorage
     {
-        private static readonly string[] CookieSeparators = { "; ", "=" };
-        
         private readonly Dictionary<string, string> _values;
 
         private bool _touched;
@@ -57,18 +55,13 @@ namespace uhttpsharp
 
         public CookiesStorage(string cookie)
         {
-            var keyValues = cookie.Split(CookieSeparators, StringSplitOptions.RemoveEmptyEntries);
             _values = new Dictionary<string, string>(StringComparer.InvariantCultureIgnoreCase);
 
-            for (int i = 0; i < keyValues.Length; i += 2)
+            foreach (var pair in cookie.Split(';'))
             {
-                var key = keyValues[i];
-
-                if (i + 1 < keyValues.Length)
-                {
-                    var value = keyValues[i + 1];
-                    _values[key] = value;
-                }
+                // A value may contain "=" itself.
+                var end = pair.IndexOf('=');
+                if (end > 0) _values[pair.Substring(0, end).Trim()] = pair.Substring(end + 1).Trim();
             }
         }
 

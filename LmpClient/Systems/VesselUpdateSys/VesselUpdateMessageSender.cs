@@ -1,5 +1,6 @@
 ﻿using LmpClient.Base;
 using LmpClient.Base.Interface;
+using LmpClient.Extensions;
 using LmpClient.Network;
 using LmpClient.Systems.TimeSync;
 using LmpCommon.Message.Client;
@@ -22,7 +23,7 @@ namespace LmpClient.Systems.VesselUpdateSys
             var msgData = NetworkMain.CliMsgFactory.CreateNewMessageData<VesselUpdateMsgData>();
             msgData.GameTime = TimeSyncSystem.UniversalTime;
             msgData.VesselId = vessel.id;
-            msgData.Name = vessel.vesselName;
+            msgData.Name = vessel.ReadableName();
             msgData.Type = vessel.vesselType.ToString();
             msgData.DistanceTraveled = vessel.distanceTraveled;
 

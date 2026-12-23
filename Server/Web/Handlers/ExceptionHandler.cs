@@ -1,4 +1,5 @@
-﻿using System;
+﻿using Server.Log;
+using System;
 using System.Threading.Tasks;
 using uhttpsharp;
 
@@ -18,7 +19,8 @@ namespace Server.Web.Handlers
             }
             catch (Exception e)
             {
-                context.Response = new HttpResponse(HttpResponseCode.InternalServerError, "Error while handling your request. " + e, false);
+                LunaLog.Error($"Website: {e}");
+                context.Response = new HttpResponse(HttpResponseCode.InternalServerError, "Error while handling your request.", false);
             }
         }
     }

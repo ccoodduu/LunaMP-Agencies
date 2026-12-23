@@ -24,5 +24,7 @@
         Agency = 20,
         Aboard = 21,
         Marker = 27,
+        Logbook = 25,
+        Quicksave = 22,
     }
 }

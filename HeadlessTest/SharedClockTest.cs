@@ -65,5 +65,13 @@ public class SharedClockTest
         Assert.AreEqual(1, subspaces.Times.Count, "a client cannot make a time of its own");
         Assert.AreEqual(stopped.Segment.Time - stopped.Segment.Start, subspaces.Times[0], 0.001);
         Assert.IsTrue(subspaces.Times[0] > 0, "time passed faster than on the server clock");
+
+        anna.SharedClock(SharedClockAction.Propose, rate: 3, physics: true);
+        asked = await bob.WaitForAsync<SharedClockSnapshot>(s => s.State == SharedClockState.Proposed && s.Id > asked.Id, token);
+        bob.SharedClock(SharedClockAction.Accept, asked.Id);
+        late.SharedClock(SharedClockAction.Accept, asked.Id);
+        await anna.WaitForAsync<SharedClockSnapshot>(s => s.Segment.Physics && s.Segment.Rate == 3, token);
+        late.SharedClock(SharedClockAction.PhysicsLimit, rate: 2);
+        Assert.AreEqual("Late", (await anna.WaitForAsync<SharedClockSnapshot>(s => s.Segment.Physics && s.Segment.Rate == 2, token)).Slowest);
     }
 }

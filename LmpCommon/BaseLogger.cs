@@ -1,5 +1,6 @@
 ﻿using LmpCommon.Enums;
 using System;
+using System.IO;
 
 namespace LmpCommon
 {
@@ -15,12 +16,22 @@ namespace LmpCommon
 
         #region Private methods
 
-        private void WriteLog(LogLevels level, string type, string message)
+        private void WriteLog(LogLevels level, string type, string message, ConsoleColor color, ConsoleColor? background = null)
         {
             if (level <= LogLevel)
             {
                 var output = UseUtcTime ? $"[{DateTime.UtcNow:HH:mm:ss}][{type}]: {message}" : $"[{DateTime.Now:HH:mm:ss}][{type}]: {message}";
-                Console.WriteLine(output);
+                try
+                {
+                    if (background != null) Console.BackgroundColor = background.Value;
+                    Console.ForegroundColor = color;
+                    Console.WriteLine(output);
+                    Console.ResetColor();
+                }
+                catch (IOException)
+                {
+                    // Somebody closed the terminal. The program still has to end in an orderly way, and the file still gets the line.
+                }
                 AfterPrint(output);
             }
         }
@@ -31,68 +42,47 @@ namespace LmpCommon
 
         public void NetworkVerboseDebug(string message)
         {
-            Console.BackgroundColor = ConsoleColor.DarkBlue;
-            Console.ForegroundColor = ConsoleColor.Blue;
-            WriteLog(LogLevels.VerboseNetworkDebug, "VerboseNetwork", message);
-            Console.ResetColor();
+            WriteLog(LogLevels.VerboseNetworkDebug, "VerboseNetwork", message, ConsoleColor.Blue, ConsoleColor.DarkBlue);
         }
 
         public void NetworkDebug(string message)
         {
-            Console.BackgroundColor = ConsoleColor.DarkBlue;
-            Console.ForegroundColor = ConsoleColor.Cyan;
-            WriteLog(LogLevels.NetworkDebug, "NetworkDebug", message);
-            Console.ResetColor();
+            WriteLog(LogLevels.NetworkDebug, "NetworkDebug", message, ConsoleColor.Cyan, ConsoleColor.DarkBlue);
         }
 
         public void Debug(string message)
         {
-            Console.ForegroundColor = ConsoleColor.Green;
-            WriteLog(LogLevels.Debug, "Debug", message);
-            Console.ResetColor();
+            WriteLog(LogLevels.Debug, "Debug", message, ConsoleColor.Green);
         }
 
         public void Warning(string message)
         {
-            Console.ForegroundColor = ConsoleColor.Yellow;
-            WriteLog(LogLevels.Normal, "Warning", message);
-            Console.ResetColor();
+            WriteLog(LogLevels.Normal, "Warning", message, ConsoleColor.Yellow);
         }
 
         public void Info(string message)
         {
-            Console.ForegroundColor = ConsoleColor.White;
-            WriteLog(LogLevels.Normal, "Info", message);
-            Console.ResetColor();
+            WriteLog(LogLevels.Normal, "Info", message, ConsoleColor.White);
         }
 
         public void Normal(string message)
         {
-            Console.ForegroundColor = ConsoleColor.Gray;
-            WriteLog(LogLevels.Normal, "LMP", message);
-            Console.ResetColor();
+            WriteLog(LogLevels.Normal, "LMP", message, ConsoleColor.Gray);
         }
 
         public void Error(string message)
         {
-            Console.ForegroundColor = ConsoleColor.Red;
-            WriteLog(LogLevels.Normal, "Error", message);
-            Console.ResetColor();
+            WriteLog(LogLevels.Normal, "Error", message, ConsoleColor.Red);
         }
 
         public void Fatal(string message)
         {
-            Console.BackgroundColor = ConsoleColor.Yellow;
-            Console.ForegroundColor = ConsoleColor.Red;
-            WriteLog(LogLevels.Normal, "Fatal", message);
-            Console.ResetColor();
+            WriteLog(LogLevels.Normal, "Fatal", message, ConsoleColor.Red, ConsoleColor.Yellow);
         }
 
         public void ChatMessage(string message)
         {
-            Console.ForegroundColor = ConsoleColor.Cyan;
-            WriteLog(LogLevels.Normal, "Chat", message);
-            Console.ResetColor();
+            WriteLog(LogLevels.Normal, "Chat", message, ConsoleColor.Cyan);
         }
 
         #endregion

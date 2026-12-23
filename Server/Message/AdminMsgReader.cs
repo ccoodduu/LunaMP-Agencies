@@ -10,7 +10,7 @@ using Server.Context;
 using Server.Log;
 using Server.Message.Base;
 using Server.Server;
-using Server.Settings.Structures;
+using Server.Web;
 
 namespace Server.Message
 {
@@ -19,7 +19,8 @@ namespace Server.Message
         public override void HandleMessage(ClientStructure client, IClientMessageBase message)
         {
             var messageData = (AdminBaseMsgData)message.Data;
-            if (!string.IsNullOrEmpty(GeneralSettings.SettingsStore.AdminPassword) && GeneralSettings.SettingsStore.AdminPassword == messageData.AdminPassword)
+            var login = AdminCheck.Check(client, messageData.AdminPassword);
+            if (login == LoginResult.Ok)
             {
                 var msgData = ServerContext.ServerMessageFactory.CreateNewMessageData<AdminReplyMsgData>();
                 switch (messageData.AdminMessageType)
@@ -56,10 +57,8 @@ namespace Server.Message
             }
             else
             {
-                LunaLog.Warning($"{client.PlayerName}: Tried to run an admin command with an invalid password");
-
                 var msgData = ServerContext.ServerMessageFactory.CreateNewMessageData<AdminReplyMsgData>();
-                msgData.Response = AdminResponse.InvalidPassword;
+                msgData.Response = login == LoginResult.TooManyTries ? AdminResponse.TooManyWrongPasswords : AdminResponse.InvalidPassword;
                 MessageQueuer.SendToClient<AdminSrvMsg>(client, msgData);
             }
         }

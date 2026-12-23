@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-16"?>
+
+<LogbookWindowText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <Launch>{0} launched {2}</Launch>
+  <Docking>{0} docked {2} to {3}</Docking>
+  <DockingTogether>{0} and {1} docked {2} to {3}</DockingTogether>
+  <Landing>{0} landed {2} on {4}</Landing>
+  <FirstLanding>{0} landed {2} on {4}, the first landing there</FirstLanding>
+  <Height>Record: {0} is {5} km above {4} with {2}</Height>
+  <Speed>Record: {0} flies at {5} m/s with {2}</Speed>
+  <Death>{0} lost {2}</Death>
+  <Title>Goals and mission log</Title>
+  <Button>Goals</Button>
+  <Goals>Goals</Goals>
+  <Log>Mission log</Log>
+  <NoGoals>Write down what you want to do next.</NoGoals>
+  <NoLog>Launches, dockings, landings and records will be listed here.</NoLog>
+  <Add>Add</Add>
+  <Change>Change</Change>
+  <Save>Save</Save>
+  <Cancel>Cancel</Cancel>
+  <Delete>Delete</Delete>
+</LogbookWindowText>

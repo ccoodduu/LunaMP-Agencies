@@ -247,6 +247,7 @@
     <Compile Include="Harmony\PauseMenu_DrawRevertOptions.cs" />
     <Compile Include="Localization\Structures\RevertDialogText.cs" />
     <Compile Include="Localization\Structures\ServerListFiltersText.cs" />
+    <Compile Include="Localization\Structures\LogbookWindowText.cs" />
     <Compile Include="Harmony\KerbalEVA_OnDeboardSeat.cs" />
     <Compile Include="Harmony\KerbalEVA_BoardSeat.cs" />
     <Compile Include="Harmony\KerbalRoster_SackAvailable.cs" />
@@ -256,6 +257,7 @@
     <Compile Include="Harmony\LaunchSiteClear_Test.cs" />
     <Compile Include="Harmony\KSCPauseMenu_QuickLoad.cs" />
     <Compile Include="Harmony\QuickSaveLoad_QuickLoad.cs" />
+    <Compile Include="Harmony\QuicksavePatches.cs" />
     <Compile Include="Harmony\ProtoCrewMember_Die.cs" />
     <Compile Include="Harmony\ShipConstruction_FindVesselsLandedAt.cs" />
     <Compile Include="Harmony\SpaceTracking_FlyVessel.cs" />
@@ -314,6 +316,10 @@
     <Compile Include="Harmony\CameraManager_SetCameraIVA.cs" />
     <Compile Include="Harmony\FlightEVA_spawnEVA.cs" />
     <Compile Include="Harmony\InternalModel_Initialize.cs" />
+    <Compile Include="Systems\Quicksave\Homecoming.cs" />
+    <Compile Include="Systems\Quicksave\QuicksaveMessageHandler.cs" />
+    <Compile Include="Systems\Quicksave\QuicksaveMessageSender.cs" />
+    <Compile Include="Systems\Quicksave\QuicksaveSystem.cs" />
     <Compile Include="Systems\Aboard\AboardMessageHandler.cs" />
     <Compile Include="Systems\Aboard\AboardMessageSender.cs" />
     <Compile Include="Systems\Aboard\AboardSystem.cs" />
@@ -332,6 +338,10 @@
     <Compile Include="Windows\MissionControl\FlightReport.cs" />
     <Compile Include="Windows\MissionControl\MissionControlTexts.cs" />
     <Compile Include="Windows\MissionControl\MissionControlWindow.cs" />
+    <Compile Include="Systems\Logbook\LogbookMessageHandler.cs" />
+    <Compile Include="Systems\Logbook\LogbookMessageSender.cs" />
+    <Compile Include="Systems\Logbook\LogbookSystem.cs" />
+    <Compile Include="Windows\Logbook\LogbookWindow.cs" />
     <Compile Include="Systems\Admin\AdminMessageHandler.cs" />
     <Compile Include="Systems\Admin\AdminMessageSender.cs" />
     <Compile Include="Systems\Admin\AdminSystem.cs" />
@@ -727,6 +737,7 @@
     <Compile Include="Windows\Vessels\Structures\VesselDisplay.cs" />
     <Compile Include="Windows\WindowUtil.cs" />
     <Compile Include="Windows\WindowsHandler.cs" />
+    <Compile Include="Windows\GoBack\GoBackWindow.cs" />
     <Compile Include="Windows\WarpTogether\WarpTogetherWindow.cs" />
   </ItemGroup>
   <ItemGroup>
@@ -739,6 +750,7 @@
     <Content Include="Localization\XML\Danish\CraftLibraryWindowText.xml" />
     <Content Include="Localization\XML\Danish\DisclaimerDialogText.xml" />
     <Content Include="Localization\XML\Danish\InstallDialogText.xml" />
+    <Content Include="Localization\XML\Danish\LogbookWindowText.xml" />
     <Content Include="Localization\XML\Danish\ModWindowText.xml" />
     <Content Include="Localization\XML\Danish\OptionsWindowText.xml" />
     <Content Include="Localization\XML\Danish\RevertDialogText.xml" />
@@ -773,6 +785,7 @@
     <Content Include="Localization\XML\English\CraftLibraryWindowText.xml" />
     <Content Include="Localization\XML\English\DisclaimerDialogText.xml" />
     <Content Include="Localization\XML\English\InstallDialogText.xml" />
+    <Content Include="Localization\XML\English\LogbookWindowText.xml" />
     <Content Include="Localization\XML\English\ModWindowText.xml" />
     <Content Include="Localization\XML\English\OptionsWindowText.xml" />
     <Content Include="Localization\XML\English\RevertDialogText.xml" />

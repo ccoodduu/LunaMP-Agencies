@@ -4,6 +4,18 @@ Newest first. One entry per work session.
 
 ## 2026-12-23 — backlog
 
+- Going back in time works in the game (`goback`, `quicksave*`, also with 80 ms ping, [design](design/restore-points.md)). The server keeps
+  restore points of the universe, and the host goes back with `/goback`. Players press F5, and F9 brings everybody back together: same
+  vessels, seats, clock and speed. A kill in the middle of it loses nothing (HeadlessTest). Not proven: file locks on real Windows, a full
+  disk, three players.
+- Faster time in the atmosphere with everybody's consent (`fasttime`): 20 s at 3x, the clocks 0 to 21 ms apart afterwards, and a computer that
+  cannot keep up brings both down to 1x.
+- For the host ([WEBSITE.md](WEBSITE.md), [ALWAYS-ON.md](ALWAYS-ON.md)): a website to run the server, messages to Discord, a container for a server
+  that always runs, common goals and a log of the missions (`goals`, [design](design/goals-and-log.md)). Two reviews looked at the security.
+  Not proven: a real Discord, a reverse proxy and a rented machine.
+- Docking at 80 ms ping no longer ends the connection or undoes what the pilot did, ports stay apart after undocking, the server keeps both
+  vessels until the merged one is there, and a claw can grab another player's vessel (`dock_refused`, `undock_at_once`, `claw*`,
+  `seat_and_gone`, [design](design/docking-answers.md), [design](design/coupling-loss.md)). Not proven: a claw on an asteroid.
 - KSP ended without a message while a flight loaded, seen twice (exit code 9). LMP made assemblies in one thread, for its
   XML files, while another thread listed all assemblies. KSP's Mono then lists a new one wrongly for the rest of the game, and stops when
   anybody asks it for its types. LMP does the two one after the other now, and never asks such an assembly (`assemblies`, which causes the
