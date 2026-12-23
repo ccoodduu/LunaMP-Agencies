@@ -35,6 +35,7 @@ namespace LmpTestHarness
 
         public static object Click(MonoBehaviour owner, string button)
         {
+            ButtonsAreDrawn.Patch();
             _button = button;
             _place = null;
             _events = string.Empty;
@@ -90,9 +91,19 @@ namespace LmpTestHarness
             _button = null;
         }
 
-        [HarmonyPatch(typeof(StatusWindow), "DrawSharedEditor")]
         private static class ButtonsAreDrawn
         {
+            private static bool _isPatched;
+
+            /// <summary>Not at the start as the other patches: the class of the window needs a running LMP.</summary>
+            public static void Patch()
+            {
+                if (_isPatched) return;
+                new HarmonyLib.Harmony("LmpTestHarness.Mouse").Patch(AccessTools.Method(typeof(StatusWindow), "DrawSharedEditor"),
+                    transpiler: new HarmonyMethod(typeof(ButtonsAreDrawn), nameof(Transpiler)));
+                _isPatched = true;
+            }
+
             private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
             {
                 var original = AccessTools.Method(typeof(GUILayout), nameof(GUILayout.Button), new[] { typeof(string), typeof(GUILayoutOption[]) });
