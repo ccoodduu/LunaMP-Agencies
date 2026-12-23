@@ -34,6 +34,8 @@ namespace Server
         /// <summary>Returns the exit code of the server. The second arguments are for all starts after the first.</summary>
         public static int Run(IReadOnlyCollection<string> arguments, IReadOnlyCollection<string> argumentsAfterRestart)
         {
+            // Otherwise the console only passes on the letters of its code page
+            if (OperatingSystem.IsWindows() && !Console.IsInputRedirected) Console.InputEncoding = Encoding.Unicode;
             StartChild(arguments);
             using var interrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, Stop);
             using var terminate = PosixSignalRegistration.Create(PosixSignal.SIGTERM, Stop);
