@@ -62,6 +62,8 @@ namespace LmpTestHarness
             _verbs["iva"] = _ => CameraManager.Instance.SetCameraIVA();
             _verbs["orbit"] = VesselCommands.Orbit;
             _verbs["escape"] = _ => VesselCommands.Escape();
+            _verbs["fall"] = _ => VesselCommands.Fall();
+            _verbs["terminate"] = VesselCommands.Terminate;
             _verbs["rendezvous"] = VesselCommands.Rendezvous;
             _verbs["approach"] = VesselCommands.Approach;
             _verbs["undock"] = VesselCommands.Undock;
