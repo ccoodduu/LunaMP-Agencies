@@ -500,12 +500,17 @@ namespace LmpTestHarness
         }
 
         /// <summary>
-        /// The same for the icon that KSP draws of the part in the hand
+        /// The same for the pictures that KSP draws of a saved craft and of the part in the hand
         /// </summary>
-        [HarmonyPatch(typeof(EditorLogicBase), "CreateSelectedPartIcon")]
-        private static class NoPartIconWithoutGraphics
+        [HarmonyPatch(typeof(ShipConstruction), "RenderCamera")]
+        private static class NoPicturesWithoutGraphics
         {
-            private static bool Prefix() => SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null;
+            private static bool Prefix(int width, int height, ref Texture2D __result)
+            {
+                if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null) return true;
+                __result = new Texture2D(width, height, TextureFormat.ARGB32, false);
+                return false;
+            }
         }
 
         [HarmonyPatch(typeof(KeyBinding), nameof(KeyBinding.GetKey))]
