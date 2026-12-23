@@ -21,5 +21,5 @@ it has passed, and note the result in STATUS.md.
 9. **A shuttle with a passenger undocks** and moves away. At 20 m the passenger is back in the cabin and can fly it, without a jump
    or damage.
 10. **Joining through Steam**, with two PCs and two Steam accounts that are friends. One hosts and plays. The other joins (a) with *Join game* in Steam's
-    friend list while KSP runs, (b) the same with KSP closed, (c) from the list in our window, (d) by invitation. No port is open in the router. Then
+    friend list while KSP runs, (b) the same with KSP closed, where Steam may start its own copy without the mods, (c) from the list in our window, (d) by invitation. No port is open in the router. Then
     the host leaves, and the guest is told so.
