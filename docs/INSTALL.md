@@ -29,3 +29,5 @@ Your own savegames are not touched. The shared game is in `saves/LunaMultiplayer
 5. The universe is in the folder `Universe`. Stop the server and copy it before every update.
 
 Client and server must have the same build. The server refuses others and says which one it wants.
+
+A server that runs all the time, on a rented machine or a home server: `ALWAYS-ON.md` in the server zip.

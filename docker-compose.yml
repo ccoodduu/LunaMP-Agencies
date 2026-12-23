@@ -1,25 +1,25 @@
-# You also need the Dockerfile_Server file, put it in the same directory as this file.
-# Build and create a container with: docker-compose up -d --build
-# You may set the version of the server when an update is released, see "args"
-#
-# Attach to the container with: docker-compose exec lunamultiplayer /bin/ash
-version: '3.3'
+# Runs the server all the time. The guide is docs/ALWAYS-ON.md (ALWAYS-ON.md in the server zip).
 services:
-    lunamultiplayer:
-        image: lunamultiplayer:local
-        build:
-          context: ./
-          dockerfile: Dockerfile_Server
-        container_name: lunamultiplayer
-        environment:
-            - TZ=CET
-        ports:
-            - '8800:8800/udp'
-            # uncomment to enable website
-            # - '8900:8900'
-        volumes:
-            - '/opt/LMPServer/Config:/LMPServer/Config'
-            - '/opt/LMPServer/Universe:/LMPServer/Universe'
-            - '/opt/LMPServer/Plugins:/LMPServer/Plugins'
-            - '/opt/LMPServer/logs:/LMPServer/logs'
-        restart: unless-stopped
+  lunamultiplayer:
+    build:
+      context: .
+      dockerfile: Dockerfile_Server
+      pull: true
+    image: lunamultiplayer
+    container_name: lunamultiplayer
+    # The server uses the network of this machine: its firewall applies, and the website can stay on 127.0.0.1.
+    # Docker Desktop (Windows, Mac) may need   ports: ["8800:8800/udp"]   instead.
+    network_mode: host
+    volumes:
+      - ./data:/data
+    # Starts again after a crash and after a reboot, but not after "docker compose stop".
+    restart: unless-stopped
+    # Time to save the universe before Docker ends the server the hard way.
+    stop_grace_period: 1m
+    # "docker attach lunamultiplayer" is the server's console. Leave it with Ctrl+P, Ctrl+Q.
+    stdin_open: true
+    tty: true
+    logging:
+      options:
+        max-size: 10m
+        max-file: "3"

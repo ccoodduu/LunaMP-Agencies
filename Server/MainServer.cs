@@ -23,6 +23,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -37,6 +38,9 @@ namespace Server
         private static readonly TaskCompletionSource<bool> QuitSignal = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 
         private static readonly WinExitSignal ExitSignal = OperatingSystem.IsWindows() ? new WinExitSignal() : null;
+
+        private static readonly List<PosixSignalRegistration> PosixSignals = new List<PosixSignalRegistration>();
+        private static int ExitRequested;
 
         private static readonly List<Task> TaskContainer = new List<Task>();
 
@@ -132,8 +136,15 @@ namespace Server
                     ExitSignal.Exit += (sender, args) => _ = ExitAsync();
                 else
                 {
-                    //Register the ctrl+c event and exit signal if we are on linux
-                    Console.CancelKeyPress += (sender, args) => _ = ExitAsync();
+                    //SIGINT is ctrl+c, SIGTERM comes from "docker stop", systemd and a reboot
+                    foreach (var signal in new[] { PosixSignal.SIGINT, PosixSignal.SIGTERM })
+                    {
+                        PosixSignals.Add(PosixSignalRegistration.Create(signal, context =>
+                        {
+                            context.Cancel = true;
+                            _ = ExitAsync();
+                        }));
+                    }
                 }
 
                 //We disable quick edit as otherwise when you select some text for copy/paste then you can't write to the console and server freezes
@@ -272,10 +283,15 @@ namespace Server
                     Process.Start(newProcLmpServer);
                 }
             }
+            catch (OperationCanceledException) when (CancellationTokenSrc.IsCancellationRequested)
+            {
+                LunaLog.Normal("Stopped while starting");
+            }
             catch (Exception e)
             {
                 LunaLog.Fatal(e is HandledException ? e.Message : $"Error in main server thread, Exception: {e}");
-                Console.ReadLine(); //Avoid closing automatically
+                Environment.ExitCode = 1;
+                if (OperatingSystem.IsWindows()) Console.ReadLine(); //Avoid closing automatically
             }
         }
 
@@ -310,19 +326,28 @@ namespace Server
         private static int GetRunningInstances() => Process.GetProcessesByName("LunaServer.exe").Length;
 
         /// <summary>
-        /// Runs the exit logic
+        /// Saves the universe, tells the players and ends the server
         /// </summary>
-        private static async Task ExitAsync()
+        public static async Task ExitAsync()
         {
-            LunaLog.Normal("Exiting... Please wait until all threads are finished");
-            ExitEvent.Exit();
+            if (Interlocked.Exchange(ref ExitRequested, 1) == 1) return;
+            try
+            {
+                LunaLog.Normal("Exiting... Please wait until the universe is saved");
+                ExitEvent.Exit();
+                ServerContext.Shutdown("Server is shutting down");
 
-            await CancellationTokenSrc.CancelAsync();
-            await Task.WhenAll(TaskContainer);
-
-            ServerContext.Shutdown("Server is shutting down");
-
-            QuitSignal.TrySetResult(true);
+                await CancellationTokenSrc.CancelAsync();
+                await Task.WhenAll(TaskContainer);
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                LunaLog.Error($"Error while exiting: {e}");
+            }
+            finally
+            {
+                QuitSignal.TrySetResult(true);
+            }
         }
 
         /// <summary>

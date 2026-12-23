@@ -28,6 +28,10 @@ cp LunaMultiplayer.version "$mod/"
 cp LICENSE "$mod/"
 cp docs/INSTALL.md "$out/client/"
 cp docs/INSTALL.md Documentation/Presets.md "$out/server/LMPServer/"
+cp docs/ALWAYS-ON.md docker-compose.yml "$out/server/"
+# In the zip the server is built already, so its image is only the last stage.
+sed -n '/^FROM .*runtime/,$p' Dockerfile_Server | sed 's|--from=build /LMPServer|LMPServer|' > "$out/server/Dockerfile_Server"
+grep -q '^COPY LMPServer /LMPServer$' "$out/server/Dockerfile_Server"
 
 # KSP refuses to start with a second Harmony.
 [ "$(find "$out/client" -name 0Harmony.dll | wc -l)" = 1 ] && [ -f "$out/client/GameData/000_Harmony/0Harmony.dll" ] ||

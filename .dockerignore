@@ -23,3 +23,8 @@ LICENSE
 Dockerfile*
 .dockerignore
 docker-compose.yml
+
+data/
+TestResults/
+Artifacts/
+tools/gametest/
