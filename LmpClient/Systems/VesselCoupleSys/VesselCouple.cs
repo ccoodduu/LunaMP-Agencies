@@ -1,4 +1,5 @@
 ﻿using LmpClient.Extensions;
+using LmpClient.Systems.Aboard;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.VesselProtoSys;
@@ -75,6 +76,13 @@ namespace LmpClient.Systems.VesselCoupleSys
             _dominantVessel = FlightGlobals.FindVessel(vesselId);
             if (_dominantVessel == null) return false;
             if (!_dominantVessel.loaded && forceLoad) _dominantVessel.Load();
+
+            //Both players see the ports or the claw touch. Then we docked already, before we heard of the other one
+            if (CrewSeats.FindPart(_dominantVessel, partFlightId) && CrewSeats.FindPart(_dominantVessel, coupledPartFlightId))
+            {
+                _dominantVessel = null;
+                return true;
+            }
 
             //A claw needs the point it hit and a kerbal its place in the seat. Without those, KSP tears our own vessel apart. So remove the
             //weak vessel, and wait for the merged one that the player who coupled sends

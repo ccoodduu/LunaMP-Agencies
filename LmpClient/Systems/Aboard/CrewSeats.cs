@@ -43,6 +43,15 @@ namespace LmpClient.Systems.Aboard
             return fits;
         }
 
+        /// <summary>
+        /// The received vessel has the same parts, and nobody aboard who is not here
+        /// </summary>
+        public static bool BringsNothing(Vessel vessel, ProtoVessel received)
+        {
+            var parts = new HashSet<uint>(vessel.parts.Select(p => p.flightID));
+            return parts.SetEquals(received.protoPartSnapshots.Select(p => p.flightID)) && Of(received).Keys.All(Of(vessel).ContainsKey);
+        }
+
         public static bool AreSame(ProtoVessel one, ProtoVessel other)
         {
             if (one == null) return false;

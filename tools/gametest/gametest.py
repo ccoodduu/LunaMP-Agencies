@@ -835,9 +835,10 @@ def rendezvous(host, guest):
 
 
 def set_type(games, vessel, name):
-    """KSP lets the vessel with the higher type remain after a docking. Either game can notice the docking first."""
-    for game in games:
-        game.send("type", vessel, name)
+    """KSP lets the vessel with the higher type remain after a docking. Either game can notice the docking first, so both must know it."""
+    owner = next(game for game in games if vessels(game)[vessel]["update"] == f"Player{game.name}")
+    owner.send("type", vessel, name)
+    wait(f"everybody sees a {name}", 15, lambda: all(vessels(game)[vessel]["type"] == name for game in games))
 
 
 def crew_and_parts(all_vessels):
@@ -1065,6 +1066,68 @@ def dock_behind(games):
             for game in games:
                 to_space_center(game)
             restart_server(games, AgencyVesselOwnership="false")
+
+
+def dock_refused(games):
+    """Vessels that belong to agencies, and the server sees a docking differently than the player who docked. First it refuses it:
+    both players get two vessels again, stay connected and can dock afterwards. Then a part breaks off before the server answered."""
+    host, guest = games
+
+    def in_flight():
+        for game in games:
+            status = game.send("status")
+            if status["lmp"] != "Running" or status["scene"] != "FLIGHT":
+                raise AssertionError(f"{game.name} was thrown out: {status}")
+
+    try:
+        for game in games:
+            to_space_center(game)
+        server.clear()
+        restart_server(games, AgencyVesselOwnership="true")
+        to_orbit(host, 120)
+        to_orbit(guest, 120)
+        rendezvous(host, guest)
+        station, ship = active(host)["id"], active(guest)["id"]
+        set_type(games, ship, "Lander")
+        before = agree(games, "both see two vessels", 20, two_vessels)
+
+        guest.send("losepermission")
+        guest.send("approach", station, 0.4, 0.15)
+        wait("KSP docks the vessels", 30, lambda: host.send("acceptdocking") is not None and not guest.send("dockingfault"), guest)
+        wait("the guest has the own vessel again", 20, lambda: active(guest)["id"] == ship and active(guest)["control"] == "PlayerB", guest)
+        again = agree(games, "both see two vessels again", 20, two_vessels)
+        print(f"     refused: {again}, ports {guest.send('ports')}")
+        in_flight()
+        if again != before:
+            raise AssertionError(f"{before} became {again}")
+
+        time.sleep(10)
+        guest.send("retreat", station, 30)
+        time.sleep(3)
+        dock(guest, station, host)
+        after = agree(games, "both see one vessel", 20, one_vessel)
+        in_flight()
+        if total(after) != total(before) or list(after) != [station]:
+            raise AssertionError(f"{before} became {after}")
+        host.send("undock")
+        apart = agree(games, "both see two vessels", 30, two_vessels)
+
+        guest.send("retreat", station, 30)
+        time.sleep(3)
+        host.send("breakoff")
+        other, = set(apart) - {station}
+        dock(host, other, guest)
+        if host.send("dockingfault"):
+            raise AssertionError("nothing broke off")
+        parts = sum(p for p, _ in before.values())
+        broken = agree(games, "both see that a part broke off", 30,
+                       lambda v: sorted(x["parts"] for x in v.values()) == [1, parts - 1] and {k: x["parts"] for k, x in v.items()})
+        print(f"     broke off: {broken}")
+        in_flight()
+    finally:
+        for game in games:
+            to_space_center(game)
+        restart_server(games, AgencyVesselOwnership="false")
 
 
 def seat(games):
@@ -1672,7 +1735,7 @@ def split(games):
 
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc,
-    docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, seat, action_groups, aboard, copilot, board,
+    docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat, action_groups, aboard, copilot, board,
     split)}
 
 
