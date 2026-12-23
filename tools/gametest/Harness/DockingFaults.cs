@@ -68,28 +68,6 @@ namespace LmpTestHarness
             private static bool Prefix() => Time.realtimeSinceStartup > _noAnswerUntil;
         }
 
-        /// <summary>
-        /// KSP would open a docked port now. The log tells what the game knew about the two ports.
-        /// </summary>
-        [HarmonyPatch(typeof(ModuleDockingNode), "NodeIsTooFar")]
-        private static class PortsApart
-        {
-            private static float _last = -1;
-
-            [HarmonyPriority(Priority.First)]
-            private static void Postfix(ModuleDockingNode __instance, bool __result)
-            {
-                if (!__result || __instance.fsm.CurrentState != __instance.st_docked_dockee || Time.realtimeSinceStartup < _last + 1) return;
-                _last = Time.realtimeSinceStartup;
-                Part port = __instance.part, other = __instance.otherNode ? __instance.otherNode.part : null;
-                Debug.Log($"[Harness]: Port {port.flightID} is docked and too far from {(other ? other.flightID : 0)}: " + (!other ? "" :
-                    $"{Vector3.Distance(__instance.nodeTransform.position, __instance.otherNode.nodeTransform.position)} m, by design " +
-                    $"{Vector3.Distance(port.orgPos, other.orgPos)} m between the parts, {Vector3.Distance(port.partTransform.position, other.partTransform.position)} m now, " +
-                    $"joined {port.parent == other || other.parent == port}, vessels {port.vessel.id} {other.vessel.id}, packed {port.packed} {other.packed}, " +
-                    $"velocity {(port.rb.velocity - other.rb.velocity).magnitude} m/s, last frame {Time.unscaledDeltaTime} s"));
-            }
-        }
-
         [HarmonyPatch(typeof(VesselCoupleMessageSender), "SendVesselCouple")]
         private static class BeforeTheAnswer
         {
