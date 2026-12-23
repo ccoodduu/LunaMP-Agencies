@@ -57,8 +57,9 @@ Newest first. One entry per work session.
   were suspended by a garbage collection while a new thread began, before LMP was loaded. So it is Wine with KSP's Mono, not
   the mod. The test starts such a game again and says so.
 - Dress rehearsal: client and server unpacked from the zips (`--zips`), with Waterfall, Stock Waterfall Effects, ModuleManager,
-  B9PartSwitch, Firefly and FreeIva, 18 scenarios twice in the same two games, about 70 minutes. All passed at least once; the
-  failures were faults of the scenarios. Memory went from 2.85 to 3.45 GB per game, and no exception came from LMP.
+  B9PartSwitch, Firefly and FreeIva, 18 scenarios twice in the same two games, about 70 minutes: 32 of 35 passed, and the
+  three failures were faults of the scenarios. After correcting them the same scenarios passed on three test machines, except two
+  that now have an entry in the backlog: a docking of owned vessels that takes too long ends the connection. Memory went from 2.85 to 3.45 GB per game, and no exception came from LMP.
 - First soak run (`--rounds 5` with `eva plume warp`, 21 minutes in the same two games): everything passed in every round, and no
   new exceptions after the first scenario. Memory grew by 35 to 55 MB per round, from 2.6 to 2.7 and 2.8 GB. That is not our
   part: ten rounds of `eva` grow by 14 MB per round here and by 14 MB in plain LunaMultiplayer.
