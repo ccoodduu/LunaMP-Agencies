@@ -11,7 +11,7 @@
     <DefineConstants>$(DefineConstants);STEAM</DefineConstants>
   </PropertyGroup>
   <ItemGroup Condition="!Exists('$(Client)/../../Systems/Steam')">
-    <Compile Remove="SteamCommands.cs" />
+    <Compile Remove="SteamCommands.cs;HostCommands.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />

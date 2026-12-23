@@ -1,6 +1,7 @@
 ﻿using LmpClient.Localization;
 using LmpClient.Network;
 using LmpClient.Systems.SettingsSys;
+using LmpClient.Windows.Hosting;
 using LmpClient.Windows.Options;
 using LmpClient.Windows.ServerList;
 using LmpClient.Windows.Steam;
@@ -18,8 +19,9 @@ namespace LmpClient.Windows.Connection
             GUILayout.BeginVertical();
             DrawPlayerNameSection();
             DrawTopButtons();
+            var hosting = HostDrawer.Draw();
             SteamDrawer.DrawFriendsToJoin();
-            DrawCustomServers();
+            if (!hosting) DrawCustomServers();
 
             GUILayout.Label(MainSystem.Singleton.Status, StatusStyle);
             GUILayout.EndVertical();

@@ -12,6 +12,7 @@ using LmpClient.Network;
 using LmpClient.Systems;
 using LmpClient.Systems.CraftLibrary;
 using LmpClient.Systems.Flag;
+using LmpClient.Systems.Hosting;
 using LmpClient.Systems.KerbalSys;
 using LmpClient.Systems.Label;
 using LmpClient.Systems.Mod;
@@ -369,6 +370,7 @@ namespace LmpClient
             NetworkConnection.Disconnect("Quit game");
             NetworkState = ClientState.Disconnected;
             SteamSystem.Singleton.Stop();
+            HostSystem.Singleton.Stop();
             LunaLog.ProcessLogMessages();
             //Drain the vessel-sync diagnostic's in-memory buffer before the process
             //ends. With AutoFlush=false the periodic FlushIfDirty in NotifyScene

@@ -146,6 +146,7 @@ namespace LmpTestHarness
             _verbs["explode"] = _ => { foreach (var part in FlightGlobals.ActiveVessel.parts.ToList()) part.explode(); return null; };
 #if STEAM
             _verbs["steam"] = SteamCommands.Run;
+            _verbs["host"] = HostCommands.Run;
 #endif
             _verbs["shot"] = Shot;
             _verbs["screen"] = Screenshot;
@@ -163,6 +164,7 @@ namespace LmpTestHarness
             ClockCommands.HangIfAsked();
 #if STEAM
             SteamCommands.StartFromEnvironment();
+            HostCommands.Watch();
 #endif
             if (Time.unscaledTime < _nextPoll) return;
             _nextPoll = Time.unscaledTime + 0.1f;

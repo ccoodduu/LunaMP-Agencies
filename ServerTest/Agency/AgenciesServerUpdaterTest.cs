@@ -348,6 +348,20 @@ namespace ServerTest.Agency
         }
 
         [TestMethod]
+        public async Task TheServerWithDotNetInItIsNotReplacedByTheOneWithout()
+        {
+            GeneralSettings.SettingsStore.AgencyAutoUpdate = true;
+            File.WriteAllText(Path.Combine(_binaries, "coreclr.dll"), "");
+            var fake = Release(Newer);
+
+            Assert.IsFalse(await Boot(fake));
+
+            Assert.AreEqual(0, fake.StartCount);
+            CollectionAssert.AreEqual(new[] { AgenciesBuild.LatestReleaseApi }, fake.Requested);
+            StringAssert.Contains(ConsoleText(_log), "Unpack its host zip");
+        }
+
+        [TestMethod]
         public async Task StartFailureIsLoggedAndBootContinues()
         {
             GeneralSettings.SettingsStore.AgencyAutoUpdate = true;

@@ -1,6 +1,7 @@
 <#
  Packages an Agencies release: builds Release, stages client + server (each with the
- updater helper and build.txt), zips them and writes SHA256SUMS.txt.
+ updater helper and build.txt) and the server with .NET in it for a host who starts it
+ from the game, zips them and writes SHA256SUMS.txt.
  Tag is derived from LmpCommon/Agency/AgenciesBuild.cs (v{UpstreamVersion}-agencies.{Number}).
  Output: Artifacts/Release-<tag>/
 #>
@@ -66,21 +67,33 @@ if ($bad) { throw "dll found under client Updater/: $($bad.FullName -join ', ')"
 # 5. server
 $srv = Join-Path $out 'Server'
 New-Item -ItemType Directory -Force -Path $srv | Out-Null
-Copy-Item (Join-Path $repo 'Server\bin\Release\net10.0\*') $srv -Recurse -Force
+Copy-Item (Join-Path $repo 'Server\bin\Release\net10.0\*') $srv -Recurse -Force -Exclude 'win-x64'
 Add-Updater (Join-Path $srv 'Updater')
-$protected = 'Universe', 'RestorePoints', 'Config', 'logs', 'Plugins', 'update-staging'
+$protected = 'Universe', 'RestorePoints', 'Config', 'logs', 'Plugins', 'Running', 'update-staging'
 $badTop = Get-ChildItem $srv -Force | Where-Object { $n = $_.Name; $protected | Where-Object { $_ -ieq $n } }
 if ($badTop) { throw "server package has protected top-level entries: $($badTop.Name -join ', ')" }
 $bad = Get-ChildItem (Join-Path $srv 'Updater') -Recurse -File -Filter *.dll
 if ($bad) { throw 'dll found under server Updater/' }
 
+# The host's server: for Windows, with .NET in it. The launcher only looks for .NET, and there are no automatic updates for it.
+$hostDir = Join-Path $out 'Host'
+$hostSrv = Join-Path $hostDir 'LunaMultiplayerServer'
+& $dotnet publish (Join-Path $repo 'Server\Server.csproj') -c Release -r win-x64 --self-contained -o $hostSrv
+if ($LASTEXITCODE -ne 0) { throw 'host server publish failed' }
+Remove-Item (Join-Path $hostSrv 'StartLunaServer.bat') -Force
+foreach ($f in 'docs\INSTALL.md', 'Documentation\Presets.md') { Copy-Item (Join-Path $repo $f) $hostSrv -Force }
+if (-not (Test-Path (Join-Path $hostSrv 'coreclr.dll'))) { throw 'the host server has no .NET in it' }
+
 # 6. zip + sums
 $clientZip = Join-Path $out "LunaMultiplayer-Agencies-Client-$tag.zip"
 $serverZip = Join-Path $out "LunaMultiplayer-Agencies-Server-$tag.zip"
+$hostZip = Join-Path $out "LunaMultiplayer-Agencies-Host-$tag.zip"
 Push-Location (Join-Path $out 'Client')
 try { & $sevenZip a -tzip $clientZip 'GameData' | Out-Null; if ($LASTEXITCODE -ne 0) { throw 'client zip failed' } } finally { Pop-Location }
 Push-Location $srv
 try { & $sevenZip a -tzip $serverZip '*' | Out-Null; if ($LASTEXITCODE -ne 0) { throw 'server zip failed' } } finally { Pop-Location }
+Push-Location $hostDir
+try { & $sevenZip a -tzip $hostZip 'LunaMultiplayerServer' | Out-Null; if ($LASTEXITCODE -ne 0) { throw 'host zip failed' } } finally { Pop-Location }
 # 7. A standalone Windows installer embeds the exact client ZIP; no companion download is needed.
 $installerMetadata = Join-Path $out 'installer-metadata.txt'
 $clientHash = (Get-FileHash $clientZip -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -100,7 +113,7 @@ try {
     try { $embeddedHash = [System.BitConverter]::ToString($sha.ComputeHash($embedded)).Replace('-', '').ToLowerInvariant() } finally { $sha.Dispose() }
 } finally { $embedded.Dispose() }
 if ($embeddedHash -ne $clientHash) { throw 'installer payload differs from client ZIP' }
-$lines = Get-FileHash $clientZip, $serverZip, $installerExe -Algorithm SHA256 | ForEach-Object { '{0}  {1}' -f $_.Hash.ToLowerInvariant(), (Split-Path $_.Path -Leaf) }
+$lines = Get-FileHash $clientZip, $serverZip, $hostZip, $installerExe -Algorithm SHA256 | ForEach-Object { '{0}  {1}' -f $_.Hash.ToLowerInvariant(), (Split-Path $_.Path -Leaf) }
 [System.IO.File]::WriteAllText((Join-Path $out 'SHA256SUMS.txt'), (($lines -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding($false)))
 Get-Content (Join-Path $out 'SHA256SUMS.txt')
 Write-Host "Output: $out"

@@ -46,6 +46,7 @@ namespace LmpClient.Systems.Steam
         private Step _step;
         private ulong _friend;
         private uint _server;
+        private bool _quiet;
 
         public SteamSystem() => SetupRoutine(new RoutineDefinition(0, RoutineExecution.Update, FollowSteam));
 
@@ -229,7 +230,7 @@ namespace LmpClient.Systems.Steam
                 return;
             }
 
-            NeedsPassword = false;
+            NeedsPassword = _quiet = false;
             if (InGame) AskPlayer(friend);
             else Begin(friend);
         }
@@ -241,6 +242,16 @@ namespace LmpClient.Systems.Steam
         {
             _passwords[(_friend, _server)] = password;
             Join(_friend);
+        }
+
+        /// <summary>
+        /// The server goes back or starts again, and the friend has to be there first. Called every few seconds until it works.
+        /// </summary>
+        private void ComeBack(ulong friend)
+        {
+            if (Joining || Link == null || InGame) return;
+            _quiet = true;
+            Begin(friend);
         }
 
         private void AskPlayer(ulong friend)
@@ -342,6 +353,8 @@ namespace LmpClient.Systems.Steam
             _server = _guest.ServerNumber;
             _passwords.TryGetValue((_friend, _server), out var password);
             NetworkConnection.ConnectToServer(new[] { server }, password ?? "");
+            var friend = _friend;
+            if (_throughFriend) NetworkConnection.ConnectAgain = () => ComeBack(friend);
         }
 
         private void WatchAttempt()
@@ -371,7 +384,7 @@ namespace LmpClient.Systems.Steam
         {
             _step = Step.Nothing;
             LeaveTunnel();
-            if (reason != null) Say(string.Format(reason, FriendName));
+            if (reason != null && !_quiet) Say(string.Format(reason, FriendName));
         }
 
         private static string Reason(SteamRefusal refusal)

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-16"?>
+
+<HostText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <Host>Vær vært for et spil</Host>
+  <NoProgram>Pak zip-filen "Host" ud i din KSP-mappe, så denne fil findes:
+{0}</NoProgram>
+  <OtherFolder>Eller mappen, hvor serveren er:</OtherFolder>
+  <NewGame>Et nyt spil:</NewGame>
+  <SharedBase>Fælles base</SharedBase>
+  <SharedBaseMeans>Alle spiller én karriere sammen.</SharedBaseMeans>
+  <Bases>Egne baser</Bases>
+  <BasesMeans>Gode naboer, hver med sin egen karriere.</BasesMeans>
+  <Rivals>Rivaler</Rivals>
+  <RivalsMeans>Som egne baser, men andre er skjult, til du opdager dem.</RivalsMeans>
+  <Password>Password (må være tomt):</Password>
+  <GoesOn>Spillet i {0} fortsætter.</GoesOn>
+  <Start>Start</Start>
+  <Starting>Serveren starter...</Starting>
+  <Stopping>Serveren gemmer og lukker...</Stopping>
+  <Running>Serveren kører. Den lukker, når du afslutter KSP.</Running>
+  <RunsByItself>Der kører en server i {0}. Dette spil har ikke startet den, så stop den i dens eget vindue.</RunsByItself>
+  <Join>Join</Join>
+  <Stop>Stop</Stop>
+  <TakesLong>Det tager lang tid. Kig i serverens vindue.</TakesLong>
+  <NotStarted>Serveren starter ikke:</NotStarted>
+  <Ended>Serveren stoppede af sig selv:</Ended>
+  <EndedWithCode>Serveren stoppede med koden {1}. Filerne i {0}\logs kan sige hvorfor.</EndedWithCode>
+  <Silent>Serveren i {0} siger ikke, hvor langt den er. Den er måske ældre. Kig i dens vindue.</Silent>
+</HostText>

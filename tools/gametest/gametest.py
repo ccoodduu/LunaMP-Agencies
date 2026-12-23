@@ -20,6 +20,7 @@ import os
 import re
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -133,6 +134,28 @@ def copy_client(source, data):
     (luna / "Button").mkdir()
     for png in (source / "LmpClient/Resources").glob("*.png"):
         shutil.copy2(png, luna / "Button")
+
+
+HOST_FOLDER = "LunaMultiplayerServer"  # HostSystem.FolderName
+
+
+def build_host(source):
+    """The server for Windows with .NET in it, as in the zip for hosts."""
+    target = source / "Server/bin/Host"
+    shutil.rmtree(target, ignore_errors=True)
+    result = subprocess.run(["dotnet", "publish", str(source / "Server/Server.csproj"), "-c", "Release", "-r", "win-x64", "--self-contained",
+                             "-v", "q", "-nologo", "-nodeReuse:false", "-o", str(target)], cwd=source, capture_output=True, text=True)
+    if result.returncode:
+        sys.exit(f"the server for Windows does not build:\n{result.stdout[-2000:]}")
+
+
+def deploy_host(name, source, zips):
+    target = ROOT / name / HOST_FOLDER
+    shutil.rmtree(target, ignore_errors=True)
+    if zips:
+        shutil.unpack_archive(next(zips.glob("*-Host-*.zip")), ROOT / name)
+    else:
+        shutil.copytree(source / "Server/bin/Host", target)
 
 
 def deploy(name, mods, source, zips):
@@ -4075,13 +4098,206 @@ def steam_cold(games):
     join(guest)
 
 
+def host_state(game, what, timeout, condition):
+    wait(f"{game.name}: {what}", timeout, lambda: condition(game.send("host", "state")), game)
+    return game.send("host", "state")
+
+
+def hosted_servers():
+    """The numbers of the processes of the server that a game started."""
+    if WINDOWS:
+        listed = subprocess.run(["tasklist", "/FI", "IMAGENAME eq Server.exe", "/NH", "/FO", "CSV"], capture_output=True, text=True).stdout
+        return [int(line.split('","')[1]) for line in listed.splitlines() if line.startswith('"Server.exe"')]
+    found = []
+    for path in Path("/proc").glob("[0-9]*"):
+        try:
+            if re.search(rb"[\\/]Server\.exe", (path / "cmdline").read_bytes().split(b"\0")[0]):
+                found.append(int(path.name))
+        except OSError:
+            pass  # ended meanwhile
+    return found
+
+
+def without_universe(owner):
+    """A server's folder as from the zip."""
+    folder = owner.install / HOST_FOLDER
+    for old in ("Universe", "Config", "RestorePoints", "logs"):
+        shutil.rmtree(folder / old, ignore_errors=True)
+    host_state(owner, "finds a new server", 10, lambda s: s["hasProgram"] and s["isNew"] and s["state"] == "NoServer")
+    return folder
+
+
+class HostedServer:
+    """The server that a game started, for what else works with the one of the test."""
+    def __init__(self, folder):
+        self.data = folder
+
+    @property
+    def log(self):
+        return max((self.data / "logs").glob("lmpserver_*.log"), key=lambda log: log.stat().st_mtime)
+
+
+def host_goes_back(games):
+    """A hosts and B comes in through A's game over Steam. They save together, A crashes, and they go back. The server starts again for that.
+    A's window shows it as starting, not as a failure, both come back by themselves, B through A's game again, and A can still stop it."""
+    global server
+    owner, friend = games
+    steam_friends(games)
+    friend.send("steam", "public", 0)
+    for game in games:
+        game.send("disconnect")
+        main_menu(game)
+    folder = without_universe(owner)
+    owner.send("host", "start", "sharedbase")
+    arrives(owner)
+    steam_state(friend, "sees that the friend can be joined", 15, lambda s: s["friends"][f"Player{owner.name}"])
+    friend.send("steam", "join")
+    arrives(friend)
+
+    launch(friend, "VAB/Jumping Flea.craft", "Runway")
+    launch(owner, "VAB/Jumping Flea.craft", "LaunchPad")
+    before = agree(games, "both see both vessels", 30, two_vessels)
+    own = [active(game)["id"] for game in games]
+    test_server, server = server, HostedServer(folder)
+    try:
+        saved, places = save_together(owner, games)
+        print(f"     saved: {places}")
+        owner.send("crash")
+        wait(f"{friend.name} sees that the rocket is gone", 30, lambda: own[0] not in vessels(friend), friend)
+        go_back(owner, games, "Accept")
+    finally:
+        server = test_server
+    after = agree(games, "both see both vessels again", 30, two_vessels)
+    shown = host_state(owner, "runs the server again", 10, lambda s: s["state"] == "Running" and s["canStop"])["shown"]
+    through = steam_state(friend, "is connected", 5, lambda s: not s["joining"])["through"]
+    print(f"     the host's window: {shown}, {friend.name} came back through {through}, {len(hosted_servers())} processes")
+    if after != before or through != f"Player{owner.name}":
+        raise AssertionError(f"{before} became {after}, through {through}")
+    if shown[-3:] != ["Running", "Starting", "Running"]:
+        raise AssertionError("the window does not show that the server starts again")
+    if [active(game)["id"] for game in games] != own:
+        raise AssertionError("not in the vessels of the save")
+
+    owner.send("host", "stop")
+    friend.until("hears that the server ends", 20, lambda s: s["lmp"] == "Disconnected")
+    print(f"     {friend.name} reads: {friend.send('status')['lmpStatus']}")
+    host_state(owner, "sees the server end", 30, lambda s: s["state"] == "NoServer" and not s["failure"])
+    if hosted_servers():
+        raise AssertionError(f"processes are left: {hosted_servers()}")
+    for game in games:
+        main_menu(game)
+        join(game)
+
+
+def host_without_lock(games):
+    """A server that cannot write into its folder, or one from before it had a lock, says nothing. The game stops waiting and leaves it alone."""
+    owner = games[0]
+    owner.send("disconnect")
+    main_menu(owner)
+    folder = without_universe(owner)
+    (folder / "Running").write_text("a file in place of the folder")
+    owner.send("host", "start", "bases")
+    failure = host_state(owner, "stops waiting", 90, lambda s: s["state"] == "NoServer")["failure"]
+    servers = hosted_servers()
+    print(f"     {len(servers)} processes, the game says: {failure}")
+    for server_process in servers:
+        os.kill(server_process, signal.SIGTERM if WINDOWS else signal.SIGKILL)
+    (folder / "Running").unlink()
+    join(owner)
+    if not servers or "does not say" not in failure[0]:
+        raise AssertionError("the game did not leave the server alone")
+
+
+def start_again(game):
+    """After the game ended, by itself or not."""
+    game.stop()
+    game.start()
+    game.start_again_if_stuck()
+    game.until("main menu", 300, lambda s: s["scene"] == "MAINMENU")
+
+
+def host(games):
+    """A starts a server from the game, at first in vain, and joins it by itself. B joins too and stays when A goes to the main menu. A stops it, everything is
+    saved, and it goes on later. It outlives a crash of A's game, which then finds it, and it ends with the game when A quits."""
+    owner, friend = games
+    for game in games:
+        game.send("disconnect")
+        main_menu(game)
+    folder = without_universe(owner)
+    owner.send("host", "window")
+    time.sleep(1)
+    owner.shot("host", whole_screen=True)
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as other_program:
+        other_program.bind(("0.0.0.0", 8800))
+        owner.send("host", "start", "sharedbase", "secret")
+        failure = host_state(owner, "says why the server does not start", 60, lambda s: s["state"] == "NoServer" and s["failure"])["failure"]
+        owner.shot("failure", whole_screen=True)
+    print(f"     when the port is taken: {next((line for line in failure if 'Fatal' in line), failure)[:150]}")
+    owner.send("host", "start", "bases")
+    arrives(owner)
+    port = host_state(owner, "runs the server", 5, lambda s: s["state"] == "Running" and s["canStop"])["port"]
+    settings = (folder / "Config/GeneralSettings.xml").read_text()
+    print(f"     {len(hosted_servers())} processes, port {port}, {re.findall('<(?:ServerName|Password|AgencyForNewPlayers|GameMode)>.*?<', settings)}")
+    if "<Password>secret<" not in settings or "<AgencyForNewPlayers>Shared Base<" not in settings \
+            or "<RegisterWithMasterServer>false<" not in (folder / "Config/MasterServerSettings.xml").read_text():
+        raise AssertionError("the new server does not have the settings that the host chose")
+
+    friend.send("connect", "127.0.0.1", port, "secret")
+    arrives(friend)
+    crew = launch(owner, "VAB/Jumping Flea.craft", "LaunchPad")
+    rocket = active(owner)["id"]
+    owner.send("disconnect")
+    main_menu(owner)
+    time.sleep(5)
+    if friend.send("status")["lmp"] != "Running":
+        raise AssertionError("B did not stay when A went to the main menu")
+    owner.send("host", "join")
+    arrives(owner)
+    owner.send("disconnect")
+    main_menu(owner)
+    owner.send("host", "stop")
+    friend.until("hears that the server ends", 20, lambda s: s["lmp"] == "Disconnected")
+    print(f"     {friend.name} reads: {friend.send('status')['lmpStatus']}")
+    host_state(owner, "sees the server end", 30, lambda s: s["state"] == "NoServer")
+    main_menu(friend)
+    if hosted_servers() or not (folder / f"Universe/Vessels/{rocket}.txt").exists():
+        raise AssertionError(f"the server did not save and end: {hosted_servers()}, {list((folder / 'Universe/Vessels').glob('*'))}")
+
+    if host_state(owner, "knows the server's folder", 5, lambda s: s["hasProgram"])["isNew"]:
+        raise AssertionError("the game would begin a new universe")
+    owner.send("host", "start", "rivals", "another")
+    arrives(owner)
+    if (folder / "Config/GeneralSettings.xml").read_text() != settings:
+        raise AssertionError("the game wrote over the settings")
+    fly(owner, rocket)
+    print(f"     goes on with the crew {active(owner)['crew']}")
+    if active(owner)["crew"] != crew:
+        raise AssertionError(f"the rocket lost its crew {crew}: {active(owner)}")
+
+    owner.process.kill()
+    owner.process.wait()
+    start_again(owner)
+    host_state(owner, "finds the server that it started before", 15, lambda s: s["state"] == "Running" and s["canStop"])
+    owner.send("host", "join")
+    arrives(owner)
+    owner.send("quit")
+    wait("the game ends", 60, lambda: owner.process.poll() is not None)
+    wait("the server ends with the game", 30, lambda: not hosted_servers())
+    start_again(owner)
+    if owner.send("host", "state")["state"] != "NoServer":
+        raise AssertionError(f"a server still runs: {owner.send('host', 'state')}")
+    for game in games:
+        join(game)
+
+
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, rejoin, restart, warp, bases,
     sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
     seat_and_gone, action_groups, aboard, copilot, board, split, goback, quicksave, quicksave_aboard, quicksave_alone, fasttime,
     missing_part, fairings, hidden_craft, regroup, presets, same_mods, guests, burns_up, three_meet, three_on_foot, three_warp,
     three_docking, three_aboard, three_agencies, two_against_one, shared_milestones, late_meeting, assemblies, goals, samekerbal,
-    spacewalk, props, unheard, onekerbal, board_and_split, steam, steam_password, steam_cold)}
+    spacewalk, props, unheard, onekerbal, board_and_split, steam, steam_password, steam_cold, host_without_lock, host,
+    host_goes_back)}
 
 
 def needed_players(name):
@@ -4111,11 +4327,15 @@ def run(names, instances, mods, headless, screenshots_of, source, zips, game_mod
     run_dir.mkdir(parents=True)
     print("run", run_dir, flush=True)
     build(source)
+    if any(name.startswith("host") for name in names) and not zips:
+        build_host(source)
     lock = one_run_at_a_time()
     print("started", datetime.now().strftime("%H:%M:%S"), flush=True)
     add_missing(instances)
     for name in instances:
         deploy(name, mods, source, zips)
+    if any(name.startswith("host") for name in names):
+        deploy_host(instances[0], source, zips)
     if not WINDOWS and os.geteuid() == 0:  # builds in other checkouts slow the games down until the connection times out
         os.nice(-10)
         if os.path.exists("/proc/self/autogroup"):  # otherwise the kernel gives every shell session the same share

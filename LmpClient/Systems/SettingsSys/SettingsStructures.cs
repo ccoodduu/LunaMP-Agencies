@@ -37,6 +37,8 @@ namespace LmpClient.Systems.SettingsSys
         public float TimeoutSeconds { get; set; } = 15;
         /// <summary>Who may join a server through this player's game, over Steam.</summary>
         public SteamGuests SteamGuests { get; set; } = SteamGuests.Friends;
+        /// <summary>Where the server is that this player hosts, when it is not in the KSP folder.</summary>
+        public string ServerFolder { get; set; } = "";
         public ServerFilters ServerFilters { get; set; } = new ServerFilters();
 
         /// <summary>

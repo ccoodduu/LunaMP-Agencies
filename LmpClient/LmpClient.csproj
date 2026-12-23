@@ -316,6 +316,7 @@
     <Compile Include="Localization\Structures\ServerListWindowText.cs" />
     <Compile Include="Localization\Structures\StatusWindowText.cs" />
     <Compile Include="Localization\Structures\SteamText.cs" />
+    <Compile Include="Localization\Structures\HostText.cs" />
     <Compile Include="LunaLog.cs" />
     <Compile Include="Base\MessageSystem.cs" />
     <Compile Include="Harmony\CameraManager_SetCameraIVA.cs" />
@@ -381,6 +382,9 @@
     <Compile Include="Systems\Steam\KspSteamLink.cs" />
     <Compile Include="Systems\Steam\SteamSystem.cs" />
     <Compile Include="Windows\Steam\SteamDrawer.cs" />
+    <Compile Include="Systems\Hosting\HostSystem.cs" />
+    <Compile Include="Systems\Hosting\ServerProcess.cs" />
+    <Compile Include="Windows\Hosting\HostDrawer.cs" />
     <Compile Include="Systems\Screenshot\ScreenshotStructures.cs" />
     <Compile Include="Systems\Screenshot\ScreenshotMessageHandler.cs" />
     <Compile Include="Systems\Screenshot\ScreenshotMessageSender.cs" />
@@ -752,6 +756,7 @@
     <Content Include="Localization\XML\Danish\ServerListWindowText.xml" />
     <Content Include="Localization\XML\Danish\StatusWindowText.xml" />
     <Content Include="Localization\XML\Danish\SteamText.xml" />
+    <Content Include="Localization\XML\Danish\HostText.xml" />
     <Content Include="Localization\XML\Danish\UpdateWindowText.xml" />
     <Content Include="Localization\XML\Dutch\AdminWindowText.xml" />
     <Content Include="Localization\XML\Dutch\BannedPartsResourcesWindowText.xml" />
@@ -788,6 +793,7 @@
     <Content Include="Localization\XML\English\ServerListWindowText.xml" />
     <Content Include="Localization\XML\English\StatusWindowText.xml" />
     <Content Include="Localization\XML\English\SteamText.xml" />
+    <Content Include="Localization\XML\English\HostText.xml" />
     <Content Include="Localization\XML\English\UpdateWindowText.xml" />
     <Content Include="Localization\XML\French\AdminWindowText.xml" />
     <Content Include="Localization\XML\French\BannedPartsResourcesWindowText.xml" />

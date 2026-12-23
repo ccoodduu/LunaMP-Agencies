@@ -20,7 +20,7 @@
       <ServerRuntimeDirectory>@(ServerTargetPath->'%(RootDir)%(Directory)')</ServerRuntimeDirectory>
     </PropertyGroup>
     <ItemGroup>
-      <ServerRuntime Include="$(ServerRuntimeDirectory)**\*" Exclude="$(ServerRuntimeDirectory)Config\**;$(ServerRuntimeDirectory)Universe\**;$(ServerRuntimeDirectory)logs\**" />
+      <ServerRuntime Include="$(ServerRuntimeDirectory)**\*" Exclude="$(ServerRuntimeDirectory)Config\**;$(ServerRuntimeDirectory)Universe\**;$(ServerRuntimeDirectory)logs\**;$(ServerRuntimeDirectory)win-x64\**" />
     </ItemGroup>
     <Copy SourceFiles="@(ServerRuntime)" DestinationFiles="@(ServerRuntime->'$(OutDir)server\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
   </Target>
