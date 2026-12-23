@@ -2116,8 +2116,9 @@ def angle(one, other):
     return math.degrees(2 * math.acos(min(1.0, abs(sum(a * b for a, b in zip(one, other))))))
 
 
-def launch_for_money(games, payers, game, site, craft="VAB/Jumping Flea.craft"):
-    """Launches like a player and puts the craft into orbit, so the site is free again. Only the payers have less funds afterwards."""
+def launch_for_money(games, payers, game, site, first_orbit=True, craft="VAB/Jumping Flea.craft"):
+    """Launches like a player and puts the craft into orbit, so the site is free again. Only the agency of the payers has less funds after
+    the launch, and only its first orbit pays."""
     before = {g.name: g.send("agency")["funds"] for g in games}
     refused = game.send("clicksite", craft, site)
     if refused:
@@ -2141,6 +2142,8 @@ def launch_for_money(games, payers, game, site, craft="VAB/Jumping Flea.craft"):
     print(f"     {game.name} is in orbit: {now}")
     if any(now[g.name] != before[g.name] for g in games if g not in payers):
         raise AssertionError(f"another agency was paid for what {game.name} did")
+    if len({round(now[p.name]) for p in payers}) != 1 or (now[game.name] > after[game.name]) != first_orbit:
+        raise AssertionError(f"the agency of {game.name} {'was not paid for its first orbit' if first_orbit else 'was paid again for an orbit'}: {now}")
     return vessel
 
 
@@ -2207,7 +2210,7 @@ def two_against_one(games):
     same_sites(games, {"LaunchPad": together, "Runway": agency["C"]})
     to_space_center(b)
     refused_everywhere(b, flea, "Runway")
-    launch_for_money(games, [a, b], b, "LaunchPad")
+    launch_for_money(games, [a, b], b, "LaunchPad", first_orbit=False)
     contracts = [set(game.send("agency")["contracts"] or []) for game in games]
     print(f"     offered contracts: {[len(o) for o in contracts]}, in common {len(contracts[0] & contracts[1])} and {len(contracts[0] & contracts[2])}")
     if not contracts[0] or contracts[0] != contracts[1] or contracts[0] & contracts[2]:
