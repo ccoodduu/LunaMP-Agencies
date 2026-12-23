@@ -19,9 +19,9 @@ namespace LmpClient.Windows.Connection
             GUILayout.BeginVertical();
             DrawPlayerNameSection();
             DrawTopButtons();
-            HostDrawer.Draw();
+            var hosting = HostDrawer.Draw();
             SteamDrawer.DrawFriendsToJoin();
-            DrawCustomServers();
+            if (!hosting) DrawCustomServers();
 
             GUILayout.Label(MainSystem.Singleton.Status, StatusStyle);
             GUILayout.EndVertical();

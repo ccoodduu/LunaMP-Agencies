@@ -1,3 +1,4 @@
+using LmpCommon.Enums;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -161,13 +162,15 @@ namespace LmpCommon.Hosting
         /// <summary>
         /// The server adds everything that is not in these files. Does nothing when the folder is not new.
         /// </summary>
-        public void Prepare(string name, string password)
+        /// <param name="terrain">The host's own. Who has another one cannot join.</param>
+        public void Prepare(string name, string password, TerrainQuality terrain)
         {
             if (!IsNew) return;
 
             Directory.CreateDirectory(ConfigPath);
             WriteNew("MasterServerSettings", new XElement("RegisterWithMasterServer", false));
-            WriteNew("GeneralSettings", new XElement("ServerName", name), new XElement("Password", password));
+            WriteNew("GeneralSettings", new XElement("ServerName", name), new XElement("Password", password),
+                new XElement("TerrainQuality", terrain));
         }
 
         private void WriteNew(string settings, params XElement[] values)

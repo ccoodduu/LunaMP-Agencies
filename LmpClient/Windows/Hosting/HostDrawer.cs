@@ -21,12 +21,15 @@ namespace LmpClient.Windows.Hosting
         private static HostSystem System => HostSystem.Singleton;
         private static HostText Text => LocalizationContainer.HostText;
 
-        public static void Draw()
+        /// <summary>
+        /// Answers whether it is open, and there is no room for a long list below it.
+        /// </summary>
+        public static bool Draw()
         {
-            if (!HostSystem.Available || System.Folder == null) return;
+            if (!HostSystem.Available || System.Folder == null) return false;
 
             _open = GUILayout.Toggle(_open, Text.Host, GUI.skin.button);
-            if (!_open && System.State == HostState.NoServer && System.Failure.Count == 0) return;
+            if (!_open && System.State == HostState.NoServer && System.Failure.Count == 0) return false;
 
             switch (System.State)
             {
@@ -46,6 +49,8 @@ namespace LmpClient.Windows.Hosting
                     GUILayout.Label(Text.Stopping);
                     break;
             }
+
+            return _open;
         }
 
         private static void DrawFolder()

@@ -80,7 +80,7 @@ namespace LmpClient.Systems.Hosting
             try
             {
                 var isNew = Folder.IsNew;
-                if (isNew) Folder.Prepare(ServerName(), password);
+                if (isNew) Folder.Prepare(ServerName(), password, (TerrainQuality)PQSCache.PresetList.presetIndex);
                 _process = ServerProcess.Start(Folder, Game, _start, isNew ? "--preset " + preset : "");
                 _joinWhenReady = true;
                 State = HostState.Starting;

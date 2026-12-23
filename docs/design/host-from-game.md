@@ -9,8 +9,8 @@ as soon as it is ready. Steam friends join through the host's game ([steam.md](s
   `GameData`, because KSP loads every DLL there. Another folder can be chosen in the window. The small server zip stays for everybody else.
 - **It stays an ordinary server** in its own process. It goes on when the host's game loads, freezes or crashes, and the host can type
   commands in its window. Started by hand in the same folder it has the same universe.
-- **A new universe** gets the preset and the password that the host chose, the player's name in the name of the server, and does not appear in
-  LMP's public list. An existing one goes on as it is: the game never writes over a file of the server and never deletes one.
+- **A new universe** gets the preset and the password that the host chose, the player's name in the name of the server and the host's terrain
+  quality, without which the host could not join, and does not appear in LMP's public list. An existing one goes on as it is: the game never writes over a file of the server and never deletes one.
 - **How the two know of each other.** Every server has the folder `Running` beside its universe. It keeps the file `lock` open, which the system
   lets go when the process ends in whatever way. So a second server in the same folder refuses to start, and the game knows for sure whether one
   runs. `server.txt` says which game started it, its port and when it is ready.

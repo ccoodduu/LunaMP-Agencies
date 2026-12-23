@@ -1,3 +1,4 @@
+using LmpCommon.Enums;
 using LmpCommon.Hosting;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
@@ -28,10 +29,11 @@ namespace LmpCommonTest
         {
             Assert.IsTrue(_folder.IsNew);
             Assert.AreEqual("", _folder.Password);
-            _folder.Prepare("Jeb & Bill's <server>", "a<b&\"c\"");
+            _folder.Prepare("Jeb & Bill's <server>", "a<b&\"c\"", TerrainQuality.Low);
             Assert.IsFalse(_folder.IsNew);
             Assert.AreEqual("a<b&\"c\"", _folder.Password);
             StringAssert.Contains(File.ReadAllText(Path.Combine(_path, "Config", "GeneralSettings.xml")), "Jeb &amp; Bill's &lt;server&gt;");
+            StringAssert.Contains(File.ReadAllText(Path.Combine(_path, "Config", "GeneralSettings.xml")), "<TerrainQuality>Low<");
             StringAssert.Contains(File.ReadAllText(Path.Combine(_path, "Config", "MasterServerSettings.xml")), "<RegisterWithMasterServer>false<");
         }
 
@@ -41,15 +43,15 @@ namespace LmpCommonTest
             Directory.CreateDirectory(Path.Combine(_path, "Config"));
             var master = Path.Combine(_path, "Config", "MasterServerSettings.xml");
             File.WriteAllText(master, "mine");
-            _folder.Prepare("one", "first");
+            _folder.Prepare("one", "first", TerrainQuality.High);
             Assert.AreEqual("mine", File.ReadAllText(master));
-            _folder.Prepare("two", "second");
+            _folder.Prepare("two", "second", TerrainQuality.High);
             Assert.AreEqual("first", _folder.Password);
 
             var other = new ServerFolder(Path.Combine(_path, "other"));
             Directory.CreateDirectory(Path.Combine(other.Location, "Universe"));
             Assert.IsFalse(other.IsNew);
-            other.Prepare("three", "third");
+            other.Prepare("three", "third", TerrainQuality.High);
             Assert.IsFalse(Directory.Exists(Path.Combine(other.Location, "Config")));
         }
 
