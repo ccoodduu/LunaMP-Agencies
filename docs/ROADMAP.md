@@ -55,4 +55,4 @@ After these points: [BACKLOG.md](BACKLOG.md).
 6. ~~M3 kerbal on EVA: today the other player sees a stale pose, see STATUS.md.~~ Done, up to what only graphics can show.
 7. ~~M4 shared vessel: one kerbal per player aboard, FreeIva positions, co-pilot. Code against FreeIva in its own DLL.~~ Done, up to what
    only graphics can show.
-8. M5 and M6 as far as they go without the PC.
+8. ~~M5 and M6 as far as they go without the PC.~~ Done; what needs the PC is in [GAME-TESTS.md](GAME-TESTS.md).
