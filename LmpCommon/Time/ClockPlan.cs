@@ -14,6 +14,8 @@ namespace LmpCommon.Time
         public double Rate;
         /// <summary>0 when there is no target</summary>
         public double Target;
+        /// <summary>The games simulate the vessels faster, instead of moving them along their orbits</summary>
+        public bool Physics;
 
         public double TimeAt(double clock)
         {
@@ -55,6 +57,8 @@ namespace LmpCommon.Time
         public double TimeAt(double clock) => At(clock).TimeAt(clock);
 
         public double RateAt(double clock) => At(clock).RateAt(clock);
+
+        public bool IsPhysicsAt(double clock) => At(clock).Physics;
 
         private ClockSegment At(double clock) => _segments[Math.Max(0, _segments.FindLastIndex(s => s.Start <= clock))];
     }

@@ -29,6 +29,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Web\Page\*" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Pre-flight launcher that checks for the .NET 6 runtime before handing off to
          Server.exe. Shipped next to the exe so users can double-click it and get a
          blocking error message instead of apphost's window-that-closes-instantly. -->

@@ -37,6 +37,7 @@ namespace Server.System
             msgData.SubspaceCount = subspaces.Length;
 
             MessageQueuer.SendToClient<WarpSrvMsg>(client, msgData);
+            SharedClockSystem.SendState(client);
         }
     }
 }

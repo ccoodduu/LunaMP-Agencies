@@ -26,6 +26,11 @@ namespace Server.Client
         public bool Authenticated { get; set; }
 
         /// <summary>
+        /// Gave the right admin password on this connection. The identifier of a player would not do: everybody can read it.
+        /// </summary>
+        public bool KnowsAdminPassword { get; set; }
+
+        /// <summary>
         /// Set when the handshake was refused for an agencies build mismatch. The connection stays open for a short while so the
         /// reply can arrive, and until then everything this client sends is dropped.
         /// </summary>

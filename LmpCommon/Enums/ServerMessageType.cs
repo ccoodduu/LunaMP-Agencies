@@ -25,5 +25,7 @@
         Agency = 21,
         Aboard = 22,
         Editor = 26,
+        Logbook = 25,
+        Quicksave = 23,
     }
 }

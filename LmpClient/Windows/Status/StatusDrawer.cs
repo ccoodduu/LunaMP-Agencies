@@ -1,4 +1,5 @@
-﻿using LmpClient.Systems.Aboard;
+﻿using LmpClient.Localization;
+using LmpClient.Systems.Aboard;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.Chat;
 using LmpClient.Systems.CraftLibrary;
@@ -14,6 +15,7 @@ using LmpClient.Windows.Agency;
 using LmpClient.Windows.Chat;
 using LmpClient.Windows.CraftLibrary;
 using LmpClient.Windows.Debug;
+using LmpClient.Windows.Logbook;
 using LmpClient.Windows.Options;
 using LmpClient.Windows.Screenshots;
 using LmpClient.Windows.Systems;
@@ -74,6 +76,7 @@ namespace LmpClient.Windows.Status
             if (GUILayout.Button(DisconnectIcon))
                 MainSystem.Singleton.DisconnectFromGame();
             OptionsWindow.Singleton.Display = GUILayout.Toggle(OptionsWindow.Singleton.Display, SettingsIcon, ToggleButtonStyle);
+            LogbookWindow.Singleton.Display = GUILayout.Toggle(LogbookWindow.Singleton.Display, LocalizationContainer.LogbookWindowText.Button, ToggleButtonStyle);
             if (HighLogic.LoadedScene == GameScenes.SPACECENTER)
             {
                 GUI.enabled = KscWalkSystem.Singleton.Available;

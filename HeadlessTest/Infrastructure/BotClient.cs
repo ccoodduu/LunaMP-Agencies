@@ -4,18 +4,24 @@ using LmpCommon.Aboard;
 using LmpCommon.Agency;
 using LmpCommon.Craft;
 using LmpCommon.Enums;
+using LmpCommon.Logbook;
 using LmpCommon.Message;
 using LmpCommon.Message.Client;
 using LmpCommon.Message.Base;
 using LmpCommon.Message.Data.Editor;
 using LmpCommon.Message.Data.Aboard;
+using LmpCommon.Message.Data.Admin;
 using LmpCommon.Message.Data.Agency;
 using LmpCommon.Message.Data.Chat;
 using LmpCommon.Message.Data.Handshake;
 using LmpCommon.Message.Data.Kerbal;
 using LmpCommon.Message.Data.Lock;
+using LmpCommon.Message.Data.Logbook;
+using LmpCommon.Message.Data.Quicksave;
+using LmpCommon.Quicksave;
 using LmpCommon.Message.Data.Vessel;
 using LmpCommon.Message.Data.PlayerConnection;
+using LmpCommon.Message.Data.PlayerStatus;
 using LmpCommon.Message.Data.Scenario;
 using LmpCommon.Message.Data.Settings;
 using LmpCommon.Message.Data.ShareProgress;
@@ -44,7 +50,7 @@ internal sealed record VisibilityStateBot(int Generation, VisibilitySnapshot Sta
 internal sealed record VisibilityResultBot(int Generation, Guid RequestId, bool Success, string Reason) : BotSnapshot(Generation);
 internal abstract record BotSnapshot(int Generation);
 internal sealed record StatusSnapshot(int Generation, NetConnectionStatus Status, string Reason) : BotSnapshot(Generation);
-internal sealed record HandshakeSnapshot(int Generation, HandshakeReply Response, string Reason) : BotSnapshot(Generation);
+internal sealed record HandshakeSnapshot(int Generation, HandshakeReply Response, string Reason, long ServerStartTime) : BotSnapshot(Generation);
 internal sealed record AgencySnapshot(Guid Id, string Name, bool IsSolo, IReadOnlyList<string> Members, double Funds, float Science);
 internal sealed record SiteAssignmentSnapshot(string SiteId, Guid AgencyId);
 internal sealed record AgencySyncSnapshot(int Generation, Guid MyAgencyId, IReadOnlyList<AgencySnapshot> Agencies,
@@ -91,6 +97,15 @@ internal sealed record SharedClockSnapshot(int Generation, int Revision, SharedC
     SharedClockNotice Notice, IReadOnlyList<string> Missing, ClockSegment Segment) : BotSnapshot(Generation);
 internal sealed record SubspacesSnapshot(int Generation, IReadOnlyList<double> Times) : BotSnapshot(Generation);
 internal sealed record NewSubspaceSnapshot(int Generation, double Time) : BotSnapshot(Generation);
+internal sealed record AdminReplySnapshot(int Generation, AdminResponse Response) : BotSnapshot(Generation);
+internal sealed record GoalsSnapshot(int Generation, IReadOnlyList<Goal> Goals) : BotSnapshot(Generation);
+internal sealed record LogSnapshot(int Generation, bool FromStart, IReadOnlyList<MissionLogEntry> Entries) : BotSnapshot(Generation);
+internal sealed record QuicksaveSnapshot(int Generation, GoBackInfo Info) : BotSnapshot(Generation)
+{
+    public override string ToString() => $"{Info.State} {Info.Id} by {Info.Proposer}, missing {string.Join(", ", Info.Missing)}, {Info.Notice} {string.Join(", ", Info.NoticePlayers)}";
+}
+internal sealed record CaptureSnapshot(int Generation, int Id) : BotSnapshot(Generation);
+internal sealed record PlaceSnapshot(int Generation, PlayerPlace Place) : BotSnapshot(Generation);
 internal sealed record PlayerLeftSnapshot(int Generation, string Player) : BotSnapshot(Generation);
 
 /// <summary>Real protocol client. All retained state is copied before pooled messages are recycled.</summary>
@@ -126,6 +141,7 @@ internal sealed class BotClient : IAsyncDisposable
     {
         await OpenConnectionAsync(port, cancellationToken);
         var handshake = await HandshakeAsync(AgenciesBuild.Number, cancellationToken);
+        _serverStartTime = handshake.ServerStartTime;
         if (handshake.Response != HandshakeReply.HandshookSuccessfully)
             throw new InvalidOperationException($"{Name} handshake rejected: {handshake.Response}: {handshake.Reason}");
         var sync = await WaitForAsync<AgencySyncSnapshot>(_ => true, cancellationToken);
@@ -240,10 +256,20 @@ internal sealed class BotClient : IAsyncDisposable
     public void AcquireContractLock() => Send<LockCliMsg, LockAcquireMsgData>(d => { d.Lock = new LockDefinition(LockType.Contract, Name); d.Force = false; });
     public void LeaveAgency() => Send<AgencyCliMsg, AgencyLeaveMsgData>(_ => { });
     public void RequestSettings() => Send<SettingsCliMsg, SettingsRequestMsgData>(_ => { });
-    public void SharedClock(SharedClockAction action, int id = 0, double rate = 0, double target = 0)
-        => Send<WarpCliMsg, SharedClockRequestMsgData>(d => { d.Action = action; d.Id = id; d.Rate = rate; d.Target = target; });
+    public void SharedClock(SharedClockAction action, int id = 0, double rate = 0, double target = 0, bool physics = false)
+        => Send<WarpCliMsg, SharedClockRequestMsgData>(d => { d.Action = action; d.Id = id; d.Rate = rate; d.Target = target; d.Physics = physics; });
+    public void Quicksave(QuicksaveAction action, int id = 0) => Send<QuicksaveCliMsg, QuicksaveRequestMsgData>(d => { d.Action = action; d.Id = id; });
+    public void SendPlace(int capture, double time, PlayerPlace place) => Send<QuicksaveCliMsg, QuicksavePlaceMsgData>(d => { d.Id = capture; d.Time = time; d.Place = place; });
     public void RequestSubspaces() => Send<WarpCliMsg, WarpSubspacesRequestMsgData>(_ => { });
     public void CreateSubspace(double time) => Send<WarpCliMsg, WarpNewSubspaceMsgData>(d => { d.PlayerCreator = Name; d.ServerTimeDifference = time; });
+    /// <summary>The universal time of a player who is in the furthest subspace</summary>
+    public async Task<double> UniversalTimeAsync(CancellationToken cancellationToken)
+    {
+        RequestSubspaces();
+        var difference = (await WaitForAsync<SubspacesSnapshot>(_ => true, cancellationToken)).Times.Max();
+        return TimeSpan.FromTicks(DateTime.UtcNow.Ticks - _serverStartTime).TotalSeconds + difference;
+    }
+    private long _serverStartTime;
     public void RequestKerbals() => Send<KerbalCliMsg, KerbalsRequestMsgData>(_ => { });
     public void RequestVessels() => Send<VesselCliMsg, VesselSyncMsgData>(d => { d.VesselIds = Array.Empty<Guid>(); d.VesselsCount = 0; });
     public void Undock(Guid vessel, uint part, Guid newVessel) => Send<VesselCliMsg, VesselUndockMsgData>(d =>
@@ -292,6 +318,22 @@ internal sealed class BotClient : IAsyncDisposable
         // Messages come from a pool and keep the values of an earlier launch.
         d.EconomyLaunchId = d.EconomyLaunchToken = d.EconomyParentVesselId = d.EconomySplitOperationId = d.TradeEntitlementId = Guid.Empty;
         d.EconomyManifestIndices = Array.Empty<int>(); d.EconomySplitParentData = Array.Empty<byte>(); d.EconomyEvaCrew = null; d.EconomyCargo = null;
+    });
+    public void SendStatus(string status, string vessel) => Send<PlayerStatusCliMsg, PlayerStatusSetMsgData>(d =>
+    {
+        d.PlayerStatus.PlayerName = Name; d.PlayerStatus.StatusText = status; d.PlayerStatus.VesselText = vessel;
+    });
+    public void Kick(string password, string player) => Send<AdminCliMsg, AdminKickMsgData>(d => { d.AdminPassword = password; d.PlayerName = player; d.Reason = "Headless"; });
+    public void RequestLogbook() => Send<LogbookCliMsg, LogbookRequestMsgData>(_ => { });
+    public void ChangeGoal(GoalAction action, Guid goal, string text = "") => Send<LogbookCliMsg, LogbookGoalChangeMsgData>(d => { d.Action = action; d.GoalId = goal; d.Text = text; });
+    public void SendSituation(Guid vessel, string name, string situation, string body) => Send<VesselCliMsg, VesselUpdateMsgData>(d =>
+    {
+        d.VesselId = vessel; d.Name = name; d.Type = "Ship"; d.Situation = situation; d.BodyName = body;
+        d.LandedAt = d.DisplayLandedAt = d.AutoCleanReason = "";
+    });
+    public void SendPosition(Guid vessel, string body, double altitude, double speed) => Send<VesselCliMsg, VesselPositionMsgData>(d =>
+    {
+        d.VesselId = vessel; d.BodyName = body; d.LatLonAlt[2] = altitude; d.VelocityVector[0] = speed; d.VelocityVector[1] = d.VelocityVector[2] = 0;
     });
     public Guid OwnershipCommand(VesselOwnershipOperation operation, Guid vessel, Guid target = default, VesselDockingPolicy policy = VesselDockingPolicy.Nobody)
     {
@@ -530,8 +572,14 @@ internal sealed class BotClient : IAsyncDisposable
         ShareProgressFundsMsgData _ => new ProgressSnapshot(generation, "funds"),
         ShareProgressScienceMsgData _ => new ProgressSnapshot(generation, "science"),
         ShareProgressReputationMsgData _ => new ProgressSnapshot(generation, "reputation"),
+        AdminReplyMsgData d => new AdminReplySnapshot(generation, d.Response),
+        LogbookGoalsMsgData d => new GoalsSnapshot(generation, d.Goals),
+        LogbookEntriesMsgData d => new LogSnapshot(generation, d.FromStart, d.Entries),
         SharedClockStateMsgData d => new SharedClockSnapshot(generation, d.Info.Revision, d.Info.State, d.Info.Id, d.Info.Proposer, d.Info.Slowest, d.Info.Notice, d.Info.Missing, d.Info.Segment),
         WarpSubspacesReplyMsgData d => new SubspacesSnapshot(generation, Array.AsReadOnly(d.Subspaces.Take(d.SubspaceCount).Select(s => s.SubspaceTime).ToArray())),
+        QuicksaveStateMsgData d => new QuicksaveSnapshot(generation, d.Info),
+        QuicksaveCaptureMsgData d => new CaptureSnapshot(generation, d.Id),
+        QuicksavePlaceMsgData d => new PlaceSnapshot(generation, d.Place),
         WarpNewSubspaceMsgData d => new NewSubspaceSnapshot(generation, d.ServerTimeDifference),
         PlayerConnectionLeaveMsgData d => new PlayerLeftSnapshot(generation, d.PlayerName),
         LockAcquireMsgData d when d.Lock.Type == LockType.Kerbal => new KerbalLockSnapshot(generation, d.Lock.KerbalName, d.Lock.PlayerName),
@@ -557,7 +605,7 @@ internal sealed class BotClient : IAsyncDisposable
         KerbalReplyMsgData d => new KerbalRosterSnapshot(generation, CopyRoster(d)),
         KerbalProtoMsgData d => new KerbalProtoSnapshot(generation, CopyKerbal(d.Kerbal)),
         HandshakeModsRequestMsgData _ => new ModsRequestSnapshot(generation),
-        HandshakeReplyMsgData d => new HandshakeSnapshot(generation, d.Response, d.Reason),
+        HandshakeReplyMsgData d => new HandshakeSnapshot(generation, d.Response, d.Reason, d.ServerStartTime),
         AgencySyncAllMsgData d => new AgencySyncSnapshot(generation, d.MyAgencyId, Array.AsReadOnly(d.Agencies.Select(CopyAgency).ToArray()),
             d.LaunchSitesSnapshotPresent, d.LaunchSitesRevision,
             Array.AsReadOnly(d.LaunchSites.Select(site => new SiteAssignmentSnapshot(site.SiteId, site.AgencyId)).ToArray())),
