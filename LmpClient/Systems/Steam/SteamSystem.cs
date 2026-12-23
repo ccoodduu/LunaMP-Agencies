@@ -53,6 +53,9 @@ namespace LmpClient.Systems.Steam
 
         /// <summary>Or null without Steam.</summary>
         public ISteamLink Link { get; private set; }
+
+        /// <summary>What the player has to do about it.</summary>
+        public static string WhyNoSteam => KspSteamLink.Refused ? Text.SteamRefuses : Text.NoSteam;
         public SteamRules Rules { get; } = new SteamRules();
         public List<SteamFriend> Friends { get; private set; } = new List<SteamFriend>();
 
@@ -221,7 +224,7 @@ namespace LmpClient.Systems.Steam
         {
             if (Link == null || !Link.IsFriend(friend))
             {
-                Say(Link == null ? Text.NoSteam : Text.NoFriend);
+                Say(Link == null ? WhyNoSteam : Text.NoFriend);
                 return;
             }
 

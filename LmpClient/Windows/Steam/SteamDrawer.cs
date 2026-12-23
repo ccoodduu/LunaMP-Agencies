@@ -24,7 +24,7 @@ namespace LmpClient.Windows.Steam
             GUILayout.Label(Text.Friends);
             if (System.Link == null)
             {
-                GUILayout.Label(Text.NoSteam);
+                GUILayout.Label(SteamSystem.WhyNoSteam);
             }
             else if (System.Joining)
             {

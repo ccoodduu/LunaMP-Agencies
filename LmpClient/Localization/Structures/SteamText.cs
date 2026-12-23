@@ -7,6 +7,7 @@ namespace LmpClient.Localization.Structures
     {
         public string Friends { get; set; } = "Steam friends:";
         public string NoSteam { get; set; } = "Start Steam to join a friend.";
+        public string SteamRefuses { get; set; } = "Steam does not start for KSP. Does this Steam account have the game?";
         public string NobodyPlays { get; set; } = "Nobody can be joined right now.";
         public string Join { get; set; } = "Join";
         public string Cancel { get; set; } = "Cancel";
