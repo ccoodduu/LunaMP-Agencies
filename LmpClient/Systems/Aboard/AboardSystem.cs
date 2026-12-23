@@ -41,17 +41,13 @@ namespace LmpClient.Systems.Aboard
 
         private readonly Dictionary<string, PlayerAboard> _others = new Dictionary<string, PlayerAboard>();
         private readonly Dictionary<string, KerbalBody> _bodies = new Dictionary<string, KerbalBody>();
+        private readonly AvatarMemory _memory = new AvatarMemory();
 
         /// <summary>
         /// The hatches that somebody moved, by part and number: open or closed
         /// </summary>
         private readonly Dictionary<KeyValuePair<uint, int>, bool> _hatches = new Dictionary<KeyValuePair<uint, int>, bool>();
         private Guid _hatchVessel;
-
-        /// <summary>
-        /// What we as the pilot have not answered yet, by the player who asks for the controls
-        /// </summary>
-        private readonly Dictionary<string, PopupDialog> _questions = new Dictionary<string, PopupDialog>();
 
         private bool _reported;
         private float _reportedAt;
@@ -111,19 +107,26 @@ namespace LmpClient.Systems.Aboard
         protected override void OnEnabled()
         {
             base.OnEnabled();
+            GameEvents.onAttemptEva.Add(AttemptEva);
             SetupRoutine(new RoutineDefinition(500, RoutineExecution.Update, TakeKerbal));
             SetupRoutine(new RoutineDefinition(100, RoutineExecution.Update, ReportPlace));
             SetupRoutine(new RoutineDefinition(0, RoutineExecution.LateUpdate, ShowOthers));
             SetupRoutine(new RoutineDefinition(500, RoutineExecution.Update, MoveHatches));
+            SetupRoutine(new RoutineDefinition(100, RoutineExecution.Update, ReportProps));
+            SetupRoutine(new RoutineDefinition(0, RoutineExecution.LateUpdate, ShowProps));
+            SetupRoutine(new RoutineDefinition(0, RoutineExecution.Update, UpdateRequests));
         }
 
         protected override void OnDisabled()
         {
             base.OnDisabled();
+            GameEvents.onAttemptEva.Remove(AttemptEva);
             _others.Clear();
             _bodies.Clear();
             _hatches.Clear();
-            foreach (var player in _questions.Keys.ToList()) CloseQuestion(player);
+            _memory.Clear();
+            Requests.Clear();
+            Props.Clear();
             _reported = false;
             _afterRebuild = null;
             _place = null;
@@ -137,9 +140,11 @@ namespace LmpClient.Systems.Aboard
         public static bool IsFree(string kerbalName) => AvatarPolicy.IsFreeFor(kerbalName, Me, LockSystem.LockQuery.GetAvatarPlayer);
 
         /// <summary>
-        /// Whether this player can be the kerbal: no other player is, and the vessel does not belong to another agency
+        /// Whether this player can be the kerbal: no other player is, and the vessel does not belong to another agency. The own kerbal, who
+        /// came with a docked vessel, stays the own one also there. Otherwise the player would not follow it when the vessels part
         /// </summary>
-        public static bool MayBe(string kerbalName) => IsFree(kerbalName) && (CurrentVessel == null || AgencySystem.Singleton.CanControlVessel(CurrentVessel.id));
+        public static bool MayBe(string kerbalName) => IsFree(kerbalName) &&
+            (CurrentVessel == null || kerbalName == Singleton.OwnKerbal || AgencySystem.Singleton.CanControlVessel(CurrentVessel.id));
 
         /// <summary>
         /// The body of the kerbal that this player is, or null
@@ -159,6 +164,11 @@ namespace LmpClient.Systems.Aboard
 
         public bool AnyOtherPlayerIsCrew => CurrentVessel != null && CurrentVessel.GetVesselCrew().Any(k => !IsFree(k.name));
 
+        public void Remember(AboardMemoryMsgData memory)
+        {
+            for (var i = 0; i < memory.Kerbals.Length; i++) _memory.Remember(memory.Kerbals[i], memory.Players[i]);
+        }
+
         private void TakeKerbal()
         {
             var own = OwnKerbal;
@@ -170,28 +180,34 @@ namespace LmpClient.Systems.Aboard
 
             var vessel = CurrentVessel;
             if (vessel == null) return;
-            if (KerbalIsAway(vessel, own))
-            {
-                if (vessel == CurrentVessel)
-                    LunaScreenMsg.PostScreenMessage($"{own} is in the part that left. You follow when it is {SafeGap} m away.", 1f, ScreenMessageStyle.UPPER_CENTER);
-                return;
-            }
+            if (KerbalIsAway(vessel, own)) return;
 
             var camera = KerbalOfCamera?.protoCrewMember.name;
             var wanted = AvatarPolicy.Choose(vessel.GetVesselCrew().Select(k => k.name).Where(MayBe), camera != null && IsFree(camera) ? camera : own,
-                Me, LockSystem.LockQuery.GetAvatarPlayer);
+                Me, LockSystem.LockQuery.GetAvatarPlayer, _memory);
             if (wanted == null)
             {
                 if (own != null) LockSystem.Singleton.ReleaseAvatarLock();
             }
             else if (wanted != own)
             {
+                // Only who leaves as a kerbal comes back as it. Trying another one aboard is not leaving.
+                if (own != null && !IsCrew(vessel, own)) LockSystem.Singleton.ReleaseAvatarLock();
                 LockSystem.Singleton.AcquireAvatarLock(wanted);
             }
             else if (camera != null && camera != own && OwnBody != null)
             {
                 CameraManager.Instance.SetCameraIVA(OwnBody, true);
             }
+        }
+
+        /// <summary>
+        /// Our vessel became part of this one, and arrives in it in a moment. Until then our kerbal is nowhere, but we do not take another
+        /// </summary>
+        public void KerbalArrivesIn(Guid vesselId)
+        {
+            _kerbalVessel = vesselId;
+            _kerbalLeftAt = null;
         }
 
         /// <summary>
@@ -207,22 +223,30 @@ namespace LmpClient.Systems.Aboard
                 _kerbalLeftAt = null;
                 return false;
             }
-            if (_kerbalVessel != vessel.id || !VesselCommon.IsSpectating) return false;
+            if (_kerbalVessel != vessel.id) return false;
 
-            var other = FlightGlobals.VesselsLoaded.FirstOrDefault(v => v != vessel && !v.isEVA && IsCrew(v, own));
+            var other = FlightGlobals.VesselsLoaded.FirstOrDefault(v => v != vessel && IsCrew(v, own));
+            // KSP goes there itself as soon as the kerbal is ready, also with the pilot.
+            if (other != null && other.isEVA) return true;
+            if (!VesselCommon.IsSpectating) return false;
+
             if (other == null)
             {
                 _kerbalLeftAt = _kerbalLeftAt ?? Time.realtimeSinceStartup;
                 return Time.realtimeSinceStartup < _kerbalLeftAt + WaitForKerbal;
             }
 
-            if (!LockSystem.LockQuery.ControlLockExists(other.id) && Gap(vessel, other) < SafeGap) return true;
+            _kerbalLeftAt = null;
+            if (!LockSystem.LockQuery.ControlLockExists(other.id) && Gap(vessel, other) < SafeGap)
+            {
+                LunaScreenMsg.PostScreenMessage($"{own} is in the part that left. You follow when it is {SafeGap} m away.", 1f, ScreenMessageStyle.UPPER_CENTER);
+                return true;
+            }
 
             LunaLog.Log($"[LMP]: {own} left with vessel {other.id}, following");
             if (KerbalOfCamera != null) CameraManager.Instance.SetCameraFlight();
             _afterRebuild = _place is Place place ? () => BackToCabin(place) : (Action)null;
             _kerbalVessel = other.id;
-            _kerbalLeftAt = null;
             FlightGlobals.ForceSetActiveVessel(other);
             AfterRebuild();
             return true;
@@ -232,6 +256,23 @@ namespace LmpClient.Systems.Aboard
             other.parts.Min(o => (p.transform.position - o.transform.position).sqrMagnitude)));
 
         private static bool IsCrew(Vessel vessel, string kerbalName) => vessel.GetVesselCrew().Any(k => k.name == kerbalName);
+
+        /// <summary>
+        /// KSP and FreeIva both ask here before a kerbal goes outside. The pilot may send anybody who is not another player, a passenger
+        /// only the own kerbal.
+        /// </summary>
+        private void AttemptEva(ProtoCrewMember kerbal, Part part, Transform airlock)
+        {
+            if (VesselCommon.IsSpectating ? kerbal.name == OwnKerbal : IsFree(kerbal.name))
+            {
+                LetGoOfProp();
+                return;
+            }
+
+            FlightEVA.fetch.overrideEVA = true;
+            LunaScreenMsg.PostScreenMessage(IsFree(kerbal.name) ? $"Only the pilot can send {kerbal.name} outside." : $"{kerbal.name} is another player.",
+                3f, ScreenMessageStyle.UPPER_CENTER);
+        }
 
         private void ReportPlace()
         {
@@ -329,6 +370,7 @@ namespace LmpClient.Systems.Aboard
             if (IsPilot && !_others.ContainsKey(state.PlayerName) && _hatchVessel == vessel.id)
                 foreach (var hatch in _hatches)
                     MessageSender.SendHatch(vessel.id, hatch.Key.Key, hatch.Key.Value, hatch.Value);
+            if (!_others.ContainsKey(state.PlayerName)) Props.SendAll();
 
             _others[state.PlayerName] = new PlayerAboard(state);
             var kerbal = vessel.GetVesselCrew().FirstOrDefault(k => k.name == state.KerbalName);
@@ -416,6 +458,28 @@ namespace LmpClient.Systems.Aboard
 
         #endregion
 
+        #region Props
+
+        public AboardProps Props { get; } = new AboardProps();
+        private bool _propsFailed;
+
+        private void ReportProps()
+        {
+            if (CurrentVessel != null && !_propsFailed) _propsFailed = !WithWalker(w => Props.Report(CurrentVessel, w));
+        }
+
+        private void LetGoOfProp()
+        {
+            if (CurrentVessel != null && !_propsFailed) WithWalker(w => Props.LetGo(CurrentVessel, w));
+        }
+
+        private void ShowProps()
+        {
+            if (CurrentVessel != null && !_propsFailed) _propsFailed = !WithWalker(w => Props.Show(CurrentVessel, w));
+        }
+
+        #endregion
+
         #region Controls
 
         public bool IsPilot => CurrentVessel != null && LockSystem.LockQuery.ControlLockBelongsToPlayer(CurrentVessel.id, Me);
@@ -425,42 +489,9 @@ namespace LmpClient.Systems.Aboard
         /// </summary>
         public string Pilot => CurrentVessel == null ? null : LockSystem.LockQuery.GetControlLockOwner(CurrentVessel.id);
 
-        public void AskForControl()
-        {
-            if (CurrentVessel != null && !IsPilot) MessageSender.SendControlRequest(CurrentVessel.id);
-        }
+        public ControlRequests Requests { get; } = new ControlRequests();
 
-        public void AnswerControl(string playerName, bool give)
-        {
-            if (IsPilot)
-            {
-                // The server only takes an answer from the pilot, so the others get theirs first.
-                if (give) foreach (var other in _questions.Keys.Where(p => p != playerName).ToList()) AnswerControl(other, false);
-                MessageSender.SendControlAnswer(CurrentVessel.id, playerName, give);
-            }
-
-            CloseQuestion(playerName);
-        }
-
-        private void CloseQuestion(string playerName)
-        {
-            if (!_questions.TryGetValue(playerName, out var question)) return;
-            _questions.Remove(playerName);
-            if (question) question.Dismiss();
-        }
-
-        public void ControlWasRequested(Guid vesselId, string playerName)
-        {
-            if (!IsPilot || CurrentVessel.id != vesselId) return;
-
-            CloseQuestion(playerName);
-            // KSP closes the dialog that is open under the same name, and the player who asked first would never get an answer.
-            _questions[playerName] = PopupDialog.SpawnPopupDialog(new Vector2(0.5f, 0.7f), new Vector2(0.5f, 0.7f),
-                new MultiOptionDialog("LmpControlRequest " + playerName, $"{playerName} asks for the controls.", "Co-pilot", HighLogic.UISkin,
-                    new DialogGUIButton("Give", () => AnswerControl(playerName, true)),
-                    new DialogGUIButton("Keep", () => AnswerControl(playerName, false))),
-                true, HighLogic.UISkin, false);
-        }
+        private void UpdateRequests() => Requests.Update();
 
         #endregion
 
@@ -471,6 +502,7 @@ namespace LmpClient.Systems.Aboard
         /// </summary>
         public void BeforeRebuild()
         {
+            LetGoOfProp();
             _bodies.Clear();
             var place = PlaceInCabin();
             if (place != null) CameraManager.Instance.SetCameraFlight();

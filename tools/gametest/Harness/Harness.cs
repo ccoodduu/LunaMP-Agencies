@@ -45,7 +45,7 @@ namespace LmpTestHarness
             _verbs["launch"] = Launch;
             _verbs["crewhome"] = _ => { SendCrewHome(); return null; };
             _verbs["lose"] = a => { HighLogic.CurrentGame.CrewRoster[a[0]].StartRespawnPeriod(); return null; };
-            _verbs["eva"] = _ => Eva();
+            _verbs["eva"] = Eva;
             _verbs["stand"] = Stand;
             _verbs["ground"] = Ground;
             _verbs["gravity"] = Gravity;
@@ -60,19 +60,32 @@ namespace LmpTestHarness
             _verbs["find"] = a => FindObjectsOfType<MonoBehaviour>().Where(m => m.GetType().Name.Contains(a[0]))
                 .Select(m => m.GetType().FullName + " on " + m.transform.root.name + "/" + m.name).Distinct().ToList();
             _verbs["hold"] = Hold;
+            _verbs["lasthold"] = _ => _lastHold;
             _verbs["switch"] = a => FlightGlobals.SetActiveVessel(FlightGlobals.Vessels.First(v => v.id == new Guid(a[0])));
             _verbs["iva"] = _ => CameraManager.Instance.SetCameraIVA();
+            _verbs["nextkerbal"] = _ => AboardCommands.NextKerbal();
             _verbs["orbit"] = VesselCommands.Orbit;
             _verbs["escape"] = _ => VesselCommands.Escape();
             _verbs["fall"] = _ => VesselCommands.Fall();
             _verbs["terminate"] = VesselCommands.Terminate;
             _verbs["rendezvous"] = VesselCommands.Rendezvous;
+            _verbs["lineup"] = VesselCommands.LineUp;
             _verbs["approach"] = VesselCommands.Approach;
             _verbs["undock"] = VesselCommands.Undock;
             _verbs["retreat"] = VesselCommands.Retreat;
             _verbs["distance"] = VesselCommands.Distance;
             _verbs["distances"] = _ => VesselCommands.Distances();
             _verbs["ports"] = _ => VesselCommands.Ports();
+            _verbs["pullports"] = VesselCommands.PullPortsApart;
+            _verbs["forces"] = VesselCommands.Forces;
+            _verbs["debris"] = _ => FlightGlobals.Vessels.Where(v => v.vesselType == VesselType.Debris)
+                .ToDictionary(v => v.id.ToString(), v => v.loaded ? v.parts.Count : v.protoVessel.protoPartSnapshots.Count);
+            _verbs["resend"] = VesselCommands.Resend;
+            _verbs["claws"] = _ => ClawCommands.States();
+            _verbs["arm"] = _ => ClawCommands.Arm();
+            _verbs["lineupclaw"] = ClawCommands.LineUp;
+            _verbs["grab"] = ClawCommands.Grab;
+            _verbs["release"] = _ => ClawCommands.Release();
             _verbs["transfer"] = VesselCommands.Transfer;
             _verbs["fly"] = VesselCommands.Fly;
             _verbs["toggle"] = VesselCommands.Toggle;
@@ -86,6 +99,13 @@ namespace LmpTestHarness
             _verbs["clock"] = _ => ClockCommands.Clock();
             _verbs["behind"] = ClockCommands.Behind;
             _verbs["acceptdocking"] = AgencyCommands.AcceptDocking;
+            _verbs["losepermission"] = DockingFaults.LosePermission;
+            _verbs["breakoff"] = DockingFaults.BreakOff;
+            _verbs["wasrefused"] = _ => DockingFaults.WasRefused();
+            _verbs["oldcopy"] = DockingFaults.OldCopy;
+            _verbs["lateanswer"] = DockingFaults.LateAnswer;
+            _verbs["pilot"] = a => LockSystem.LockQuery.GetControlLockOwner(new Guid(a[0]));
+            _verbs["dockingfault"] = DockingFaults.Waiting;
             _verbs["freeiva"] = FreeIvaCommands.Run;
             _verbs["walk"] = _ => { Lmp("KscWalk.KscWalkSystem", "StartWalk"); return null; };
             _verbs["window"] = a => { MainSystem.ToolbarShowGui = bool.Parse(a[0]); return null; };
@@ -94,6 +114,9 @@ namespace LmpTestHarness
             _verbs["control"] = AboardCommands.Control;
             _verbs["tohatch"] = AboardCommands.ToHatch;
             _verbs["board"] = AboardCommands.Board;
+            _verbs["experiment"] = _ => AboardCommands.Experiment();
+            _verbs["plan"] = AboardCommands.Plan;
+            _verbs["namesake"] = AboardCommands.Namesake;
             _verbs["seat"] = AboardCommands.Seat;
             _verbs["decouple"] = AboardCommands.Decouple;
             _verbs["rebuild"] = _ => AboardCommands.Rebuild();
@@ -304,10 +327,13 @@ namespace LmpTestHarness
                 kerbal.rosterStatus = ProtoCrewMember.RosterStatus.Available;
         }
 
-        private static object Eva()
+        /// <summary>
+        /// Sends the first kerbal with a hatch outside, or the given one
+        /// </summary>
+        private static object Eva(string[] args)
         {
-            var part = FlightGlobals.ActiveVessel.parts.First(p => p.protoModuleCrew.Count > 0 && p.airlock != null);
-            var eva = FlightEVA.fetch.spawnEVA(part.protoModuleCrew[0], part, part.airlock, true);
+            var part = FlightGlobals.ActiveVessel.parts.First(p => p.airlock != null && p.protoModuleCrew.Any(k => args.Length == 0 || k.name == args[0]));
+            var eva = FlightEVA.fetch.spawnEVA(args.Length == 0 ? part.protoModuleCrew[0] : part.protoModuleCrew.Find(k => k.name == args[0]), part, part.airlock, true);
             if (eva == null) throw new InvalidOperationException("KSP refused the EVA");
             return eva.vessel.id.ToString();
         }
@@ -489,7 +515,27 @@ namespace LmpTestHarness
                         ?? throw new ArgumentException("No key binding named " + args[0]);
             Held[(KeyBinding)field.GetValue(null)] =
                 (Time.frameCount + 1, Time.unscaledTime + float.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture));
+            _lastHold = new Dictionary<string, object> { ["pitch"] = 0f, ["angle"] = 0f, ["locks"] = "" };
             return null;
+        }
+
+        private static Dictionary<string, object> _lastHold;
+
+        /// <summary>
+        /// What the last held key did: how far it moved the controls, how far the vessel turned since then, also more than once around, and
+        /// what blocked the controls. With this a key that the harness did not hold can be told from one that the game ignored.
+        /// </summary>
+        [HarmonyPatch(typeof(FlightInputHandler), "FixedUpdate")]
+        private static class LastHold
+        {
+            private static void Postfix()
+            {
+                var vessel = FlightGlobals.ActiveVessel;
+                if (_lastHold == null || vessel == null || vessel.packed) return;
+                _lastHold["pitch"] = Mathf.Max((float)_lastHold["pitch"], Mathf.Abs(vessel.ctrlState.pitch));
+                _lastHold["angle"] = (float)_lastHold["angle"] + vessel.angularVelocity.magnitude * Mathf.Rad2Deg * Time.fixedDeltaTime;
+                if (!InputLockManager.IsUnlocked(ControlTypes.PITCH)) _lastHold["locks"] = string.Join(", ", InputLockManager.lockStack.Keys);
+            }
         }
 
         /// <summary>

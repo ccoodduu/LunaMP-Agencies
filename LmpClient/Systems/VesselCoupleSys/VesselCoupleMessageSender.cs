@@ -18,13 +18,11 @@ namespace LmpClient.Systems.VesselCoupleSys
             NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<VesselCliMsg>(msg));
         }
 
-        public void SendVesselCouple(Vessel vessel, uint partFlightId, Guid coupledVesselId, uint coupledPartFlightId, CoupleTrigger trigger, Guid operationId = default(Guid), Guid grantId = default(Guid), byte[] mergedData = null)
+        public void SendVesselCouple(Guid vesselId, uint partFlightId, Guid coupledVesselId, uint coupledPartFlightId, CoupleTrigger trigger, Guid operationId = default(Guid), Guid grantId = default(Guid), byte[] mergedData = null)
         {
-            if (vessel == null) return;
-
             var msgData = NetworkMain.CliMsgFactory.CreateNewMessageData<VesselCoupleMsgData>();
             msgData.GameTime = TimeSyncSystem.UniversalTime;
-            msgData.VesselId = vessel.id;
+            msgData.VesselId = vesselId;
             msgData.PartFlightId = partFlightId;
             msgData.CoupledVesselId = coupledVesselId;
             msgData.CoupledPartFlightId = coupledPartFlightId;

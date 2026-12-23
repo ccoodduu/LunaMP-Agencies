@@ -3,6 +3,7 @@ using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.VesselUtilities;
 using LmpCommon.Locks;
+using System.Linq;
 
 namespace LmpClient.Systems.VesselLockSys
 {
@@ -14,7 +15,7 @@ namespace LmpClient.Systems.VesselLockSys
         public void OnVesselChange(Vessel vessel)
         {
             //Safety check
-            if (vessel == null) return;
+            if (vessel == null || System.IsGrabbing) return;
             if (LmpClient.Systems.Agency.VesselOwnershipClient.HandleVesselChange(vessel)) return;
 
             //In case we are reloading our current own vessel we DON'T want to release our locks
@@ -188,6 +189,12 @@ namespace LmpClient.Systems.VesselLockSys
                     {
                         LockSystem.Singleton.AcquireControlLock(lockDefinition.VesselId);
                     }
+                    break;
+                case LockType.Kerbal:
+                    //Who boards our vessel does not need the kerbal any more. Without an owner, every game could report its death
+                    if (FlightGlobals.VesselsLoaded.Any(v => LockSystem.LockQuery.UpdateLockBelongsToPlayer(v.id, SettingsSystem.CurrentSettings.PlayerName) &&
+                                                             v.GetVesselCrew().Any(k => k.name == lockDefinition.KerbalName)))
+                        LockSystem.Singleton.AcquireKerbalLock(lockDefinition.KerbalName);
                     break;
                 case LockType.UnloadedUpdate:
                 case LockType.Update:

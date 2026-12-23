@@ -20,11 +20,17 @@ namespace LmpClient.Systems.Aboard
                 case AboardHatchMsgData hatch:
                     System.HatchWasMoved(hatch);
                     break;
-                case AboardControlRequestMsgData request:
-                    System.ControlWasRequested(request.VesselId, request.PlayerName);
+                case AboardPropMsgData prop:
+                    System.Props.WasMoved(prop);
                     break;
-                case AboardControlAnswerMsgData _:
-                    LunaScreenMsg.PostScreenMessage("The pilot does not give you the controls.", 5f, ScreenMessageStyle.UPPER_CENTER);
+                case AboardMemoryMsgData memory:
+                    System.Remember(memory);
+                    break;
+                case AboardControlRequestMsgData request:
+                    if (System.IsPilot && FlightGlobals.ActiveVessel.id == request.VesselId) System.Requests.WasAsked(request.PlayerName);
+                    break;
+                case AboardControlAnswerMsgData answer:
+                    System.Requests.WasRefused(answer.TimeIsOver);
                     break;
             }
         }

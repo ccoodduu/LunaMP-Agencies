@@ -191,7 +191,9 @@
     <Compile Include="Harmony\EVAConstructionModeEditor_AttachPart.cs" />
     <Compile Include="Harmony\EVAConstructionModeEditor_DropAttachablePart.cs" />
     <Compile Include="Harmony\ModuleDockingNode_DockToVessel.cs" />
+    <Compile Include="Harmony\ModuleGrappleNode_Grapple.cs" />
     <Compile Include="Harmony\ModuleDockingNode_FindNodeApproaches.cs" />
+    <Compile Include="Harmony\ModuleDockingNode_NodeIsTooFar.cs" />
     <Compile Include="Harmony\ModuleDockingNode_Undock.cs" />
     <Compile Include="Harmony\ModuleDockingNode_UndockSameVessel.cs" />
     <Compile Include="Harmony\ContractPreLoader_Filter.cs" />
@@ -244,6 +246,7 @@
     <Compile Include="Harmony\ProgressNode_DeedsOfOthers.cs" />
     <Compile Include="Harmony\ProtoVessel_AddCrew.cs" />
     <Compile Include="Harmony\Vessel_GoOnRails.cs" />
+    <Compile Include="Harmony\Vessel_GetDominantVessel.cs" />
     <Compile Include="Harmony\Vessel_GoOffRails.cs" />
     <Compile Include="Harmony\PauseMenu_DrawRevertOptions.cs" />
     <Compile Include="Localization\Structures\RevertDialogText.cs" />
@@ -315,11 +318,12 @@
     <Compile Include="LunaLog.cs" />
     <Compile Include="Base\MessageSystem.cs" />
     <Compile Include="Harmony\CameraManager_SetCameraIVA.cs" />
-    <Compile Include="Harmony\FlightEVA_spawnEVA.cs" />
     <Compile Include="Harmony\InternalModel_Initialize.cs" />
     <Compile Include="Systems\Aboard\AboardMessageHandler.cs" />
     <Compile Include="Systems\Aboard\AboardMessageSender.cs" />
+    <Compile Include="Systems\Aboard\AboardProps.cs" />
     <Compile Include="Systems\Aboard\AboardSystem.cs" />
+    <Compile Include="Systems\Aboard\ControlRequests.cs" />
     <Compile Include="Systems\Aboard\CrewSeats.cs" />
     <Compile Include="Systems\Aboard\IWalker.cs" />
     <Compile Include="Systems\Aboard\KerbalBody.cs" />
@@ -620,7 +624,9 @@
     <Compile Include="Systems\VesselLockSys\VesselLockEvents.cs" />
     <Compile Include="Systems\VesselLockSys\VesselLockSystem.cs" />
     <Compile Include="VesselUtilities\VesselLoader.cs" />
+    <Compile Include="VesselUtilities\ClawUtil.cs" />
     <Compile Include="VesselUtilities\DockingPortUtil.cs" />
+    <Compile Include="VesselUtilities\UndockedPorts.cs" />
     <Compile Include="Systems\VesselProtoSys\VesselProtoMessageHandler.cs" />
     <Compile Include="Systems\VesselProtoSys\VesselProtoMessageSender.cs" />
     <Compile Include="Systems\VesselProtoSys\VesselProtoSystem.cs" />

@@ -3,9 +3,11 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Server.Agency;
 using Server.Settings.Structures;
 using Server.System;
+using Server.System.Vessel;
 using System;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 
 namespace ServerTest.Agency
 {
@@ -45,6 +47,26 @@ namespace ServerTest.Agency
             KerbalSystem.BringLostCrewHome();
             Assert.AreEqual("Available", State(File("Other")));
             Assert.AreEqual("Assigned", State(File("Aboard")));
+        }
+
+        [TestMethod]
+        public void AVesselThatWaitsToBeStoredKeepsItsCrew()
+        {
+            var file = Path.Combine(KerbalSystem.KerbalsPath, "Launched.txt");
+            Directory.CreateDirectory(KerbalSystem.KerbalsPath);
+            Write(file, "Launched", "Assigned");
+            var craft = Guid.NewGuid();
+
+            Task looking;
+            lock (AgencyVesselMap.TransactionGate) // a busy server
+            {
+                VesselDataUpdater.RawConfigNodeInsertOrUpdate(craft, CommonAgencyTest.Craft("Launched").ToString(), true);
+                looking = KerbalSystem.BringLostCrewHomeAsync("Pilot", new[] { "Launched" });
+                Assert.IsFalse(looking.Wait(200));
+            }
+            Assert.IsTrue(looking.Wait(5000));
+            Assert.IsTrue(VesselStoreSystem.VesselExists(craft));
+            Assert.AreEqual("Assigned", State(file));
         }
 
         [TestMethod]
