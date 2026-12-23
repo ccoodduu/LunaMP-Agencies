@@ -2882,21 +2882,30 @@ def steam_password(games):
 
 
 def steam_cold(games):
-    """Steam starts B's game because the player clicked Join game while it was closed. It joins as soon as it can."""
+    """Steam starts B's game because the player clicked Join game while it was closed. Then the same with an invitation that comes while the
+    game loads. B joins as soon as it can."""
     friend, guest = games
     steam_friends(games)
-    guest.stop()
-    command = guest.command
-    guest.command = [*command, "+connect", f"LmpAgencies:steam:{STEAM_ID[friend.name]}"]
-    guest.environment["HARNESS_STEAM"] = " ".join(map(str, fake_steam(guest, friend)))
+    command, guest.environment["HARNESS_STEAM"] = guest.command, " ".join(map(str, fake_steam(guest, friend)))
     try:
-        guest.start()
-        guest.start_again_if_stuck()
-        arrives(guest, 300)
+        for joined_by in ("the command line", "an invitation"):
+            guest.stop()
+            guest.command = [*command, "+connect", f"LmpAgencies:steam:{STEAM_ID[friend.name]}"] if joined_by == "the command line" else command
+            guest.start()
+            guest.start_again_if_stuck()
+            if joined_by == "an invitation":
+                steam_state(guest, "has its Steam while it loads", 60, lambda s: s["friends"])
+                scene = guest.send("status")["scene"]
+                friend.send("steam", "invite")
+                steam_state(guest, "heard the invitation", 10, lambda s: s["joining"])
+                print(f"     invited in the scene {scene}")
+                if scene != "LOADING":
+                    raise AssertionError(f"too late to test it: {scene}")
+            arrives(guest, 300)
+            steam_state(guest, "is connected through the friend", 5, lambda s: s["through"] == f"Player{friend.name}")
     finally:
         guest.command = command
         del guest.environment["HARNESS_STEAM"]
-    steam_state(guest, "is connected through the friend", 5, lambda s: s["through"] == f"Player{friend.name}")
     guest.send("disconnect")
     main_menu(guest)
     join(guest)

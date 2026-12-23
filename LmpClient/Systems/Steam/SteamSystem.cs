@@ -142,12 +142,13 @@ namespace LmpClient.Systems.Steam
 
         private void Look()
         {
-            if (HighLogic.LoadedScene < GameScenes.MAINMENU || Time.realtimeSinceStartup < _nextLook) return;
+            if (Time.realtimeSinceStartup < _nextLook) return;
             _nextLook = Time.realtimeSinceStartup + SecondsBetweenLooks;
 
             if (Link == null)
             {
-                var link = HighLogic.LoadedScene == GameScenes.MAINMENU ? KspSteamLink.TryStart() : null;
+                // An invitation can come while KSP still loads.
+                var link = SteamManager.Initialized || HighLogic.LoadedScene == GameScenes.MAINMENU ? KspSteamLink.TryStart() : null;
                 if (link != null) Use(link);
             }
 
