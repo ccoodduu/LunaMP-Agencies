@@ -71,7 +71,7 @@ namespace LmpClient.Windows.Hosting
                 GUILayout.Label(new[] { Text.SharedBaseMeans, Text.BasesMeans, Text.RivalsMeans }[_preset]);
                 GUILayout.BeginHorizontal();
                 GUILayout.Label(Text.Password);
-                _password = GUILayout.TextField(_password, 30, GUILayout.Width(150));
+                _password = GUILayout.PasswordField(_password, '*', 30, GUILayout.Width(150));
                 GUILayout.EndHorizontal();
             }
             else
