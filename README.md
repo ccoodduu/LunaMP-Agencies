@@ -61,6 +61,7 @@ belongs to exactly one of them. Each agency owns its own:
 
 - Funds, Science, and Reputation pools
 - Tech-tree unlocks and purchased parts
+- Milestones such as the first orbit and the records of altitude and speed, with the money for them
 - Chat channel (`Global` and `Agency` scopes, toggled in the chat window)
 
 **Contracts.** Every contract the server generates is visible to every player in Mission
