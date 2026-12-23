@@ -212,17 +212,18 @@ namespace LmpClient.Systems.Aboard
                 _kerbalLeftAt = null;
                 return false;
             }
-            if (_kerbalVessel != vessel.id || !VesselCommon.IsSpectating) return false;
+            if (_kerbalVessel != vessel.id) return false;
 
             var other = FlightGlobals.VesselsLoaded.FirstOrDefault(v => v != vessel && IsCrew(v, own));
+            // KSP goes there itself as soon as the kerbal is ready, also with the pilot.
+            if (other != null && other.isEVA) return true;
+            if (!VesselCommon.IsSpectating) return false;
+
             if (other == null)
             {
                 _kerbalLeftAt = _kerbalLeftAt ?? Time.realtimeSinceStartup;
                 return Time.realtimeSinceStartup < _kerbalLeftAt + WaitForKerbal;
             }
-
-            // KSP goes there itself as soon as the kerbal is ready.
-            if (other.isEVA) return true;
 
             if (!LockSystem.LockQuery.ControlLockExists(other.id) && Gap(vessel, other) < SafeGap)
             {
