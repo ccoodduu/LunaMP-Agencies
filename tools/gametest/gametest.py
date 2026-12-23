@@ -1214,6 +1214,36 @@ def action_groups(games):
         raise AssertionError("the lights changed on the wrong vessel")
 
 
+def fairings(games):
+    """The fairing of a nearby rocket opens while A flies another craft. B must see it on the rocket, and also when B joins again."""
+    pilot, watcher = games
+    walk_from_space_center([watcher])
+    launch(pilot, "VAB/ComSat Lx.craft", "LaunchPad")
+    rocket = active(pilot)["id"]
+    launch(pilot, "VAB/Jumping Flea.craft", "Runway")
+    wait("the pilot may change the rocket", 30, lambda: vessels(pilot).get(rocket, {}).get("update") == f"Player{pilot.name}"
+         and vessels(pilot)[rocket]["loaded"], pilot)
+    wait("the watcher loads the rocket", 30, lambda: vessels(watcher).get(rocket, {}).get("loaded"), watcher)
+    closed = [vessels(game)[rocket]["fairings"] for game in games]
+    pilot.send("openfairings", rocket)
+
+    def is_open(game):
+        return vessels(game).get(rocket, {}).get("fairings") == ["st_flight_deployed"]
+
+    for game in games:
+        wait(f"{game.name} sees the open fairing", 10, lambda: is_open(game), game)
+    time.sleep(3)
+    sent = [game.log.read_text(errors="replace").count("Detected fairings deployed!") for game in games]
+    print(f"     the fairing was {closed} and is open for both, messages sent: {sent}")
+    if closed != [["st_idle"]] * 2 or sent[1]:
+        raise AssertionError("the fairing was open before, or the player who only watches told the others")
+    watcher.send("disconnect")
+    join(watcher)
+    watcher.send("scene", "TRACKSTATION")
+    watcher.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION")
+    wait("the fairing is open for who joins later", 30, lambda: is_open(watcher), watcher)
+
+
 def dlc(games):
     """A has a part of a DLC. The server plays without DLCs, so A cannot use it. When the server plays with that DLC, nobody
     without it can join."""
@@ -1744,7 +1774,7 @@ def missing_part(games):
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc,
     docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, seat, action_groups, aboard, copilot, board,
-    split, missing_part)}
+    split, missing_part, fairings)}
 
 
 def health(games):

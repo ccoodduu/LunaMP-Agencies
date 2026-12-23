@@ -70,6 +70,7 @@ namespace LmpTestHarness
             _verbs["transfer"] = VesselCommands.Transfer;
             _verbs["fly"] = VesselCommands.Fly;
             _verbs["toggle"] = VesselCommands.Toggle;
+            _verbs["openfairings"] = VesselCommands.OpenFairings;
             _verbs["sitdown"] = VesselCommands.Board;
             _verbs["leaveseat"] = VesselCommands.LeaveSeat;
             _verbs["seated"] = _ => VesselCommands.Seated();
@@ -195,6 +196,8 @@ namespace LmpTestHarness
                 : vessel.parts.Count(p => p.attachJoint && p.attachJoint.Joint && !float.IsInfinity(p.attachJoint.Joint.breakForce));
             info["engines"] = !vessel.loaded ? null : vessel.FindPartModulesImplementing<ModuleEngines>()
                 .Select(e => new Dictionary<string, object> { ["ignited"] = e.EngineIgnited, ["throttle"] = e.currentThrottle }).ToList();
+
+            info["fairings"] = VesselCommands.Fairings(vessel);
 
             var eva = vessel.loaded ? vessel.FindPartModuleImplementing<KerbalEVA>() : null;
             if (eva != null) info["eva"] = EvaRecorder.Describe(eva);

@@ -136,6 +136,18 @@ namespace LmpTestHarness
             return null;
         }
 
+        public static object OpenFairings(string[] args)
+        {
+            foreach (var fairing in Find(args[0]).FindPartModulesImplementing<ModuleProceduralFairing>()) fairing.DeployFairing();
+            return null;
+        }
+
+        public static List<string> Fairings(Vessel vessel) => vessel.loaded
+            ? vessel.FindPartModulesImplementing<ModuleProceduralFairing>()
+                .Select(f => Traverse.Create(f).Field("fsm").GetValue<KerbalFSM>()?.currentStateName).ToList()
+            : vessel.protoVessel?.protoPartSnapshots.SelectMany(p => p.modules).Where(m => m.moduleName == nameof(ModuleProceduralFairing))
+                .Select(m => m.moduleValues.GetValue("fsm")).ToList();
+
         public static Dictionary<string, string> Seats(Vessel vessel)
         {
             var seats = new Dictionary<string, string>();
