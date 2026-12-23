@@ -564,6 +564,7 @@
     <Compile Include="Base\SystemBase.cs" />
     <Compile Include="Base\Window.cs" />
     <Compile Include="Base\SystemWindow.cs" />
+    <Compile Include="Base\WindowLock.cs" />
     <Compile Include="GlobalSuppressions.cs" />
     <Compile Include="Network\NetworkMain.cs" />
     <Compile Include="Network\NetworkStatistics.cs" />

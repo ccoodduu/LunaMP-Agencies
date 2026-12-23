@@ -220,23 +220,10 @@ namespace LmpClient.Windows.Markers
         {
             var overWindow = IsMouseOver;
             if (_typing && !overWindow && Event.current.type == EventType.MouseDown) GUI.FocusControl(null);
-            var needed = Display && (_typing || !HighLogic.LoadedSceneIsFlight && overWindow);
-            if (needed && !IsWindowLocked)
-            {
-                InputLockManager.SetControlLock(ControlTypes.ALLBUTCAMERAS, LockName);
-                IsWindowLocked = true;
-            }
-            else if (!needed)
-            {
-                RemoveWindowLock();
-            }
+            WindowLock.Set(LockName, !Display ? ControlTypes.None : _typing ? WindowLock.Typing :
+                !HighLogic.LoadedSceneIsFlight && overWindow ? WindowLock.Hovering : ControlTypes.None);
         }
 
-        public override void RemoveWindowLock()
-        {
-            if (!IsWindowLocked) return;
-            IsWindowLocked = false;
-            InputLockManager.RemoveControlLock(LockName);
-        }
+        public override void RemoveWindowLock() => WindowLock.Set(LockName, ControlTypes.None);
     }
 }
