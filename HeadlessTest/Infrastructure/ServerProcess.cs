@@ -166,6 +166,21 @@ namespace HeadlessTest.Infrastructure
             return _process.ExitCode;
         }
 
+        /// <summary>
+        /// Starts the server again and kills it, and not the process that watches over it, as soon as this is true.
+        /// </summary>
+        public async Task KillWhenAsync(Func<bool> now, CancellationToken cancellationToken)
+        {
+            await StartAgainAsync(cancellationToken, "Luna Server version");
+            var server = (await ProcessIdsAsync(cancellationToken)).Except(new[] { _process.Id }).Select(Process.GetProcessById).Single();
+            await Task.Run(() =>
+            {
+                while (!now() && !server.HasExited) cancellationToken.ThrowIfCancellationRequested();
+                server.Kill();
+            }, cancellationToken);
+            await WaitForExitAsync(cancellationToken);
+        }
+
         /// <summary>Kills the server and starts it again in a terminal of its own.</summary>
         public Task StartAgainInTerminalAsync(CancellationToken cancellationToken)
         {

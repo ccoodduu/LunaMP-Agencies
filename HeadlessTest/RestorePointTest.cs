@@ -125,6 +125,64 @@ public class RestorePointTest
         await AssertVesselsAsync(server, anna, token, Station);
     }
 
+    /// <summary>
+    /// The power fails while the server goes back. Its next start finishes that, however far it came. Many files make every step long
+    /// enough to be hit.
+    /// </summary>
+    [TestMethod]
+    public async Task AServerThatIsKilledWhileItGoesBackFinishesThatAsync()
+    {
+        const int Files = 1500;
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        var token = deadline.Token;
+        await using var server = await ServerProcess.StartAsync(TestContext, token, settings => settings.GameMode = GameMode.Sandbox);
+        string universe = Path.Combine(server.Root, "Universe"), swap = Path.Combine(universe, ".going-back"), points = Path.Combine(server.Root, "RestorePoints");
+        async Task FillAsync(string text) { for (var i = 0; i < Files; i++) await File.WriteAllTextAsync(Path.Combine(universe, $"file{i}.txt"), text, token); }
+        await FillAsync("old");
+        await server.TypeAsync("/savepoint old", "saved", token);
+        var zip = Path.GetFileName(Directory.GetFiles(points, "* old.zip").Single());
+
+        int Count(string folder)
+        {
+            try { return Directory.GetFileSystemEntries(Path.Combine(swap, folder)).Length; }
+            catch (DirectoryNotFoundException) { return -1; }
+        }
+
+        var steps = new (string Name, Func<bool> Now)[]
+        {
+            ("the zip is being unpacked", () => Count("unpacking") > Files / 3),
+            ("the old universe moves out", () => Count("leaving") > Files / 3),
+            ("the new universe moves in", () => Count("arriving") is >= 0 and < Files * 2 / 3),
+            ("the old universe is being deleted", () => Count("arriving") == 0 && Count("leaving") < Files * 2 / 3)
+        };
+        foreach (var (name, now) in steps)
+        {
+            for (var attempt = 0; attempt < 3 && !Directory.Exists(swap); attempt++)
+            {
+                await server.KillAsync(token);
+                await FillAsync("new");
+                await File.WriteAllTextAsync(Path.Combine(universe, "added.txt"), "new", token);
+                await File.WriteAllTextAsync(Path.Combine(points, "GoBackTo.txt"), zip, token);
+                var began = false;
+                await server.KillWhenAsync(() =>
+                {
+                    var under = Directory.Exists(swap);
+                    var tooLate = began && !under;
+                    began |= under;
+                    return tooLate || now();
+                }, token);
+            }
+
+            TestContext.WriteLine($"{name}: killed with {string.Join(", ", new[] { "unpacking", "complete", "leaving", "arriving" }.Where(f => Count(f) >= 0).Select(f => $"{Count(f)} in {f}"))}");
+            Assert.IsTrue(Directory.Exists(swap), $"{name}: always too late, so this proves nothing");
+
+            await server.StartAgainAsync(token);
+            Assert.IsFalse(Directory.Exists(swap), name);
+            Assert.IsFalse(File.Exists(Path.Combine(universe, "added.txt")), name);
+            Assert.AreEqual(Files, Enumerable.Range(0, Files).Count(i => File.ReadAllText(Path.Combine(universe, $"file{i}.txt")) == "old"), name);
+        }
+    }
+
     [TestMethod]
     public async Task ThereIsAPointWhenTheLastPlayerLeavesAsync()
     {
