@@ -1300,24 +1300,27 @@ def ask_to_go_back(asker, games, answer):
             game.send("goback", answer)
 
 
-def go_back(asker, games, answer, late=None):
+def go_back(asker, games, answer, late=None, meanwhile=None):
     """Asks, and waits until everybody is back or the asker has heard no."""
     ask_to_go_back(asker, games, answer)
     if answer == "Decline":
         wait(f"{asker.name} hears no", 10, lambda: asker.send("goback")["state"] == "Idle", asker)
         return None
-    return come_back(games, late)
+    return come_back(games, late, meanwhile)
 
 
-def come_back(games, late=None):
+def come_back(games, late=None, meanwhile=None):
     """Waits until everybody is back in an earlier universe and the clock runs. Returns what each game showed while it stood still.
-    The late one hangs for ten seconds on the way, so the others have to wait."""
+    The late one hangs for ten seconds on the way, so the others have to wait, or longer when somebody does something meanwhile."""
     for game in games:
         wait(f"{game.name} leaves", 20, lambda: game.send("goback")["underway"], game)
     started, seen, back, hangs_until = time.time(), {game.name: [] for game in games}, {}, None
 
     def everybody_is_back():
-        nonlocal hangs_until
+        nonlocal hangs_until, meanwhile
+        if hangs_until and meanwhile and len(back) == len(games) - 1:
+            meanwhile()
+            meanwhile = None
         if hangs_until and time.time() < hangs_until:
             asked = [game for game in games if game is not late]
         else:
@@ -1325,8 +1328,9 @@ def come_back(games, late=None):
         for game in asked:
             state, status = game.send("goback"), game.send("status")
             if game is late and not hangs_until and status["scene"] == "SPACECENTER":
-                game.send("hang", 10)
-                hangs_until = time.time() + 10
+                seconds = 60 if meanwhile else 10
+                game.send("hang", seconds)
+                hangs_until = time.time() + seconds
                 continue
             if not state["underway"] and status["lmp"] == "Running":
                 back.setdefault(game.name, time.time() - started)
@@ -1359,7 +1363,7 @@ def expect_clock_stood_still(seen, saved, tolerance=0.05):
 def quicksave(games):
     """A's rocket is on its way up and B is in orbit when A saves with F5. A crashes and B flies elsewhere. B refuses to go back once,
     then accepts: both are in their vessels again, at the time and place of the save, and the clock runs when both are there. Then the
-    same with B at the space center."""
+    same with B at the space center and slow, so that A leaves the flight that waits and enters it again."""
     pilot, other = games
     to_orbit(other, 120)
     crew = launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad")
@@ -1408,7 +1412,14 @@ def quicksave(games):
     saved, places = save_together(other, games)
     print(f"     saved: {places}")
     time.sleep(3)
-    expect_clock_stood_still(go_back(other, games, "Accept"), saved)
+
+    def leaves_and_flies_again():
+        fly(pilot, stay)
+        state = pilot.send("goback")
+        if not state["holding"] or not state["paused"]:
+            raise AssertionError(f"the second flight does not wait: {state}")
+        print("     A left the flight while the clock stood still, and the next one waits too")
+    expect_clock_stood_still(go_back(other, games, "Accept", late=other, meanwhile=leaves_and_flies_again), saved)
     if other.send("status")["scene"] != "SPACECENTER" or pilot.send("status")["scene"] != "FLIGHT" or active(pilot)["id"] != stay:
         raise AssertionError(f"not where they were: {[game.send('status') for game in games]}")
 

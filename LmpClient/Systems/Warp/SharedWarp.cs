@@ -254,8 +254,11 @@ namespace LmpClient.Systems.Warp
         public void CheckPause()
         {
             Read();
+            // KSP ends the pause itself when a flight is left, so the next one has to be paused again.
+            var isNewScene = Time.timeSinceLevelLoad < SecondsBeforePause;
+            if (isNewScene || !HighLogic.LoadedSceneIsFlight) _paused = false;
             if (_plan == null || !HighLogic.LoadedSceneIsFlight || !FlightGlobals.ready || !FlightGlobals.ActiveVessel ||
-                Time.timeSinceLevelLoad < SecondsBeforePause || QuicksaveSystem.Singleton.Homecoming.UnderWay) return;
+                isNewScene || QuicksaveSystem.Singleton.Homecoming.UnderWay) return;
             var pause = _plan.RateAt(TimeSyncSystem.ServerClockSec) < 1;
             if (pause == _paused) return;
             _paused = pause;
