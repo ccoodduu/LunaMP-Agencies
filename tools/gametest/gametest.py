@@ -3714,9 +3714,9 @@ def markers(games):
     restart_server(games)
     first.send("scene", "TRACKSTATION")
     first.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION")
-    seen = until("both have them after a restart", lambda a, b: set(a) == {"Start here", "Secret", "Meet here"} and set(b) == {"Start here", "Meet here"})
-    if not seen[first.name]["Meet here"]["caption"]:
-        raise AssertionError("the marker is not on the map of the tracking station")
+    until("both have them after a restart", lambda a, b: set(a) == {"Start here", "Secret", "Meet here"} and set(b) == {"Start here", "Meet here"})
+    # KSP fades a waypoint in, and an invisible one has no caption.
+    until("they are on the map of the tracking station", lambda a, b: a["Meet here"]["caption"])
     for text in ("Start here", "Secret", "Meet here"):
         first.send("marker", "remove", text)
     until("all markers are gone", lambda a, b: not a and not b)

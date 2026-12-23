@@ -22,7 +22,7 @@ namespace LmpClient.Windows.Markers
         private const string LockName = "LMP_MarkersLock";
         private const string TextField = "LMP_Marker";
 
-        private static GUIStyle _smallStyle;
+        private static GUIStyle _smallStyle, _textStyle;
         private static Vector2 _scroll;
         private static string _newText = string.Empty;
         private static bool? _onlyAgencyChoice;
@@ -55,6 +55,7 @@ namespace LmpClient.Windows.Markers
         {
             WindowRect = new Rect(50, Screen.height / 2f - WindowHeight / 2, WindowWidth, WindowHeight);
             MoveRect = new Rect(0, 0, int.MaxValue, TitleHeight);
+            _textStyle = new GUIStyle(Skin.label) { normal = { textColor = Color.white }, fontStyle = FontStyle.Bold };
             _smallStyle = new GUIStyle(Skin.label) { fontSize = 12, normal = { textColor = XKCDColors.KSPNeutralUIGrey }, wordWrap = true };
         }
 
@@ -172,7 +173,7 @@ namespace LmpClient.Windows.Markers
         {
             var before = GUI.contentColor;
             GUI.contentColor = PlayerColorSystem.Singleton.GetPlayerTextColor(marker.Player);
-            GUILayout.Label(marker.Text, GUILayout.ExpandWidth(true));
+            GUILayout.Label(marker.Text, _textStyle, GUILayout.ExpandWidth(true));
             GUI.contentColor = before;
 
             if (HighLogic.LoadedSceneIsFlight && !marker.InSpace && FlightGlobals.ActiveVessel && FlightGlobals.ActiveVessel.mainBody.bodyName == marker.Body &&
