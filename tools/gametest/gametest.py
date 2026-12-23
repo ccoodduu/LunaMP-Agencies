@@ -2917,6 +2917,15 @@ def gestures(games):
         both_show("wkC_forward")
 
 
+def nobody_twice(games):
+    """A kerbal who left a seat or a cabin must not be there still for a player who takes over the vessel in that moment."""
+    time.sleep(2)
+    for game in games:
+        crews = [name for vessel in vessels(game).values() for name in vessel["crew"]]
+        if len(crews) != len(set(crews)):
+            raise AssertionError(f"{game.name} has a kerbal twice: {[(v['name'], v['crew']) for v in vessels(game).values()]}")
+
+
 def rover(games):
     """A gets a rover at the space center, drives it, and B rides along. While B sits in it A gets no other one. When nobody uses
     it and A goes away, it is gone. With --preset sharedbase it has a price, and the agency gets that back."""
@@ -2971,6 +2980,7 @@ def rover(games):
     owner.send("leaveseat", names[owner.name])
     for game in games:
         wait(f"{game.name} sees one kerbal in the rover", 30, lambda: game.send("seated") == [names[friend.name]], game)
+    nobody_twice(games)
     stand_up(owner, active(owner)["id"], 0)
     owner.send("rover")
     time.sleep(3)
