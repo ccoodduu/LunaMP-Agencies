@@ -53,7 +53,7 @@ namespace Server.Agency
         }
 
         /// <summary>
-        /// Before its first own milestone an agency has the common ones of a universe from before agencies had milestones of their own.
+        /// An agency from before agencies had milestones of their own has the common ones of that universe until its first own one.
         /// </summary>
         public static void WriteAchievement(Guid agencyId, ShareProgressAchievementsMsgData achievement)
         {

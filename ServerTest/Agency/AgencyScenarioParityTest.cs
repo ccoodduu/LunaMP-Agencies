@@ -75,20 +75,95 @@ namespace ServerTest.Agency
             var common = new ConfigNode("name = ProgressTracking\nProgress\n{\nFirstLaunch\n{\ncompleted = 5\n}\nKerbin\n{\nreached = 6\n}\n}\n") { Name = "ProgressTracking" };
             ScenarioStoreSystem.CurrentScenarios["ProgressTracking"] = common;
             var before = common.ToString();
-            var kerbin = Encoding.UTF8.GetBytes("reached = 6\nOrbit\n{\ncompleted = 20\n}\n");
-            var milestone = (ShareProgressAchievementsMsgData)Activator.CreateInstance(typeof(ShareProgressAchievementsMsgData), true);
-            milestone.Id = "Kerbin";
-            milestone.Data = kerbin;
-            milestone.NumBytes = kerbin.Length;
+            AgencyScenarioStore.RemoveAgency(agency); // it is older than the milestones of agencies
 
-            AgencyScenarioUpdater.WriteAchievement(agency, milestone);
+            Report(agency, "Kerbin", "reached = 6\nOrbit\n{\ncompleted = 20\n}\n");
 
-            var own = AgencyScenarioStore.GetOrNull(agency, "ProgressTracking").GetNode("Progress").Value;
-            Assert.AreEqual("5", own.GetNode("FirstLaunch").Value.GetValue("completed").Value);
-            Assert.AreEqual("20", own.GetNode("Kerbin").Value.GetNode("Orbit").Value.GetValue("completed").Value);
+            Assert.AreEqual("5", Milestone(agency, "FirstLaunch").GetValue("completed").Value);
+            Assert.AreEqual("20", Milestone(agency, "Kerbin", "Orbit").GetValue("completed").Value);
             Assert.AreEqual(before, common.ToString(), "The other agencies did not reach this");
-            Assert.IsNull(AgencyScenarioStore.GetOrNull(other, "ProgressTracking"));
         }
+
+        [TestMethod]
+        public void ANewAgencyInAnOlderUniverseHasNoMilestones()
+        {
+            ScenarioStoreSystem.CurrentScenarios["ProgressTracking"] =
+                new ConfigNode("name = ProgressTracking\nProgress\n{\nFirstLaunch\n{\ncompleted = 5\n}\n}\n") { Name = "ProgressTracking" };
+            var fresh = Guid.NewGuid();
+            AgencyScenarioStore.EnsureBaselineForAgency(fresh, 0, 0, 0);
+            Assert.IsNull(Milestone(fresh, "FirstLaunch"), "It would never be paid for its first launch");
+
+            Report(fresh, "Kerbin", "reached = 6\n");
+            Assert.IsNull(Milestone(fresh, "FirstLaunch"));
+            Assert.IsNotNull(Milestone(fresh, "Kerbin"));
+            AgencyScenarioStore.RemoveAgency(fresh);
+        }
+
+        /// <summary>
+        /// The second report was on its way before its sender knew of the first one.
+        /// </summary>
+        [TestMethod]
+        public void AReportThatLacksWhatAnotherMemberReachedTakesNothingAway()
+        {
+            Report(agency, "Kerbin", "reached = 6\nOrbit\n{\ncompletedManned = 20\nvessel\n{\nname = First\n}\n}\nFlyby\n{\nreached = 21\n}\n");
+            Report(agency, "Kerbin", "reached = 7\nLanding\n{\ncompletedUnmanned = 22\n}\nOrbit\n{\nreached = 23\nvessel\n{\nname = Second\n}\n}\n");
+
+            Assert.AreEqual("6", Milestone(agency, "Kerbin").GetValue("reached").Value);
+            Assert.AreEqual("20", Milestone(agency, "Kerbin", "Orbit").GetValue("completedManned").Value);
+            Assert.AreEqual("First", Milestone(agency, "Kerbin", "Orbit").GetNode("vessel").Value.GetValue("name").Value);
+            Assert.AreEqual("21", Milestone(agency, "Kerbin", "Flyby").GetValue("reached").Value);
+            Assert.AreEqual("22", Milestone(agency, "Kerbin", "Landing").GetValue("completedUnmanned").Value);
+        }
+
+        [TestMethod]
+        public void AReportThatIsFurtherReplacesTheKnownStateAndKeepsTheRest()
+        {
+            Report(agency, "Kerbin", "reached = 6\nOrbit\n{\nreached = 8\n}\nFlyby\n{\ncompleted = 21\n}\n");
+            Report(agency, "Kerbin", "completed = 30\nOrbit\n{\ncompletedManned = 29\nvessel\n{\nname = Second\n}\n}\n");
+
+            Assert.AreEqual("30", Milestone(agency, "Kerbin").GetValue("completed").Value);
+            Assert.AreEqual("29", Milestone(agency, "Kerbin", "Orbit").GetValue("completedManned").Value);
+            Assert.AreEqual("Second", Milestone(agency, "Kerbin", "Orbit").GetNode("vessel").Value.GetValue("name").Value);
+            Assert.AreEqual("21", Milestone(agency, "Kerbin", "Flyby").GetValue("completed").Value);
+        }
+
+        /// <summary>
+        /// KSP offers contracts by whether a crew was there, and writes "completed" when both happened.
+        /// </summary>
+        [TestMethod]
+        public void WithAndWithoutCrewIsCompletedInBothWays()
+        {
+            Report(agency, "Kerbin", "reached = 6\nOrbit\n{\ncompletedUnmanned = 20\n}\n");
+            Report(agency, "Kerbin", "reached = 6\nOrbit\n{\ncompletedManned = 25\n}\n");
+
+            var orbit = Milestone(agency, "Kerbin", "Orbit");
+            Assert.AreEqual("20", orbit.GetValue("completed").Value);
+            Assert.IsNull(orbit.GetValue("completedUnmanned"));
+            Assert.IsNull(orbit.GetValue("completedManned"));
+        }
+
+        [TestMethod]
+        public void TheHigherRecordCounts()
+        {
+            Report(agency, "RecordsAltitude", "reached = 6\nrecord = 9000.5\n");
+            Report(agency, "RecordsAltitude", "reached = 7\nrecord = 800\n");
+            Assert.AreEqual("9000.5", Milestone(agency, "RecordsAltitude").GetValue("record").Value);
+
+            Report(agency, "RecordsAltitude", "reached = 8\nrecord = 12000\n");
+            Assert.AreEqual("12000", Milestone(agency, "RecordsAltitude").GetValue("record").Value);
+        }
+
+        private static void Report(Guid agency, string id, string text)
+        {
+            var milestone = (ShareProgressAchievementsMsgData)Activator.CreateInstance(typeof(ShareProgressAchievementsMsgData), true);
+            milestone.Id = id;
+            milestone.Data = Encoding.UTF8.GetBytes(text);
+            milestone.NumBytes = milestone.Data.Length;
+            AgencyScenarioUpdater.WriteAchievement(agency, milestone);
+        }
+
+        private static ConfigNode Milestone(Guid agency, params string[] path) => path.Aggregate(
+            AgencyScenarioStore.GetOrNull(agency, "ProgressTracking").GetNode("Progress").Value, (node, name) => node?.GetNode(name)?.Value);
 
         private const string LegacyContracts = "{\nname = ContractSystem\nCONTRACTS\n{\nCONTRACT\n{\nguid = one\nstate = Active\n}\n}\nCONTRACTS_FINISHED\n{\nCONTRACT\n{\nguid = one\nstate = Completed\n}\n}\n}";
         private const string BracedProgress = "{\nname = ProgressTracking\nProgress\n{\nFirstLaunch\n{\ncrew\n{\nitem = Jeb\nitem = Jeb\nitem = Val\n}\n}\n}\n}";
