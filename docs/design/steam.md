@@ -50,6 +50,7 @@ Valve's relay when there is no direct way). We use that and ship no Steam librar
   with KSP's app id. Without Steam the window says so.
 - With KSP closed, *Join game* starts the copy in the Steam folder, through KSP's launcher. If LMP is in another copy, or the launcher drops
   what Steam passes on, the player starts the game and joins from the list in our window.
+- If Steam is closed while KSP runs, joining through Steam only works again after a new start of KSP.
 - A friend who came from LMP's server list may have reached the server only by a hole in its router (NAT punching), which our new socket does not have.
   Then the guest gets "the server does not answer" and uses the server list too.
 
