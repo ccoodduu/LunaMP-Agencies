@@ -235,8 +235,10 @@ class Server:
     def printed(self, text):
         return text in self.log.read_text(errors="replace")
 
-    def restart(self, **settings):
+    def restart(self, new_universe=False, **settings):
         self.quit()
+        if new_universe:
+            shutil.rmtree(self.data / "Universe")
         for name, value in settings.items():
             self.set(name, value)
         self.start()
@@ -381,6 +383,13 @@ def players(count):
         scenario.players = count
         return scenario
     return mark
+
+
+def in_new_universe(scenario):
+    """Agencies, their milestones and their launch sites last longer than a scenario. This mark is for one that counts on having none:
+    it gets an empty universe when another one ran before it."""
+    scenario.in_new_universe = True
+    return scenario
 
 
 
@@ -1199,8 +1208,8 @@ def fly(game, vessel):
     time.sleep(3)
 
 
-def restart_server(games, **settings):
-    server.restart(**settings)
+def restart_server(games, new_universe=False, **settings):
+    server.restart(new_universe, **settings)
     for game in games:
         main_menu(game)
         join(game)
@@ -1468,6 +1477,7 @@ def same_funds(game, other, agency_id):
     return all(abs(mine - g.send("agency")["fundsOnServer"][agency_id]) < 1 for g in (game, other))
 
 
+@in_new_universe
 def bases(games):
     """Two agencies: each launches from an own site, is refused on the other's and pays for itself. Needs --preset bases (or rivals)."""
     flea = "VAB/Jumping Flea.craft"
@@ -2599,9 +2609,13 @@ def comes_back(game):
 
 def same_sites(games, sites):
     for game in games:
-        wait(f"{game.name} knows who owns the launch sites", 15, lambda: game.send("agency")["sites"] == sites, game)
+        try:
+            wait(f"{game.name} knows who owns the launch sites", 15, lambda: game.send("agency")["sites"] == sites, game)
+        except TimeoutError as error:
+            raise TimeoutError(f"{error}: {game.send('agency')['sites']} instead of {sites}") from None
 
 
+@in_new_universe
 @players(3)
 def three_agencies(games):
     """Each player has an agency. A and B own the two launch sites, C is a guest there, and each pays for the own launches only. Needs
@@ -2630,6 +2644,7 @@ def three_agencies(games):
         raise AssertionError("each agency needs contracts of its own")
 
 
+@in_new_universe
 @players(3)
 def two_against_one(games):
     """A creates an agency and takes B in. The two share funds, contracts, craft and the launch site, and C has nothing to do with it.
@@ -2673,6 +2688,7 @@ def two_against_one(games):
             raise AssertionError(f"wrong for {game.name}")
 
 
+@in_new_universe
 def late_meeting(games):
     """A is in orbit, and B still climbs when the two meet. KSP does not count that in A's game, although A is the one who counts the
     meetings of the two. B must, and only once. Needs --preset sharedbase."""
@@ -2697,6 +2713,7 @@ def late_meeting(games):
         raise AssertionError("the meeting was not counted once, by B, and known to both")
 
 
+@in_new_universe
 def shared_milestones(games):
     """Two members of one agency climb side by side, meet in orbit, and one of them reverts to the launch while the other one reports.
     Every milestone is paid once, both know the same ones, and nobody loses any. Needs --preset sharedbase."""
@@ -2824,7 +2841,7 @@ def run(names, instances, mods, headless, screenshots_of, source, zips, game_mod
             games.append(Game(name, run_dir, headless and name != screenshots_of, name == screenshots_of))
             # Two instances that read the same hard-linked DLL at the same moment get a sharing violation.
             time.sleep(4)
-        for name in [*names, *names[1:] * (rounds - 1)]:
+        for number, name in enumerate([*names, *names[1:] * (rounds - 1)]):
             started = time.time()
             try:
                 if name != names[0]:
@@ -2833,6 +2850,8 @@ def run(names, instances, mods, headless, screenshots_of, source, zips, game_mod
                     server.clear()
                     for game in games:
                         game.send("crewhome")
+                if number > 1 and getattr(SCENARIOS[name], "in_new_universe", False):
+                    restart_server(games, new_universe=True)
                 SCENARIOS[name](games if name == "connect" else games[:needed_players(name)])
                 print(f"PASS {name} {time.time() - started:.0f} s{health(games) if rounds > 1 else ''}", flush=True)
             except Exception as error:
