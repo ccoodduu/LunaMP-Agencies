@@ -12,6 +12,7 @@ using LmpClient;
 using LmpClient.Network;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.Steam;
+using LmpClient.Windows.Options;
 using LmpCommon.Steam;
 
 namespace LmpTestHarness
@@ -52,6 +53,11 @@ namespace LmpTestHarness
                     return null;
                 case "answer":
                     Question().dialogToDisplay.Options.OfType<DialogGUIButton>().First(b => b.OptionText == args[1]).OptionSelected();
+                    return null;
+                case "windows":
+                    AccessTools.Field(AccessTools.TypeByName("LmpClient.Windows.Steam.SteamDrawer"), "_showInvitations").SetValue(null, true);
+                    AccessTools.Field(typeof(OptionsWindow), "_showGeneralSettings").SetValue(null, true);
+                    OptionsWindow.Singleton.Display = true;
                     return null;
                 case "freeze":
                     var before = _steam.Carried;

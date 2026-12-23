@@ -30,6 +30,7 @@ namespace LmpClient.Windows.Steam
             {
                 GUILayout.BeginHorizontal();
                 GUILayout.Label(System.FriendName);
+                GUILayout.FlexibleSpace();
                 if (GUILayout.Button(Text.Cancel, GUILayout.Width(100))) System.CancelJoin();
                 GUILayout.EndHorizontal();
             }
@@ -43,6 +44,7 @@ namespace LmpClient.Windows.Steam
                     nobody = false;
                     GUILayout.BeginHorizontal();
                     GUILayout.Label(friend.Name);
+                    GUILayout.FlexibleSpace();
                     if (GUILayout.Button(Text.Join, GUILayout.Width(100))) System.Join(friend.Id);
                     GUILayout.EndHorizontal();
                 }
@@ -78,6 +80,7 @@ namespace LmpClient.Windows.Steam
             {
                 GUILayout.BeginHorizontal();
                 GUILayout.Label(friend.Name);
+                GUILayout.FlexibleSpace();
                 if (GUILayout.Button(Text.Invite, GUILayout.Width(80))) System.Invite(friend);
                 GUILayout.EndHorizontal();
             }

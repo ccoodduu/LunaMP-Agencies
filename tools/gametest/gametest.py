@@ -2801,6 +2801,8 @@ def steam(games):
     guest.send("steam", "public", 9)  # a port where nobody answers
     friend.send("steam", "invite")
     question = steam_state(guest, "is asked", 10, lambda s: s["question"])["question"]
+    guest.send("steam", "windows")
+    time.sleep(1)
     guest.shot("question", whole_screen=True)
     guest.send("steam", "answer", "Join")
     arrives(guest)
@@ -2830,7 +2832,6 @@ def steam(games):
     guest.shot("friends", whole_screen=True)
     guest.send("steam", "join")
     arrives(guest)
-    guest.shot("in_game", whole_screen=True)
     state = steam_state(guest, "is connected directly", 5, lambda s: not s["joining"])
     friend.send("disconnect")
     main_menu(friend)
