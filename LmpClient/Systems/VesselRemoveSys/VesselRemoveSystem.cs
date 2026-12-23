@@ -110,7 +110,10 @@ namespace LmpClient.Systems.VesselRemoveSys
                 RemovedVessels.TryAdd(vesselId, LunaNetworkTime.UtcNow);
             }
 
-            KillVessel(FlightGlobals.FindVessel(vesselId), reason);
+            var vessel = FlightGlobals.FindVessel(vesselId);
+            //The editor has no vessels at first, only the saved game from which the next flight loads them
+            if (!vessel) HighLogic.CurrentGame?.flightState?.protoVessels?.RemoveAll(v => v != null && v.vesselID == vesselId);
+            KillVessel(vessel, reason);
         }
 
         /// <summary>

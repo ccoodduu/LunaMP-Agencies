@@ -14,6 +14,7 @@ namespace LmpClient.Systems.KscWalk
         private static UICanvasPrefab _missionControl, _astronautComplex, _administration, _research;
         private static Cubemap _reflectionInResearch;
         private static GameObject _opener;
+        private static Vector3 _sizeOfPortraits;
 
         /// <summary>
         /// Call it in the overview.
@@ -34,6 +35,11 @@ namespace LmpClient.Systems.KscWalk
 
         internal static void Open(KscBuilding building)
         {
+            // KSP draws the faces of the crew over everything else.
+            var portraits = FlightUIModeController.Instance.crew.transform;
+            _sizeOfPortraits = portraits.localScale;
+            portraits.localScale = Vector3.zero;
+
             _opener = new GameObject("LMP building");
             switch (building)
             {
@@ -83,7 +89,10 @@ namespace LmpClient.Systems.KscWalk
 
         internal static void Closed()
         {
-            if (_opener) Object.Destroy(_opener);
+            if (!_opener) return;
+            Object.Destroy(_opener);
+            _opener = null;
+            if (FlightUIModeController.Instance) FlightUIModeController.Instance.crew.transform.localScale = _sizeOfPortraits;
         }
     }
 }

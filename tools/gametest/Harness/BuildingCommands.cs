@@ -36,8 +36,20 @@ namespace LmpTestHarness
             ["prompts"] = ScreenMessages.Instance.ActiveMessages.Where(m => m.style == ScreenMessageStyle.KERBAL_EVA).Select(m => m.message).ToList(),
             ["screens"] = Screens().Select(s => s.GetType().Name).ToList(),
             ["locks"] = InputLockManager.lockStack.Keys.ToList(),
+            ["nearest"] = HighLogic.LoadedSceneIsFlight && FlightGlobals.ActiveVessel ? Nearest(FlightGlobals.ActiveVessel) : null,
             ["fuel"] = HighLogic.LoadedSceneIsFlight && FlightGlobals.ActiveVessel && FlightGlobals.ActiveVessel.isEVA ? FlightGlobals.ActiveVessel.evaController.Fuel : (double?)null,
         };
+
+        private static object Nearest(Vessel vessel) => KscDoors.Buildings.Select(building =>
+        {
+            var place = Facility(building).transform.InverseTransformPoint(vessel.transform.position);
+            return new Dictionary<string, object>
+            {
+                ["building"] = building.ToString(), ["height"] = Math.Round(place.y, 1),
+                ["meters"] = Math.Round(KscDoors.Nearest(building, Facility(building).FacilityLevel, place.x, place.z).Meters, 1),
+                ["state"] = vessel.isEVA ? vessel.evaController.fsm.currentStateName : null
+            };
+        }).OrderBy(d => d["meters"]).First();
 
         private static IEnumerable<MonoBehaviour> Screens() => new MonoBehaviour[]
         {

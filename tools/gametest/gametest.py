@@ -4328,9 +4328,8 @@ def go_to_door(game, building, door=0, meters=2):
 def go_in(game, building, door=0):
     """Stands before a door, reads the prompt and presses the key. Answers where the kerbal was and how much EVA fuel it had."""
     go_to_door(game, building, door)
-    prompt = buildings_until(game, f"the prompt at the door of {building}", 20, lambda s: s["prompts"])["prompts"]
-    if len(prompt) != 1 or "Enter" not in prompt[0]:
-        raise AssertionError(f"{game.name} cannot enter {building}: {prompt}")
+    # KSP may still show one of its own from the moment before. It must not stay, because it is for the same key.
+    buildings_until(game, f"the prompt at the door of {building}", 20, lambda s: len(s["prompts"]) == 1 and "Enter" in s["prompts"][0])
     before = active(game), game.send("buildings")["fuel"]
     game.send("hold", "EVA_Use", 0.1)
     return before
@@ -4365,7 +4364,7 @@ def waits_at_door(watcher, visitor, kerbal, building):
         wait(f"{watcher.name} sees the kerbal wait at the door", 20, waits, watcher)
     except TimeoutError as error:
         raise TimeoutError(f"{error}: {json.dumps(seen)}") from None
-    watcher.shot(f"at_{building}", whole_screen=True)
+    watcher.shot(f"before_{building}", whole_screen=True)
     watcher.send("look", own, 10)
     return seen[0]
 
