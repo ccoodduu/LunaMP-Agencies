@@ -278,7 +278,7 @@ namespace LmpClient.Systems.SharedEditor
 
         #region Loading
 
-        private void LoadNews()
+        private void LoadNews() => LoadOrLeave(() =>
         {
             var own = EditorCraft.Save();
             var news = _session.TakeNews(own, out var withoutPlace, out var gone);
@@ -290,20 +290,19 @@ namespace LmpClient.Systems.SharedEditor
 
             if (_isJoining)
             {
-                _isJoining = false;
                 if (EditorCraft.HasParts) Say($"Your own craft is saved as {EditorCraft.SaveBeside(own)}.");
                 EditorCraft.ForgetFile();
+                _isJoining = false;
             }
 
             foreach (var id in withoutPlace)
                 if (EditorCraft.TakeOff(id, out var isInHand) is string title)
                     Say($"{_author} was faster at the place of your {title}. It is {(isInHand ? "in your hand" : "beside the craft")}.");
 
-            EditorCraft.ThrowAway(gone);
-            if (!Load(news, own)) return;
+            Load(news, own, gone);
             _nextLoad = Time.realtimeSinceStartup + BetweenLoads;
             SendChange();
-        }
+        });
 
         /// <summary>
         /// Takes back the last own change. What others changed since then stays.
@@ -314,28 +313,42 @@ namespace LmpClient.Systems.SharedEditor
             if (_session.HasNews) LoadNews();
             if (!IsBuilding) return;
 
-            var own = EditorCraft.Save();
-            var craft = _session.Undo(own, EditorCraft.InHand());
-            if (craft == null) Say("You have nothing to take back, or the part is still in your hand.");
-            else if (Load(craft, own)) LookIn(0);
+            LoadOrLeave(() =>
+            {
+                var own = EditorCraft.Save();
+                var craft = _session.Undo(own, EditorCraft.InHand());
+                if (craft == null)
+                {
+                    Say("You have nothing to take back, or the part is still in your hand.");
+                    return;
+                }
+                Load(craft, own, new string[0]);
+                LookIn(0);
+            });
         }
 
-        private bool Load(string craft, string own)
+        private void Load(string craft, string own, IEnumerable<string> gone)
+        {
+            var began = Time.realtimeSinceStartup;
+            EditorCraft.Load(craft, own, gone);
+            _session.Loaded(EditorCraft.Save());
+            _settledAt = Time.frameCount + FramesToSettle;
+            LunaLog.Log($"[LMP]: Loaded number {_session.Number} of the common craft in {(Time.realtimeSinceStartup - began) * 1000:0} ms");
+        }
+
+        /// <summary>
+        /// Whatever goes wrong, the player keeps the craft in the editor and no longer takes part. The next news would fail as well.
+        /// </summary>
+        private void LoadOrLeave(Action load)
         {
             try
             {
-                var began = Time.realtimeSinceStartup;
-                EditorCraft.Load(craft, own);
-                _session.Loaded(EditorCraft.Save());
-                _settledAt = Time.frameCount + FramesToSettle;
-                LunaLog.Log($"[LMP]: Loaded number {_session.Number} of the common craft in {(Time.realtimeSinceStartup - began) * 1000:0} ms");
-                return true;
+                load();
             }
             catch (Exception e)
             {
-                LunaLog.LogError($"[LMP]: Could not load the common craft: {e}");
-                LeaveBecause("the craft could not be loaded");
-                return false;
+                LunaLog.LogError($"[LMP]: Could not take over the common craft: {e}");
+                LeaveBecause("the craft of the others could not be loaded");
             }
         }
 

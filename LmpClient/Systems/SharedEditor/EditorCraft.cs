@@ -81,13 +81,14 @@ namespace LmpClient.Systems.SharedEditor
         /// Puts the craft in the place of the one in the editor. KSP destroys that one first, so when it cannot load the new one, the player gets
         /// the own one again and the exception goes on.
         /// </summary>
-        public static void Load(string craft, string own)
+        /// <param name="gone">Parts beside the craft that must go too, see <see cref="CraftMerge.Gone"/></param>
+        public static void Load(string craft, string own, IEnumerable<string> gone)
         {
             IsLoading = true;
             var loose = new HashSet<Part>(Beside());
             try
             {
-                ThrowAway(CraftCheck.PartsOf(craft));
+                ThrowAway(CraftCheck.PartsOf(craft).Concat(gone));
                 Replace(craft);
             }
             catch (Exception)
@@ -116,7 +117,7 @@ namespace LmpClient.Systems.SharedEditor
         /// <summary>
         /// Deletes those of the parts that are beside the craft: an old one that hung on one without a place, or that another player had put back.
         /// </summary>
-        public static void ThrowAway(IEnumerable<string> parts)
+        private static void ThrowAway(IEnumerable<string> parts)
         {
             var ids = new HashSet<string>(parts);
             foreach (var part in Beside().Where(p => ids.Contains(Id(p))))
