@@ -57,9 +57,14 @@ namespace LmpClient.Systems.VesselUndockSys
                     VesselUndockSystem.Singleton.ManuallyUndockingVesselId = protoPart.partRef.vessel.id;
                     VesselUndockSystem.Singleton.IgnoreEvents = true;
 
+                    var parent = protoPart.partRef.parent;
+                    var claw = ClawUtil.FindBetween(protoPart.partRef, parent);
+
                     protoPart.partRef.Undock(DockedInfo);
                     protoPart.partRef.vessel.id = NewVesselId;
-                    if (dockingNode != null) DockingPortUtil.SetUndocked(dockingNode);
+                    protoPart.partRef.vessel.StayOnRailsLike(vessel);
+                    if (claw) ClawUtil.SetReleased(claw, protoPart.partRef, parent);
+                    else if (dockingNode != null) DockingPortUtil.SetUndocked(dockingNode);
                     vessel.BackupVessel();
 
                     LockSystem.Singleton.FireVesselLocksEvents(NewVesselId);

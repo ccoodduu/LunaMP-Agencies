@@ -17,7 +17,7 @@ namespace LmpClient.Harmony
         [HarmonyPrefix]
         private static bool PrefixUndock(Part __instance, DockedVesselInfo newVesselInfo, ref Vessel __state)
         {
-            if (!LmpClient.Systems.Agency.DockingCoordinator.BeforeTopologyChange()) { __state = null; return false; }
+            if (!LmpClient.Systems.Agency.DockingCoordinator.BeforeTopologyChange(true)) { __state = null; return false; }
             var dockingNode = __instance.FindModulesImplementing<ModuleDockingNode>().FirstOrDefault();
             if (dockingNode != null && !DockingPortUtil.EnsureRecoverableForUndock(dockingNode,
                     "Part.Undock", out var failureReason))
@@ -27,6 +27,8 @@ namespace LmpClient.Harmony
                 __state = null;
                 return false;
             }
+
+            if (dockingNode != null) UndockedPorts.Add(__instance.flightID, dockingNode.dockedPartUId);
 
             __state = __instance.vessel;
             LmpClient.Systems.Agency.VesselOwnershipClient.BeginSplit();

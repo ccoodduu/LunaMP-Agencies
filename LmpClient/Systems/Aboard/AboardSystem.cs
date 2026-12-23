@@ -140,9 +140,11 @@ namespace LmpClient.Systems.Aboard
         public static bool IsFree(string kerbalName) => AvatarPolicy.IsFreeFor(kerbalName, Me, LockSystem.LockQuery.GetAvatarPlayer);
 
         /// <summary>
-        /// Whether this player can be the kerbal: no other player is, and the vessel does not belong to another agency
+        /// Whether this player can be the kerbal: no other player is, and the vessel does not belong to another agency. The own kerbal, who
+        /// came with a docked vessel, stays the own one also there. Otherwise the player would not follow it when the vessels part
         /// </summary>
-        public static bool MayBe(string kerbalName) => IsFree(kerbalName) && (CurrentVessel == null || AgencySystem.Singleton.CanControlVessel(CurrentVessel.id));
+        public static bool MayBe(string kerbalName) => IsFree(kerbalName) &&
+            (CurrentVessel == null || kerbalName == Singleton.OwnKerbal || AgencySystem.Singleton.CanControlVessel(CurrentVessel.id));
 
         /// <summary>
         /// The body of the kerbal that this player is, or null
@@ -200,6 +202,15 @@ namespace LmpClient.Systems.Aboard
         }
 
         /// <summary>
+        /// Our vessel became part of this one, and arrives in it in a moment. Until then our kerbal is nowhere, but we do not take another
+        /// </summary>
+        public void KerbalArrivesIn(Guid vesselId)
+        {
+            _kerbalVessel = vesselId;
+            _kerbalLeftAt = null;
+        }
+
+        /// <summary>
         /// When our kerbal is in the part of the vessel that undocks, we follow it as soon as that is safe. Until then it stays our kerbal.
         /// The pilot stays where KSP leaves the pilot.
         /// </summary>
@@ -225,6 +236,7 @@ namespace LmpClient.Systems.Aboard
                 return Time.realtimeSinceStartup < _kerbalLeftAt + WaitForKerbal;
             }
 
+            _kerbalLeftAt = null;
             if (!LockSystem.LockQuery.ControlLockExists(other.id) && Gap(vessel, other) < SafeGap)
             {
                 LunaScreenMsg.PostScreenMessage($"{own} is in the part that left. You follow when it is {SafeGap} m away.", 1f, ScreenMessageStyle.UPPER_CENTER);
@@ -235,7 +247,6 @@ namespace LmpClient.Systems.Aboard
             if (KerbalOfCamera != null) CameraManager.Instance.SetCameraFlight();
             _afterRebuild = _place is Place place ? () => BackToCabin(place) : (Action)null;
             _kerbalVessel = other.id;
-            _kerbalLeftAt = null;
             FlightGlobals.ForceSetActiveVessel(other);
             AfterRebuild();
             return true;

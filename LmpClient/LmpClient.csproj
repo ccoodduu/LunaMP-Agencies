@@ -187,6 +187,7 @@
     <Compile Include="Harmony\EVAConstructionModeEditor_AttachPart.cs" />
     <Compile Include="Harmony\EVAConstructionModeEditor_DropAttachablePart.cs" />
     <Compile Include="Harmony\ModuleDockingNode_DockToVessel.cs" />
+    <Compile Include="Harmony\ModuleGrappleNode_Grapple.cs" />
     <Compile Include="Harmony\ModuleDockingNode_FindNodeApproaches.cs" />
     <Compile Include="Harmony\ModuleDockingNode_Undock.cs" />
     <Compile Include="Harmony\ModuleDockingNode_UndockSameVessel.cs" />
@@ -239,6 +240,7 @@
     <Compile Include="Harmony\FlightDriver_RevertToLaunch.cs" />
     <Compile Include="Harmony\ProtoVessel_AddCrew.cs" />
     <Compile Include="Harmony\Vessel_GoOnRails.cs" />
+    <Compile Include="Harmony\Vessel_GetDominantVessel.cs" />
     <Compile Include="Harmony\Vessel_GoOffRails.cs" />
     <Compile Include="Harmony\PauseMenu_DrawRevertOptions.cs" />
     <Compile Include="Localization\Structures\RevertDialogText.cs" />
@@ -606,7 +608,9 @@
     <Compile Include="Systems\VesselLockSys\VesselLockEvents.cs" />
     <Compile Include="Systems\VesselLockSys\VesselLockSystem.cs" />
     <Compile Include="VesselUtilities\VesselLoader.cs" />
+    <Compile Include="VesselUtilities\ClawUtil.cs" />
     <Compile Include="VesselUtilities\DockingPortUtil.cs" />
+    <Compile Include="VesselUtilities\UndockedPorts.cs" />
     <Compile Include="Systems\VesselProtoSys\VesselProtoMessageHandler.cs" />
     <Compile Include="Systems\VesselProtoSys\VesselProtoMessageSender.cs" />
     <Compile Include="Systems\VesselProtoSys\VesselProtoSystem.cs" />

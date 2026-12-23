@@ -44,6 +44,7 @@ namespace LmpClient.Systems.VesselDecoupleSys
 
                     protoPart.partRef.decouple(BreakForce);
                     protoPart.partRef.vessel.id = NewVesselId;
+                    protoPart.partRef.vessel.StayOnRailsLike(vessel);
 
                     LockSystem.Singleton.FireVesselLocksEvents(NewVesselId);
 

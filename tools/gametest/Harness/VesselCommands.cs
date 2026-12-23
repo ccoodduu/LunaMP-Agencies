@@ -50,13 +50,45 @@ namespace LmpTestHarness
             var ours = FreePorts(vessel).Last();
             var theirs = FreePorts(target).First();
 
-            var turn = Quaternion.FromToRotation(ours.nodeTransform.forward, -theirs.nodeTransform.forward);
-            vessel.SetRotation(turn * vessel.transform.rotation);
-            var goal = theirs.nodeTransform.position + theirs.nodeTransform.forward * (float)Number(args[1]);
-            vessel.SetPosition(vessel.transform.position + goal - ours.nodeTransform.position);
-            var velocity = target.rootPart.Rigidbody.velocity - theirs.nodeTransform.forward * (float)Number(args[2]);
-            SetVelocity(vessel, velocity);
+            PlaceInFront(vessel, ours.nodeTransform, target, theirs.nodeTransform.position, theirs.nodeTransform.forward, (float)Number(args[1]), (float)Number(args[2]));
             return ours.fsm.currentStateName + " / " + theirs.fsm.currentStateName;
+        }
+
+        /// <summary>
+        /// Goes to a place 30 m in front of the port for the approach. The other games show each move as a straight flight, which must not lead
+        /// through the target. Answers whether it is there; else it went to the side first, so call it again when the others have seen that.
+        /// </summary>
+        public static object LineUp(string[] args)
+        {
+            var target = Find(args[0]);
+            var theirs = FreePorts(target).First().nodeTransform;
+            return LineUp(FreePorts(FlightGlobals.ActiveVessel).Last().nodeTransform, target, theirs.position, theirs.forward);
+        }
+
+        internal static bool LineUp(Transform ours, Vessel target, Vector3 place, Vector3 outwards)
+        {
+            var vessel = FlightGlobals.ActiveVessel;
+            if (vessel.packed || target.packed) throw new InvalidOperationException("A vessel is still packed");
+
+            var from = ours.position - Middle(target);
+            var way = place + outwards * 30 - ours.position;
+            var nearest = from + way * Mathf.Clamp01(-Vector3.Dot(from, way) / way.sqrMagnitude);
+            var isClear = nearest.magnitude > 15;
+            if (!isClear)
+            {
+                outwards = Vector3.ProjectOnPlane(from, way);
+                if (outwards.magnitude < 1) outwards = Vector3.ProjectOnPlane(target.transform.right, way);
+                place = Middle(target);
+            }
+            PlaceInFront(vessel, ours, target, place, outwards.normalized, isClear ? 30 : 40, 0);
+            return isClear;
+        }
+
+        internal static void PlaceInFront(Vessel vessel, Transform ours, Vessel target, Vector3 place, Vector3 outwards, float distance, float speed)
+        {
+            vessel.SetRotation(Quaternion.FromToRotation(ours.forward, -outwards) * vessel.transform.rotation);
+            vessel.SetPosition(vessel.transform.position + place + outwards * distance - ours.position);
+            SetVelocity(vessel, target.rootPart.Rigidbody.velocity - outwards * speed);
         }
 
         /// <summary>
@@ -86,6 +118,25 @@ namespace LmpTestHarness
             .Select(p => p.fsm?.currentStateName).ToList();
 
         /// <summary>
+        /// Sends the active vessel so that the other games build it again, as after an experiment.
+        /// </summary>
+        public static object Resend(string[] args)
+        {
+            LmpClient.Systems.VesselProtoSys.VesselProtoSystem.Singleton.MessageSender.SendVesselMessage(FlightGlobals.ActiveVessel, true, "Test");
+            return null;
+        }
+
+        /// <summary>
+        /// Whether KSP moves the vessel, and which parts LMP protects because they belong to somebody else.
+        /// </summary>
+        public static object Forces(string[] args)
+        {
+            var vessel = Find(args[0]);
+            return $"integrator {(vessel.GetComponent<FlightIntegrator>()?.enabled == true ? "on" : "off")}, " +
+                $"{vessel.parts.Count(p => float.IsPositiveInfinity(p.crashTolerance))} of {vessel.parts.Count} parts immortal, root {float.IsPositiveInfinity(vessel.rootPart.crashTolerance)}";
+        }
+
+        /// <summary>
         /// Moves a kerbal to the other one of two docked vessels.
         /// </summary>
         public static object Transfer(string[] args)
@@ -109,13 +160,15 @@ namespace LmpTestHarness
         }
 
         /// <summary>
-        /// The active kerbal takes a free external seat, like the button of the seat.
+        /// The active kerbal takes a free external seat, like the button of the seat. Optional: after how many seconds the connection ends.
         /// </summary>
         public static object Board(string[] args)
         {
             var seat = Find(args[0]).FindPartModulesImplementing<KerbalSeat>().First(s => s.Occupant == null);
             seat.BoardSeat();
             if (seat.Occupant == null) throw new InvalidOperationException("KSP refused the seat");
+            if (args.Length > 1)
+                LmpClient.Utilities.CoroutineUtil.StartDelayedRoutine("EndConnection", LmpClient.MainSystem.Singleton.DisconnectFromGame, (float)Number(args[1]));
             return null;
         }
 

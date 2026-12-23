@@ -39,7 +39,8 @@ namespace LmpCommon.Message.Server
 
         public override ServerMessageType MessageType => ServerMessageType.Agency;
 
-        protected override int DefaultChannel => 23;
+        // The answer to a docking stays in order with the messages about the vessels.
+        protected override int DefaultChannel => Data is AgencyDockStatusMsgData ? 8 : 23;
 
         public override NetDeliveryMethod NetDeliveryMethod => NetDeliveryMethod.ReliableOrdered;
     }

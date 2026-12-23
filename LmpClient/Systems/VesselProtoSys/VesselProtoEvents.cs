@@ -2,8 +2,10 @@ using LmpClient.Base;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.ShareScienceSubject;
+using LmpClient.Systems.VesselCoupleSys;
 using LmpClient.Utilities;
 using LmpClient.VesselUtilities;
+using LmpCommon.Enums;
 using System;
 using System.IO;
 using System.Text;
@@ -167,6 +169,8 @@ namespace LmpClient.Systems.VesselProtoSys
             if (!LockSystem.LockQuery.UpdateLockBelongsToPlayer(partFrom.vessel.id, SettingsSystem.CurrentSettings.PlayerName) &&
                 !LockSystem.LockQuery.UpdateLockBelongsToPlayer(removedVesselId, SettingsSystem.CurrentSettings.PlayerName)) return;
 
+            //The others need the final state of a claw or a kerbal in a seat, which comes later. See VesselCoupleEvents.CoupleComplete
+            if (VesselCoupleEvents.TriggerOf(partFrom, partTo) != CoupleTrigger.DockingNode) return;
             System.MessageSender.SendVesselMessage(partFrom.vessel, reason: "Parts coupled");
         }
 

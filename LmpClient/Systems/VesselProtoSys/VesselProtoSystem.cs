@@ -233,6 +233,8 @@ namespace LmpClient.Systems.VesselProtoSys
                     if (vesselProto.GameTime > TimeSyncSystem.UniversalTime) continue;
                     VesselRemoveSystem.HandleReceivedRemovals();
 
+                    if (LmpClient.Systems.Agency.DockingCoordinator.AwaitsAnswer(keyVal.Key)) continue;
+
                     //Delay incoming proto applies briefly after local topology mutations.
                     if (LocalTopologyTracker.IsQuarantined(keyVal.Key, out var firstObservation))
                     {
@@ -362,8 +364,9 @@ namespace LmpClient.Systems.VesselProtoSys
         /// Sends a delayed vessel definition to the server.
         /// Call this method if you expect to do a lot of modifications to a vessel and you want to send it only once.
         /// <paramref name="reason"/> is forwarded to the server's craft create/remove audit log.
+        /// Nothing is sent when <paramref name="isStillOurs"/> says no after the delay.
         /// </summary>
-        public void DelayedSendVesselMessage(Guid vesselId, float delayInSec, bool forceReload = false, string reason = null)
+        public void DelayedSendVesselMessage(Guid vesselId, float delayInSec, bool forceReload = false, string reason = null, Func<bool> isStillOurs = null)
         {
             if (QueuedVesselsToSend.Contains(vesselId)) return;
 
@@ -373,10 +376,27 @@ namespace LmpClient.Systems.VesselProtoSys
             {
                 QueuedVesselsToSend.Remove(vesselId);
                 if (!LmpClient.Systems.Agency.VesselPublicationGuard.IsCurrent(publicationEpoch)) return;
+                if (isStillOurs != null && !isStillOurs()) return;
 
                 LunaLog.Log($"[LMP]: Sending delayed proto vessel {vesselId}");
                 MessageSender.SendVesselMessage(FlightGlobals.FindVessel(vesselId), forceReload, reason);
             }, delayInSec);
+        }
+
+        /// <summary>
+        /// Loads what we have received for these vessels now, in this order, also when they were changed here a moment ago
+        /// </summary>
+        public void LoadReceivedVessels(params Guid[] vesselIds)
+        {
+            ReadAndHandleAllReceivedMessages();
+            foreach (var vesselId in vesselIds) LocalTopologyTracker.RecordMutation(vesselId);
+            foreach (var vesselId in vesselIds)
+            {
+                LocalTopologyTracker.ClearVessel(vesselId);
+                //One call loads only a few vessels, and only one version of each
+                for (var i = 0; i < 20 && VesselProtos.TryGetValue(vesselId, out var queue) && !queue.IsEmpty; i++)
+                    CheckVesselsToLoad();
+            }
         }
 
         /// <summary>

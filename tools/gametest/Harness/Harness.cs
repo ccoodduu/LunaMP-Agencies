@@ -64,11 +64,21 @@ namespace LmpTestHarness
             _verbs["orbit"] = VesselCommands.Orbit;
             _verbs["escape"] = _ => VesselCommands.Escape();
             _verbs["rendezvous"] = VesselCommands.Rendezvous;
+            _verbs["lineup"] = VesselCommands.LineUp;
             _verbs["approach"] = VesselCommands.Approach;
             _verbs["undock"] = VesselCommands.Undock;
             _verbs["retreat"] = VesselCommands.Retreat;
             _verbs["distance"] = VesselCommands.Distance;
             _verbs["ports"] = _ => VesselCommands.Ports();
+            _verbs["forces"] = VesselCommands.Forces;
+            _verbs["debris"] = _ => FlightGlobals.Vessels.Where(v => v.vesselType == VesselType.Debris)
+                .ToDictionary(v => v.id.ToString(), v => v.loaded ? v.parts.Count : v.protoVessel.protoPartSnapshots.Count);
+            _verbs["resend"] = VesselCommands.Resend;
+            _verbs["claws"] = _ => ClawCommands.States();
+            _verbs["arm"] = _ => ClawCommands.Arm();
+            _verbs["lineupclaw"] = ClawCommands.LineUp;
+            _verbs["grab"] = ClawCommands.Grab;
+            _verbs["release"] = _ => ClawCommands.Release();
             _verbs["transfer"] = VesselCommands.Transfer;
             _verbs["fly"] = VesselCommands.Fly;
             _verbs["toggle"] = VesselCommands.Toggle;
@@ -81,6 +91,9 @@ namespace LmpTestHarness
             _verbs["clock"] = _ => ClockCommands.Clock();
             _verbs["behind"] = ClockCommands.Behind;
             _verbs["acceptdocking"] = AgencyCommands.AcceptDocking;
+            _verbs["losepermission"] = DockingFaults.LosePermission;
+            _verbs["breakoff"] = DockingFaults.BreakOff;
+            _verbs["dockingfault"] = DockingFaults.Waiting;
             _verbs["freeiva"] = FreeIvaCommands.Run;
             _verbs["walk"] = _ => { Lmp("KscWalk.KscWalkSystem", "StartWalk"); return null; };
             _verbs["window"] = a => { MainSystem.ToolbarShowGui = bool.Parse(a[0]); return null; };

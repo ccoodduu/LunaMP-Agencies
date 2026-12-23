@@ -107,7 +107,8 @@ namespace LmpClient.Systems.Agency
         }
         internal void ApplyDockStatus(DockConsentSnapshot status)
         {
-            lock (ownershipLock)
+            //Without a request there was no question to another agency
+            if (status.RequestId != Guid.Empty) lock (ownershipLock)
             {
                 if (dockRequests.Count >= 128 && !dockRequests.ContainsKey(status.RequestId)) dockRequests.Remove(dockRequests.Values.OrderBy(r => r.ExpiresUtcTicks).First().RequestId);
                 dockRequests[status.RequestId] = status;

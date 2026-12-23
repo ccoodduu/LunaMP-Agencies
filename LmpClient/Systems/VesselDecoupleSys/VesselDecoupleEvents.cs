@@ -31,6 +31,7 @@ namespace LmpClient.Systems.VesselDecoupleSys
                 LmpClient.Systems.Agency.ToolingClient.CaptureSplit(originalVessel, part.vessel, part.flightID, breakForce);
                 return;
             }
+            LmpClient.Systems.Agency.DockingCoordinator.AfterDecouple(part.vessel.id);
             VesselPositionSystem.Singleton.MessageSender.SendVesselPositionUpdate(part.vessel, true);
 
             LunaLog.Log($"Decouple complete! Part: {part.partName} Vessel: {part.vessel.id}");

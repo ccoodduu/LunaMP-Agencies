@@ -15,7 +15,7 @@ namespace LmpClient.Systems.VesselLockSys
         public void OnVesselChange(Vessel vessel)
         {
             //Safety check
-            if (vessel == null) return;
+            if (vessel == null || System.IsGrabbing) return;
             if (LmpClient.Systems.Agency.VesselOwnershipClient.HandleVesselChange(vessel)) return;
 
             //In case we are reloading our current own vessel we DON'T want to release our locks
