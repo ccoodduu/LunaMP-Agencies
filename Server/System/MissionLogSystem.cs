@@ -1,8 +1,12 @@
 using LmpCommon.Logbook;
+using LmpCommon.Message.Data.Logbook;
+using LmpCommon.Message.Server;
 using Newtonsoft.Json;
 using Server.Agency;
+using Server.Client;
 using Server.Context;
 using Server.Log;
+using Server.Server;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -16,6 +20,7 @@ namespace Server.System
     public static class MissionLogSystem
     {
         public const int MaxEntries = 1000;
+        private const int EntriesForAPlayer = 200;
 
         private class Document
         {
@@ -120,6 +125,20 @@ namespace Server.System
         {
             LunaLog.Normal($"Mission log: {entry.Describe(new MissionLogText())}");
             Added?.Invoke(entry);
+            foreach (var client in ClientRetriever.GetAuthenticatedClients().Where(c => MayRead(c.AgencyId, entry))) SendTo(client, false, entry);
+        }
+
+        /// <summary>
+        /// The answer to a player who starts to play.
+        /// </summary>
+        public static void SendTo(ClientStructure client) => SendTo(client, true, Latest(EntriesForAPlayer, client.AgencyId));
+
+        private static void SendTo(ClientStructure client, bool fromStart, params MissionLogEntry[] entries)
+        {
+            var message = ServerContext.ServerMessageFactory.CreateNewMessageData<LogbookEntriesMsgData>();
+            message.FromStart = fromStart;
+            message.Entries = entries;
+            MessageQueuer.SendToClient<LogbookSrvMsg>(client, message);
         }
     }
 

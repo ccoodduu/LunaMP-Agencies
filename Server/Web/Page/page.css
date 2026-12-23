@@ -36,6 +36,8 @@ section { background: var(--card); border: 1px solid var(--line); border-radius:
 .list b { font-weight: 600; }
 .list .soft { font-size: .9rem; }
 .empty { color: var(--soft); }
+.scroll { max-height: 24rem; overflow: auto; }
+.done b { text-decoration: line-through; font-weight: 400; color: var(--soft); }
 #vessels .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 0 1.5rem; }
 #vessels .list li { border-top: 1px solid var(--line); padding: .6rem 0; }
 #reason-row { margin-top: 1rem; }

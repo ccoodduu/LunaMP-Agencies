@@ -3,6 +3,7 @@ using LmpCommon;
 using LmpCommon.Aboard;
 using LmpCommon.Agency;
 using LmpCommon.Enums;
+using LmpCommon.Logbook;
 using LmpCommon.Message;
 using LmpCommon.Message.Client;
 using LmpCommon.Message.Base;
@@ -12,6 +13,7 @@ using LmpCommon.Message.Data.Chat;
 using LmpCommon.Message.Data.Handshake;
 using LmpCommon.Message.Data.Kerbal;
 using LmpCommon.Message.Data.Lock;
+using LmpCommon.Message.Data.Logbook;
 using LmpCommon.Message.Data.Vessel;
 using LmpCommon.Message.Data.PlayerConnection;
 using LmpCommon.Message.Data.Scenario;
@@ -83,6 +85,8 @@ internal sealed record SharedClockSnapshot(int Generation, int Revision, SharedC
     SharedClockNotice Notice, IReadOnlyList<string> Missing, ClockSegment Segment) : BotSnapshot(Generation);
 internal sealed record SubspacesSnapshot(int Generation, IReadOnlyList<double> Times) : BotSnapshot(Generation);
 internal sealed record NewSubspaceSnapshot(int Generation, double Time) : BotSnapshot(Generation);
+internal sealed record GoalsSnapshot(int Generation, IReadOnlyList<Goal> Goals) : BotSnapshot(Generation);
+internal sealed record LogSnapshot(int Generation, bool FromStart, IReadOnlyList<MissionLogEntry> Entries) : BotSnapshot(Generation);
 internal sealed record PlayerLeftSnapshot(int Generation, string Player) : BotSnapshot(Generation);
 
 /// <summary>Real protocol client. All retained state is copied before pooled messages are recycled.</summary>
@@ -243,6 +247,8 @@ internal sealed class BotClient : IAsyncDisposable
         d.EconomyLaunchId = d.EconomyLaunchToken = d.EconomyParentVesselId = d.EconomySplitOperationId = d.TradeEntitlementId = Guid.Empty;
         d.EconomyManifestIndices = Array.Empty<int>(); d.EconomySplitParentData = Array.Empty<byte>(); d.EconomyEvaCrew = null; d.EconomyCargo = null;
     });
+    public void RequestLogbook() => Send<LogbookCliMsg, LogbookRequestMsgData>(_ => { });
+    public void ChangeGoal(GoalAction action, Guid goal, string text = "") => Send<LogbookCliMsg, LogbookGoalChangeMsgData>(d => { d.Action = action; d.GoalId = goal; d.Text = text; });
     public void SendSituation(Guid vessel, string name, string situation, string body) => Send<VesselCliMsg, VesselUpdateMsgData>(d =>
     {
         d.VesselId = vessel; d.Name = name; d.Type = "Ship"; d.Situation = situation; d.BodyName = body;
@@ -485,6 +491,8 @@ internal sealed class BotClient : IAsyncDisposable
         ShareProgressFundsMsgData _ => new ProgressSnapshot(generation, "funds"),
         ShareProgressScienceMsgData _ => new ProgressSnapshot(generation, "science"),
         ShareProgressReputationMsgData _ => new ProgressSnapshot(generation, "reputation"),
+        LogbookGoalsMsgData d => new GoalsSnapshot(generation, d.Goals),
+        LogbookEntriesMsgData d => new LogSnapshot(generation, d.FromStart, d.Entries),
         SharedClockStateMsgData d => new SharedClockSnapshot(generation, d.Info.Revision, d.Info.State, d.Info.Id, d.Info.Proposer, d.Info.Slowest, d.Info.Notice, d.Info.Missing, d.Info.Segment),
         WarpSubspacesReplyMsgData d => new SubspacesSnapshot(generation, Array.AsReadOnly(d.Subspaces.Take(d.SubspaceCount).Select(s => s.SubspaceTime).ToArray())),
         WarpNewSubspaceMsgData d => new NewSubspaceSnapshot(generation, d.ServerTimeDifference),

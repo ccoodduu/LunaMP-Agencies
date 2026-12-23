@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-16"?>
+
+<LogbookWindowText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <Launch>{0} opsendte {2}</Launch>
+  <Docking>{0} dokkede {2} til {3}</Docking>
+  <DockingTogether>{0} og {1} dokkede {2} til {3}</DockingTogether>
+  <Landing>{0} landede {2} på {4}</Landing>
+  <FirstLanding>{0} landede {2} på {4}, den første landing dér</FirstLanding>
+  <Height>Rekord: {0} er {5} km over {4} med {2}</Height>
+  <Speed>Rekord: {0} flyver {5} m/s med {2}</Speed>
+  <Death>{0} mistede {2}</Death>
+  <Title>Mål og missionslog</Title>
+  <Button>Mål</Button>
+  <Goals>Mål</Goals>
+  <Log>Missionslog</Log>
+  <NoGoals>Skriv ned, hvad I vil gøre som det næste.</NoGoals>
+  <NoLog>Her står opsendelser, dokninger, landinger og rekorder.</NoLog>
+  <Add>Tilføj</Add>
+  <Change>Ret</Change>
+  <Save>Gem</Save>
+  <Cancel>Fortryd</Cancel>
+  <Delete>Slet</Delete>
+</LogbookWindowText>

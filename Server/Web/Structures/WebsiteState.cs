@@ -1,5 +1,6 @@
 using LmpCommon.Agency;
 using LmpCommon.Enums;
+using LmpCommon.Logbook;
 using LmpCommon.Time;
 using Newtonsoft.Json;
 using Server.Agency;
@@ -82,6 +83,8 @@ namespace Server.Web.Structures
                 }).ToArray(),
                 vesselsHidden = !showCraft,
                 vessels = showCraft ? Vessels(agencies) : Array.Empty<object>(),
+                goals = showCraft ? Goals(agencies) : Array.Empty<object>(),
+                missions = showCraft ? Missions() : Array.Empty<object>(),
                 settings = Settings(),
                 memoryMb = host ? Process.GetCurrentProcess().WorkingSet64 / 1024 / 1024 : 0,
                 log = host ? RecentLog.Lines : null,
@@ -110,6 +113,16 @@ namespace Server.Web.Structures
                 agency = owners.TryGetValue(v.Key, out var owner) ? AgencyName(agencies, owner) : "",
             }).OrderBy(v => v.body).ThenBy(v => v.name).ToArray<object>();
         }
+
+        private static object[] Goals(IReadOnlyDictionary<Guid, AgencyInfo> agencies) => agencies.Values.OrderBy(a => a.Name)
+            .Select(a => new
+            {
+                agency = a.Name,
+                goals = GoalSystem.Of(a.Id).Select(g => new { text = g.Text, done = g.Done, player = g.Done ? g.DoneBy : g.Player }).ToArray()
+            }).Where(a => a.goals.Length > 0).ToArray<object>();
+
+        private static object[] Missions() => MissionLogSystem.Latest(100).Reverse()
+            .Select(e => new { time = e.Time, text = e.Describe(new MissionLogText()) }).ToArray<object>();
 
         private static object[] Settings()
         {

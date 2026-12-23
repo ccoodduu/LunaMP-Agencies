@@ -243,6 +243,7 @@
     <Compile Include="Harmony\PauseMenu_DrawRevertOptions.cs" />
     <Compile Include="Localization\Structures\RevertDialogText.cs" />
     <Compile Include="Localization\Structures\ServerListFiltersText.cs" />
+    <Compile Include="Localization\Structures\LogbookWindowText.cs" />
     <Compile Include="Harmony\KerbalEVA_OnDeboardSeat.cs" />
     <Compile Include="Harmony\KerbalEVA_BoardSeat.cs" />
     <Compile Include="Harmony\KerbalRoster_SackAvailable.cs" />
@@ -316,6 +317,10 @@
     <Compile Include="Systems\Aboard\IWalker.cs" />
     <Compile Include="Systems\Aboard\KerbalBody.cs" />
     <Compile Include="Systems\Aboard\PlayerAboard.cs" />
+    <Compile Include="Systems\Logbook\LogbookMessageHandler.cs" />
+    <Compile Include="Systems\Logbook\LogbookMessageSender.cs" />
+    <Compile Include="Systems\Logbook\LogbookSystem.cs" />
+    <Compile Include="Windows\Logbook\LogbookWindow.cs" />
     <Compile Include="Systems\Admin\AdminMessageHandler.cs" />
     <Compile Include="Systems\Admin\AdminMessageSender.cs" />
     <Compile Include="Systems\Admin\AdminSystem.cs" />
@@ -715,6 +720,7 @@
     <Content Include="Localization\XML\Danish\CraftLibraryWindowText.xml" />
     <Content Include="Localization\XML\Danish\DisclaimerDialogText.xml" />
     <Content Include="Localization\XML\Danish\InstallDialogText.xml" />
+    <Content Include="Localization\XML\Danish\LogbookWindowText.xml" />
     <Content Include="Localization\XML\Danish\ModWindowText.xml" />
     <Content Include="Localization\XML\Danish\OptionsWindowText.xml" />
     <Content Include="Localization\XML\Danish\RevertDialogText.xml" />
@@ -749,6 +755,7 @@
     <Content Include="Localization\XML\English\CraftLibraryWindowText.xml" />
     <Content Include="Localization\XML\English\DisclaimerDialogText.xml" />
     <Content Include="Localization\XML\English\InstallDialogText.xml" />
+    <Content Include="Localization\XML\English\LogbookWindowText.xml" />
     <Content Include="Localization\XML\English\ModWindowText.xml" />
     <Content Include="Localization\XML\English\OptionsWindowText.xml" />
     <Content Include="Localization\XML\English\RevertDialogText.xml" />

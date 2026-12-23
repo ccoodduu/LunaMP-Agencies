@@ -194,6 +194,7 @@ namespace Server
                 AgencyVesselMap.ClearPendingSplits();
                 AgencyLaunchSiteStore.Load();
                 MissionLogSystem.Load();
+                GoalSystem.Load();
                 AgencyMigration.RunIfNeeded();
                 AgencySystem.EnsureCommonAgency();
 

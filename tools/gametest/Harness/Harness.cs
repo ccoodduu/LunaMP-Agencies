@@ -95,6 +95,10 @@ namespace LmpTestHarness
             _verbs["editor"] = _ => DlcCommands.Editor();
             _verbs["hiddenparts"] = _ => DlcCommands.HiddenParts();
             _verbs["refusedparts"] = _ => DlcCommands.RefusedParts();
+            _verbs["logbook"] = _ => LogbookCommands.State();
+            _verbs["goal"] = LogbookCommands.Goal;
+            _verbs["logbookwindow"] = LogbookCommands.Window;
+            _verbs["explode"] = _ => { foreach (var part in FlightGlobals.ActiveVessel.parts.ToList()) part.explode(); return null; };
             _verbs["shot"] = Shot;
             _verbs["screen"] = Screenshot;
             _verbs["quit"] = _ => { Application.Quit(); return null; };

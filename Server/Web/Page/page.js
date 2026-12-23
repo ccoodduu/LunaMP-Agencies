@@ -30,14 +30,19 @@ async function post(action, body) {
 }
 
 // A Kerbin day has 6 hours and a year 426 days.
+const two = value => String(Math.floor(value)).padStart(2, "0");
+const hours = time => `${Math.floor(time % 21600 / 3600)}:${two(time % 3600 / 60)}`;
+function date(time) {
+  const day = Math.floor(time / 21600);
+  return `Year ${Math.floor(day / 426) + 1}, day ${day % 426 + 1}`;
+}
+
 function showClock() {
   if (!state) return;
   const clock = state.clock;
   const time = Math.max(0, clock.time + (offline ? 0 : (performance.now() - received) / 1000 * clock.rate));
-  const day = Math.floor(time / 21600);
-  const two = value => String(Math.floor(value)).padStart(2, "0");
-  $("date").textContent = `Year ${Math.floor(day / 426) + 1}, day ${day % 426 + 1}`;
-  $("time").textContent = `${Math.floor(time % 21600 / 3600)}:${two(time % 3600 / 60)}:${two(time % 60)}`;
+  $("date").textContent = date(time);
+  $("time").textContent = `${hours(time)}:${two(time % 60)}`;
   const texts = {
     Warping: `Warp at ${number(clock.rate)}×` + (state.players.length > 1 && clock.slowest ? `, ${clock.slowest} is the slowest` : ""),
     Proposed: `${clock.proposer} wants to warp`,
@@ -95,6 +100,26 @@ function showVessels() {
   }), state.vesselsHidden ? "Craft are hidden from other agencies on this server. The host sees them after logging in." : "No vessels.");
 }
 
+function showGoals() {
+  fill("goals", state.goals.flatMap(list => {
+    const goals = element("ul", undefined, "list");
+    goals.append(...list.goals.sort((a, b) => a.done - b.done).map(goal => {
+      const item = element("li", undefined, goal.done ? "done" : "");
+      item.append(element("b", goal.text), element("div", goal.done ? `Done, ${goal.player}` : goal.player, "soft"));
+      return item;
+    }));
+    return state.agencies.length > 1 ? [element("h3", list.agency), goals] : [goals];
+  }), state.vesselsHidden ? "Only for the agency itself." : "No goals yet. Players write them in the game.");
+}
+
+function showMissions() {
+  fill("missions", state.missions.map(entry => {
+    const item = element("li", entry.text);
+    item.append(element("div", `${date(entry.time)}, ${hours(entry.time)}`, "soft"));
+    return item;
+  }), state.vesselsHidden ? "The log would tell about hidden craft." : "Nothing happened yet.");
+}
+
 function showLog() {
   $("log-section").hidden = !state.host;
   if (!state.host) return;
@@ -120,6 +145,8 @@ function show() {
   showPlayers();
   showAgencies();
   showVessels();
+  showGoals();
+  showMissions();
   showLog();
   showClock();
 }
