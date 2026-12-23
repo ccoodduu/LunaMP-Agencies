@@ -2,6 +2,7 @@
 using Server.Context;
 using Server.Events;
 using Server.Log;
+using Server.RestorePoints;
 using Server.Settings.Structures;
 using System.Threading;
 using System.Threading.Tasks;
@@ -35,19 +36,29 @@ namespace Server.System
             }
         }
 
-        public static void RunBackup()
+        public static void RunBackup() => RunBackup(null);
+
+        /// <summary>
+        /// Writes everything to its files. Then somebody may copy these, before the vessels and what belongs to them can change again.
+        /// </summary>
+        internal static void RunBackup(global::System.Action copyFiles)
         {
             lock (LockObj)
             {
                 LunaLog.Debug("Performing backups...");
-                VesselStoreSystem.BackupVessels();
                 WarpSystem.BackupSubspaces();
                 TimeSystem.BackupStartTime();
+                LastPlayed.Backup();
                 ScenarioStoreSystem.BackupScenarios();
                 AgencyStore.PersistAll();
                 AgencyScenarioStore.BackupAll();
                 MissionLogSystem.Save();
                 GoalSystem.Save();
+                lock (AgencyVesselMap.TransactionGate)
+                {
+                    VesselStoreSystem.BackupVessels();
+                    copyFiles?.Invoke();
+                }
                 LunaLog.Debug("Backups done");
             }
         }

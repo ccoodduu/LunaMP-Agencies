@@ -55,10 +55,40 @@ public class GoalsTest
 
         foreach (var bot in bots) bot.ArmExpectedDisconnect(reason => reason.Contains("shutting down", StringComparison.Ordinal));
         await server.StopWithSignalAsync("TERM", token);
-        await server.StartAgainAsync(null, token);
+        await server.StartAgainAsync(token);
         Assert.AreEqual(agency, (await bob.ConnectAsync(server.Port, token)).MyAgencyId);
         bob.RequestLogbook();
         Assert.AreEqual("Land on Minmus", (await bob.WaitForAsync<GoalsSnapshot>(_ => true, token)).Goals.Single().Text);
+    }
+
+    [TestMethod]
+    public async Task GoalsAndTheLogGoBackWithTheUniverseAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        var token = deadline.Token;
+        await using var server = await ServerProcess.StartAsync(TestContext, token);
+        await using var anna = new BotClient("Anna", "anna-" + Guid.NewGuid().ToString("N"));
+        await anna.ConnectAsync(server.Port, token);
+        Guid before = Guid.NewGuid(), vessel = Guid.NewGuid();
+        anna.ChangeGoal(GoalAction.Add, before, "Land on the Mun");
+        await anna.WaitForAsync<GoalsSnapshot>(g => g.Goals.Count == 1, token);
+        await server.TypeAsync("/savepoint before", "saved", token);
+
+        anna.ChangeGoal(GoalAction.Tick, before);
+        anna.ChangeGoal(GoalAction.Add, Guid.NewGuid(), "Plant a flag");
+        await anna.WaitForAsync<GoalsSnapshot>(g => g.Goals.Count == 2, token);
+        foreach (var situation in new[] { "ORBITING", "LANDED" }) anna.SendSituation(vessel, "Eagle", situation, "Mun");
+        await server.WaitForLogAsync("the first landing there", token);
+
+        anna.ArmExpectedDisconnect(_ => true);
+        await server.GoBackAsync("before", token);
+        await anna.ConnectAsync(server.Port, token);
+        anna.RequestLogbook();
+        var goal = (await anna.WaitForAsync<GoalsSnapshot>(_ => true, token)).Goals.Single();
+        Assert.AreEqual(("Land on the Mun", false), (goal.Text, goal.Done));
+        Assert.AreEqual(0, (await anna.WaitForAsync<LogSnapshot>(l => l.FromStart, token)).Entries.Count);
+        foreach (var situation in new[] { "ORBITING", "LANDED" }) anna.SendSituation(vessel, "Eagle", situation, "Mun");
+        Assert.IsTrue((await anna.WaitForAsync<LogSnapshot>(l => l.Entries.Count > 0, token)).Entries.Single().First, "the landing did not happen, so the next one is the first");
     }
 
     [TestMethod]

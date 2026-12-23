@@ -37,6 +37,7 @@ passwords are in it:
 |---|---|
 | `Config` | The settings |
 | `Universe` | The saved game |
+| `RestorePoints` | The saved game at earlier moments |
 | `logs` | What happened |
 | `Plugins` | Server plugins, if you use any |
 
@@ -109,7 +110,17 @@ show it to nobody. If it got out, delete the webhook in Discord and make a new o
 
 ## Copy the universe
 
-Do this before every update, and keep a copy on another machine:
+The server keeps earlier moments in `data/RestorePoints` by itself. Type `/listpoints` and `/goback 3` in its console to go back to number 3 of the list;
+*Going back* in `LMPServer/INSTALL.md` explains more. If the server does not start any more, do it like this and stop it with Ctrl+C when it runs:
+
+```bash
+sudo docker compose stop
+sudo docker compose run --rm lunamultiplayer --list-points
+sudo docker compose run --rm lunamultiplayer --goback 3
+sudo docker compose start
+```
+
+That does not help when the disk or the machine is gone. So make a copy of everything before every update, and keep one on another machine:
 
 ```bash
 sudo docker compose stop

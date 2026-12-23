@@ -97,7 +97,7 @@ namespace Server.Web.Structures
         {
             var time = TimeUtil.TicksToSeconds(LunaNetworkTime.UtcNow.Ticks - TimeContext.StartTime.Ticks) + WarpContext.LatestSubspace.Time;
             if (!SharedClockSystem.Enabled) return new { time, rate = 1d, state = WarpSettings.SettingsStore.WarpMode.ToString(), proposer = "", slowest = "" };
-            var shared = SharedClockSystem.Describe();
+            var shared = SharedClockSystem.Info;
             return new { time, rate = shared.Segment.Rate, state = shared.State.ToString(), proposer = shared.Proposer, slowest = shared.Slowest };
         }
 

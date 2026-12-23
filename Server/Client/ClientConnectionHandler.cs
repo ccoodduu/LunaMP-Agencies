@@ -58,6 +58,7 @@ namespace Server.Client
                     WarpSystem.RemoveSubspace(client.Subspace);
                     SharedClockSystem.Leave(client);
                     DiscordSystem.PlayerLeft(client.PlayerName);
+                    QuicksaveSystem.Leave(client);
                 }
 
                 try

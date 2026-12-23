@@ -4,6 +4,7 @@ using Server.Settings.Structures;
 using System;
 using System.Collections.Concurrent;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Server.System.Vessel
@@ -24,6 +25,11 @@ namespace Server.System.Vessel
 
         #endregion
 
+        private static int _waiting;
+
+        /// <summary>Vessels have arrived that are not in the store yet.</summary>
+        public static bool IsBusy => Volatile.Read(ref _waiting) > 0;
+
         /// <summary>
         /// Sets ORBIT IDENT from the reference body name when provided (e.g. from position or update messages).
         /// </summary>
@@ -43,7 +49,8 @@ namespace Server.System.Vessel
         public static Task RawConfigNodeInsertOrUpdate(Guid vesselId, string vesselDataInConfigNodeFormat, bool isNewVessel)
         {
             var ownershipEpoch=global::Server.Agency.AgencyVesselMap.CaptureEpoch();
-            return Task.Run(() =>
+            Interlocked.Increment(ref _waiting);
+            var insert = Task.Run(() =>
             {
                 // The insert is scheduled asynchronously, so a VesselRemove for the same vessel may arrive
                 // while this task is queued. Re-check the kill list before touching the store so a delayed
@@ -78,6 +85,8 @@ namespace Server.System.Vessel
                     VesselStoreSystem.CurrentVessels.AddOrUpdate(vesselId, vessel, (key, existingVal) => vessel);
                 }
             });
+            _ = insert.ContinueWith(_ => Interlocked.Decrement(ref _waiting), TaskScheduler.Default);
+            return insert;
         }
     }
 }

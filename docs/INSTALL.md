@@ -29,8 +29,52 @@ Your own savegames are not touched. The shared game is in `saves/LunaMultiplayer
 5. To make sure that everybody has the same mods, join with yours and type `/requiremods YourPlayerName` in the window of the server.
    It lists which mods everybody needs in the same version from then on, and which are up to each player, for example graphics.
    `/requiremods YourPlayerName +SomeMod -OtherMod` changes that. Everybody has to join again then, and who misses a mod reads which.
-6. The universe is in the folder `Universe`. Stop the server and copy it before every update.
+6. The universe is in the folder `Universe`. The server saves it regularly as a restore point, see below. Before an update, stop the
+   server and copy the whole server folder anyway.
+7. To stop the server, type `/stopserver` or press Ctrl+C in its window. It saves everything first.
 
 Client and server must have the same build. The server refuses others and says which one it wants.
 
 A server that runs all the time, on a rented machine or a home server: `ALWAYS-ON.md` in the server zip.
+## Going back
+
+Somebody crashed into the station, or something else went wrong? Everybody can go back to an earlier moment together. Everything returns
+to how it was then, for everybody: vessels, kerbals, funds and the clock.
+
+**Players** use KSP's keys. F5 saves the game for everybody. Holding F9 for a second asks the others to go back to the last such save, and
+when all have accepted, each game returns to the vessel in which its player was. Only the last save can be chosen, and only the host can
+go back when somebody has played since then and is not in the game now.
+
+**The host** can go back further.
+
+The server keeps **restore points** in the folder `RestorePoints`. It makes one every 15 minutes while somebody plays, when the last
+player leaves, and when it starts. Older ones become fewer: one per hour for a day, then one per day for a month. It also saves the
+present before every time it goes back, and keeps that for a week.
+
+**While the server runs**, type into its window:
+
+- `/listpoints` shows all points, the newest first, with a number.
+- `/goback 3` goes back to number 3 of that list. All players leave to the main menu and join again by themselves. The clock stands
+  still until they are back.
+- `/savepoint before the landing` makes a point with a name. It stays until you delete its file. `/goback before the landing` returns to it.
+
+The server always saves the present before it goes back. If you chose the wrong point, type `/listpoints` again, choose
+*(before going back)*, and everything is as before.
+
+**When the server does not start any more**, the universe is perhaps damaged. Take the newest point from a time when all was well:
+
+1. Close the window of the server.
+2. Open a terminal in the folder of the server. On Windows, right-click an empty place in the folder and choose *Open in Terminal*.
+3. Type `dotnet Server.dll --list-points` to see the points.
+4. Type `dotnet Server.dll --goback 3`, with the number of the point. The server starts with it. From then on start it as always.
+
+**By hand**, without the server:
+
+1. Close the window of the server.
+2. Rename the folder `Universe` to `Universe-old`. Do not delete it.
+3. Open the folder `RestorePoints` and there the zip that you want. Their names begin with date and time.
+4. Copy the folder `Universe` out of the zip to where the old one was, next to `Server.dll`. Start the server.
+
+Settings are not part of a point. A point is no protection against a broken disk: copy the folder `RestorePoints` to another
+computer now and then. `RestorePointMinutesInterval` in `Config/IntervalSettings.xml` changes the 15 minutes; `0` turns the
+automatic points off.

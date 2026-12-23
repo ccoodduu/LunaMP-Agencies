@@ -189,6 +189,17 @@ public class WebsiteTest
     }
 
     [TestMethod]
+    public async Task TheWebsiteIsThereAgainAfterARestartAndAsksForThePasswordAgainAsync()
+    {
+        await using var server = await StartAsync();
+        using var browser = Browser(server);
+        Assert.AreEqual(HttpStatusCode.OK, (await PostAsync(browser, "login", new { password = Password })).Code);
+        Assert.IsTrue((bool)(await StateAsync(browser))["host"]);
+        await server.TypeAsync("/restartserver", "All systems up and running", _deadline.Token);
+        Assert.IsFalse((bool)(await StateAsync(browser))["host"]);
+    }
+
+    [TestMethod]
     public async Task TheSessionIsFoundBetweenOtherCookiesAndEndsOnTheServerWithTheLogoutAsync()
     {
         await using var server = await StartAsync();
