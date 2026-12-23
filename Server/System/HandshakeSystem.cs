@@ -38,7 +38,7 @@ namespace Server.System
 
             valid &= valid && CheckUsernameLength(client, data.PlayerName, out reason);
             valid &= valid && CheckUsernameCharacters(client, data.PlayerName, out reason);
-            valid &= valid && CheckPlayerIsAlreadyConnected(client, data.PlayerName, out reason);
+            valid &= valid && CheckPlayerIsAlreadyConnected(client, data.PlayerName, data.UniqueIdentifier, out reason);
             valid &= valid && CheckUsernameIsReserved(client, data.PlayerName, out reason);
             valid &= valid && CheckPlayerIsBanned(client, data.UniqueIdentifier, out reason);
 
