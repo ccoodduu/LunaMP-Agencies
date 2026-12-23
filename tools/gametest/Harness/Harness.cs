@@ -87,6 +87,8 @@ namespace LmpTestHarness
             _verbs["acceptdocking"] = AgencyCommands.AcceptDocking;
             _verbs["freeiva"] = FreeIvaCommands.Run;
             _verbs["walk"] = _ => { Lmp("KscWalk.KscWalkSystem", "StartWalk"); return null; };
+            _verbs["gestures"] = _ => AccessTools.Field(AccessTools.TypeByName("LmpClient.Systems.VesselEvaSys.Gestures"), "All").GetValue(null);
+            _verbs["gesture"] = a => { Lmp("VesselEvaSys.Gestures", "Play", a[0]); return null; };
             _verbs["window"] = a => { MainSystem.ToolbarShowGui = bool.Parse(a[0]); return null; };
             _verbs["look"] = Look;
             _verbs["aboard"] = _ => AboardCommands.Aboard();

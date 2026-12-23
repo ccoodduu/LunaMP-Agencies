@@ -475,6 +475,7 @@
     <Compile Include="Systems\VesselActionGroupSys\VesselActionGroupMessageSender.cs" />
     <Compile Include="Systems\VesselActionGroupSys\VesselActionGroupQueue.cs" />
     <Compile Include="Systems\VesselActionGroupSys\VesselActionGroupSystem.cs" />
+    <Compile Include="Systems\VesselEvaSys\Gestures.cs" />
     <Compile Include="Systems\VesselEvaSys\KerbalInternals.cs" />
     <Compile Include="Systems\VesselEvaSys\OwnKerbal.cs" />
     <Compile Include="Systems\VesselEvaSys\RemoteKerbal.cs" />

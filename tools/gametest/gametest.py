@@ -1797,11 +1797,45 @@ def walk_unpaid(games):
         restart_server(games, AgencyTooling="false")
 
 
+def gestures(games):
+    """A's kerbal makes every gesture of the menu and B sees the same. A kerbal that walks away ends its gesture."""
+    owner, watcher = games
+    kerbal = walk_from_space_center(games)[owner.name]["id"]
+    wait(f"{watcher.name} sees the kerbal", 60, lambda: see(watcher, kerbal) and see(watcher, kerbal)["loaded"], watcher)
+    stand_up(owner, kerbal, 0)
+
+    def both_show(clip):
+        for game in games:
+            wait(f"{game.name} sees {clip}", 5, lambda: see(game, kerbal)["eva"]["clip"] == clip, game)
+
+    all_of_them = [gesture["Value"] for gesture in owner.send("gestures")]
+    for clip in [*all_of_them, all_of_them[0]]:
+        wait("the kerbal stands still", 20, lambda: see(owner, kerbal)["eva"]["state"] == "Idle (Grounded)", owner)
+        for game in games:
+            game.send("record")
+        owner.send("gesture", clip)
+        both_show(clip)
+        if clip is not all_of_them[0]:
+            picture_of(watcher, kerbal, clip)
+        wait("the gesture ends", 20, lambda: see(owner, kerbal)["eva"]["state"] == "Idle (Grounded)", owner)
+        time.sleep(1)
+        took = [next(seconds for _, name, seconds in movements(game, kerbal) if name == clip) for game in games]
+        print(f"     {clip}: {took[0]:.1f} s for {owner.name}, {took[1]:.1f} s for {watcher.name}", flush=True)
+        if watcher.headless and abs(took[0] - took[1]) > 0.7:
+            raise AssertionError("the gesture did not end at the same time")
+
+    owner.send("gesture", all_of_them[0])
+    both_show(all_of_them[0])
+    with holding(owner, "EVA_forward"):
+        both_show("wkC_forward")
+
+
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc,
     docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, seat, action_groups, aboard, copilot, board,
     split, delay, repack,
-    walk_unpaid)}
+    walk_unpaid,
+    gestures)}
 
 
 def health(games):

@@ -3,6 +3,7 @@ using LmpClient.Systems.Agency;
 using LmpClient.Systems.Chat;
 using LmpClient.Systems.CraftLibrary;
 using LmpClient.Systems.KscWalk;
+using LmpClient.Systems.VesselEvaSys;
 using LmpClient.Systems.PlayerColorSys;
 using LmpClient.Systems.Screenshot;
 using LmpClient.Systems.SettingsSys;
@@ -37,8 +38,22 @@ namespace LmpClient.Windows.Status
 #if DEBUG
             DrawDebugSection();
 #endif
+            DrawOnFootButtons();
             DrawBottomButtons();
             GUILayout.EndVertical();
+        }
+
+        private static void DrawOnFootButtons()
+        {
+            if (!HighLogic.LoadedSceneIsFlight || !FlightGlobals.ActiveVessel || !FlightGlobals.ActiveVessel.isEVA) return;
+
+            GUILayout.BeginHorizontal();
+            GUI.enabled = Gestures.Available;
+            foreach (var gesture in Gestures.All)
+                if (GUILayout.Button(gesture.Key))
+                    Gestures.Play(gesture.Value);
+            GUI.enabled = true;
+            GUILayout.EndHorizontal();
         }
 
         private static void DrawBottomButtons()
