@@ -1,4 +1,5 @@
 # Runs the server all the time. The guide is docs/ALWAYS-ON.md (ALWAYS-ON.md in the server zip).
+# An update replaces this file. Put your own changes in docker-compose.override.yml, which Docker reads after it.
 services:
   lunamultiplayer:
     build:
@@ -8,7 +9,7 @@ services:
     image: lunamultiplayer
     container_name: lunamultiplayer
     # The server uses the network of this machine: its firewall applies, and the website can stay on 127.0.0.1.
-    # Docker Desktop (Windows, Mac) may need   ports: ["8800:8800/udp"]   instead.
+    # Docker Desktop (Windows, Mac) may need   network_mode: bridge   and   ports: ["8800:8800/udp"]   instead.
     network_mode: host
     volumes:
       - ./data:/data

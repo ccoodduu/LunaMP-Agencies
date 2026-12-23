@@ -122,7 +122,7 @@ To go back: stop, rename `data`, unpack the copy with `sudo tar xzf universe-DAT
 ## Update
 
 All players need the new client zip at the same time. Copy the universe first. Then unpack the new server zip over the old one and
-start it; `data` is not touched:
+start it. `data` and `docker-compose.override.yml` are not touched, `docker-compose.yml` is replaced:
 
 ```bash
 unzip -o ../LunaMultiplayer-Agencies-Server-NEW.zip
@@ -138,5 +138,11 @@ few months. `AgencyAutoUpdate` in the settings is for Windows and does nothing h
 - **It starts again and again.** `sudo docker compose logs --tail 50` shows why. *Access to the path is denied*: type
   `sudo chown -R 1000:1000 data`. *Port 8800 is already in use*: another server is running.
 - **Nobody can connect.** Try from the same network first. If that works, it is the router or the firewall: UDP, not TCP.
-- **A second server on the same machine.** Use another folder, another `<Port>` in `data/Config/ConnectionSettings.xml`, and another
-  `container_name` in `docker-compose.yml`.
+- **A second server on the same machine.** Use a folder with another name, another `<Port>` in `data/Config/ConnectionSettings.xml`, and another name. For the
+  name, write a file `docker-compose.override.yml` next to the other one. It survives updates, so all your changes to Docker's settings belong there:
+
+  ```yaml
+  services:
+    lunamultiplayer:
+      container_name: second
+  ```
