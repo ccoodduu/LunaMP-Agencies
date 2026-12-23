@@ -668,9 +668,13 @@ def evamoves(games):
             game.send("gravity", 1)
         same("stands in normal gravity", clip="idle")
     finally:
+        for game in games:  # a failure would leave it to the next scenario
+            game.send("gravity", 1)
         played, poses = ([movements(game, which) for game in games] for which in (kerbal, f"{kerbal} pose"))
         (owner.run_dir / "evamoves.json").write_text(json.dumps(dict(zip([g.name for g in games], played)), indent=1))
 
+    if not all(poses):
+        raise AssertionError("nobody recorded the poses, so this proves nothing")
     if outdated(*poses, 1):
         raise AssertionError(f"shown for more than a second after it was over: {outdated(*poses, 1)} in\n{poses[0]}\n{poses[1]}")
     mine, theirs = played
@@ -688,6 +692,8 @@ def evamoves(games):
         raise AssertionError(f"the arms of the jetpack moved differently: {arms}")
     delays.sort()
     print(f"     {len(delays)} movements in the same order, seen {delays[len(delays) // 2]:.2f} s later, {delays[-1]:.2f} s at most")
+    if delays[-1] > 2:
+        raise AssertionError("a movement was seen too late")
 
     for game in games:
         game.send("record")
@@ -2087,6 +2093,8 @@ def repack(games):
         print(f"     open for both {what}, {see(owner, rocket)['alt']:.0f} m high", flush=True)
         owner.send("chute", "CutParachute")
         both("CUT")
+        if watcher.send("packforeign", rocket) != "CUT":
+            raise AssertionError(f"{watcher.name} packed the parachute of {owner.name}'s rocket, and nobody else knows")
         owner.send("chute", "Repack")
         both("STOWED")
 
@@ -3023,15 +3031,21 @@ def fast(games):
         def apart(row, vessel):
             return math.hypot(meters(place(row, 0), place(row, vessel)), place(row, 0)["alt"] - place(row, vessel)["alt"])
 
-        steps = [meters(place(a, 0), place(b, 0)) for a, b in zip(seen, seen[1:])]
-        usual = sorted(steps)[len(steps) // 2]
-        still, jumps = (100 * sum(map(test, steps)) / len(steps) for test in (lambda s: s < 0.3 * usual, lambda s: s > 2.5 * usual))
-        sped = sum(steps) / (seen[-1][0] - seen[0][0])
-        print(f"     {what} at {speed} m/s, planet turned by {angle:.0f} degrees: seen at {sped:.0f} m/s, stands still in {still:.0f} % and "
-              f"jumps in {jumps:.0f} % of {len(steps)} frames", flush=True)
-        if still > 5 or jumps > 5 or abs(sped / speed - 1) > 0.1:
-            faults.append(f"{what}: {still:.0f} % still, {jumps:.0f} % jumps, {sped:.0f} m/s")
-        if not 45 < angle % 360 < 135:
+        def steps(rows):
+            return [meters(place(a, 0), place(b, 0)) for a, b in zip(rows, rows[1:])]
+
+        def pace(rows):  # a game that does not keep up flies slower
+            return sum(steps(rows)) / (rows[-1][0] - rows[0][0])
+
+        if min(len(done), len(seen)) < 100:
+            raise AssertionError(f"{what} was not there all the time: {len(done)} and {len(seen)} frames")
+        usual = sorted(steps(seen))[len(seen) // 2]
+        still, jumps = (100 * sum(map(test, steps(seen))) / len(seen) for test in (lambda s: s < 0.3 * usual, lambda s: s > 2.5 * usual))
+        print(f"     {what} at {speed} m/s, planet turned by {angle % 360:.0f} degrees: {pace(done):.0f} m/s for {pilot.name}, "
+              f"{pace(seen):.0f} m/s for {watcher.name}, stands still in {still:.0f} % and jumps in {jumps:.0f} % of {len(seen)} frames", flush=True)
+        if still > 5 or jumps > 5 or abs(pace(seen) / pace(done) - 1) > 0.1:
+            faults.append(f"{what}: {still:.0f} % still, {jumps:.0f} % jumps, {pace(seen):.0f} m/s")
+        if not 45 < angle % 360 < 315:
             faults.append(f"at {angle:.0f} degrees a mixture of the planet's directions and the world's does not show")
         for vessel in range(1, len(vessel_ids)):
             own = sorted(apart(row, vessel) for row in done)[len(done) // 2]

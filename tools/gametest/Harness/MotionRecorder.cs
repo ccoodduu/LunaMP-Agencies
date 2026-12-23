@@ -40,6 +40,8 @@ namespace LmpTestHarness
         {
             _speed = args.Length > 0 ? float.Parse(args[0], System.Globalization.CultureInfo.InvariantCulture) : 0;
             _cruising = args.Skip(1).Select(a => new Guid(a)).ToArray();
+            // The air would tear a rocket apart that flies sideways.
+            CheatOptions.UnbreakableJoints = CheatOptions.IgnoreMaxTemperature = _cruising.Length > 0;
             if (_cruising.Length > 0) _altitude = FlightGlobals.FindVessel(_cruising[0]).altitude;
             return FlightGlobals.GetHomeBody().directRotAngle;
         }
@@ -52,9 +54,13 @@ namespace LmpTestHarness
             var lead = _cruising.Length > 0 ? FlightGlobals.FindVessel(_cruising[0]) : null;
             if (!lead) return;
             var east = Vector3.ProjectOnPlane(lead.mainBody.getRFrmVel(lead.transform.position), lead.upAxis).normalized;
-            var velocity = east * _speed + (Vector3)lead.upAxis * (float)(_altitude - lead.altitude);
+            Vector3d velocity = east * _speed + (Vector3)lead.upAxis * (float)(_altitude - lead.altitude);
             foreach (var vessel in _cruising.Select(FlightGlobals.FindVessel).Where(v => v && !v.packed))
-                VesselCommands.SetVelocity(vessel, velocity);
+            {
+                vessel.IgnoreGForces(5);
+                vessel.SetWorldVelocity(velocity);
+                foreach (var part in vessel.parts.Where(p => p.Rigidbody)) part.Rigidbody.angularVelocity = Vector3.zero;
+            }
         }
 
         private static void Record()

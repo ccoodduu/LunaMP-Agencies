@@ -76,6 +76,20 @@ namespace LmpTestHarness
             return null;
         }
 
+        /// <summary>
+        /// Our kerbal next to another player's craft presses the button to pack its parachute, and is an engineer.
+        /// </summary>
+        public static object PackForeign(string[] args)
+        {
+            var parachute = Find(args[0]).FindPartModulesImplementing<ModuleParachute>().First();
+            var rules = HighLogic.CurrentGame.Parameters.CustomParams<GameParameters.AdvancedParams>();
+            var skills = rules.EnableKerbalExperience;
+            rules.EnableKerbalExperience = false;
+            parachute.Repack();
+            rules.EnableKerbalExperience = skills;
+            return parachute.deploymentState.ToString();
+        }
+
         public static string ParachuteState(ModuleParachute parachute)
         {
             // Without graphics Unity does not advance an animation that nobody sees, and KSP waits for its end.
@@ -236,7 +250,7 @@ namespace LmpTestHarness
         private static Vector3 Middle(Vessel vessel) =>
             vessel.parts.Aggregate(Vector3.zero, (sum, part) => sum + part.transform.position) / vessel.parts.Count;
 
-        internal static void SetVelocity(Vessel vessel, Vector3 velocity)
+        private static void SetVelocity(Vessel vessel, Vector3 velocity)
         {
             foreach (var part in vessel.parts.Where(p => p.Rigidbody != null))
             {
