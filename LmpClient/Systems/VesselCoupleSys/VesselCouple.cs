@@ -41,8 +41,7 @@ namespace LmpClient.Systems.VesselCoupleSys
             var coupleResult = ProcessCoupleInternal(VesselId, CoupledVesselId, PartFlightId, CoupledPartFlightId, Trigger);
             AfterCouplingEvent();
 
-            if (!coupleResult)
-                VesselRemoveSystem.Singleton.KillVessel(CoupledVesselId, false, "Killing coupled vessel during a undetected coupling");
+            if (!coupleResult) RemoveWeakVessel(VesselId, CoupledVesselId);
 
             return coupleResult;
         }
@@ -55,10 +54,15 @@ namespace LmpClient.Systems.VesselCoupleSys
             var coupleResult = ProcessCoupleInternal(msgData.VesselId, msgData.CoupledVesselId, msgData.PartFlightId, msgData.CoupledPartFlightId, (CoupleTrigger)msgData.Trigger);
             AfterCouplingEvent();
 
-            if (!coupleResult)
-                VesselRemoveSystem.Singleton.KillVessel(msgData.CoupledVesselId, false, "Killing coupled vessel during a undetected coupling");
+            if (!coupleResult) RemoveWeakVessel(msgData.VesselId, msgData.CoupledVesselId);
 
             return coupleResult;
+        }
+
+        private static void RemoveWeakVessel(Guid vesselId, Guid coupledVesselId)
+        {
+            if (_activeVesselIsWeakVessel) AboardSystem.Singleton.KerbalArrivesIn(vesselId);
+            VesselRemoveSystem.Singleton.KillVessel(coupledVesselId, false, "Killing coupled vessel during a undetected coupling");
         }
 
         private static bool ProcessCoupleInternal(Guid vesselId, Guid coupledVesselId, uint partFlightId, uint coupledPartFlightId, CoupleTrigger trigger)

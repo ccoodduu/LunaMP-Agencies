@@ -166,7 +166,7 @@ namespace LmpClient.Systems.Aboard
             if (vessel == null) return;
             if (KerbalIsAway(vessel, own))
             {
-                if (vessel == CurrentVessel)
+                if (vessel == CurrentVessel && _kerbalLeftAt == null)
                     LunaScreenMsg.PostScreenMessage($"{own} is in the part that left. You follow when it is {SafeGap} m away.", 1f, ScreenMessageStyle.UPPER_CENTER);
                 return;
             }
@@ -186,6 +186,15 @@ namespace LmpClient.Systems.Aboard
             {
                 CameraManager.Instance.SetCameraIVA(OwnBody, true);
             }
+        }
+
+        /// <summary>
+        /// Our vessel became part of this one, and arrives in it in a moment. Until then our kerbal is nowhere, but we do not take another
+        /// </summary>
+        public void KerbalArrivesIn(Guid vesselId)
+        {
+            _kerbalVessel = vesselId;
+            _kerbalLeftAt = null;
         }
 
         /// <summary>
@@ -210,13 +219,13 @@ namespace LmpClient.Systems.Aboard
                 return Time.realtimeSinceStartup < _kerbalLeftAt + WaitForKerbal;
             }
 
+            _kerbalLeftAt = null;
             if (!LockSystem.LockQuery.ControlLockExists(other.id) && Gap(vessel, other) < SafeGap) return true;
 
             LunaLog.Log($"[LMP]: {own} left with vessel {other.id}, following");
             if (KerbalOfCamera != null) CameraManager.Instance.SetCameraFlight();
             _afterRebuild = _place is Place place ? () => BackToCabin(place) : (Action)null;
             _kerbalVessel = other.id;
-            _kerbalLeftAt = null;
             FlightGlobals.ForceSetActiveVessel(other);
             AfterRebuild();
             return true;
