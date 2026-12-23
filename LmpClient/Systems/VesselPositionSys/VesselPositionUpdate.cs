@@ -76,7 +76,13 @@ namespace LmpClient.Systems.VesselPositionSys
 
         public double InterpolationDuration => LunaMath.Clamp(Target.GameTimeStamp - GameTimeStamp + ExtraInterpolationTime, 0, MaxInterpolationDuration);
         public float LerpPercentage => !FollowsMessages ? Mathf.Clamp01(CurrentFrame / NumFrames) :
-            Target.GameTimeStamp > GameTimeStamp ? Mathf.Clamp01((float)((ShownTime - GameTimeStamp) / (Target.GameTimeStamp - GameTimeStamp))) : 1;
+            ShownTime >= Target.GameTimeStamp || Target.GameTimeStamp <= GameTimeStamp ? 1 :
+            _targetIsElsewhere ? 0 : Mathf.Clamp01((float)((ShownTime - GameTimeStamp) / (Target.GameTimeStamp - GameTimeStamp)));
+
+        /// <summary>
+        /// A vessel that was put into another place did not fly there. If we showed a flight, it could knock away what is in between.
+        /// </summary>
+        private bool _targetIsElsewhere;
 
         /// <summary>
         /// The moment of the other player's game that we show, NaN when it is not known: during a warp, and for a player whose time is
@@ -163,6 +169,7 @@ namespace LmpClient.Systems.VesselPositionSys
                 {
                     AdjustExtraInterpolationTimes();
                     InitializeOrbits();
+                    _targetIsElsewhere = Body != Target.Body || MetersOffCourse() > 20;
                 }
             }
 
@@ -227,6 +234,17 @@ namespace LmpClient.Systems.VesselPositionSys
             {
                 CurrentFrame++;
             }
+        }
+
+        /// <summary>
+        /// How far the target is from where the velocity leads, minus what engines can do about it in that time.
+        /// </summary>
+        private double MetersOffCourse()
+        {
+            var seconds = Target.GameTimeStamp - GameTimeStamp;
+            var way = Body.GetRelSurfacePosition(Target.LatLonAlt[0], Target.LatLonAlt[1], Target.LatLonAlt[2]) - Body.GetRelSurfacePosition(LatLonAlt[0], LatLonAlt[1], LatLonAlt[2]);
+            Vector3d velocity = Body.bodyTransform.rotation * Velocity;
+            return (way - velocity * seconds).magnitude - 100 * seconds * seconds;
         }
 
         private void FindShownTime()
