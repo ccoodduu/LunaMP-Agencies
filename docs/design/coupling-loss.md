@@ -16,3 +16,11 @@ If it never comes, everybody gets both vessels (`VesselProto` with a forced relo
 a crash of the server they are also both there.
 
 **And when another player lacks an optional mod?** That changes nothing here.
+
+## A version without the docked vessel
+
+For a second or so after a docking the other games do not know of it, and send the vessel without the new part. A second player may even
+dock to it at that moment. Stored as it is, that version would remove the first docked vessel with its crew. So for 10 s after a merged
+vessel came, with and without agencies, the server refuses a version that has none of the docked parts, unless something undocked or broke
+off since. That player gets the server's version, and the own vessel if it docked too. The pilot's game docks both and sends the result. If
+it does not within 3 s, the second docking did not happen.

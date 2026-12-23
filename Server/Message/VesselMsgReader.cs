@@ -81,6 +81,7 @@ namespace Server.Message
                 // reliable-ordered channel finds no pending split and is answered with a failed Split result (see AnswerSplit).
                 case VesselMessageType.Decouple:
                     if (VesselOwnershipSystem.Enabled || AgencyEconomyStore.ToolingEnabled) { var split=(VesselDecoupleMsgData)messageData; lock(AgencyVesselMap.TransactionGate) if(!VesselOwnershipSystem.CanControl(client,split.VesselId) || !AgencyVesselMap.RestoreSplit(split.VesselId,split.NewVesselId,0,split.PartFlightId,null,client.UniqueIdentifier,client.ConnectionTime.Ticks)) return; VesselOwnershipSystem.Changed(); }
+                    CouplingSystem.VesselSplit(messageData.VesselId);
                     if (!AgencyEconomyStore.ToolingEnabled) MessageQueuer.RelayMessage<VesselSrvMsg>(client, messageData);
                     break;
                 case VesselMessageType.Couple:
@@ -88,6 +89,7 @@ namespace Server.Message
                     break;
                 case VesselMessageType.Undock:
                     if (VesselOwnershipSystem.Enabled || AgencyEconomyStore.ToolingEnabled) { var split=(VesselUndockMsgData)messageData; lock(AgencyVesselMap.TransactionGate) if(!VesselOwnershipSystem.CanControl(client,split.VesselId) || !AgencyVesselMap.RestoreSplit(split.VesselId,split.NewVesselId,split.DockedInfoRootPartUId,split.PartFlightId,null,client.UniqueIdentifier,client.ConnectionTime.Ticks)) return; VesselOwnershipSystem.Changed(); }
+                    CouplingSystem.VesselSplit(messageData.VesselId);
                     if (!AgencyEconomyStore.ToolingEnabled) MessageQueuer.RelayMessage<VesselSrvMsg>(client, messageData);
                     break;
                 default:
@@ -180,6 +182,7 @@ namespace Server.Message
                 LunaLog.Debug($"Ignored a copy of vessel {msgData.VesselId} from {client.PlayerName}. It belongs to another player.");
                 return;
             }
+            if (CouplingSystem.RefuseWithoutDocked(client, msgData.VesselId, vesselText)) return;
             var completedSplitParent = Guid.Empty;
             global::Server.System.Vessel.Classes.Vessel launched = null;
             if(AgencyVesselMap.AgencyRulesActive)
@@ -365,10 +368,12 @@ namespace Server.Message
             var text = VesselStoreSystem.GetVesselInConfigNodeFormat(vesselId);
             if (string.IsNullOrEmpty(text)) return false;
 
-            var stored = CreateProto(vesselId, Encoding.UTF8.GetBytes(text), "Refused docking");
-            MessageQueuer.SendToClient<VesselSrvMsg>(client, stored);
+            SendVessel(client, vesselId, text);
             return true;
         }
+
+        internal static void SendVessel(ClientStructure client, Guid vesselId, string text) =>
+            MessageQueuer.SendToClient<VesselSrvMsg>(client, CreateProto(vesselId, Encoding.UTF8.GetBytes(text), "Refused docking"));
 
         private static VesselProtoMsgData CreateProto(Guid vesselId, byte[] data, string reason)
         {
@@ -394,7 +399,9 @@ namespace Server.Message
             if(VesselOwnershipSystem.Enabled || AgencyEconomyStore.ToolingEnabled)
             {
                 var removedName = TryGetVesselName(msgData.CoupledVesselId);
+                var removedParts = VesselStoreSystem.CurrentVessels.TryGetValue(msgData.CoupledVesselId, out var weak) ? AgencyVesselMap.PartIds(weak) : new uint[0];
                 if(!VesselOwnershipSystem.Couple(client,msgData,out var newlyApplied) || !newlyApplied) return;
+                CouplingSystem.Joined(msgData, removedParts, Encoding.UTF8.GetString(msgData.MergedVesselData));
                 CraftCreationAndRemovalLog.LogRemoved(msgData.CoupledVesselId, removedName, client.PlayerName, "Coupled/Docked");
                 MessageQueuer.RelayMessage<VesselSrvMsg>(client,msgData);
                 var merged=ServerContext.ServerMessageFactory.CreateNewMessageData<VesselProtoMsgData>(); merged.VesselId=msgData.VesselId; merged.ForceReload=true;merged.Data=msgData.MergedVesselData;merged.NumBytes=merged.Data.Length;merged.Reason="Authoritative coupled vessel";MessageQueuer.RelayMessage<VesselSrvMsg>(client,merged);

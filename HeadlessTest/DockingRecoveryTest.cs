@@ -91,6 +91,21 @@ public class DockingRecoveryTest
     }
 
     [TestMethod]
+    public async Task ACopyOfThePilotWithoutTheDockedVesselDoesNotRemoveItAsync()
+    {
+        await StartAsync();
+        Assert.AreEqual(DockConsentStatus.Completed, (await DockAsync(_guest, await GetPermissionAsync())).Status);
+
+        // The host's game had not heard of the docking when it sent this.
+        _host.UploadVessel(_station, AgencyVesselOwnershipTest.FixtureVessel(_station, "Old", 1001));
+        await _host.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == _station && s.Text.Contains("Docked") && s.Text.Contains("uid = 2001"), _deadline.Token);
+
+        _guest.RequestVessels();
+        var stored = await _guest.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == _station, _deadline.Token);
+        StringAssert.Contains(stored.Text, "uid = 2001");
+    }
+
+    [TestMethod]
     [DataRow(true, DisplayName = "without a permission")]
     [DataRow(false, DisplayName = "failed in the game of the player")]
     public async Task ARefusedDockingGivesBothVesselsBackAsync(bool finished)
