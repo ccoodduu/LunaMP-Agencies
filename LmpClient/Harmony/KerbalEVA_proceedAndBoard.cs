@@ -29,10 +29,10 @@ namespace LmpClient.Harmony
         }
 
         [HarmonyPostfix]
-        private static void PostfixProceedAndBoard(Part p, bool __runOriginal)
+        private static void PostfixProceedAndBoard(KerbalEVA __instance, Part p)
         {
             // With paid designs another patch can refuse. The kerbal is still outside then.
-            if (!__runOriginal) return;
+            if (__instance.part.protoModuleCrew.Count > 0) return;
             EvaEvent.onCrewEvaBoarded.Fire(kerbalVesselId, kerbalName, p.vessel);
         }
 
