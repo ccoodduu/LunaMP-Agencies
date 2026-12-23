@@ -25,6 +25,10 @@ namespace LmpClient.Systems.Agency
         private static PendingCouple pending;
         private static readonly Dictionary<string, DateTime> requests = new Dictionary<string, DateTime>();
         private const string InputLock = "LMP_AgencyDockPending";
+        private const float SecondsBeforeNextTry = 10;
+        // Longer than any connection lives without an answer
+        private const float SecondsToAnswer = 60;
+        private static DateTime nextTry;
         private sealed class PendingCouple
         {
             public Guid OperationId, GrantId, Source, Target, Survivor, Removed;
@@ -33,6 +37,8 @@ namespace LmpClient.Systems.Agency
             public CoupleTrigger Trigger;
             public bool PhysicalComplete, Sent, DeferSerialization;
             public int ExpectedParts;
+            /// <summary>What broke off since the docking. The others hear of it after the docking</summary>
+            public readonly HashSet<Guid> Fragments = new HashSet<Guid>();
         }
         public static IDisposable Replay()
         {
@@ -54,10 +60,11 @@ namespace LmpClient.Systems.Agency
             if (!Harmony.AgencyVesselDocking.Ready) return false;
             if (pending != null)
             {
-                if (!SamePair(a.vessel.id, b.vessel.id, pending.Source, pending.Target) || pending.Sent) { Abort("Another topology change occurred during docking confirmation."); return false; }
+                // One docking at a time. KSP tries this one again in the next frame
+                if (!SamePair(a.vessel.id, b.vessel.id, pending.Source, pending.Target) || pending.Sent) return false;
                 localDepth++; entered = true; return true;
             }
-            if (VesselPublicationGuard.Pending || VesselCommon.IsSpectating) return false;
+            if (VesselPublicationGuard.Pending || VesselCommon.IsSpectating || DateTime.UtcNow < nextTry) return false;
             var player = SettingsSystem.CurrentSettings.PlayerName;
             var source = LockSystem.LockQuery.ControlLockBelongsToPlayer(a.vessel.id, player) ? a.vessel :
                 LockSystem.LockQuery.ControlLockBelongsToPlayer(b.vessel.id, player) ? b.vessel : null;
@@ -88,7 +95,7 @@ namespace LmpClient.Systems.Agency
             var operation = Guid.NewGuid();
             if (!VesselPublicationGuard.Begin(operation)) return false;
             pending = new PendingCouple { OperationId = operation, GrantId = generic ? Guid.Empty : grant?.GrantId ?? Guid.Empty, Source = source.id, Target = target.id,
-                Deadline = DateTime.UtcNow.AddSeconds(30), Trigger = trigger, DeferSerialization = generic, ExpectedParts = source.parts.Count + target.parts.Count };
+                Deadline = DateTime.UtcNow.AddSeconds(SecondsToAnswer), Trigger = trigger, DeferSerialization = generic, ExpectedParts = source.parts.Count + target.parts.Count };
             InputLockManager.SetControlLock(VesselLockSystem.BlockAllControls, InputLock);
             localDepth++; entered = true;
             Diagnostics.PlaytestDiagnostics.Write("client.dock.begin", () => $"operation={operation} source={source.id} target={target.id}");
@@ -98,9 +105,9 @@ namespace LmpClient.Systems.Agency
         {
             if (!entered) return;
             localDepth--;
-            if (error != null && pending != null) { Abort("Docking interrupted before confirmation."); return; }
+            if (error != null && pending != null) { ReportFailure(error.Message); return; }
             if (localDepth != 0 || pending == null || pending.Sent) return;
-            if (!pending.PhysicalComplete) { Abort("Docking did not complete locally. Reconnect to reload authoritative craft."); return; }
+            if (!pending.PhysicalComplete) { ReportFailure("KSP did not dock"); return; }
             if (pending.DeferSerialization) return;
             PublishMergedVessel();
         }
@@ -115,9 +122,19 @@ namespace LmpClient.Systems.Agency
                 if (count <= 0 || count > buffer.Length) throw new InvalidOperationException("Merged vessel could not be serialized");
                 var bytes = new byte[count]; Array.Copy(buffer, bytes, count);
                 pending.Sent = true;
-                VesselCoupleSystem.Singleton.MessageSender.SendVesselCouple(survivor, pending.SurvivorPart, pending.Removed, pending.RemovedPart, pending.Trigger, pending.OperationId, pending.GrantId, bytes);
+                VesselCoupleSystem.Singleton.MessageSender.SendVesselCouple(survivor.id, pending.SurvivorPart, pending.Removed, pending.RemovedPart, pending.Trigger, pending.OperationId, pending.GrantId, bytes);
             }
-            catch (Exception e) { Abort("Cannot confirm merged craft: " + e.Message); }
+            catch (Exception e) { ReportFailure(e.Message); }
+        }
+        /// <summary>
+        /// A docking without a merged vessel. The server refuses it and sends both vessels again
+        /// </summary>
+        private static void ReportFailure(string reason)
+        {
+            if (pending.Sent) return;
+            LunaLog.LogWarning($"[AgencyOwnership] Docking of {pending.Source} to {pending.Target} failed: {reason}");
+            pending.Sent = true;
+            VesselCoupleSystem.Singleton.MessageSender.SendVesselCouple(pending.Target, 0, pending.Source, 0, pending.Trigger, pending.OperationId, pending.GrantId);
         }
         internal static bool BeforePartCouple(Part a, Part b, out bool entered)
         {
@@ -127,7 +144,7 @@ namespace LmpClient.Systems.Agency
             if (a.vessel == b.vessel) return true;
             if (pending != null)
             {
-                if (!SamePair(a.vessel.id, b.vessel.id, pending.Source, pending.Target)) { Abort("Unexpected coupling while a dock is pending."); return false; }
+                if (!SamePair(a.vessel.id, b.vessel.id, pending.Source, pending.Target)) return false;
                 pending.Survivor = b.vessel.id; pending.Removed = a.vessel.id;
                 return true;
             }
@@ -146,14 +163,15 @@ namespace LmpClient.Systems.Agency
             pending.SurvivorPart = to.flightID; pending.RemovedPart = from.flightID; pending.PhysicalComplete = true;
             return true;
         }
+        /// <summary>The answer of the server decides which version of these vessels is right</summary>
+        internal static bool AwaitsAnswer(Guid vessel) => pending != null && (vessel == pending.Source || vessel == pending.Target);
         public static bool BeforeDestroy(Vessel vessel)
         {
             if (Replaying || pending == null || !vessel) return true;
-            if (vessel.id == pending.Removed) return false;
-            if (vessel.id == pending.Survivor || vessel.id == pending.Source || vessel.id == pending.Target) { Abort("A docking participant was destroyed before confirmation."); return false; }
-            return true;
+            // The others hear of it when the server has answered
+            return !AwaitsAnswer(vessel.id);
         }
-        public static bool BeforeTopologyChange()
+        public static bool BeforeTopologyChange(bool undocking)
         {
             if (!Replaying && ToolingClient.Enabled && VesselPublicationGuard.Pending && pending == null && !ToolingClient.HasSplitPending)
             {
@@ -161,41 +179,88 @@ namespace LmpClient.Systems.Agency
                 return false;
             }
             if (Replaying || pending == null) return true;
+            if (undocking)
+            {
+                ScreenMessages.PostScreenMessage("Wait until the docking is confirmed.", 5f, ScreenMessageStyle.UPPER_CENTER);
+                return false;
+            }
+            if (!ToolingClient.Enabled) return true;
             Abort("Craft changed while docking confirmation was pending."); return false;
         }
+        internal static void AfterDecouple(Guid vessel) => pending?.Fragments.Add(vessel);
         internal static void HandleStatus(DockConsentSnapshot status)
         {
             if (status.Status == DockConsentStatus.Granted)
                 ScreenMessages.PostScreenMessage("Docking approved. Approach again if needed before permission expires.", 5f, ScreenMessageStyle.UPPER_CENTER);
             if (pending == null || status.OperationId != pending.OperationId) return;
-            if (status.Status == DockConsentStatus.Rejected || status.Status == DockConsentStatus.RecoveryRequired) { Abort(status.Reason ?? "Docking was rejected."); return; }
+            if (status.Status == DockConsentStatus.RecoveryRequired) { Abort(status.Reason ?? "The server cannot save this docking."); return; }
+            if (status.Status == DockConsentStatus.Rejected) { Restore(status); return; }
             if (status.Status != DockConsentStatus.Completed) return;
             var accepted = pending;
             pending = null;
-            VesselPublicationGuard.Complete(accepted.OperationId);
-            InputLockManager.RemoveControlLock(InputLock);
-            VesselCoupleEvents.CompleteAccepted(accepted.Survivor, accepted.Removed, accepted.Trigger);
+            Release(accepted);
             var survivor = FlightGlobals.FindVessel(accepted.Survivor);
-            if (survivor) VesselProtoSystem.Singleton.MessageSender.SendVesselMessage(survivor, true, "Confirmed agency docking");
+            if (survivor)
+            {
+                VesselCoupleEvents.CompleteAccepted(accepted.Survivor, accepted.Removed, accepted.Trigger);
+                VesselProtoSystem.Singleton.MessageSender.SendVesselMessage(survivor, true, "Confirmed agency docking");
+                foreach (var fragment in accepted.Fragments.Select(id => FlightGlobals.FindVessel(id)).Where(v => v))
+                    VesselProtoSystem.Singleton.MessageSender.SendVesselMessage(fragment, true, "Broke off during docking");
+                return;
+            }
+            // Destroyed here before the answer came
+            if (LockSystem.LockQuery.UnloadedUpdateLockBelongsToPlayer(accepted.Survivor, SettingsSystem.CurrentSettings.PlayerName))
+            {
+                VesselRemoveSystem.Singleton.MessageSender.SendVesselRemove(accepted.Survivor, false, "Destroyed");
+                LockSystem.Singleton.ReleaseAllVesselLocks(null, accepted.Survivor, 0.5f);
+                VesselCommon.RemoveVesselFromSystems(accepted.Survivor);
+            }
+            LockSystem.Singleton.ReleaseAllVesselLocks(null, accepted.Removed);
+        }
+        private static void Release(PendingCouple ended)
+        {
+            VesselPublicationGuard.Complete(ended.OperationId);
+            InputLockManager.RemoveControlLock(InputLock);
+        }
+        /// <summary>
+        /// The server refused the docking. It sent both vessels as it has them before this answer, so put them back
+        /// </summary>
+        private static void Restore(DockConsentSnapshot status)
+        {
+            var refused = pending;
+            pending = null;
+            LunaLog.LogWarning($"[AgencyOwnership] The server refused the docking of {refused.Source} to {refused.Target}: {status.Reason}");
+            ScreenMessages.PostScreenMessage($"Docking was not possible: {status.Reason} Both vessels are separate again.", 10f, ScreenMessageStyle.UPPER_CENTER);
+            nextTry = DateTime.UtcNow.AddSeconds(SecondsBeforeNextTry);
+
+            var inFlight = FlightGlobals.ActiveVessel && (FlightGlobals.ActiveVessel.id == refused.Source || FlightGlobals.ActiveVessel.id == refused.Target);
+            foreach (var fragment in refused.Fragments)
+                VesselRemoveSystem.Singleton.KillVessel(fragment, false, "Broke off a vessel of a refused docking");
+
+            // The merged vessel goes first: as long as it is here, KSP gives the parts of the other one new ids
+            var merged = refused.Survivor == refused.Source ? refused.Source : refused.Target;
+            VesselProtoSystem.Singleton.LoadReceivedVessels(merged, merged == refused.Source ? refused.Target : refused.Source);
+            Release(refused);
+
+            var exist = new[] { refused.Source, refused.Target }.Where(id => id == status.SourceVesselId || id == status.TargetVesselId).ToArray();
+            var own = exist.Select(id => FlightGlobals.FindVessel(id)).FirstOrDefault(v => v);
+            if (inFlight && own && own != FlightGlobals.ActiveVessel)
+            {
+                if (!own.loaded) own.Load();
+                FlightGlobals.ForceSetActiveVessel(own);
+            }
+            foreach (var gone in new[] { refused.Source, refused.Target }.Except(exist))
+                VesselRemoveSystem.Singleton.KillVessel(gone, false, "Not on the server after a refused docking");
         }
         internal static void Tick()
         {
             if (pending == null) return;
             if (DateTime.UtcNow > pending.Deadline) { Abort("Docking confirmation timed out. Reconnect to reload the authoritative craft."); return; }
-            if (pending.PhysicalComplete && !pending.Sent && localDepth == 0)
-            {
-                PublishMergedVessel();
-                if (pending == null) return;
-            }
-            if (pending.PhysicalComplete)
-            {
-                var vessel = FlightGlobals.FindVessel(pending.Survivor);
-                if (!vessel || vessel.parts.Count != pending.ExpectedParts) Abort("Docked craft changed before confirmation.");
-            }
+            if (pending.PhysicalComplete && !pending.Sent && localDepth == 0) PublishMergedVessel();
         }
         internal static void Clear()
         {
-            pending = null; localDepth = 0; requests.Clear(); InputLockManager.RemoveControlLock(InputLock);
+            pending = null; localDepth = 0; nextTry = default(DateTime); requests.Clear(); InputLockManager.RemoveControlLock(InputLock);
         }
         internal static void Abort(string reason)
         {

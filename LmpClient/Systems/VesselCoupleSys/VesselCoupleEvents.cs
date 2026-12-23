@@ -35,17 +35,23 @@ namespace LmpClient.Systems.VesselCoupleSys
             LunaLog.Log($"Couple complete! Removed vessel: {removedVesselId}");
 
             //Yes, the couple event is called by the WEAK vessel!!
-            var trigger = partTo.FindModuleImplementing<ModuleDockingNode>() != null ? CoupleTrigger.DockingNode :
-                partTo.FindModuleImplementing<ModuleGrappleNode>() != null || partFrom.FindModuleImplementing<ModuleGrappleNode>() != null ? CoupleTrigger.GrappleNode :
-                partTo.FindModuleImplementing<KerbalEVA>() != null ? CoupleTrigger.Kerbal : CoupleTrigger.Other;
-
-            System.MessageSender.SendVesselCouple(partFrom.vessel, partTo.flightID, removedVesselId, partFrom.flightID, trigger);
+            var trigger = TriggerOf(partFrom, partTo);
+            System.MessageSender.SendVesselCouple(partFrom.vessel.id, partTo.flightID, removedVesselId, partFrom.flightID, trigger);
 
             CompleteAccepted(partFrom.vessel.id, removedVesselId, trigger);
 
-            //KSP is still docking, so send the vessel again when the ports, claw or seat are in their final state. Only we have that
-            //state. And if nobody controlled the other vessel, nobody else might send it
-            VesselProtoSystem.Singleton.DelayedSendVesselMessage(partFrom.vessel.id, 0.5f, trigger != CoupleTrigger.DockingNode, "Parts coupled");
+            //KSP is still docking, so send the vessel again when the ports, claw or seat are in their final state. If nobody controlled the
+            //other vessel, nobody else might send it. But somebody who has it docks the ports too, and may have changed it since then
+            var survivorId = partFrom.vessel.id;
+            VesselProtoSystem.Singleton.DelayedSendVesselMessage(survivorId, 0.5f, trigger != CoupleTrigger.DockingNode, "Parts coupled",
+                () => trigger != CoupleTrigger.DockingNode || !LockSystem.LockQuery.VesselBelongsToAnotherPlayer(survivorId, SettingsSystem.CurrentSettings.PlayerName));
+        }
+
+        public static CoupleTrigger TriggerOf(Part partFrom, Part partTo)
+        {
+            return partTo.FindModuleImplementing<ModuleDockingNode>() != null ? CoupleTrigger.DockingNode :
+                partTo.FindModuleImplementing<ModuleGrappleNode>() != null || partFrom.FindModuleImplementing<ModuleGrappleNode>() != null ? CoupleTrigger.GrappleNode :
+                partTo.FindModuleImplementing<KerbalEVA>() != null ? CoupleTrigger.Kerbal : CoupleTrigger.Other;
         }
 
         public static void CompleteAccepted(Guid survivorId, Guid removedVesselId, CoupleTrigger trigger)

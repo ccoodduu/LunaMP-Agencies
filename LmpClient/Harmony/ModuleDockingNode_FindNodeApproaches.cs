@@ -19,10 +19,13 @@ namespace LmpClient.Harmony
         [HarmonyPostfix]
         private static void PostfixFindNodeApproaches(ModuleDockingNode __instance, ref ModuleDockingNode __result)
         {
-            if (!__result || MainSystem.NetworkState < ClientState.Connected) return;
+            if (MainSystem.NetworkState < ClientState.Connected) return;
+
+            var mustStayApart = UndockedPorts.MustStayApart(__instance, __result);
+            if (!__result) return;
 
             var player = SettingsSystem.CurrentSettings.PlayerName;
-            if (VesselCommon.IsSpectating ||
+            if (mustStayApart || VesselCommon.IsSpectating ||
                 !LockSystem.LockQuery.UpdateLockBelongsToPlayer(__instance.vessel.id, player) &&
                 !LockSystem.LockQuery.UpdateLockBelongsToPlayer(__result.vessel.id, player))
                 __result = null;

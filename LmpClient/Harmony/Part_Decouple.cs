@@ -19,7 +19,7 @@ namespace LmpClient.Harmony
         [HarmonyPrefix]
         private static bool PrefixDecouple(Part __instance, float breakForce, ref Vessel __state)
         {
-            if (!LmpClient.Systems.Agency.DockingCoordinator.BeforeTopologyChange()) return false;
+            if (!LmpClient.Systems.Agency.DockingCoordinator.BeforeTopologyChange(false)) return false;
             if (MainSystem.NetworkState < ClientState.Connected || !__instance.vessel) return true;
 
             if (VesselDecoupleSystem.Singleton.ManuallyDecouplingVesselId == __instance.vessel.id ||

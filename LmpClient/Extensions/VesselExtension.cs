@@ -1,6 +1,7 @@
 ﻿using LmpClient.Events;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
+using System.Linq;
 using UnityEngine;
 
 namespace LmpClient.Extensions
@@ -174,11 +175,10 @@ namespace LmpClient.Extensions
         {
             if (vessel == null) return;
 
-            if (vessel.rootPart)
-            {
-                var isCurrentlyImmortal = float.IsPositiveInfinity(vessel.rootPart.crashTolerance);
-                if (isCurrentlyImmortal == immortal) return;
-            }
+            //The root part is not enough: after a docking, half of the parts come from a vessel in the other state. And without its flight
+            //integrator, KSP gives a vessel only half of the gravity
+            var flightIntegrator = vessel.GetComponent<FlightIntegrator>();
+            if (vessel.rootPart && (!flightIntegrator || flightIntegrator.enabled != immortal) && vessel.Parts.All(p => !p || p.IsImmortal() == immortal)) return;
 
             var buoyancy = vessel.GetComponent<PartBuoyancy>();
             if (buoyancy)
@@ -192,7 +192,6 @@ namespace LmpClient.Extensions
                 collisionEnhancer.enabled = !immortal;
             }
 
-            var flightIntegrator = vessel.GetComponent<FlightIntegrator>();
             if (flightIntegrator)
             {
                 flightIntegrator.enabled = !immortal;
@@ -201,7 +200,7 @@ namespace LmpClient.Extensions
             if (vessel.loaded)
             {
                 LunaLog.Log($"Making vessel {vessel.id} {(immortal ? "immortal" : "mortal")}");
-                foreach (var part in vessel.Parts)
+                foreach (var part in vessel.Parts.Where(p => p && p.IsImmortal() != immortal))
                 {
                     part.SetImmortal(immortal);
                 }
