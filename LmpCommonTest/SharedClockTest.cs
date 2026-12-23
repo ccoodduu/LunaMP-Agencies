@@ -270,5 +270,44 @@ namespace LmpCommonTest
             Assert.IsTrue(clock.GoOn("A", 311));
             Assert.AreEqual(1, clock.Plan.RateAt(312));
         }
+
+        [TestMethod]
+        public void PhysicsRunsFasterWithEverybodysConsent()
+        {
+            _clock.Limit("B", 1, 90); // B is in the air. That does not matter here.
+            Assert.IsTrue(_clock.Propose("A", 4, 0, 100, physics: true));
+            Assert.IsTrue(_clock.Describe(1).Physics);
+            _clock.Accept("B", _clock.Id, 100);
+            _clock.Accept("C", _clock.Id, 100);
+            Assert.AreEqual((4.0, true), (_clock.Plan.RateAt(101), _clock.Plan.IsPhysicsAt(101)));
+            Assert.AreEqual(5100 + Lead + 40, _clock.Plan.TimeAt(110 + Lead), 1e-6);
+
+            Assert.IsTrue(_clock.PhysicsLimit("C", 2, 111), "a computer that is too slow");
+            Assert.AreEqual((2.0, "C"), (_clock.Plan.RateAt(112), _clock.Slowest));
+            _clock.Stop("B", _clock.Id, 120);
+            Assert.AreEqual((1.0, false), (_clock.Plan.RateAt(121), _clock.Plan.IsPhysicsAt(121)));
+        }
+
+        [TestMethod]
+        public void PhysicsIsNeverFasterThanKspAllows()
+        {
+            _clock.Leave("B", 0);
+            _clock.Leave("C", 0);
+            _clock.PhysicsLimit("A", 1000, 0);
+            _clock.Propose("A", 1000, 0, 0, physics: true);
+            Assert.AreEqual(SharedClock.MaxPhysicsRate, _clock.Plan.RateAt(1));
+        }
+
+        [TestMethod]
+        public void AWarpThatWaitsForAVesselInTheAirMakesRoomForFasterPhysics()
+        {
+            Warp();
+            Assert.IsFalse(_clock.Propose("B", 3, 0, 101, physics: true), "not while everybody is on rails");
+            _clock.Limit("B", 1, 110);
+            Assert.IsTrue(_clock.Propose("B", 3, 0, 111, physics: true));
+            Assert.AreEqual((SharedClockState.Proposed, "B"), (_clock.State, _clock.Proposer));
+            CollectionAssert.AreEqual(new[] { "A", "C" }, _clock.Missing);
+            Assert.AreEqual(1, _clock.Plan.RateAt(200));
+        }
     }
 }

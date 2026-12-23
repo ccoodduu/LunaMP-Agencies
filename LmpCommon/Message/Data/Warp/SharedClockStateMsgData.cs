@@ -37,6 +37,8 @@ namespace LmpCommon.Message.Data.Warp
             lidgrenMsg.Write(Info.Segment.Time);
             lidgrenMsg.Write(Info.Segment.Rate);
             lidgrenMsg.Write(Info.Segment.Target);
+            lidgrenMsg.Write(Info.Segment.Physics);
+            lidgrenMsg.Write(Info.Physics);
         }
 
         internal override void InternalDeserialize(NetIncomingMessage lidgrenMsg)
@@ -59,12 +61,14 @@ namespace LmpCommon.Message.Data.Warp
                 Start = lidgrenMsg.ReadDouble(),
                 Time = lidgrenMsg.ReadDouble(),
                 Rate = lidgrenMsg.ReadDouble(),
-                Target = lidgrenMsg.ReadDouble()
+                Target = lidgrenMsg.ReadDouble(),
+                Physics = lidgrenMsg.ReadBoolean()
             };
+            Info.Physics = lidgrenMsg.ReadBoolean();
         }
 
         internal override int InternalGetMessageSize() =>
-            base.InternalGetMessageSize() + sizeof(byte) * 2 + sizeof(int) * 2 + sizeof(ushort) * 2 + sizeof(double) * 6 +
+            base.InternalGetMessageSize() + sizeof(byte) * 3 + sizeof(int) * 2 + sizeof(ushort) * 2 + sizeof(double) * 6 +
             Info.Proposer.GetByteCount() + Info.Slowest.GetByteCount() +
             Info.NoticePlayers.GetByteCount(Info.NoticePlayers.Length) + Info.Missing.GetByteCount(Info.Missing.Length);
 

@@ -211,8 +211,8 @@ internal sealed class BotClient : IAsyncDisposable
     public void AcquireContractLock() => Send<LockCliMsg, LockAcquireMsgData>(d => { d.Lock = new LockDefinition(LockType.Contract, Name); d.Force = false; });
     public void LeaveAgency() => Send<AgencyCliMsg, AgencyLeaveMsgData>(_ => { });
     public void RequestSettings() => Send<SettingsCliMsg, SettingsRequestMsgData>(_ => { });
-    public void SharedClock(SharedClockAction action, int id = 0, double rate = 0, double target = 0)
-        => Send<WarpCliMsg, SharedClockRequestMsgData>(d => { d.Action = action; d.Id = id; d.Rate = rate; d.Target = target; });
+    public void SharedClock(SharedClockAction action, int id = 0, double rate = 0, double target = 0, bool physics = false)
+        => Send<WarpCliMsg, SharedClockRequestMsgData>(d => { d.Action = action; d.Id = id; d.Rate = rate; d.Target = target; d.Physics = physics; });
     public void Quicksave(QuicksaveAction action, int id = 0) => Send<QuicksaveCliMsg, QuicksaveRequestMsgData>(d => { d.Action = action; d.Id = id; });
     public void SendPlace(int capture, PlayerPlace place) => Send<QuicksaveCliMsg, QuicksavePlaceMsgData>(d => { d.Id = capture; d.Place = place; });
     public void RequestSubspaces() => Send<WarpCliMsg, WarpSubspacesRequestMsgData>(_ => { });

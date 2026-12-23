@@ -155,7 +155,7 @@ namespace LmpClient.Systems.TimeSync
 
                 if (Math.Abs(currentError) < MinPhysicsClockMsError)
                 {
-                    Time.timeScale = 1;
+                    Time.timeScale = WarpSystem.Singleton.SharedWarp.PhysicsRate;
                 }
                 if (Math.Abs(currentError) > MinPhysicsClockMsError && Math.Abs(currentError) < MaxPhysicsClockMsError)
                 {
@@ -241,7 +241,7 @@ namespace LmpClient.Systems.TimeSync
             var timeWarpRate = (float)Math.Pow(2, -CurrentErrorSec);
 
             //Set the physics warp rate between the max and min allowed
-            Time.timeScale = Mathf.Clamp(timeWarpRate, MinPhysicsClockRate, MaxPhysicsClockRate);
+            Time.timeScale = Mathf.Clamp(timeWarpRate, MinPhysicsClockRate, MaxPhysicsClockRate) * WarpSystem.Singleton.SharedWarp.PhysicsRate;
         }
 
         #endregion

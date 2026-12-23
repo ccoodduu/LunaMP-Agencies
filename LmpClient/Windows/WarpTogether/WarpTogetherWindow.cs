@@ -50,7 +50,7 @@ namespace LmpClient.Windows.WarpTogether
             if (state.State == SharedClockState.Proposed)
             {
                 var target = state.Target > 0 ? $" for {KSPUtil.PrintTime(state.Target - Planetarium.GetUniversalTime(), 2, false)}" : string.Empty;
-                GUILayout.Label($"{(state.Proposer == me ? "You want" : state.Proposer + " wants")} to warp at {state.ProposedRate:0}x{target}");
+                GUILayout.Label($"{(state.Proposer == me ? "You want" : state.Proposer + " wants")} {(state.Physics ? "time to run" : "to warp at")} {state.ProposedRate:0}x{(state.Physics ? " as fast for everybody. Flying goes on" : target)}");
                 GUILayout.Label("Waiting for " + string.Join(", ", state.Missing));
                 GUILayout.BeginHorizontal();
                 if (state.Missing.Contains(me))
@@ -66,8 +66,9 @@ namespace LmpClient.Windows.WarpTogether
             }
             else if (state.State == SharedClockState.Warping)
             {
-                GUILayout.Label($"Everybody warps at {Warp.Rate:0}x. {(state.Slowest == me ? "You set" : state.Slowest + " sets")} the rate.");
-                if (state.Segment.Rate <= 1) GUILayout.Label("The warp goes on when this vessel can: no atmosphere, engine off, no ladder.");
+                GUILayout.Label($"{(state.Physics ? "Time runs" : "Everybody warps at")} {Warp.Rate:0}x{(state.Physics ? " as fast" : "")}. {(state.Slowest == me ? "You set" : state.Slowest + " sets")} the rate.");
+                if (state.Segment.Rate <= 1)
+                    GUILayout.Label(state.Physics ? "That computer cannot simulate faster." : "The warp goes on when this vessel can: no atmosphere, engine off, no ladder.");
                 if (GUILayout.Button("Stop for all")) Warp.Stop();
             }
 

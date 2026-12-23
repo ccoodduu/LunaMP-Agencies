@@ -28,10 +28,10 @@ namespace LmpCommonTest
         {
             var factory = new ClientMessageFactory();
             var sent = factory.CreateNewMessageData<SharedClockRequestMsgData>();
-            (sent.Action, sent.Id, sent.Rate, sent.Target) = (SharedClockAction.Propose, 7, 1000, 123456.5);
+            (sent.Action, sent.Id, sent.Rate, sent.Target, sent.Physics) = (SharedClockAction.Propose, 7, 1000, 123456.5, true);
             var received = factory.CreateNewMessageData<SharedClockRequestMsgData>();
             Copy(sent, received);
-            Assert.AreEqual((sent.Action, sent.Id, sent.Rate, sent.Target), (received.Action, received.Id, received.Rate, received.Target));
+            Assert.AreEqual((sent.Action, sent.Id, sent.Rate, sent.Target, sent.Physics), (received.Action, received.Id, received.Rate, received.Target, received.Physics));
         }
 
         [TestMethod]
@@ -50,13 +50,14 @@ namespace LmpCommonTest
             info.Notice = SharedClockNotice.NoAnswer;
             info.NoticePlayers = new[] { "Bob", "Ærø" };
             info.Missing = new[] { "Cilla" };
-            info.Segment = new ClockSegment { Start = 1, Time = 2, Rate = 3, Target = 4 };
+            info.Segment = new ClockSegment { Start = 1, Time = 2, Rate = 3, Target = 4, Physics = true };
+            info.Physics = true;
             var received = factory.CreateNewMessageData<SharedClockStateMsgData>();
             Copy(sent, received);
             var copy = received.Info;
             Assert.AreEqual((info.Revision, info.State, info.Id, info.Proposer, info.ProposedRate, info.Target),
                 (copy.Revision, copy.State, copy.Id, copy.Proposer, copy.ProposedRate, copy.Target));
-            Assert.AreEqual((info.Slowest, info.Notice, info.Segment), (copy.Slowest, copy.Notice, copy.Segment));
+            Assert.AreEqual((info.Slowest, info.Notice, info.Segment, info.Physics), (copy.Slowest, copy.Notice, copy.Segment, copy.Physics));
             CollectionAssert.AreEqual(info.NoticePlayers, copy.NoticePlayers);
             CollectionAssert.AreEqual(info.Missing, copy.Missing);
         }

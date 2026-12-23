@@ -104,7 +104,7 @@ namespace Server.System
                     _clock.Join(player);
                     return true;
                 case SharedClockAction.Propose:
-                    return _clock.Propose(player, request.Rate, request.Target, now);
+                    return _clock.Propose(player, request.Rate, request.Target, now, request.Physics);
                 case SharedClockAction.Accept:
                     return _clock.Accept(player, request.Id, now);
                 case SharedClockAction.Decline:
@@ -115,6 +115,8 @@ namespace Server.System
                     return _clock.Wish(player, request.Rate, now);
                 case SharedClockAction.Limit:
                     return _clock.Limit(player, request.Rate, now);
+                case SharedClockAction.PhysicsLimit:
+                    return _clock.PhysicsLimit(player, request.Rate, now);
                 case SharedClockAction.Back:
                     return _clock.Back(player, now);
                 case SharedClockAction.GoOn:

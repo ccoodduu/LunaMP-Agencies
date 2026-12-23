@@ -19,6 +19,8 @@ namespace LmpCommon.Time
         public string Proposer = "";
         /// <summary>The rate that the proposer asked for</summary>
         public double ProposedRate = 1;
+        /// <summary>The warp of KSP that also works in the atmosphere</summary>
+        public bool Physics;
         /// <summary>Universal time to stop at, or 0 to go on until somebody stops</summary>
         public double Target;
         /// <summary>The player who keeps the warp at its rate</summary>
@@ -42,13 +44,15 @@ namespace LmpCommon.Time
         public const double LeadSeconds = 0.3;
         /// <summary>A game with many mods needs one minute to join and load a flight</summary>
         public const double HoldSeconds = 120;
+        public const double MaxPhysicsRate = 4;
 
         private class Player
         {
             public double Limit = double.MaxValue;
+            public double PhysicsLimit = MaxPhysicsRate;
             public double Wish = double.MaxValue;
             public bool Accepted;
-            public double Rate => Math.Max(1, Math.Min(Limit, Wish));
+            public double Rate(bool physics) => Math.Max(1, Math.Min(physics ? PhysicsLimit : Limit, Wish));
         }
 
         private readonly Dictionary<string, Player> _players = new Dictionary<string, Player>();
@@ -63,6 +67,8 @@ namespace LmpCommon.Time
         public string Proposer { get; private set; } = "";
         /// <summary>The rate that the proposer asked for</summary>
         public double ProposedRate { get; private set; } = 1;
+        /// <summary>The warp of KSP that also works in the atmosphere</summary>
+        public bool Physics { get; private set; }
         /// <summary>Universal time to stop at, or 0 to go on until somebody stops</summary>
         public double Target { get; private set; }
         public SharedClockNotice Notice { get; private set; }
@@ -75,11 +81,11 @@ namespace LmpCommon.Time
 
         /// <summary>The player who keeps the warp at its rate</summary>
         public string Slowest => State != SharedClockState.Warping ? "" :
-            _players.OrderBy(p => p.Value.Rate).ThenBy(p => p.Key, StringComparer.Ordinal).First().Key;
+            _players.OrderBy(p => p.Value.Rate(Physics)).ThenBy(p => p.Key, StringComparer.Ordinal).First().Key;
 
         public SharedClockInfo Describe(int revision) => new SharedClockInfo
         {
-            Revision = revision, State = State, Id = Id, Proposer = Proposer, ProposedRate = ProposedRate, Target = Target,
+            Revision = revision, State = State, Id = Id, Proposer = Proposer, ProposedRate = ProposedRate, Physics = Physics, Target = Target,
             Slowest = Slowest, Notice = Notice, NoticePlayers = NoticePlayers, Missing = Missing, Segment = Plan.Latest
         };
 
@@ -99,10 +105,17 @@ namespace LmpCommon.Time
             return true;
         }
 
-        public bool Propose(string player, double rate, double target, double clock)
+        public bool Propose(string player, double rate, double target, double clock, bool physics = false)
         {
             if (State == SharedClockState.Holding || !_players.TryGetValue(player, out var entry) || !(rate > 1) || double.IsInfinity(rate) || double.IsNaN(target)) return false;
             if (target > 0 && target <= Plan.TimeAt(clock)) return false;
+            // A warp on rails waits at 1x while somebody is in the air. That one may ask for the other kind meanwhile.
+            if (State == SharedClockState.Warping && physics != Physics)
+            {
+                if (Plan.Latest.Rate > 1) return false;
+                State = SharedClockState.Idle;
+            }
+
             if (State == SharedClockState.Warping)
             {
                 if (target > 0) Target = target;
@@ -125,6 +138,7 @@ namespace LmpCommon.Time
             }
 
             State = SharedClockState.Proposed;
+            Physics = physics;
             Proposer = player;
             ProposedRate = rate;
             Target = target;
@@ -199,6 +213,14 @@ namespace LmpCommon.Time
             return true;
         }
 
+        /// <summary>The fastest rate at which the player's computer can simulate the vessels.</summary>
+        public bool PhysicsLimit(string player, double rate, double clock)
+        {
+            if (!(rate >= 1) || !_players.TryGetValue(player, out var entry)) return false;
+            entry.PhysicsLimit = Math.Min(rate, MaxPhysicsRate);
+            return Update(clock);
+        }
+
         public bool Tick(double clock)
         {
             if (State == SharedClockState.Holding && clock >= _deadline)
@@ -225,7 +247,7 @@ namespace LmpCommon.Time
         private bool Update(double clock)
         {
             if (State == SharedClockState.Proposed && _players.Values.All(p => p.Accepted)) State = SharedClockState.Warping;
-            return State == SharedClockState.Warping && Run(_players.Values.Min(p => p.Rate), clock);
+            return State == SharedClockState.Warping && Run(_players.Values.Min(p => p.Rate(Physics)), clock);
         }
 
         private void End(SharedClockNotice notice, double clock, params string[] players)
@@ -240,9 +262,10 @@ namespace LmpCommon.Time
 
         private bool Run(double rate, double clock)
         {
-            if (rate == Plan.Latest.Rate && Target == Plan.Latest.Target) return false;
+            var physics = Physics && rate > 1;
+            if (rate == Plan.Latest.Rate && Target == Plan.Latest.Target && physics == Plan.Latest.Physics) return false;
             var start = Math.Max(clock + LeadSeconds, Plan.Latest.Start);
-            Plan.Add(new ClockSegment { Start = start, Time = Plan.TimeAt(start), Rate = rate, Target = Target }, clock);
+            Plan.Add(new ClockSegment { Start = start, Time = Plan.TimeAt(start), Rate = rate, Target = Target, Physics = physics }, clock);
             return true;
         }
     }

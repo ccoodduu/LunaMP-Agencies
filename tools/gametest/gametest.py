@@ -1486,6 +1486,77 @@ def warp(games):
     same_time("joining during a warp")
 
 
+def fasttime(games):
+    """Two rockets fly side by side in the upper atmosphere, where a warp on rails is not possible. A asks for 3x and B accepts: for 20 s
+    both games simulate three times as fast. Afterwards the clocks agree, and both see both rockets at the same distance. Then B's
+    computer is too slow, and time runs normally for both instead of leaving B behind."""
+    first, second = games
+    for game in games:
+        launch(game, STATION, "LaunchPad")
+        game.send("orbit", 60)
+        wait(f"{game.name} is in the air", 30, lambda: active(game)["alt"] > 50_000 and not active(game)["packed"], game)
+    rendezvous(first, second)
+    own = [active(game)["id"] for game in games]
+    before = agree(games, "both see two vessels", 20, two_vessels)
+
+    def clocks():
+        return [game.send("clock") for game in games]
+
+    def distances():
+        return first.send("distance", own[1]), second.send("distance", own[0])
+
+    def same_time_and_place(label):
+        time.sleep(3)
+        seen, far = clocks(), distances()
+        apart = abs(seen[0]["difference"] - seen[1]["difference"])
+        print(f"     {label}: clocks {apart * 1000:.0f} ms apart, rockets {far[0]:.2f} m from each other for {first.name}, {far[1]:.2f} m for {second.name}")
+        if apart > 0.1 or any(c["rate"] != 1 or c["index"] != 0 for c in seen):
+            raise AssertionError(f"not the same time after {label}: {seen}")
+        if abs(far[0] - far[1]) > 1:
+            raise AssertionError(f"not the same places after {label}: {far}")
+        if agree(games, "both still see both rockets", 10, two_vessels) != before:
+            raise AssertionError(f"{before} became {crew_and_parts(vessels(first))}")
+
+    def ask_for(index):
+        wait("KSP has no other warp in the air", 10, lambda: first.send("clock")["mode"] == "LOW", first)
+        first.send("rate", index)
+        wait("B is asked", 5, lambda: second.send("clock")["missing"] == [f"Player{second.name}"], second)
+        if any(c["rate"] != 1 for c in clocks()):
+            raise AssertionError(f"time runs faster before B has accepted: {clocks()}")
+        second.send("rate", 1)
+
+    same_time_and_place("before")
+    ask_for(2)
+    wait("both run at 3x", 10, lambda: all(c["rate"] == 3 and c["mode"] == "LOW" for c in clocks()))
+    started = [(time.time(), game.send("clock")["ut"]) for game in games]
+    worst, unlike = 0, 0
+    while time.time() - started[0][0] < 20:
+        worst = max(worst, *(abs(c["planned"]) for c in clocks()))
+        unlike = max(unlike, abs(distances()[0] - distances()[1]))
+        for game in games:
+            if any(not v["loaded"] or v["packed"] for v in vessels(game).values() if v["id"] in own):
+                raise AssertionError(f"{game.name} has a rocket on rails: {vessels(game)}")
+    speeds = [(game.send("clock")["ut"] - ut) / (time.time() - at) for game, (at, ut) in zip(games, started)]
+    print(f"     for 20 s time ran {speeds[0]:.2f}x and {speeds[1]:.2f}x as fast, at most {worst:.2f} s from the plan, distances differed by up to {unlike:.2f} m")
+    if any(abs(speed - 3) > 0.15 for speed in speeds) or worst > 1:
+        raise AssertionError("the games did not follow the plan")
+    second.send("rate", 0)
+    wait("B stopped it for both", 5, lambda: all(c["state"] == "Idle" for c in clocks()))
+    same_time_and_place("20 s at 3x")
+
+    ask_for(3)
+    wait("both run at 4x", 10, lambda: all(c["rate"] == 4 for c in clocks()))
+    second.send("slow", 60)
+    try:
+        wait("B's computer slows down both", 40, lambda: all(c["state"] == "Warping" and c["rate"] == 1 and c["slowest"] == f"Player{second.name}" for c in clocks()))
+    finally:
+        second.send("slow", 0)
+    first.send("rate", 0)
+    wait("A stopped it for both", 5, lambda: all(c["state"] == "Idle" for c in clocks()))
+    time.sleep(10)
+    same_time_and_place("a slow computer")
+
+
 def same_funds(game, other, agency_id):
     """The money in the game of a player is what the server says, and the other player's game knows it."""
     mine = game.send("agency")["funds"]
@@ -1851,7 +1922,7 @@ def split(games):
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc,
     docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, seat, action_groups, aboard, copilot, board,
-    split, goback, quicksave)}
+    split, goback, quicksave, fasttime)}
 
 
 def health(games):

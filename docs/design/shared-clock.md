@@ -32,6 +32,21 @@ rate is above 1x the client counts itself as warping, like today, so positions o
 **Optional mods.** Nothing changes. For mods with other warp rates the rate is sent as a number, and each client sets KSP
 to its highest step that is not faster; the time itself comes from the plan.
 
-**Limits of the first version.** No physics warp (2x to 4x in the atmosphere) in this mode. Stopping at 1000x still passes
-about 300 s, less than KSP's own slow-down. A plan can only be followed as well as the computers' clocks agree, which LMP
+**Faster time in the atmosphere.** KSP's physics warp, 2x to 4x, with the same consent, window and keys: in the air the warp keys ask
+for it by themselves, elsewhere together with the modifier key. It is a second kind of warp in the same plan, a flag of the segment.
+
+- In flight the time does *not* come from the plan here. KSP makes each physics step longer and so moves the vessels itself; a time that is
+  set would run away from them. So the plan only says where the clock has to be, and LMP's correction of small time errors, which makes the
+  game up to 20 % faster or slower, holds the game on it, around the faster rate instead of around 1x. KSP limits how much
+  time one frame may simulate; that limit rises with the rate, or 3x would be 2.4x at 60 frames per second. All start and stop at the same
+  moment of the server clock, so they agree afterwards as well as before. In scenes without physics the time comes from the plan as usual.
+- Another player's loaded vessel moves as always: its game sends where it is, and this game shows it between two of these places, a moment
+  later. Nobody counts as warping, or LMP would stop doing that. Both games run at the same rate, and that moment is longer by the
+  same factor, because a message still needs as much real time on its way.
+- A PC that is too slow falls behind the plan. When it is more than one second behind for two seconds and does not catch up, its game
+  lowers its limit by one step, and so the rate for all, down to 1x if needed. The window names the player. The limit is gone with the end of
+  the warp. A vessel sets no limit, since KSP allows this warp always.
+- A warp on rails that waits at 1x because of somebody in the air makes room for a proposal of the other kind.
+
+**Limits of the first version.** Stopping at 1000x still passes about 300 s, less than KSP's own slow-down. A plan can only be followed as well as the computers' clocks agree, which LMP
 corrects already; after the warp the difference is gone.

@@ -14,6 +14,7 @@ using LmpClient.Systems.VesselProtoSys;
 using LmpClient.Systems.VesselRemoveSys;
 using LmpClient.Systems.VesselResourceSys;
 using LmpClient.Systems.VesselUndockSys;
+using LmpClient.Systems.Warp;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -26,7 +27,11 @@ namespace LmpClient.VesselUtilities
     /// </summary>
     public class VesselCommon
     {
-        public static float PositionAndFlightStateMessageOffsetSec(float targetPingSec) => Mathf.Clamp(NetworkStatistics.PingSec + targetPingSec, 0.250f, 2.5f);
+        /// <summary>
+        /// In game time. While the physics runs faster, more of it passes until a message arrives.
+        /// </summary>
+        public static float PositionAndFlightStateMessageOffsetSec(float targetPingSec) =>
+            Mathf.Clamp(NetworkStatistics.PingSec + targetPingSec, 0.250f, 2.5f) * WarpSystem.Singleton.SharedWarp.PhysicsRate;
 
         public static bool UpdateIsForOwnVessel(Guid vesselId)
         {

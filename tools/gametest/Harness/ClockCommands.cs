@@ -35,6 +35,26 @@ namespace LmpTestHarness
             return null;
         }
 
+        private static int _stepMilliseconds;
+
+        /// <summary>
+        /// Every physics step takes this much longer, as on a computer that is too slow.
+        /// </summary>
+        public static object Slow(string[] args)
+        {
+            _stepMilliseconds = int.Parse(args[0]);
+            return null;
+        }
+
+        [HarmonyPatch(typeof(Planetarium), "FixedUpdate")]
+        private static class SlowComputer
+        {
+            private static void Postfix()
+            {
+                if (_stepMilliseconds > 0) System.Threading.Thread.Sleep(_stepMilliseconds);
+            }
+        }
+
         [HarmonyPatch(typeof(WarpSystem), "GetSubspaceTime")]
         private static class SlowClock
         {
@@ -56,6 +76,7 @@ namespace LmpTestHarness
                 ["planned"] = plan == null ? (object)null : (double)AccessTools.Method(plan.GetType(), "TimeAt").Invoke(plan, new object[] { server }) - ut,
                 ["rate"] = Planetarium.TimeScale,
                 ["index"] = TimeWarp.CurrentRateIndex,
+                ["mode"] = TimeWarp.WarpMode.ToString(),
                 ["subspace"] = WarpSystem.Singleton.CurrentSubspace,
                 ["state"] = Field("State")?.ToString(),
                 ["proposer"] = Field("Proposer"),
