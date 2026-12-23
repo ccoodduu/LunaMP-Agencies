@@ -27,8 +27,6 @@ namespace LmpClient.Systems.Warp
         private const int MaxRateIndexBeforeNewOrbit = 3;
         private const int FramesOnRails = 2;
         private const float SecondsBeforePause = 1;
-        /// <summary>A game that is this far behind the plan, twice in a row and not less, runs on a computer that is too slow</summary>
-        private const double MaxSecondsBehind = 1;
 
         private static readonly MethodInfo OnRailsLimit = AccessTools.Method(typeof(TimeWarp), "getMaxOnRailsRateIdx");
 
@@ -42,9 +40,7 @@ namespace LmpClient.Systems.Warp
         private bool _paused;
         private float _physicsRate = 1;
         private double _physicsLimit = SharedClock.MaxPhysicsRate;
-        private double _lastBehind;
-        private int _timesBehind;
-        private float _nextLagCheck;
+        private readonly LagWatch _lag = new LagWatch();
 
         public static bool Enabled => SettingsSystem.ServerSettings.WarpMode == WarpMode.Shared && MainSystem.NetworkState >= ClientState.Running;
 
@@ -233,19 +229,14 @@ namespace LmpClient.Systems.Warp
         }
 
         /// <summary>
-        /// One hitch does not count: the game runs up to 20 % faster until it is on the plan again.
+        /// The time of the game was set forward because it was too far behind.
         /// </summary>
+        public void TimeWasSkipped(double seconds) => _lag.Skipped(seconds);
+
         private void CheckLag(double rate, double clock)
         {
-            if (rate <= 1 || Time.unscaledTime < _nextLagCheck) return;
-            _nextLagCheck = Time.unscaledTime + 1;
-            var behind = _plan.TimeAt(clock) - Planetarium.GetUniversalTime();
-            _timesBehind = behind > MaxSecondsBehind && behind > _lastBehind - 0.1 * rate ? _timesBehind + 1 : 0;
-            _lastBehind = behind;
-            if (_timesBehind < 2) return;
-            LunaLog.Log($"[LMP]: {behind:F1} s behind at {rate}x, this computer is too slow for it");
-            _timesBehind = 0;
-            _nextLagCheck += 2;
+            if (!_lag.IsTooSlow(rate, _plan.TimeAt(clock) - Planetarium.GetUniversalTime(), Time.unscaledTime)) return;
+            LunaLog.Log($"[LMP]: This computer is too slow for {rate}x");
             SetPhysicsLimit(TimeWarp.fetch.physicsWarpRates.Where(r => r < rate).DefaultIfEmpty(1).Max());
         }
 

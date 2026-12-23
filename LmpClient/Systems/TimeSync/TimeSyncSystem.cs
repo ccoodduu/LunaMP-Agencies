@@ -165,6 +165,7 @@ namespace LmpClient.Systems.TimeSync
                 else if (Math.Abs(currentError) > MaxPhysicsClockMsError)
                 {
                     LunaLog.LogWarning($"[LMP] Adjusted time from: {UniversalTime} to: {targetTime} due to error: {currentError}");
+                    WarpSystem.Singleton.SharedWarp.TimeWasSkipped(targetTime - UniversalTime);
                     SetGameTime(targetTime);
                 }
             }

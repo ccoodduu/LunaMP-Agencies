@@ -44,6 +44,7 @@ for it by themselves, elsewhere together with the modifier key. It is a second k
   later. Nobody counts as warping, or LMP would stop doing that. Both games run at the same rate, and that moment is longer by the
   same factor, because a message still needs as much real time on its way. The places are sent as often as before in real time.
 - A PC that is too slow falls behind the plan. When it is more than one second behind for two seconds and does not catch up, its game
+  (which counts the seconds by which LMP sets its clock forward meanwhile)
   lowers its limit by one step, and so the rate for all, down to 1x if needed. The window names the player. The limit is gone with the end of
   the warp. A vessel sets no limit, since KSP allows this warp always.
 - A warp on rails that waits at 1x because of somebody in the air makes room for a proposal of the other kind.
