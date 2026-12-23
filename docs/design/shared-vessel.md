@@ -56,6 +56,10 @@ back where you were.
 - The passenger who boards sends the whole vessel, but only the pilot decides about it. The pilot's game takes the kerbal and the
   experiments it brought out of that copy, keeps its own parts, fuel, maneuvers and target, and sends its own vessel. If the
   part that was boarded has left the vessel since then, the kerbal is in that part.
+- Every other game takes the kerbal and those experiments in place as well. When the kerbal also moved experiments or cargo on the hull before,
+  it loads the whole copy. Otherwise these would be gone as soon as that player flies.
+- The vessel can have docked to another one a moment before, and the passenger's game does not know yet. The server refuses that copy, and the
+  passenger's game sends the merged vessel when it hears of the docking.
 - The kerbal lock goes to the player who updates the vessel.
 - With FreeIva, a hatch is a way without a cut, for this player and for those who watch: [hatch.md](hatch.md).
 - With tooling, the server accepts the EVA and the boarding of a player's own kerbal also while a player of the same agency flies.
