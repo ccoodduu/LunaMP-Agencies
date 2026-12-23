@@ -1783,7 +1783,7 @@ def steam_password(games):
     steam_state(guest, "is asked", 10, lambda s: s["question"])
     guest.send("steam", "answer", "Join")
     arrives(guest)
-    saved = (guest.install / "saves/gametest-alone/persistent.sfs").read_text(errors="replace").count("name = Jumping Flea")
+    saved = (guest.install / "saves/gametest-alone/persistent.sfs").read_text(errors="replace").count("sit = PRELAUNCH")
     print(f"     vessels in the game that {guest.name} left: {saved}")
     if saved != 1:
         raise AssertionError("the flight of the guest's own game was not saved")
