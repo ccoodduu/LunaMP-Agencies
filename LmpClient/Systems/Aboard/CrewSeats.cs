@@ -218,6 +218,9 @@ namespace LmpClient.Systems.Aboard
             var body = kerbal.KerbalRef;
             if (kerbal.seat == null)
             {
+                // The camera inside hangs on the body whose eyes it shows, and goes with it.
+                var camera = CameraManager.Instance;
+                if (body != null && camera.currentCameraMode == CameraManager.CameraMode.IVA && camera.IVACameraActiveKerbal == body) camera.SetCameraFlight();
                 if (body != null) Object.Destroy(body.gameObject);
                 kerbal.KerbalRef = null;
             }
