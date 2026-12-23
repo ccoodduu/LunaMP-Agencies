@@ -6,7 +6,8 @@ namespace LmpCommon.Craft
 {
     /// <summary>
     /// Two players changed the same craft at the same moment. Puts what we changed on top of what the other one made of it, part by part.
-    /// How a part hangs on another one (parent, node and place) is one value, and so are the stages of the whole craft.
+    /// How a part hangs on another one (parent, node and place) is one value, for the part and its symmetry counterparts together. So are the
+    /// stages of the whole craft.
     /// </summary>
     public class CraftMerge
     {
@@ -17,6 +18,22 @@ namespace LmpCommon.Craft
         /// <summary>The craft from which the merged one takes how a part hangs. Has no entry for a part that is gone.</summary>
         private readonly Dictionary<string, CraftParts> _source = new Dictionary<string, CraftParts>();
         private readonly string _root;
+
+        /// <summary>
+        /// A part with its symmetry counterparts. When a player picks up one of them, KSP deletes the others, and makes new ones with new numbers
+        /// for the new place. So one player decides for all of them.
+        /// </summary>
+        private class Family
+        {
+            /// <summary>Those that were on the craft before</summary>
+            public readonly List<string> Old = new List<string>();
+
+            /// <summary>The craft that decides, or null when a player has removed the parts</summary>
+            public CraftParts Winner;
+        }
+
+        /// <summary>By each old part</summary>
+        private readonly Dictionary<string, Family> _families = new Dictionary<string, Family>();
 
         /// <summary>The merged craft</summary>
         public string Craft { get; }
@@ -41,7 +58,9 @@ namespace LmpCommon.Craft
             _before = new CraftParts(before);
             _mine = new CraftParts(ours);
             _theirs = new CraftParts(others);
-            foreach (var id in _theirs.Order.Union(_mine.Order).Where(IsKept)) _source[id] = IsHungByUs(id) ? _mine : _theirs;
+            foreach (var id in _theirs.Order.Union(_mine.Order).Where(id => !_before.Has(id))) _source[id] = _mine.Has(id) ? _mine : _theirs;
+            FindFamilies();
+            foreach (var family in _families.Values.Distinct()) Decide(family, WinnerOf(family));
 
             var newRoot = _mine.Root != _before.Root;
             _root = newRoot ? _mine.Root : _theirs.Root;
@@ -55,7 +74,8 @@ namespace LmpCommon.Craft
             var withoutPlace = new HashSet<string>();
             while (FreeOneNode(withoutPlace) || ConnectOne()) { }
             var connected = Connected();
-            withoutPlace.UnionWith(_mine.Order.Where(id => IsOnlyOurs(id) && !connected.Contains(id)));
+            var twins = new HashSet<string>(_families.Values.Distinct().SelectMany(family => TwinsOf(family, _mine)));
+            withoutPlace.UnionWith(_mine.Order.Where(id => IsOnlyOurs(id) && !connected.Contains(id) && !twins.Contains(id)));
             WithoutPlace = OuterParts(withoutPlace);
 
             var merged = new CraftNode { Name = others.Name, Values = MergeValues(before.Values, ours.Values, others.Values) };
@@ -74,11 +94,59 @@ namespace LmpCommon.Craft
 
         private bool IsOnlyOurs(string id) => !_before.Has(id) && !_theirs.Has(id);
 
-        private bool IsKept(string id) => _mine.Has(id) && _theirs.Has(id) || !_before.Has(id);
-
-        private bool IsHungByUs(string id) => !_theirs.Has(id) || _mine.Has(id) && (!_before.Has(id) || !_mine.HangsAsIn(_before, id));
-
         private string ParentOf(string id) => id == _root ? null : _source[id].ParentOf(id);
+
+        #region Families
+
+        private void FindFamilies()
+        {
+            foreach (var first in _before.Order.Where(id => !_families.ContainsKey(id)))
+            {
+                var family = new Family();
+                var next = new Stack<string>(new[] { first });
+                while (next.Count > 0)
+                {
+                    var id = next.Pop();
+                    if (!_before.Has(id) || _families.ContainsKey(id)) continue;
+                    _families.Add(id, family);
+                    family.Old.Add(id);
+                    foreach (var other in _before.Nodes[id].All(CraftParts.Symmetry)) next.Push(other);
+                }
+            }
+        }
+
+        /// <summary>The new counterparts that a player has made</summary>
+        private IEnumerable<string> TwinsOf(Family family, CraftParts craft) => family.Old.Where(craft.Has)
+            .SelectMany(id => craft.Nodes[id].All(CraftParts.Symmetry)).Where(id => craft.Has(id) && !_before.Has(id)).Distinct();
+
+        private CraftParts WinnerOf(Family family)
+        {
+            if (!family.Old.Any(_mine.Has) || !family.Old.Any(_theirs.Has)) return null;
+            return family.Old.Any(id => !_mine.Has(id) || !_mine.HangsAsIn(_before, id)) || TwinsOf(family, _mine).Any() ? _mine : _theirs;
+        }
+
+        private void Decide(Family family, CraftParts winner)
+        {
+            family.Winner = winner;
+            foreach (var loser in new[] { _mine, _theirs }.Where(craft => craft != winner))
+                foreach (var id in family.Old.Concat(TwinsOf(family, loser))) _source.Remove(id);
+            if (winner == null) return;
+            foreach (var id in family.Old.Where(winner.Has).Concat(TwinsOf(family, winner))) _source[id] = winner;
+        }
+
+        /// <summary>
+        /// Lets the other player decide, also for the counterparts that hang on these parts.
+        /// </summary>
+        private void TurnOver(Family family)
+        {
+            var winner = family.Winner == _mine ? _theirs : _mine;
+            var branch = family.Old.SelectMany(id => _mine.Branch(id).Concat(_theirs.Branch(id))).Where(_families.ContainsKey).Select(id => _families[id]).Distinct();
+            foreach (var other in branch.Where(f => f.Winner != null && f != family && (f.Old.Count > 1 || TwinsOf(f, _mine).Concat(TwinsOf(f, _theirs)).Any())).ToList())
+                Decide(other, winner);
+            Decide(family, winner);
+        }
+
+        #endregion
 
         #region Connections
 
@@ -104,7 +172,9 @@ namespace LmpCommon.Craft
                     // KSP puts only one part on a node, so they come from different players and ours is the second one.
                     var ours = _source[id] == _mine ? id : _source[first] == _mine ? first : null;
                     if (ours == null) continue;
-                    if (_theirs.Has(ours)) _source[ours] = _theirs;
+                    var family = _families.Values.FirstOrDefault(f => f.Winner == _mine && (f.Old.Contains(ours) || TwinsOf(f, _mine).Contains(ours)));
+                    if (family != null) TurnOver(family);
+                    else if (_theirs.Has(ours)) _source[ours] = _theirs;
                     else
                     {
                         _source.Remove(ours);
@@ -125,12 +195,12 @@ namespace LmpCommon.Craft
         private bool ConnectOne()
         {
             var connected = Connected();
-            foreach (var id in _theirs.Order.Where(id => _source.ContainsKey(id) && _mine.Has(id) && !connected.Contains(id)))
+            foreach (var family in _families.Values.Distinct().Where(f => f.Winner != null && f.Old.Any(id => _source.ContainsKey(id) && !connected.Contains(id))))
             {
-                var other = _source[id] == _mine ? _theirs : _mine;
-                if (other.ParentOf(id) is string parent && connected.Contains(parent) && _tried.Add(id + (other == _mine)))
+                var other = family.Winner == _mine ? _theirs : _mine;
+                if (family.Old.Any(id => other.ParentOf(id) is string parent && connected.Contains(parent)) && _tried.Add(family.Old[0] + (other == _mine)))
                 {
-                    _source[id] = other;
+                    TurnOver(family);
                     return true;
                 }
             }
@@ -192,10 +262,12 @@ namespace LmpCommon.Craft
                 part.Nodes = WithForeignModules(MergeLists(_before.Nodes[id].Nodes, _mine.Nodes[id].Nodes, _theirs.Nodes[id].Nodes, NodeKeys,
                     (a, b) => a.ToString() == b.ToString()), _theirs.Nodes[id].Nodes);
                 Take(part, _source[id].Nodes[id], CraftParts.IsAttachment);
+                TakeSymmetry(part, _source[id].Nodes[id]);
                 Take(part, stages.Nodes[id], StageKeys.Contains);
             }
 
-            part.Values.RemoveAll(v => v.Key == CraftParts.Symmetry && !connected.Contains(v.Value));
+            // Both must know of each other, or KSP deletes only one of them later.
+            part.Values.RemoveAll(v => v.Key == CraftParts.Symmetry && !(connected.Contains(v.Value) && _source[v.Value].Nodes[v.Value].All(CraftParts.Symmetry).Contains(id)));
             Hang(part, id, children[id]);
             return part;
         }
@@ -254,6 +326,15 @@ namespace LmpCommon.Craft
             var moved = CraftPlace.Of(part).MovedAlong(oldParent, newParent);
             part.Values[part.Values.FindIndex(v => v.Key == "pos")] = new KeyValuePair<string, string>("pos", moved.Position);
             part.Values[part.Values.FindIndex(v => v.Key == "rot")] = new KeyValuePair<string, string>("rot", moved.Rotation);
+        }
+
+        private static void TakeSymmetry(CraftNode part, CraftNode from)
+        {
+            var place = part.Values.FindIndex(v => v.Key == CraftParts.Symmetry);
+            if (place < 0) place = part.Values.FindIndex(v => v.Key == CraftParts.SurfaceNode || v.Key == CraftParts.StackNode);
+            if (place < 0) place = part.Values.Count;
+            part.Values.RemoveAll(v => v.Key == CraftParts.Symmetry);
+            part.Values.InsertRange(place, from.Values.Where(v => v.Key == CraftParts.Symmetry));
         }
 
         /// <summary>

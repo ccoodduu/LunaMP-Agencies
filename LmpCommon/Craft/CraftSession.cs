@@ -42,6 +42,11 @@ namespace LmpCommon.Craft
         /// <summary>All parts that were ever on the common craft, as they were there last</summary>
         private readonly Dictionary<string, CraftNode> _known = new Dictionary<string, CraftNode>();
 
+        /// <summary>
+        /// New counterparts of our game, and the part on the common craft that they are copies of. A copy can be copied again before we send it.
+        /// </summary>
+        private readonly Dictionary<string, string> _origins = new Dictionary<string, string>();
+
         /// <summary>Zero before the server has answered</summary>
         public int Number { get; private set; }
 
@@ -69,7 +74,11 @@ namespace LmpCommon.Craft
             _ownChanges.Add(new Change { Before = _shown, After = craft });
             if (_ownChanges.Count > MaxUndo) _ownChanges.RemoveAt(0);
             _shown = craft;
+            foreach (var part in CraftNode.Parse(craft).Nodes.Where(n => n.Name == CraftParts.Part && OriginOf(n[CraftParts.Id]) == null))
+                if (part.All(CraftParts.Symmetry).Select(OriginOf).FirstOrDefault(id => id != null) is string origin) _origins[part[CraftParts.Id]] = origin;
         }
+
+        private string OriginOf(string id) => _known.ContainsKey(id) ? id : _origins.TryGetValue(id, out var origin) ? origin : null;
 
         /// <summary>
         /// Our change to send now, based on <see cref="Number"/>, or null. One change is under way at a time, so a slow connection skips the
@@ -92,15 +101,16 @@ namespace LmpCommon.Craft
         }
 
         /// <summary>
-        /// A part that was gone and comes back comes from our game, without the settings of mods that it does not have.
+        /// A part that was gone and comes back comes from our game, without the settings of mods that it does not have. So does the new
+        /// counterpart that KSP makes of a part with symmetry.
         /// </summary>
         private string WithForeignModules(string changed)
         {
             var craft = CraftNode.Parse(changed);
             var parts = new CraftParts(craft);
             var common = new CraftParts(CraftNode.Parse(_common));
-            foreach (var id in parts.Order.Where(id => !common.Has(id) && _known.ContainsKey(id)))
-                parts.Nodes[id].Nodes = CraftMerge.WithForeignModules(parts.Nodes[id].Nodes, _known[id].Nodes);
+            foreach (var id in parts.Order.Where(id => !common.Has(id)))
+                if (OriginOf(id) is string origin) parts.Nodes[id].Nodes = CraftMerge.WithForeignModules(parts.Nodes[id].Nodes, _known[origin].Nodes);
             return craft.ToString();
         }
 

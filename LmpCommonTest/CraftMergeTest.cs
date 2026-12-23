@@ -261,10 +261,7 @@ namespace LmpCommonTest
         public void TheCounterpartsOfAHeldPartComeBackWithIt()
         {
             var before = Rocket();
-            Put(before, "fin_7", "tank_2", "1,8,0");
-            Put(before, "fin_9", "tank_2", "-1,8,0");
-            Part(before, "fin_7").Values.Add(new KeyValuePair<string, string>("sym", "fin_9"));
-            Part(before, "fin_9").Values.Add(new KeyValuePair<string, string>("sym", "fin_7"));
+            PutPair(before, "fin_7", "fin_9", "tank_2", 8);
 
             var craft = new SharedCraft("Ann", before.ToString());
             craft.Join("Bob");
@@ -273,6 +270,33 @@ namespace LmpCommonTest
             Assert.IsTrue(craft.Leave("Ann"));
             Assert.AreEqual(before.ToString(), craft.Craft);
             Assert.AreEqual(3, craft.Number);
+        }
+
+        /// <summary>
+        /// KSP deletes the counterpart when a player picks up one of a pair, and makes a new one with a new number for the new place.
+        /// </summary>
+        [TestMethod]
+        [DataRow("fin_7", "fin_7")]
+        [DataRow("fin_7", "fin_9")]
+        public void APairThatBothMoveStaysAPair(string mineMoves, string theirsMove)
+        {
+            var common = Rocket();
+            PutPair(common, "fin_7", "fin_9", "tank_2", 8);
+            CraftNode Moved(string moved, string twin, double height)
+            {
+                var craft = CraftNode.Parse(common.ToString());
+                Remove(craft, "fin_7");
+                Remove(craft, "fin_9");
+                PutPair(craft, moved, twin, "pod_1", height);
+                return craft;
+            }
+
+            var merged = Merge(common, Moved(mineMoves, "fin_11", 10), Moved(theirsMove, "fin_12", 9));
+
+            CollectionAssert.AreEquivalent(new[] { "pod_1", "tank_2", "engine_3", mineMoves, "fin_11" }, Ids(merged));
+            Assert.AreEqual("fin_11", Part(merged, mineMoves).All("sym").Single());
+            Assert.AreEqual(mineMoves, Part(merged, "fin_11").All("sym").Single());
+            Assert.AreEqual("1,10,0", Part(merged, mineMoves)["pos"]);
         }
 
         [TestMethod]
@@ -350,6 +374,14 @@ PART
             foreach (var value in new[] { "part=" + id, "pos=" + position, "rot=0,0,0,1", "istg=0", $"srfN=srfAttach,{parent},,0|0|0" })
                 part.Values.Add(new KeyValuePair<string, string>(value.Substring(0, value.IndexOf('=')), value.Substring(value.IndexOf('=') + 1)));
             craft.Nodes.Add(part);
+        }
+
+        private static void PutPair(CraftNode craft, string id, string twin, string parent, double height)
+        {
+            Put(craft, id, parent, $"1,{height},0");
+            Put(craft, twin, parent, $"-1,{height},0");
+            Part(craft, id).Values.Add(new KeyValuePair<string, string>("sym", twin));
+            Part(craft, twin).Values.Add(new KeyValuePair<string, string>("sym", id));
         }
 
         private static void PutBelow(CraftNode craft, string id, string parent)

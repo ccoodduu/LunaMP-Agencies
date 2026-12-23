@@ -133,6 +133,35 @@ namespace LmpCommonTest
             Assert.IsTrue(conflicts > 5, $"Only {conflicts} times two players used the same node");
         }
 
+        /// <summary>
+        /// Nobody removes a part and everybody places with symmetry, so each pair has two parts in the end, whoever moved it at the same moment.
+        /// Nothing hangs on a pair: KSP would delete that together with the counterpart.
+        /// </summary>
+        [TestMethod]
+        public void APairStaysAPair()
+        {
+            for (var seed = 0; seed < 60; seed++)
+            {
+                var world = new World(seed, 2 + seed % 3);
+                world.Play(80, player =>
+                {
+                    switch (world.Random.Next(5))
+                    {
+                        case 0: player.Add(world.Random, false); break;
+                        case 1: player.AddPair(world.Random); break;
+                        case 2: player.Move(world.Random); break;
+                        default: player.MovePair(world.Random); break;
+                    }
+                });
+                world.Settle();
+
+                AssertSameWholeCraft(world, seed);
+                var pairs = Parts(world.Server.Craft).Where(p => p["pair"] != null).GroupBy(p => p["pair"]).Select(g => $"{g.Key}: {g.Count()}").ToArray();
+                var inHand = world.Players.SelectMany(p => p.Hand).Select(p => p["pair"]).ToArray();
+                CollectionAssert.AreEquivalent(world.Players.SelectMany(p => p.Pairs).Except(inHand).Select(p => $"{p}: 2").ToArray(), pairs, $"Seed {seed}");
+            }
+        }
+
         [TestMethod]
         public void TheCraftStaysWholeWhateverPlayersDo()
         {
@@ -141,7 +170,7 @@ namespace LmpCommonTest
                 var world = new World(seed, 2 + seed % 3);
                 world.Play(100, player =>
                 {
-                    switch (world.Random.Next(12))
+                    switch (world.Random.Next(15))
                     {
                         case 0: player.Move(world.Random); break;
                         case 1: player.Reattach(world.Random); break;
@@ -150,6 +179,9 @@ namespace LmpCommonTest
                         case 4: player.Hand.Clear(); break;
                         case 5: player.Undo(); break;
                         case 6: player.NewRoot(world.Random); break;
+                        case 8:
+                        case 9: player.AddPair(world.Random); break;
+                        case 10: player.MovePair(world.Random); break;
                         case 7 when world.Players.Count > 2 && world.Random.Next(4) == 0: world.Leave(player); break;
                         default: player.Add(world.Random); break;
                     }
@@ -172,6 +204,9 @@ namespace LmpCommonTest
             }
 
             var parts = Parts(world.Server.Craft).ToDictionary(p => p["part"]);
+            foreach (var part in parts.Values)
+                foreach (var other in part.All("sym")) Assert.IsTrue(parts[other].All("sym").Contains(part["part"]), $"Seed {seed}: {part["part"]} and {other}");
+            foreach (var pair in parts.Values.Where(p => p["pair"] != null).GroupBy(p => p["pair"])) Assert.IsTrue(pair.Count() <= 2, $"Seed {seed}: {pair.Count()} of a pair");
             foreach (var part in parts.Values)
             {
                 Assert.IsTrue(part.Nodes.Any(m => m["name"] == part["madeWith"]), $"Seed {seed}: {part["part"]} has lost the settings of a mod");
@@ -291,6 +326,9 @@ namespace LmpCommonTest
             public int Returned;
             public string HandSent = string.Empty;
 
+            /// <summary>The pairs that this player has made</summary>
+            public readonly List<string> Pairs = new List<string>();
+
             /// <summary>Branches of parts that are not on the craft</summary>
             public readonly List<CraftNode> Hand = new List<CraftNode>();
             public readonly Queue<(int Number, string Author, string Craft)> FromServer = new Queue<(int, string, string)>();
@@ -321,6 +359,7 @@ namespace LmpCommonTest
                 var before = CraftNode.Parse(old);
                 foreach (var id in withoutPlace)
                 {
+                    if (!before.Nodes.Any(n => n["part"] == id)) continue; // It went with its counterpart.
                     Returned++;
                     Hand.AddRange(Take(before, before.Nodes.Single(n => n["part"] == id)));
                 }
@@ -373,11 +412,57 @@ namespace LmpCommonTest
                 return module;
             }
 
-            public string Add(Random random)
+            public string Add(Random random, bool alsoOnPairs = true)
             {
                 var id = "part_" + ++_parts;
-                Change(craft => Attach(craft, new List<CraftNode> { NewPart(id, Somewhere(random), Name) }, random));
+                Change(craft => Attach(craft, new List<CraftNode> { NewPart(id, Somewhere(random), Name) }, random, alsoOnPairs));
                 return id;
+            }
+
+            public void AddPair(Random random) => Change(craft =>
+            {
+                var part = NewPart("part_" + ++_parts, Somewhere(random), Name);
+                Set(part, "pair", part["part"]);
+                Pairs.Add(part["part"]);
+                AttachPair(craft, new List<CraftNode> { part }, random);
+            });
+
+            /// <summary>
+            /// Takes any of the two that the others know. KSP deletes the other one and makes a new one at the new place. When both players moved
+            /// a pair and then its new half before anything was sent, nothing would tell that the four parts are one pair.
+            /// </summary>
+            public void MovePair(Random random) => Change(craft =>
+            {
+                var pairs = craft.Nodes.Where(n => n.All("sym").Any() && Session.TakenOff(new[] { n["part"] }).Any()).ToList();
+                if (pairs.Count == 0) return;
+                var branch = Take(craft, pairs[random.Next(pairs.Count)]);
+                Set(branch[0], "pos", Somewhere(random));
+                AttachPair(craft, branch, random);
+            });
+
+            private static void AttachPair(CraftNode craft, List<CraftNode> branch, Random random)
+            {
+                var parents = craft.Nodes.Where(n => n["pair"] == null).ToList();
+                if (parents.Count == 0) parents = craft.Nodes.ToList();
+                var parent = parents[random.Next(parents.Count)];
+                var twins = branch.Select(part => CraftNode.Parse(new CraftNode { Nodes = { part } }.ToString()).Nodes[0]).ToList();
+                var numbers = branch.ToDictionary(part => part["part"], _ => "part_" + ++_parts);
+                foreach (var twin in twins)
+                    twin.Values = twin.Values.Select(v => new KeyValuePair<string, string>(v.Key, v.Key == "pair" || v.Key == "madeWith" ? v.Value :
+                        numbers.Aggregate(v.Value, (text, n) => System.Text.RegularExpressions.Regex.Replace(text, $@"\b{n.Key}\b", n.Value)))).ToList();
+                for (var i = 0; i < branch.Count; i++)
+                {
+                    branch[i].Values.Add(new KeyValuePair<string, string>("sym", twins[i]["part"]));
+                    twins[i].Values.Add(new KeyValuePair<string, string>("sym", branch[i]["part"]));
+                }
+
+                Set(twins[0], "pos", string.Join(",", twins[0]["pos"].Split(',').Select((n, i) => i == 0 ? "-" + n : n)));
+                foreach (var side in new[] { branch, twins })
+                {
+                    parent.Values.Add(new KeyValuePair<string, string>("link", side[0]["part"]));
+                    Set(side[0], "srfN", "srfAttach," + parent["part"]);
+                    craft.Nodes.AddRange(side);
+                }
             }
 
             public void Move(Random random) => Change(craft => Set(Any(craft, random), "pos", Somewhere(random)));
@@ -423,6 +508,12 @@ namespace LmpCommonTest
                     child = part;
                     part = parent;
                 }
+
+                // KSP ends the symmetry of parts that are no longer the same.
+                var parents = craft.Nodes.SelectMany(n => n.All("link").Select(id => new { id, parent = n })).ToDictionary(l => l.id, l => l.parent);
+                bool IsPair(CraftNode part) => part.All("sym").FirstOrDefault() is string id && parents.TryGetValue(id, out var other) && parents.TryGetValue(part["part"], out var own) &&
+                                               (own == other || own.All("sym").Contains(other["part"]) && IsPair(own));
+                foreach (var part in craft.Nodes.Where(n => !IsPair(n)).ToList()) part.Values.RemoveAll(v => v.Key == "sym");
             });
 
             private static CraftNode AnyButRoot(CraftNode craft, Random random)
@@ -437,9 +528,10 @@ namespace LmpCommonTest
             private static string Somewhere(Random random) => $"{random.Next(9)},{random.Next(9)},{random.Next(9)}";
 
             /// <summary>On a free node below another part, otherwise on its surface</summary>
-            private static void Attach(CraftNode craft, List<CraftNode> branch, Random random)
+            private static void Attach(CraftNode craft, List<CraftNode> branch, Random random, bool alsoOnPairs = true)
             {
                 CraftNode parent = Any(craft, random), part = branch[0];
+                while (!alsoOnPairs && parent["pair"] != null) parent = Any(craft, random);
                 parent.Values.Add(new KeyValuePair<string, string>("link", part["part"]));
                 if (random.Next(2) == 0 && parent.All("attN").Contains("bottom,Null_0_0|-1|0") && part.All("attN").Contains("top,Null_0_0|1|0"))
                 {
@@ -459,7 +551,7 @@ namespace LmpCommonTest
             private static void Free(CraftNode part, string other) => part.Values = part.Values.Select(v =>
                 new KeyValuePair<string, string>(v.Key, v.Key == "attN" ? v.Value.Replace("," + other + "_", ",Null_0_") : v.Value)).ToList();
 
-            /// <summary>Takes the part off with all that hangs on it.</summary>
+            /// <summary>Takes the part off with all that hangs on it. KSP deletes the counterparts.</summary>
             private static List<CraftNode> Take(CraftNode craft, CraftNode part)
             {
                 var parent = craft.Nodes.FirstOrDefault(n => n.All("link").Contains(part["part"]));
@@ -474,6 +566,11 @@ namespace LmpCommonTest
                 var taken = new List<CraftNode> { part };
                 for (var i = 0; i < taken.Count; i++) taken.AddRange(taken[i].All("link").Select(child => craft.Nodes.Single(n => n["part"] == child)));
                 foreach (var one in taken) craft.Nodes.Remove(one);
+
+                foreach (var other in part.All("sym").ToList())
+                    if (craft.Nodes.SingleOrDefault(n => n["part"] == other) is CraftNode counterpart) Take(craft, counterpart);
+                foreach (var one in taken) one.Values.RemoveAll(v => v.Key == "sym");
+                foreach (var one in craft.Nodes) one.Values.RemoveAll(v => v.Key == "sym" && !craft.Nodes.Any(n => n["part"] == v.Value));
                 return taken;
             }
         }
