@@ -27,10 +27,14 @@ namespace Server.System.Vessel
 
         /// <summary>
         /// KSP empties the plan when a scene ends and fills it node by node when a vessel opens. A vessel that is sent then has a wrong one.
+        /// True when the received vessel had another plan.
         /// </summary>
-        internal static void KeepFlightPlan(Guid vesselId, Classes.Vessel received)
+        internal static bool KeepFlightPlan(Guid vesselId, Classes.Vessel received)
         {
-            if (VesselStoreSystem.CurrentVessels.TryGetValue(vesselId, out var stored)) received.FlightPlan = stored.FlightPlan;
+            if (!VesselStoreSystem.CurrentVessels.TryGetValue(vesselId, out var stored) || stored.FlightPlan == received.FlightPlan) return false;
+
+            received.FlightPlan = stored.FlightPlan;
+            return true;
         }
 
         private static ConfigNode FlightPlanNode(PlannedManeuver[] maneuvers)

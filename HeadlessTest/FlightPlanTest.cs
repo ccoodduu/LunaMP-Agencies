@@ -63,6 +63,36 @@ public class FlightPlanTest
     }
 
     /// <summary>
+    /// The game that docks sends the joined vessel, often without the plan of the station that somebody else saved there.
+    /// </summary>
+    [TestMethod]
+    public async Task ThePlanOfAStationSurvivesADockingAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        var token = deadline.Token;
+        await using var server = await ServerProcess.StartAsync(TestContext, token, settings => settings.AgencyVesselOwnership = true);
+        await using var pilot = Bot("Pilot");
+        await using var other = Bot("Other");
+        await pilot.ConnectAsync(server.Port, token);
+        await other.ConnectAsync(server.Port, token);
+        Guid station = Guid.NewGuid(), ship = Guid.NewGuid();
+        foreach (var (vessel, part) in new[] { (station, 1001u), (ship, 2001u) })
+        {
+            pilot.UploadVessel(vessel, AgencyVesselOwnershipTest.FixtureVessel(vessel, "Craft", part));
+            await other.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == vessel, token);
+        }
+        pilot.SendPlan(station, new PlannedManeuver(5000, 0, 0, 860));
+        await SavedPlanAsync(other, station, "5000 0,0,860", token);
+        pilot.AcquireControl(ship);
+        await other.WaitForAsync<ControlSnapshot>(s => s.VesselId == ship && s.Granted, token);
+
+        pilot.CompleteDock(Guid.NewGuid(), Guid.Empty, station, 1001, ship, 2001, AgencyVesselOwnershipTest.FixtureVessel(station, "Docked", 1001, 2001));
+        var docked = await other.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == station && s.Text.Contains("uid = 2001"), token);
+        StringAssert.Contains(docked.Text, "dV = 0,0,860");
+        await SavedPlanAsync(other, station, "5000 0,0,860", token);
+    }
+
+    /// <summary>
     /// What a player gets who joins now. The server writes it down after it passed it on.
     /// </summary>
     private static async Task SavedPlanAsync(BotClient bot, Guid vessel, string expected, CancellationToken token)
