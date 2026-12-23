@@ -92,6 +92,9 @@ namespace LmpTestHarness
             _verbs["decouple"] = AboardCommands.Decouple;
             _verbs["rebuild"] = _ => AboardCommands.Rebuild();
             _verbs["agency"] = _ => AgencyCommands.State();
+            _verbs["share"] = AgencyCommands.ShareCraft;
+            _verbs["agencysend"] = AgencyCommands.Send;
+            _verbs["acceptcontract"] = _ => AgencyCommands.AcceptContract();
             _verbs["clicksite"] = AgencyCommands.ClickLaunchSite;
             _verbs["editor"] = _ => DlcCommands.Editor();
             _verbs["hiddenparts"] = _ => DlcCommands.HiddenParts();
@@ -197,6 +200,7 @@ namespace LmpTestHarness
             info["engines"] = !vessel.loaded ? null : vessel.FindPartModulesImplementing<ModuleEngines>()
                 .Select(e => new Dictionary<string, object> { ["ignited"] = e.EngineIgnited, ["throttle"] = e.currentThrottle }).ToList();
 
+            info["visible"] = AgencyCommands.CanSee(vessel);
             info["fairings"] = VesselCommands.Fairings(vessel);
 
             var eva = vessel.loaded ? vessel.FindPartModuleImplementing<KerbalEVA>() : null;
