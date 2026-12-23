@@ -106,7 +106,7 @@ namespace LmpClient.Harmony
                 Diagnostics.PlaytestDiagnostics.Write("client.trade.launch",()=> $"allowed=true fingerprint={ToolingPolicy.Fingerprint(manifest)} entitlement={license}");
                 return true;
             }
-            catch(Exception e){Diagnostics.PlaytestDiagnostics.Write("client.trade.launch",()=> $"allowed=false reason={e.Message}");ScreenMessages.PostScreenMessage(e.Message,6f,ScreenMessageStyle.UPPER_CENTER);return false;}
+            catch(Exception e){LunaLog.Log("[LMP]: Launch refused: "+e.Message);Diagnostics.PlaytestDiagnostics.Write("client.trade.launch",()=> $"allowed=false reason={e.Message}");ScreenMessages.PostScreenMessage(e.Message,6f,ScreenMessageStyle.UPPER_CENTER);return false;}
         }
     }
 }

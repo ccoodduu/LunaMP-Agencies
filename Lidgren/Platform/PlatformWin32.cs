@@ -29,7 +29,16 @@ namespace Lidgren.Network
 			if (computerProperties == null)
 				return null;
 
-			var nics = NetworkInterface.GetAllNetworkInterfaces();
+			NetworkInterface[] nics;
+			try
+			{
+				nics = NetworkInterface.GetAllNetworkInterfaces();
+			}
+			catch (NetworkInformationException)
+			{
+				// .NET in Wine
+				return null;
+			}
 			if (nics == null || nics.Length < 1)
 				return null;
 

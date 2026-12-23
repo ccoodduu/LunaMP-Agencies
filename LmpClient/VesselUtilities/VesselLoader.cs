@@ -84,6 +84,7 @@ namespace LmpClient.VesselUtilities
 
             try
             {
+                CrewSeats.KeepOutside(newProto);
                 //Wire-side DiscoveryInfo defenders for newProto already ran in
                 //VesselSerializer.CreateSafeProtoVesselFromConfigNode. We deliberately
                 //do NOT call EnsureSafeDiscoveryInfo here: that pass exists to keep
@@ -708,6 +709,8 @@ namespace LmpClient.VesselUtilities
             if (HighLogic.CurrentGame?.flightState == null)
                 return VesselLoadOutcome.Failed;
 
+            CrewSeats.KeepOutside(vesselProto);
+
             var reloadingOwnVessel = FlightGlobals.ActiveVessel && vesselProto.vesselID == FlightGlobals.ActiveVessel.id;
             var hadExistingVessel = false;
 
@@ -716,9 +719,8 @@ namespace LmpClient.VesselUtilities
             if (existingVessel != null)
             {
                 hadExistingVessel = true;
-                // The player who updates a vessel decides about it. A copy that another player sent earlier must not undo that
                 if (existingVessel.loaded && LockSystem.LockQuery.UpdateLockBelongsToPlayer(existingVessel.id, SettingsSystem.CurrentSettings.PlayerName) &&
-                    CrewSeats.BringsNothing(existingVessel, vesselProto))
+                    CrewSeats.KeepOwn(existingVessel, vesselProto))
                     return VesselLoadOutcome.UnchangedEarlyOut;
 
                 // Compute structural counts using the in-world ProtoVessel as the source of truth
@@ -852,6 +854,8 @@ namespace LmpClient.VesselUtilities
                 }
 
                 AboardSystem.Singleton.AfterRebuild();
+                if (LockSystem.LockQuery.UpdateLockBelongsToPlayer(vesselProto.vesselID, SettingsSystem.CurrentSettings.PlayerName))
+                    LockSystem.Singleton.AcquireKerbalLock(vesselProto.vesselRef);
             }
 
             //Only the destructive-reload branch and the brand-new-vessel branch reach

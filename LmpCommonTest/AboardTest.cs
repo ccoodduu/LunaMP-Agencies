@@ -23,12 +23,45 @@ namespace LmpCommonTest
             var players = new Dictionary<string, string> { ["Jeb"] = "Pilot", ["Bob"] = "Passenger" };
             string PlayerOf(string kerbal) => players.TryGetValue(kerbal, out var player) ? player : null;
 
-            Assert.AreEqual("Bob", AvatarPolicy.Choose(Crew, "Bob", "Passenger", PlayerOf));
-            Assert.AreEqual("Bill", AvatarPolicy.Choose(Crew, null, "Third", PlayerOf));
-            Assert.AreEqual("Bill", AvatarPolicy.Choose(Crew, "Valentina", "Third", PlayerOf), "the old kerbal is not aboard");
-            Assert.AreEqual("Bill", AvatarPolicy.Choose(Crew, "Jeb", "Third", PlayerOf), "somebody else was faster");
+            var nobody = new AvatarMemory();
+            Assert.AreEqual("Bob", AvatarPolicy.Choose(Crew, "Bob", "Passenger", PlayerOf, nobody));
+            Assert.AreEqual("Bill", AvatarPolicy.Choose(Crew, null, "Third", PlayerOf, nobody));
+            Assert.AreEqual("Bill", AvatarPolicy.Choose(Crew, "Valentina", "Third", PlayerOf, nobody), "the old kerbal is not aboard");
+            Assert.AreEqual("Bill", AvatarPolicy.Choose(Crew, "Jeb", "Third", PlayerOf, nobody), "somebody else was faster");
             players["Bill"] = "Third";
-            Assert.IsNull(AvatarPolicy.Choose(Crew, null, "Fourth", PlayerOf), "more players than kerbals");
+            Assert.IsNull(AvatarPolicy.Choose(Crew, null, "Fourth", PlayerOf, nobody), "more players than kerbals");
+        }
+
+        [TestMethod]
+        public void APlayerWhoComesBackIsTheSameKerbalAgain()
+        {
+            var players = new Dictionary<string, string>();
+            string PlayerOf(string kerbal) => players.TryGetValue(kerbal, out var player) ? player : null;
+            var memory = new AvatarMemory();
+            string ComesBack(string player) => AvatarPolicy.Choose(Crew, null, player, PlayerOf, memory);
+
+            memory.Remember("Jeb", "Pilot");
+            memory.Remember("Bill", "Passenger");
+            memory.Remember("Valentina", "Passenger");
+            Assert.AreEqual("Bill", ComesBack("Passenger"), "Valentina is in another vessel");
+            Assert.AreEqual("Bob", ComesBack("Stranger"), "the two others come back too");
+            memory.Remember("Bob", "Passenger");
+            Assert.AreEqual("Bob", ComesBack("Passenger"), "the newest counts");
+            Assert.AreEqual("Jeb", ComesBack("Stranger"), "better the kerbal of an absent player than none");
+
+            memory.Remember("Bob", "Pilot");
+            Assert.AreEqual("Bob", ComesBack("Pilot"));
+            Assert.AreEqual("Bill", ComesBack("Passenger"), "Bob was somebody else since then");
+            players["Bill"] = "Pilot";
+            Assert.AreEqual("Jeb", ComesBack("Passenger"), "Bill is somebody else now");
+        }
+
+        [TestMethod]
+        public void TheMemoryKeepsTheNewestKerbals()
+        {
+            var memory = new AvatarMemory();
+            for (var i = 0; i <= AvatarMemory.MaxKerbals; i++) memory.Remember("Kerbal " + i, "Player");
+            Assert.AreEqual((AvatarMemory.MaxKerbals, null, "Player"), (memory.All.Count, memory.PlayerOf("Kerbal 0"), memory.PlayerOf("Kerbal 1")));
         }
 
         [TestMethod]
@@ -162,8 +195,58 @@ namespace LmpCommonTest
             answer.VesselId = request.VesselId;
             answer.PlayerName = "Passenger";
             answer.Granted = true;
+            answer.TimeIsOver = true;
             var receivedAnswer = (AboardControlAnswerMsgData)OverTheWire(factory.CreateNew<AboardSrvMsg>(answer), factory).Data;
-            Assert.AreEqual((request.VesselId, "Passenger", true), (receivedAnswer.VesselId, receivedAnswer.PlayerName, receivedAnswer.Granted));
+            Assert.AreEqual((request.VesselId, "Passenger", true, true),
+                (receivedAnswer.VesselId, receivedAnswer.PlayerName, receivedAnswer.Granted, receivedAnswer.TimeIsOver));
+        }
+
+        [TestMethod]
+        public void APilotWhoFliesKeepsTheControlsWithoutAnAnswer()
+        {
+            Assert.IsTrue(ControlRequest.SucceedsWithoutAnswer(askedAt: 100, touchedAt: 70), "nothing touched for a minute when the time is over");
+            Assert.IsFalse(ControlRequest.SucceedsWithoutAnswer(askedAt: 100, touchedAt: 71));
+            Assert.IsFalse(ControlRequest.SucceedsWithoutAnswer(askedAt: 100, touchedAt: 110), "touched during the countdown");
+            Assert.AreEqual((30, 1, 0, 0), (ControlRequest.SecondsLeft(100, 100), ControlRequest.SecondsLeft(100, 129.5f),
+                ControlRequest.SecondsLeft(100, 130), ControlRequest.SecondsLeft(100, 200)));
+        }
+
+        [TestMethod]
+        public void TheMemorySurvivesTheWire()
+        {
+            var factory = new ServerMessageFactory();
+            var memory = factory.CreateNewMessageData<AboardMemoryMsgData>();
+            memory.Kerbals = new[] { "Jeb", "Bill" };
+            memory.Players = new[] { "Pilot", "Passenger" };
+            var received = (AboardMemoryMsgData)OverTheWire(factory.CreateNew<AboardSrvMsg>(memory), factory).Data;
+            CollectionAssert.AreEqual(memory.Kerbals, received.Kerbals);
+            CollectionAssert.AreEqual(memory.Players, received.Players);
+        }
+
+        [DataTestMethod]
+        [DataRow(PropState.Held)]
+        [DataRow(PropState.Loose)]
+        [DataRow(PropState.Gone)]
+        public void APropSurvivesTheWire(PropState state)
+        {
+            var factory = new ClientMessageFactory();
+            var prop = factory.CreateNewMessageData<AboardPropMsgData>();
+            prop.VesselId = Guid.NewGuid();
+            prop.PlayerName = "Passenger";
+            prop.PartFlightId = 4000000000;
+            prop.Index = 5;
+            prop.State = state;
+            prop.AtPartFlightId = 7;
+            for (var i = 0; i < 3; i++) prop.Position[i] = i + 0.5f;
+            for (var i = 0; i < 4; i++) prop.Rotation[i] = i + 0.25f;
+
+            var received = (AboardPropMsgData)OverTheWire(factory.CreateNew<AboardCliMsg>(prop), factory).Data;
+            Assert.AreEqual((prop.VesselId, "Passenger", 4000000000u, 5, state),
+                (received.VesselId, received.PlayerName, received.PartFlightId, received.Index, received.State));
+            if (state != PropState.Loose) return;
+            Assert.AreEqual(7u, received.AtPartFlightId);
+            CollectionAssert.AreEqual(prop.Position, received.Position);
+            CollectionAssert.AreEqual(prop.Rotation, received.Rotation);
         }
 
         [TestMethod]

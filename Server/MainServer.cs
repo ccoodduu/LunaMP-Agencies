@@ -9,6 +9,7 @@ using Server.Context;
 using Server.Discord;
 using Server.Events;
 using Server.Exit;
+using Server.Hosting;
 using Server.Log;
 using Server.Plugin;
 using Server.RestorePoints;
@@ -204,6 +205,7 @@ namespace Server
 
                 LunaLog.Normal($"Luna Server version: {LmpVersioning.CurrentVersion} ({AppContext.BaseDirectory})");
                 LunaLog.Normal($"Server Data Directory: {ServerContext.DataDirectory}");
+                OwnFolder.Take();
 
                 // Truncate the craft create/remove audit file so each server run starts with a clean log.
                 CraftCreationAndRemovalLog.Initialize();
@@ -227,6 +229,7 @@ namespace Server
                 VesselStoreSystem.LoadExistingVessels();
                 var scenariosCreated = ScenarioSystem.GenerateDefaultScenarios();
                 ScenarioStoreSystem.LoadExistingScenarios(scenariosCreated);
+                AvatarMemorySystem.Load();
                 AgencyStore.LoadExistingAgencies();
                 AgencyScenarioStore.LoadAllExisting();
                 AgencyVesselMap.Load();
@@ -317,6 +320,7 @@ namespace Server
                     await Task.Delay(500, cancellationToken);
 
                 LunaLog.Normal("All systems up and running. Поехали!");
+                OwnFolder.Ready(ConnectionSettings.SettingsStore.Port, ExitAsync);
                 LmpPluginHandler.FireOnServerStart();
 
                 await QuitSignal.Task;
@@ -332,7 +336,7 @@ namespace Server
                     LunaLog.Normal("If the server does not start any more, go back to a restore point: see \"Going back\" in INSTALL.md, or start it with --list-points");
                 if (Environment.ExitCode == Supervisor.RestartExitCode) return;
                 Environment.ExitCode = 1;
-                if (OperatingSystem.IsWindows()) Console.ReadLine(); //Avoid closing automatically
+                if (OperatingSystem.IsWindows() && !OwnFolder.StartedByGame) Console.ReadLine(); //Avoid closing automatically
             }
         }
 

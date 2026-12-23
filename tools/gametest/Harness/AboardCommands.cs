@@ -16,10 +16,14 @@ namespace LmpTestHarness
     internal static class AboardCommands
     {
         /// <summary>
-        /// KSP only puts a crew in the first part.
+        /// KSP fills the seats of the first part only.
         /// </summary>
         public static void FillSeats(VesselCrewManifest manifest, int crew)
         {
+            foreach (var part in manifest.PartManifests)
+                for (var seat = part.GetPartCrew().Length - 1; seat >= 0 && manifest.CrewCount > crew; seat--)
+                    if (part.GetPartCrew()[seat] != null) part.RemoveCrewFromSeat(seat);
+
             var available = HighLogic.CurrentGame.CrewRoster.Crew.Where(k => k.rosterStatus == ProtoCrewMember.RosterStatus.Available).ToList();
             foreach (var part in manifest.PartManifests)
                 for (var seat = 0; seat < part.GetPartCrew().Length && manifest.CrewCount < crew; seat++)
@@ -57,6 +61,15 @@ namespace LmpTestHarness
         }
 
         /// <summary>
+        /// The camera key while the player looks inside.
+        /// </summary>
+        public static object NextKerbal()
+        {
+            CameraManager.Instance.NextCameraIVA();
+            return null;
+        }
+
+        /// <summary>
         /// Puts the kerbal on EVA in front of the hatch of another vessel. Boarding from far away breaks the camera of KSP.
         /// </summary>
         public static object ToHatch(string[] args)
@@ -73,13 +86,57 @@ namespace LmpTestHarness
         public static object Board(string[] args)
         {
             var part = PartToBoard(args[0]);
-            AccessTools.Method(typeof(KerbalEVA), "proceedAndBoard").Invoke(FlightGlobals.ActiveVessel.evaController, new object[] { part });
+            FlightGlobals.ActiveVessel.evaController.BoardPart(part);
             return part.flightID;
         }
 
         /// <summary>
+        /// Gives the kerbal on EVA the result of an experiment to carry.
+        /// </summary>
+        public static object Experiment()
+        {
+            FlightGlobals.ActiveVessel.FindPartModuleImplementing<ModuleScienceContainer>().AddData(new ScienceData(1, 1, 0, "crewReport@KerbinInSpaceLow", "Report"));
+            return null;
+        }
+
+        /// <summary>
+        /// Plans a maneuver and sets a planet or moon as the target, when one is given. Returns what only the pilot has.
+        /// </summary>
+        public static object Plan(string[] args)
+        {
+            var vessel = FlightGlobals.ActiveVessel;
+            if (args.Length > 0)
+            {
+                vessel.patchedConicSolver.AddManeuverNode(Planetarium.GetUniversalTime() + 1000).DeltaV = new Vector3d(0, 0, 12);
+                vessel.patchedConicSolver.UpdateFlightPlan();
+                FlightGlobals.fetch.SetVesselTarget(FlightGlobals.Bodies.First(b => b.bodyName == args[0]));
+            }
+
+            return new Dictionary<string, object>
+            {
+                ["maneuvers"] = vessel.patchedConicSolver.maneuverNodes.Select(n => Math.Round(n.DeltaV.z, 1)).ToList(),
+                ["target"] = (FlightGlobals.fetch.VesselTarget as CelestialBody)?.bodyName,
+                ["experiments"] = vessel.FindPartModulesImplementing<ModuleScienceContainer>().Sum(c => c.GetData().Length),
+            };
+        }
+
+        /// <summary>
+        /// A kerbal with the same name as one of ours, from a vessel of another mission, goes outside. Returns our crew.
+        /// </summary>
+        public static object Namesake(string[] args)
+        {
+            var eva = VesselCommands.Find(args[0]).BackupVessel();
+            eva.vesselID = Guid.NewGuid();
+            eva.protoPartSnapshots[0].missionID += uint.Parse(args[2]);
+            eva.protoPartSnapshots[0].protoCrewNames[0] = args[1];
+            CrewSeats.KeepOutside(eva);
+            return FlightGlobals.ActiveVessel.GetVesselCrew().Select(k => k.name).ToList();
+        }
+
+        /// <summary>
         /// ask, give &lt;player&gt;, press &lt;button of the question&gt; [player who asked], sas,
-        /// halt (stops the turn of the vessel at once), state, questions. Returns the question that the pilot sees, or all of them.
+        /// halt (stops the turn of the vessel at once), state, questions (all that the pilot sees). Returns the question that the pilot sees with its countdown, or null, and
+        /// how many seconds the player who asked still waits, or null.
         /// </summary>
         public static object Control(string[] args)
         {
@@ -88,8 +145,8 @@ namespace LmpTestHarness
             var question = args.Length > 2 ? questions.First(q => q.dialogToDisplay.message.StartsWith(args[2])) : questions.FirstOrDefault();
             switch (args[0])
             {
-                case "ask": AboardSystem.Singleton.AskForControl(); break;
-                case "give": AboardSystem.Singleton.AnswerControl(args[1], true); break;
+                case "ask": AboardSystem.Singleton.Requests.Ask(); break;
+                case "give": AboardSystem.Singleton.Requests.Answer(args[1], true, false); break;
                 case "sas": FlightGlobals.ActiveVessel.ActionGroups.ToggleGroup(KSPActionGroup.SAS); break;
                 case "halt": Halt(FlightGlobals.ActiveVessel); break;
                 case "press":
@@ -99,7 +156,11 @@ namespace LmpTestHarness
                 case "questions": return questions.Select(q => q.dialogToDisplay.message).ToList();
             }
 
-            return question?.dialogToDisplay.message;
+            return new Dictionary<string, object>
+            {
+                ["question"] = question?.dialogToDisplay.Options.OfType<DialogGUILabel>().First().GetString(),
+                ["waits"] = AboardSystem.Singleton.Requests.SecondsLeft,
+            };
         }
 
         private static void Halt(Vessel vessel)
@@ -150,6 +211,7 @@ namespace LmpTestHarness
             return new Dictionary<string, object>
             {
                 ["player"] = LockSystem.LockQuery.GetAvatarPlayer(kerbal.name),
+                ["owner"] = LockSystem.LockQuery.GetKerbalLockOwner(kerbal.name),
                 ["part"] = part.flightID,
                 ["partName"] = part.partInfo.name,
                 ["seat"] = kerbal.seatIdx,
