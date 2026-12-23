@@ -154,6 +154,10 @@ namespace LmpClient.Systems.KerbalSys
 
             foreach (var kerbal in dyingVessel.GetVesselCrew())
             {
+                //KSP kills the crew of a vessel that is not loaded, but ProtoCrewMember_Die forbids it, as nobody has the lock of that crew
+                if (!dyingVessel.loaded && kerbal.rosterStatus == ProtoCrewMember.RosterStatus.Assigned)
+                    System.SetKerbalStatusWithoutTriggeringEvent(kerbal, ProtoCrewMember.RosterStatus.Dead);
+
                 System.MessageSender.SendKerbal(kerbal);
                 LockSystem.Singleton.ReleaseKerbalLock(kerbal.name, 0.5f);
             }
