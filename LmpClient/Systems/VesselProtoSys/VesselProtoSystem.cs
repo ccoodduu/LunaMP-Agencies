@@ -210,6 +210,13 @@ namespace LmpClient.Systems.VesselProtoSys
             => scene == GameScenes.SPACECENTER || scene == GameScenes.EDITOR;
 
         /// <summary>
+        /// First a vessel that has to be built again: what split off from it would be there twice. Then new ones: a kerbal that went outside
+        /// would be nowhere between its vessel without it and the kerbal.
+        /// </summary>
+        private static int Turn(Guid vesselId, VesselProtoQueue versions) =>
+            FlightGlobals.FindVessel(vesselId) == null ? 1 : versions.TryPeek(out var next) && next.ForceReload ? 0 : 2;
+
+        /// <summary>
         /// Check vessels that must be loaded
         /// </summary>
         public void CheckVesselsToLoad()
@@ -230,8 +237,7 @@ namespace LmpClient.Systems.VesselProtoSys
                 var protoSwapEligible = IsProtoSwapEligibleScene(HighLogic.LoadedScene);
                 var expensiveReloadsRemaining = MaxExpensiveReloadsPerTick;
 
-                //New ones first: a kerbal that went outside comes before its vessel without it, so it is never nowhere.
-                foreach (var keyVal in VesselProtos.Where(v => !v.Value.IsEmpty).OrderBy(v => FlightGlobals.FindVessel(v.Key) != null))
+                foreach (var keyVal in VesselProtos.Where(v => !v.Value.IsEmpty).OrderBy(v => Turn(v.Key, v.Value)))
                 {
                     if (!keyVal.Value.TryPeek(out var vesselProto)) continue;
                     if (vesselProto.GameTime > TimeSyncSystem.UniversalTime) continue;

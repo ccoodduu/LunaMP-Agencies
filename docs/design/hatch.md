@@ -30,7 +30,7 @@ then that the kerbal outside is gone and which vessel it boarded. The game of th
 - The vessel after boarding no longer asks the others to build it again. Its crew changes in place, as on an EVA.
 - A player who is on the way outside sends no place until the kerbal outside is ready. The others leave the body where it is until
   they have the kerbal outside, at most 2 seconds. The pilot who goes sends the vessel without the kerbal after the kerbal, and a game that
-  gets both together loads the kerbal first.
+  gets both together shows both in the same frame.
 - A player who comes aboard on foot appears at that place, not on the way there from a seat.
 
 ## A player who joins later

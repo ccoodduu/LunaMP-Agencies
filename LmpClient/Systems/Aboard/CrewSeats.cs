@@ -46,7 +46,7 @@ namespace LmpClient.Systems.Aboard
 
         /// <summary>
         /// A kerbal on EVA is in no other vessel. The player who goes outside sends the kerbal, but the pilot sends the vessel and can
-        /// do so before that news arrives. True when a kerbal left a vessel that this player can see.
+        /// do so before that news arrives. True for a kerbal outside a vessel that this player can see.
         /// </summary>
         public static bool KeepOutside(ProtoVessel received)
         {
@@ -60,11 +60,11 @@ namespace LmpClient.Systems.Aboard
                 {
                     if (!vessel.loaded) TakeOut(vessel.protoVessel, mission, outside);
                     else if (vessel.parts.Any(p => p.missionID == mission))
+                    {
+                        isSeen = true;
                         foreach (var kerbal in vessel.GetVesselCrew().Where(k => outside.Contains(k.name) && !IsKerbal(PartOf(vessel, k)?.partInfo.name)).ToList())
-                        {
                             GoOutside(vessel, kerbal);
-                            isSeen = true;
-                        }
+                    }
                 }
             }
             else

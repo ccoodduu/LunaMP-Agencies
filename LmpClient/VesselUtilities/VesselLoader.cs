@@ -711,7 +711,7 @@ namespace LmpClient.VesselUtilities
                 return VesselLoadOutcome.Failed;
 
             VesselRemoveSystem.Singleton.KerbalsAreAboard(vesselProto);
-            var isSeenLeaving = CrewSeats.KeepOutside(vesselProto);
+            var isSeenOutside = CrewSeats.KeepOutside(vesselProto);
 
             var reloadingOwnVessel = FlightGlobals.ActiveVessel && vesselProto.vesselID == FlightGlobals.ActiveVessel.id;
             var hadExistingVessel = false;
@@ -835,7 +835,7 @@ namespace LmpClient.VesselUtilities
             }
 
             // KSP would do that a frame later. The kerbal would be nowhere in between.
-            if (isSeenLeaving) vesselProto.vesselRef.Load();
+            if (isSeenOutside) vesselProto.vesselRef.Load();
 
             if (reloadingOwnVessel)
             {
