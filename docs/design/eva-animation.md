@@ -39,5 +39,5 @@ The button *Walk around* in LMP's status window at the space center puts a kerba
 pad and starts the flight. The server's kerbal lock makes sure that nobody else uses the kerbal. The client remembers
 it and its vessel, so the next walk goes on with the same one, also when it still stands outside. The others hear that
 the kerbal is outside together with the vessel. The safety bubble around the launch sites does not hide kerbals. It is
-an ordinary EVA vessel: the other players get it like any launched vessel, no new message or saved data. With tooling
-on, the button is off, because that server only accepts vessels that were paid for in the editor.
+an ordinary EVA vessel: the other players get it like any launched vessel, no new message or saved data. What happens
+where agencies pay for their designs is in [walk-where-agencies-pay.md](walk-where-agencies-pay.md).

@@ -826,6 +826,24 @@ namespace Server.Agency
 
         private static void DropDepartures(ClientStructure client) { lock (AgencyVesselMap.TransactionGate) Departures.RemoveAll(d => SameSession(d, client)); }
 
+        /// <summary>What KSP puts into the pockets of every kerbal.</summary>
+        private static readonly string[] FreeEvaGear = { "evaChute", "evaJetpack" };
+
+        /// <summary>
+        /// A kerbal that did not leave a craft but the space center ("Walk around"). Nobody pays for it, so it may not carry
+        /// anything that has a price.
+        /// </summary>
+        private static void RequireWalker(ClientStructure client, string crew, global::Server.System.Vessel.Classes.Vessel vessel)
+        {
+            var part = vessel.Parts.GetAllValues().First();
+            if (part.Fields.GetSingle("name")?.Value.StartsWith("kerbalEVA", StringComparison.Ordinal) != true || vessel.Fields.GetSingle("landed")?.Value != "True")
+                throw new InvalidOperationException("Only a kerbal on the ground can leave the space center on foot.");
+            if (!AgencyKerbalStore.Employs(client.AgencyId, crew)) throw new InvalidOperationException("The kerbal does not work for this agency.");
+            var carried = part.Modules.GetAllValues().Select(module => module.GetNode("STOREDPARTS")?.Value).Where(stored => stored != null)
+                .SelectMany(stored => stored.GetNodes("STOREDPART")).Select(stored => stored.Value.GetValue("partName")?.Value).ToArray();
+            if (carried.Except(FreeEvaGear).Any() || carried.Distinct().Count() != carried.Length) throw new InvalidOperationException("A kerbal on foot carries parts that were not paid for.");
+        }
+
         public static EconomyResult RegisterEva(ClientStructure client, VesselProtoMsgData message, string raw, global::Server.System.Vessel.Classes.Vessel vessel)
         {
             lock (AgencyVesselMap.TransactionGate)
@@ -836,17 +854,16 @@ namespace Server.Agency
                 {
                     RequireActor(client);
                     if (AgencyVesselMap.IsDeleted(message.VesselId) || AgencyVesselMap.IsDeleted(message.EconomyParentVesselId)) throw new InvalidOperationException("Craft was deleted.");
-                    RequireVessel(client, message.EconomyParentVesselId, "EVA registration is not authorized.");
+                    var walks = message.EconomyParentVesselId == Guid.Empty;
+                    if (!walks) RequireVessel(client, message.EconomyParentVesselId, "EVA registration is not authorized.");
                     if (string.IsNullOrWhiteSpace(message.EconomyEvaCrew) || vessel.Fields.GetSingle("type")?.Value != "EVA" || VesselStoreSystem.VesselExists(message.VesselId))
                         throw new InvalidOperationException("Invalid EVA registration.");
                     var parentId = message.EconomyParentVesselId;
                     var crew = message.EconomyEvaCrew;
-                    var parent = VesselStoreSystem.CurrentVessels[parentId];
-                    var ticket = FindDeparture(client, parentId, crew);
-                    if (ticket == null && !CrewNames(parent).Contains(crew, StringComparer.Ordinal))
+                    if (!walks && FindDeparture(client, parentId, crew) == null && !CrewNames(VesselStoreSystem.CurrentVessels[parentId]).Contains(crew, StringComparer.Ordinal))
                         throw new InvalidOperationException("EVA crew is not aboard its parent vessel.");
                     // Either way the kerbal must not be aboard another craft of the owning agency (agencies may reuse kerbal names).
-                    var ownerAgency = AgencyVesselMap.Get(parentId)?.OwnerAgencyId ?? Guid.Empty;
+                    var ownerAgency = walks ? Guid.Empty : AgencyVesselMap.Get(parentId)?.OwnerAgencyId ?? Guid.Empty;
                     if (ownerAgency == Guid.Empty) ownerAgency = client.AgencyId;
                     if (VesselStoreSystem.CurrentVessels.ToArray().Any(p => p.Key != parentId && (AgencyVesselMap.Get(p.Key)?.OwnerAgencyId ?? Guid.Empty) == ownerAgency && CrewNames(p.Value).Contains(crew, StringComparer.Ordinal)))
                         throw new InvalidOperationException("EVA crew is already aboard another craft.");
@@ -854,10 +871,19 @@ namespace Server.Agency
                     if (ids.Length != 1 || vessel.Parts.GetAllValues().Any(p => !p.Fields.GetAll().Any(f => f.Key == "crew" && f.Value == message.EconomyEvaCrew)))
                         throw new InvalidOperationException("EVA crew identity does not match.");
                     var next = Copy(_document);
-                    if (!next.Vessels.TryGetValue(message.EconomyParentVesselId, out var paidParent)) throw new InvalidOperationException("Parent payment provenance is unavailable.");
-                    var cargo = paidParent.Cargo.Where(c => c.CrewName == message.EconomyEvaCrew).ToArray();
-                    paidParent.Cargo = paidParent.Cargo.Where(c => c.CrewName != message.EconomyEvaCrew).ToArray();
-                    foreach (var item in cargo) item.ContainerFlightId = ids[0];
+                    ToolingCargo[] cargo;
+                    if (walks)
+                    {
+                        RequireWalker(client, crew, vessel);
+                        cargo = FreeEvaGear.Select(name => new ToolingCargo { Name = name, Count = 1, CrewName = crew, ContainerFlightId = ids[0] }).ToArray();
+                    }
+                    else
+                    {
+                        if (!next.Vessels.TryGetValue(message.EconomyParentVesselId, out var paidParent)) throw new InvalidOperationException("Parent payment provenance is unavailable.");
+                        cargo = paidParent.Cargo.Where(c => c.CrewName == message.EconomyEvaCrew).ToArray();
+                        paidParent.Cargo = paidParent.Cargo.Where(c => c.CrewName != message.EconomyEvaCrew).ToArray();
+                        foreach (var item in cargo) item.ContainerFlightId = ids[0];
+                    }
                     next.Vessels[message.VesselId] = new PaidVesselRecord
                     {
                         VesselId = message.VesselId,
@@ -866,7 +892,7 @@ namespace Server.Agency
                     };
                     var ownership = AgencyVesselMap.ExportDocument();
                     ownership.Revision++;
-                    var owner = AgencyVesselMap.Get(message.EconomyParentVesselId) ?? new VesselOwnershipRecord { OwnerAgencyId = client.AgencyId };
+                    var owner = (walks ? null : AgencyVesselMap.Get(message.EconomyParentVesselId)) ?? new VesselOwnershipRecord { OwnerAgencyId = client.AgencyId };
                     owner.VesselId = message.VesselId;
                     owner.Revision = ownership.Revision;
                     ownership.Records[message.VesselId] = owner;

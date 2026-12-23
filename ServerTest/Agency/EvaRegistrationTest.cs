@@ -13,6 +13,7 @@ using Server.Settings.Structures;
 using Server.System;
 using System;
 using System.Collections.Concurrent;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Reflection;
@@ -380,6 +381,75 @@ namespace ServerTest.Agency
                 var recover = fixture.Execute(new EconomyCommand { Operation = EconomyOperation.Recover, VesselId = Guid.NewGuid() });
                 Assert.IsFalse(recover.Success);
                 Assert.AreEqual("Craft recovery is not authorized.", recover.Reason);
+            }
+        }
+
+        private static void Hire(AgencyEconomyTest.Fixture fixture, string name, string state = "Available")
+        {
+            var path = GeneralSettings.SettingsStore.AgencyKerbalsPerAgency ? AgencyKerbalStore.KerbalPath(fixture.Client.AgencyId, name) : Path.Combine(KerbalSystem.KerbalsPath, name + ".txt");
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            File.WriteAllText(path, "name = " + name + "\ntype = Crew\nstate = " + state + "\n");
+        }
+
+        private static string Walker(Guid id, uint uid, string crew, string part = "kerbalEVAfemale", bool landed = true, params string[] carried) =>
+            "type = EVA\npid = " + id.ToString("N") + "\nname = " + crew + "\nlanded = " + landed + "\nroot = 0\nPART\n{\nname = " + part + "\nuid = " + uid + "\ncrew = " + crew
+            + "\nMODULE\n{\nname = ModuleInventoryPart\nSTOREDPARTS\n{\n" + string.Concat(carried.Select(c => "STOREDPART\n{\npartName = " + c + "\nquantity = 1\n}\n")) + "}\n}\n}\n" + Tail;
+
+        private static EconomyResult WalkOut(AgencyEconomyTest.Fixture fixture, Guid id, string raw, string crew)
+        {
+            SendProto(fixture.Client, id, raw, m => m.EconomyEvaCrew = crew);
+            return LastResult(fixture.Client);
+        }
+
+        [TestMethod]
+        public void AKerbalWalksOutOfTheSpaceCenterForFreeAndIsWorthNothing()
+        {
+            using (var fixture = new AgencyEconomyTest.Fixture())
+            {
+                Hire(fixture, "Ann Kerman");
+                var id = Guid.NewGuid();
+                var result = WalkOut(fixture, id, Walker(id, 3001, "Ann Kerman", carried: new[] { "evaChute", "evaJetpack" }), "Ann Kerman");
+                Assert.IsTrue(result.Success, result.Reason);
+                Assert.IsTrue(VesselStoreSystem.VesselExists(id));
+                Assert.AreEqual(fixture.Client.AgencyId, AgencyVesselMap.Get(id).OwnerAgencyId);
+                Assert.AreEqual(50000d, fixture.Snapshot.Funds);
+
+                var recovery = fixture.Execute(new EconomyCommand
+                {
+                    Operation = EconomyOperation.Recover, VesselId = id, RecoveryFactor = 1, RecoveredParts = new[] { new RecoveryPart { FlightId = 3001, StockValue = 9999 } },
+                    RecoveredCargo = new[] { new ToolingCargo { Name = "evaChute", Count = 1, UnitCost = 700 }, new ToolingCargo { Name = "evaJetpack", Count = 1, UnitCost = 700 } }
+                });
+                Assert.IsTrue(recovery.Success, recovery.Reason);
+                Assert.AreEqual(50000d, fixture.Snapshot.Funds);
+            }
+        }
+
+        [TestMethod]
+        public void NobodyGetsAnythingElseThatWay()
+        {
+            using (var fixture = new AgencyEconomyTest.Fixture())
+            {
+                Hire(fixture, "Ann Kerman");
+                Hire(fixture, "Lost Kerman", "Dead");
+                Hire(fixture, "Busy Kerman");
+                Craft(fixture, 3101, "Busy Kerman");
+                void Refused(string why, Func<Guid, string> raw, string crew = "Ann Kerman")
+                {
+                    var id = Guid.NewGuid();
+                    var result = WalkOut(fixture, id, raw(id), crew);
+                    Assert.IsFalse(result.Success, why);
+                    Assert.IsFalse(VesselStoreSystem.VesselExists(id), why);
+                }
+
+                Refused("a pod that calls itself a kerbal", id => Walker(id, 3002, "Ann Kerman", part: "mk1pod.v2"));
+                Refused("a kerbal in space", id => Walker(id, 3003, "Ann Kerman", landed: false));
+                Refused("a part that has a price", id => Walker(id, 3004, "Ann Kerman", carried: new[] { "evaJetpack", "evaScienceKit" }));
+                Refused("a second jetpack", id => Walker(id, 3005, "Ann Kerman", carried: new[] { "evaJetpack", "evaJetpack" }));
+                Refused("a kerbal that nobody hired", id => Walker(id, 3006, "New Kerman"), "New Kerman");
+                Refused("a dead kerbal", id => Walker(id, 3007, "Lost Kerman"), "Lost Kerman");
+                Refused("a kerbal that sits in a craft", id => Walker(id, 3008, "Busy Kerman"), "Busy Kerman");
+                Refused("another kerbal than it says", id => Walker(id, 3009, "Busy Kerman"));
+                Refused("a craft that nobody paid", id => Proto(id, 3010, "Ann Kerman"));
             }
         }
     }

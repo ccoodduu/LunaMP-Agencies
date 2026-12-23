@@ -558,6 +558,15 @@ namespace LmpClient.Systems.Agency
             if (string.IsNullOrEmpty(crew)) return;
             lock (stateLock) evaParents[data.to.flightID] = Tuple.Create(data.from.vessel.id, crew);
         }
+        /// <summary>The server did not accept a kerbal on EVA, with the reason.</summary>
+        internal static Action<string> KerbalRefused;
+        /// <summary>
+        /// Tells the server that nobody paid for this kerbal, because it walks out of the space center.
+        /// </summary>
+        internal static void BindWalker(ProtoVessel kerbal, string name)
+        {
+            lock (stateLock) evaParents[kerbal.protoPartSnapshots[0].flightID] = Tuple.Create(Guid.Empty, name);
+        }
         internal static bool BeforeRollout() => !Enabled;
         internal static float AffordableCost(ShipConstruct ship)
         {
@@ -683,6 +692,8 @@ namespace LmpClient.Systems.Agency
                 lock (stateLock) { settling.Remove(result.VesselId); if (settling.Count == 0 && pendingRevert == Guid.Empty) settlementDeadline = default(DateTime); }
             }
             if (result.RecoveryRequired) { RecoveryDisconnect(result.Reason); return; }
+            if (result.Operation == EconomyOperation.RegisterLaunch && result.LaunchId == Guid.Empty && !result.Success)
+                KerbalRefused?.Invoke(result.Reason);
             // Empty ids are never a match: a RegisterEva result carries neither a launch nor a request of this client.
             if (pending != null && result.LaunchId != Guid.Empty && result.Operation == EconomyOperation.RegisterLaunch && result.LaunchId == pending.Launch)
             {

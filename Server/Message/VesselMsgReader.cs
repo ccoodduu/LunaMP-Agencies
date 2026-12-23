@@ -203,7 +203,7 @@ namespace Server.Message
                     var existing=VesselStoreSystem.VesselExists(msgData.VesselId);
                     if (AgencyEconomyStore.ToolingEnabled && !existing && !topologyChild)
                     {
-                        var registration = msgData.EconomyParentVesselId != Guid.Empty ? AgencyEconomyStore.RegisterEva(client, msgData, vesselText, parsed) : AgencyEconomyStore.Register(client, msgData, vesselText, parsed);
+                        var registration = msgData.EconomyParentVesselId != Guid.Empty || !string.IsNullOrEmpty(msgData.EconomyEvaCrew) ? AgencyEconomyStore.RegisterEva(client, msgData, vesselText, parsed) : AgencyEconomyStore.Register(client, msgData, vesselText, parsed);
                         AgencyEconomyStore.SendResult(client, registration);
                         if (!registration.Success)
                         {

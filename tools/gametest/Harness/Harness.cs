@@ -49,6 +49,7 @@ namespace LmpTestHarness
             _verbs["bubble"] = a => { SettingsSystem.ServerSettings.SafetyBubbleDistance = float.Parse(a[0], System.Globalization.CultureInfo.InvariantCulture); return null; };
             _verbs["skydiver"] = Skydiver;
             _verbs["parachute"] = Parachute;
+            _verbs["recover"] = _ => { GameEvents.OnVesselRecoveryRequested.Fire(FlightGlobals.ActiveVessel); return null; };
             _verbs["lift"] = VesselCommands.Lift;
             _verbs["chute"] = VesselCommands.Chute;
             _verbs["skills"] = args => HighLogic.CurrentGame.Parameters.CustomParams<GameParameters.AdvancedParams>().EnableKerbalExperience = bool.Parse(args[0]);

@@ -28,20 +28,21 @@ namespace LmpClient.Systems.KscWalk
 
         public override string SystemName { get; } = nameof(KscWalkSystem);
 
-        /// <summary>With tooling the server only accepts vessels that were paid for in the editor.</summary>
-        public bool Available => Enabled && _kerbal == null && HighLogic.LoadedScene == GameScenes.SPACECENTER && !ToolingClient.Enabled;
+        public bool Available => Enabled && _kerbal == null && HighLogic.LoadedScene == GameScenes.SPACECENTER;
 
         protected override void OnEnabled()
         {
             base.OnEnabled();
             SetupRoutine(new RoutineDefinition(0, RoutineExecution.Update, StartWhenKerbalIsOurs));
             GameEvents.onFlightReady.Add(SendWalkingKerbal);
+            ToolingClient.KerbalRefused = reason => LunaScreenMsg.PostScreenMessage($"The server did not accept the kerbal, so the others do not see it: {reason}", 15, ScreenMessageStyle.UPPER_CENTER);
         }
 
         protected override void OnDisabled()
         {
             base.OnDisabled();
             GameEvents.onFlightReady.Remove(SendWalkingKerbal);
+            ToolingClient.KerbalRefused = null;
             _kerbal = null;
         }
 
@@ -159,6 +160,9 @@ namespace LmpClient.Systems.KscWalk
         /// </summary>
         private static Vessel PutOnFoot(ProtoCrewMember kerbal)
         {
+            // Without this it could carry parts that the agency has to pay for, and the server would refuse it.
+            if (ToolingClient.Enabled) kerbal.SetDefaultInventory();
+
             var body = FlightGlobals.GetHomeBody();
             var pad = LaunchPad();
             var degreesPerMeter = 180 / (Math.PI * body.Radius);
@@ -186,7 +190,9 @@ namespace LmpClient.Systems.KscWalk
             node.SetValue("nrm", KSPUtil.WriteVector(Vector3.up));
 
             KerbalSystem.Singleton.SetKerbalStatusWithoutTriggeringEvent(kerbal, ProtoCrewMember.RosterStatus.Assigned);
-            return HighLogic.CurrentGame.AddVessel(node).vesselRef;
+            var vessel = HighLogic.CurrentGame.AddVessel(node);
+            ToolingClient.BindWalker(vessel, kerbal.name);
+            return vessel.vesselRef;
         }
 
         /// <summary>

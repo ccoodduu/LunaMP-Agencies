@@ -109,6 +109,14 @@ namespace Server.Agency
             return saved != AsForeign(saved);
         }
 
+        public static bool Employs(Guid agencyId, string kerbalName)
+        {
+            var path = GeneralSettings.SettingsStore.AgencyKerbalsPerAgency ? KerbalPath(agencyId, kerbalName) : Path.Combine(KerbalSystem.KerbalsPath, kerbalName + KerbalFileFormat);
+            if (!FileHandler.FileExists(path)) return false;
+            var text = FileHandler.ReadFileText(path);
+            return text != AsForeign(text) && State(text) != "Dead";
+        }
+
         public static string AsCrew(string kerbalText) => KerbalType.Replace(kerbalText, "$1Crew", 1);
 
         private static string State(string kerbalText) => KerbalState.Match(kerbalText).Groups[1].Value;

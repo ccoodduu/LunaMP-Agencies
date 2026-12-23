@@ -1757,10 +1757,35 @@ def repack(games):
             both("STOWED")
 
 
+def walk_unpaid(games):
+    """Agencies pay for their designs, and still everybody can walk around: a kerbal on foot costs nothing and brings nothing when
+    it is recovered. Needs --preset bases."""
+    restart_server(games, AgencyTooling="true")
+    try:
+        before = [game.send("agency")["funds"] for game in games]
+        walkaround(games)
+        kerbals = [active(game)["id"] for game in games]
+        for game, kerbal in zip(games, kerbals):
+            game.send("recover")
+            game.until("space center", 60, in_space_center)
+            for other in games:
+                wait(f"the recovered kerbal of {game.name} is gone for {other.name}", 30, lambda: not see(other, kerbal), other)
+        after = [game.send("agency")["funds"] for game in games]
+        print(f"     funds: {before} before, {after} after")
+        if after != before:
+            raise AssertionError("a walk must not change the funds")
+        refused = [line for line in server.log.read_text(errors="replace").splitlines() if "registration rejected" in line]
+        if refused:
+            raise AssertionError(f"the server refused: {refused}")
+    finally:
+        restart_server(games, AgencyTooling="false")
+
+
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc,
     docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, seat, action_groups, aboard, copilot, board,
-    split, delay, repack)}
+    split, delay, repack,
+    walk_unpaid)}
 
 
 def health(games):
