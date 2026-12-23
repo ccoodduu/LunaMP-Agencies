@@ -1,6 +1,7 @@
 ﻿using LmpClient.Network;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
+using LmpClient.Systems.VesselActionGroupSys;
 using LmpClient.Systems.VesselCoupleSys;
 using LmpClient.Systems.VesselDecoupleSys;
 using LmpClient.Systems.VesselEvaSys;
@@ -14,7 +15,9 @@ using LmpClient.Systems.VesselProtoSys;
 using LmpClient.Systems.VesselRemoveSys;
 using LmpClient.Systems.VesselResourceSys;
 using LmpClient.Systems.VesselUndockSys;
+using LmpClient.Systems.VesselUpdateSys;
 using LmpClient.Systems.Warp;
+using LmpCommon.Locks;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -72,6 +75,43 @@ namespace LmpClient.VesselUtilities
             VesselDecoupleSystem.Singleton.RemoveVessel(vesselId);
             VesselUndockSystem.Singleton.RemoveVessel(vesselId);
             VesselEvaSystem.Singleton.RemoveVessel(vesselId);
+        }
+
+        /// <summary>
+        /// The vessel that becomes ours at this moment
+        /// </summary>
+        internal static Guid TakingOver { get; private set; }
+
+        /// <summary>
+        /// What the player before us did with a vessel may still wait for the moment that we show of it. Once the vessel is ours nobody looks at
+        /// it any more, and a kerbal who stood up would still sit there. So it happens now.
+        /// </summary>
+        public static void CatchUpBeforeTakingOver(LockDefinition taken)
+        {
+            if (taken.Type != LockType.Control && taken.Type != LockType.Update && taken.Type != LockType.UnloadedUpdate) return;
+            if (taken.PlayerName != SettingsSystem.CurrentSettings.PlayerName || TakingOver != Guid.Empty || !DoVesselChecks(taken.VesselId)) return;
+
+            TakingOver = taken.VesselId;
+            try
+            {
+                VesselUpdateSystem.Singleton.ProcessVesselUpdates();
+                VesselActionGroupSystem.Singleton.ProcessVesselActionGroups();
+                VesselPartSyncFieldSystem.Singleton.ProcessVesselPartSyncs();
+                VesselPartSyncUiFieldSystem.Singleton.ProcessVesselPartUiFieldsSyncs();
+                VesselPartSyncCallSystem.Singleton.ProcessVesselPartSyncCalls();
+                VesselResourceSystem.Singleton.ProcessVesselResources();
+                VesselFairingsSystem.Singleton.ProcessVesselFairings();
+                VesselDecoupleSystem.Singleton.HandleReceivedDecouples();
+                VesselUndockSystem.Singleton.HandleReceivedUndocks();
+            }
+            catch (Exception e)
+            {
+                LunaLog.LogError($"[LMP]: Error applying what still waited for vessel {taken.VesselId}: {e}");
+            }
+            finally
+            {
+                TakingOver = Guid.Empty;
+            }
         }
 
         /// <summary>

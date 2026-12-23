@@ -41,7 +41,7 @@ namespace LmpClient.Systems.VesselFairingsSys
 
         #region Update routines
 
-        private void ProcessVesselFairings()
+        internal void ProcessVesselFairings()
         {
             foreach (var keyVal in VesselFairings)
             {

@@ -50,7 +50,7 @@ namespace LmpClient.Systems.VesselPartSyncUiFieldSys
 
         #region Update routines
 
-        private void ProcessVesselPartUiFieldsSyncs()
+        internal void ProcessVesselPartUiFieldsSyncs()
         {
             if (HighLogic.LoadedScene < GameScenes.SPACECENTER) return;
 

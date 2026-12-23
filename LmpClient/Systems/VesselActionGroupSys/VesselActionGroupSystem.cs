@@ -45,7 +45,7 @@ namespace LmpClient.Systems.VesselActionGroupSys
 
         #region Update routines
 
-        private void ProcessVesselActionGroups()
+        internal void ProcessVesselActionGroups()
         {
             foreach (var keyVal in VesselActionGroups)
             {

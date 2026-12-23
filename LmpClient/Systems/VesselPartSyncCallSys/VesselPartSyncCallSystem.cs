@@ -49,7 +49,7 @@ namespace LmpClient.Systems.VesselPartSyncCallSys
 
         #region Update routines
 
-        private void ProcessVesselPartSyncCalls()
+        internal void ProcessVesselPartSyncCalls()
         {
             foreach (var keyVal in VesselPartsSyncs)
             {

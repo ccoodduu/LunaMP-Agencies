@@ -52,7 +52,7 @@ namespace LmpClient.Systems.VesselUpdateSys
 
         #region Update routines
 
-        private void ProcessVesselUpdates()
+        internal void ProcessVesselUpdates()
         {
             if (HighLogic.LoadedScene < GameScenes.SPACECENTER) return;
 
