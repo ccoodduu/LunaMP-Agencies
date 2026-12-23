@@ -27,8 +27,10 @@ namespace LmpCommon.Time
         private const int LateMessagesUntilReset = 5;
         /// <summary>A vessel that sends nothing for so many seconds no longer counts.</summary>
         private const double Silence = 1;
+        /// <summary>A craft that is slower than this, in m/s, looks the same at any moment, so nobody has to wait for its messages.</summary>
+        private const double Still = 0.1;
 
-        private sealed class Rhythm { internal double Since, LastArrival, LastProgress, Interval; }
+        private sealed class Rhythm { internal double Since, LastArrival, LastProgress, Interval, Velocity; }
 
         private readonly object _lock = new object();
         private readonly Dictionary<Guid, Rhythm> _vessels = new Dictionary<Guid, Rhythm>();
@@ -56,14 +58,16 @@ namespace LmpCommon.Time
 
         /// <param name="gameTime">The time in the game of the sender.</param>
         /// <param name="now">Seconds of a clock of this computer that never jumps.</param>
+        /// <param name="velocity">How fast the vessel is, in m/s over the ground.</param>
         /// <returns>The progress at which this message is to be shown.</returns>
-        public double Received(Guid vessel, double gameTime, double now)
+        public double Received(Guid vessel, double gameTime, double now, double velocity = 1)
         {
             lock (_lock)
             {
                 var progress = gameTime - _skipped;
                 if (!_vessels.TryGetValue(vessel, out var rhythm)) _vessels[vessel] = rhythm = new Rhythm { Since = now, LastProgress = progress, Interval = 0.05 };
                 rhythm.LastArrival = now;
+                rhythm.Velocity = velocity;
 
                 // Until now another player may have had it, whose last messages are still under way.
                 if (now - rhythm.Since < Silence && _vessels.Any(v => v.Value.Since < rhythm.Since)) return progress;
@@ -153,7 +157,7 @@ namespace LmpCommon.Time
         private double SlowestInterval(double now)
         {
             foreach (var silent in _vessels.Where(v => now - v.Value.LastArrival > Silence).Select(v => v.Key).ToArray()) _vessels.Remove(silent);
-            return _vessels.Count == 0 ? 0 : _vessels.Values.Max(v => v.Interval);
+            return _vessels.Values.Where(v => v.Velocity > Still).Select(v => v.Interval).DefaultIfEmpty(0).Max();
         }
     }
 }

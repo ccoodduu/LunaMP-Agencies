@@ -225,6 +225,29 @@ namespace LmpCommonTest
         }
 
         /// <summary>
+        /// A parked craft looks the same at any moment, so the kerbal who walks beside it need not be shown later.
+        /// </summary>
+        [TestMethod]
+        public void DoesNotWaitForACraftThatStandsStill()
+        {
+            double Late(double speed)
+            {
+                var clock = new PlaybackClock();
+                Guid kerbal = Guid.NewGuid(), rocket = Guid.NewGuid();
+                for (var i = 0; i < 1000; i++)
+                {
+                    if (i % 3 == 0) clock.Received(kerbal, 1000 + i * Frame, i * Frame + 0.01, 1);
+                    if (i % 8 == 0) clock.Received(rocket, 1000 + i * Frame, i * Frame + 0.01, speed);
+                    clock.Advance(i * Frame + 0.015);
+                }
+                return 1000 + 999 * Frame - clock.Shown;
+            }
+
+            Assert.IsTrue(Late(0.02) < 0.18, $"{Late(0.02)} s late beside a parked craft");
+            Assert.IsTrue(Late(5) > Late(0.02) + 0.04, $"{Late(0.02)} s late beside a parked craft and {Late(5)} s beside one that moves");
+        }
+
+        /// <summary>
         /// Fifty craft are sent in one moment. They do not make the game of that player any slower.
         /// </summary>
         [TestMethod]

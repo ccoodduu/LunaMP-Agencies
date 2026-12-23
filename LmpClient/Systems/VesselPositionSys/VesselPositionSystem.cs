@@ -5,6 +5,7 @@ using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.TimeSync;
 using LmpClient.Systems.Warp;
 using LmpClient.VesselUtilities;
+using LmpCommon.Message.Data.Vessel;
 using LmpCommon.Time;
 using System;
 using System.Collections.Concurrent;
@@ -218,11 +219,12 @@ namespace LmpClient.Systems.VesselPositionSys
         /// <summary>
         /// Tells the clock of the player who updates this vessel that a message came. This runs on the thread of the network.
         /// </summary>
-        internal static PlaybackClock HearFromOwner(Guid vesselId, double gameTime, out double progress)
+        internal static PlaybackClock HearFromOwner(VesselPositionMsgData msgData, out double progress)
         {
-            var owner = LockSystem.LockQuery.GetUpdateLockOwner(vesselId) ?? vesselId.ToString();
+            var owner = LockSystem.LockQuery.GetUpdateLockOwner(msgData.VesselId) ?? msgData.VesselId.ToString();
+            var velocity = new Vector3d(msgData.VelocityVector[0], msgData.VelocityVector[1], msgData.VelocityVector[2]).magnitude;
             var clock = Clocks.GetOrAdd(owner, _ => new PlaybackClock());
-            progress = clock.Received(vesselId, gameTime, RealTime);
+            progress = clock.Received(msgData.VesselId, msgData.GameTime, RealTime, velocity);
             return clock;
         }
 

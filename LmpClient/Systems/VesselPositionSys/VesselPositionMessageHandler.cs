@@ -22,7 +22,7 @@ namespace LmpClient.Systems.VesselPositionSys
             if (!VesselCommon.DoVesselChecks(vesselId))
                 return;
 
-            var clock = VesselPositionSystem.HearFromOwner(vesselId, msgData.GameTime, out var progress);
+            var clock = VesselPositionSystem.HearFromOwner(msgData, out var progress);
             if (!VesselPositionSystem.CurrentVesselUpdate.ContainsKey(vesselId))
             {
                 VesselPositionSystem.CurrentVesselUpdate.TryAdd(vesselId, new VesselPositionUpdate(msgData));
