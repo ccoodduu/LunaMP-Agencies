@@ -24,6 +24,7 @@ namespace LmpClient.Systems.Voice
         private const float SecondsAfterKey = 0.2f;
 
         private const float SecondsUntilNextTry = 5;
+        private const float SecondsWithoutPlaces = 10;
 
         private readonly ConcurrentDictionary<string, float> _volumes = new ConcurrentDictionary<string, float>();
         private readonly List<string> _speakers = new List<string>();
@@ -34,6 +35,12 @@ namespace LmpClient.Systems.Voice
         private string _microphone;
         private float _nextTry;
         private float _keyHeldAt;
+        private float _placesFrom;
+
+        /// <summary>
+        /// Voice stays off until the player joins the next time
+        /// </summary>
+        private bool _hasFailed;
 
         /// <summary>
         /// The tests put others here, before voice is turned on
@@ -86,7 +93,8 @@ namespace LmpClient.Systems.Voice
         protected override void OnEnabled()
         {
             base.OnEnabled();
-            SetupRoutine(new RoutineDefinition(0, RoutineExecution.Update, Run));
+            _hasFailed = false;
+            SetupRoutine(new RoutineDefinition(0, RoutineExecution.Update, RunOrGiveUp));
             SetupRoutine(new RoutineDefinition(50, RoutineExecution.Update, FindSpeakers));
         }
 
@@ -100,9 +108,25 @@ namespace LmpClient.Systems.Voice
 
         #region On and off
 
+        /// <summary>
+        /// An error in a system ends the connection, but a strange microphone is no reason for that.
+        /// </summary>
+        private void RunOrGiveUp()
+        {
+            try
+            {
+                Run();
+            }
+            catch (Exception e)
+            {
+                _hasFailed = true;
+                LunaLog.LogError($"[LMP]: Voice is off until you join again: {e}");
+            }
+        }
+
         private void Run()
         {
-            var wanted = Settings.Voice && IsAllowed;
+            var wanted = Settings.Voice && IsAllowed && !_hasFailed;
             if (wanted && !IsOn)
             {
                 TurnOn();
@@ -122,20 +146,19 @@ namespace LmpClient.Systems.Voice
         private void TurnOn()
         {
             foreach (var player in Settings.VoicePlayers) _volumes[player.Name] = VolumeOf(player);
-            var mixer = new VoiceMixer(() => new OpusVoiceDecoder(), player => _volumes.TryGetValue(player, out var volume) ? volume : 1);
-            Speakers.Open(mixer.Read);
-            _mixer = mixer;
+            _mixer = new VoiceMixer(() => new OpusVoiceDecoder(), player => _volumes.TryGetValue(player, out var volume) ? volume : 1);
             _nextTry = 0;
+            Speakers.Open(_mixer.Read);
             SendState();
             LunaLog.Log("[LMP]: Voice is on");
         }
 
         private void TurnOff()
         {
-            CloseMicrophone();
-            Speakers.Close();
             _mixer = null;
             _speakers.Clear();
+            CloseMicrophone();
+            Speakers.Close();
             LunaLog.Log("[LMP]: Voice is off");
         }
 
@@ -152,7 +175,7 @@ namespace LmpClient.Systems.Voice
         private void CheckMicrophone()
         {
             var sameOne = _microphone == Settings.VoiceMicrophone;
-            if (MicrophoneIsOpen && Microphone.IsOpen && sameOne) return;
+            if (MicrophoneIsOpen && Microphone.IsOpen && !_recorder.HasFailed && sameOne) return;
             CloseMicrophone();
             if (sameOne && Time.realtimeSinceStartup < _nextTry) return;
 
@@ -164,10 +187,10 @@ namespace LmpClient.Systems.Voice
         private void CloseMicrophone()
         {
             if (!MicrophoneIsOpen) return;
-            Microphone.Close();
             _recorder.Stop();
             _recorder = null;
             IsSending = false;
+            Microphone.Close();
         }
 
         private void Record()
@@ -213,9 +236,21 @@ namespace LmpClient.Systems.Voice
 
         internal void Hear(VoiceSoundMsgData sound) => _mixer?.Receive(sound.PlayerName, sound.Number, sound.SpeechBegins, sound.Frames);
 
-        private void FindSpeakers()
+        private void FindSpeakers() => _mixer?.Update(PlaceOf, _speakers);
+
+        private VoicePlace PlaceOf(string player)
         {
-            _mixer?.Update(VoicePlaces.Of, _speakers);
+            if (Time.realtimeSinceStartup < _placesFrom) return VoicePlace.OnRadio;
+            try
+            {
+                return VoicePlaces.Of(player);
+            }
+            catch (Exception e)
+            {
+                LunaLog.LogError($"[LMP]: Everybody is on the radio for {SecondsWithoutPlaces} s: {e}");
+                _placesFrom = Time.realtimeSinceStartup + SecondsWithoutPlaces;
+                return VoicePlace.OnRadio;
+            }
         }
 
         public float GetVolume(string player) => Find(player)?.Volume ?? 1;

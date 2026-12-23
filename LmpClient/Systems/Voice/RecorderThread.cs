@@ -33,6 +33,8 @@ namespace LmpClient.Systems.Voice
 
         public bool Sends => _recorder.Sends;
 
+        public bool HasFailed { get; private set; }
+
         /// <summary>
         /// 10 ms, to fill and give to <see cref="Add"/>
         /// </summary>
@@ -64,7 +66,8 @@ namespace LmpClient.Systems.Voice
             }
             catch (Exception e)
             {
-                LunaLog.LogError($"[LMP]: The others do not hear you any more: {e}");
+                LunaLog.LogError($"[LMP]: Voice begins anew after an error: {e}");
+                HasFailed = true;
             }
         }
     }

@@ -4618,11 +4618,12 @@ def voice(games):
             what = f"on foot, {place['distance']:.1f} m away, {place['right']:.1f} m to the right"
             heard = hear(speaker, listener)
             expect_voice(what, heard, speaker, 0.4 if radio else loudness_at(place["distance"]), radio)
-            if not radio and abs(place["right"]) > 2.5:
-                sides += 1
-                if heard["left"] * 1.5 > heard["right"] if place["right"] > 0 else heard["right"] * 1.5 > heard["left"]:
-                    raise AssertionError(f"{what}: from the wrong side: {heard}")
-        if not sides:
+            pan = 0 if radio else 0.8 * place["right"] / max(place["distance"], 1)
+            sides += abs(pan) > 0.5
+            expected = math.sqrt((1 - pan) / (1 + pan))
+            if not expected / 1.15 < heard["left"] / heard["right"] < expected * 1.15:
+                raise AssertionError(f"{what}: from the wrong side, left must be {expected:.2f} of right: {heard}")
+        if sides < 2:
             raise AssertionError("the speaker was never at the side, so this does not show the direction")
 
         voice_on(games, "open")
