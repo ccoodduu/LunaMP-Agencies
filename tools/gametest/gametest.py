@@ -1786,6 +1786,17 @@ def spacewalk(games):
     sees_the_other(states, passenger, pilot)
 
 
+def behind(path, place, now):
+    """How far a place is beside a path of places and times, and how long ago the path was there."""
+    found = []
+    for (one, start), (other, end) in zip(path, path[1:]):
+        step = [b - a for a, b in zip(one, other)]
+        length = sum(s * s for s in step)
+        part = min(1, max(0, sum(s * (p - a) for s, p, a in zip(step, place, one)) / length)) if length > 1e-8 else 1
+        found.append((round(math.dist(place, [a + part * s for a, s in zip(one, step)]), 3), now - start - part * (end - start)))
+    return min(found)
+
+
 def props(games):
     """B takes a thing in the cabin, walks with it and throws it; A sees it at the same place. It stays there when the vessel is built again
     and for a player who comes aboard later, and then A takes it."""
@@ -1829,11 +1840,15 @@ def props(games):
         held = takes(passenger, f"{passenger.name} takes it")
         passenger.send("freeiva", "throw")
         time.sleep(5)
-        flight = [places() for _ in range(10)]
+        flight = []
+        for _ in range(12):
+            flight.append([(g.send("freeiva", "prop", part, number)["position"], time.time()) for g in games])
         log["flight"] = flight
-        speeds = [apart(one[1], other[1])[0] for one, other in zip(flight, flight[1:])]
-        print(f"     thrown: it moves up to {max(speeds) * 100:.0f} cm between two looks, up to {max(apart(*f)[0] for f in flight) * 100:.0f} cm apart")
-        if apart(held[1], flight[-1][1])[0] < 0.1 or max(apart(*f)[0] for f in flight) > max(speeds) + 0.05:
+        path = [seen[1] for seen in flight]
+        off, late = zip(*(behind(path, *seen[0]) for seen in flight[4:]))
+        print(f"     thrown: it flies {math.dist(path[0][0], path[-1][0]):.1f} m in {path[-1][1] - path[0][1]:.0f} s, {pilot.name} sees it "
+              f"{max(off) * 100:.1f} cm beside the path and up to {max(late):.1f} s late")
+        if apart(held[1], places()[1])[0] < 0.1 or max(off) > 0.05 or max(late) > 1.5:
             raise AssertionError(f"it does not fly the same: {flight}")
 
         # A new interior has everything in its first place. The game that throws it does not move it any more then, so it lies still.

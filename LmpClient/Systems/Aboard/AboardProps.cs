@@ -20,6 +20,11 @@ namespace LmpClient.Systems.Aboard
         private const float SmallestMove = 0.005f;
         private const float SmallestTurn = 3f;
 
+        /// <summary>
+        /// Not every cabin has walls that hold a thrown thing. Nobody gets it back from this far, and it would never lie still.
+        /// </summary>
+        private const float LostAt = 100f;
+
         private class Place
         {
             public string Player;
@@ -75,9 +80,10 @@ namespace LmpClient.Systems.Aboard
             var home = CrewSeats.FindPart(vessel, prop.Key);
             if (home == null || home.internalModel == null || place.State == PropState.Loose && place.ShownIn != home.internalModel) return;
 
-            if (!walker.TryGetProp(home, prop.Value, out var part, out var position, out var rotation))
+            if (!walker.TryGetProp(home, prop.Value, out var part, out var position, out var rotation) || position.magnitude > LostAt)
             {
                 place.State = PropState.Gone;
+                place.IsShown = false;
                 Send(prop);
                 return;
             }

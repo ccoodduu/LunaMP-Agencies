@@ -79,7 +79,7 @@ A new message group `Aboard`:
 - `Prop`: a player holds a thing, let it go or used it up. It is named by the part and its number in the interior. After it was let go,
   its place is repeated ten times a second as long as it moves. Sent to the others aboard, reliably. Each game keeps a list and shows
   it also in interiors that are created later. Everybody sends the own things to a player who comes aboard, the pilot also those
-  of players who left. When the holder leaves, the thing stays where it is. The server saves nothing: when nobody is aboard, all
+  of players who left. When the holder leaves, the thing stays where it is. One that flew 100 m away, through a wall that does not hold it, is gone. The server saves nothing: when nobody is aboard, all
   things are back in their first place, as in FreeIva.
 - `Memory`: which player left as which kerbal. The server sends all to a player who joins, and each change to everybody. The
   client chooses a kerbal with it, and the lock decides if two choose the same.
