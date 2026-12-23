@@ -29,6 +29,7 @@ namespace HeadlessTest.Infrastructure
         private Task _stderr = Task.CompletedTask;
         private bool _disposed;
         public int Port { get; private set; }
+        public int WebPort { get; private set; }
         public string Root { get; } = Path.Combine(Path.GetTempPath(), "LMPHeadless_" + Guid.NewGuid().ToString("N"));
         public string LogTail { get { lock (_tailLock) return string.Join(Environment.NewLine, _tail); } }
 
@@ -39,14 +40,14 @@ namespace HeadlessTest.Infrastructure
             Directory.CreateDirectory(_artifacts);
         }
 
-        public static async Task<ServerProcess> StartAsync(TestContext context, CancellationToken cancellationToken = default, Action<GeneralSettingsDefinition> configureGeneral = null, string preset = null)
+        public static async Task<ServerProcess> StartAsync(TestContext context, CancellationToken cancellationToken = default, Action<GeneralSettingsDefinition> configureGeneral = null, string preset = null, Action<ServerProcess> configure = null)
         {
             for (var attempt = 1; attempt <= 3; attempt++)
             {
                 var server = new ServerProcess(context);
                 try
                 {
-                    await server.StartCoreAsync(cancellationToken, configureGeneral, preset);
+                    await server.StartCoreAsync(cancellationToken, configureGeneral, preset, configure);
                     return server;
                 }
                 catch (Exception e)
@@ -63,7 +64,7 @@ namespace HeadlessTest.Infrastructure
             throw new InvalidOperationException("Server startup attempts exhausted.");
         }
 
-        private async Task StartCoreAsync(CancellationToken cancellationToken, Action<GeneralSettingsDefinition> configureGeneral, string preset)
+        private async Task StartCoreAsync(CancellationToken cancellationToken, Action<GeneralSettingsDefinition> configureGeneral, string preset, Action<ServerProcess> configure)
         {
             var runtime = Path.Combine(AppContext.BaseDirectory, "server");
             var entry = Path.Combine(runtime, "Server.dll");
@@ -76,6 +77,11 @@ namespace HeadlessTest.Infrastructure
                 socket.Bind(new IPEndPoint(IPAddress.Loopback, 0));
                 Port = ((IPEndPoint)socket.LocalEndPoint).Port;
             }
+            using (var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp))
+            {
+                socket.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+                WebPort = ((IPEndPoint)socket.LocalEndPoint).Port;
+            }
             WriteSettings("ConnectionSettings.xml", new ConnectionSettingsDefinition { ListenAddress = "127.0.0.1", Port = Port, Upnp = false });
             var general = new GeneralSettingsDefinition { ServerName = "Headless isolated test", GameMode = GameMode.Career, MaxPlayers = 8, Password = "", AdminPassword = "", ModControl = false, AutoDekessler = 0, AutoNuke = 0 };
             configureGeneral?.Invoke(general);
@@ -83,6 +89,7 @@ namespace HeadlessTest.Infrastructure
             WriteSettings("MasterServerSettings.xml", new MasterServerSettingsDefinition { RegisterWithMasterServer = false });
             WriteSettings("WebsiteSettings.xml", new WebsiteSettingsDefinition { EnableWebsite = false });
             WriteSettings("DebugSettings.xml", new DebugSettingsDefinition { VerboseDiagnostics = true, CustomMasterServer = "127.0.0.1:9" });
+            configure?.Invoke(this);
             await RunAsync(cancellationToken, preset);
         }
 
@@ -91,13 +98,8 @@ namespace HeadlessTest.Infrastructure
         /// </summary>
         public async Task RestartAsync(string preset, CancellationToken cancellationToken)
         {
-            await _process.StandardInput.WriteLineAsync("/backup now");
-            await _process.StandardInput.FlushAsync(cancellationToken);
-            while (!LogTail.Contains("Manual backup completed", StringComparison.Ordinal))
-            {
-                ThrowIfExited();
-                await Task.Delay(50, cancellationToken);
-            }
+            await TypeAsync("/backup now", cancellationToken);
+            await WaitForLogAsync("Manual backup completed", cancellationToken);
             _process.Kill(entireProcessTree: true);
             await _process.WaitForExitAsync(cancellationToken);
             await StartAgainAsync(preset, cancellationToken);
@@ -109,8 +111,31 @@ namespace HeadlessTest.Infrastructure
         public async Task<int> StopWithSignalAsync(string signal, CancellationToken cancellationToken)
         {
             using (var kill = Process.Start("kill", $"-s {signal} {_process.Id}")) await kill.WaitForExitAsync(cancellationToken);
+            return await WaitForExitAsync(cancellationToken);
+        }
+
+        public async Task<int> WaitForExitAsync(CancellationToken cancellationToken)
+        {
             await _process.WaitForExitAsync(cancellationToken).WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
             return _process.ExitCode;
+        }
+
+        /// <summary>
+        /// Types a line in the server's console.
+        /// </summary>
+        public async Task TypeAsync(string line, CancellationToken cancellationToken)
+        {
+            await _process.StandardInput.WriteLineAsync(line);
+            await _process.StandardInput.FlushAsync(cancellationToken);
+        }
+
+        public async Task WaitForLogAsync(string text, CancellationToken cancellationToken)
+        {
+            while (!LogTail.Contains(text, StringComparison.Ordinal))
+            {
+                ThrowIfExited();
+                await Task.Delay(50, cancellationToken);
+            }
         }
 
         /// <summary>
@@ -161,7 +186,7 @@ namespace HeadlessTest.Infrastructure
             ThrowIfExited();
         }
 
-        private void WriteSettings(string filename, object settings)
+        public void WriteSettings(string filename, object settings)
             => LunaXmlSerializer.WriteToXmlFile(settings, Path.Combine(Root, "Config", filename));
 
         private async Task DrainAsync(StreamReader reader, string stream)

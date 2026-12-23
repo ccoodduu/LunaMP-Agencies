@@ -11,6 +11,8 @@ namespace uhttpsharp.RequestProviders
     {
         private static readonly char[] Separators = { '/' };
 
+        private const int MaxPostLength = 64 * 1024;
+
         public async Task<IHttpRequest> Provide(StreamReader streamReader)
         {
             // parse the http request
@@ -88,6 +90,7 @@ namespace uhttpsharp.RequestProviders
             IHttpPost post;
             if (headers.TryGetByName("content-length", out postContentLength) && postContentLength > 0)
             {
+                if (postContentLength > MaxPostLength) throw new InvalidDataException("The request is too large.");
                 post = await HttpPost.Create(streamReader, postContentLength).ConfigureAwait(false);
             }
             else

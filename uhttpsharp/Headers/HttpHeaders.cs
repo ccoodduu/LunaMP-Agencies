@@ -47,11 +47,18 @@ namespace uhttpsharp.Headers
         {
             char[] rawEncoded = new char[postContentLength];
             
-            int readBytes = await reader.ReadAsync(rawEncoded, 0, rawEncoded.Length).ConfigureAwait(false);
+            // The body may come in several packets, and its length counts bytes, not characters.
+            int chars = 0;
+            while (Encoding.UTF8.GetByteCount(rawEncoded, 0, chars) < postContentLength)
+            {
+                int read = await reader.ReadAsync(rawEncoded, chars, rawEncoded.Length - chars).ConfigureAwait(false);
+                if (read == 0) break;
+                chars += read;
+            }
 
-            byte[] raw = Encoding.UTF8.GetBytes(rawEncoded, 0, readBytes);
+            byte[] raw = Encoding.UTF8.GetBytes(rawEncoded, 0, chars);
             
-            return new HttpPost(raw, readBytes);
+            return new HttpPost(raw, raw.Length);
         }
 
         private readonly int _readBytes;

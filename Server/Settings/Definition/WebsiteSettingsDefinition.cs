@@ -6,16 +6,18 @@ namespace Server.Settings.Definition
     [Serializable]
     public class WebsiteSettingsDefinition
     {
-        [XmlComment(Value = "Enable the website system that allows to retrieve server information in JSON format. You can get the data at http://YourIP:Port")]
-        public bool EnableWebsite { get; set; } = true;
+        [XmlComment(Value = "A page that shows who is online, the vessels, the clock and the settings. With the AdminPassword of GeneralSettings.xml " +
+                            "(at least 8 characters) the host can also send messages, kick, ban, save and stop there")]
+        public bool EnableWebsite { get; set; } = false;
 
-        [XmlComment(Value = "The address that the web server listens on. Falls back to ConnectionSettings.ListenAddress if unset, which defaults to [::]")]
-        public string ListenAddress { get; set; } = "";
+        [XmlComment(Value = "Who can open the page. 127.0.0.1: only programs on the computer of the server, at http://localhost:8900. " +
+                            "0.0.0.0 or [::]: everybody who can reach this computer. What is typed on the page is not encrypted, so read docs/WEBSITE.md first")]
+        public string ListenAddress { get; set; } = "127.0.0.1";
 
-        [XmlComment(Value = "TCP port. You will need to open this port on your router if you want to display the data from outside your local network")]
+        [XmlComment(Value = "TCP port of the page")]
         public int Port { get; set; } = 8900;
 
-        [XmlComment(Value = "Interval for refreshing the information of players and vessels")]
+        [XmlComment(Value = "How often an open page asks for news")]
         public int RefreshIntervalMs { get; set; } = 5000;
     }
 }

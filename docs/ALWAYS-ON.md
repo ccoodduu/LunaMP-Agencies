@@ -94,6 +94,11 @@ The server also appears in the game's public server list, by its name. Without t
 A stop saves the universe and tells the players. So does a reboot or shutdown of the machine. If the power fails, you lose at most the last
 30 seconds.
 
+## A website for you
+
+The server can show who is online, and let you send messages, kick, save and stop from a browser or a phone. It is off until you turn it on:
+`WEBSITE.md` (in the server zip in `LMPServer`) says how. *Save and stop* on that page restarts a server in Docker, since Docker starts it again.
+
 ## Copy the universe
 
 Do this before every update, and keep a copy on another machine:

@@ -32,6 +32,11 @@ namespace Server.System
             lock (ClockLock) _clock = new SharedClock(WarpContext.LatestSubspace.Time);
         }
 
+        public static SharedClockInfo Describe()
+        {
+            lock (ClockLock) return _clock.Describe(_revision);
+        }
+
         public static void HandleRequest(ClientStructure client, SharedClockRequestMsgData request)
         {
             if (!Enabled) return;

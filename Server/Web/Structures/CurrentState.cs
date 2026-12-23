@@ -1,3 +1,4 @@
+using Server.Agency;
 using Server.Context;
 using Server.System;
 using System;
@@ -34,7 +35,7 @@ namespace Server.Web.Structures
                 });
             }
 
-            CurrentVessels.AddRange(VesselStoreSystem.CurrentVessels.Values.Select(v => new VesselInfo(v)));
+            if (!AgencyVisibilityStore.Enabled) CurrentVessels.AddRange(VesselStoreSystem.CurrentVessels.Values.Select(v => new VesselInfo(v)));
             Subspaces.AddRange(WarpContext.Subspaces.Values);
             BytesUsed = Environment.WorkingSet;
         }

@@ -235,14 +235,11 @@ namespace Server
 
                 LidgrenServer.SetupLidgrenServer();
                 await LmpPortMapper.OpenLmpPortAsync();
-                await LmpPortMapper.OpenWebPortAsync();
                 ServerContext.ServerRunning = true;
                 WebServer.StartWebServer();
 
                 //Do not add the command handler thread to the TaskContainer as it's a blocking task
                 _ = LongRunTaskFactory.StartNew(CommandHandler.ThreadMainAsync, cancellationToken);
-
-                TaskContainer.Add(LongRunTaskFactory.StartNew(WebServer.RefreshWebServerInformationAsync, cancellationToken));
 
                 TaskContainer.Add(LongRunTaskFactory.StartNew(LmpPortMapper.RefreshUpnpPortAsync, cancellationToken));
                 TaskContainer.Add(LongRunTaskFactory.StartNew(LogThread.RunLogThreadAsync, cancellationToken));

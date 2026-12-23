@@ -3,6 +3,7 @@ using Server.Context;
 using Server.Log;
 using System;
 using System.Collections.Concurrent;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -10,6 +11,11 @@ namespace Server.Command
 {
     public class CommandHandler
     {
+        /// <summary>
+        /// "/changesettings GeneralSettings AdminPassword ..." must not end up in a log that somebody posts to get help.
+        /// </summary>
+        private static readonly Regex Secret = new Regex("password|webhook", RegexOptions.IgnoreCase);
+
         static CommandHandler() => RegisterCommands();
 
         public static readonly ConcurrentDictionary<string, CommandDefinition> Commands =
@@ -75,7 +81,7 @@ namespace Server.Command
                     }
                     if (!string.IsNullOrEmpty(input))
                     {
-                        LunaLog.Normal($"Command input: {input}");
+                        LunaLog.Normal($"Command input: {(Secret.IsMatch(input) ? "(not shown, because it may contain a secret)" : input)}");
                         if (!string.IsNullOrEmpty(input))
                         {
                             if (input.StartsWith("/"))

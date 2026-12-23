@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Luna server</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/page.css">
+<script src="/page.js" defer></script>
+</head>
+<body>
+<header>
+  <div>
+    <h1 id="name">Luna server</h1>
+    <p id="description"></p>
+  </div>
+  <button id="open-login" class="quiet" hidden>Log in as host</button>
+  <button id="logout" class="quiet" hidden>Log out</button>
+</header>
+<p id="offline" class="notice bad" role="alert" hidden>The server does not answer. The page tries again by itself.</p>
+
+<main>
+  <section class="clock wide" aria-label="Clock">
+    <p id="date" class="date">&nbsp;</p>
+    <p id="time" class="time">&nbsp;</p>
+    <p id="rate" class="rate">&nbsp;</p>
+  </section>
+
+  <section id="host" class="wide" hidden>
+    <h2>Host</h2>
+    <form id="say">
+      <label for="text">Message to everybody</label>
+      <div class="row"><input id="text" maxlength="250" autocomplete="off"><button>Send</button></div>
+    </form>
+    <div class="row">
+      <button data-action="save">Save now</button>
+      <button data-action="stop" class="danger">Save and stop</button>
+    </div>
+    <!-- Restore points ("go back", docs/design/restore-points.md) belong here. -->
+    <p id="answer" class="notice" role="status" hidden></p>
+  </section>
+
+  <section>
+    <h2>Online <span id="player-count" class="count"></span></h2>
+    <ul id="players" class="list"></ul>
+  </section>
+
+  <section>
+    <h2>Agencies <span id="agency-count" class="count"></span></h2>
+    <ul id="agencies" class="list"></ul>
+  </section>
+
+  <section class="wide">
+    <h2>Vessels <span id="vessel-count" class="count"></span></h2>
+    <label class="check"><input id="debris" type="checkbox"> Show debris, flags and asteroids</label>
+    <div id="vessels"></div>
+  </section>
+
+  <section class="wide">
+    <h2>Settings</h2>
+    <dl id="settings"></dl>
+  </section>
+
+  <section id="log-section" class="wide" hidden>
+    <h2>Log</h2>
+    <pre id="log" tabindex="0"></pre>
+  </section>
+</main>
+<footer id="footer"></footer>
+
+<dialog id="login">
+  <form method="dialog">
+    <h2>Log in as host</h2>
+    <label for="password">Admin password</label>
+    <input id="password" type="password" autocomplete="current-password" maxlength="100">
+    <p id="login-answer" class="notice bad" role="alert" hidden></p>
+    <div class="row end"><button type="button" class="quiet" data-close>Cancel</button><button id="login-button">Log in</button></div>
+  </form>
+</dialog>
+
+<dialog id="confirm">
+  <form method="dialog">
+    <h2 id="question"></h2>
+    <p id="consequence"></p>
+    <div id="reason-row"><label for="reason">Reason, shown to the player</label><input id="reason" maxlength="150" autocomplete="off"></div>
+    <div class="row end"><button type="button" class="quiet" data-close>Cancel</button><button id="yes" class="danger"></button></div>
+  </form>
+</dialog>
+</body>
+</html>

@@ -72,6 +72,7 @@ namespace Server.Log
         protected override void AfterPrint(string line)
         {
             base.AfterPrint(line);
+            RecentLog.Add(line);
 
             lock (WriteLock)
             {

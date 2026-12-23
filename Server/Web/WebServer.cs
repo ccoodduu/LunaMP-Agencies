@@ -1,5 +1,4 @@
 ﻿using LmpCommon;
-using Server.Context;
 using Server.Events;
 using Server.Log;
 using Server.Settings.Structures;
@@ -8,7 +7,6 @@ using Server.Web.Structures;
 using System;
 using System.Net;
 using System.Net.Sockets;
-using System.Threading.Tasks;
 using uhttpsharp;
 using uhttpsharp.Handlers;
 using uhttpsharp.Handlers.Compression;
@@ -18,12 +16,13 @@ using uhttpsharp.RequestProviders;
 namespace Server.Web
 {
     /// <summary>
-    /// This class controls the information shown in JSON format when you go to http://yourip:8900
+    /// The website of the server at http://localhost:8900: a page for everybody, actions for the host who knows the admin password,
+    /// and the information in JSON format for other programs at /json
     /// </summary>
     public static class WebServer
     {
         private static readonly HttpServer Server = new HttpServer(new HttpRequestProvider());
-        public static readonly ServerInformation ServerInformation = new ServerInformation();
+        public static readonly HostLogin Login = new HostLogin(() => GeneralSettings.SettingsStore.AdminPassword, () => DateTime.UtcNow);
 
         static WebServer() => ExitEvent.ServerClosing += StopWebServer;
 
@@ -38,20 +37,10 @@ namespace Server.Web
                 {
                     if (!LunaNetUtils.IsTcpPortInUse(WebsiteSettings.SettingsStore.Port))
                     {
-                        IPAddress listenAddress;
-                        if (!string.IsNullOrEmpty(WebsiteSettings.SettingsStore.ListenAddress))
+                        if (!IPAddress.TryParse(WebsiteSettings.SettingsStore.ListenAddress, out var listenAddress))
                         {
-                            // Custom ListenAddress for web server, parse it
-                            if (!IPAddress.TryParse(WebsiteSettings.SettingsStore.ListenAddress, out listenAddress))
-                            {
-                                // Parsing failed, fall back to IPAddress.Any
-                                LunaLog.Warning(
-                                    "Could not parse ListenAddress for web server, falling back to 0.0.0.0");
-                            }
-                        }
-                        else
-                        {
-                            listenAddress = ServerContext.Config.LocalAddress;
+                            // Files from before the website could act have an empty address, and nobody chose to show it to others.
+                            listenAddress = IPAddress.Loopback;
                         }
 
                         var listener = new TcpListener(listenAddress, WebsiteSettings.SettingsStore.Port);
@@ -64,8 +53,20 @@ namespace Server.Web
                         Server.Use(new TcpListenerAdapter(listener));
                         Server.Use(new ExceptionHandler());
                         Server.Use(new CompressionHandler(DeflateCompressor.Default, GZipCompressor.Default));
-                        Server.Use(new HttpRouter().With(string.Empty, new RestHandler<ServerInformation>(new ServerInformationRestController(), JsonResponseProvider.Default)));
+                        Server.Use(new HttpRouter()
+                            .With(string.Empty, new PageHandler("page.html", "text/html"))
+                            .With("page.css", new PageHandler("page.css", "text/css"))
+                            .With("page.js", new PageHandler("page.js", "text/javascript"))
+                            .With("api", new ApiHandler())
+                            .With("json", new RestHandler<ServerInformation>(new ServerInformationRestController(), JsonResponseProvider.Default)));
+                        Server.Use((context, next) => throw new HttpException(HttpResponseCode.NotFound, "There is no such page"));
                         Server.Start();
+
+                        LunaLog.Normal($"Website: http://{(IPAddress.IsLoopback(listenAddress) ? "localhost" : listenAddress)}:{WebsiteSettings.SettingsStore.Port}");
+                        if (!Login.Possible)
+                            LunaLog.Normal($"Website: only for looking. To act there, set an AdminPassword of at least {HostLogin.MinimumPasswordLength} characters");
+                        if (!IPAddress.IsLoopback(listenAddress))
+                            LunaLog.Warning("Website: other computers can open it, and what you type there, passwords too, is not encrypted. See docs/WEBSITE.md");
                     }
                     else
                     {
@@ -94,21 +95,6 @@ namespace Server.Web
                 catch (Exception e)
                 {
                     LunaLog.Error($"Could not stop web server." + Environment.NewLine + $"Details: {e}");
-                }
-            }
-        }
-
-        /// <summary>
-        /// Refresh the server information
-        /// </summary>
-        public static async Task RefreshWebServerInformationAsync()
-        {
-            if (WebsiteSettings.SettingsStore.EnableWebsite)
-            {
-                while (ServerContext.ServerRunning)
-                {
-                    ServerInformation.Refresh();
-                    await Task.Delay((int)TimeSpan.FromMilliseconds(WebsiteSettings.SettingsStore.RefreshIntervalMs).TotalMilliseconds);
                 }
             }
         }
