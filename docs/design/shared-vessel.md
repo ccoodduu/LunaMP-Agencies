@@ -64,4 +64,5 @@ the others walk in every part whose interior the game has loaded, and otherwise 
 
 ## Not in this step
 
-A passenger cannot start an EVA: ask for the controls first. Props held in FreeIva are not shown.
+A passenger cannot start an EVA: ask for the controls first. Props held in FreeIva are not shown. KSP saves no seat numbers in a
+vessel, so two kerbals without a player can sit in each other's seat on the other screen, in the same part.

@@ -73,7 +73,7 @@ namespace LmpTestHarness
             _verbs["sitdown"] = VesselCommands.Board;
             _verbs["leaveseat"] = VesselCommands.LeaveSeat;
             _verbs["seated"] = _ => VesselCommands.Seated();
-            _verbs["type"] = a => FlightGlobals.ActiveVessel.vesselType = (VesselType)Enum.Parse(typeof(VesselType), a[0]);
+            _verbs["type"] = a => VesselCommands.Find(a[0]).vesselType = (VesselType)Enum.Parse(typeof(VesselType), a[1]);
             _verbs["rate"] = ClockCommands.Rate;
             _verbs["warpto"] = ClockCommands.WarpTo;
             _verbs["clock"] = _ => ClockCommands.Clock();
@@ -141,6 +141,7 @@ namespace LmpTestHarness
         private static Dictionary<string, object> Status() => new Dictionary<string, object>
         {
             ["scene"] = HighLogic.LoadedScene.ToString(),
+            ["sceneAge"] = Time.timeSinceLevelLoad,
             ["lmp"] = MainSystem.NetworkState.ToString(),
             ["lmpStatus"] = MainSystem.Singleton.Status,
             ["flightReady"] = HighLogic.LoadedSceneIsFlight && FlightGlobals.ready,
