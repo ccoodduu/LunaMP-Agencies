@@ -153,19 +153,22 @@ namespace LmpCommonTest
         }
 
         [TestMethod]
-        public void TheEndOfTheNewestLogIsShown()
+        public void TheLastFatalErrorOfTheNewestLogIsShownWithoutItsDetails()
         {
-            Assert.AreEqual(0, _folder.LastLogLines(3, DateTime.MinValue).Count);
+            Assert.AreEqual(0, _folder.FatalLines(3, DateTime.MinValue).Count);
             var logs = Directory.CreateDirectory(Path.Combine(_path, "logs")).FullName;
-            File.WriteAllText(Path.Combine(logs, "lmpserver_1.log"), "old");
+            File.WriteAllText(Path.Combine(logs, "lmpserver_1.log"), "[12:00:00][Fatal]: old");
             File.SetLastWriteTimeUtc(Path.Combine(logs, "lmpserver_1.log"), DateTime.UtcNow.AddMinutes(-5));
-            Assert.AreEqual(0, _folder.LastLogLines(3, DateTime.UtcNow.AddMinutes(-1)).Count);
+            Assert.AreEqual(0, _folder.FatalLines(3, DateTime.UtcNow.AddMinutes(-1)).Count);
 
             using (var writer = new StreamWriter(new FileStream(Path.Combine(logs, "lmpserver_2.log"), FileMode.Create, FileAccess.Write, FileShare.ReadWrite)))
             {
-                foreach (var i in Enumerable.Range(0, 10)) writer.WriteLine(i);
+                writer.WriteLine("[12:00:00][LMP]: Starting");
                 writer.Flush();
-                CollectionAssert.AreEqual(new[] { "7", "8", "9" }, _folder.LastLogLines(3, DateTime.UtcNow.AddMinutes(-1)));
+                Assert.AreEqual(0, _folder.FatalLines(3, DateTime.UtcNow.AddMinutes(-1)).Count, "it ended without an error");
+                foreach (var line in new[] { "[12:00:01][Fatal]: first", "[12:00:02][Fatal]: No space", "   at one", "   at two", "   at three" }) writer.WriteLine(line);
+                writer.Flush();
+                CollectionAssert.AreEqual(new[] { "[12:00:02][Fatal]: No space", "   at one", "   at two" }, _folder.FatalLines(3, DateTime.UtcNow.AddMinutes(-1)));
             }
         }
     }

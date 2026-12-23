@@ -30,7 +30,7 @@ namespace LmpCommon.Hosting
         /// <summary>The game tells the server which one it is through these. A supervisor passes them on to the next server.</summary>
         public const string GameVariable = "LMP_STARTED_BY", StartVariable = "LMP_START";
 
-        private const string Program = "Server.exe";
+        public const string Program = "Server.exe";
         private readonly string _running;
 
         public ServerFolder(string path)
@@ -181,7 +181,9 @@ namespace LmpCommon.Hosting
         /// <summary>
         /// Whether nobody has played or configured anything here.
         /// </summary>
-        public bool IsNew => !File.Exists(GeneralSettingsPath) && !Directory.Exists(Path.Combine(Location, "Universe"));
+        public bool IsNew => !File.Exists(GeneralSettingsPath) && !HasUniverse;
+
+        public bool HasUniverse => Directory.Exists(Path.Combine(Location, "Universe"));
 
         /// <summary>
         /// The server adds everything that is not in these files. Does nothing when the folder is not new.
@@ -266,9 +268,9 @@ namespace LmpCommon.Hosting
         }
 
         /// <summary>
-        /// The end of the newest log that was written since then.
+        /// The beginning of the last fatal error in the newest log that was written since then. After it come only details for developers.
         /// </summary>
-        public List<string> LastLogLines(int count, DateTime sinceUtc)
+        public List<string> FatalLines(int count, DateTime sinceUtc)
         {
             try
             {
@@ -276,17 +278,18 @@ namespace LmpCommon.Hosting
                     .Where(f => f.LastWriteTimeUtc >= sinceUtc).OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault();
                 if (log == null) return new List<string>();
 
-                var lines = new Queue<string>();
+                var lines = new List<string>();
                 using (var reader = new StreamReader(new FileStream(log.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)))
                 {
                     while (reader.ReadLine() is string line)
                     {
-                        lines.Enqueue(line);
-                        if (lines.Count > count) lines.Dequeue();
+                        if (line.Contains("][Fatal]: ")) lines.Clear();
+                        else if (lines.Count == 0 || lines.Count >= count) continue;
+                        lines.Add(line);
                     }
                 }
 
-                return lines.ToList();
+                return lines;
             }
             catch (IOException)
             {

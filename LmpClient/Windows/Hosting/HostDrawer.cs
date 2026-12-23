@@ -36,7 +36,8 @@ namespace LmpClient.Windows.Hosting
                 case HostState.NoServer:
                     DrawFailure();
                     if (System.HasProgram) DrawStart();
-                    else DrawFolder();
+                    else GUILayout.Label(string.Format(Text.NoProgram, System.Folder.ProgramPath));
+                    if (!System.HasProgram || System.IsChosenFolder) DrawFolder();
                     break;
                 case HostState.Starting:
                     GUILayout.Label(Text.Starting);
@@ -50,12 +51,13 @@ namespace LmpClient.Windows.Hosting
                     break;
             }
 
+            if (System.TakesLong) GUILayout.Label(Text.TakesLong);
             return _open;
         }
 
         private static void DrawFolder()
         {
-            GUILayout.Label(string.Format(Text.NoProgram, System.Folder.ProgramPath));
+            GUILayout.Label(Text.OtherFolder);
             var folder = GUILayout.TextField(SettingsSystem.CurrentSettings.ServerFolder);
             if (folder == SettingsSystem.CurrentSettings.ServerFolder) return;
             SettingsSystem.CurrentSettings.ServerFolder = folder;
@@ -93,8 +95,6 @@ namespace LmpClient.Windows.Hosting
 
         private static void DrawFailure()
         {
-            if (System.Failure.Count == 0) return;
-            GUILayout.Label(Text.Ended);
             foreach (var line in System.Failure) GUILayout.Label(line);
         }
     }

@@ -7,7 +7,8 @@ as soon as it is ready. Steam friends join through the host's game ([steam.md](s
 
 - **A third zip** has the server for Windows with .NET in it (38 MB). It is unpacked into the KSP folder as `LunaMultiplayerServer/`. Not into
   `GameData`, because KSP loads every DLL there. Another folder can be chosen in the window. The small server zip stays for everybody else.
-- **It stays an ordinary server** in its own process. It goes on when the host's game loads, freezes or crashes, and the host can type
+- **It stays an ordinary server** in its own process. `cmd /c start` starts it and ends at once, so it is no child of KSP: Steam should not take KSP
+  for still running after a crash, nor end the server together with it. It goes on when the host's game loads, freezes or crashes, and the host can type
   commands in its window. Started by hand in the same folder it has the same universe.
 - **A new universe** gets the preset and the password that the host chose, the player's name in the name of the server and the host's terrain
   quality, without which the host could not join, and does not appear in LMP's public list. An existing one goes on as it is: the game never writes over a file of the server and never deletes one.
@@ -28,7 +29,12 @@ as soon as it is ready. Steam friends join through the host's game ([steam.md](s
   When the host only goes to the main menu, the others play on.
 - **A player without the zip** reads in the window where to put it.
 
+- **When it does not work.** The window shows the last fatal error of the log, or the code with which the server ended. When a server says nothing for
+  a minute (one from before this change, or in a folder that cannot be written to), the game gives up waiting, does not touch it, and points to
+  its window. If it ended before it made a universe, the host can choose preset and password again.
+
 ## Limits
 
 Windows only, like the zip. If KSP crashes, the server goes on; the next start of the game finds it and offers to join or stop it. Windows may ask
-whether the server may use the network: only friends who join by address need that.
+whether the server may use the network: only friends who join by address need that. When somebody logs off or shuts Windows down
+while the server runs, Windows may end it before it has saved; it loses what happened since the last backup, at most half a minute.

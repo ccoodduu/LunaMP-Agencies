@@ -1,4 +1,6 @@
 using LmpClient.Base;
+using LmpClient.Localization;
+using LmpClient.Localization.Structures;
 using LmpClient.Network;
 using LmpClient.Systems.SettingsSys;
 using LmpCommon.Enums;
@@ -6,6 +8,7 @@ using LmpCommon.Hosting;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using UnityEngine;
 
 namespace LmpClient.Systems.Hosting
@@ -26,11 +29,19 @@ namespace LmpClient.Systems.Hosting
         /// <summary>In the KSP folder, where the zip is unpacked.</summary>
         public const string FolderName = "LunaMultiplayerServer";
         private const int LinesOfLog = 4;
+        /// <summary>A server takes the lock of its folder within seconds. An older one never does, and nothing tells us how far it is.</summary>
+        private const float SecondsToHearOfServer = 60;
+        private const float SecondsToStart = 120, SecondsToStop = 60;
+        /// <summary>What Windows gives a program whose window somebody closed.</summary>
+        private const int WindowClosed = unchecked((int)0xC000013A);
 
         private ServerProcess _process;
         private DateTime _startedAt;
         private string _start;
+        private List<string> _written = new List<string>();
         private bool _joinWhenReady;
+        private HostState _state;
+        private float _stateSince;
 
         public HostSystem() => SetupRoutine(new RoutineDefinition(500, RoutineExecution.Update, Look));
 
@@ -40,11 +51,23 @@ namespace LmpClient.Systems.Hosting
         /// <summary>The server of the zip is for Windows.</summary>
         public static bool Available => Application.platform == RuntimePlatform.WindowsPlayer;
 
-        public HostState State { get; private set; }
+        public HostState State
+        {
+            get => _state;
+            private set
+            {
+                if (_state != value) _stateSince = Time.realtimeSinceStartup;
+                _state = value;
+            }
+        }
+
+        /// <summary>The player should look at the server's own window.</summary>
+        public bool TakesLong => State == HostState.Starting && HasLasted(SecondsToStart) || State == HostState.Stopping && HasLasted(SecondsToStop);
 
         /// <summary>The one beside GameData, or else the one that the player chose.</summary>
         public ServerFolder Folder { get; private set; }
         public bool HasProgram { get; private set; }
+        public bool IsChosenFolder { get; private set; }
 
         /// <summary>Nobody has played there yet, so the host can choose a preset and a password.</summary>
         public bool IsNew { get; private set; }
@@ -52,20 +75,25 @@ namespace LmpClient.Systems.Hosting
         /// <summary>The server in the folder, or null.</summary>
         public RunningServer Server { get; private set; }
 
-        /// <summary>The end of the log after the server ended by itself, or what kept it from starting.</summary>
+        /// <summary>Lines about why the server does not run any more or did not start.</summary>
         public List<string> Failure { get; private set; } = new List<string>();
 
         /// <summary>Only the KSP folder that started a server may stop it.</summary>
-        public bool CanStop => (State == HostState.Starting || State == HostState.Running) && (_process != null || Server != null && Server.Start.Length > 0
+        public bool CanStop => (State == HostState.Starting || State == HostState.Running) && (_start != null || Server != null && Server.Start.Length > 0
             && string.Equals(Server.Game, Game, StringComparison.OrdinalIgnoreCase));
 
         private static string Game => Path.GetFullPath(MainSystem.KspPath).TrimEnd('\\', '/');
 
-        private static ServerFolder FindFolder()
+        private static HostText Text => LocalizationContainer.HostText;
+
+        private bool HasLasted(float seconds) => Time.realtimeSinceStartup - _stateSince > seconds;
+
+        private void FindFolder()
         {
-            var beside = new ServerFolder(Path.Combine(Game, FolderName));
+            Folder = new ServerFolder(Path.Combine(Game, FolderName));
             var chosen = SettingsSystem.CurrentSettings.ServerFolder.Trim().Trim('"');
-            return beside.HasProgram || chosen.Length == 0 || chosen.IndexOfAny(Path.GetInvalidPathChars()) >= 0 ? beside : new ServerFolder(chosen);
+            IsChosenFolder = !Folder.HasProgram && Path.IsPathRooted(chosen) && chosen.IndexOfAny(Path.GetInvalidPathChars()) < 0;
+            if (IsChosenFolder) Folder = new ServerFolder(Path.GetFullPath(chosen).TrimEnd('\\', '/'));
         }
 
         /// <param name="preset">For a new universe, see Documentation/Presets.md</param>
@@ -75,14 +103,14 @@ namespace LmpClient.Systems.Hosting
             if (State != HostState.NoServer || !HasProgram) return;
 
             Failure = new List<string>();
-            _start = Guid.NewGuid().ToString("N");
             _startedAt = DateTime.UtcNow;
-            var written = new List<string>();
             try
             {
                 var isNew = Folder.IsNew;
-                if (isNew) written = Folder.Prepare(ServerName(), password, (TerrainQuality)PQSCache.PresetList.presetIndex);
-                _process = ServerProcess.Start(Folder, Game, _start, isNew ? "--preset " + preset : "");
+                if (isNew) _written = Folder.Prepare(ServerName(), password, (TerrainQuality)PQSCache.PresetList.presetIndex);
+                var start = Guid.NewGuid().ToString("N");
+                _process = ServerProcess.Start(Folder, Game, start, isNew ? "--preset " + preset : "");
+                _start = start;
                 _joinWhenReady = true;
                 State = HostState.Starting;
                 LunaLog.Log($"[LMP]: Starting the server in {Folder.Location}");
@@ -90,8 +118,7 @@ namespace LmpClient.Systems.Hosting
             catch (Exception e) // no permission, a full disk, a virus scanner
             {
                 LunaLog.LogError($"[LMP]: The server does not start: {e}");
-                Failure = new List<string> { e.Message };
-                ServerFolder.TakeBack(written);
+                Forget(Text.NotStarted, e.Message);
             }
         }
 
@@ -115,7 +142,7 @@ namespace LmpClient.Systems.Hosting
             if (!CanStop) return;
             try
             {
-                Folder.AskToStop(_process != null ? _start : Server.Start);
+                Folder.AskToStop(_start ?? Server.Start);
                 State = HostState.Stopping;
                 _joinWhenReady = false;
                 LunaLog.Log("[LMP]: Asking the server to stop");
@@ -131,7 +158,7 @@ namespace LmpClient.Systems.Hosting
             if (!Available || HighLogic.LoadedScene < GameScenes.MAINMENU || State == HostState.NoServer && HighLogic.LoadedScene != GameScenes.MAINMENU) return;
             try
             {
-                if (State == HostState.NoServer) Folder = FindFolder();
+                if (State == HostState.NoServer) FindFolder();
                 HasProgram = Folder.HasProgram;
                 IsNew = Folder.IsNew;
                 Server = Folder.Find();
@@ -148,16 +175,13 @@ namespace LmpClient.Systems.Hosting
         {
             if (Server == null)
             {
-                // It has not said anything yet, or a supervisor is about to start the next one.
-                if (State == HostState.NoServer || _process != null && !_process.HasEnded) return;
-
-                if (State != HostState.Stopping && _process != null) Failure = Folder.LastLogLines(LinesOfLog, _startedAt);
-                State = HostState.NoServer;
-                _process = null;
+                if (State != HostState.NoServer) FollowSilentServer();
                 return;
             }
 
+            if (State == HostState.NoServer) _process = ServerProcess.Find(Folder);
             Failure = new List<string>();
+            _written.Clear();
             if (State == HostState.Stopping) return;
 
             State = Server.Ready ? HostState.Running : HostState.Starting;
@@ -165,6 +189,42 @@ namespace LmpClient.Systems.Hosting
 
             _joinWhenReady = false;
             Join();
+        }
+
+        private void FollowSilentServer()
+        {
+            var mayRun = _process == null ? State == HostState.Starting : !_process.HasEnded;
+            if (!mayRun)
+            {
+                Forget(State == HostState.Stopping ? new string[0] : WhyItEnded());
+            }
+            else if (State != HostState.Running && HasLasted(SecondsToHearOfServer))
+            {
+                Forget(string.Format(Text.Silent, Folder.Location));
+            }
+        }
+
+        private string[] WhyItEnded()
+        {
+            var fatal = Folder.FatalLines(LinesOfLog, _startedAt);
+            if (fatal.Count > 0) return fatal.Prepend(Text.Ended).ToArray();
+
+            var code = _process?.ExitCode ?? 0;
+            return code == 0 && State == HostState.Running || code == WindowClosed ? new string[0]
+                : new[] { string.Format(Text.EndedWithCode, Folder.Location, code < 0 ? code.ToString("X8") : code.ToString()) };
+        }
+
+        private void Forget(params string[] why)
+        {
+            // It ended before it did anything, so the host can still choose.
+            if (!Folder.HasUniverse) ServerFolder.TakeBack(_written);
+            _written.Clear();
+            _process = null;
+            _start = null;
+            _joinWhenReady = false;
+            _startedAt = default(DateTime);
+            State = HostState.NoServer;
+            Failure = why.ToList();
         }
     }
 }

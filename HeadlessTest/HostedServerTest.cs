@@ -66,7 +66,7 @@ public sealed class HostedServerTest
     {
         for (var i = 0; i < 300; i++, await Task.Delay(100))
             if (folder.Find() is { Ready: true } server) return server;
-        throw new TimeoutException("The server is not ready: " + string.Join(Environment.NewLine, folder.LastLogLines(20, DateTime.MinValue)));
+        throw new TimeoutException("The server is not ready: " + string.Join(Environment.NewLine, folder.FatalLines(20, DateTime.MinValue)));
     }
 
     private static void CopySettings(string from, string to, int port)

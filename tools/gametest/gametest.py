@@ -2977,17 +2977,40 @@ def host_state(game, what, timeout, condition):
 
 
 def hosted_servers():
-    """The processes of the server that a game started."""
+    """The numbers of the processes of the server that a game started."""
     if WINDOWS:
         listed = subprocess.run(["tasklist", "/FI", "IMAGENAME eq Server.exe", "/NH", "/FO", "CSV"], capture_output=True, text=True).stdout
-        return [line for line in listed.splitlines() if line.startswith('"Server.exe"')]
-    commands = []
-    for path in Path("/proc").glob("[0-9]*/cmdline"):
+        return [int(line.split('","')[1]) for line in listed.splitlines() if line.startswith('"Server.exe"')]
+    found = []
+    for path in Path("/proc").glob("[0-9]*"):
         try:
-            commands.append(path.read_bytes().replace(b"\0", b" ").decode(errors="replace"))
+            if re.search(rb"[\\/]Server\.exe", (path / "cmdline").read_bytes().split(b"\0")[0]):
+                found.append(int(path.name))
         except OSError:
             pass  # ended meanwhile
-    return [command for command in commands if HOST_FOLDER in command and "Server.exe" in command]
+    return found
+
+
+def host_without_lock(games):
+    """A server that cannot write into its folder, or one from before it had a lock, says nothing. The game stops waiting and leaves it alone."""
+    owner = games[0]
+    folder = owner.install / HOST_FOLDER
+    owner.send("disconnect")
+    main_menu(owner)
+    host_state(owner, "finds the server's folder", 10, lambda s: s["hasProgram"] and s["state"] == "NoServer")
+    (folder / "Running").write_text("a file in place of the folder")
+    owner.send("host", "start", "bases")
+    failure = host_state(owner, "stops waiting", 90, lambda s: s["state"] == "NoServer")["failure"]
+    servers = hosted_servers()
+    print(f"     {len(servers)} process, the game says: {failure}")
+    for server_process in servers:
+        os.kill(server_process, signal.SIGTERM if WINDOWS else signal.SIGKILL)
+    (folder / "Running").unlink()
+    if len(servers) != 1 or "does not say" not in failure[0]:
+        raise AssertionError("the game did not leave the server alone")
+    shutil.rmtree(folder / "Universe")
+    shutil.rmtree(folder / "Config")
+    join(owner)
 
 
 def start_again(game):
@@ -3080,7 +3103,7 @@ SCENARIOS = {f.__name__: f for f in (
     docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, seat, action_groups, aboard, copilot, board,
     split, missing_part, fairings, hidden_craft, regroup, presets, same_mods, guests, burns_up, three_meet, three_on_foot,
     three_warp, three_docking, three_aboard, three_agencies, two_against_one, shared_milestones, late_meeting, assemblies,
-    steam, steam_password, steam_cold, host)}
+    steam, steam_password, steam_cold, host_without_lock, host)}
 
 
 def needed_players(name):
@@ -3104,14 +3127,14 @@ def run(names, instances, mods, headless, screenshots_of, source, zips, game_mod
     run_dir.mkdir(parents=True)
     print("run", run_dir, flush=True)
     build(source)
-    if "host" in names and not zips:
+    if any(name.startswith("host") for name in names) and not zips:
         build_host(source)
     lock = one_run_at_a_time()
     print("started", datetime.now().strftime("%H:%M:%S"), flush=True)
     add_missing(instances)
     for name in instances:
         deploy(name, mods, source, zips)
-    if "host" in names:
+    if any(name.startswith("host") for name in names):
         deploy_host(instances[0], source, zips)
     if not WINDOWS and os.geteuid() == 0:  # builds in other checkouts slow the games down until the connection times out
         os.nice(-10)

@@ -3,8 +3,8 @@
 <HostText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
   <Host>Host a game</Host>
   <NoProgram>Unpack the zip "Host" into your KSP folder, so that this file is there:
-{0}
-Or choose the folder where the server is:</NoProgram>
+{0}</NoProgram>
+  <OtherFolder>Or the folder where the server is:</OtherFolder>
   <NewGame>A new game:</NewGame>
   <SharedBase>Shared base</SharedBase>
   <SharedBaseMeans>Everybody plays one career together.</SharedBaseMeans>
@@ -21,5 +21,9 @@ Or choose the folder where the server is:</NoProgram>
   <RunsByItself>A server runs in {0}. It was not started by this game, so stop it in its own window.</RunsByItself>
   <Join>Join</Join>
   <Stop>Stop</Stop>
+  <TakesLong>That takes long. Look at the window of the server.</TakesLong>
+  <NotStarted>The server does not start:</NotStarted>
   <Ended>The server has ended by itself:</Ended>
+  <EndedWithCode>The server has ended with the code {1}. The files in {0}\logs may say why.</EndedWithCode>
+  <Silent>The server in {0} does not say how far it is. It may be an older one. Look at its window.</Silent>
 </HostText>
