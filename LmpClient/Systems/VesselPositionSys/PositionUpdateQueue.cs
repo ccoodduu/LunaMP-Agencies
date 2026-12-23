@@ -2,24 +2,13 @@
 using LmpCommon.Message.Data.Vessel;
 using LmpCommon.Time;
 using System;
-using System.Diagnostics;
 
 namespace LmpClient.Systems.VesselPositionSys
 {
     public class PositionUpdateQueue : CachedConcurrentQueue<VesselPositionUpdate, VesselPositionMsgData>
     {
-        /// <summary>
-        /// A clock that never jumps and that every thread can read.
-        /// </summary>
-        public static double RealTime => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
-
-        public PlaybackClock Clock { get; } = new PlaybackClock();
-
-        public override void Enqueue(VesselPositionMsgData msgData)
-        {
-            Clock.Received(msgData.GameTime, RealTime);
-            base.Enqueue(msgData);
-        }
+        /// <summary>The clock of the player who sent the last message.</summary>
+        public PlaybackClock Clock { get; set; }
 
         protected override void AssignFromMessage(VesselPositionUpdate value, VesselPositionMsgData msgData)
         {

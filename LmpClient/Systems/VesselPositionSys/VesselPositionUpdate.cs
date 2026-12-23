@@ -254,7 +254,7 @@ namespace LmpClient.Systems.VesselPositionSys
 
             var subspace = queue.TryPeek(out var next) ? next.SubspaceId : Target?.SubspaceId ?? -1;
             if (WarpSystem.Singleton.SubspaceIsEqualOrInThePast(subspace) && !WarpSystem.Singleton.CurrentlyWarping)
-                ShownTime = queue.Clock.Advance(PositionUpdateQueue.RealTime);
+                ShownTime = queue.Clock.Shown;
         }
 
         private void InitializeOrbits()

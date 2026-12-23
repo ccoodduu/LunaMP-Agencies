@@ -1,5 +1,6 @@
 ﻿using LmpClient.Base;
 using LmpClient.Events;
+using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.TimeSync;
 using LmpClient.VesselUtilities;
@@ -9,6 +10,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Profiling;
+using Stopwatch = System.Diagnostics.Stopwatch;
 
 namespace LmpClient.Systems.VesselPositionSys
 {
@@ -45,6 +47,16 @@ namespace LmpClient.Systems.VesselPositionSys
 
         public static ConcurrentDictionary<Guid, PositionUpdateQueue> TargetVesselUpdateQueue { get; } =
             new ConcurrentDictionary<Guid, PositionUpdateQueue>();
+
+        /// <summary>
+        /// By player, so that all craft of one player are shown at the same moment. A craft that nobody owns has one of its own.
+        /// </summary>
+        private static readonly ConcurrentDictionary<string, PlaybackClock> Clocks = new ConcurrentDictionary<string, PlaybackClock>();
+
+        /// <summary>
+        /// A clock that never jumps and that every thread can read.
+        /// </summary>
+        private static double RealTime => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
 
         private List<Vessel> SecondaryVesselsToUpdate { get; } = new List<Vessel>();
         private List<Vessel> AbandonedVesselsToUpdate { get; } = new List<Vessel>();
@@ -88,11 +100,16 @@ namespace LmpClient.Systems.VesselPositionSys
             GameEvents.onVesselSwitching.Remove(PositionEvents.OnVesselSwitching);
             CurrentVesselUpdate.Clear();
             TargetVesselUpdateQueue.Clear();
+            Clocks.Clear();
         }
 
         private void HandleVesselUpdates()
         {
             Profiler.BeginSample(nameof(HandleVesselUpdates));
+
+            var now = RealTime;
+            foreach (var clock in Clocks)
+                clock.Value.Advance(now);
 
             foreach (var keyVal in CurrentVesselUpdate)
             {
@@ -192,6 +209,17 @@ namespace LmpClient.Systems.VesselPositionSys
         {
             return TargetVesselUpdateQueue.TryGetValue(vesselId, out var positionQueue) && positionQueue.Count > 0 ||
                    CurrentVesselUpdate.TryGetValue(vesselId, out var current) && current.StillMoving;
+        }
+
+        /// <summary>
+        /// Tells the clock of the player who updates this vessel that a message came. This runs on the thread of the network.
+        /// </summary>
+        internal static PlaybackClock HearFromOwner(Guid vesselId, double gameTime)
+        {
+            var owner = LockSystem.LockQuery.GetUpdateLockOwner(vesselId) ?? vesselId.ToString();
+            var clock = Clocks.GetOrAdd(owner, _ => new PlaybackClock());
+            clock.Received(vesselId, gameTime, RealTime);
+            return clock;
         }
 
         /// <summary>

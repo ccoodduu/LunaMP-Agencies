@@ -19,15 +19,16 @@ namespace LmpClient.Systems.VesselPositionSys
             if (!VesselCommon.DoVesselChecks(vesselId))
                 return;
 
+            var clock = VesselPositionSystem.HearFromOwner(vesselId, msgData.GameTime);
             if (!VesselPositionSystem.CurrentVesselUpdate.ContainsKey(vesselId))
             {
                 VesselPositionSystem.CurrentVesselUpdate.TryAdd(vesselId, new VesselPositionUpdate(msgData));
-                VesselPositionSystem.TargetVesselUpdateQueue.TryAdd(vesselId, new PositionUpdateQueue());
+                VesselPositionSystem.TargetVesselUpdateQueue.TryAdd(vesselId, new PositionUpdateQueue { Clock = clock });
             }
-            else
+            else if (VesselPositionSystem.TargetVesselUpdateQueue.TryGetValue(vesselId, out var queue))
             {
-                VesselPositionSystem.TargetVesselUpdateQueue.TryGetValue(vesselId, out var queue);
-                queue?.Enqueue(msgData);
+                queue.Clock = clock;
+                queue.Enqueue(msgData);
             }
         }
     }

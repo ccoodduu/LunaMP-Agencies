@@ -17,10 +17,15 @@ namespace LmpCommonTest
         private sealed class Flight
         {
             public double Seconds = 60, Interval = 0.05, Ping = 0.02, Jitter, Lost;
+            /// <summary>Seconds between the messages of a second craft of the same player, and when it exists. 0 for none.</summary>
+            public double SecondInterval, SecondFrom, SecondUntil = double.MaxValue;
             /// <summary>Game time of the sender at a real time.</summary>
             public Func<double, double> Sender = t => 1000 + t;
             /// <summary>Whether the game of the receiver runs at a real time.</summary>
             public Func<double, bool> Runs = _ => true;
+
+            /// <summary>When a message of the second craft arrived, and its game time.</summary>
+            public readonly List<(double At, double GameTime)> SecondShown = new List<(double, double)>();
 
             /// <summary>Real time, how late the shown moment is, how far it moved, and whether a newer message was there to move to.</summary>
             public List<(double At, double Late, double Step, bool HasNext)> Play()
@@ -29,7 +34,8 @@ namespace LmpCommonTest
                 var clock = new PlaybackClock();
                 var underWay = new List<(double Arrives, double GameTime)>();
                 var shown = new List<(double, double, double, bool)>();
-                double last = double.NaN, newest = 0, nextSend = 0;
+                double last = double.NaN, newest = 0, nextSend = 0, nextSecond = 0;
+                Guid first = Guid.NewGuid(), second = Guid.NewGuid();
                 for (var t = 0.0; t < Seconds; t += Frame)
                 {
                     if (t >= nextSend)
@@ -38,12 +44,19 @@ namespace LmpCommonTest
                         if (random.NextDouble() >= Lost) underWay.Add((t + Ping + random.NextDouble() * Jitter, Sender(t)));
                     }
 
+                    if (SecondInterval > 0 && t >= nextSecond && t >= SecondFrom && t < SecondUntil)
+                    {
+                        nextSecond = t + SecondInterval;
+                        clock.Received(second, Sender(t - Ping), t);
+                        SecondShown.Add((t, Sender(t - Ping)));
+                    }
+
                     foreach (var message in underWay.Where(m => m.Arrives <= t).ToList())
                     {
                         underWay.Remove(message);
                         if (message.GameTime <= newest) continue; // UnreliableSequenced drops it
                         newest = message.GameTime;
-                        clock.Received(message.GameTime, t);
+                        clock.Received(first, message.GameTime, t);
                     }
 
                     if (!Runs(t)) continue;
@@ -155,6 +168,44 @@ namespace LmpCommonTest
             Assert.IsTrue(shown.All(s => s.Step > 0 && s.Step < 0.02), "jumps");
             Assert.IsTrue(shown.Count(s => s.HasNext) > shown.Count * 0.99, "stands still");
             Assert.IsTrue(shown.Max(s => s.Late) < 0.4, $"{shown.Max(s => s.Late)} s late");
+        }
+
+        /// <summary>
+        /// A kerbal on a ladder is sent every 50 ms and the craft every 150 ms. Both are shown at one moment, so the clock has to wait for
+        /// the messages of the craft, and nobody may notice when the player gets it or loses it.
+        /// </summary>
+        [TestMethod]
+        public void WaitsForTheSlowestCraftOfThePlayer()
+        {
+            var flight = new Flight { SecondInterval = 0.15, SecondFrom = 20, SecondUntil = 40 };
+            var shown = flight.Play();
+            IsSmooth(shown);
+            Assert.IsTrue(shown.All(s => s.Step >= Frame * 0.7 && s.Step <= Frame * 1.3), "shows how it waits longer");
+            Assert.IsTrue(shown.Max(s => s.Late) < 0.5, $"{shown.Max(s => s.Late)} s late");
+            Assert.IsTrue(shown.Where(s => s.At > 45).Max(s => s.Late) < 0.25, "waits for a craft that is gone");
+
+            var ready = shown.Where(s => s.At > 23 && s.At < 40).ToList();
+            var missing = ready.Count(s => 1000 + s.At - s.Late > flight.SecondShown.Last(m => m.At <= s.At).GameTime);
+            Assert.IsTrue(missing < ready.Count * 0.01, $"in {missing} of {ready.Count} frames the craft has no next message");
+        }
+
+        /// <summary>
+        /// Fifty craft are sent in one moment. They do not make the game of that player any slower.
+        /// </summary>
+        [TestMethod]
+        public void ManyCraftAreOneGame()
+        {
+            var clock = new PlaybackClock();
+            var craft = Enumerable.Range(0, 50).Select(_ => Guid.NewGuid()).ToArray();
+            double last = 0;
+            for (var i = 0; i < 1500; i++)
+            {
+                var now = i * Frame;
+                if (i % 5 == 0) foreach (var id in craft) clock.Received(id, 1000 + now, now + 0.01);
+                var shown = clock.Advance(now + 0.015);
+                if (i > 250) Assert.AreEqual(Frame, shown - last, Frame * 0.3);
+                last = shown;
+            }
         }
     }
 }
