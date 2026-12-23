@@ -1159,7 +1159,8 @@ def undock_and_take_over(games):
     host.send("undock")
     apart = agree(games, "both see two vessels", 30, two_vessels)
     own, = set(apart) - {station}
-    guest.send("switch", own)
+    # KSP refuses as long as the station still feels the push of the undocking.
+    wait("the passenger may leave the station", 10, lambda: guest.send("switch", own), guest)
     wait("the passenger controls the own vessel", 20, lambda: active(host)["id"] == station and active(guest)["id"] == own
          and active(guest)["control"] == f"Player{guest.name}", guest)
     seen = []
@@ -2103,6 +2104,16 @@ def stands_again(game, place):
         raise TimeoutError(f"{error}: {place} became {now}, {game.send('freeiva', 'state')}") from None
 
 
+def stays_there(game, place):
+    """The kerbal is where it was, and still is a few seconds later."""
+    stands_again(game, place)
+    time.sleep(3)
+    distance, speed = apart(game.send("aboard")["feet"], place)[0], game.send("freeiva", "state")["speed"]
+    print(f"     {game.name} is {distance * 100:.0f} cm from the old place 3 s after it was back, at {speed * 100:.0f} cm/s")
+    if distance > 0.3:
+        raise AssertionError(f"{game.name} floated away from {place}")
+
+
 def sees_the_other(states, owner, watcher):
     mine, seen = states[owner.name], states[watcher.name]
     body = seen["crew"][mine["own"]]
@@ -2568,6 +2579,9 @@ def props(games):
     station = station_with_both(games)
     for game in games:
         walk(game, 0.5)
+    # The big cabin, where nothing holds a kerbal that floats away.
+    passenger.send("freeiva", "go", next(int(seat.split()[-1]) for seat in active(passenger)["seats"].values() if seat.startswith("crewCabin")), 0)
+    stands_still(passenger)
     things = passenger.send("freeiva", "props")
     print(f"     {len(things)} things in the station, both games agree: {things == pilot.send('freeiva', 'props')}")
     part, number, name = things[0]
@@ -2593,8 +2607,7 @@ def props(games):
         feet = passenger.send("aboard")["feet"]
         pilot.send("rebuild")
         wait("the passenger's game builds the station again", 20, lambda: passenger.log.read_text(errors="replace").count(rebuilt) > count, passenger)
-        stands_again(passenger, feet)
-        time.sleep(2)
+        stays_there(passenger, feet)
 
     def takes(game, what):
         game.send("freeiva", "grab", part, number)

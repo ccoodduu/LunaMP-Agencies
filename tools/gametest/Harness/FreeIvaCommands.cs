@@ -85,6 +85,7 @@ namespace LmpTestHarness
                 ["buckled"] = AccessTools.Field(addon, "buckled").GetValue(instance),
                 ["part"] = part?.partInfo.name,
                 ["position"] = new[] { local.x, local.y, local.z },
+                ["speed"] = body.GetComponent<Rigidbody>().velocity.magnitude,
             };
         }
 
