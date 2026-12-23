@@ -189,6 +189,7 @@
     <Compile Include="Harmony\ModuleDockingNode_DockToVessel.cs" />
     <Compile Include="Harmony\ModuleGrappleNode_Grapple.cs" />
     <Compile Include="Harmony\ModuleDockingNode_FindNodeApproaches.cs" />
+    <Compile Include="Harmony\ModuleDockingNode_NodeIsTooFar.cs" />
     <Compile Include="Harmony\ModuleDockingNode_Undock.cs" />
     <Compile Include="Harmony\ModuleDockingNode_UndockSameVessel.cs" />
     <Compile Include="Harmony\ContractPreLoader_Filter.cs" />
