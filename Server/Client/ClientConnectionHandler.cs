@@ -8,6 +8,7 @@ using Server.Plugin;
 using Server.Server;
 using Server.System;
 using System;
+using System.Linq;
 
 namespace Server.Client
 {
@@ -39,6 +40,7 @@ namespace Server.Client
                 LunaLog.Debug($"Online Players: {ServerContext.PlayerCount}, connected: {ServerContext.Clients.Count}");
             }
 
+            var crew = Array.Empty<string>();
             if (client.ConnectionStatus != ConnectionStatus.Disconnected)
             {
                 client.ConnectionStatus = ConnectionStatus.Disconnected;
@@ -49,6 +51,7 @@ namespace Server.Client
                     msgData.PlayerName = client.PlayerName;
 
                     MessageQueuer.RelayMessage<PlayerConnectionSrvMsg>(client, msgData);
+                    crew = LockSystem.LockQuery.GetAllKerbalLocks(client.PlayerName).Select(held => held.KerbalName).ToArray();
                     LockSystem.ReleasePlayerLocks(client);
                     AboardSystem.Leave(client);
                     WarpSystem.RemoveSubspace(client.Subspace);
@@ -64,6 +67,9 @@ namespace Server.Client
                     LunaLog.Error($"Error closing client Connection: {e.Message}");
                 }
             }
+
+            try { KerbalSystem.BringLostCrewHome(crew); }
+            catch (Exception e) { LunaLog.Error($"Could not look for the crew that {client.PlayerName} had: {e.Message}"); }
 
             //As this is the last client that is connected to the server, run a safety backup once they disconnect
             if (ServerContext.Clients.Count == 0)

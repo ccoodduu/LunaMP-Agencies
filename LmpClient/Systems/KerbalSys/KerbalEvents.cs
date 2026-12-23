@@ -39,7 +39,7 @@ namespace LmpClient.Systems.KerbalSys
         }
         
         /// <summary>
-        /// Event triggered when any kerbal status changes (kerbal dies, etc)
+        /// Event triggered after any kerbal status changed (kerbal dies, etc). KSP would overwrite what we set before the change
         /// </summary>
         public void StatusChange(ProtoCrewMember kerbal, ProtoCrewMember.RosterStatus previousStatus, ProtoCrewMember.RosterStatus newStatus)
         {
@@ -154,6 +154,10 @@ namespace LmpClient.Systems.KerbalSys
 
             foreach (var kerbal in dyingVessel.GetVesselCrew())
             {
+                //KSP kills the crew of a vessel that is not loaded, but ProtoCrewMember_Die forbids it, as nobody has the lock of that crew
+                if (!dyingVessel.loaded && kerbal.rosterStatus == ProtoCrewMember.RosterStatus.Assigned)
+                    System.SetKerbalStatusWithoutTriggeringEvent(kerbal, ProtoCrewMember.RosterStatus.Dead);
+
                 System.MessageSender.SendKerbal(kerbal);
                 LockSystem.Singleton.ReleaseKerbalLock(kerbal.name, 0.5f);
             }

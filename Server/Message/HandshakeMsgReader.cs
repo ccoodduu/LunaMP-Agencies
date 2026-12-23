@@ -20,6 +20,9 @@ namespace Server.Message
                 case HandshakeMessageType.Request:
                     HandshakeHandler.HandleHandshakeRequest(client, (HandshakeRequestMsgData)data);
                     break;
+                case HandshakeMessageType.Mods:
+                    ModFileSystem.TakeOverMods(client, ((HandshakeModsMsgData)data).Mods);
+                    break;
                 default:
                     throw new NotImplementedException("Handshake type not implemented");
             }

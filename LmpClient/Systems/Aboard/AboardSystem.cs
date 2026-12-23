@@ -48,6 +48,11 @@ namespace LmpClient.Systems.Aboard
         private readonly Dictionary<KeyValuePair<uint, int>, bool> _hatches = new Dictionary<KeyValuePair<uint, int>, bool>();
         private Guid _hatchVessel;
 
+        /// <summary>
+        /// What we as the pilot have not answered yet, by the player who asks for the controls
+        /// </summary>
+        private readonly Dictionary<string, PopupDialog> _questions = new Dictionary<string, PopupDialog>();
+
         private bool _reported;
         private float _reportedAt;
         private CrewSeat _reportedSeat;
@@ -118,6 +123,7 @@ namespace LmpClient.Systems.Aboard
             _others.Clear();
             _bodies.Clear();
             _hatches.Clear();
+            foreach (var player in _questions.Keys.ToList()) CloseQuestion(player);
             _reported = false;
             _afterRebuild = null;
             _place = null;
@@ -426,15 +432,31 @@ namespace LmpClient.Systems.Aboard
 
         public void AnswerControl(string playerName, bool give)
         {
-            if (IsPilot) MessageSender.SendControlAnswer(CurrentVessel.id, playerName, give);
+            if (IsPilot)
+            {
+                // The server only takes an answer from the pilot, so the others get theirs first.
+                if (give) foreach (var other in _questions.Keys.Where(p => p != playerName).ToList()) AnswerControl(other, false);
+                MessageSender.SendControlAnswer(CurrentVessel.id, playerName, give);
+            }
+
+            CloseQuestion(playerName);
+        }
+
+        private void CloseQuestion(string playerName)
+        {
+            if (!_questions.TryGetValue(playerName, out var question)) return;
+            _questions.Remove(playerName);
+            if (question) question.Dismiss();
         }
 
         public void ControlWasRequested(Guid vesselId, string playerName)
         {
             if (!IsPilot || CurrentVessel.id != vesselId) return;
 
-            PopupDialog.SpawnPopupDialog(new Vector2(0.5f, 0.7f), new Vector2(0.5f, 0.7f),
-                new MultiOptionDialog("LmpControlRequest", $"{playerName} asks for the controls.", "Co-pilot", HighLogic.UISkin,
+            CloseQuestion(playerName);
+            // KSP closes the dialog that is open under the same name, and the player who asked first would never get an answer.
+            _questions[playerName] = PopupDialog.SpawnPopupDialog(new Vector2(0.5f, 0.7f), new Vector2(0.5f, 0.7f),
+                new MultiOptionDialog("LmpControlRequest " + playerName, $"{playerName} asks for the controls.", "Co-pilot", HighLogic.UISkin,
                     new DialogGUIButton("Give", () => AnswerControl(playerName, true)),
                     new DialogGUIButton("Keep", () => AnswerControl(playerName, false))),
                 true, HighLogic.UISkin, false);

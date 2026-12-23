@@ -8,19 +8,19 @@ internet and with the full mod set wait for the PCs (after Christmas); they are 
 
 1. [ ] Internet: every scenario with 80 ms ping, jitter and lost packets (`--ping 80`), then 200 ms. Fix what fails. So far 12 of 16 pass at
    80 ms and 8 of 9 at 200 ms; the others are being fixed (docking, poses on foot, `copilot`).
-2. [ ] Three and more players in the game: seeing each other, warp, docking watched by a third, three aboard.
+2. [x] Three and more players in the game: seeing each other, warp, docking watched by a third, three aboard.
 3. [ ] A guide and a test for getting an old state back from the server's backup.
 
 ## Should: known faults
 
-4. [ ] The crew of a vessel that one player cannot load (missing mod) goes missing for everybody.
-5. [ ] `VesselFairingEvents` sends the fairing of the active vessel instead of the one it happened on.
+4. [x] The crew of a vessel that one player cannot load (missing mod) goes missing for everybody.
+5. [x] `VesselFairingEvents` sends the fairing of the active vessel instead of the one it happened on.
 6. [ ] A connection that ends within 0.5 s of using a claw or seat can lose the smaller vessel.
 7. [ ] Undocking within 0.1 s of a crew transfer leaves the passenger a vessel that accelerates by itself.
 8. [ ] Ports dock again when the passenger flies on before the two are 1 m apart.
 9. [ ] A parachute on another player's rocket that was packed again does not open a second time there.
 10. [ ] The claw: grabbing and releasing another player's vessel.
-11. [ ] `AgencyVisibility.ClearHiddenSelection` goes to the space center without saving and may show vessels that are gone.
+11. [x] `AgencyVisibility.ClearHiddenSelection` goes to the space center without saving and may show vessels that are gone.
 12. [ ] A crash (exit code 9) while a flight loads, seen once. The next one leaves its log in the run folder.
 
 ## Should: features
@@ -30,10 +30,10 @@ internet and with the full mod set wait for the PCs (after Christmas); they are 
 15. [ ] A request for the controls ends or succeeds by itself when the pilot does not answer.
 16. [ ] Faster time in the atmosphere (2x to 4x) with the shared clock, with everybody's consent.
 17. [ ] A common quicksave: the server remembers a moment, and everybody goes back to it together.
-18. [ ] The host can require the same mods and versions with one command.
+18. [x] The host can require the same mods and versions with one command.
 19. [ ] Updating in the game from releases of this repository (needs a release, so prepared only).
 20. [ ] More launch sites with Kerbal Konstructs.
-21. [ ] Switching groups and presets in a universe with progress, in the game.
+21. [x] Switching groups and presets in a universe with progress, in the game.
 22. [ ] "Walk around" on servers where agencies pay for their designs.
 23. [ ] Robotic parts move the same for everybody.
 24. [ ] The new windows and messages in Danish, through LMP's localization.

@@ -67,8 +67,8 @@ namespace LmpClient.Systems.KerbalSys
 
             VesselAssemblyEvent.onVesselValidationBeforAssembly.Add(KerbalEvents.ValidationBeforeAssembly);
             GameEvents.onKerbalLevelUp.Add(KerbalEvents.KerbalLevelUp);
-            GameEvents.onKerbalStatusChange.Add(KerbalEvents.StatusChange);
-            GameEvents.onKerbalTypeChange.Add(KerbalEvents.TypeChange);
+            GameEvents.onKerbalStatusChanged.Add(KerbalEvents.StatusChange);
+            GameEvents.onKerbalTypeChanged.Add(KerbalEvents.TypeChange);
             RevertEvent.onReturningToEditor.Add(KerbalEvents.ReturningToEditor);
             RemoveEvent.onLmpTerminatedVessel.Add(KerbalEvents.OnVesselTerminated);
             RemoveEvent.onLmpRecoveredVessel.Add(KerbalEvents.OnVesselRecovered);
@@ -84,8 +84,8 @@ namespace LmpClient.Systems.KerbalSys
             KerbalsToProcess = new ConcurrentQueue<ConfigNode>();
             _pendingGameUpdate = false;
             VesselAssemblyEvent.onVesselValidationBeforAssembly.Remove(KerbalEvents.ValidationBeforeAssembly);
-            GameEvents.onKerbalStatusChange.Remove(KerbalEvents.StatusChange);
-            GameEvents.onKerbalTypeChange.Remove(KerbalEvents.TypeChange);
+            GameEvents.onKerbalStatusChanged.Remove(KerbalEvents.StatusChange);
+            GameEvents.onKerbalTypeChanged.Remove(KerbalEvents.TypeChange);
             RevertEvent.onReturningToEditor.Remove(KerbalEvents.ReturningToEditor);
             RemoveEvent.onLmpTerminatedVessel.Remove(KerbalEvents.OnVesselTerminated);
             RemoveEvent.onLmpRecoveredVessel.Remove(KerbalEvents.OnVesselRecovered);
@@ -151,7 +151,7 @@ namespace LmpClient.Systems.KerbalSys
                 var refreshDialog = false;
                 while (KerbalsToRemove.TryDequeue(out var kerbalNameToRemove))
                 {
-                    var kerbalToRemove = HighLogic.CurrentGame.CrewRoster.Crew.FirstOrDefault(k => k.name == kerbalNameToRemove);
+                    var kerbalToRemove = HighLogic.CurrentGame.CrewRoster[kerbalNameToRemove];
                     if (kerbalToRemove != null)
                     {
                         HighLogic.CurrentGame.CrewRoster.Remove(kerbalToRemove);
@@ -278,7 +278,8 @@ namespace LmpClient.Systems.KerbalSys
                 return;
             }
 
-            var existingKerbal = HighLogic.CurrentGame.CrewRoster.Crew.FirstOrDefault(k => k.name == protoCrew.name);
+            //Also a tourist or a kerbal of another agency, which are not in CrewRoster.Crew
+            var existingKerbal = HighLogic.CurrentGame.CrewRoster[protoCrew.name];
 
             if (existingKerbal == null)
             {
