@@ -45,6 +45,7 @@ namespace LmpTestHarness
             _verbs["crewhome"] = _ => { SendCrewHome(); return null; };
             _verbs["eva"] = _ => Eva();
             _verbs["stand"] = Stand;
+            _verbs["ground"] = Ground;
             _verbs["gravity"] = Gravity;
             _verbs["bubble"] = a => { SettingsSystem.ServerSettings.SafetyBubbleDistance = float.Parse(a[0], System.Globalization.CultureInfo.InvariantCulture); return null; };
             _verbs["skydiver"] = Skydiver;
@@ -306,6 +307,25 @@ namespace LmpTestHarness
             vessel.SetRotation(Quaternion.LookRotation(vessel.north, up));
             Move(eva, ground.point + up * 0.4f);
             return eva.fsm.currentStateName;
+        }
+
+        /// <summary>
+        /// How high a vessel is for KSP, how high it is drawn, and what is how far below it.
+        /// </summary>
+        private static object Ground(string[] args)
+        {
+            var vessel = VesselCommands.Find(args[0]);
+            var position = vessel.transform.position;
+            var found = Physics.Raycast(position + (Vector3)vessel.upAxis, -(Vector3)vessel.upAxis, out var ground, 50, 1 << 15);
+            return new Dictionary<string, object>
+            {
+                ["altitude"] = vessel.altitude,
+                ["drawn"] = FlightGlobals.getAltitudeAtPos((Vector3d)position, vessel.mainBody),
+                ["above"] = found ? ground.distance - 1 : (float?)null,
+                ["ground"] = found ? ground.collider.name : null,
+                ["packed"] = vessel.packed,
+                ["kinematic"] = vessel.rootPart?.rb?.isKinematic,
+            };
         }
 
         private static void Move(KerbalEVA eva, Vector3d position)

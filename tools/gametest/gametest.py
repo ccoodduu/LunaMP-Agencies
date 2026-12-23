@@ -533,10 +533,8 @@ def same_place(owner, watcher, kerbal):
     try:
         wait("both see the kerbal at the same place", 60, same, watcher)
     except TimeoutError as error:
-        mine = see(owner, kerbal)
-        around = {game.name: {v["name"]: (round(meters(mine, v), 2), round(v["alt"] - mine["alt"], 2)) for v in game.send("dump")["vessels"]
-                              if v["loaded"]} for game in (owner, watcher)}
-        raise TimeoutError(f"{error}: meters along the ground and up from where {owner.name} has it: {around}") from None
+        seen = {game.name: [see(game, kerbal)["lat"], see(game, kerbal)["lon"], game.send("ground", kerbal)] for game in (owner, watcher)}
+        raise TimeoutError(f"{error}: {seen}") from None
     if time.time() - started > 5:
         print(f"     {watcher.name} saw the kerbal at the right place after {time.time() - started:.0f} s")
 
@@ -1742,7 +1740,7 @@ def differences(measured, truth):
 
 @players(3)
 def three_meet(games):
-    """Three vessels close together in orbit, then three kerbals on foot: everybody sees the same places and movements."""
+    """Three vessels close together in orbit: everybody sees them in the same places, also while one moves."""
     ships = three_in_orbit(games)
     time.sleep(3)
     compare_places(games, "at rest")
@@ -1755,11 +1753,10 @@ def three_meet(games):
     if path[0] - path[-1] < 1:
         raise AssertionError(f"B did not move: {path}")
 
-    for game in games:
-        to_space_center(game)
-    server.clear()  # three of the four kerbals are up there
-    for game in games:
-        game.send("crewhome")
+
+@players(3)
+def three_on_foot(games):
+    """Three players walk at the space center, one after the other and all at once. Everybody sees the same places and movements."""
     kerbals = {name: kerbal["id"] for name, kerbal in walk_from_space_center(games).items()}
     if len(set(kerbals.values())) != len(games):
         raise AssertionError(f"not a kerbal for each player: {kerbals}")
@@ -1984,6 +1981,14 @@ def three_docking(games):
         print(f"     {game.name}: {active(game)['control']} controls, spectating {game.send('status')['spectating']}")
     pilot = next(game for game in games if not game.send("status")["spectating"])
     pilot.send("undock")
+    apart = agree(games, "two vessels after the second undocking", 30, two_vessels)
+    # KSP keeps both ports closed until they are a meter apart. The others may see them open earlier.
+    busy = [sorted(state for state in game.send("ports") if state not in ("Ready", "Docked (docker)", "Docked (dockee)")) for game in games]
+    print(f"     ports that wait for more room: {busy}")
+    if any(set(states) - {"Disengage"} for states in busy):
+        raise AssertionError(f"the ports are in a wrong state: {busy}")
+    other, = set(apart) - {active(pilot)["id"]}
+    pilot.send("retreat", other, 60)
     all_see("undocked for the second time", 2)
 
 
@@ -2223,7 +2228,7 @@ def two_against_one(games):
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc,
     docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, seat, action_groups, aboard, copilot, board,
-    split, three_meet, three_warp, three_docking, three_aboard, three_agencies, two_against_one)}
+    split, three_meet, three_on_foot, three_warp, three_docking, three_aboard, three_agencies, two_against_one)}
 
 
 def needed_players(name):
