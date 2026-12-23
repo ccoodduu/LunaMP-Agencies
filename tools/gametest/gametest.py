@@ -835,9 +835,10 @@ def rendezvous(host, guest):
 
 
 def set_type(games, vessel, name):
-    """KSP lets the vessel with the higher type remain after a docking. Either game can notice the docking first."""
-    for game in games:
-        game.send("type", vessel, name)
+    """KSP lets the vessel with the higher type remain after a docking. Either game can notice the docking first, so both must know it."""
+    owner = next(game for game in games if active(game)["id"] == vessel)
+    owner.send("type", vessel, name)
+    wait(f"both see that the vessel is a {name}", 20, lambda: all(vessels(game).get(vessel, {}).get("type") == name for game in games))
 
 
 def crew_and_parts(all_vessels):
