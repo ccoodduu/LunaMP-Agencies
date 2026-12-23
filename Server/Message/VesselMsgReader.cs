@@ -41,6 +41,7 @@ namespace Server.Message
                     HandleVesselRemove(client, messageData);
                     break;
                 case VesselMessageType.Position:
+                    MissionWatcher.Moved(client, (VesselPositionMsgData)messageData);
                     MessageQueuer.RelayMessage<VesselSrvMsg>(client, messageData);
                     if (client.Subspace == WarpContext.LatestSubspace.Id)
                         VesselDataUpdater.WritePositionDataToFile(messageData);
@@ -50,6 +51,7 @@ namespace Server.Message
                     VesselDataUpdater.WriteFlightstateDataToFile(messageData);
                     break;
                 case VesselMessageType.Update:
+                    MissionWatcher.Updated(client, (VesselUpdateMsgData)messageData);
                     VesselDataUpdater.WriteUpdateDataToFile(messageData);
                     MessageQueuer.RelayMessage<VesselSrvMsg>(client, messageData);
                     break;
@@ -399,12 +401,14 @@ namespace Server.Message
         private static void HandleVesselCouple(ClientStructure client, VesselBaseMsgData message)
         {
             var msgData = (VesselCoupleMsgData)message;
+            var docking = MissionWatcher.Docking(client, msgData);
 
             if(VesselOwnershipSystem.Enabled || AgencyEconomyStore.ToolingEnabled)
             {
                 var removedName = TryGetVesselName(msgData.CoupledVesselId);
                 var removedParts = VesselStoreSystem.CurrentVessels.TryGetValue(msgData.CoupledVesselId, out var weak) ? AgencyVesselMap.PartIds(weak) : new uint[0];
                 if(!VesselOwnershipSystem.Couple(client,msgData,out var newlyApplied) || !newlyApplied) return;
+                if (docking != null) MissionLogSystem.Add(docking);
                 CouplingSystem.Joined(msgData, removedParts, Encoding.UTF8.GetString(msgData.MergedVesselData));
                 CraftCreationAndRemovalLog.LogRemoved(msgData.CoupledVesselId, removedName, client.PlayerName, "Coupled/Docked");
                 MessageQueuer.RelayMessage<VesselSrvMsg>(client,msgData);
@@ -413,6 +417,7 @@ namespace Server.Message
                 return;
             }
             LunaLog.Debug($"Coupling message received! Dominant vessel: {msgData.VesselId}");
+            if (docking != null) MissionLogSystem.Add(docking);
             MessageQueuer.RelayMessage<VesselSrvMsg>(client, msgData);
 
             if (VesselContext.RemovedVessels.ContainsKey(msgData.CoupledVesselId)) return;

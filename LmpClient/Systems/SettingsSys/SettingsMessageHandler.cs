@@ -135,11 +135,12 @@ namespace LmpClient.Systems.SettingsSys
                 };
             }
 
-            //Never allow quickload, it's useless in a multiplayer game
+            //Never allow KSP's own quicksave and quickload, they only know this game. QuicksaveSystem does it for everybody
             // Revert permission is a server policy even when using a stock difficulty preset.
             SettingsSystem.ServerSettings.ServerParameters.Flight.CanRestart = msgData.CanRevert;
             SettingsSystem.ServerSettings.ServerParameters.Flight.CanLeaveToEditor = msgData.CanRevert;
             SettingsSystem.ServerSettings.ServerParameters.Flight.CanQuickLoad = false;
+            SettingsSystem.ServerSettings.ServerParameters.Flight.CanQuickSave = false;
 
             LmpClient.Diagnostics.PlaytestDiagnostics.RequestSnapshot();
             MainSystem.NetworkState = ClientState.SettingsSynced;

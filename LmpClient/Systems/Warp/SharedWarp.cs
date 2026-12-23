@@ -1,6 +1,7 @@
 using HarmonyLib;
 using LmpClient.Base;
 using LmpClient.Events;
+using LmpClient.Systems.Quicksave;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.TimeSync;
 using LmpClient.VesselUtilities;
@@ -9,7 +10,9 @@ using LmpCommon.Message.Data.Warp;
 using LmpCommon.Time;
 using System;
 using System.Collections.Concurrent;
+using System.Linq;
 using System.Reflection;
+using UnityEngine;
 
 namespace LmpClient.Systems.Warp
 {
@@ -22,6 +25,8 @@ namespace LmpClient.Systems.Warp
         /// <summary>A vessel must be able to go on like this for so many real seconds, as the others need time to slow down</summary>
         private const double LookAheadSeconds = 2;
         private const int MaxRateIndexBeforeNewOrbit = 3;
+        private const int FramesOnRails = 2;
+        private const float SecondsBeforePause = 1;
 
         private static readonly MethodInfo OnRailsLimit = AccessTools.Method(typeof(TimeWarp), "getMaxOnRailsRateIdx");
 
@@ -32,14 +37,37 @@ namespace LmpClient.Systems.Warp
         private int _subspace;
         private int _setIndex;
         private float _refusedUntil;
+        private bool _paused;
+        private float _physicsRate = 1;
+        private double _physicsLimit = SharedClock.MaxPhysicsRate;
+        private readonly LagWatch _lag = new LagWatch();
 
         public static bool Enabled => SettingsSystem.ServerSettings.WarpMode == WarpMode.Shared && MainSystem.NetworkState >= ClientState.Running;
 
         /// <summary>The latest state from the server, or null before the first</summary>
         public SharedClockInfo State { get; private set; }
 
+        /// <summary>The clock waits for players who come back from a quicksave</summary>
+        public bool StandsStill => State?.State == SharedClockState.Holding;
+
         /// <summary>The rate is being set from the plan, not by the player</summary>
         public bool Applying { get; private set; }
+
+        /// <summary>
+        /// How many times faster than usual this game simulates the vessels. The time comes from that simulation, and LMP keeps it on the
+        /// plan by small changes of the speed.
+        /// </summary>
+        public float PhysicsRate
+        {
+            get => _physicsRate;
+            private set
+            {
+                if (value == _physicsRate) return;
+                _physicsRate = value;
+                // KSP's limit for the time that one frame may simulate. The steps are longer, so it has to be too, or 3x would be 2.4x.
+                Time.maximumDeltaTime = GameSettings.PHYSICS_FRAME_DT_LIMIT * value;
+            }
+        }
 
         public double Rate => _plan?.RateAt(TimeSyncSystem.ServerClockSec) ?? 1;
 
@@ -51,6 +79,9 @@ namespace LmpClient.Systems.Warp
             _plan = null;
             State = null;
             _sentLimit = 0;
+            _paused = false;
+            _physicsLimit = SharedClock.MaxPhysicsRate;
+            PhysicsRate = 1;
         }
 
         /// <summary>Called on the network thread</summary>
@@ -64,6 +95,12 @@ namespace LmpClient.Systems.Warp
         public void Decline() => Send(SharedClockAction.Decline);
 
         public void Stop() => Send(SharedClockAction.Stop);
+
+        /// <summary>This player is where the quicksave was made</summary>
+        public void Back() => Send(SharedClockAction.Back);
+
+        /// <summary>Without the players who are still missing</summary>
+        public void GoOn() => Send(SharedClockAction.GoOn);
 
         /// <summary>
         /// KSP or the player wants another rate. Returns whether KSP may set it itself.
@@ -79,26 +116,28 @@ namespace LmpClient.Systems.Warp
                 return false;
             }
 
-            if (TimeWarp.WarpMode == TimeWarp.Modes.LOW)
-            {
-                System.DisplayMessage("Physics warp is not possible with a shared clock", 5f);
-                return false;
-            }
-
             if (State.State == SharedClockState.Proposed && State.Proposer != Me)
             {
                 Accept();
                 return false;
             }
 
+            var physics = TimeWarp.WarpMode == TimeWarp.Modes.LOW;
+            var rates = physics ? warp.physicsWarpRates : warp.warpRates;
+            if (State.State == SharedClockState.Warping && State.Physics != physics && State.Segment.Rate > 1)
+            {
+                System.DisplayMessage("Stop this warp first", 5f);
+                return false;
+            }
+
             // KSP counts from the rate it runs at, which stays the same until the others have answered.
             var step = index - TimeWarp.CurrentRateIndex;
             if (State.State == SharedClockState.Proposed && Math.Abs(step) == 1) index = _askedIndex + step;
-            _askedIndex = Math.Max(0, Math.Min(index, warp.warpRates.Length - 1));
+            _askedIndex = Math.Max(0, Math.Min(index, rates.Length - 1));
 
             if (_askedIndex == 0) Stop();
-            else if (State.State == SharedClockState.Warping) Send(SharedClockAction.Wish, warp.warpRates[_askedIndex]);
-            else Send(SharedClockAction.Propose, warp.warpRates[_askedIndex], State.Target);
+            else if (State.State == SharedClockState.Warping && State.Physics == physics) Send(SharedClockAction.Wish, rates[_askedIndex]);
+            else Send(SharedClockAction.Propose, rates[_askedIndex], physics ? 0 : State.Target, physics);
             return false;
         }
 
@@ -120,12 +159,18 @@ namespace LmpClient.Systems.Warp
         /// </summary>
         public void Follow()
         {
-            while (_received.TryDequeue(out var state)) Apply(state);
+            Read();
             if (_plan == null || !HighLogic.LoadedSceneIsGame) return;
 
             var clock = TimeSyncSystem.ServerClockSec;
             var rate = _plan.RateAt(clock);
-            if (rate > 1)
+            if (rate < 1)
+            {
+                if (!System.CurrentlyWarping) Begin();
+                SetTime(clock);
+                if (HighLogic.LoadedSceneIsFlight) OrbitPhysicsManager.HoldVesselUnpack(FramesOnRails);
+            }
+            else if (rate > 1 && !_plan.IsPhysicsAt(clock))
             {
                 if (!System.CurrentlyWarping) Begin();
                 if (SetRate(rate))
@@ -138,10 +183,88 @@ namespace LmpClient.Systems.Warp
             {
                 End(clock);
             }
+            else if (rate > 1 || PhysicsRate > 1)
+            {
+                RunPhysics(rate, clock);
+            }
             else
             {
                 CorrectSubspace(clock);
             }
+        }
+
+        /// <summary>
+        /// Nobody counts as warping here, because the vessels of the others move by their messages as usual.
+        /// </summary>
+        private void RunPhysics(double rate, double clock)
+        {
+            System.Subspaces[System.CurrentSubspace] = _plan.TimeAt(clock) - clock;
+            if (HighLogic.LoadedSceneIsFlight && FlightGlobals.ready)
+            {
+                PhysicsRate = (float)rate;
+                SetPhysicsStep(rate);
+                CheckLag(rate, clock);
+            }
+            else
+            {
+                PhysicsRate = 1;
+                if (rate > 1) SetTime(clock);
+            }
+        }
+
+        private void SetPhysicsStep(double rate)
+        {
+            var warp = TimeWarp.fetch;
+            var index = 0;
+            while (index + 1 < warp.physicsWarpRates.Length && warp.physicsWarpRates[index + 1] <= rate) index++;
+            var mode = index > 0 ? TimeWarp.Modes.LOW : warp.Mode;
+            if (mode == warp.Mode && index == TimeWarp.CurrentRateIndex) return;
+            Applying = true;
+            try
+            {
+                warp.Mode = mode;
+                TimeWarp.SetRate(index, true, false);
+            }
+            finally { Applying = false; }
+        }
+
+        /// <summary>
+        /// The time of the game was set forward because it was too far behind.
+        /// </summary>
+        public void TimeWasSkipped(double seconds) => _lag.Skipped(seconds);
+
+        private void CheckLag(double rate, double clock)
+        {
+            if (!_lag.IsTooSlow(rate, _plan.TimeAt(clock) - Planetarium.GetUniversalTime(), Time.unscaledTime)) return;
+            LunaLog.Log($"[LMP]: This computer is too slow for {rate}x");
+            SetPhysicsLimit(TimeWarp.fetch.physicsWarpRates.Where(r => r < rate).DefaultIfEmpty(1).Max());
+        }
+
+        private void SetPhysicsLimit(double limit)
+        {
+            if (limit == _physicsLimit) return;
+            _physicsLimit = limit;
+            Send(SharedClockAction.PhysicsLimit, limit);
+        }
+
+        /// <summary>
+        /// Once a flight has loaded, KSP's own pause keeps everything as it is while the clock stands still. Physics does not run then,
+        /// so this has to notice that the clock runs again.
+        /// </summary>
+        public void CheckPause()
+        {
+            Read();
+            // KSP ends the pause itself when a flight is left, so the next one has to be paused again.
+            var isNewScene = Time.timeSinceLevelLoad < SecondsBeforePause;
+            if (isNewScene || !HighLogic.LoadedSceneIsFlight) _paused = false;
+            if (_plan == null || !HighLogic.LoadedSceneIsFlight || !FlightGlobals.ready || !FlightGlobals.ActiveVessel ||
+                isNewScene || QuicksaveSystem.Singleton.Homecoming.UnderWay) return;
+            var pause = _plan.RateAt(TimeSyncSystem.ServerClockSec) < 1;
+            if (pause == _paused) return;
+            _paused = pause;
+            Applying = true;
+            try { FlightDriver.SetPause(pause, false); }
+            finally { Applying = false; }
         }
 
         /// <summary>
@@ -158,10 +281,16 @@ namespace LmpClient.Systems.Warp
         public void CheckLimit()
         {
             if (State == null) return;
+            if (State.State == SharedClockState.Idle) SetPhysicsLimit(SharedClock.MaxPhysicsRate);
             var limit = Limit();
             if (limit == _sentLimit) return;
             _sentLimit = limit;
             Send(SharedClockAction.Limit, limit);
+        }
+
+        private void Read()
+        {
+            while (_received.TryDequeue(out var state)) Apply(state);
         }
 
         private void Apply(SharedClockInfo state)
@@ -177,12 +306,12 @@ namespace LmpClient.Systems.Warp
 
         private void Announce(SharedClockInfo before, SharedClockInfo now)
         {
-            if (before == null || before.State == now.State && before.Id == now.Id || now.State == SharedClockState.Warping) return;
+            if (before == null || before.State == now.State && before.Id == now.Id || now.State == SharedClockState.Warping || now.State == SharedClockState.Holding) return;
             var players = string.Join(", ", now.NoticePlayers);
             switch (now.State == SharedClockState.Proposed ? SharedClockNotice.None : now.Notice)
             {
                 case SharedClockNotice.None:
-                    if (now.Proposer != Me) System.DisplayMessage($"{now.Proposer} wants to warp. Press {GameSettings.TIME_WARP_INCREASE.primary} to accept or {GameSettings.TIME_WARP_STOP.primary} to decline.", 10f);
+                    if (now.Proposer != Me) System.DisplayMessage($"{now.Proposer} wants {(now.Physics ? "time to run faster" : "to warp")}. Press {GameSettings.TIME_WARP_INCREASE.primary} to accept or {GameSettings.TIME_WARP_STOP.primary} to decline.", 10f);
                     break;
                 case SharedClockNotice.Declined:
                     System.DisplayMessage($"{players} does not want to warp now", 5f);
@@ -198,6 +327,9 @@ namespace LmpClient.Systems.Warp
                     break;
                 case SharedClockNotice.Arrived:
                     System.DisplayMessage("The warp has reached its target", 5f);
+                    break;
+                case SharedClockNotice.Resumed:
+                    System.DisplayMessage(players == "" ? "Everybody is back" : $"The clock runs again without {players}", 5f);
                     break;
             }
         }
@@ -263,11 +395,11 @@ namespace LmpClient.Systems.Warp
             // KSP lowered the rate itself. Raising it at once would put the vessel on and off its rails in every frame.
             if (TimeWarp.CurrentRateIndex < _setIndex)
             {
-                _refusedUntil = UnityEngine.Time.unscaledTime + 1;
+                _refusedUntil = Time.unscaledTime + 1;
                 LogRefusal(warp, _setIndex);
             }
 
-            if (index > TimeWarp.CurrentRateIndex && UnityEngine.Time.unscaledTime < _refusedUntil) index = TimeWarp.CurrentRateIndex;
+            if (index > TimeWarp.CurrentRateIndex && Time.unscaledTime < _refusedUntil) index = TimeWarp.CurrentRateIndex;
             _setIndex = index;
             if (index != TimeWarp.CurrentRateIndex)
             {
@@ -329,7 +461,7 @@ namespace LmpClient.Systems.Warp
             return lowest > (body.atmosphere ? body.atmosphereDepth : 0) && lowest >= warp.GetAltitudeLimit(index, body);
         }
 
-        private void Send(SharedClockAction action, double rate = 0, double target = 0) =>
-            System.MessageSender.SendSharedClockRequest(action, State?.Id ?? 0, rate, target);
+        private void Send(SharedClockAction action, double rate = 0, double target = 0, bool physics = false) =>
+            System.MessageSender.SendSharedClockRequest(action, State?.Id ?? 0, rate, target, physics);
     }
 }

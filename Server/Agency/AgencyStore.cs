@@ -32,7 +32,7 @@ namespace Server.Agency
         public const string AgencyFileFormat = ".txt";
         public const string MetaFileName = "meta.txt";
 
-        private static readonly object BackupLock = new object();
+        internal static readonly object BackupLock = new object();
 
         public static readonly ConcurrentDictionary<Guid, Agency> Agencies = new ConcurrentDictionary<Guid, Agency>();
 

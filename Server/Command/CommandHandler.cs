@@ -3,6 +3,8 @@ using Server.Context;
 using Server.Log;
 using System;
 using System.Collections.Concurrent;
+using System.Text.RegularExpressions;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -10,6 +12,11 @@ namespace Server.Command
 {
     public class CommandHandler
     {
+        /// <summary>
+        /// "/changesettings GeneralSettings AdminPassword ..." must not end up in a log that somebody posts to get help.
+        /// </summary>
+        private static readonly Regex Secret = new Regex("password|webhook", RegexOptions.IgnoreCase);
+
         static CommandHandler() => RegisterCommands();
 
         public static readonly ConcurrentDictionary<string, CommandDefinition> Commands =
@@ -35,6 +42,10 @@ namespace Server.Command
             RegisterCommand("preset", new PresetCommand().Execute, "Writes a set of agency settings to GeneralSettings.xml. Usage: /preset [name]; without a name it lists them");
             RegisterCommand("requiremods", new RequireModsCommand().Execute, "Everybody needs the mods of a connected player from now on, except graphics. Usage: /requiremods <player> [+mod] [-mod]");
             RegisterCommand("restartserver", new RestartServerCommand().Execute, "Restarts the server");
+            RegisterCommand("stopserver", new StopServerCommand().Execute, "Saves everything and stops the server");
+            RegisterCommand("savepoint", new SavePointCommand().Execute, "Saves the universe as a restore point that stays until you delete it. Usage: /savepoint [name]");
+            RegisterCommand("listpoints", new ListPointsCommand().Execute, "Lists the restore points");
+            RegisterCommand("goback", new GoBackCommand().Execute, "Restarts the server with the universe of a restore point. Usage: /goback <number or name>");
             RegisterCommand("say", new SayCommand().Execute, "Broadcasts a message to clients");
             RegisterCommand("vessel", new VesselCommand().Execute, "Vessel related commands. Usage: /vessel info [name/guid]");
             RegisterCommand("backup", new BackupCommand().Execute, "Backup related commands. Usage: /backup [now]");
@@ -59,6 +70,8 @@ namespace Server.Command
             RegisterCommand("cancelagencycontract", new CancelAgencyContractCommand().Execute, "Force-cancels a contract for an agency. Usage: /cancelagencycontract <name|id> <contractGuid>");
         }
 
+        private static TextReader Input => Supervisor.IsPresent ? Supervisor.Input : Console.In;
+
         /// <summary>
         /// We receive the console inputs with a pipe
         /// </summary>
@@ -68,15 +81,21 @@ namespace Server.Command
             {
                 while (ServerContext.ServerRunning)
                 {
-                    var input = Console.ReadLine();
+                    var input = Input.ReadLine();
                     if (input == null)
                     {
+                        if (Supervisor.IsPresent)
+                        {
+                            LunaLog.Normal("The process that started the server is gone, so the server ends too");
+                            await MainServer.ExitAsync();
+                            break;
+                        }
                         LunaLog.Normal("End of stdin, stopping command listener");
                         break;
                     }
                     if (!string.IsNullOrEmpty(input))
                     {
-                        LunaLog.Normal($"Command input: {input}");
+                        LunaLog.Normal($"Command input: {(Secret.IsMatch(input) ? "(not shown, because it may contain a secret)" : input)}");
                         if (!string.IsNullOrEmpty(input))
                         {
                             if (input.StartsWith("/"))

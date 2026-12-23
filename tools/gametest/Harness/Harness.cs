@@ -79,6 +79,8 @@ namespace LmpTestHarness
             _verbs["approach"] = VesselCommands.Approach;
             _verbs["undock"] = VesselCommands.Undock;
             _verbs["retreat"] = VesselCommands.Retreat;
+            _verbs["sink"] = VesselCommands.Sink;
+            _verbs["crash"] = _ => VesselCommands.Crash();
             _verbs["distance"] = VesselCommands.Distance;
             _verbs["distances"] = _ => VesselCommands.Distances();
             _verbs["ports"] = _ => VesselCommands.Ports();
@@ -104,6 +106,9 @@ namespace LmpTestHarness
             _verbs["warpto"] = ClockCommands.WarpTo;
             _verbs["clock"] = _ => ClockCommands.Clock();
             _verbs["behind"] = ClockCommands.Behind;
+            _verbs["hang"] = ClockCommands.Hang;
+            _verbs["slow"] = ClockCommands.Slow;
+            _verbs["goback"] = GoBackCommands.Run;
             _verbs["acceptdocking"] = AgencyCommands.AcceptDocking;
             _verbs["losepermission"] = DockingFaults.LosePermission;
             _verbs["breakoff"] = DockingFaults.BreakOff;
@@ -141,6 +146,10 @@ namespace LmpTestHarness
             _verbs["editor"] = _ => DlcCommands.Editor();
             _verbs["hiddenparts"] = _ => DlcCommands.HiddenParts();
             _verbs["refusedparts"] = _ => DlcCommands.RefusedParts();
+            _verbs["logbook"] = _ => LogbookCommands.State();
+            _verbs["goal"] = LogbookCommands.Goal;
+            _verbs["logbookwindow"] = LogbookCommands.Window;
+            _verbs["explode"] = _ => { foreach (var part in FlightGlobals.ActiveVessel.parts.ToList()) part.explode(); return null; };
             _verbs["shot"] = Shot;
             _verbs["screen"] = Screenshot;
             _verbs["quit"] = _ => { Application.Quit(); return null; };
@@ -165,6 +174,7 @@ namespace LmpTestHarness
         public void Update()
         {
             EvaRecorder.Record();
+            ClockCommands.HangIfAsked();
             if (Time.unscaledTime < _nextPoll) return;
             _nextPoll = Time.unscaledTime + 0.1f;
 

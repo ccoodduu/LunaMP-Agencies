@@ -20,9 +20,6 @@ namespace Server.Upnp
         private static Mapping LmpPortMapping => new Mapping(Protocol.Udp, ConnectionSettings.SettingsStore.Port, ConnectionSettings.SettingsStore.Port,
             LifetimeInSeconds, $"LMPServer {ConnectionSettings.SettingsStore.Port}");
 
-        private static Mapping LmpWebPortMapping => new Mapping(Protocol.Tcp, WebsiteSettings.SettingsStore.Port, WebsiteSettings.SettingsStore.Port,
-            LifetimeInSeconds, $"LMPServerWeb {WebsiteSettings.SettingsStore.Port}");
-
         private static async Task<INatDevice> DiscoverDeviceAsync()
         {
             var tcs = new TaskCompletionSource<INatDevice>();
@@ -50,11 +47,7 @@ namespace Server.Upnp
 
         static LmpPortMapper() => ExitEvent.ServerClosing += () =>
         {
-            _ = Task.Run(async () =>
-            {
-                await CloseLmpPortAsync();
-                await CloseWebPortAsync();
-            });
+            _ = Task.Run(CloseLmpPortAsync);
         };
 
         /// <summary>
@@ -79,27 +72,6 @@ namespace Server.Upnp
         }
 
         /// <summary>
-        /// Opens the website port set in the settings using UPnP. With a lifetime of <see cref="LifetimeInSeconds"/> seconds
-        /// </summary>
-        [DebuggerHidden]
-        public static async Task OpenWebPortAsync(bool verbose = true)
-        {
-            if (ConnectionSettings.SettingsStore.Upnp && WebsiteSettings.SettingsStore.EnableWebsite)
-            {
-                try
-                {
-                    var device = await Device.GetValueAsync();
-                    await device.CreatePortMapAsync(LmpWebPortMapping);
-                    if (verbose) LunaLog.Debug($"UPnP for website active. Port: {WebsiteSettings.SettingsStore.Port} {LmpWebPortMapping.Protocol} opened!");
-                }
-                catch (Exception)
-                {
-                    // ignored
-                }
-            }
-        }
-
-        /// <summary>
         /// Refresh the UPnP port every 1 minute
         /// </summary>
         public static async Task RefreshUpnpPortAsync()
@@ -109,7 +81,6 @@ namespace Server.Upnp
                 while (ServerContext.ServerRunning)
                 {
                     await OpenLmpPortAsync(false);
-                    await OpenWebPortAsync(false);
                     await Task.Delay((int)TimeSpan.FromSeconds(60).TotalMilliseconds);
                 }
             }
@@ -128,27 +99,6 @@ namespace Server.Upnp
                     var device = await Device.GetValueAsync();
                     await device.DeletePortMapAsync(LmpPortMapping);
                     LunaLog.Debug($"UPnP active. Port: {ConnectionSettings.SettingsStore.Port} {LmpPortMapping.Protocol} closed!");
-                }
-                catch (Exception)
-                {
-                    // ignored
-                }
-            }
-        }
-
-        /// <summary>
-        /// Closes the opened web port using UPnP
-        /// </summary>
-        [DebuggerHidden]
-        public static async Task CloseWebPortAsync()
-        {
-            if (ConnectionSettings.SettingsStore.Upnp && WebsiteSettings.SettingsStore.EnableWebsite && ServerContext.ServerRunning)
-            {
-                try
-                {
-                    var device = await Device.GetValueAsync();
-                    await device.DeletePortMapAsync(LmpWebPortMapping);
-                    LunaLog.Debug($"UPnP + Website active. Port: {WebsiteSettings.SettingsStore.Port} {LmpWebPortMapping.Protocol} closed!");
                 }
                 catch (Exception)
                 {
