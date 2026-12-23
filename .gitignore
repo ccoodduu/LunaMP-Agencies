@@ -38,3 +38,4 @@ LmpGlobal/*.csproj.user
 Server/packages
 
 tools/gametest/runs/
+__pycache__/
