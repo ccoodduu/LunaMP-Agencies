@@ -113,6 +113,37 @@ public class DockingOrderTest
         StringAssert.Contains(stored.Text.Replace("\r", "").Replace("\t", ""), "uid = 2001\ncrew = Bill Kerman");
     }
 
+    /// <summary>
+    /// The kerbal climbs in before the player hears that the vessel docked, and the game sends the vessel as it knows it.
+    /// </summary>
+    [TestMethod]
+    public async Task AKerbalWhoBoardsAVesselThatJustDockedBringsNoSecondVesselAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        var token = deadline.Token;
+        await using var server = await ServerProcess.StartAsync(TestContext, token, settings => settings.GameMode = GameMode.Sandbox);
+        await using var pilot = new BotClient("Pilot", "pilot-" + Guid.NewGuid().ToString("N"));
+        await using var walker = new BotClient("Walker", "walker-" + Guid.NewGuid().ToString("N"));
+        var vessels = await LaunchAsync(server.Port, token, (pilot, 1001), (walker, 2001));
+        Guid station = vessels[0], ship = vessels[1];
+        pilot.CompleteDock(Guid.Empty, Guid.Empty, station, 1001, ship, 2001, "");
+        pilot.UploadVessel(station, Vessel(station, 1001, 2001));
+        await walker.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == station && s.Text.Contains("uid = 2001"), token);
+
+        string WithBill(string vessel) => vessel.Replace("uid = 2001\n", "uid = 2001\ncrew = Bill Kerman\n");
+        walker.UploadVessel(ship, WithBill(Vessel(ship, 2001)));
+        walker.UploadVessel(station, WithBill(Vessel(station, 1001, 2001)));
+        await pilot.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == station && s.Text.Contains("Bill Kerman"), token);
+        Assert.IsFalse(pilot.Unread.OfType<VesselProtoSnapshot>().Any(s => s.VesselId == ship), "the ship is back beside the station");
+
+        await using var late = new BotClient("Late", "late-" + Guid.NewGuid().ToString("N"));
+        await late.ConnectAsync(server.Port, token);
+        late.RequestVessels();
+        StringAssert.Contains((await late.WaitForAsync<VesselProtoSnapshot>(_ => true, token)).Text, "Bill Kerman");
+        await Task.Delay(500, token);
+        Assert.IsFalse(late.Unread.OfType<VesselProtoSnapshot>().Any(s => s.VesselId == ship));
+    }
+
     private static string Vessel(Guid id, params uint[] parts) => AgencyVesselOwnershipTest.FixtureVessel(id, "Fixture", parts);
 
     /// <summary>One vessel for each bot, and everybody has seen all of them.</summary>

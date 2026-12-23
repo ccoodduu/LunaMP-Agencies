@@ -14,7 +14,8 @@ namespace LmpClient.Systems.Aboard
     public static class CrewSeats
     {
         /// <summary>
-        /// Seats the crew as in a received vessel with the same parts. False when somebody does not fit.
+        /// Seats the crew as in a received vessel with the same parts, and takes the experiments that somebody brought from outside. False when
+        /// the copy has to be loaded, because somebody does not fit or more is different.
         /// </summary>
         public static bool Apply(Vessel vessel, ProtoVessel received)
         {
@@ -22,6 +23,16 @@ namespace LmpClient.Systems.Aboard
             var changes = CrewSeating.Changes(Of(vessel), Of(received), AboardSystem.Singleton.OwnKerbal,
                 kerbal => vessel == FlightGlobals.ActiveVessel && IsPlayer(kerbal));
             if (changes.Count == 0) return true;
+
+            var before = Of(vessel);
+            var boarded = changes.Where(c => c.Seat != null && !before.ContainsKey(c.Kerbal)).Select(c => c.Seat.Value.Part).Distinct().ToList();
+            if (boarded.Count > 0)
+            {
+                foreach (var part in boarded.Select(id => FindPart(vessel, id)).Where(p => p != null))
+                    TakeExperiments(part, received.protoPartSnapshots.Find(p => p.flightID == part.flightID));
+                // Before it came in, the kerbal can have moved experiments or cargo on the hull.
+                if (!Cargo(vessel.BackupVessel()).SetEquals(Cargo(received))) return false;
+            }
 
             LunaLog.Log($"[LMP]: Crew of {vessel.vesselName} changed: " +
                         string.Join(", ", changes.Select(c => c.Seat == null ? $"{c.Kerbal} left" : $"{c.Kerbal} to part {c.Seat.Value.Part}")));
@@ -46,7 +57,7 @@ namespace LmpClient.Systems.Aboard
 
         /// <summary>
         /// A kerbal on EVA is in no other vessel. The player who goes outside sends the kerbal, but the pilot sends the vessel and can
-        /// do so before that news arrives. True when a kerbal left a vessel that this player can see.
+        /// do so before that news arrives. True for a kerbal outside a vessel that this player can see.
         /// </summary>
         public static bool KeepOutside(ProtoVessel received)
         {
@@ -60,11 +71,11 @@ namespace LmpClient.Systems.Aboard
                 {
                     if (!vessel.loaded) TakeOut(vessel.protoVessel, mission, outside);
                     else if (vessel.parts.Any(p => p.missionID == mission))
+                    {
+                        isSeen = true;
                         foreach (var kerbal in vessel.GetVesselCrew().Where(k => outside.Contains(k.name) && !IsKerbal(PartOf(vessel, k)?.partInfo.name)).ToList())
-                        {
                             GoOutside(vessel, kerbal);
-                            isSeen = true;
-                        }
+                    }
                 }
             }
             else
@@ -136,7 +147,7 @@ namespace LmpClient.Systems.Aboard
                 arrival.Kerbal.KerbalRef = null;
                 Enter(arrival.Part, arrival.Kerbal, null);
                 TakeExperiments(arrival.Part, arrival.Copy);
-                LockSystem.Singleton.AcquireKerbalLock(arrival.Kerbal.name);
+                LockSystem.Singleton.AcquireKerbalLock(arrival.Kerbal.name, true);
             }
 
             // That sends the vessel. The copy replaced ours on the server and for the others.
@@ -151,6 +162,14 @@ namespace LmpClient.Systems.Aboard
             foreach (var data in brought.Select(node => new ScienceData(node)))
                 if (container != null && !container.HasData(data)) container.AddData(data);
         }
+
+        /// <summary>
+        /// What a kerbal outside can take from a part and put into one: experiments, and parts in the inventories
+        /// </summary>
+        private static HashSet<string> Cargo(ProtoVessel vessel) => new HashSet<string>(vessel.protoPartSnapshots.SelectMany(p => p.modules.SelectMany(m =>
+            m.moduleValues.GetNodes("ScienceData").Select(data => $"{p.flightID} {data.GetValue("subjectID")}")
+                .Concat((m.moduleValues.GetNode("STOREDPARTS")?.GetNodes("STOREDPART") ?? new ConfigNode[0])
+                    .Select(stored => $"{p.flightID} {stored.GetValue("slotIndex")} {stored.GetValue("partName")} {stored.GetValue("quantity")}")))));
 
         public static bool AreSame(ProtoVessel one, ProtoVessel other)
         {

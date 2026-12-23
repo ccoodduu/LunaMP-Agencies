@@ -103,6 +103,26 @@ namespace LmpTestHarness
         }
 
         /// <summary>
+        /// Puts a repair kit into an inventory of a vessel, as a kerbal on EVA can.
+        /// </summary>
+        public static object Stow(string[] args)
+        {
+            var inventory = VesselCommands.Find(args[0]).FindPartModulesImplementing<ModuleInventoryPart>().First(i => i.storedParts.Count < i.InventorySlots);
+            return inventory.StoreCargoPartAtSlot("evaRepairKit", Enumerable.Range(0, inventory.InventorySlots).First(slot => !inventory.storedParts.ContainsKey(slot)));
+        }
+
+        /// <summary>
+        /// The experiments and stored parts of a vessel, by part.
+        /// </summary>
+        public static object Cargo(string[] args)
+        {
+            var vessel = VesselCommands.Find(args[0]);
+            return vessel.FindPartModulesImplementing<ModuleScienceContainer>().SelectMany(c => c.GetData().Select(d => $"{c.part.flightID} {d.subjectID}"))
+                .Concat(vessel.FindPartModulesImplementing<ModuleInventoryPart>().SelectMany(i => i.storedParts.Values.Select(p => $"{i.part.flightID} {p.partName}")))
+                .OrderBy(c => c).ToList();
+        }
+
+        /// <summary>
         /// Plans a maneuver and sets a planet or moon as the target, when one is given. Returns what only the pilot has.
         /// </summary>
         public static object Plan(string[] args)

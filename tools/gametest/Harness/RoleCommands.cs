@@ -33,7 +33,11 @@ namespace LmpTestHarness
                     AccessTools.Method(typeof(UIPartActionResource), "FlowBtnToggled").Invoke(Item<UIPartActionResource>(part, r => r.Resource.resourceName == args[2]), null);
                     break;
                 case "pump":
-                    Item<UIPartActionResourceTransfer>(PartOf(args[3]), r => r.Resource.resourceName == args[2]);
+                    // KSP offers it while the menus of two tanks are open, which needs a key.
+                    _keepsMenus = true;
+                    UIPartActionController.Instance.SpawnPartActionWindow(PartOf(args[3]));
+                    UIPartActionController.Instance.SpawnPartActionWindow(part);
+                    _keepsMenus = false;
                     AccessTools.Method(typeof(UIPartActionResourceTransfer), "OnBtnIn").Invoke(Item<UIPartActionResourceTransfer>(part, r => r.Resource.resourceName == args[2]), null);
                     break;
                 case "stop":
@@ -42,6 +46,14 @@ namespace LmpTestHarness
             }
 
             return null;
+        }
+
+        private static bool _keepsMenus;
+
+        [HarmonyPatch(typeof(UIPartActionController), "GetSelectionModifier")]
+        private static class SelectionKey
+        {
+            private static void Postfix(ref bool __result) => __result |= _keepsMenus;
         }
 
         /// <summary>

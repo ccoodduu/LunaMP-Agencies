@@ -105,6 +105,18 @@ namespace LmpTestHarness
         public static bool? CanSee(Vessel vessel) =>
             (bool?)(Visibility == null ? null : AccessTools.Method(Visibility, "CanSee", new[] { typeof(Vessel) }).Invoke(null, new object[] { vessel }));
 
+        /// <summary>
+        /// All buildings of a career, without paying. The others hear of it. Answers how far the tracking station is, from 0 to 1. Before that
+        /// a career has no maneuver nodes.
+        /// </summary>
+        public static object UpgradeBuildings(string[] args)
+        {
+            if (HighLogic.CurrentGame.Mode != Game.Modes.CAREER) return 1;
+            foreach (var building in UnityEngine.Object.FindObjectsOfType<Upgradeables.UpgradeableFacility>().Where(b => args.Length > 0 && b.FacilityLevel < b.MaxLevel))
+                building.SetLevel(building.MaxLevel);
+            return ScenarioUpgradeableFacilities.GetFacilityLevel(SpaceCenterFacility.TrackingStation);
+        }
+
         private static readonly Type Visibility = AccessTools.TypeByName("LmpClient.Systems.Agency.VisibilityClient");
 
         /// <summary>

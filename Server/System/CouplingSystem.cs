@@ -52,6 +52,12 @@ namespace Server.System
         /// </summary>
         public static bool IsWaiting(Guid weak) => Open.ContainsKey(weak);
 
+        /// <summary>
+        /// This vessel became part of another one a moment ago. A game that has not heard of it can still send it, for example when a kerbal
+        /// climbed in. That game sends the merged vessel as soon as it knows.
+        /// </summary>
+        public static bool HasJustDocked(Guid weak) => Recent.ContainsKey(weak);
+
         public static void Begin(ClientStructure client, VesselCoupleMsgData data)
         {
             if (!VesselStoreSystem.CurrentVessels.TryGetValue(data.CoupledVesselId, out var weak)) return;

@@ -41,6 +41,13 @@ namespace LmpFreeIva
         /// </summary>
         private static readonly bool EyesOutside = AccessTools.TypeByName("FirstPerson.FirstPersonEVA") != null;
 
+        private static readonly FieldInfo BoardingMode = FreeIvaWalker.Need(AccessTools.Field(FreeIvaWalker.Find("FreeIva.Settings"), "BoardingMode"), "BoardingMode");
+
+        /// <summary>
+        /// The player can set FreeIva to stay outside with KSP's camera after boarding
+        /// </summary>
+        private static bool GoesInside => BoardingMode.GetValue(null).ToString() == "Always";
+
         private static FreeIvaWalker _walker;
 
         /// <summary>
@@ -68,7 +75,7 @@ namespace LmpFreeIva
 
         private static bool PrefixBoard(KerbalEVA __0, bool __1)
         {
-            if (!EyesOutside && !_isAtHatch && CameraManager.Instance.currentCameraMode == CameraManager.CameraMode.Flight &&
+            if (GoesInside && !EyesOutside && !_isAtHatch && CameraManager.Instance.currentCameraMode == CameraManager.CameraMode.Flight &&
                 Airlock.GetValue(__0) is Collider airlock && airlock != null)
             {
                 // KSP asks for the state after this event also when nothing happens yet.

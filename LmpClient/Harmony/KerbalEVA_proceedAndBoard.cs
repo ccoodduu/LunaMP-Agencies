@@ -29,9 +29,17 @@ namespace LmpClient.Harmony
         }
 
         [HarmonyPostfix]
-        private static void PostfixProceedAndBoard(Part p)
+        private static void PostfixProceedAndBoard(Part p, bool __runOriginal)
         {
+            // With paid designs another patch can refuse. The kerbal is still outside then.
+            if (!__runOriginal) return;
             EvaEvent.onCrewEvaBoarded.Fire(kerbalVesselId, kerbalName, p.vessel);
         }
+
+        /// <summary>
+        /// After a common quicksave the same vessel can be outside again, and die there
+        /// </summary>
+        [HarmonyFinalizer]
+        private static void FinalizerProceedAndBoard() => kerbalVesselId = Guid.Empty;
     }
 }

@@ -186,7 +186,7 @@ namespace Server.Message
             }
 
             // The sender has not heard of the docking yet. The parts come with the other vessel.
-            if (CouplingSystem.IsWaiting(msgData.VesselId)) return;
+            if (CouplingSystem.IsWaiting(msgData.VesselId) || CouplingSystem.HasJustDocked(msgData.VesselId)) return;
 
             var vesselText = Encoding.UTF8.GetString(msgData.Data, 0, msgData.NumBytes);
             if (BringsNothing(client, msgData.VesselId, vesselText))

@@ -2937,6 +2937,62 @@ def spacewalk(games):
     states = {g.name: g.send("aboard") for g in games}
     (pilot.run_dir / "spacewalk.json").write_text(json.dumps(states, indent=1))
     sees_the_other(states, passenger, pilot)
+    cargo = pilot.send("cargo", station)
+    if not any("crewReport" in c for c in cargo):
+        raise AssertionError(f"the experiment is gone: {cargo}")
+    pilot.send("control", "give", f"Player{passenger.name}")
+    wait("the passenger flies", 15, lambda: not passenger.send("status")["spectating"], passenger)
+    keeps_the_cargo(games, station, passenger, cargo)
+
+
+def keeps_the_cargo(games, station, sender, expected):
+    """All games have the same experiments and stored parts in the station, and the server too after another player sent it."""
+    def everywhere(when):
+        try:
+            wait(f"all have the cargo {when}", 15, lambda: all(g.send("cargo", station) == expected for g in games))
+        except TimeoutError as error:
+            raise TimeoutError(f"{error}: {expected}, {[g.send('cargo', station) for g in games]}") from None
+
+    everywhere("at once")
+    sender.send("resend")
+    time.sleep(5)
+    everywhere(f"after {sender.name} sent the station")
+    server.command("/backup now")
+    time.sleep(3)
+    stored = (server.data / f"Universe/Vessels/{station}.txt").read_text(errors="replace")
+    missing = [c for c in expected if not re.search(rf"= {re.escape(c.split(' ', 1)[1])}$", stored, re.M)]
+    print(f"     cargo of the station in {len(games)} games and on the server: {expected}")
+    if missing:
+        raise AssertionError(f"the server lost {missing}")
+
+
+def experiments(games):
+    """A goes outside from a station while B's craft is near, puts a repair kit into the station and brings an experiment in. Then A leaves, and
+    B flies the station. Neither is lost, in no game and not on the server."""
+    owner, near = games
+    for game in games:
+        to_orbit(game, 120)
+    rendezvous(owner, near)
+    station = active(owner)["id"]
+    wait("A has a kerbal", 20, lambda: owner.send("aboard")["own"], owner)
+    kerbal, before = owner.send("aboard")["own"], owner.send("cargo", station)
+    owner.send("eva", kerbal)
+    wait("A is outside", 30, lambda: active(owner)["type"] == "EVA" and not active(owner)["packed"], owner)
+    wait("B sees the kerbal outside", 20, lambda: kerbal not in vessels(near)[station]["crew"], near)
+    owner.send("experiment")
+    owner.send("stow", station)
+    owner.send("tohatch", station)
+    time.sleep(1)
+    owner.send("board", station)
+    wait("both see the kerbal aboard", 30, lambda: all(kerbal in vessels(g)[station]["crew"] for g in games))
+    cargo = owner.send("cargo", station)
+    if len(cargo) != len(before) + 2:
+        raise AssertionError(f"A brought nothing: {before} became {cargo}")
+    wait("B has the cargo", 15, lambda: near.send("cargo", station) == cargo, near)
+    to_space_center(owner)
+    near.send("switch", station)
+    wait("B flies the station", 20, lambda: active(near)["id"] == station and active(near)["control"] == f"Player{near.name}", near)
+    keeps_the_cargo([near], station, near, cargo)
 
 
 def unheard(games):
@@ -2994,7 +3050,7 @@ def cuts(frames):
     return found
 
 
-def goes_out_and_in(goer, watchers, station, through_hatch=True):
+def goes_out_and_in(goer, watchers, station, through_hatch=True, brings=0):
     """Goes outside through a hatch of FreeIva and comes back through it, or from a seat to a seat as in KSP alone, and records every frame of
     all games. Returns what is wrong."""
     kerbal, places = goer.send("aboard")["own"], [w.send("aboard")["feet"] for w in watchers]
@@ -3033,6 +3089,8 @@ def goes_out_and_in(goer, watchers, station, through_hatch=True):
     recorded("out", lambda: goer.send("freeiva", "open", exits[0]) if through_hatch else goer.send("eva", kerbal), 5)
     if active(goer)["type"] != "EVA":
         raise AssertionError(f"{goer.name} is not outside: {active(goer)}")
+    for _ in range(brings):
+        goer.send("experiment")
     recorded("in", lambda: goer.send("hold", "EVA_Board", 0.1) if through_hatch else goer.send("board", station), 5)
     if active(goer)["id"] != station or through_hatch and goer.send("freeiva", "state")["buckled"]:
         raise AssertionError(f"{goer.name} does not stand inside: {active(goer)}, {goer.send('freeiva', 'state')}")
@@ -3051,6 +3109,8 @@ def roles(games):
     result in both games, and the stages not for A any more until A takes them back. Then B is the navigator: the maneuvers are B's, and both
     have the same target. A role ends when B gets the controls or leaves."""
     pilot, passenger = games
+    pilot.send("upgradeall", "now")
+    wait("both have the upgraded buildings", 30, lambda: all(g.send("upgradeall") == 1 for g in games))
     ship = station_with_both(games, "VAB/Kerbal X.craft", 3)
     us = {g.name: f"Player{g.name}" for g in games}
 
@@ -3197,15 +3257,21 @@ def hatch(games):
 
 @players(3)
 def three_hatch(games):
-    """As hatch, and a third player aboard, who does not fly either, sees the same. Needs --mods FreeIva,ModuleManager."""
+    """As hatch, and a third player aboard, who does not fly either, sees the same. The experiment that B brings is still there when the third
+    one flies. Needs --mods FreeIva,ModuleManager."""
     a, b, c = games
     station = station_with_both([a, b])
     comes_aboard(c, station)
     wait("C has a kerbal", 20, lambda: c.send("aboard")["own"], c)
     for game in games:
         walk(game, 0.5)
-    if mistakes := goes_out_and_in(b, [a, c], station):
+    if mistakes := goes_out_and_in(b, [a, c], station, brings=1):
         raise AssertionError("; ".join(mistakes))
+    cargo = b.send("cargo", station)
+    wait("all have the experiment", 15, lambda: any("crewReport" in c for c in cargo) and all(g.send("cargo", station) == cargo for g in games))
+    a.send("control", "give", "PlayerC")
+    wait("C flies", 15, lambda: not c.send("status")["spectating"], c)
+    keeps_the_cargo(games, station, c, cargo)
 
 
 def onekerbal(games):
@@ -3269,6 +3335,83 @@ def board_and_split(games):
     print(f"     {total(before)} became {list(after.values())}")
     if total(after) != total(before):
         raise AssertionError(f"{before} became {after}")
+
+
+def board_refused(games):
+    """Agencies pay for their designs, and nobody else boards their craft. B's kerbal tries to climb into A's craft and stays outside for both.
+    Then it climbs back into the own one. Needs --preset bases."""
+    restart_server(games, AgencyTooling="true")
+    crafts, kerbals = [], []
+    for game, site in zip(games, ("LaunchPad", "Runway")):
+        if refused := game.send("clicksite", "VAB/Jumping Flea.craft", site):
+            raise AssertionError(f"{game.name} may not launch from the {site}: {refused}")
+        game.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+        wait(f"{game.name} has the vessel on the ground", 60, lambda: not active(game)["packed"], game)
+        time.sleep(3)
+        crafts.append(active(game)["id"])
+    for game in games:  # the only seat of each craft is free after that
+        outside = game.send("eva")
+        wait(f"{game.name} is outside", 30, lambda: active(game)["id"] == outside and not active(game)["packed"], game)
+        kerbals.append(active(game)["name"])
+    walker, kerbal = games[1], kerbals[1]
+    outside = active(walker)["id"]
+
+    def places():
+        return [[k for k, v in vessels(g).items() if kerbal in v["crew"]] for g in games]
+
+    wait("both see the kerbal outside", 30, lambda: places() == [[outside]] * 2)
+    wait("B loads A's craft", 60, lambda: vessels(walker)[crafts[0]]["loaded"], walker)
+    for craft, expected in zip(crafts, (outside, crafts[1])):
+        walker.send("tohatch", craft)
+        time.sleep(1)
+        walker.send("board", craft)
+        time.sleep(8)
+        print(f"     {kerbal} climbs into the craft of {'A' if craft == crafts[0] else 'B'} and is {'outside' if places() == [[outside]] * 2 else 'aboard'}")
+        if places() != [[expected]] * 2 or active(walker)["id"] != expected:
+            raise AssertionError(f"{kerbal} is in {places()}, not in {expected}, and B in {active(walker)}")
+
+
+def boards_while_docking(games, ship_type):
+    """B climbs back into the own ship after A's station docked to it, but before B's game hears of that. Then both have one vessel with
+    everybody aboard, and the server too."""
+    pilot, walker = games
+    for game in games:
+        to_orbit(game, 120)
+    rendezvous(pilot, walker)
+    ship, kerbal = active(walker)["id"], walker.send("aboard")["own"]
+    set_type(games, active(pilot)["id"], "Rover")
+    set_type(games, ship, ship_type)
+    before = agree(games, "both see two vessels", 20, two_vessels)
+    walker.send("eva", kerbal)
+    wait("the walker is outside", 30, lambda: active(walker)["type"] == "EVA" and not active(walker)["packed"], walker)
+    wait("the pilot sees the kerbal outside", 20, lambda: kerbal not in vessels(pilot)[ship]["crew"], pilot)
+    walker.send("deaf", 120)
+    dock(pilot, ship)
+    if ship not in vessels(walker) or kerbal in vessels(walker)[ship]["crew"]:
+        raise AssertionError("B's game heard of the docking too early")
+    walker.send("tohatch", ship)
+    time.sleep(1)
+    walker.send("board", ship)
+    time.sleep(1)
+    walker.send("deaf", 0)
+    after = agree(games, "both see one vessel with everybody aboard", 30, lambda v: one_vessel(v) if total(crew_and_parts(v)) == total(before) else None)
+    print(f"     {before} became {after}")
+    merged, = [k for k, v in vessels(pilot).items() if v["type"] != "Debris"]
+    server.command("/backup now")
+    time.sleep(3)
+    stored = {f.stem: f.read_text(errors="replace") for f in (server.data / "Universe/Vessels").glob("*.txt")}
+    if set(stored) != {merged} or f"crew = {kerbal}" not in stored[merged]:
+        raise AssertionError(f"the server has {[(k, kerbal in v) for k, v in stored.items()]}, not {merged} with {kerbal}")
+
+
+def board_docked(games):
+    """B climbs into the own ship, which is part of A's station since a moment."""
+    boards_while_docking(games, "Probe")
+
+
+def board_docked_to(games):
+    """B climbs into the own ship, to which A's craft docked a moment ago."""
+    boards_while_docking(games, "Station")
 
 
 def behind(path, place, now):
@@ -5055,9 +5198,8 @@ SCENARIOS = {f.__name__: f for f in (
     missing_part, fairings, hidden_craft, regroup, presets, same_mods, guests, burns_up, three_meet, three_on_foot, three_warp,
     three_docking, three_aboard, three_agencies, two_against_one, shared_milestones, late_meeting, assemblies, goals, samekerbal,
     spacewalk, props, unheard, onekerbal, board_and_split, steam, steam_password, steam_cold, host_without_lock, host,
-    host_goes_back, build_together, build_large, hatch, three_hatch, roles, maneuvers, hidden_plan, markers,
-    mission_control)}
-
+    host_goes_back, build_together, build_large, hatch, three_hatch, experiments, board_docked, board_docked_to, board_refused, roles,
+    maneuvers, hidden_plan, markers, mission_control)}
 
 
 def needed_players(name):

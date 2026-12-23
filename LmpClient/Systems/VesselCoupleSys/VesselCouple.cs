@@ -132,6 +132,11 @@ namespace LmpClient.Systems.VesselCoupleSys
                             LockSystem.Singleton.AcquireKerbalLock(_dominantVessel, true);
                             VesselProtoSystem.Singleton.MessageSender.SendVesselMessage(_dominantVessel, reason: "Parts coupled");
                         }
+                        else if (AboardSystem.Singleton.HasJustBoarded(vesselId, coupledVesselId))
+                        {
+                            //Who docked them did not know that our kerbal was aboard, and the server refused what we sent
+                            VesselProtoSystem.Singleton.MessageSender.SendVesselMessage(_dominantVessel, reason: "Crew boarded");
+                        }
                     }
                     return coupled;
                     }

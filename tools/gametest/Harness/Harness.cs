@@ -111,6 +111,7 @@ namespace LmpTestHarness
             _verbs["lateanswer"] = DockingFaults.LateAnswer;
             _verbs["pilot"] = a => LockSystem.LockQuery.GetControlLockOwner(new Guid(a[0]));
             _verbs["dockingfault"] = DockingFaults.Waiting;
+            _verbs["deaf"] = SlowNews.Deaf;
             _verbs["freeiva"] = FreeIvaCommands.Run;
             _verbs["walk"] = _ => { Lmp("KscWalk.KscWalkSystem", "StartWalk"); return null; };
             _verbs["window"] = a => { MainSystem.ToolbarShowGui = bool.Parse(a[0]); return null; };
@@ -119,10 +120,13 @@ namespace LmpTestHarness
             _verbs["control"] = AboardCommands.Control;
             _verbs["tohatch"] = AboardCommands.ToHatch;
             _verbs["menu"] = RoleCommands.Menu;
+            _verbs["upgradeall"] = AgencyCommands.UpgradeBuildings;
             _verbs["settank"] = RoleCommands.SetTank;
             _verbs["ship"] = _ => RoleCommands.State();
             _verbs["board"] = AboardCommands.Board;
             _verbs["experiment"] = _ => AboardCommands.Experiment();
+            _verbs["stow"] = AboardCommands.Stow;
+            _verbs["cargo"] = AboardCommands.Cargo;
             _verbs["pilotplan"] = AboardCommands.Plan;
             _verbs["namesake"] = AboardCommands.Namesake;
             _verbs["seat"] = AboardCommands.Seat;
@@ -180,6 +184,7 @@ namespace LmpTestHarness
         public void Update()
         {
             EvaRecorder.Record();
+            SlowNews.Update();
             ClockCommands.HangIfAsked();
 #if STEAM
             SteamCommands.StartFromEnvironment();
