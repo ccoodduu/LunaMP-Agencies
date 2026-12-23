@@ -17,6 +17,7 @@ namespace LmpFreeIva
 
         private static readonly Type Prop = FreeIvaWalker.Find("FreeIva.PhysicalProp");
         private static readonly MethodInfo HeldProp = FreeIvaWalker.Need(AccessTools.PropertyGetter(Prop, "HeldProp"), "HeldProp");
+        private static readonly MethodInfo Throw = FreeIvaWalker.Need(AccessTools.Method(Prop, "ThrowProp"), "ThrowProp");
         private static readonly FieldInfo ColliderField = FreeIvaWalker.Need(AccessTools.Field(Prop, "m_collider"), "m_collider");
         private static readonly FieldInfo Body = FreeIvaWalker.Need(AccessTools.Field(Prop, "m_rigidBody"), "m_rigidBody");
         private static readonly FieldInfo HeldPosition = FreeIvaWalker.Need(AccessTools.Field(Prop, "heldPosition"), "heldPosition");
@@ -52,6 +53,8 @@ namespace LmpFreeIva
             index = part == null ? -1 : Of(part).FindIndex(t => t.Module == held);
             return index >= 0;
         }
+
+        public static void LetGo() => Throw.Invoke(null, null);
 
         public static bool TryGet(Part home, int index, out Part part, out Vector3 position, out Quaternion rotation)
         {

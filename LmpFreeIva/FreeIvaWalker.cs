@@ -65,6 +65,8 @@ namespace LmpFreeIva
 
         public bool TryGetHeldProp(out Part part, out int index) => Props.TryGetHeld(out part, out index);
 
+        public void LetGoOfProp() => Props.LetGo();
+
         public bool TryGetProp(Part home, int index, out Part part, out Vector3 position, out Quaternion rotation) =>
             Props.TryGet(home, index, out part, out position, out rotation);
 

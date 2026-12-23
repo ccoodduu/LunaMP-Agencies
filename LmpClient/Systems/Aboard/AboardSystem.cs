@@ -252,7 +252,11 @@ namespace LmpClient.Systems.Aboard
         /// </summary>
         private void AttemptEva(ProtoCrewMember kerbal, Part part, Transform airlock)
         {
-            if (VesselCommon.IsSpectating ? kerbal.name == OwnKerbal : IsFree(kerbal.name)) return;
+            if (VesselCommon.IsSpectating ? kerbal.name == OwnKerbal : IsFree(kerbal.name))
+            {
+                LetGoOfProp();
+                return;
+            }
 
             FlightEVA.fetch.overrideEVA = true;
             LunaScreenMsg.PostScreenMessage(IsFree(kerbal.name) ? $"Only the pilot can send {kerbal.name} outside." : $"{kerbal.name} is another player.",
@@ -453,6 +457,11 @@ namespace LmpClient.Systems.Aboard
             if (CurrentVessel != null && !_propsFailed) _propsFailed = !WithWalker(w => Props.Report(CurrentVessel, w));
         }
 
+        private void LetGoOfProp()
+        {
+            if (CurrentVessel != null && !_propsFailed) WithWalker(w => Props.LetGo(CurrentVessel, w));
+        }
+
         private void ShowProps()
         {
             if (CurrentVessel != null && !_propsFailed) _propsFailed = !WithWalker(w => Props.Show(CurrentVessel, w));
@@ -482,6 +491,7 @@ namespace LmpClient.Systems.Aboard
         /// </summary>
         public void BeforeRebuild()
         {
+            LetGoOfProp();
             _bodies.Clear();
             var place = PlaceInCabin();
             if (place != null) CameraManager.Instance.SetCameraFlight();

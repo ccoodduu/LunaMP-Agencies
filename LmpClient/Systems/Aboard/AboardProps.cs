@@ -56,6 +56,15 @@ namespace LmpClient.Systems.Aboard
         }
 
         /// <summary>
+        /// A thing in the hands hangs on the camera. It would stay there when the interior it belongs to is built again, or when the player goes outside.
+        /// </summary>
+        public void LetGo(Vessel vessel, IWalker walker)
+        {
+            walker.LetGoOfProp();
+            Report(vessel, walker);
+        }
+
+        /// <summary>
         /// Tells the others what this player holds, and where the things are that this player let go
         /// </summary>
         public void Report(Vessel vessel, IWalker walker)
