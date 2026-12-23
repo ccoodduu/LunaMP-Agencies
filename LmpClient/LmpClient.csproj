@@ -202,6 +202,7 @@
     <Compile Include="Harmony\ContractSystem_OnLoad.cs" />
     <Compile Include="Harmony\FlightDriver_SetStartupNewVessel.cs" />
     <Compile Include="Harmony\FlightDriver_Start.cs" />
+    <Compile Include="Harmony\HighLogic_LoadScene.cs" />
     <Compile Include="Harmony\FlightResultsDialog_SetupGUI.cs" />
     <Compile Include="Harmony\CollisionEnhancer_FixedUpdate.cs" />
     <Compile Include="Harmony\OrbitDriver_TrackRigidbody.cs" />
@@ -317,6 +318,7 @@
     <Compile Include="Localization\Structures\StatusWindowText.cs" />
     <Compile Include="Localization\Structures\SteamText.cs" />
     <Compile Include="Localization\Structures\HostText.cs" />
+    <Compile Include="Localization\Structures\BuildingsText.cs" />
     <Compile Include="LunaLog.cs" />
     <Compile Include="Base\MessageSystem.cs" />
     <Compile Include="Harmony\CameraManager_SetCameraIVA.cs" />
@@ -377,6 +379,8 @@
     <Compile Include="Systems\CraftLibrary\CraftQuarantine.cs" />
     <Compile Include="Systems\KscScene\KscSceneEvents.cs" />
     <Compile Include="Systems\KscScene\KscSceneSystem.cs" />
+    <Compile Include="Systems\KscWalk\KscBuildingScreens.cs" />
+    <Compile Include="Systems\KscWalk\KscBuildingSystem.cs" />
     <Compile Include="Systems\KscWalk\KscWalkSystem.cs" />
     <Compile Include="Systems\Steam\ISteamLink.cs" />
     <Compile Include="Systems\Steam\KspSteamLink.cs" />
@@ -757,6 +761,7 @@
     <Content Include="Localization\XML\Danish\StatusWindowText.xml" />
     <Content Include="Localization\XML\Danish\SteamText.xml" />
     <Content Include="Localization\XML\Danish\HostText.xml" />
+    <Content Include="Localization\XML\Danish\BuildingsText.xml" />
     <Content Include="Localization\XML\Danish\UpdateWindowText.xml" />
     <Content Include="Localization\XML\Dutch\AdminWindowText.xml" />
     <Content Include="Localization\XML\Dutch\BannedPartsResourcesWindowText.xml" />
@@ -794,6 +799,7 @@
     <Content Include="Localization\XML\English\StatusWindowText.xml" />
     <Content Include="Localization\XML\English\SteamText.xml" />
     <Content Include="Localization\XML\English\HostText.xml" />
+    <Content Include="Localization\XML\English\BuildingsText.xml" />
     <Content Include="Localization\XML\English\UpdateWindowText.xml" />
     <Content Include="Localization\XML\French\AdminWindowText.xml" />
     <Content Include="Localization\XML\French\BannedPartsResourcesWindowText.xml" />

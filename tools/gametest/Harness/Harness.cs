@@ -147,6 +147,12 @@ namespace LmpTestHarness
 #if STEAM
             _verbs["steam"] = SteamCommands.Run;
             _verbs["host"] = HostCommands.Run;
+            _verbs["buildings"] = _ => BuildingCommands.State();
+            _verbs["leavebuilding"] = _ => BuildingCommands.Leave();
+            _verbs["buildinglevel"] = BuildingCommands.SetLevel;
+            _verbs["demolish"] = BuildingCommands.Demolish;
+            _verbs["godoor"] = BuildingCommands.GoToDoor;
+            _verbs["doors"] = BuildingCommands.Doors;
 #endif
             _verbs["shot"] = Shot;
             _verbs["screen"] = Screenshot;
@@ -278,7 +284,7 @@ namespace LmpTestHarness
             var tag = new object[] { vessel, null, null };
             if (!(Lmp("Label.PlayerNameTags", "AreShown") is true) || !(Lmp("Label.PlayerNameTags", "TryGetTag", tag) is true)) return null;
             var position = (Vector2)tag[2];
-            return new Dictionary<string, object> { ["player"] = tag[1], ["x"] = position.x, ["y"] = position.y };
+            return new Dictionary<string, object> { ["player"] = tag[1], ["x"] = position.x, ["y"] = position.y, ["text"] = Lmp("Label.PlayerNameTags", "TextOf", vessel, tag[1]) };
         }
 
         /// <summary>
@@ -394,7 +400,7 @@ namespace LmpTestHarness
             };
         }
 
-        private static void Move(KerbalEVA eva, Vector3d position)
+        internal static void Move(KerbalEVA eva, Vector3d position)
         {
             // KSP ties a kerbal that stands still to the ground, and it would jump back there.
             AccessTools.Method(typeof(KerbalEVA), "RemoveRBAnchor").Invoke(eva, null);

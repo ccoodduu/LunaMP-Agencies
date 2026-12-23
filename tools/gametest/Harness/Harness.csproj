@@ -11,11 +11,11 @@
     <DefineConstants>$(DefineConstants);STEAM</DefineConstants>
   </PropertyGroup>
   <ItemGroup Condition="!Exists('$(Client)/../../Systems/Steam')">
-    <Compile Remove="SteamCommands.cs;HostCommands.cs" />
+    <Compile Remove="SteamCommands.cs;HostCommands.cs;BuildingCommands.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
-    <Reference Include="$(Libs)/Assembly-CSharp.dll;$(Libs)/Assembly-CSharp-firstpass.dll;$(Libs)/UnityEngine.dll;$(Libs)/UnityEngine.CoreModule.dll;$(Libs)/UnityEngine.AnimationModule.dll;$(Libs)/UnityEngine.PhysicsModule.dll;$(Libs)/UnityEngine.InputLegacyModule.dll;$(Libs)/UnityEngine.ImageConversionModule.dll;$(Libs)/UnityEngine.ScreenCaptureModule.dll" Private="false" />
+    <Reference Include="$(Libs)/Assembly-CSharp.dll;$(Libs)/Assembly-CSharp-firstpass.dll;$(Libs)/UnityEngine.dll;$(Libs)/UnityEngine.CoreModule.dll;$(Libs)/UnityEngine.AnimationModule.dll;$(Libs)/UnityEngine.PhysicsModule.dll;$(Libs)/UnityEngine.InputLegacyModule.dll;$(Libs)/UnityEngine.ImageConversionModule.dll;$(Libs)/UnityEngine.ScreenCaptureModule.dll;$(Libs)/UnityEngine.UI.dll" Private="false" />
     <Reference Include="$(Client)/LmpClient.dll;$(Client)/LmpCommon.dll;$(Client)/Lidgren.Network.dll" Private="false" />
     <Reference Include="../../../External/Dependencies/Harmony/000_Harmony/0Harmony.dll" Private="false" />
   </ItemGroup>

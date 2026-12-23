@@ -1,0 +1,155 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using HarmonyLib;
+using KSP.UI.Screens;
+using LmpClient.Systems.KscWalk;
+using LmpClient.Systems.Status;
+using LmpCommon.Ksc;
+using UnityEngine;
+using Upgradeables;
+using Object = UnityEngine.Object;
+
+namespace LmpTestHarness
+{
+    /// <summary>
+    /// The buildings at the space center that a kerbal enters on foot.
+    /// </summary>
+    internal static class BuildingCommands
+    {
+        private const int Scenery = 1 << 15;
+
+        private static UpgradeableFacility Facility(KscBuilding building) =>
+            (UpgradeableFacility)AccessTools.Method(typeof(KscBuildingSystem), "FacilityOf").Invoke(null, new object[] { building });
+
+        private static KscBuilding Named(string name) => (KscBuilding)Enum.Parse(typeof(KscBuilding), name);
+
+        /// <summary>
+        /// Who is in which building for this game, what the prompt says, and which window is on the screen.
+        /// </summary>
+        internal static object State() => new Dictionary<string, object>
+        {
+            ["here"] = KscBuildingSystem.Singleton.Current.ToString(),
+            ["others"] = StatusSystem.Singleton.PlayerStatusList.Values.ToDictionary(p => p.PlayerName, p => p.Building.ToString()),
+            ["texts"] = StatusSystem.Singleton.PlayerStatusList.Values.ToDictionary(p => p.PlayerName, p => p.StatusText),
+            ["prompts"] = ScreenMessages.Instance.ActiveMessages.Where(m => m.style == ScreenMessageStyle.KERBAL_EVA).Select(m => m.message).ToList(),
+            ["screens"] = Screens().Select(s => s.GetType().Name).ToList(),
+            ["locks"] = InputLockManager.lockStack.Keys.ToList(),
+            ["fuel"] = HighLogic.LoadedSceneIsFlight && FlightGlobals.ActiveVessel && FlightGlobals.ActiveVessel.isEVA ? FlightGlobals.ActiveVessel.evaController.Fuel : (double?)null,
+        };
+
+        private static IEnumerable<MonoBehaviour> Screens() => new MonoBehaviour[]
+        {
+            Object.FindObjectOfType<MissionControl>(), Object.FindObjectOfType<AstronautComplex>(), Object.FindObjectOfType<Administration>(),
+            Object.FindObjectOfType<RDController>()
+        }.Where(s => s);
+
+        /// <summary>
+        /// Clicks the exit button of the building.
+        /// </summary>
+        internal static object Leave()
+        {
+            var button = HighLogic.LoadedSceneIsEditor ? EditorLogic.fetch.exitBtn
+                : HighLogic.LoadedScene == GameScenes.TRACKSTATION ? Object.FindObjectOfType<SpaceTracking>().LeaveBtn
+                : Object.FindObjectOfType<MCDespawner>()?.exitButton ?? Object.FindObjectOfType<ACSceneDespawner>()?.exitButton
+                    ?? Object.FindObjectOfType<AdministrationSceneDespawner>()?.exitButton ?? Object.FindObjectOfType<RDSceneDespawner>().exitButton;
+            button.onClick.Invoke();
+            return null;
+        }
+
+        internal static object SetLevel(string[] args)
+        {
+            Facility(Named(args[0])).SetLevel(int.Parse(args[1]));
+            return null;
+        }
+
+        internal static object Demolish(string[] args)
+        {
+            foreach (var part in Facility(Named(args[0])).GetComponentsInChildren<DestructibleBuilding>())
+            {
+                if (args[1] == "repair") part.Repair();
+                else part.Demolish();
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Puts the active kerbal the given meters in front of a door, turned to it.
+        /// </summary>
+        internal static object GoToDoor(string[] args)
+        {
+            var building = Named(args[0]);
+            var meters = args.Length > 2 ? float.Parse(args[2], CultureInfo.InvariantCulture) : 2;
+            var place = InFront(Facility(building), Door(building, int.Parse(args[1])), meters, out var direction);
+            var vessel = FlightGlobals.ActiveVessel;
+            var up = (Vector3)vessel.upAxis;
+            vessel.evaController.stumbleThreshold = float.MaxValue;
+            if (!Physics.Raycast(place + up * 5, -up, out var ground, 50, Scenery)) throw new InvalidOperationException("No ground there");
+            vessel.SetRotation(Quaternion.LookRotation(Vector3.ProjectOnPlane(-direction, up), up));
+            Harness.Move(vessel.evaController, ground.point + up * 0.4f);
+            return ground.collider.name;
+        }
+
+        private static double[] Door(KscBuilding building, int index)
+        {
+            var doors = KscDoors.Of(building, Facility(building).FacilityLevel);
+            return Enumerable.Range(0, 4).Select(i => doors[index, i]).ToArray();
+        }
+
+        /// <summary>
+        /// The doors do not say which side is outside. That is where the sky is.
+        /// </summary>
+        private static Vector3 InFront(UpgradeableFacility facility, double[] door, float meters, out Vector3 direction)
+        {
+            var up = (Vector3)FlightGlobals.ActiveVessel.upAxis;
+            var middle = facility.transform.TransformPoint(new Vector3((float)(door[0] + door[2]) / 2, 0, (float)(door[1] + door[3]) / 2));
+            var along = facility.transform.TransformDirection(new Vector3((float)(door[2] - door[0]), 0, (float)(door[3] - door[1]))).normalized;
+            var across = Vector3.Cross(along, up).normalized;
+            float Roof(Vector3 side) => Enumerable.Range(1, 8).Sum(m => Physics.Raycast(middle + side * m + up * 150, -up, out var hit, 200, Scenery)
+                ? Mathf.Max(0, 150 - hit.distance) : 0);
+            direction = Roof(across) < Roof(-across) ? across : -across;
+            return middle + direction * meters;
+        }
+
+        /// <summary>
+        /// Walks from 12 m in front of every door of a building to it, and answers how near a kerbal comes to it.
+        /// </summary>
+        internal static object Doors(string[] args)
+        {
+            const float height = 0.8f, radius = 0.25f, step = 0.1f, stepUp = 0.25f;
+            var building = Named(args[0]);
+            var facility = Facility(building);
+            var up = (Vector3)FlightGlobals.ActiveVessel.upAxis;
+            var doors = KscDoors.Of(building, facility.FacilityLevel);
+            var result = new List<object>();
+            for (var i = 0; i < doors.GetLength(0); i++)
+            {
+                var place = InFront(facility, Door(building, i), 12, out var direction);
+                var found = Physics.Raycast(place + up * 6, -up, out var ground, 50, Scenery);
+                var feet = ground.point;
+                string stoppedBy = null;
+                while (found && stoppedBy == null && Vector3.Dot(place - feet, direction) < 12)
+                {
+                    var next = feet - direction * step;
+                    if (!Physics.Raycast(next + up * 1, -up, out ground, 50, Scenery)) stoppedBy = "no ground";
+                    else if (Vector3.Dot(ground.point - feet, up) > stepUp) stoppedBy = "step up to " + ground.collider.name;
+                    else
+                    {
+                        var body = Physics.OverlapCapsule(ground.point + up * (stepUp + radius), ground.point + up * (height - radius), radius, Scenery);
+                        if (body.Length > 0) stoppedBy = body[0].name;
+                        else feet = ground.point;
+                    }
+                }
+
+                var local = facility.transform.InverseTransformPoint(feet);
+                result.Add(new Dictionary<string, object>
+                {
+                    ["door"] = i, ["meters"] = Math.Round(KscDoors.Nearest(building, facility.FacilityLevel, local.x, local.z).Meters, 2), ["height"] = Math.Round(local.y, 2),
+                    ["stoppedBy"] = stoppedBy
+                });
+            }
+            return new Dictionary<string, object> { ["level"] = facility.FacilityLevel, ["scale"] = facility.transform.lossyScale.x, ["doors"] = result };
+        }
+    }
+}

@@ -34,6 +34,7 @@ namespace LmpClient.Localization
         public static LogbookWindowText LogbookWindowText = new LogbookWindowText();
         public static SteamText SteamText = new SteamText();
         public static HostText HostText = new HostText();
+        public static BuildingsText BuildingsText = new BuildingsText();
 
         private static readonly string LocalizationFolder = CommonUtil.CombinePaths(MainSystem.KspPath, "GameData", "LunaMultiplayer", "Localization");
 
@@ -98,6 +99,7 @@ namespace LmpClient.Localization
             LoadWindowTexts(language, ref LogbookWindowText);
             LoadWindowTexts(language, ref SteamText);
             LoadWindowTexts(language, ref HostText);
+            LoadWindowTexts(language, ref BuildingsText);
         }
 
         /// <summary>
@@ -133,6 +135,7 @@ namespace LmpClient.Localization
                 LunaXmlSerializer.WriteToXmlFile(LogbookWindowText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(LogbookWindowText)}.xml"));
                 LunaXmlSerializer.WriteToXmlFile(SteamText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(SteamText)}.xml"));
                 LunaXmlSerializer.WriteToXmlFile(HostText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(HostText)}.xml"));
+                LunaXmlSerializer.WriteToXmlFile(BuildingsText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(BuildingsText)}.xml"));
             }
 
             LoadLanguage(currentLanguage);

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-16"?>
+
+<BuildingsText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <Enter>[{1}]: Enter {0}</Enter>
+  <Inside>In {0}</Inside>
+  <Destroyed>No entry: {0} is destroyed. It can be repaired in the overview of the space center.</Destroyed>
+  <Closed>No entry: {0} is closed in this kind of game.</Closed>
+  <NoKerbal>Your kerbal is no longer at the door.</NoKerbal>
+  <VehicleAssembly>the VAB</VehicleAssembly>
+  <SpaceplaneHangar>the Spaceplane Hangar</SpaceplaneHangar>
+  <TrackingStation>the Tracking Station</TrackingStation>
+  <MissionControl>Mission Control</MissionControl>
+  <AstronautComplex>the Astronaut Complex</AstronautComplex>
+  <Administration>the Administration Building</Administration>
+  <Research>Research and Development</Research>
+</BuildingsText>

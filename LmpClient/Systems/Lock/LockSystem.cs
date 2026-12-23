@@ -1,6 +1,7 @@
 ﻿using LmpClient.Base;
 using LmpClient.Events;
 using LmpClient.Network;
+using LmpClient.Systems.KscWalk;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Utilities;
 using LmpCommon.Locks;
@@ -247,7 +248,7 @@ namespace LmpClient.Systems.Lock
         {
             foreach (var lockToRelease in LockQuery.GetAllPlayerLocks(SettingsSystem.CurrentSettings.PlayerName))
             {
-                if (lockTypes.Contains(lockToRelease.Type))
+                if (lockTypes.Contains(lockToRelease.Type) && !KscBuildingSystem.Singleton.Keeps(lockToRelease))
                     ReleaseLock(lockToRelease);
             }
         }

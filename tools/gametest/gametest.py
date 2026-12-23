@@ -4285,6 +4285,224 @@ def host(games):
         join(game)
 
 
+def doors(games):
+    """A kerbal gets near enough to every door that LMP knows, at every level of the buildings."""
+    game = games[0]
+    walk_from_space_center([game])
+    far = []
+    for building in ("VehicleAssembly", "SpaceplaneHangar", "TrackingStation", "MissionControl", "AstronautComplex", "Administration", "Research"):
+        before = game.send("doors", building)["level"]
+        for level in (0, 1, 2):
+            game.send("buildinglevel", building, level)
+            time.sleep(1)
+            seen = game.send("doors", building)
+            if seen["level"] != level:
+                raise AssertionError(f"{building} has the level {seen['level']} and not {level}")
+            print(f"     {building} {level + 1}: {', '.join(str(door['meters']) for door in seen['doors'])} m", flush=True)
+            far += [(building, level, door) for door in seen["doors"] if door["meters"] > 4 or abs(door["height"]) > 4]
+        game.send("buildinglevel", building, before)
+    if far:
+        raise AssertionError(f"a kerbal cannot reach {json.dumps(far)}")
+
+
+def buildings_until(game, what, timeout, condition):
+    """Waits until the game shows the expected state of the buildings, and says what it shows when that does not happen."""
+    seen = {}
+
+    def as_expected():
+        seen.update(game.send("buildings"))
+        return condition(seen)
+
+    try:
+        wait(f"{game.name}: {what}", timeout, as_expected, game)
+    except TimeoutError as error:
+        raise TimeoutError(f"{error}: {json.dumps(seen)}") from None
+    return seen
+
+
+def go_in(game, building, door=0):
+    """Stands before a door, reads the prompt and presses the key. Answers where the kerbal was and how much EVA fuel it had."""
+    game.send("godoor", building, door)
+    prompt = buildings_until(game, f"the prompt at the door of {building}", 20, lambda s: s["prompts"])["prompts"]
+    if "Enter" not in prompt[0]:
+        raise AssertionError(f"{game.name} cannot enter {building}: {prompt}")
+    before = active(game), game.send("buildings")["fuel"]
+    game.send("hold", "EVA_Use", 0.1)
+    return before
+
+
+SCENES = {"VehicleAssembly": "EDITOR", "SpaceplaneHangar": "EDITOR", "TrackingStation": "TRACKSTATION"}
+WINDOWS = ("MissionControl", "AstronautComplex", "Administration", "Research")
+
+
+def is_inside(game, building):
+    if building in SCENES:
+        game.until(f"is in {building}", 60, lambda s: s["scene"] == SCENES[building] and s["sceneAge"] > 1)
+    else:
+        buildings_until(game, f"{building} opens", 15, lambda s: s["screens"] and s["here"] == building)
+
+
+def waits_at_door(watcher, visitor, kerbal, building):
+    """The watcher sees the kerbal of the visitor standing at the door, and reads where the player is."""
+    name = f"Player{visitor.name}"
+    buildings_until(watcher, f"knows where {visitor.name} is", 15, lambda s: s["others"].get(name) == building)
+    seen = []
+
+    def waits():
+        seen[:] = [see(watcher, kerbal)]
+        return seen[0] and seen[0]["loaded"] and seen[0]["control"] == seen[0]["update"] == name and seen[0]["eva"]["clip"].startswith("idle") \
+            and (seen[0]["tag"] or {}).get("text", "").startswith(f"{name}\nIn ")
+
+    try:
+        wait(f"{watcher.name} sees the kerbal wait at the door", 20, waits, watcher)
+    except TimeoutError as error:
+        raise TimeoutError(f"{error}: {json.dumps(seen)}") from None
+    return seen[0]
+
+
+def came_out(visitor, watcher, kerbal, place, fuel):
+    """The visitor has the kerbal back where it was, can walk with it, and the watcher sees that."""
+    visitor.until("is on foot again", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+    buildings_until(visitor, "nothing of the building is left", 15, lambda s: s["here"] == "None" and not s["screens"] and "LMP_KscBuilding" not in s["locks"])
+    back = active(visitor)
+    if back["id"] != kerbal or meters(back, place) > 0.5:
+        raise AssertionError(f"{visitor.name} was {place} and is {back}")
+    left = visitor.send("buildings")["fuel"]
+    if abs(left - fuel) > 0.001:
+        raise AssertionError(f"the kerbal has {left} EVA fuel left of {fuel}")
+    buildings_until(watcher, f"knows that {visitor.name} came out", 15, lambda s: s["others"][f"Player{visitor.name}"] == "None")
+    wait("the kerbal obeys again", 30, lambda: active(visitor)["control"] == f"Player{visitor.name}" and not active(visitor)["packed"], visitor)
+    with holding(visitor, "EVA_forward"):
+        looks_the_same(visitor, watcher, kerbal, f"{watcher.name} sees {visitor.name} walk away", clip="wkC_forward")
+
+
+def buildings(games):
+    """A kerbal on foot enters every building at the space center and comes out at the same door. The other player sees it wait there and
+    reads who is in which building, also after joining later. In a career all buildings are open, in a sandbox game only four."""
+    visitor, watcher = games
+    career = "<GameMode>Career<" in server.config()["GeneralSettings.xml"].decode(errors="replace")
+    kerbals = {name: kerbal["id"] for name, kerbal in walk_from_space_center(games).items()}
+    mine, theirs = kerbals[visitor.name], kerbals[watcher.name]
+    for game, other in ((visitor, theirs), (watcher, mine)):
+        wait(f"{game.name} sees the other kerbal", 60, lambda: see(game, other) and see(game, other)["loaded"], game)
+
+    for building in WINDOWS:
+        watcher.send("godoor", building, 0, 7)
+        if not career and building != "AstronautComplex":
+            visitor.send("godoor", building, 0)
+            closed = buildings_until(visitor, f"the prompt at {building}", 20, lambda s: s["prompts"])["prompts"]
+            visitor.send("hold", "EVA_Use", 0.1)
+            time.sleep(2)
+            if "closed" not in closed[0] or visitor.send("buildings")["here"] != "None":
+                raise AssertionError(f"{building} is not closed: {closed}, {visitor.send('buildings')}")
+            print(f"     {closed[0]}")
+            continue
+        place, fuel = go_in(visitor, building)
+        is_inside(visitor, building)
+        print(f"     {watcher.name} sees {waits_at_door(watcher, visitor, mine, building)['tag']['text']!r}", flush=True)
+        for game in games:
+            game.shot(building, whole_screen=True)
+        visitor.send("leavebuilding")
+        came_out(visitor, watcher, mine, place, fuel)
+
+    for building in SCENES:
+        watcher.send("godoor", building, 0, 7)
+        place, fuel = go_in(visitor, building)
+        is_inside(visitor, building)
+        print(f"     {watcher.name} sees {waits_at_door(watcher, visitor, mine, building)['tag']['text']!r}", flush=True)
+        watcher.shot(building, whole_screen=True)
+        watcher.send("switch", mine)
+        time.sleep(2)
+        if not watcher.send("status")["spectating"] or see(watcher, mine)["control"] != f"Player{visitor.name}":
+            raise AssertionError(f"{watcher.name} took the kerbal of {visitor.name}: {see(watcher, mine)}")
+        watcher.send("switch", theirs)
+        left = time.time()
+        visitor.send("leavebuilding")
+        came_out(visitor, watcher, mine, place, fuel)
+        print(f"     back at the door of {building} after {time.time() - left:.0f} s")
+
+
+def goes_on_with(game, kerbal):
+    """The next walk is with the kerbal that still stands outside."""
+    again = walk_from_space_center([game])[game.name]
+    if again["id"] != kerbal:
+        raise AssertionError(f"{game.name} walks with another kerbal than {kerbal}: {again}")
+
+
+def leave_buildings(games):
+    """The other ways out of a building: with a craft, by losing the connection, and with both players in the same one. A player who joins
+    meanwhile sees the kerbal at the door. Nobody gets into a building that is destroyed."""
+    visitor, watcher = games
+    name = f"Player{visitor.name}"
+    kerbals = {game: kerbal["id"] for game, kerbal in walk_from_space_center(games).items()}
+    mine, theirs = kerbals[visitor.name], kerbals[watcher.name]
+
+    def both_go_in(building):
+        places = {game.name: go_in(game, building, door) for door, game in enumerate(games)}
+        for game in games:
+            is_inside(game, building)
+        for game, other in (games, reversed(games)):
+            buildings_until(game, "knows where the other is", 15, lambda s: s["others"][f"Player{other.name}"] == building)
+        for game in games:
+            game.send("leavebuilding")
+        for game, other in (games, reversed(games)):
+            came_out(game, other, kerbals[game.name], *places[game.name])
+
+    both_go_in("AstronautComplex")
+    both_go_in("VehicleAssembly")
+    print("     both were in the same building, and each has its own kerbal again", flush=True)
+
+    go_in(visitor, "VehicleAssembly")
+    is_inside(visitor, "VehicleAssembly")
+    watcher.send("disconnect")
+    join(watcher)
+    goes_on_with(watcher, theirs)
+    watcher.send("godoor", "VehicleAssembly", 0, 9)
+    waits_at_door(watcher, visitor, mine, "VehicleAssembly")
+    print(f"     {watcher.name} joined later and sees the kerbal at the door", flush=True)
+
+    visitor.send("launch", "VAB/Jumping Flea.craft", "LaunchPad")
+    visitor.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+    rocket = active(visitor)["id"]
+    if rocket == mine:
+        raise AssertionError("the launch brought the player back to the kerbal")
+    buildings_until(watcher, "knows that the rocket stands on the pad", 20, lambda s: s["others"][name] == "None")
+    wait("the kerbal stands at the door without a player", 20, lambda: see(watcher, mine) and not see(watcher, mine)["control"] and see(watcher, mine)["update"], watcher)
+    visitor.send("scene", "SPACECENTER")
+    visitor.until("the overview", 60, in_space_center)
+    time.sleep(3)
+    if visitor.send("status")["scene"] != "SPACECENTER":
+        raise AssertionError(f"after a flight the player does not stay in the overview: {visitor.send('status')}")
+    goes_on_with(visitor, mine)
+    print("     after a launch the kerbal stood at the door until the next walk", flush=True)
+
+    for building in ("SpaceplaneHangar", "AstronautComplex"):
+        go_in(visitor, building)
+        is_inside(visitor, building)
+        visitor.send("disconnect")
+        main_menu(visitor)
+        left = visitor.send("buildings")
+        if left["screens"] or left["here"] != "None" or "LMP_KscBuilding" in left["locks"]:
+            raise AssertionError(f"something of {building} is left in the main menu: {left}")
+        buildings_until(watcher, "knows that the other player is gone", 30, lambda s: name not in s["others"])
+        wait("the kerbal still stands there", 20, lambda: see(watcher, mine) and not see(watcher, mine)["control"], watcher)
+        join(visitor)
+        goes_on_with(visitor, mine)
+        wait(f"{visitor.name} has the kerbal", 30, lambda: active(visitor)["control"] == name and not active(visitor)["packed"], visitor)
+    print("     who loses the connection inside goes on with the same kerbal", flush=True)
+
+    visitor.send("demolish", "AstronautComplex", "destroy")
+    for game in games:
+        game.send("godoor", "AstronautComplex", 0, 3.5)
+        text = buildings_until(game, "the prompt at the ruin", 30, lambda s: s["prompts"])["prompts"][0]
+        game.send("hold", "EVA_Use", 0.1)
+        time.sleep(2)
+        if "destroyed" not in text or game.send("buildings")["here"] != "None":
+            raise AssertionError(f"{game.name} enters a ruin: {text}, {game.send('buildings')}")
+        print(f"     {game.name}: {text}", flush=True)
+    visitor.send("demolish", "AstronautComplex", "repair")
+
+
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, rejoin, restart, warp, bases,
     sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
@@ -4292,7 +4510,7 @@ SCENARIOS = {f.__name__: f for f in (
     missing_part, fairings, hidden_craft, regroup, presets, same_mods, guests, burns_up, three_meet, three_on_foot, three_warp,
     three_docking, three_aboard, three_agencies, two_against_one, shared_milestones, late_meeting, assemblies, goals, samekerbal,
     spacewalk, props, unheard, onekerbal, board_and_split, steam, steam_password, steam_cold, host_without_lock, host,
-    host_goes_back)}
+    host_goes_back, doors, buildings, leave_buildings)}
 
 
 def needed_players(name):
