@@ -2246,6 +2246,7 @@ def shared_milestones(games):
     a, b = games
     flea = "VAB/Jumping Flea.craft"
     old = {game.name: len(game.send("paid")) for game in games}
+    faults = []
 
     def payments():
         return {game.name: game.send("paid")[old[game.name]:] for game in games}
@@ -2262,13 +2263,14 @@ def shared_milestones(games):
         except TimeoutError as error:
             known = [game.send("milestones") for game in games]
             differ = {path: [k.get(path) for k in known] for path in {*known[0], *known[1]} if known[0].get(path) != known[1].get(path)}
-            raise TimeoutError(f"{error}: {differ}, funds {[game.send('agency')['funds'] for game in games]}") from None
+            faults.append(f"{error}: {differ}, funds {[game.send('agency')['funds'] for game in games]}")
         paid = payments()
         print(f"     {what}: {a.send('agency')['funds']:.0f} funds, paid {({name: len(p) for name, p in paid.items()})}")
         names = [name for p in paid.values() for name, _ in p]
         twice = {name for name in names if names.count(name) > 1}
         if twice:
-            raise AssertionError(f"paid twice {what}: {twice}")
+            faults.append(f"paid twice {what}: {twice}")
+        old.update({game.name: len(game.send("paid")) for game in games})
         return a.send("milestones"), a.send("agency")["funds"]
 
     for game, site in zip(games, ("LaunchPad", "Runway")):
@@ -2281,18 +2283,18 @@ def shared_milestones(games):
     for game in games:
         game.send("ignite")  # a record of speed begins small, and then grows
     time.sleep(1.5)
-    for game in games:
-        game.send("orbit", 120)
+    for game, kilometers in zip(games, (120, 200)):  # too far apart to meet
+        game.send("orbit", kilometers)
     time.sleep(12)  # the boosters burn out
-    everything_once("after the climb side by side")
+    if "Kerbin/Rendezvous" in everything_once("after the climb side by side")[0]:
+        raise AssertionError("the two met too early, so the next step proves nothing")
 
-    before = {name for p in payments().values() for name, _ in p}
     rendezvous(a, b)
     time.sleep(5)
+    print(f"     the meeting is paid: {payments()}")
     known, funds = everything_once("after the meeting in orbit")
-    print(f"     new: { {name for p in payments().values() for name, _ in p} - before }")
     if "Kerbin/Rendezvous" not in known:
-        raise AssertionError(f"nobody counted the rendezvous: {known}")
+        faults.append(f"nobody counted the rendezvous: {known}")
 
     b.send("report", "FirstLaunch", 40)
     a.send("revert")
@@ -2302,7 +2304,10 @@ def shared_milestones(games):
         raise AssertionError(f"A did not revert: {active(a)}")
     after = everything_once("after a revert")
     if after != (known, funds):
-        raise AssertionError(f"the revert changed {(known, funds)} to {after}")
+        lost = {path: (state, after[0].get(path)) for path, state in known.items() if after[0].get(path) != state}
+        faults.append(f"the revert changed the funds from {funds} to {after[1]} and the milestones {lost}")
+    if faults:
+        raise AssertionError("\n       ".join(["", *faults]))
 
 
 SCENARIOS = {f.__name__: f for f in (
