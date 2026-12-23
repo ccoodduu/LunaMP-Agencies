@@ -132,6 +132,23 @@ namespace ServerTest.Agency
             AssertNoNameTwice(owner, member);
         }
 
+        /// <summary>Ben is docked to the station of Ann when he joins her group, so his kerbal sits in a craft that is hers.</summary>
+        [TestMethod]
+        public void AKerbalInTheCraftOfAnotherAgencySurvivesTheEndOfItsOwn()
+        {
+            GeneralSettings.SettingsStore.AgencyKerbalsPerAgency = true;
+            GeneralSettings.SettingsStore.AgencyZeroStartingKerbals = false;
+            var group = AgencySystem.CreateAgency("Red", "ann", "Ann").Agency;
+            var solo = AgencySystem.EnsureSoloAgency("ben", "Ben");
+            var guest = Path.GetFileNameWithoutExtension(Directory.GetFiles(AgencyKerbalStore.KerbalsPath(solo.Id))[0]);
+            VesselStoreSystem.CurrentVessels[Guid.NewGuid()] = CommonAgencyTest.Craft(guest);
+            AgencyVesselMap.Set(VesselStoreSystem.CurrentVessels.Keys.Single(), group.Id);
+
+            Assert.IsTrue(AgencySystem.AdminMoveMember("ben", group.Id).Success);
+            Assert.IsNull(AgencySystem.GetAgency(solo.Id));
+            Assert.IsTrue(File.Exists(AgencyKerbalStore.KerbalPath(group.Id, guest)));
+        }
+
         [TestMethod]
         public void OneRosterForEverybodyHasTheNewestStateOfEachKerbal()
         {

@@ -86,7 +86,8 @@ namespace Server.Agency
                     if (VesselStoreSystem.CurrentVessels.TryGetValue(id, out var vessel))
                     {
                         names[id] = TryName(vessel);
-                        crew.UnionWith(vessel.GetCrew());
+                        // Whoever controls a craft keeps it when an admin removes it, and sends it again.
+                        if (options.AdminFilters && !LockSystem.LockQuery.ControlLockExists(id)) crew.UnionWith(vessel.GetCrew());
                     }
                     if (names.ContainsKey(id) || AgencyVesselMap.Get(id) != null) mapEntries.Add(id);
                 }
@@ -116,7 +117,8 @@ namespace Server.Agency
                 foreach (var id in accepted) DeleteStored(id);
                 // 5. Locks are released inside the gate; LockSystem uses the same re-entrant gate.
                 var idSet = new HashSet<Guid>(accepted);
-                foreach (var held in LockSystem.LockQuery.GetAllLocks().Where(l => idSet.Contains(l.VesselId)).ToArray())
+                // A player near the craft has the locks of its crew, which name no craft.
+                foreach (var held in LockSystem.LockQuery.GetAllLocks().Where(l => idSet.Contains(l.VesselId) || l.Type == LockType.Kerbal && crew.Contains(l.KerbalName)).ToArray())
                     if (LockSystem.ReleaseLock(held)) released.Add(held);
             }
 
@@ -133,7 +135,7 @@ namespace Server.Agency
                 if (options.Target == VesselRemoveTarget.OtherClients && initiator != null) MessageQueuer.RelayMessage<VesselSrvMsg>(initiator, message);
                 else MessageQueuer.SendToAllClients<VesselSrvMsg>(message);
             }
-            if (options.AdminFilters) KerbalSystem.BringLostCrewHome(crew);
+            KerbalSystem.BringLostCrewHome(crew);
             if (rules)
             {
                 // Changed() resyncs the map, CommNet, visibility and economy once for the whole pass.

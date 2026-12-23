@@ -15,7 +15,7 @@ showed three gaps.
 | | Player joins a group | Admin deletes the agency |
 |---|---|---|
 | Craft | to the group | without an owner; any agency can claim them, as before |
-| Kerbals in the craft | to the group, and its players learn it at once | to the new own agency of the former owner |
+| Kerbals in any craft, also in one of another agency | to the group, and its players learn it at once | to the new own agency of the former owner |
 | Other kerbals, funds, science, contracts | gone | gone |
 | Launch sites | free | free |
 

@@ -5,6 +5,7 @@ using Server.Settings.Structures;
 using Server.System;
 using System;
 using System.IO;
+using System.Linq;
 
 namespace ServerTest.Agency
 {
@@ -54,6 +55,36 @@ namespace ServerTest.Agency
             Write(AgencyKerbalStore.KerbalPath(agency.Id, "Lost"), "Lost", "Assigned");
             KerbalSystem.BringLostCrewHome();
             Assert.AreEqual("Available", State(AgencyKerbalStore.KerbalPath(agency.Id, "Lost")));
+        }
+
+        /// <summary>
+        /// Bob docked to the station of Ann, so he sits in a craft of hers. His game does not report what she does with it, hers does.
+        /// </summary>
+        [TestMethod]
+        public void TheOwnerLearnsWhatAnotherAgencyDidWithAKerbal()
+        {
+            GeneralSettings.SettingsStore.AgencyKerbalsPerAgency = true;
+            var bob = AgencySystem.EnsureSoloAgency("bob", "Bob");
+            var file = AgencyKerbalStore.KerbalPath(bob.Id, "Guest");
+            File.WriteAllText(file, "name = Guest\ntype = Tourist\nstate = Assigned\nextraXP = 0\n");
+            const string report = "name = Guest\ntype = Unowned\nstate = Dead\nextraXP = 7\n";
+
+            Assert.IsTrue(AgencyKerbalStore.TakeReport("Guest", report, out var owner, out var text));
+            Assert.AreEqual(bob.Id, owner);
+            Assert.AreEqual("name = Guest\ntype = Tourist\nstate = Dead\nextraXP = 7\n", text);
+            Assert.AreEqual(text, File.ReadAllText(file));
+            Assert.IsFalse(AgencyKerbalStore.TakeReport("Guest", report.Replace("Dead", "Available"), out _, out _), "Nobody comes back from the dead");
+        }
+
+        [TestMethod]
+        public void AnUnreadableFileDoesNotStopTheOthers()
+        {
+            Directory.CreateDirectory(KerbalSystem.KerbalsPath);
+            foreach (var name in new[] { "First", "Second", "Third" }) Write(Path.Combine(KerbalSystem.KerbalsPath, name + ".txt"), name, "Assigned");
+            using (File.Open(Path.Combine(KerbalSystem.KerbalsPath, "Second.txt"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                KerbalSystem.BringLostCrewHome();
+            CollectionAssert.AreEqual(new[] { "Available", "Assigned", "Available" }, new[] { "First", "Second", "Third" }
+                .Select(name => State(Path.Combine(KerbalSystem.KerbalsPath, name + ".txt"))).ToArray());
         }
 
         private static void Write(string file, string name, string state) => File.WriteAllText(file, $"name = {name}\ntype = Crew\nstate = {state}\nidx = 0\n");

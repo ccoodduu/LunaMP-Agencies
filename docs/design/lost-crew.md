@@ -13,8 +13,19 @@ of the server, and nobody holds its lock. Then it is available again at once. It
 reached the server. The server looks for lost kerbals
 
 - when it starts: all kerbals,
-- when an admin removes vessels (`/clearvessels`, `/dekessler`, `/nukeksc`): their crew,
+- when an admin removes vessels (`/clearvessels`, `/dekessler`, `/nukeksc`): their crew. A player near such a vessel has the locks of its
+  crew, so the server releases them. The crew of a vessel that somebody flies stays with that player,
 - when a player leaves: the kerbals whose lock the player held.
+
+It does not look for them all the time. That would bring back a kerbal who died, and quarrel with a player whose vessel the server refused.
+
+Two cases need a report, because "available" would be wrong:
+
+- A vessel that is not loaded burns up. KSP kills its crew, but LMP forbids that to a player without the kerbals' locks, and nobody has them.
+  The client that removes the vessel now reports the crew as dead.
+- With a roster for each agency, a kerbal can sit in a vessel of another agency that recovers, terminates or loses it. The server used
+  to drop that report. Now it saves the reported state for the owner of the kerbal and tells that agency, if the kerbal was assigned
+  and is in no vessel any more. The two messages can arrive in either order, so it waits up to 10 s for the vessel to go.
 
 ## The five questions
 

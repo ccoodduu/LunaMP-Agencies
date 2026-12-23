@@ -268,7 +268,7 @@ namespace Server.Agency
                     return (false, "Agency still has members. Use --force to delete anyway.");
             }
 
-            var crew = AgencyKerbalStore.CrewInCraftOf(agencyId);
+            var crew = AgencyKerbalStore.CrewInAnyCraft(agencyId);
             var removal = AgencyLaunchSiteStore.RemoveAgencyAndAssignments(agencyId);
             if (!removal.Success) return removal;
             AgencyScenarioStore.RemoveAgency(agencyId);
@@ -670,7 +670,7 @@ namespace Server.Agency
                 {
                     try
                     {
-                        AgencyKerbalStore.TakeIn(next.Id, AgencyKerbalStore.CrewInCraftOf(agency.Id));
+                        AgencyKerbalStore.TakeIn(next.Id, AgencyKerbalStore.CrewInAnyCraft(agency.Id));
                         AgencyVesselMap.MoveAgency(agency.Id, next.Id);
                         foreach (var client in ClientRetriever.GetAuthenticatedClients()) AgencyNetwork.SendVesselMapSyncTo(client);
                     }
