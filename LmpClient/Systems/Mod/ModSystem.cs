@@ -107,8 +107,8 @@ namespace LmpClient.Systems.Mod
                 });
             }
 
-            mods.MandatoryParts.AddRange(PartLoader.LoadedPartsList.Select(p => new MandatoryPart { PartName = p.name, Text = ModRequirements.ModOf(p.partUrl ?? "") })
-                .Where(p => p.Text != "" && !p.Text.StartsWith("Squad", StringComparison.OrdinalIgnoreCase)));
+            mods.MandatoryParts.AddRange(PartLoader.LoadedPartsList.Select(p => new MandatoryPart { PartName = p.name, Mod = ModRequirements.ModOf(p.partUrl ?? "") })
+                .Where(p => p.Mod != "" && !p.Mod.StartsWith("Squad", StringComparison.OrdinalIgnoreCase)));
             mods.AllowedParts.AddRange(PartLoader.LoadedPartsList.Select(p => p.name));
             mods.AllowedResources.AddRange(PartResourceLibrary.Instance.resourceDefinitions.Cast<PartResourceDefinition>().Select(r => r.name));
             return mods;

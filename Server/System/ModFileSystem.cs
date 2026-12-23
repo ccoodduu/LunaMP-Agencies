@@ -59,26 +59,42 @@ namespace Server.System
             if (!ReferenceEquals(client, asked)) return;
             _asked = default;
 
-            LoadModFile();
+            ModControlStructure control;
+            try { control = LunaXmlSerializer.ReadXmlFromPath<ModControlStructure>(ServerContext.ModFilePath); }
+            catch (Exception e)
+            {
+                LunaLog.Error($"Nothing changed: {ServerContext.ModFilePath} cannot be read. Correct it, or delete it and restart the server. {e.Message}");
+                return;
+            }
+
+            var before = LunaXmlSerializer.SerializeToXml(control);
             var mods = ModFileParser.ReadModFileFromString(text);
-            var decided = ModRequirements.Decide(mods, required, optional);
-            ModRequirements.Apply(ModControl, mods, decided);
-            File.Copy(ServerContext.ModFilePath, ServerContext.ModFilePath + ".bak", true);
-            FileHandler.WriteToFile(ServerContext.ModFilePath, LunaXmlSerializer.SerializeToXml(ModControl));
+            var decided = ModRequirements.Decide(control, mods, required, optional);
+            ModRequirements.Apply(control, mods, decided);
+            var after = LunaXmlSerializer.SerializeToXml(control);
+
+            var oldFile = ServerContext.ModFilePath + ".bak";
+            if (!File.Exists(oldFile)) File.Copy(ServerContext.ModFilePath, oldFile);
+            FileHandler.WriteToFile(ServerContext.ModFilePath, after);
+            var isNew = after != before || !GeneralSettings.SettingsStore.ModControl;
+            ModControl = control;
             new GeneralSettings().Edit(settings => settings.ModControl = true);
             GeneralSettings.SettingsStore.ModControl = true;
 
             string List(bool needed) => string.Join(", ", decided.Where(mod => mod.Value == needed).Select(mod => mod.Key).DefaultIfEmpty("none"));
-            LunaLog.Normal($"Wrote the mods of {client.PlayerName} to {ServerContext.ModFilePath}. The old file is there too, as .bak");
+            LunaLog.Normal($"Wrote the mods of {client.PlayerName} to {ServerContext.ModFilePath}. The file from before the first time is there too, as .bak");
             LunaLog.Normal($"  Everybody needs, in the same version: {List(true)}");
             LunaLog.Normal($"  Up to each player: {List(false)}");
             LunaLog.Normal($"  To change that: /requiremods {client.PlayerName} +mod -mod");
 
+            var installed = ModRequirements.InstalledMods(mods);
             foreach (var mod in required.Concat(optional).Where(mod => !decided.ContainsKey(mod))) LunaLog.Warning($"{client.PlayerName} has no mod {mod}");
-            var others = ClientRetriever.GetAuthenticatedClients().Where(other => other != client).Select(other => other.PlayerName).ToArray();
-            if (others.Length > 0) LunaLog.Normal($"  Not checked until they join again: {string.Join(", ", others)}");
+            foreach (var mod in decided.Where(mod => mod.Value && !installed.Contains(mod.Key)).Select(mod => mod.Key))
+                LunaLog.Warning($"The file demanded {mod} before, but {client.PlayerName} does not have it. To drop it: /requiremods {client.PlayerName} -{mod}");
             foreach (var vessel in VesselStoreSystem.CurrentVessels.Values.Where(HasPartOfAnotherMod))
                 LunaLog.Warning($"Nobody can load the vessel {vessel.Fields.GetSingle("name")?.Value} now, {client.PlayerName} does not have all its parts");
+
+            if (isNew) MessageQueuer.SendConnectionEndToAll("The host changed which mods everybody needs. Join again, and you read if something is missing");
         }
 
         private static bool HasPartOfAnotherMod(Vessel.Classes.Vessel vessel)

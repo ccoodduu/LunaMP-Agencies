@@ -28,7 +28,7 @@ Your own savegames are not touched. The shared game is in `saves/LunaMultiplayer
 4. Start it again with `dotnet Server.dll`. Players on the internet need UDP port 8800 forwarded to this computer, or a common VPN.
 5. To make sure that everybody has the same mods, join with yours and type `/requiremods YourPlayerName` in the window of the server.
    It lists which mods everybody needs in the same version from then on, and which are up to each player, for example graphics.
-   `/requiremods YourPlayerName +SomeMod -OtherMod` changes that. A player who misses one reads which.
+   `/requiremods YourPlayerName +SomeMod -OtherMod` changes that. Everybody has to join again then, and who misses a mod reads which.
 6. The universe is in the folder `Universe`. Stop the server and copy it before every update.
 
 Client and server must have the same build. The server refuses others and says which one it wants.
