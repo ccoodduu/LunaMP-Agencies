@@ -23,19 +23,21 @@ namespace LmpClient.Systems.ShareAchievements
 
             if (msgData is ShareProgressAchievementsMsgData data)
             {
-                var incomingAchievement = ConvertByteArrayToAchievement(data.Data, data.NumBytes, data.Id);
+                var node = Deserialize(data.Data, data.NumBytes);
+                var id = data.Id;
 
                 LunaLog.Log("Queue AchievementsUpdate");
                 System.QueueAction(() =>
                 {
-                    AchievementUpdate(incomingAchievement);
+                    AchievementUpdate(id, node);
                 });
             }
         }
 
 
-        private static void AchievementUpdate(ProgressNode incomingAchievement)
+        private static void AchievementUpdate(string id, ConfigNode node)
         {
+            var incomingAchievement = node == null ? null : ConvertToAchievement(id, node);
             if (incomingAchievement == null) return;
 
             System.StartIgnoringEvents();
@@ -54,11 +56,7 @@ namespace LmpClient.Systems.ShareAchievements
             if (achievementIndex != -1)
             {
                 //found the same achievement in the achievementTree
-                if (!ProgressTracking.Instance.achievementTree[achievementIndex].IsReached && incomingAchievement.IsReached)
-                    ProgressTracking.Instance.achievementTree[achievementIndex].Reach();
-
-                if (!ProgressTracking.Instance.achievementTree[achievementIndex].IsComplete && incomingAchievement.IsComplete)
-                    ProgressTracking.Instance.achievementTree[achievementIndex].Complete();
+                ReachWithSubAchievements(ProgressTracking.Instance.achievementTree[achievementIndex], incomingAchievement, node);
 
                 LunaLog.Log($"Achievement was updated: {incomingAchievement.Id}");
             }
@@ -79,16 +77,24 @@ namespace LmpClient.Systems.ShareAchievements
         }
 
         /// <summary>
-        /// Convert a byte array to a ConfigNode and then to a ProgressNode.
-        /// If anything goes wrong it will return null.
+        /// A planet has its achievements, like the first orbit, below it. KSP pays for those and picks contracts by them.
         /// </summary>
-        /// <param name="data">The byte array that represents the configNode</param>
-        /// <param name="numBytes">The length of the byte array</param>
-        /// <param name="progressNodeId">The Id of the ProgressNode</param>
-        /// <returns></returns>
-        private static ProgressNode ConvertByteArrayToAchievement(byte[] data, int numBytes, string progressNodeId)
+        private static void ReachWithSubAchievements(ProgressNode known, ProgressNode incoming, ConfigNode node)
         {
-            ConfigNode node;
+            foreach (var sub in known.Subtree)
+            {
+                var subNode = node.GetNode(sub.Id);
+                var incomingSub = subNode == null ? null : ConvertToAchievement(sub.Id, subNode);
+                if (incomingSub != null) ReachWithSubAchievements(sub, incomingSub, subNode);
+            }
+
+            if (!known.IsReached && incoming.IsReached) known.Reach();
+            if (!known.IsComplete && incoming.IsComplete) known.Complete();
+        }
+
+        private static ConfigNode Deserialize(byte[] data, int numBytes)
+        {
+            ConfigNode node = null;
             try
             {
                 node = data.DeserializeToConfigNode(numBytes);
@@ -96,28 +102,25 @@ namespace LmpClient.Systems.ShareAchievements
             catch (Exception e)
             {
                 LunaLog.LogError($"[LMP]: Error while deserializing achievement configNode: {e}");
-                return null;
             }
 
-            if (node == null)
-            {
-                LunaLog.LogError("[LMP]: Error, the achievement configNode was null.");
-                return null;
-            }
+            if (node == null) LunaLog.LogError("[LMP]: Error, the achievement configNode was null.");
+            return node;
+        }
 
-            ProgressNode achievement;
+        private static ProgressNode ConvertToAchievement(string id, ConfigNode node)
+        {
             try
             {
-                achievement = new ProgressNode(progressNodeId, false);
+                var achievement = new ProgressNode(id, false);
                 achievement.Load(node);
+                return achievement;
             }
             catch (Exception e)
             {
-                LunaLog.LogError($"[LMP]: Error while deserializing achievement: {e}");
+                LunaLog.LogError($"[LMP]: Error while loading achievement {id}: {e}");
                 return null;
             }
-
-            return achievement;
         }
     }
 }

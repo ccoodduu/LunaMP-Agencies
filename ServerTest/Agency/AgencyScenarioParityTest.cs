@@ -1,6 +1,8 @@
 using LmpCommon.Message.Data.ShareProgress;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using LunaConfigNode.CfgNode;
 using Server.Agency;
+using Server.System;
 using System;
 using System.IO;
 using System.Linq;
@@ -62,6 +64,30 @@ namespace ServerTest.Agency
             AgencyScenarioStore.LoadForAgency(agency);
             AssertCanonicalContracts();
             AssertCrewDeduped();
+        }
+
+        /// <summary>
+        /// Universes from before agencies had milestones of their own have one common file. Nobody may be paid again for what is in it.
+        /// </summary>
+        [TestMethod]
+        public void TheFirstOwnMilestoneOfAnAgencyComesOnTopOfTheCommonOnes()
+        {
+            var common = new ConfigNode("name = ProgressTracking\nProgress\n{\nFirstLaunch\n{\ncompleted = 5\n}\nKerbin\n{\nreached = 6\n}\n}\n") { Name = "ProgressTracking" };
+            ScenarioStoreSystem.CurrentScenarios["ProgressTracking"] = common;
+            var before = common.ToString();
+            var kerbin = Encoding.UTF8.GetBytes("reached = 6\nOrbit\n{\ncompleted = 20\n}\n");
+            var milestone = (ShareProgressAchievementsMsgData)Activator.CreateInstance(typeof(ShareProgressAchievementsMsgData), true);
+            milestone.Id = "Kerbin";
+            milestone.Data = kerbin;
+            milestone.NumBytes = kerbin.Length;
+
+            AgencyScenarioUpdater.WriteAchievement(agency, milestone);
+
+            var own = AgencyScenarioStore.GetOrNull(agency, "ProgressTracking").GetNode("Progress").Value;
+            Assert.AreEqual("5", own.GetNode("FirstLaunch").Value.GetValue("completed").Value);
+            Assert.AreEqual("20", own.GetNode("Kerbin").Value.GetNode("Orbit").Value.GetValue("completed").Value);
+            Assert.AreEqual(before, common.ToString(), "The other agencies did not reach this");
+            Assert.IsNull(AgencyScenarioStore.GetOrNull(other, "ProgressTracking"));
         }
 
         private const string LegacyContracts = "{\nname = ContractSystem\nCONTRACTS\n{\nCONTRACT\n{\nguid = one\nstate = Active\n}\n}\nCONTRACTS_FINISHED\n{\nCONTRACT\n{\nguid = one\nstate = Completed\n}\n}\n}";

@@ -1,6 +1,8 @@
 ﻿using Server.Diagnostics;
+using LmpCommon.Message.Data.ShareProgress;
 using LunaConfigNode.CfgNode;
 using Server.Log;
+using Server.System;
 using Server.System.Scenario;
 using System.Threading.Tasks;
 using System;
@@ -48,6 +50,26 @@ namespace Server.Agency
                     LunaLog.Warning($"[Agency] Failed to upsert agency scenario {moduleName} for {agencyId}: {e.Message}");
                 }
             });
+        }
+
+        /// <summary>
+        /// Before its first own milestone an agency has the common ones of a universe from before agencies had milestones of their own.
+        /// </summary>
+        public static void WriteAchievement(Guid agencyId, ShareProgressAchievementsMsgData achievement)
+        {
+            const string module = "ProgressTracking";
+            lock (AgencyScenarioStore.SemaphoreFor(agencyId, module))
+            {
+                var scenario = AgencyScenarioStore.GetOrNull(agencyId, module);
+                if (scenario == null)
+                {
+                    if (!ScenarioStoreSystem.CurrentScenarios.TryGetValue(module, out var common)) return;
+                    scenario = ScenarioDataUpdater.ParseClientConfigNode(common.ToString(), module);
+                    AgencyScenarioStore.AddOrUpdate(agencyId, module, scenario);
+                }
+
+                ScenarioDataUpdater.WriteAchievement(scenario, achievement);
+            }
         }
 
         public static void WriteFunds(Guid agencyId, double funds)
