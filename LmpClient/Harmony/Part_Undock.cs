@@ -28,6 +28,8 @@ namespace LmpClient.Harmony
                 return false;
             }
 
+            if (dockingNode != null) UndockedPorts.Add(__instance.flightID, dockingNode.dockedPartUId);
+
             __state = __instance.vessel;
             LmpClient.Systems.Agency.VesselOwnershipClient.BeginSplit();
             PartEvent.onPartUndocking.Fire(__instance, newVesselInfo);
