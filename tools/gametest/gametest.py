@@ -1724,7 +1724,8 @@ def spacewalk(games):
         raise AssertionError("no hatch leads outside")
 
     def distance(game, outside):
-        a, b = (vessels(game)[v] for v in (station, outside))
+        now = vessels(game)  # both from one moment: the station flies 40 m between two physics steps
+        a, b = now[station], now[outside]
         return math.hypot(meters(a, b) * (1 + a["alt"] / 600_000), a["alt"] - b["alt"])
 
     def goes_outside(how):
@@ -1772,6 +1773,74 @@ def spacewalk(games):
     states = {g.name: g.send("aboard") for g in games}
     (pilot.run_dir / "spacewalk.json").write_text(json.dumps(states, indent=1))
     sees_the_other(states, passenger, pilot)
+
+
+def props(games):
+    """B takes a thing in the cabin, walks with it and throws it; A sees it at the same place. It stays there when the vessel is built again
+    and for a player who comes aboard later, and then A takes it."""
+    pilot, passenger = games
+    station = station_with_both(games)
+    for game in games:
+        walk(game, 0.5)
+    things = passenger.send("freeiva", "props")
+    print(f"     {len(things)} things in the station, both games agree: {things == pilot.send('freeiva', 'props')}")
+    part, number, name = things[0]
+    log = {}
+
+    def places():
+        return [g.send("freeiva", "prop", part, number) for g in games]
+
+    def same(what, centimeters=5, degrees=6):
+        seen = []
+        try:
+            wait(f"both see the {name} at the same place: {what}", 15, lambda: seen.append(places()) or
+                 (apart(*seen[-1])[0] < centimeters / 100 and apart(*seen[-1])[1] < degrees))
+        finally:
+            log[what] = seen
+            distance, turn = apart(*seen[-1])
+            print(f"     {what}: {distance * 100:.1f} cm and {turn:.0f} degrees apart, held by {[g.name for g, p in zip(games, seen[-1]) if p['held']]}")
+        return seen[-1]
+
+    def takes(game, what):
+        game.send("freeiva", "grab", part, number)
+        time.sleep(1)
+        before = same(what)
+        game.send("freeiva", "walk", 1)
+        time.sleep(1)
+        stands_still(game)
+        after = same(f"{what} and walks")
+        if apart(before[1], after[1])[0] < 0.1:
+            raise AssertionError(f"the {name} did not come along: {before} {after}")
+        return after
+
+    try:
+        held = takes(passenger, f"{passenger.name} takes it")
+        passenger.send("freeiva", "throw")
+        time.sleep(5)
+        flight = [places() for _ in range(10)]
+        log["flight"] = flight
+        speeds = [apart(one[1], other[1])[0] for one, other in zip(flight, flight[1:])]
+        print(f"     thrown: it moves up to {max(speeds) * 100:.0f} cm between two looks, up to {max(apart(*f)[0] for f in flight) * 100:.0f} cm apart")
+        if apart(held[1], flight[-1][1])[0] < 0.1 or max(apart(*f)[0] for f in flight) > max(speeds) + 0.05:
+            raise AssertionError(f"it does not fly the same: {flight}")
+
+        # A new interior has everything in its first place. The game that throws it does not move it any more then, so it lies still.
+        rebuilt = f"[LMP]: Vessel {station} reloaded"
+        count = passenger.log.read_text(errors="replace").count(rebuilt)
+        pilot.send("rebuild")
+        wait("the passenger's game builds the station again", 20, lambda: passenger.log.read_text(errors="replace").count(rebuilt) > count, passenger)
+        time.sleep(3)
+        lies = same("after a rebuild")
+
+        to_space_center(pilot)
+        fly(pilot, station)
+        wait("the pilot is back aboard", 20, lambda: pilot.send("aboard")["others"], pilot)
+        walk(pilot, 0.5)
+        if apart(same(f"{pilot.name} comes back")[0], lies[1])[0] > 0.05:
+            raise AssertionError(f"it moved while {pilot.name} was away")
+        takes(pilot, f"{pilot.name} takes it")
+    finally:
+        (pilot.run_dir / "props.json").write_text(json.dumps(log, indent=1))
 
 
 def samekerbal(games):
@@ -1837,7 +1906,7 @@ def samekerbal(games):
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc,
     docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, seat, action_groups, aboard, copilot, board,
-    split, samekerbal, spacewalk)}
+    split, samekerbal, spacewalk, props)}
 
 
 def health(games):

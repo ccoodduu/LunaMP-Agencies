@@ -112,6 +112,8 @@ namespace LmpClient.Systems.Aboard
             SetupRoutine(new RoutineDefinition(100, RoutineExecution.Update, ReportPlace));
             SetupRoutine(new RoutineDefinition(0, RoutineExecution.LateUpdate, ShowOthers));
             SetupRoutine(new RoutineDefinition(500, RoutineExecution.Update, MoveHatches));
+            SetupRoutine(new RoutineDefinition(100, RoutineExecution.Update, ReportProps));
+            SetupRoutine(new RoutineDefinition(0, RoutineExecution.LateUpdate, ShowProps));
             SetupRoutine(new RoutineDefinition(0, RoutineExecution.Update, UpdateRequests));
         }
 
@@ -124,6 +126,7 @@ namespace LmpClient.Systems.Aboard
             _hatches.Clear();
             _memory.Clear();
             Requests.Clear();
+            Props.Clear();
             _reported = false;
             _afterRebuild = null;
             _place = null;
@@ -351,6 +354,7 @@ namespace LmpClient.Systems.Aboard
             if (IsPilot && !_others.ContainsKey(state.PlayerName) && _hatchVessel == vessel.id)
                 foreach (var hatch in _hatches)
                     MessageSender.SendHatch(vessel.id, hatch.Key.Key, hatch.Key.Value, hatch.Value);
+            if (!_others.ContainsKey(state.PlayerName)) Props.SendAll();
 
             _others[state.PlayerName] = new PlayerAboard(state);
             var kerbal = vessel.GetVesselCrew().FirstOrDefault(k => k.name == state.KerbalName);
@@ -434,6 +438,23 @@ namespace LmpClient.Systems.Aboard
                 if (part != null && part.internalModel != null && !WithWalker(w => w.MoveHatch(part, hatch.Key.Value, hatch.Value)))
                     _hatches.Remove(hatch.Key);
             }
+        }
+
+        #endregion
+
+        #region Props
+
+        public AboardProps Props { get; } = new AboardProps();
+        private bool _propsFailed;
+
+        private void ReportProps()
+        {
+            if (CurrentVessel != null && !_propsFailed) _propsFailed = !WithWalker(w => Props.Report(CurrentVessel, w));
+        }
+
+        private void ShowProps()
+        {
+            if (CurrentVessel != null && !_propsFailed) _propsFailed = !WithWalker(w => Props.Show(CurrentVessel, w));
         }
 
         #endregion

@@ -63,6 +63,18 @@ namespace LmpFreeIva
 
         public void MoveHatch(Part part, int index, bool open) => Hatches.Move(part, index, open);
 
+        public bool TryGetHeldProp(out Part part, out int index) => Props.TryGetHeld(out part, out index);
+
+        public bool TryGetProp(Part home, int index, out Part part, out Vector3 position, out Quaternion rotation) =>
+            Props.TryGet(home, index, out part, out position, out rotation);
+
+        public void HoldProp(Part home, int index, Kerbal kerbal) => Props.Hold(home, index, kerbal);
+
+        public bool PutProp(Part home, int index, Part part, Vector3 position, Quaternion rotation, bool atOnce) =>
+            Props.Put(home, index, part, position, rotation, atOnce);
+
+        public void RemoveProp(Part home, int index) => Props.Remove(home, index);
+
         private void Feet(object controller, out AboardPosture posture, out Vector3 position, out Quaternion rotation)
         {
             var transform = ((Component)controller).transform;

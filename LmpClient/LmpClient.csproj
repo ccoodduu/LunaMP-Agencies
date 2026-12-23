@@ -310,6 +310,7 @@
     <Compile Include="Harmony\InternalModel_Initialize.cs" />
     <Compile Include="Systems\Aboard\AboardMessageHandler.cs" />
     <Compile Include="Systems\Aboard\AboardMessageSender.cs" />
+    <Compile Include="Systems\Aboard\AboardProps.cs" />
     <Compile Include="Systems\Aboard\AboardSystem.cs" />
     <Compile Include="Systems\Aboard\ControlRequests.cs" />
     <Compile Include="Systems\Aboard\CrewSeats.cs" />

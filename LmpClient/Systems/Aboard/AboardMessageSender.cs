@@ -41,6 +41,18 @@ namespace LmpClient.Systems.Aboard
             SendMessage(hatch);
         }
 
+        public void SendProp(Guid vesselId, uint partFlightId, int index, PropState state, uint atPart, Vector3 position, Quaternion rotation)
+        {
+            var prop = Create<AboardPropMsgData>(vesselId);
+            prop.PartFlightId = partFlightId;
+            prop.Index = index;
+            prop.State = state;
+            prop.AtPartFlightId = atPart;
+            for (var i = 0; i < 3; i++) prop.Position[i] = position[i];
+            for (var i = 0; i < 4; i++) prop.Rotation[i] = rotation[i];
+            SendMessage(prop);
+        }
+
         public void SendControlRequest(Guid vesselId) => SendMessage(Create<AboardControlRequestMsgData>(vesselId));
 
         public void SendControlAnswer(Guid vesselId, string playerName, bool granted, bool timeIsOver)

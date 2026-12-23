@@ -41,9 +41,9 @@ namespace Server.System
             SendToOthersAboard(client, vesselId, left);
         }
 
-        public static void HandleHatch(ClientStructure client, AboardHatchMsgData hatch)
+        public static void PassOn(ClientStructure client, AboardBaseMsgData data)
         {
-            if (IsAboard(client.PlayerName, hatch.VesselId)) SendToOthersAboard(client, hatch.VesselId, hatch);
+            if (IsAboard(client.PlayerName, data.VesselId)) SendToOthersAboard(client, data.VesselId, data);
         }
 
         public static void HandleControlRequest(ClientStructure client, AboardControlRequestMsgData request)

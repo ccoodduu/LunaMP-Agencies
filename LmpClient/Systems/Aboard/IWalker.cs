@@ -23,5 +23,28 @@ namespace LmpClient.Systems.Aboard
         /// The mod reports the hatches that the player moves to AboardSystem.HatchMoved.
         /// </summary>
         void MoveHatch(Part part, int index, bool open);
+
+        /// <summary>
+        /// The thing that this player holds: the part whose interior it belongs to, and its number there. False when the hands are empty.
+        /// </summary>
+        bool TryGetHeldProp(out Part part, out int index);
+
+        /// <summary>
+        /// Where a thing is that nobody holds, relative to the interior of a part. The part is null when it is in none. False when the
+        /// thing does not exist any more.
+        /// </summary>
+        bool TryGetProp(Part home, int index, out Part part, out Vector3 position, out Quaternion rotation);
+
+        /// <summary>
+        /// Shows a thing in the hands of another player's kerbal. Call it every frame.
+        /// </summary>
+        void HoldProp(Part home, int index, Kerbal kerbal);
+
+        /// <summary>
+        /// Moves a thing to a place that TryGetProp returned to another player, at once or smoothly. Call it until it returns true.
+        /// </summary>
+        bool PutProp(Part home, int index, Part part, Vector3 position, Quaternion rotation, bool atOnce);
+
+        void RemoveProp(Part home, int index);
     }
 }

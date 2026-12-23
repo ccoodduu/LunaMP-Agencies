@@ -23,6 +23,7 @@ namespace LmpCommon.Message.Server
             [(ushort)AboardMessageType.ControlRequest] = typeof(AboardControlRequestMsgData),
             [(ushort)AboardMessageType.ControlAnswer] = typeof(AboardControlAnswerMsgData),
             [(ushort)AboardMessageType.Hatch] = typeof(AboardHatchMsgData),
+            [(ushort)AboardMessageType.Prop] = typeof(AboardPropMsgData),
             [(ushort)AboardMessageType.Memory] = typeof(AboardMemoryMsgData),
         };
 

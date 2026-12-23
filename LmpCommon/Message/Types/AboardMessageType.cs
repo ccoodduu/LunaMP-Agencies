@@ -7,5 +7,6 @@ namespace LmpCommon.Message.Types
         ControlAnswer = 2,
         Hatch = 3,
         Memory = 4,
+        Prop = 5,
     }
 }

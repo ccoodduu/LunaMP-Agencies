@@ -1,4 +1,5 @@
 using HeadlessTest.Infrastructure;
+using LmpCommon.Aboard;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.Linq;
@@ -110,10 +111,14 @@ public class AboardTest
 
         walker.MoveHatch(Station, 7, true);
         await aboard.WaitForAsync<HatchSnapshot>(s => s.VesselId == Station && s.Part == 7 && s.Open, token);
+        walker.HoldProp(Station, 8, player: "Elsewhere");
+        walker.HoldProp(Station, 9);
+        var prop = await aboard.WaitForAsync<PropSnapshot>(_ => true, token);
+        Assert.AreEqual((Station, "Walker", 9u, PropState.Held), (prop.VesselId, prop.Player, prop.Part, prop.State), "nobody speaks for somebody else");
 
         await walker.DisconnectForReconnectAsync(token);
         await aboard.WaitForAsync<AboardSnapshot>(s => s.Player == "Walker" && s.VesselId == Guid.Empty, token);
-        Assert.IsFalse(elsewhere.Transcript.Contains(nameof(AboardSnapshot)) || elsewhere.Transcript.Contains(nameof(HatchSnapshot)), elsewhere.Transcript);
+        Assert.IsFalse(elsewhere.Transcript.Contains(nameof(AboardSnapshot)) || elsewhere.Transcript.Contains(nameof(HatchSnapshot)) || elsewhere.Transcript.Contains(nameof(PropSnapshot)), elsewhere.Transcript);
     }
 
     [TestMethod]

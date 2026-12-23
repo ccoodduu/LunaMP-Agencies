@@ -55,7 +55,7 @@ namespace LmpClient.Systems.Aboard
             var question = new Question { AskedAt = Time.realtimeSinceStartup };
             string Countdown() => $"{ControlRequest.SecondsLeft(question.AskedAt, Time.realtimeSinceStartup)} s to answer. Without an answer " +
                                   (ControlRequest.SucceedsWithoutAnswer(question.AskedAt, _touchedAt)
-                                      ? $"{playerName} flies, because you touched nothing for a while."
+                                      ? $"{playerName} flies. Touch any key and you keep them."
                                       : "you keep them, because you are flying.");
 
             question.Dialog = PopupDialog.SpawnPopupDialog(new Vector2(0.5f, 0.7f), new Vector2(0.5f, 0.7f),

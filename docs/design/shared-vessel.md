@@ -12,6 +12,9 @@ Several players aboard one vessel, each with a kerbal of their own. They see eac
 - With FreeIva you leave the seat and walk. The others see your kerbal walk, in the same place of the same part. When you
   sit down somewhere else, your kerbal has that seat for everybody.
 - A hatch that one player opens is open for everybody aboard.
+- What a player takes into the hands with FreeIva, the others with FreeIva see in front of the kerbal's face, where the holder sees
+  it. A thing that is thrown flies and stays at the same place for everybody. Whoever wants takes it next. Its light, sound and
+  particles are only there for the holder.
 - The status window has a button next to each player aboard: "Ask for the controls" next to the pilot, "Give the
   controls" for the pilot. The pilot gets a question and says yes or no. When the pilot leaves, the next one aboard flies.
 - A pilot has 30 seconds to answer, and both see them count down. Without an answer the other player flies if the pilot touched
@@ -32,6 +35,7 @@ Several players aboard one vessel, each with a kerbal of their own. They see eac
 | Life and roster state of a kerbal | The pilot, as today | Kerbal lock, unchanged |
 | Position and seat of a player's kerbal | That player | Nobody else moves it, also not a received vessel |
 | Seat of a kerbal without a player | The pilot | Crew in the vessel, as today. In a full part it changes places with a player |
+| Place of a thing from the cabin | Who touched it last | Only that game moves it, also after it was thrown |
 | Whether a pilot who does not answer is there | The pilot's game | Only it knows. A game that hangs loses the connection and with it the lock |
 | Who flies | The pilot; the server checks | Control lock. SAS stays on, the throttle goes to zero |
 
@@ -72,6 +76,11 @@ A new message group `Aboard`:
   EVA.
 - `Hatch`: a hatch between two parts was opened or closed. Sent to the others aboard; each game keeps a list and sets its hatches
   after it, also when the interiors are created later. The pilot sends the list to a player who comes aboard.
+- `Prop`: a player holds a thing, let it go or used it up. It is named by the part and its number in the interior. After it was let go,
+  its place is repeated ten times a second as long as it moves. Sent to the others aboard, reliably. Each game keeps a list and shows
+  it also in interiors that are created later. Everybody sends the own things to a player who comes aboard, the pilot also those
+  of players who left. When the holder leaves, the thing stays where it is. The server saves nothing: when nobody is aboard, all
+  things are back in their first place, as in FreeIva.
 - `Memory`: which player left as which kerbal. The server sends all to a player who joins, and each change to everybody. The
   client chooses a kerbal with it, and the lock decides if two choose the same.
 - `ControlRequest`: from a player aboard, passed on to the pilot.
@@ -87,10 +96,9 @@ everybody repeats them. The seats are saved with the vessel, a place on foot is 
 ## A player without FreeIva
 
 Has their own kerbal and stays in the seat. The bodies are drawn by LmpClient with KSP's own kerbals, so this player sees
-the others walk in every part whose interior the game has loaded, and otherwise in their seat. The code that reads FreeIva is in
+the others walk, but not what they hold, in every part whose interior the game has loaded, and otherwise in their seat. The code that reads FreeIva is in
 `LmpFreeIva.dll`. KSP loads it only when FreeIva is there. It finds FreeIva's members by name, so it builds without FreeIva.
 
 ## Not in this step
 
-Props held in FreeIva are not shown. KSP saves no seat numbers in a
-vessel, so two kerbals without a player can sit in each other's seat on the other screen, in the same part.
+KSP saves no seat numbers in a vessel, so two kerbals without a player can sit in each other's seat on the other screen, in the same part.

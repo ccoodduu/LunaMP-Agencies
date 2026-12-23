@@ -20,6 +20,9 @@ namespace LmpClient.Systems.Aboard
                 case AboardHatchMsgData hatch:
                     System.HatchWasMoved(hatch);
                     break;
+                case AboardPropMsgData prop:
+                    System.Props.WasMoved(prop);
+                    break;
                 case AboardMemoryMsgData memory:
                     System.Remember(memory);
                     break;

@@ -223,6 +223,32 @@ namespace LmpCommonTest
             CollectionAssert.AreEqual(memory.Players, received.Players);
         }
 
+        [DataTestMethod]
+        [DataRow(PropState.Held)]
+        [DataRow(PropState.Loose)]
+        [DataRow(PropState.Gone)]
+        public void APropSurvivesTheWire(PropState state)
+        {
+            var factory = new ClientMessageFactory();
+            var prop = factory.CreateNewMessageData<AboardPropMsgData>();
+            prop.VesselId = Guid.NewGuid();
+            prop.PlayerName = "Passenger";
+            prop.PartFlightId = 4000000000;
+            prop.Index = 5;
+            prop.State = state;
+            prop.AtPartFlightId = 7;
+            for (var i = 0; i < 3; i++) prop.Position[i] = i + 0.5f;
+            for (var i = 0; i < 4; i++) prop.Rotation[i] = i + 0.25f;
+
+            var received = (AboardPropMsgData)OverTheWire(factory.CreateNew<AboardCliMsg>(prop), factory).Data;
+            Assert.AreEqual((prop.VesselId, "Passenger", 4000000000u, 5, state),
+                (received.VesselId, received.PlayerName, received.PartFlightId, received.Index, received.State));
+            if (state != PropState.Loose) return;
+            Assert.AreEqual(7u, received.AtPartFlightId);
+            CollectionAssert.AreEqual(prop.Position, received.Position);
+            CollectionAssert.AreEqual(prop.Rotation, received.Rotation);
+        }
+
         [TestMethod]
         public void AHatchSurvivesTheWire()
         {

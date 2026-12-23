@@ -68,17 +68,20 @@ namespace LmpFreeIva
         /// </summary>
         private static bool LeadsOutside(object hatch) => (bool)CanEva.Invoke(hatch, null);
 
-        private static List<InternalModule> Of(Part part)
+        private static List<InternalModule> Of(Part part) =>
+            ModulesOf(part).SelectMany(interior => ((IEnumerable)HatchList.GetValue(interior)).Cast<InternalModule>()).ToList();
+
+        /// <summary>
+        /// FreeIva's module of the interior and of its secondary interiors
+        /// </summary>
+        internal static IEnumerable<InternalModule> ModulesOf(Part part)
         {
-            var hatches = new List<InternalModule>();
             var model = part.internalModel;
             while (model != null && GetForModel.Invoke(null, new object[] { model }) is InternalModule interior && interior != null)
             {
-                hatches.AddRange(((IEnumerable)HatchList.GetValue(interior)).Cast<InternalModule>());
+                yield return interior;
                 model = (InternalModel)Secondary.Invoke(interior, null);
             }
-
-            return hatches;
         }
     }
 }

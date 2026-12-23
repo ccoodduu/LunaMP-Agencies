@@ -9,7 +9,8 @@ namespace LmpTestHarness
 {
     /// <summary>
     /// Drives FreeIva through reflection, so the harness also loads without it: unbuckle, walk &lt;seconds&gt;, turn &lt;degrees&gt;, look &lt;kerbal&gt;,
-    /// hatches, open &lt;hatch&gt;, sit &lt;part&gt; &lt;seat&gt;, go &lt;part&gt; &lt;seat&gt; (stands where that seat is, as if it had walked there), state.
+    /// hatches, open &lt;hatch&gt;, sit &lt;part&gt; &lt;seat&gt;, go &lt;part&gt; &lt;seat&gt; (stands where that seat is, as if it had walked there), state,
+    /// props (the things to take, by part and number), prop &lt;part&gt; &lt;number&gt; (where it is), grab &lt;part&gt; &lt;number&gt;, throw.
     /// </summary>
     internal static class FreeIvaCommands
     {
@@ -41,6 +42,18 @@ namespace LmpTestHarness
                 case "open":
                     var hatch = Hatches()[int.Parse(args[1])];
                     AccessTools.Method(hatch.GetType(), "SetDesiredOpen").Invoke(hatch, new object[] { true });
+                    break;
+                case "props":
+                    return FlightGlobals.ActiveVessel.parts.Where(p => p.internalModel != null)
+                        .SelectMany(p => PropsOf(p).Select((m, i) => new object[] { p.flightID, i, m.internalProp.name })).ToList();
+                case "prop":
+                    return PlaceOfProp(PartOf(args), int.Parse(args[2]));
+                case "grab":
+                    var prop = PropsOf(PartOf(args))[int.Parse(args[2])];
+                    AccessTools.Method(prop.GetType(), "OnPropMouseUp").Invoke(prop, null);
+                    break;
+                case "throw":
+                    AccessTools.Method(AccessTools.TypeByName("FreeIva.PhysicalProp"), "ThrowProp").Invoke(null, null);
                     break;
                 case "turn":
                     var controller = AccessTools.Field(addon, "KerbalIva").GetValue(instance);
@@ -78,8 +91,33 @@ namespace LmpTestHarness
         private static List<InternalModule> Hatches() => FlightGlobals.ActiveVessel.parts.Where(p => p.internalModel != null)
             .SelectMany(p => p.internalModel.GetComponentsInChildren(AccessTools.TypeByName("FreeIva.FreeIvaHatch"))).Cast<InternalModule>().ToList();
 
-        private static InternalSeat Seat(string[] args) =>
-            FlightGlobals.ActiveVessel.parts.Find(p => p.flightID == uint.Parse(args[1])).internalModel.seats[int.Parse(args[2])];
+        private static InternalSeat Seat(string[] args) => PartOf(args).internalModel.seats[int.Parse(args[2])];
+
+        private static Part PartOf(string[] args) => FlightGlobals.ActiveVessel.parts.Find(p => p.flightID == uint.Parse(args[1]));
+
+        private static readonly Dictionary<InternalModel, List<InternalModule>> Props = new Dictionary<InternalModel, List<InternalModule>>();
+
+        /// <summary>
+        /// Remembered, because a thing in the hands leaves its interior.
+        /// </summary>
+        private static List<InternalModule> PropsOf(Part part) => Props.TryGetValue(part.internalModel, out var known) ? known
+            : Props[part.internalModel] = part.internalModel.GetComponentsInChildren(AccessTools.TypeByName("FreeIva.PhysicalProp"), true).Cast<InternalModule>().ToList();
+
+        private static object PlaceOfProp(Part part, int number)
+        {
+            var prop = PropsOf(part)[number];
+            var collider = (Collider)AccessTools.Field(prop.GetType(), "m_collider").GetValue(prop);
+            var interior = part.internalModel.transform;
+            var position = interior.InverseTransformPoint(collider.transform.position);
+            var rotation = Quaternion.Inverse(interior.rotation) * collider.transform.rotation;
+            return new Dictionary<string, object>
+            {
+                ["part"] = part.flightID,
+                ["held"] = ReferenceEquals(AccessTools.Property(prop.GetType(), "HeldProp").GetValue(null, null), prop),
+                ["position"] = new[] { position.x, position.y, position.z },
+                ["rotation"] = new[] { rotation.x, rotation.y, rotation.z, rotation.w },
+            };
+        }
 
         private static void PatchInput(Type addon)
         {
