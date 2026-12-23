@@ -136,13 +136,11 @@ namespace LmpTestHarness
             var result = new List<object>();
             for (var i = 0; i < doors.GetLength(0); i++)
             {
-                // From as far as there is open ground before the door. Some doors look at another building, and some have a roof above them.
-                var start = 14f;
-                Vector3 place, direction;
-                RaycastHit ground;
-                do place = InFront(facility, Door(building, i), start -= 2, out direction);
-                while (start > 2 && (!Physics.Raycast(place + up * 2.5f, -up, out ground, 4, Scenery) || Physics.CheckSphere(place + up * 1.5f, 1, Scenery)));
-                Physics.Raycast(place + up * 2.5f, -up, out ground, 50, Scenery);
+                // Some doors look at another building, and some have a roof above them.
+                var before = InFront(facility, Door(building, i), 1, out var direction) + up * 1.6f;
+                var start = Physics.Raycast(before, direction, out var wall, 11, Scenery) ? wall.distance + 0.5f : 12;
+                var place = InFront(facility, Door(building, i), start, out _);
+                Physics.Raycast(place + up * 2.5f, -up, out var ground, 50, Scenery);
                 var feet = ground.point;
                 string stoppedBy = null;
                 while (stoppedBy == null && Vector3.Dot(place - feet, direction) < start)
