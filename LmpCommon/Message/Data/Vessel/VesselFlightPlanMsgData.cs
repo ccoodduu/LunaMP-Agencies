@@ -1,6 +1,7 @@
 using Lidgren.Network;
 using LmpCommon.Maneuvers;
 using LmpCommon.Message.Types;
+using System.IO;
 
 namespace LmpCommon.Message.Data.Vessel
 {
@@ -35,7 +36,9 @@ namespace LmpCommon.Message.Data.Vessel
         {
             base.InternalDeserialize(lidgrenMsg);
 
-            Maneuvers = new PlannedManeuver[lidgrenMsg.ReadInt32()];
+            var count = lidgrenMsg.ReadInt32();
+            if (count < 0 || count > (lidgrenMsg.LengthBits - lidgrenMsg.Position) / (sizeof(double) * 4 * 8)) throw new InvalidDataException();
+            Maneuvers = new PlannedManeuver[count];
             for (var i = 0; i < Maneuvers.Length; i++)
                 Maneuvers[i] = new PlannedManeuver(lidgrenMsg.ReadDouble(), lidgrenMsg.ReadDouble(), lidgrenMsg.ReadDouble(), lidgrenMsg.ReadDouble());
         }

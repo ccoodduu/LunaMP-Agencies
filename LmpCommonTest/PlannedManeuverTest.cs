@@ -44,6 +44,41 @@ namespace LmpCommonTest
         }
 
         [TestMethod]
+        public void APlanWithTooManyNodesOrWithoutARealNumberIsNotValid()
+        {
+            Assert.IsTrue(PlannedManeuver.IsValid(Plan));
+            Assert.IsTrue(PlannedManeuver.IsValid(new PlannedManeuver[PlannedManeuver.MaxCount]));
+            Assert.IsFalse(PlannedManeuver.IsValid(new PlannedManeuver[PlannedManeuver.MaxCount + 1]));
+            foreach (var wrong in new[] { double.NaN, double.PositiveInfinity, double.NegativeInfinity })
+            {
+                Assert.IsFalse(PlannedManeuver.IsValid(new[] { new PlannedManeuver(wrong, 0, 0, 1) }));
+                Assert.IsFalse(PlannedManeuver.IsValid(new[] { new PlannedManeuver(1, 0, wrong, 1) }));
+            }
+        }
+
+        /// <summary>
+        /// The number of nodes is read before the nodes, and must not reserve memory for some that are not there.
+        /// </summary>
+        [TestMethod]
+        public void AMessageThatPromisesMoreNodesThanItHasIsRefused()
+        {
+            var peer = new NetClient(new NetPeerConfiguration("flight-plan-count"));
+            foreach (var count in new[] { int.MaxValue, 2, -1 })
+            {
+                var output = peer.CreateMessage();
+                output.Write(new byte[16]);
+                output.Write(0d);
+                output.Write(count);
+                output.Write(new byte[32]);
+                output.Position = 0;
+                var input = peer.CreateIncomingMessage(NetIncomingMessageType.Data, output.ReadBytes(output.LengthBytes));
+                input.LengthBits = output.LengthBits;
+                var data = new ClientMessageFactory().CreateNewMessageData<VesselFlightPlanMsgData>();
+                Assert.ThrowsException<System.IO.InvalidDataException>(() => data.InternalDeserialize(input));
+            }
+        }
+
+        [TestMethod]
         public void TheMessageArrivesUnchanged()
         {
             var peer = new NetClient(new NetPeerConfiguration("flight-plan-wire"));

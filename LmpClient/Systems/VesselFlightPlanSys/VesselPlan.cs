@@ -57,7 +57,8 @@ namespace LmpClient.Systems.VesselFlightPlanSys
         private static bool Calculates(PatchedConicSolver solver) => solver.obtDriver.updateMode != OrbitDriver.UpdateMode.IDLE && solver.patches[0].activePatch;
 
         private static PlannedManeuver[] Read(PatchedConicSolver solver) => solver.maneuverNodes
-            .Select(n => new PlannedManeuver(n.UT, n.DeltaV.x, n.DeltaV.y, n.DeltaV.z)).Where(m => !double.IsNaN(m.Time + m.Size)).OrderBy(m => m.Time).ToArray();
+            .Select(n => new PlannedManeuver(n.UT, n.DeltaV.x, n.DeltaV.y, n.DeltaV.z)).Where(m => m.IsFinite).OrderBy(m => m.Time)
+            .Take(PlannedManeuver.MaxCount).ToArray();
 
         private static PlannedManeuver[] Read(ConfigNode saved) => saved == null ? new PlannedManeuver[0] : saved.GetNodes(PlannedManeuver.NodeName)
             .Select(n => new PlannedManeuver(n.GetValue(PlannedManeuver.TimeName), n.GetValue(PlannedManeuver.BurnName))).OrderBy(m => m.Time).ToArray();

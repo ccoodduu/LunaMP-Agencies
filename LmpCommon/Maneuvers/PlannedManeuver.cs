@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Linq;
 
 namespace LmpCommon.Maneuvers
 {
@@ -11,6 +12,11 @@ namespace LmpCommon.Maneuvers
         public const string NodeName = "MANEUVER";
         public const string TimeName = "UT";
         public const string BurnName = "dV";
+
+        /// <summary>
+        /// Far more than anybody plans. The server drops a longer plan.
+        /// </summary>
+        public const int MaxCount = 50;
 
         public double Time;
         public double Radial;
@@ -38,6 +44,10 @@ namespace LmpCommon.Maneuvers
         /// In meters per second
         /// </summary>
         public double Size => Math.Sqrt(Radial * Radial + Normal * Normal + Prograde * Prograde);
+
+        public bool IsFinite => !double.IsNaN(Time + Size) && !double.IsInfinity(Time + Size);
+
+        public static bool IsValid(PlannedManeuver[] plan) => plan.Length <= MaxCount && plan.All(m => m.IsFinite);
 
         public string TimeText => Text(Time);
         public string BurnText => $"{Text(Radial)},{Text(Normal)},{Text(Prograde)}";

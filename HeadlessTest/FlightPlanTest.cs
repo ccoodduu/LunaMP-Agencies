@@ -45,6 +45,10 @@ public class FlightPlanTest
         Assert.AreEqual(burn, seen.Maneuvers[0]);
         await SavedPlanAsync(other, vessel, "5000.25 0,-1.5,860 9000 0,0,-300", token);
 
+        // Nothing that other games could not draw.
+        pilot.SendPlan(vessel, new PlannedManeuver(double.NaN, 0, 0, 1));
+        pilot.SendPlan(vessel, new PlannedManeuver[PlannedManeuver.MaxCount + 1]);
+
         // KSP has no nodes in a vessel that opens or closes at this moment.
         pilot.UploadVessel(vessel, empty);
         await other.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == vessel, token);

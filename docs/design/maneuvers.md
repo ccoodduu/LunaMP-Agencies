@@ -21,12 +21,12 @@ keeps the last plan in the stored vessel (`FLIGHTPLAN`, as KSP saves it).
 One new message about a vessel, `FlightPlan`: the vessel and for each node the time and the three parts of the burn, 32 bytes a node. The pilot's game
 looks twice a second. It sends the plan when it differs from the last one it sent, and once when it takes over a vessel. While somebody drags a
 node that is two small messages a second. It is reliable and ordered, and the comparison goes on until nothing differs, so the last state
-arrives. Empty means that there is no plan any more.
+arrives. Empty means that there is no plan any more. The server drops a plan with more than 50 nodes or a number that is not finite.
 
 Until now every change sent the whole vessel, up to some hundred kilobytes every 2.5 seconds, and the receiver threw it away because the
 parts were the same. That is gone. The whole vessel still has a plan in it, but the server takes it only from a vessel it does not know yet:
 KSP empties the plan when the scene ends and fills it again node by node when a vessel opens, and a vessel sent at that moment
-deleted it for everybody.
+deleted it for everybody. For the same reason the station keeps its plan in a docking.
 
 The receiver compares its vessel with the last plan twice a second and corrects it. So a vessel that was loaded again, or arrives after its
 plan, gets it as well. The path comes from KSP's own solver on an object of ours, from the received orbit, so it also shows

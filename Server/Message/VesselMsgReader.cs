@@ -1,5 +1,6 @@
 using Server.Agency;
 using LmpCommon.Agency;
+using LmpCommon.Maneuvers;
 using Server.Diagnostics;
 using ByteSizeLib;
 using LmpCommon.Message.Data.Vessel;
@@ -72,8 +73,9 @@ namespace Server.Message
                     MessageQueuer.RelayMessage<VesselSrvMsg>(client, messageData);
                     break;
                 case VesselMessageType.FlightPlan:
-                    if (!VesselOwnershipSystem.CanControl(client, messageData.VesselId)) break;
-                    VesselDataUpdater.WriteFlightPlanDataToFile((VesselFlightPlanMsgData)messageData);
+                    var plan = (VesselFlightPlanMsgData)messageData;
+                    if (!PlannedManeuver.IsValid(plan.Maneuvers) || !VesselOwnershipSystem.CanControl(client, plan.VesselId)) break;
+                    VesselDataUpdater.WriteFlightPlanDataToFile(plan);
                     MessageQueuer.RelayMessage<VesselSrvMsg>(client, messageData);
                     break;
                 case VesselMessageType.ActionGroup:
