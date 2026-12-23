@@ -4514,6 +4514,38 @@ def leave_buildings(games):
     visitor.send("demolish", "AstronautComplex", "repair")
 
 
+def while_in_vab(games):
+    """What the others do while a player is in the VAB is there when that player comes out: a craft that is gone, a new one, and a kerbal
+    that walked on. The first change comes at once, before the client asks the server for vessels it misses."""
+    visitor, watcher = games
+    launch(watcher, "VAB/Jumping Flea.craft", "LaunchPad")
+    old = active(watcher)["id"]
+    kerbal = walk_from_space_center([visitor])[visitor.name]["id"]
+    wait(f"{visitor.name} knows the craft", 30, lambda: old in vessels(visitor), visitor)
+    watcher.send("scene", "TRACKSTATION")
+    watcher.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION" and s["sceneAge"] > 2)
+
+    place = go_in(visitor, "VehicleAssembly")
+    is_inside(visitor, "VehicleAssembly")
+    watcher.send("terminate", old)
+    launch(watcher, "VAB/Jumping Flea.craft", "Runway")
+    new = active(watcher)["id"]
+    time.sleep(12)
+    visitor.send("leavebuilding")
+    came_out(visitor, watcher, kerbal, *place)
+    seen = {}
+
+    def the_same():
+        seen.update({game.name: sorted(v["id"] for v in game.send("dump")["vessels"] if v["type"] != "Debris") for game in games})
+        return seen[visitor.name] == seen[watcher.name] == sorted([kerbal, new])
+
+    try:
+        wait("both see the same vessels", 30, the_same)
+    except TimeoutError as error:
+        raise TimeoutError(f"{error}: {seen}, not {old}, but {new} and {kerbal}") from None
+    print("     the craft that went away is gone, and the new one is there")
+
+
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, rejoin, restart, warp, bases,
     sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
@@ -4521,7 +4553,7 @@ SCENARIOS = {f.__name__: f for f in (
     missing_part, fairings, hidden_craft, regroup, presets, same_mods, guests, burns_up, three_meet, three_on_foot, three_warp,
     three_docking, three_aboard, three_agencies, two_against_one, shared_milestones, late_meeting, assemblies, goals, samekerbal,
     spacewalk, props, unheard, onekerbal, board_and_split, steam, steam_password, steam_cold, host_without_lock, host,
-    host_goes_back, doors, buildings, leave_buildings)}
+    host_goes_back, doors, buildings, leave_buildings, while_in_vab)}
 
 
 def needed_players(name):
