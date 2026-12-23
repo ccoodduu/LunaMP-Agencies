@@ -1,5 +1,6 @@
 using LmpClient.Systems.KerbalSys;
 using LmpClient.Systems.Lock;
+using LmpClient.Systems.SettingsSys;
 using LmpCommon.Aboard;
 using System.Collections.Generic;
 using System.Linq;
@@ -95,6 +96,51 @@ namespace LmpClient.Systems.Aboard
             Leave(PartOf(vessel, kerbal), kerbal);
             SitDown(kerbal, null, null);
             Vessel.CrewWasModified(vessel);
+        }
+
+        /// <summary>
+        /// The player who updates a vessel decides about it: the parts, the fuel, the maneuvers. From a copy that another player sends, this
+        /// game only takes the kerbals who came aboard, with the experiments they brought. False when the copy has to be loaded, because it
+        /// brings parts or a kerbal in a part that this game does not have, as after a docking.
+        /// </summary>
+        public static bool KeepOwn(Vessel vessel, ProtoVessel received)
+        {
+            // All vessels of this player: the part that was boarded, or others with their crew, can have left since the copy was made.
+            var own = FlightGlobals.VesselsLoaded.Where(v => LockSystem.LockQuery.UpdateLockBelongsToPlayer(v.id, SettingsSystem.CurrentSettings.PlayerName)).ToList();
+            var aboard = new HashSet<string>(own.SelectMany(v => v.GetVesselCrew()).Select(k => k.name));
+            var arrivals = received.protoPartSnapshots.SelectMany(p => p.protoCrewNames
+                .Where(name => HighLogic.CurrentGame.CrewRoster[name] != null && !aboard.Contains(name))
+                .Select(name => new
+                {
+                    Kerbal = HighLogic.CurrentGame.CrewRoster[name],
+                    Part = own.Select(v => FindPart(v, p.flightID)).FirstOrDefault(part => part != null),
+                    Copy = p
+                })).ToList();
+            if (arrivals.Count == 0)
+                return new HashSet<uint>(vessel.parts.Select(p => p.flightID)).SetEquals(received.protoPartSnapshots.Select(p => p.flightID));
+            if (arrivals.GroupBy(a => a.Part).Any(a => a.Key == null || a.Key.protoModuleCrew.Count + a.Count() > a.Key.CrewCapacity)) return false;
+
+            foreach (var arrival in arrivals)
+            {
+                LunaLog.Log($"[LMP]: {arrival.Kerbal.name} came aboard {vessel.vesselName}");
+                // The body outside is destroyed at the end of this frame.
+                arrival.Kerbal.KerbalRef = null;
+                Enter(arrival.Part, arrival.Kerbal, null);
+                TakeExperiments(arrival.Part, arrival.Copy);
+                LockSystem.Singleton.AcquireKerbalLock(arrival.Kerbal.name);
+            }
+
+            // That sends the vessel. The copy replaced ours on the server and for the others.
+            foreach (var boarded in arrivals.Select(a => a.Part.vessel).Concat(new[] { vessel }).Distinct().ToList()) Vessel.CrewWasModified(boarded);
+            return true;
+        }
+
+        private static void TakeExperiments(Part part, ProtoPartSnapshot copy)
+        {
+            var container = part.FindModuleImplementing<ModuleScienceContainer>();
+            var brought = copy.FindModule(nameof(ModuleScienceContainer))?.moduleValues.GetNodes("ScienceData") ?? new ConfigNode[0];
+            foreach (var data in brought.Select(node => new ScienceData(node)))
+                if (container != null && !container.HasData(data)) container.AddData(data);
         }
 
         public static bool AreSame(ProtoVessel one, ProtoVessel other)

@@ -1,6 +1,8 @@
 ﻿using KSP.UI.Screens.Flight;
 using LmpClient.Extensions;
 using LmpClient.Systems.Aboard;
+using LmpClient.Systems.Lock;
+using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.VesselPositionSys;
 using LmpClient.Utilities;
 using System;
@@ -717,6 +719,10 @@ namespace LmpClient.VesselUtilities
             if (existingVessel != null)
             {
                 hadExistingVessel = true;
+                if (existingVessel.loaded && LockSystem.LockQuery.UpdateLockBelongsToPlayer(existingVessel.id, SettingsSystem.CurrentSettings.PlayerName) &&
+                    CrewSeats.KeepOwn(existingVessel, vesselProto))
+                    return VesselLoadOutcome.UnchangedEarlyOut;
+
                 // Compute structural counts using the in-world ProtoVessel as the source of truth
                 // when the existing vessel is unloaded/packed. For unloaded vessels (every vessel
                 // in the Tracking Station, every non-active vessel in flight) Vessel.parts is
@@ -848,6 +854,8 @@ namespace LmpClient.VesselUtilities
                 }
 
                 AboardSystem.Singleton.AfterRebuild();
+                if (LockSystem.LockQuery.UpdateLockBelongsToPlayer(vesselProto.vesselID, SettingsSystem.CurrentSettings.PlayerName))
+                    LockSystem.Singleton.AcquireKerbalLock(vesselProto.vesselRef);
             }
 
             //Only the destructive-reload branch and the brand-new-vessel branch reach
