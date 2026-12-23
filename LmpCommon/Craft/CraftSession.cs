@@ -39,8 +39,8 @@ namespace LmpCommon.Craft
 
         private readonly List<Change> _ownChanges = new List<Change>();
 
-        /// <summary>The parts that we took off the craft, as they were in the text of the others</summary>
-        private readonly Dictionary<string, CraftNode> _takenOff = new Dictionary<string, CraftNode>();
+        /// <summary>All parts that were ever on the common craft, as they were there last</summary>
+        private readonly Dictionary<string, CraftNode> _known = new Dictionary<string, CraftNode>();
 
         /// <summary>Zero before the server has answered</summary>
         public int Number { get; private set; }
@@ -52,6 +52,13 @@ namespace LmpCommon.Craft
         public static CraftSession Opened(string craft) => new CraftSession { _sent = craft, _sentAsSaved = craft, _shown = craft };
 
         public static CraftSession Joined() => new CraftSession();
+
+        private void SetCommon(string craft, string asSaved)
+        {
+            _common = craft;
+            _commonAsSaved = asSaved;
+            foreach (var part in CraftNode.Parse(craft).Nodes.Where(n => n.Name == CraftParts.Part)) _known[part[CraftParts.Id]] = part;
+        }
 
         /// <summary>
         /// The player has changed something. Each call is one step for undo.
@@ -85,31 +92,26 @@ namespace LmpCommon.Craft
         }
 
         /// <summary>
-        /// A part that we took off and put back comes from our game, without the settings of mods that it does not have.
+        /// A part that was gone and comes back comes from our game, without the settings of mods that it does not have.
         /// </summary>
         private string WithForeignModules(string changed)
         {
             var craft = CraftNode.Parse(changed);
             var parts = new CraftParts(craft);
             var common = new CraftParts(CraftNode.Parse(_common));
-            foreach (var id in common.Order.Where(id => !parts.Has(id))) _takenOff[id] = common.Nodes[id];
-            foreach (var id in parts.Order.Where(id => !common.Has(id) && _takenOff.ContainsKey(id)))
-                parts.Nodes[id].Nodes = CraftMerge.WithForeignModules(parts.Nodes[id].Nodes, _takenOff[id].Nodes);
+            foreach (var id in parts.Order.Where(id => !common.Has(id) && _known.ContainsKey(id)))
+                parts.Nodes[id].Nodes = CraftMerge.WithForeignModules(parts.Nodes[id].Nodes, _known[id].Nodes);
             return craft.ToString();
         }
 
-        /// <summary>Those of the parts that were on the craft</summary>
-        public string[] TakenOff(IEnumerable<string> parts) => parts.Where(_takenOff.ContainsKey).ToArray();
+        /// <summary>Those of the parts that were on the common craft</summary>
+        public string[] TakenOff(IEnumerable<string> parts) => parts.Where(_known.ContainsKey).ToArray();
 
         public void Receive(int number, bool isOwn, string craft)
         {
             if (number <= Number) return;
             Number = number;
-            if (isOwn && _sent != null)
-            {
-                _common = _sent;
-                _commonAsSaved = _sentAsSaved;
-            }
+            if (isOwn && _sent != null) SetCommon(_sent, _sentAsSaved);
             else _received = craft;
             _sent = null;
         }
@@ -157,11 +159,7 @@ namespace LmpCommon.Craft
         /// </summary>
         public void Loaded(string craft)
         {
-            if (_loadingFrom != null)
-            {
-                _common = _loadingFrom;
-                _commonAsSaved = _loadingFrom;
-            }
+            if (_loadingFrom != null) SetCommon(_loadingFrom, _loadingFrom);
             _commonAsSaved = CraftMerge.Merge(_loading, craft, _commonAsSaved ?? _loading);
             _loading = craft;
             _shown = craft;

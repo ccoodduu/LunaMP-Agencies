@@ -11,6 +11,9 @@ namespace LmpCommon.Craft
     {
         public static bool HasParts(string craft) => !string.IsNullOrEmpty(craft) && CraftNode.Parse(craft).Nodes.Any(n => n.Name == CraftParts.Part);
 
+        /// <summary>Name and number of each part</summary>
+        public static HashSet<string> PartsOf(string craft) => new HashSet<string>(new CraftParts(CraftNode.Parse(craft)).Order);
+
         /// <summary>For example mk1pod.v2 for mk1pod.v2_4294466236</summary>
         public static string PartName(string id) => id.Substring(0, Math.Max(0, id.LastIndexOf('_')));
 

@@ -23,7 +23,7 @@ namespace LmpCommon.Craft
 
         /// <summary>
         /// New parts of ours without a place in the merged craft, because the other player was faster at the same node or took away what they
-        /// hang on. Each stands for the branch that begins with it.
+        /// hang on. Each stands for the branch that begins with it. The outermost come first: one can hang on another, with old parts in between.
         /// </summary>
         public IReadOnlyList<string> WithoutPlace { get; } = new string[0];
 
@@ -42,8 +42,12 @@ namespace LmpCommon.Craft
             _mine = new CraftParts(ours);
             _theirs = new CraftParts(others);
             var newRoot = _mine.Root != _before.Root;
-            // Two new roots at once cannot be combined without a loss of parts.
-            if (newRoot && _theirs.Root != _before.Root && _mine.Root != _theirs.Root) return;
+            if (newRoot && _theirs.Root != _before.Root && _mine.Root != _theirs.Root)
+            {
+                // Two new roots turn the same connections around in two ways. Ours counts for nothing, so that no part is lost.
+                WithoutPlace = OuterParts(_mine.Order.Where(IsOnlyOurs));
+                return;
+            }
 
             _root = newRoot ? _mine.Root : _theirs.Root;
             foreach (var id in _theirs.Order.Union(_mine.Order).Where(IsKept)) _source[id] = IsHungByUs(id) ? _mine : _theirs;
@@ -53,12 +57,20 @@ namespace LmpCommon.Craft
             while (FreeOneNode(withoutPlace) || ConnectOne()) { }
             var connected = Connected();
             withoutPlace.UnionWith(_mine.Order.Where(id => IsOnlyOurs(id) && !connected.Contains(id)));
-            WithoutPlace = _mine.Order.Where(id => withoutPlace.Contains(id) && !withoutPlace.Contains(_mine.ParentOf(id) ?? string.Empty)).ToList();
+            WithoutPlace = OuterParts(withoutPlace);
 
             var merged = new CraftNode { Name = others.Name, Values = MergeValues(before.Values, ours.Values, others.Values) };
             merged.Nodes.AddRange(others.Nodes.Where(n => n.Name != CraftParts.Part));
             merged.Nodes.AddRange(BuildParts(connected));
             Craft = merged.ToString();
+        }
+
+        /// <summary>Those of our parts whose parent is not one of them</summary>
+        private IReadOnlyList<string> OuterParts(IEnumerable<string> parts)
+        {
+            var all = new HashSet<string>(parts);
+            int Depth(string id) => _mine.ParentOf(id) is string parent ? Depth(parent) + 1 : 0;
+            return _mine.Order.Where(id => all.Contains(id) && !all.Contains(_mine.ParentOf(id) ?? string.Empty)).OrderByDescending(Depth).ToList();
         }
 
         private bool IsOnlyOurs(string id) => !_before.Has(id) && !_theirs.Has(id);

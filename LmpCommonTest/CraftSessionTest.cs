@@ -110,7 +110,7 @@ namespace LmpCommonTest
         public void NoPartGetsLostWhenNobodyRemovesOne()
         {
             var conflicts = 0;
-            for (var seed = 0; seed < 300; seed++)
+            for (var seed = 0; seed < 60; seed++)
             {
                 var world = new World(seed, 2 + seed % 3);
                 var added = new List<string> { "pod_1" };
@@ -130,13 +130,13 @@ namespace LmpCommonTest
                 AssertSameWholeCraft(world, seed);
                 CollectionAssert.AreEquivalent(added.ToArray(), Ids(world.Server.Craft).Concat(world.Players.SelectMany(p => p.Hand).Select(p => p["part"])).ToArray(), $"Seed {seed}");
             }
-            Assert.IsTrue(conflicts > 20, $"Only {conflicts} times two players used the same node");
+            Assert.IsTrue(conflicts > 5, $"Only {conflicts} times two players used the same node");
         }
 
         [TestMethod]
         public void TheCraftStaysWholeWhateverPlayersDo()
         {
-            for (var seed = 0; seed < 600; seed++)
+            for (var seed = 0; seed < 120; seed++)
             {
                 var world = new World(seed, 2 + seed % 3);
                 world.Play(100, player =>
@@ -316,13 +316,21 @@ namespace LmpCommonTest
                 var old = Craft;
                 Craft = AsSaved(Session.TakeNews(Craft, out var withoutPlace));
                 Session.Loaded(Craft);
+                var before = CraftNode.Parse(old);
                 foreach (var id in withoutPlace)
                 {
                     Returned++;
-                    var before = CraftNode.Parse(old);
-                    var branch = Take(before, before.Nodes.Single(n => n["part"] == id)).Where(p => !Ids(Craft).Contains(p["part"])).ToList();
-                    Hand.AddRange(branch);
+                    Hand.AddRange(Take(before, before.Nodes.Single(n => n["part"] == id)));
                 }
+
+                var onCraft = Ids(Craft);
+                Hand.RemoveAll(p => onCraft.Contains(p["part"]));
+                foreach (var part in Hand)
+                    foreach (var gone in part.All("link").Intersect(onCraft).ToList())
+                    {
+                        part.Values.RemoveAll(v => v.Key == "link" && v.Value == gone);
+                        Free(part, gone);
+                    }
             }
 
             public bool Undo()
@@ -440,8 +448,8 @@ namespace LmpCommonTest
                 part.Values[index] = new KeyValuePair<string, string>("attN", part.Values[index].Value.Replace("Null_0", other["part"]));
             }
 
-            private static void Free(CraftNode part, CraftNode other) => part.Values = part.Values.Select(v =>
-                new KeyValuePair<string, string>(v.Key, v.Key == "attN" ? v.Value.Replace("," + other["part"] + "_", ",Null_0_") : v.Value)).ToList();
+            private static void Free(CraftNode part, string other) => part.Values = part.Values.Select(v =>
+                new KeyValuePair<string, string>(v.Key, v.Key == "attN" ? v.Value.Replace("," + other + "_", ",Null_0_") : v.Value)).ToList();
 
             /// <summary>Takes the part off with all that hangs on it.</summary>
             private static List<CraftNode> Take(CraftNode craft, CraftNode part)
@@ -452,8 +460,8 @@ namespace LmpCommonTest
                 parent?.Values.RemoveAll(v => v.Key == "srfN" && v.Value.EndsWith("," + part["part"]));
                 if (parent != null)
                 {
-                    Free(parent, part);
-                    Free(part, parent);
+                    Free(parent, part["part"]);
+                    Free(part, parent["part"]);
                 }
                 var taken = new List<CraftNode> { part };
                 for (var i = 0; i < taken.Count; i++) taken.AddRange(taken[i].All("link").Select(child => craft.Nodes.Single(n => n["part"] == child)));

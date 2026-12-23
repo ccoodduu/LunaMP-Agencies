@@ -67,16 +67,47 @@ namespace LmpClient.Systems.SharedEditor
         /// <summary>
         /// The parts in the hand, and those that lie beside the craft
         /// </summary>
-        public static string[] InHand()
+        public static string[] InHand() => Beside().Select(Id).ToArray();
+
+        private static List<Part> Beside()
         {
             var onCraft = new HashSet<Part>(Editor.ship.parts);
-            return Part.allParts.Where(p => p != null && p.partInfo != null && !onCraft.Contains(p)).Select(Id).ToArray();
+            return Part.allParts.Where(p => p != null && p.isActiveAndEnabled && p.partInfo != null && !onCraft.Contains(p)).ToList();
         }
 
         /// <summary>
         /// Puts the craft in the place of the one in the editor. The caller has checked it: KSP destroys the old one first.
         /// </summary>
         public static void Load(string craft)
+        {
+            IsLoading = true;
+            try
+            {
+                ThrowAway(CraftCheck.PartsOf(craft));
+                Replace(craft);
+            }
+            finally
+            {
+                IsLoading = false;
+            }
+        }
+
+        /// <summary>
+        /// Parts beside the craft that are on the new one: an old part that hung on one that has no place, or that another player had put back.
+        /// </summary>
+        private static void ThrowAway(HashSet<string> ids)
+        {
+            foreach (var part in Beside().Where(p => ids.Contains(Id(p))))
+            {
+                if (part == null || !part.isActiveAndEnabled) continue; // It went with the one it hung on.
+                var body = part.gameObject;
+                if (part.parent != null) DetachPart.Invoke(Editor, new object[] { part });
+                EditorLogic.DeletePart(part);
+                body.SetActive(false); // Unity destroys it at the end of the frame, and KSP looks for equal numbers before.
+            }
+        }
+
+        private static void Replace(string craft)
         {
             // KSP gives a part another persistent id when it knows the old one, and then robot controllers lose their parts.
             foreach (var part in Editor.ship.parts.Where(p => p != null)) FlightGlobals.PersistentLoadedPartIds.Remove(part.persistentId);
@@ -87,15 +118,7 @@ namespace LmpClient.Systems.SharedEditor
             UndoLevel.SetValue(Editor, 0);
             var bytes = Encoding.UTF8.GetBytes(craft);
             ShipConstruction.backups.Add(bytes.DeserializeToConfigNode(bytes.Length));
-            IsLoading = true;
-            try
-            {
-                RestoreState.Invoke(Editor, new object[] { 1 });
-            }
-            finally
-            {
-                IsLoading = false;
-            }
+            RestoreState.Invoke(Editor, new object[] { 1 });
 
             Editor.shipNameField.text = Localizer.Format(Editor.ship.shipName);
             Editor.shipDescriptionField.text = Localizer.Format(Editor.ship.shipDescription);

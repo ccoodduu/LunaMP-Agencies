@@ -247,6 +247,25 @@ namespace LmpCommonTest
             Assert.AreEqual("True", Module(merged, "engine_3", "ModuleGimbal")["gimbalLock"]);
         }
 
+        /// <summary>KSP deletes the counterparts of a part that a player picks up, and makes them again when the player puts it down.</summary>
+        [TestMethod]
+        public void TheCounterpartsOfAHeldPartComeBackWithIt()
+        {
+            var before = Rocket();
+            Put(before, "fin_7", "tank_2", "1,8,0");
+            Put(before, "fin_9", "tank_2", "-1,8,0");
+            Part(before, "fin_7").Values.Add(new KeyValuePair<string, string>("sym", "fin_9"));
+            Part(before, "fin_9").Values.Add(new KeyValuePair<string, string>("sym", "fin_7"));
+
+            var craft = new SharedCraft("Ann", before.ToString());
+            craft.Join("Bob");
+            Assert.IsTrue(craft.Change("Ann", 1, Rocket().ToString(), new[] { "fin_7", "new_12" }));
+            Assert.AreEqual(1, craft.HeldBy("Ann"));
+            Assert.IsTrue(craft.Leave("Ann"));
+            Assert.AreEqual(before.ToString(), craft.Craft);
+            Assert.AreEqual(3, craft.Number);
+        }
+
         [TestMethod]
         public void ANewRootComesFirst()
         {
