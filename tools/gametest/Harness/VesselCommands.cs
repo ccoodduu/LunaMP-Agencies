@@ -162,6 +162,21 @@ namespace LmpTestHarness
             .GroupBy(p => p.part.flightID).ToDictionary(g => g.Key, g => g.First().fsm?.currentStateName);
 
         /// <summary>
+        /// For one physics step, the docked ports are two meters apart.
+        /// </summary>
+        public static object PullPortsApart(string[] args)
+        {
+            foreach (var port in FlightGlobals.VesselsLoaded.SelectMany(v => v.FindPartModulesImplementing<ModuleDockingNode>()).Where(p => p.state == "Docked (dockee)"))
+            {
+                var place = port.nodeTransform.localPosition;
+                port.nodeTransform.position += port.nodeTransform.forward * 2;
+                port.fsm.FixedUpdateFSM();
+                port.nodeTransform.localPosition = place;
+            }
+            return Ports();
+        }
+
+        /// <summary>
         /// Sends the active vessel so that the other games build it again, as after an experiment.
         /// </summary>
         public static object Resend(string[] args)

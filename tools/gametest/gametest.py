@@ -2711,7 +2711,10 @@ def three_docking(games):
     time.sleep(3)
     guest.send("approach", main, 0.4, 0.15)
     all_see("B docked to both", 1)
+    for game in games:
+        game.send("pullports")
     time.sleep(3)
+    all_see("all ports stay docked", 1)
     for game in games:
         print(f"     {game.name}: {active(game)['control']} controls, spectating {game.send('status')['spectating']}")
     pilot = next(game for game in games if not game.send("status")["spectating"])
