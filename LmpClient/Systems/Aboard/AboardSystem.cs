@@ -113,6 +113,7 @@ namespace LmpClient.Systems.Aboard
         {
             base.OnEnabled();
             GameEvents.onAttemptEva.Add(AttemptEva);
+            GameEvents.onAttemptTransfer.Add(AttemptTransfer);
             SetupRoutine(new RoutineDefinition(500, RoutineExecution.Update, TakeKerbal));
             SetupRoutine(new RoutineDefinition(100, RoutineExecution.Update, ReportPlace));
             SetupRoutine(new RoutineDefinition(0, RoutineExecution.LateUpdate, ShowOthers));
@@ -126,6 +127,7 @@ namespace LmpClient.Systems.Aboard
         {
             base.OnDisabled();
             GameEvents.onAttemptEva.Remove(AttemptEva);
+            GameEvents.onAttemptTransfer.Remove(AttemptTransfer);
             _others.Clear();
             _bodies.Clear();
             _hatches.Clear();
@@ -264,20 +266,32 @@ namespace LmpClient.Systems.Aboard
         private static bool IsCrew(Vessel vessel, string kerbalName) => vessel.GetVesselCrew().Any(k => k.name == kerbalName);
 
         /// <summary>
-        /// KSP and FreeIva both ask here before a kerbal goes outside. The pilot may send anybody who is not another player, a passenger
-        /// only the own kerbal.
+        /// The pilot may send anybody who is not another player, a passenger only the own kerbal.
+        /// </summary>
+        private bool MaySend(ProtoCrewMember kerbal, string where)
+        {
+            if (VesselCommon.IsSpectating ? kerbal.name == OwnKerbal : IsFree(kerbal.name)) return true;
+
+            LunaScreenMsg.PostScreenMessage(IsFree(kerbal.name) ? $"Only the pilot can send {kerbal.name} {where}." : $"{kerbal.name} is another player.",
+                3f, ScreenMessageStyle.UPPER_CENTER);
+            return false;
+        }
+
+        /// <summary>
+        /// KSP and FreeIva both ask here before a kerbal goes outside.
         /// </summary>
         private void AttemptEva(ProtoCrewMember kerbal, Part part, Transform airlock)
         {
-            if (VesselCommon.IsSpectating ? kerbal.name == OwnKerbal : IsFree(kerbal.name))
-            {
-                LetGoOfProp();
-                return;
-            }
+            if (MaySend(kerbal, "outside")) LetGoOfProp();
+            else FlightEVA.fetch.overrideEVA = true;
+        }
 
-            FlightEVA.fetch.overrideEVA = true;
-            LunaScreenMsg.PostScreenMessage(IsFree(kerbal.name) ? $"Only the pilot can send {kerbal.name} outside." : $"{kerbal.name} is another player.",
-                3f, ScreenMessageStyle.UPPER_CENTER);
+        /// <summary>
+        /// KSP asks here before the player chooses the other part. The game of a player puts its own kerbal back, so moving it does nothing.
+        /// </summary>
+        private void AttemptTransfer(ProtoCrewMember kerbal, Part part, CrewHatchController hatch)
+        {
+            if (!MaySend(kerbal, "to another part")) hatch.overrideTransfer = true;
         }
 
         private void ReportPlace()

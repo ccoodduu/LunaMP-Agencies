@@ -34,7 +34,7 @@ Several players aboard one vessel, each with a kerbal of their own. They see eac
 |---|---|---|
 | Which player is which kerbal | Server, first come | New lock type `Avatar`: one player per kerbal, one kerbal per player |
 | Life and roster state of a kerbal | The pilot, as today | Kerbal lock, unchanged |
-| Position and seat of a player's kerbal | That player | Nobody else moves it, also not a received vessel |
+| Position and seat of a player's kerbal | That player | Nobody else moves it, also not a received vessel or the pilot with KSP's Transfer button |
 | Seat of a kerbal without a player | The pilot | Crew in the vessel, as today. In a full part it changes places with a player |
 | Place of a thing from the cabin | Who touched it last | Only that game moves it, also after it was thrown |
 | Whether a pilot who does not answer is there | The pilot's game | Only it knows. A game that hangs loses the connection and with it the lock |
