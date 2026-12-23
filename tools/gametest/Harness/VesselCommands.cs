@@ -33,6 +33,29 @@ namespace LmpTestHarness
             return null;
         }
 
+        /// <summary>
+        /// Almost straight down, from just above the atmosphere.
+        /// </summary>
+        public static object Fall()
+        {
+            var body = Planetarium.fetch.Home;
+            const double eccentricity = 0.95;
+            var top = body.Radius + body.atmosphereDepth + 1000;
+            FlightGlobals.fetch.SetShipOrbit(FlightGlobals.Bodies.IndexOf(body), eccentricity, top / (1 + eccentricity), 0, 0, Math.PI, 0, 0);
+            return null;
+        }
+
+        /// <summary>
+        /// The Terminate button of the tracking station.
+        /// </summary>
+        public static object Terminate(string[] args)
+        {
+            var station = UnityEngine.Object.FindObjectOfType<SpaceTracking>() ?? throw new InvalidOperationException("Not in the tracking station");
+            station.SetVessel(Find(args[0]), false);
+            AccessTools.Method(typeof(SpaceTracking), "OnVesselDeleteConfirm").Invoke(station, null);
+            return null;
+        }
+
         public static object Rendezvous(string[] args)
         {
             FlightGlobals.fetch.SetShipOrbitRendezvous(Find(args[0]), new Vector3d(Number(args[1]), 0, 0), Vector3d.zero);
