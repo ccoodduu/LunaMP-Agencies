@@ -41,11 +41,12 @@ back where you were.
 
 ## The same kerbal again
 
-The server remembers for each kerbal the last player who was it, also after a restart (`Universe/Avatars.json`, written with the
-other backups). It knows players by name, as the locks do, so another computer does not matter.
+The server remembers for each kerbal the last player who left as it, also after a restart (`Universe/Avatars.json`, written with
+the other backups, with the kerbals that somebody is just then). It knows players by name, as the locks do, so another computer
+does not matter.
 
 - You come back after a scene change, a lost connection or a restart of the server: you are the kerbal aboard that you were last.
-- Another player was that kerbal after you: it is theirs. You are the one that you were before it, if that is aboard.
+- Another player left as that kerbal after you: it is theirs. Trying it with the camera key takes it from nobody.
 - Another player is that kerbal now: that player keeps it.
 - Somebody who was never aboard gets a kerbal that no absent player comes back to, if there is one.
 
@@ -61,7 +62,7 @@ A new message group `Aboard`:
   EVA.
 - `Hatch`: a hatch between two parts was opened or closed. Sent to the others aboard; each game keeps a list and sets its hatches
   after it, also when the interiors are created later. The pilot sends the list to a player who comes aboard.
-- `Memory`: which player was which kerbal last. The server sends all to a player who joins, and each change to everybody. The
+- `Memory`: which player left as which kerbal. The server sends all to a player who joins, and each change to everybody. The
   client chooses a kerbal with it, and the lock decides if two choose the same.
 - `ControlRequest`: from a player aboard, passed on to the pilot.
 - `ControlAnswer`: from the pilot, yes or no; yes also without a request. The server checks that the sender has the control lock,

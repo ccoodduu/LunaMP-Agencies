@@ -1,4 +1,5 @@
 using LmpCommon.Aboard;
+using LmpCommon.Locks;
 using LmpCommon.Message.Data.Aboard;
 using LmpCommon.Message.Server;
 using Newtonsoft.Json;
@@ -16,6 +17,7 @@ namespace Server.System
 {
     /// <summary>
     /// Remembers which player was which kerbal last, also when the server restarts, so that a player who comes back is the same kerbal.
+    /// A player who only tries another kerbal aboard, with the camera key, does not take it from the player who left as that kerbal.
     /// </summary>
     public static class AvatarMemorySystem
     {
@@ -23,7 +25,7 @@ namespace Server.System
 
         private static readonly object Gate = new object();
         private static readonly AvatarMemory Memory = new AvatarMemory();
-        private static bool _changed;
+        private static string _saved;
 
         public static string FilePath => Path.Combine(ServerContext.UniverseDirectory, "Avatars.json");
 
@@ -32,7 +34,7 @@ namespace Server.System
             lock (Gate)
             {
                 Memory.Clear();
-                _changed = false;
+                _saved = null;
                 if (!File.Exists(FilePath)) return;
                 try
                 {
@@ -47,22 +49,32 @@ namespace Server.System
             }
         }
 
+        /// <summary>
+        /// With the kerbals that somebody is now, because a crash of the server gives nobody the time to leave.
+        /// </summary>
         public static void Backup()
         {
             lock (Gate)
             {
-                if (!_changed) return;
-                AgencyVesselMap.AtomicWrite(FilePath, JsonConvert.SerializeObject(Memory.All.Select(p => new Entry(p.Key, p.Value)), Formatting.Indented));
-                _changed = false;
+                var all = new AvatarMemory();
+                foreach (var last in Memory.All) all.Remember(last.Key, last.Value);
+                foreach (var now in LockSystem.LockQuery.GetAllLocks().Where(l => l.Type == LockType.Avatar)) all.Remember(now.KerbalName, now.PlayerName);
+
+                var text = JsonConvert.SerializeObject(all.All.Select(p => new Entry(p.Key, p.Value)), Formatting.Indented);
+                if (text == _saved) return;
+                AgencyVesselMap.AtomicWrite(FilePath, text);
+                _saved = text;
             }
         }
 
+        /// <summary>
+        /// The player stops being the kerbal: it left the vessel, the scene or the server.
+        /// </summary>
         public static void Remember(string kerbal, string player)
         {
             lock (Gate)
             {
                 Memory.Remember(kerbal, player);
-                _changed = true;
                 MessageQueuer.SendToAllClients<AboardSrvMsg>(ToMessage(new KeyValuePair<string, string>(kerbal, player)));
             }
         }

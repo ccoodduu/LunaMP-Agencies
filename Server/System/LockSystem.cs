@@ -84,7 +84,6 @@ namespace Server.System
                 }
 
                 LockStore.AddOrUpdateLock(lockDef);
-                if (lockDef.Type == LockType.Avatar) AvatarMemorySystem.Remember(lockDef.KerbalName, lockDef.PlayerName);
                 return true;
             }
             return false;
@@ -103,6 +102,7 @@ namespace Server.System
             if (LockQuery.LockBelongsToPlayer(lockDef.Type, lockDef.VesselId, lockDef.KerbalName, lockDef.PlayerName))
             {
                 LockStore.RemoveLock(lockDef);
+                if (lockDef.Type == LockType.Avatar) AvatarMemorySystem.Remember(lockDef.KerbalName, lockDef.PlayerName);
                 return true;
             }
 

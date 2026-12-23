@@ -4,7 +4,7 @@ using System.Linq;
 namespace LmpCommon.Aboard
 {
     /// <summary>
-    /// Which player was which kerbal last. A kerbal belongs to one player only: the last one.
+    /// Which player left as which kerbal. A kerbal belongs to one player only: the last one.
     /// </summary>
     public class AvatarMemory
     {

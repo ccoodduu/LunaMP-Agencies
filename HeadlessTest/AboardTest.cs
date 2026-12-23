@@ -64,25 +64,22 @@ public class AboardTest
         await using var second = Bot("Second");
         await first.ConnectAsync(server.Port, token);
         await second.ConnectAsync(server.Port, token);
-        async Task IsKerbalAsync(BotClient player, string kerbal)
-        {
-            player.AcquireAvatar(kerbal);
-            foreach (var bot in new[] { first, second }) await bot.WaitForAsync<MemorySnapshot>(s => s.Players == $"{kerbal} was {player.Name}", token);
-        }
-
-        await IsKerbalAsync(first, "Bob Kerman");
-        await IsKerbalAsync(second, "Bill Kerman");
-        await IsKerbalAsync(first, "Jebediah Kerman");
-        await IsKerbalAsync(second, "Bob Kerman");
-        await first.DisconnectForReconnectAsync(token);
+        second.AcquireAvatar("Bill Kerman");
+        await first.WaitForAsync<AvatarSnapshot>(s => s.Taken && s.Kerbal == "Bill Kerman", token);
         await second.DisconnectForReconnectAsync(token);
+        await first.WaitForAsync<MemorySnapshot>(s => s.Players == "Bill Kerman was Second", token);
+        await second.ConnectAsync(server.Port, token);
+        // Tries the kerbal of the other player on the way, and is still aboard when the server stops.
+        first.AcquireAvatar("Bill Kerman");
+        first.AcquireAvatar("Jebediah Kerman");
+        await second.WaitForAsync<AvatarSnapshot>(s => s.Taken && s.Kerbal == "Jebediah Kerman", token);
         await server.RestartAsync(null, token);
 
         await using var otherComputer = Bot("First");
         await otherComputer.ConnectAsync(server.Port, token);
         otherComputer.RequestLocks();
         var memory = await otherComputer.WaitForAsync<MemorySnapshot>(_ => true, token);
-        Assert.AreEqual("Bill Kerman was Second, Jebediah Kerman was First, Bob Kerman was Second", memory.Players);
+        Assert.AreEqual("Bill Kerman was Second, Jebediah Kerman was First", memory.Players);
         Assert.IsFalse((await otherComputer.WaitForAsync<LocksSnapshot>(_ => true, token)).Locks.Any(l => l.StartsWith("Avatar")), "who left is no kerbal any more");
     }
 

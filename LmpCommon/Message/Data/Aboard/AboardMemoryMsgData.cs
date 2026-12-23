@@ -6,7 +6,7 @@ using System.Linq;
 namespace LmpCommon.Message.Data.Aboard
 {
     /// <summary>
-    /// Which player was which kerbal last. All of them for a player who joins, later each one that changes.
+    /// Which player left as which kerbal. All of them for a player who joins, later each one that changes.
     /// </summary>
     public class AboardMemoryMsgData : AboardBaseMsgData
     {

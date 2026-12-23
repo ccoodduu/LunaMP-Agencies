@@ -189,6 +189,8 @@ namespace LmpClient.Systems.Aboard
             }
             else if (wanted != own)
             {
+                // Only who leaves as a kerbal comes back as it. Trying another one aboard is not leaving.
+                if (own != null && !IsCrew(vessel, own)) LockSystem.Singleton.ReleaseAvatarLock();
                 LockSystem.Singleton.AcquireAvatarLock(wanted);
             }
             else if (camera != null && camera != own && OwnBody != null)

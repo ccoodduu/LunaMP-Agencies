@@ -1699,7 +1699,7 @@ def samekerbal(games):
     """B is the same kerbal again after the space center, a new connection and a restart of the server, unless A was it since then."""
     pilot, passenger = games
     station = station_with_both(games)
-    second = passenger.send("aboard")["own"]
+    first = passenger.send("aboard")["own"]
 
     def next_kerbal(game):
         if game.send("aboard")["camera"] is None:
@@ -1724,7 +1724,7 @@ def samekerbal(games):
             raise AssertionError(f"{what}: {is_now}, not {was}")
 
     own = next_kerbal(passenger)
-    print(f"     {pilot.name} is {pilot.send('aboard')['own']}, {passenger.name} was {second} and is {own}")
+    print(f"     {pilot.name} is {pilot.send('aboard')['own']}, {passenger.name} was {first} and is {own}")
     to_space_center(passenger)
     expect("after the space center", comes_back(passenger, "the space center"), own)
     passenger.send("disconnect")
@@ -1733,12 +1733,25 @@ def samekerbal(games):
 
     to_space_center(passenger)
     wait("the pilot sees that nobody is the kerbal", 10, lambda: pilot.send("aboard")["crew"][own]["player"] is None, pilot)
+    before = pilot.send("aboard")["own"]
+    tried = [next_kerbal(pilot) for _ in range(4)]
+    print(f"     {pilot.name} looks through the eyes of {tried}")
+    expect("the pilot tried everybody", tried[-1], before)
+    expect("after the pilot tried the kerbal", comes_back(passenger, f"{pilot.name} tried {own}"), own)
+
+    to_space_center(passenger)
+    wait("the pilot sees that nobody is the kerbal", 10, lambda: pilot.send("aboard")["crew"][own]["player"] is None, pilot)
     while next_kerbal(pilot) != own:
         pass
-    expect("while the pilot is that kerbal", comes_back(passenger, f"{pilot.name} took {own}"), second)
+    other = comes_back(passenger, f"{pilot.name} took {own}")
+    if other == own:
+        raise AssertionError(f"both are {own}")
+    if other == next(iter(passenger.send("aboard")["crew"])):
+        other = next_kerbal(passenger)
 
+    # Whoever comes first may not take the kerbal of the other one.
     restart_server(games)
-    expect("the first one after the restart", comes_back(passenger, "the restart"), second)
+    expect("the first one after the restart", comes_back(passenger, "the restart"), other)
     expect("the second one after the restart", comes_back(pilot, "the restart"), own)
 
 
