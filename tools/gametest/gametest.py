@@ -1774,8 +1774,7 @@ def repack(games):
 
 
 def walk_unpaid(games):
-    """Agencies pay for their designs, and still everybody can walk around: a kerbal on foot costs nothing and brings nothing when
-    it is recovered. Needs --preset bases."""
+    """Agencies pay for their designs, and still everybody can walk around and recover the kerbal. Needs --preset bases."""
     restart_server(games, AgencyTooling="true")
     try:
         before = [game.send("agency")["funds"] for game in games]
@@ -1788,8 +1787,8 @@ def walk_unpaid(games):
         wait("the server still talks to both", 5, lambda: all(in_space_center(game.send("status")) for game in games))
         after = [game.send("agency")["funds"] for game in games]
         print(f"     funds: {before} before, {after} after")
-        if after != before:
-            raise AssertionError("a walk must not change the funds")
+        if any(late < early for early, late in zip(before, after)):  # KSP pays for its first records, which a walk sets too
+            raise AssertionError("a walk must not cost anything")
         refused = [line for line in server.log.read_text(errors="replace").splitlines() if "registration rejected" in line]
         if refused:
             raise AssertionError(f"the server refused: {refused}")
@@ -1832,7 +1831,7 @@ def gestures(games):
 
 def rover(games):
     """A gets a rover at the space center, drives it, and B rides along. While B sits in it A gets no other one. When nobody uses
-    it and A goes away, it is gone. With --preset bases it has a price, and the agency gets that back."""
+    it and A goes away, it is gone. With --preset sharedbase it has a price, and the agency gets that back."""
     owner, friend = games
     walkers = walk_from_space_center(games)
     kerbals, names = ({name: kerbal[what] for name, kerbal in walkers.items()} for what in ("id", "name"))

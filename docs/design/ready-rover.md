@@ -1,7 +1,8 @@
 # A rover that stands ready at the space center
 
 **What the player sees.** On foot at the space center (the launch pad is less than 5 km away) LMP's status window has a button
-*Rover*. It puts KSP's own *Prospector Rover* on the ground 8 m in front of the kerbal. It has two seats, so a friend can come along.
+*Rover*. It puts KSP's own *Prospector Rover* on the ground 8 m in front of the kerbal. It has two seats, so a friend can come along
+(one of another agency has to be let in, as always).
 Every player has at most one: the button takes the old one away and brings a new one. While somebody uses the old one, the button only
 says so. When the player is back at the space center and nobody uses the rover, it goes away by itself.
 

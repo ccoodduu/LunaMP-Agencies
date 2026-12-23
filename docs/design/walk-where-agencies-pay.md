@@ -2,7 +2,8 @@
 
 With `AgencyTooling` the server refuses every new vessel that was not paid for in the editor. So "Walk around" was grey there.
 
-**What the player sees.** The button works like on any other server. The walk is free. A recovered kerbal brings no funds.
+**What the player sees.** The button works like on any other server. The walk is free. A recovered kerbal brings no funds. KSP's
+rewards for the first records count, once for every agency, as on any other server.
 
 **Who decides.** The server. It accepts a kerbal without a craft it came from only when all of this is true:
 
