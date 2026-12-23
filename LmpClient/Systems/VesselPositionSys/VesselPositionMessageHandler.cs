@@ -15,6 +15,9 @@ namespace LmpClient.Systems.VesselPositionSys
         {
             if (!(msg.Data is VesselPositionMsgData msgData)) return;
 
+            //An orbit without a size, see VesselPositionMessageSender. Another version may still send it
+            if (msgData.Orbit[2] == 0) return;
+
             var vesselId = msgData.VesselId;
             if (!VesselCommon.DoVesselChecks(vesselId))
                 return;
