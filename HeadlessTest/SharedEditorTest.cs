@@ -73,15 +73,20 @@ public class SharedEditorTest
         Assert.IsFalse((await bob.WaitForAsync<BuilderLeftSnapshot>(s => s.Player == "Eve", token)).Launched);
         Assert.AreEqual("pod_1 fin_3 tank_2", Parts((await bob.WaitForAsync<SharedCraftSnapshot>(s => s.Number == 5, token)).Text), "Eve had the tank in the hand");
 
+        ann.ChangeCraft(craft, 5, Craft("Mun Lander", "pod_1", "tank_2"), "fin_3");
+        await bob.WaitForAsync<SharedCraftSnapshot>(s => s.Number == 6, token);
+        bob.ChangeCraft(craft, 6, Craft("Mun Lander 2", "tank_2"));
+        await ann.WaitForAsync<SharedCraftSnapshot>(s => s.Number == 7, token);
         ann.LeaveCraft(launched: true);
-        Assert.IsTrue((await bob.WaitForAsync<BuilderLeftSnapshot>(s => s.Player == "Ann", token)).Launched);
-        bob.ChangeCraft(craft, 5, Craft("Mun Lander 2", "tank_2"));
-        var renamed = await ann.WaitForAsync<SharedCraftsSnapshot>(s => s.Crafts.Count == 1 && s.Crafts[0].Name == "Mun Lander 2", token);
+        var annLeft = await bob.WaitForAsync<BuilderLeftSnapshot>(s => s.Player == "Ann", token);
+        Assert.IsTrue(annLeft.Launched);
+        CollectionAssert.AreEqual(new[] { "fin" }, annLeft.LostParts.ToArray(), "The fin hung on the pod, which is gone");
+        var renamed = await ann.WaitForAsync<SharedCraftsSnapshot>(s => s.Crafts.Count == 1 && s.Crafts[0].Name == "Mun Lander 2" && s.Crafts[0].Players.Length == 1, token);
         CollectionAssert.AreEqual(new[] { "Bob" }, renamed.Crafts[0].Players, "The craft stays without the player who began it");
 
         ann.JoinCraft(craft);
-        await ann.WaitForAsync<SharedCraftSnapshot>(s => s.Number == 6, token);
-        bob.ChangeCraft(craft, 6, Craft("Mun Lander 2", "tank_2", "tank_2"));
+        await ann.WaitForAsync<SharedCraftSnapshot>(s => s.Number == 7, token);
+        bob.ChangeCraft(craft, 7, Craft("Mun Lander 2", "tank_2", "tank_2"));
         await bob.WaitForAsync<BuilderLeftSnapshot>(s => s.Player == "Bob", token);
         await ann.WaitForAsync<BuilderLeftSnapshot>(s => s.Player == "Bob", token);
         ann.LeaveCraft(launched: false);

@@ -267,9 +267,30 @@ namespace LmpCommonTest
             craft.Join("Bob");
             Assert.IsTrue(craft.Change("Ann", 1, Rocket().ToString(), new[] { "fin_7", "new_12" }));
             Assert.AreEqual(1, craft.HeldBy("Ann"));
-            Assert.IsTrue(craft.Leave("Ann"));
+            Assert.IsTrue(craft.Leave("Ann", out var lost));
             Assert.AreEqual(before.ToString(), craft.Craft);
             Assert.AreEqual(3, craft.Number);
+            Assert.AreEqual(0, lost.Length);
+        }
+
+        [TestMethod]
+        public void HeldPartsWithoutAPlaceAreNamedWhenTheirPlayerGoes()
+        {
+            var before = Rocket();
+            Put(before, "fin_7", "engine_3", "1,6,0");
+            Put(before, "lamp_8", "tank_2", "1,8,0");
+            var craft = new SharedCraft("Ann", before.ToString());
+            craft.Join("Bob");
+            var without = Rocket();
+            Remove(without, "engine_3");
+            Assert.IsTrue(craft.Change("Ann", 1, without.ToString(), new[] { "engine_3", "fin_7", "lamp_8" }));
+            PutBelow(without, "nuke_9", "tank_2");
+            Assert.IsTrue(craft.Change("Bob", 2, without.ToString(), new string[0]));
+
+            Assert.IsTrue(craft.Leave("Ann", out var lost));
+
+            CollectionAssert.AreEquivalent(new[] { "pod_1", "tank_2", "nuke_9", "lamp_8" }, Ids(CraftNode.Parse(craft.Craft)));
+            CollectionAssert.AreEquivalent(new[] { "engine_3", "fin_7" }, lost);
         }
 
         /// <summary>

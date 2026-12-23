@@ -51,14 +51,21 @@ namespace LmpCommon.Craft
         /// <summary>
         /// The craft with the held parts where they were. The last ones come first, because the others can have hung on them.
         /// </summary>
-        public string PutBack(string craft)
+        /// <param name="lost">Those without a place: somebody put another part on their node, or took away what they hung on</param>
+        public string PutBack(string craft, out string[] lost)
         {
+            var without = craft;
             foreach (var pickedUp in Enumerable.Reverse(_pickedUp))
             {
                 var before = pickedUp.Before.ToString();
                 craft = CraftMerge.Merge(Without(before, pickedUp.Parts.SelectMany(AllOf)), before, craft);
             }
-            return craft;
+
+            if (CraftCheck.FindFault(craft, _ => true) != null) craft = without;
+            var now = CraftCheck.PartsOf(craft);
+            var held = _pickedUp.SelectMany(p => p.Parts).SelectMany(AllOf).Distinct().ToArray();
+            lost = held.Where(id => !now.Contains(id)).ToArray();
+            return lost.Length < held.Length ? craft : without;
         }
 
         private static string Without(string craft, IEnumerable<string> ids)

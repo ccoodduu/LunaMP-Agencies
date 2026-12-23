@@ -189,15 +189,22 @@ namespace LmpClient.Systems.SharedEditor
             else LookIn(0);
         }
 
-        public void BuilderLeft(Guid craftId, string player, bool launched)
+        public void BuilderLeft(Guid craftId, string player, bool launched, string[] lostParts)
         {
             if (!IsBuilding || craftId != _craftId) return;
             if (player == Me)
             {
                 Stop();
                 Say("You build alone again: the server did not accept your craft.");
+                return;
             }
-            else Say(launched ? $"{player} launches the craft. You can go on with yours." : $"{player} no longer builds with you.");
+
+            Say(launched ? $"{player} launches the craft. You can go on with yours." : $"{player} no longer builds with you.");
+            if (lostParts.Length == 0) return;
+            const int most = 5;
+            var titles = string.Join(", ", lostParts.Take(most).Select(EditorCraft.TitleOf));
+            Say($"{player} had parts in the hand that have no place on the craft any longer. They are gone: {titles}" +
+                (lostParts.Length > most ? $" and {lostParts.Length - most} more." : "."));
         }
 
         #endregion

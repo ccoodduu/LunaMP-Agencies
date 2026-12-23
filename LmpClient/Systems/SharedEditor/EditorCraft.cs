@@ -64,6 +64,8 @@ namespace LmpClient.Systems.SharedEditor
 
         public static bool HasPart(string name) => PartLoader.getPartInfoByName(name)?.partPrefab != null;
 
+        public static string TitleOf(string name) => PartLoader.getPartInfoByName(name)?.title ?? name;
+
         /// <summary>
         /// The parts in the hand, and those that lie beside the craft
         /// </summary>

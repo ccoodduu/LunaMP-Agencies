@@ -82,10 +82,10 @@ namespace Server.System
                 if (session == null) return;
 
                 session.Clients.Remove(client);
-                var partsCameBack = session.Craft.Leave(client.PlayerName);
+                var partsCameBack = session.Craft.Leave(client.PlayerName, out var lost);
                 foreach (var builder in session.Clients)
                 {
-                    SendLeft(session.Id, client.PlayerName, launched, builder);
+                    SendLeft(session.Id, client.PlayerName, launched, builder, lost.Select(CraftCheck.PartName).ToArray());
                     if (partsCameBack) SendCraft(session, builder);
                 }
 
@@ -155,12 +155,13 @@ namespace Server.System
             MessageQueuer.SendToClient<EditorSrvMsg>(client, data);
         }
 
-        private static void SendLeft(Guid craftId, string player, bool launched, ClientStructure client)
+        private static void SendLeft(Guid craftId, string player, bool launched, ClientStructure client, params string[] lost)
         {
             var left = ServerContext.ServerMessageFactory.CreateNewMessageData<EditorLeaveMsgData>();
             left.CraftId = craftId;
             left.PlayerName = player;
             left.Launched = launched;
+            left.LostParts = lost;
             MessageQueuer.SendToClient<EditorSrvMsg>(client, left);
         }
 

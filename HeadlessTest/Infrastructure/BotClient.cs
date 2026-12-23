@@ -86,7 +86,7 @@ internal sealed record ProgressSnapshot(int Generation, string Kind) : BotSnapsh
 internal sealed record MilestoneSnapshot(int Generation, string Id, string ConfigNodeText) : BotSnapshot(Generation);
 internal sealed record SharedCraftsSnapshot(int Generation, IReadOnlyList<SharedCraftInfo> Crafts) : BotSnapshot(Generation);
 internal sealed record SharedCraftSnapshot(int Generation, Guid Id, int Number, string Author, string Text) : BotSnapshot(Generation);
-internal sealed record BuilderLeftSnapshot(int Generation, string Player, bool Launched) : BotSnapshot(Generation);
+internal sealed record BuilderLeftSnapshot(int Generation, string Player, bool Launched, IReadOnlyList<string> LostParts) : BotSnapshot(Generation);
 internal sealed record LocksSnapshot(int Generation, IReadOnlyList<string> Locks) : BotSnapshot(Generation);
 internal sealed record AvatarSnapshot(int Generation, string Kerbal, string Player, bool Taken) : BotSnapshot(Generation);
 internal sealed record AboardSnapshot(int Generation, Guid VesselId, string Player, string Kerbal, float X) : BotSnapshot(Generation);
@@ -568,7 +568,7 @@ internal sealed class BotClient : IAsyncDisposable
         ShareProgressAchievementsMsgData d => new MilestoneSnapshot(generation, d.Id, Encoding.UTF8.GetString(d.Data, 0, d.NumBytes)),
         EditorCraftMsgData d => new SharedCraftSnapshot(generation, d.CraftId, d.Number, d.PlayerName, CraftText.Unpack(d.Data, d.NumBytes)),
         EditorListMsgData d => new SharedCraftsSnapshot(generation, d.Crafts),
-        EditorLeaveMsgData d => new BuilderLeftSnapshot(generation, d.PlayerName, d.Launched),
+        EditorLeaveMsgData d => new BuilderLeftSnapshot(generation, d.PlayerName, d.Launched, d.LostParts),
         ShareProgressFundsMsgData _ => new ProgressSnapshot(generation, "funds"),
         ShareProgressScienceMsgData _ => new ProgressSnapshot(generation, "science"),
         ShareProgressReputationMsgData _ => new ProgressSnapshot(generation, "reputation"),

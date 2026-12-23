@@ -15,20 +15,32 @@ namespace LmpCommon.Message.Data.Editor
 
         public bool Launched;
 
+        /// <summary>From the server: the names of the parts that this player had in the hand and that have no place on the craft any longer</summary>
+        public string[] LostParts = new string[0];
+
         public override string ClassName { get; } = nameof(EditorLeaveMsgData);
 
         internal override void InternalSerialize(NetOutgoingMessage lidgrenMsg)
         {
             base.InternalSerialize(lidgrenMsg);
             lidgrenMsg.Write(Launched);
+            lidgrenMsg.Write((ushort)LostParts.Length);
+            foreach (var part in LostParts) lidgrenMsg.Write(part);
         }
 
         internal override void InternalDeserialize(NetIncomingMessage lidgrenMsg)
         {
             base.InternalDeserialize(lidgrenMsg);
             Launched = lidgrenMsg.ReadBoolean();
+            LostParts = new string[lidgrenMsg.ReadUInt16()];
+            for (var i = 0; i < LostParts.Length; i++) LostParts[i] = lidgrenMsg.ReadString();
         }
 
-        internal override int InternalGetMessageSize() => base.InternalGetMessageSize() + sizeof(bool);
+        internal override int InternalGetMessageSize()
+        {
+            var size = base.InternalGetMessageSize() + sizeof(bool) + sizeof(ushort);
+            foreach (var part in LostParts) size += part.GetByteCount();
+            return size;
+        }
     }
 }

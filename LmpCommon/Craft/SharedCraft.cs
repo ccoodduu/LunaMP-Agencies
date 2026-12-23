@@ -67,14 +67,16 @@ namespace LmpCommon.Craft
         /// <summary>
         /// True when the parts that the player still held came back and changed the craft.
         /// </summary>
-        public bool Leave(string builder)
+        /// <param name="lost">The held parts that could not come back</param>
+        public bool Leave(string builder, out string[] lost)
         {
+            lost = new string[0];
             if (!_builders.TryGetValue(builder, out var held)) return false;
             _builders.Remove(builder);
             if (held.Count == 0 || !_builders.Any()) return false;
 
-            var craft = held.PutBack(Craft);
-            if (craft == Craft || CraftCheck.FindFault(craft, _ => true) != null) return false;
+            var craft = held.PutBack(Craft, out lost);
+            if (craft == Craft) return false;
             Take(builder, craft);
             return true;
         }

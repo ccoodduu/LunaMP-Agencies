@@ -308,7 +308,7 @@ namespace LmpCommonTest
                 Players.Remove(player);
                 _toServer.Enqueue(() =>
                 {
-                    if (Server.Leave(player.Name)) SendToAll();
+                    if (Server.Leave(player.Name, out _)) SendToAll();
                 });
             }
 

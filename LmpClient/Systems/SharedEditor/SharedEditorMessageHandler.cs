@@ -22,7 +22,7 @@ namespace LmpClient.Systems.SharedEditor
                     System.CraftArrived(craft.CraftId, craft.Number, craft.PlayerName, CraftText.Unpack(craft.Data, craft.NumBytes));
                     break;
                 case EditorLeaveMsgData left:
-                    System.BuilderLeft(left.CraftId, left.PlayerName, left.Launched);
+                    System.BuilderLeft(left.CraftId, left.PlayerName, left.Launched, left.LostParts);
                     break;
             }
         }
