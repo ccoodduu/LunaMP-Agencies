@@ -1544,6 +1544,8 @@ def copilot(games):
         states = [(g.send("aboard")["pilot"], g.send("status")["spectating"]) for g in games]
         return states == [(f"Player{player.name}", g is not player) for g in games]
 
+    keys = []
+
     def try_the_keys(player):
         """How far the station turns in both games when the player holds a key, and how far the games differ after it stopped."""
         still()
@@ -1551,6 +1553,7 @@ def copilot(games):
         player.send("hold", "PITCH_DOWN", 1.5)
         time.sleep(2)
         next(g for g in games if flies(g)).send("control", "halt")
+        keys.append((player.name, player.send("lasthold")))
         still()
         after = [rotation(g) for g in games]
         return [round(turned(one, other)) for one, other in zip(before, after)], round(turned(*after))
@@ -1612,10 +1615,13 @@ def copilot(games):
         raise AssertionError(f"the players see something else: {keeps}, {gives}")
     for name, (turns, differ) in log.items():
         print(f"     {name} holds the key: turned {turns[0]} degrees for A, {turns[1]} for B, {differ} apart")
+    for name, did in keys:
+        print(f"     key of {name}: held in {did['stepsHeld']} of {did['steps']} physics steps, pitch {did['pitch']:.2f}, up to {did['turns']:.0f} degrees/s, "
+              f"locks '{did['locks']}', physics clock {did['physicsClock'] - did['clock']:+.2f} s, game speed {did['timeScale']:.2f}")
     for name, (turns, differ) in log.items():
         obeys = name.split()[0] == name[-1]
         if obeys and (min(turns) < 10 or differ > 10) or not obeys and max(turns) > 3:
-            raise AssertionError(f"{name}: {turns}, {differ} degrees apart")
+            raise AssertionError(f"{name}: {turns}, {differ} degrees apart. What the keys did: {keys}")
 
 
 def board(games):

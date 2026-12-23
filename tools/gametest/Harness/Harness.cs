@@ -57,6 +57,7 @@ namespace LmpTestHarness
             _verbs["find"] = a => FindObjectsOfType<MonoBehaviour>().Where(m => m.GetType().Name.Contains(a[0]))
                 .Select(m => m.GetType().FullName + " on " + m.transform.root.name + "/" + m.name).Distinct().ToList();
             _verbs["hold"] = Hold;
+            _verbs["lasthold"] = _ => _lastHold;
             _verbs["switch"] = a => FlightGlobals.SetActiveVessel(FlightGlobals.Vessels.First(v => v.id == new Guid(a[0])));
             _verbs["iva"] = _ => CameraManager.Instance.SetCameraIVA();
             _verbs["nextkerbal"] = _ => AboardCommands.NextKerbal();
@@ -442,7 +443,33 @@ namespace LmpTestHarness
                         ?? throw new ArgumentException("No key binding named " + args[0]);
             Held[(KeyBinding)field.GetValue(null)] =
                 (Time.frameCount + 1, Time.unscaledTime + float.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture));
+            _lastHold = new Dictionary<string, object>
+            {
+                ["clock"] = Time.unscaledTime, ["physicsClock"] = Time.fixedUnscaledTime, ["timeScale"] = Time.timeScale, ["steps"] = 0, ["stepsHeld"] = 0,
+                ["pitch"] = 0f, ["turns"] = 0f, ["locks"] = "",
+            };
             return null;
+        }
+
+        private static Dictionary<string, object> _lastHold;
+
+        /// <summary>
+        /// What the last held key did: in how many physics steps KSP asked for it and saw it, and how far that moved the controls. With this a
+        /// key that the harness did not hold can be told from one that the game ignored.
+        /// </summary>
+        [HarmonyPatch(typeof(FlightInputHandler), "FixedUpdate")]
+        private static class LastHold
+        {
+            private static void Postfix()
+            {
+                var vessel = FlightGlobals.ActiveVessel;
+                if (_lastHold == null || vessel == null || (int)_lastHold["steps"] >= 100) return;
+                _lastHold["steps"] = (int)_lastHold["steps"] + 1;
+                if (Held.Values.Any(h => Time.unscaledTime < h.Until)) _lastHold["stepsHeld"] = (int)_lastHold["stepsHeld"] + 1;
+                _lastHold["pitch"] = Mathf.Max((float)_lastHold["pitch"], Mathf.Abs(vessel.ctrlState.pitch));
+                _lastHold["turns"] = Mathf.Max((float)_lastHold["turns"], vessel.angularVelocity.magnitude * Mathf.Rad2Deg);
+                if (!InputLockManager.IsUnlocked(ControlTypes.PITCH)) _lastHold["locks"] = string.Join(", ", InputLockManager.lockStack.Keys);
+            }
         }
 
         /// <summary>
