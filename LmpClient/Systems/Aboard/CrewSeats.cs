@@ -14,7 +14,8 @@ namespace LmpClient.Systems.Aboard
     public static class CrewSeats
     {
         /// <summary>
-        /// Seats the crew as in a received vessel with the same parts. False when somebody does not fit.
+        /// Seats the crew as in a received vessel with the same parts, and takes the experiments that somebody brought from outside. False when
+        /// the copy has to be loaded, because somebody does not fit or more is different.
         /// </summary>
         public static bool Apply(Vessel vessel, ProtoVessel received)
         {
@@ -22,6 +23,16 @@ namespace LmpClient.Systems.Aboard
             var changes = CrewSeating.Changes(Of(vessel), Of(received), AboardSystem.Singleton.OwnKerbal,
                 kerbal => vessel == FlightGlobals.ActiveVessel && IsPlayer(kerbal));
             if (changes.Count == 0) return true;
+
+            var before = Of(vessel);
+            var boarded = changes.Where(c => c.Seat != null && !before.ContainsKey(c.Kerbal)).Select(c => c.Seat.Value.Part).Distinct().ToList();
+            if (boarded.Count > 0)
+            {
+                foreach (var part in boarded.Select(id => FindPart(vessel, id)).Where(p => p != null))
+                    TakeExperiments(part, received.protoPartSnapshots.Find(p => p.flightID == part.flightID));
+                // Before it came in, the kerbal can have moved experiments or cargo on the hull.
+                if (!Cargo(vessel.BackupVessel()).SetEquals(Cargo(received))) return false;
+            }
 
             LunaLog.Log($"[LMP]: Crew of {vessel.vesselName} changed: " +
                         string.Join(", ", changes.Select(c => c.Seat == null ? $"{c.Kerbal} left" : $"{c.Kerbal} to part {c.Seat.Value.Part}")));
@@ -151,6 +162,14 @@ namespace LmpClient.Systems.Aboard
             foreach (var data in brought.Select(node => new ScienceData(node)))
                 if (container != null && !container.HasData(data)) container.AddData(data);
         }
+
+        /// <summary>
+        /// What a kerbal outside can take from a part and put into one: experiments, and parts in the inventories
+        /// </summary>
+        private static HashSet<string> Cargo(ProtoVessel vessel) => new HashSet<string>(vessel.protoPartSnapshots.SelectMany(p => p.modules.SelectMany(m =>
+            m.moduleValues.GetNodes("ScienceData").Select(data => $"{p.flightID} {data.GetValue("subjectID")}")
+                .Concat((m.moduleValues.GetNode("STOREDPARTS")?.GetNodes("STOREDPART") ?? new ConfigNode[0])
+                    .Select(stored => $"{p.flightID} {stored.GetValue("slotIndex")} {stored.GetValue("partName")} {stored.GetValue("quantity")}")))));
 
         public static bool AreSame(ProtoVessel one, ProtoVessel other)
         {
