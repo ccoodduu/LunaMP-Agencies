@@ -493,6 +493,7 @@
     <Compile Include="Utilities\EvaReady.cs" />
     <Compile Include="Utilities\CompatibilityChecker.cs" />
     <Compile Include="Utilities\CoroutineUtil.cs" />
+    <Compile Include="Utilities\SceneLoading.cs" />
     <Compile Include="Utilities\Detourer.cs" />
     <Compile Include="Utilities\Json.cs" />
     <Compile Include="Utilities\VectorUtil.cs" />

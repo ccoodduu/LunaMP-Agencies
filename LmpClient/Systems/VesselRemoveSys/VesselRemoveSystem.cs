@@ -2,11 +2,13 @@
 using LmpClient.Base;
 using LmpClient.Events;
 using LmpClient.Localization;
+using LmpClient.Systems.VesselProtoSys;
 using LmpClient.Utilities;
 using LmpClient.VesselUtilities;
 using LmpCommon.Time;
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using UniLinq;
 using Object = UnityEngine.Object;
 
@@ -24,6 +26,11 @@ namespace LmpClient.Systems.VesselRemoveSys
 
         private VesselRemoveEvents VesselRemoveEvents { get; } = new VesselRemoveEvents();
         public ConcurrentDictionary<Guid, DateTime> RemovedVessels { get; } = new ConcurrentDictionary<Guid, DateTime>();
+
+        /// <summary>
+        /// The next scene brings them back from the save of the last one
+        /// </summary>
+        public Queue<Guid> RemovedWhileLoading { get; } = new Queue<Guid>();
 
         #endregion
 
@@ -43,6 +50,7 @@ namespace LmpClient.Systems.VesselRemoveSys
             RevertEvent.onReturnedToEditor.Add(VesselRemoveEvents.OnRevertToEditor);
 
             SetupRoutine(new RoutineDefinition(2500, RoutineExecution.Update, FlushRemovedVessels));
+            SetupRoutine(new RoutineDefinition(500, RoutineExecution.Update, RemoveAgainAfterLoading));
         }
 
         protected override void OnDisabled()
@@ -68,6 +76,7 @@ namespace LmpClient.Systems.VesselRemoveSys
         public void ClearSystem()
         {
             RemovedVessels.Clear();
+            RemovedWhileLoading.Clear();
         }
 
         /// <summary>
@@ -172,6 +181,19 @@ namespace LmpClient.Systems.VesselRemoveSys
         #endregion
 
         #region Update methods
+
+        private void RemoveAgainAfterLoading()
+        {
+            if (SceneLoading.IsRunning) return;
+
+            while (RemovedWhileLoading.Count > 0)
+            {
+                var vesselId = RemovedWhileLoading.Dequeue();
+                var isBack = VesselProtoSystem.Singleton.VesselProtos.TryGetValue(vesselId, out var newer) && newer.TryPeek(out _);
+                var isOwn = !VesselCommon.IsSpectating && FlightGlobals.ActiveVessel && FlightGlobals.ActiveVessel.id == vesselId;
+                if (!isBack && !isOwn) KillVessel(vesselId, false, "Removed while the scene was loading");
+            }
+        }
 
         /// <summary>
         /// Flush vessels older than <see cref="MaxTimeToKeepVesselsInRemoveListMs"/> seconds

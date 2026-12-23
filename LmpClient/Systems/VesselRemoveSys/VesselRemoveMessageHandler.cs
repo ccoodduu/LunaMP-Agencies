@@ -1,6 +1,7 @@
 ﻿using LmpClient.Base;
 using LmpClient.Base.Interface;
 using LmpClient.Systems.VesselCoupleSys;
+using LmpClient.Utilities;
 using LmpClient.VesselUtilities;
 using LmpCommon.Message.Data.Vessel;
 using LmpCommon.Message.Interface;
@@ -17,6 +18,7 @@ namespace LmpClient.Systems.VesselRemoveSys
             if (!(msg.Data is VesselRemoveMsgData msgData)) return;
             VesselCoupleSystem.Singleton.HandleReceivedCouplings();
 
+            if (SceneLoading.IsRunning) System.RemovedWhileLoading.Enqueue(msgData.VesselId);
             if (!VesselCommon.IsSpectating && FlightGlobals.ActiveVessel && FlightGlobals.ActiveVessel.id == msgData.VesselId)
                 return;
 
