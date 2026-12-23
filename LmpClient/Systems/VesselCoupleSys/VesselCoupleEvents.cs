@@ -49,8 +49,9 @@ namespace LmpClient.Systems.VesselCoupleSys
 
         public static CoupleTrigger TriggerOf(Part partFrom, Part partTo)
         {
-            return partTo.FindModuleImplementing<ModuleDockingNode>() != null ? CoupleTrigger.DockingNode :
-                partTo.FindModuleImplementing<ModuleGrappleNode>() != null || partFrom.FindModuleImplementing<ModuleGrappleNode>() != null ? CoupleTrigger.GrappleNode :
+            //A claw can also grab a docking port
+            return partTo.FindModuleImplementing<ModuleGrappleNode>() != null || partFrom.FindModuleImplementing<ModuleGrappleNode>() != null ? CoupleTrigger.GrappleNode :
+                partTo.FindModuleImplementing<ModuleDockingNode>() != null ? CoupleTrigger.DockingNode :
                 partTo.FindModuleImplementing<KerbalEVA>() != null ? CoupleTrigger.Kerbal : CoupleTrigger.Other;
         }
 

@@ -34,18 +34,18 @@ namespace LmpTestHarness
         public static object LineUp(string[] args)
         {
             var target = VesselCommands.Find(args[0]);
-            var hit = Places(target).First();
+            var hit = Places(target, args.Length > 1).First();
             return VesselCommands.LineUp(Claw.nodeTransform, target, hit.point, hit.normal);
         }
 
         /// <summary>
         /// Puts the claw of the active vessel in front of a flat place on the side of the target and lets it drift in. The distance and the
-        /// speed are the arguments.
+        /// speed are the arguments. With a fourth one it goes for a docking port.
         /// </summary>
         public static object Grab(string[] args)
         {
             var target = VesselCommands.Find(args[0]);
-            var hit = Places(target).First();
+            var hit = Places(target, args.Length > 3).First();
             VesselCommands.PlaceInFront(FlightGlobals.ActiveVessel, Claw.nodeTransform, target, hit.point, hit.normal, Number(args[1]), Number(args[2]));
             return FlightGlobals.GetPartUpwardsCached(hit.transform.gameObject).partInfo.name;
         }
@@ -58,8 +58,14 @@ namespace LmpTestHarness
             return null;
         }
 
-        private static IEnumerable<RaycastHit> Places(Vessel target)
+        private static IEnumerable<RaycastHit> Places(Vessel target, bool port)
         {
+            foreach (var node in VesselCommands.FreePorts(target).Where(_ => port).Select(p => p.nodeTransform))
+                if (Physics.Raycast(node.position + node.forward * 20, -node.forward, out var hit, 21, LayerUtil.DefaultEquivalent) &&
+                    FlightGlobals.GetPartUpwardsCached(hit.transform.gameObject)?.FindModuleImplementing<ModuleDockingNode>()?.nodeTransform == node)
+                    yield return hit;
+            if (port) yield break;
+
             var cabin = target.parts.OrderByDescending(p => p.CrewCapacity).First().transform;
             for (var angle = 0; angle < 360; angle += 15)
             {

@@ -925,31 +925,36 @@ def total(view):
     return sum(parts for parts, _ in view.values()), sorted(kerbal for _, seats in view.values() for kerbal, _ in seats)
 
 
-def line_up(game, target, command="lineup"):
+def line_up(game, target, command="lineup", *place):
     """Goes to a place in front of the target, and waits until the other games have seen that."""
     there = False
     while not there:
-        there = game.send(command, target)
+        there = game.send(command, target, *place)
         time.sleep(2)
 
 
 def dock(guest, target, owner=None, docked=None):
     """With owned vessels the other agency has to accept, so give its player as the owner. The vessels can bounce off each other
-    before that. Then the player approaches again, as the game says."""
-    docked = docked or (lambda: any(state.startswith("Docked (dock") for state in guest.send("ports")))
+    before that. Then the player approaches again, as the game says. Anything else that went wrong is not tried again."""
+    def in_docked_state():
+        return any(state.startswith("Docked (dock") for state in guest.send("ports"))
+
+    docked = docked or in_docked_state
 
     def accepted_and_docked():
         if owner:
             owner.send("acceptdocking")
         return docked()
 
-    for last in (False, False, True) if owner else (True,):
+    for attempt in (1, 2, 3):
         line_up(guest, target)
         print(f"     ports: {guest.send('approach', target, 0.4, 0.15)}")
         try:
-            return wait("KSP docks the vessels", 10 if owner else 30, accepted_and_docked, guest)
+            wait("KSP docks the vessels", 10 if owner else 30, accepted_and_docked, guest)
+            print(f"     docked at attempt {attempt}")
+            return
         except TimeoutError:
-            if last:
+            if not owner or attempt == 3 or in_docked_state() or guest.send("wasrefused"):
                 raise
 
 
@@ -1192,8 +1197,8 @@ def claw_agencies(games):
 
 
 def claw(games, owned=False):
-    """A grabs B's vessel with a claw and lets it go again. First A's vessel is the one that remains, then B's, and at last nobody
-    controls B's vessel."""
+    """A grabs B's vessel with a claw and lets it go again. A's vessel is the one that remains, then B's, and at last nobody controls
+    B's vessel. The claw holds the cabin or a docking port."""
     grabber, other = games
     to_orbit(other, 120)
     to_orbit(grabber, 120, craft_with_claw(grabber))
@@ -1213,21 +1218,22 @@ def claw(games, owned=False):
             other.send("acceptdocking")
         return grabber.send("claws") == ["Grappled"]
 
-    rounds = [("Lander", grabber, other), ("Station", other, grabber)] + ([] if owned else [("Station", None, None)])
-    for vessel_type, pilot, passenger in rounds:
+    rounds = [("Lander", grabber, other), ("Lander", grabber, other, "port"), ("Station", other, grabber, "port")]
+    for vessel_type, pilot, passenger, *place in rounds + ([] if owned else [("Station", None, None)]):
         set_type(games, theirs, vessel_type)
         if pilot is None:
             other.send("eva")
             wait("nobody controls B's vessel", 20, lambda: vessels(grabber)[theirs]["control"] is None, grabber)
         before = agree(games, "both see the same vessels", 20, lambda v: len(crew_and_parts(v)) == (2 if pilot else 3) and crew_and_parts(v))
-        for last in (False, False, True) if owned else (True,):  # as in dock()
-            line_up(grabber, theirs, "lineupclaw")
-            print(f"     grabs a {vessel_type}: {grabber.send('grab', theirs, 0.4, 0.15)}")
+        for attempt in (1, 2, 3):  # as in dock()
+            line_up(grabber, theirs, "lineupclaw", *place)
+            print(f"     grabs a {vessel_type}: {grabber.send('grab', theirs, 0.4, 0.15, *place)}")
             try:
                 wait("the claw grabs", 10 if owned else 30, grabs, grabber)
+                print(f"     grabbed at attempt {attempt}")
                 break
             except TimeoutError:
-                if last:
+                if not owned or attempt == 3 or len(vessels(grabber)) < len(before) or grabber.send("wasrefused"):
                     raise
         grabbed = agree(games, "both see that they are one", 30, lambda v: len(crew_and_parts(v)) == len(before) - 1 and crew_and_parts(v))
         remains = mine if vessel_type == "Lander" else theirs
@@ -1239,6 +1245,9 @@ def claw(games, owned=False):
         time.sleep(3)
 
         flies.send("release")
+        # KSP does not know the port of a grabbed part as docked, and the others must not either.
+        for game in games:
+            ports_are(game, {"Ready"})
         apart = agree(games, "both see them apart", 30, lambda v: len(crew_and_parts(v)) == len(before) and crew_and_parts(v))
         if total(apart) != total(before) or sorted(p for p, _ in apart.values()) != sorted(p for p, _ in before.values()):
             raise AssertionError(f"{before} became {apart}")
@@ -1317,7 +1326,8 @@ def dock_behind(games):
 
 def dock_refused(games):
     """Vessels that belong to agencies, and the server sees a docking differently than the player who docked. First it refuses it:
-    both players get two vessels again, stay connected and can dock afterwards. Then a part breaks off before the server answered."""
+    both players get two vessels again, stay connected and can dock afterwards. Then a version of the station from before the docking
+    comes late, a part breaks off before the server answered, and at last the player leaves the flight before that."""
     host, guest = games
 
     def in_flight():
@@ -1350,7 +1360,11 @@ def dock_refused(games):
         time.sleep(10)
         guest.send("retreat", station, 30)
         time.sleep(3)
+        guest.send("oldcopy", station)
         dock(guest, station, host)
+        if guest.send("dockingfault"):
+            raise AssertionError("the old copy did not come")
+        time.sleep(3)
         after = agree(games, "both see one vessel", 20, one_vessel)
         in_flight()
         if total(after) != total(before) or list(after) != [station]:
@@ -1360,6 +1374,7 @@ def dock_refused(games):
 
         guest.send("retreat", station, 30)
         time.sleep(3)
+        launched = host.send("agency")["launched"]
         host.send("breakoff")
         other, = set(apart) - {station}
         dock(host, other, guest)
@@ -1376,6 +1391,20 @@ def dock_refused(games):
         finally:
             print(f"     broke off: {seen(host)}, {seen(guest)}")
         in_flight()
+        if host.send("agency")["launched"] != launched:
+            raise AssertionError(f"the debris counts as a launch: {launched} became {host.send('agency')['launched']}")
+
+        host.send("undock")
+        apart = agree(games, "both see two vessels", 30, two_vessels)
+        other, = set(apart) - {station}
+        host.send("retreat", other, 30)
+        time.sleep(3)
+        host.send("lateanswer", 10)
+        dock(host, other, guest, lambda: not host.send("dockingfault"))
+        to_space_center(host)
+        print(f"     A left before the answer: {host.send('pilot', station)} flies the station")
+        time.sleep(10)
+        wait("A gives the station up", 10, lambda: all(game.send("pilot", station) != f"Player{host.name}" for game in games))
     finally:
         for game in games:
             to_space_center(game)

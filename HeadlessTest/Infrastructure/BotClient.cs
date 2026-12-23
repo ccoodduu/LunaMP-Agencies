@@ -220,6 +220,10 @@ internal sealed class BotClient : IAsyncDisposable
     public void CreateSubspace(double time) => Send<WarpCliMsg, WarpNewSubspaceMsgData>(d => { d.PlayerCreator = Name; d.ServerTimeDifference = time; });
     public void RequestKerbals() => Send<KerbalCliMsg, KerbalsRequestMsgData>(_ => { });
     public void RequestVessels() => Send<VesselCliMsg, VesselSyncMsgData>(d => { d.VesselIds = Array.Empty<Guid>(); d.VesselsCount = 0; });
+    public void Undock(Guid vessel, uint part, Guid newVessel) => Send<VesselCliMsg, VesselUndockMsgData>(d =>
+    {
+        d.VesselId = vessel; d.PartFlightId = part; d.NewVesselId = newVessel; d.DockedInfoName = "Undocked"; d.DockedInfoRootPartUId = part; d.DockedInfoVesselType = 0;
+    });
     public void RemoveVessel(Guid vessel) => Send<VesselCliMsg, VesselRemoveMsgData>(d => { d.VesselId = vessel; d.AddToKillList = false; d.Reason = "Coupled/Docked"; });
     public void AcquireControl(Guid vessel, bool force = false) => Send<LockCliMsg, LockAcquireMsgData>(d =>
     {

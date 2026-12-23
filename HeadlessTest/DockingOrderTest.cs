@@ -112,4 +112,70 @@ public class DockingOrderTest
         var stored = await pilot.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == station, token);
         StringAssert.Contains(stored.Text.Replace("\r", "").Replace("\t", ""), "uid = 2001\ncrew = Bill Kerman");
     }
+
+    private static string Vessel(Guid id, params uint[] parts) => AgencyVesselOwnershipTest.FixtureVessel(id, "Fixture", parts);
+
+    /// <summary>One vessel for each bot, and everybody has seen all of them.</summary>
+    private static async Task<Guid[]> LaunchAsync(int port, CancellationToken token, params (BotClient Bot, uint Part)[] launches)
+    {
+        foreach (var (bot, _) in launches) await bot.ConnectAsync(port, token);
+        var ids = launches.Select(_ => Guid.NewGuid()).ToArray();
+        for (var i = 0; i < launches.Length; i++)
+        {
+            launches[i].Bot.UploadVessel(ids[i], Vessel(ids[i], launches[i].Part));
+            foreach (var other in launches.Where(l => l.Bot != launches[i].Bot))
+                await other.Bot.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == ids[i], token);
+        }
+        return ids;
+    }
+
+    [TestMethod]
+    public async Task TwoPlayersWhoDockToTheSameVesselAtTheSameTimeLoseNothingAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        var token = deadline.Token;
+        await using var server = await ServerProcess.StartAsync(TestContext, token, settings => settings.GameMode = GameMode.Sandbox);
+        await using var pilot = new BotClient("Pilot", "pilot-" + Guid.NewGuid().ToString("N"));
+        await using var first = new BotClient("First", "first-" + Guid.NewGuid().ToString("N"));
+        await using var second = new BotClient("Second", "second-" + Guid.NewGuid().ToString("N"));
+        var ids = await LaunchAsync(server.Port, token, (pilot, 1001), (first, 2001), (second, 3001));
+        Guid station = ids[0], one = ids[1], two = ids[2];
+
+        first.CompleteDock(Guid.Empty, Guid.Empty, station, 1001, one, 2001, "");
+        first.UploadVessel(station, Vessel(station, 1001, 2001));
+        await pilot.WaitForAsync<VesselRemoveSnapshot>(s => s.VesselId == one, token);
+        // The second game had not heard of the first docking.
+        second.CompleteDock(Guid.Empty, Guid.Empty, station, 1001, two, 3001, "");
+        second.UploadVessel(station, Vessel(station, 1001, 3001));
+
+        // It gets the right station and the own vessel, until the pilot's game has docked both.
+        await second.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == station && s.Text.Contains("uid = 2001") && !s.Text.Contains("uid = 3001"), token);
+        await second.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == two, token);
+        pilot.UploadVessel(station, Vessel(station, 1001, 2001, 3001));
+        await second.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == station && s.Text.Contains("uid = 2001") && s.Text.Contains("uid = 3001"), token);
+        await second.WaitForAsync<VesselRemoveSnapshot>(s => s.VesselId == two, token);
+    }
+
+    [TestMethod]
+    public async Task ACopyWithoutTheDockedVesselOnlyCountsAfterAnUndockingAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        var token = deadline.Token;
+        await using var server = await ServerProcess.StartAsync(TestContext, token, settings => settings.GameMode = GameMode.Sandbox);
+        await using var driver = new BotClient("Driver", "driver-" + Guid.NewGuid().ToString("N"));
+        await using var walker = new BotClient("Walker", "walker-" + Guid.NewGuid().ToString("N"));
+        var ids = await LaunchAsync(server.Port, token, (driver, 1001), (walker, 2001));
+        Guid rover = ids[0], kerbal = ids[1];
+        walker.CompleteDock(Guid.Empty, Guid.Empty, rover, 1001, kerbal, 2001, "");
+        walker.UploadVessel(rover, Vessel(rover, 1001, 2001));
+        await driver.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == rover, token);
+
+        driver.UploadVessel(rover, Vessel(rover, 1001));
+        await driver.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == rover && s.Text.Contains("uid = 2001"), token);
+        Assert.IsFalse(walker.Unread.OfType<VesselProtoSnapshot>().Any(s => s.VesselId == rover), "The others must not get the old copy.");
+
+        driver.Undock(rover, 2001, Guid.NewGuid());
+        driver.UploadVessel(rover, Vessel(rover, 1001));
+        await walker.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == rover && !s.Text.Contains("uid = 2001"), token);
+    }
 }

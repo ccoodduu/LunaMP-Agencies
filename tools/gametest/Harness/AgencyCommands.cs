@@ -27,6 +27,8 @@ namespace LmpTestHarness
                 ["funds"] = Funding.Instance != null ? Funding.Instance.Funds : (double?)null,
                 ["fundsOnServer"] = ((System.Collections.IEnumerable)agencies.Field("KnownAgencies").GetValue()).Cast<object>().Select(Traverse.Create)
                     .ToDictionary(a => a.Property("Key").GetValue().ToString(), a => a.Property("Value").Field("Funds").GetValue()),
+                ["launched"] = ((System.Collections.IEnumerable)agencies.Field("KnownAgencies").GetValue()).Cast<object>().Select(Traverse.Create)
+                    .ToDictionary(a => a.Property("Key").GetValue().ToString(), a => a.Property("Value").Field("VesselsLaunched").GetValue()),
                 ["sites"] = agencies.Property("LaunchSitesSnapshot").Property("Assignments").GetValue(),
                 ["contracts"] = Contracts(Contract.State.Offered)?.Select(c => c.ContractGuid).ToList(),
                 ["accepted"] = Contracts(Contract.State.Active)?.Select(c => c.ContractGuid).ToList(),
