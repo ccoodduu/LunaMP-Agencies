@@ -1670,10 +1670,62 @@ def split(games):
         raise AssertionError(f"{before} became {mine} and {theirs}")
 
 
+def seen_late(walker, watcher, kerbal, seconds):
+    """Lets the kerbal walk and measures how late the watcher sees it: the median and nearly the worst, in seconds, and in how
+    many percent of the physics frames it stands still on the watcher's screen."""
+    for game in (walker, watcher):
+        game.send("track", kerbal)
+    with holding(walker, "EVA_forward"):
+        time.sleep(seconds)
+    time.sleep(1)
+    done, seen = (game.send("tracked") for game in (walker, watcher))
+    for game in (walker, watcher):
+        game.send("track")
+
+    def path(places):
+        first = dict(lat=done[0][1], lon=done[0][2])
+        return [(at, meters(first, dict(lat=lat, lon=lon))) for at, lat, lon in places]
+
+    done, seen = path(done), path(seen)
+    walks = [(at, far) for (at, far), (_, before) in zip(done[5:], done) if far - before > 0.02]
+    middle = [(at, far) for at, far in seen if walks[0][1] + 0.5 < far < walks[-1][1] - 0.5]
+    late, place = [], 0
+    for at, far in middle:
+        while walks[place][1] < far:
+            place += 1
+        late.append(at - walks[place][0])
+    steps = [b[1] - a[1] for a, b in zip(middle, middle[1:])]
+    still = sum(step < 0.002 for step in steps) / len(steps) * 100
+    late.sort()
+    return round(late[len(late) // 2], 2), round(late[len(late) * 95 // 100], 2), round(still)
+
+
+def delay(games):
+    """How late and how smoothly B sees A's kerbal walk, also when one of the two games does not keep up."""
+    walker, watcher = games
+    kerbal = walk_from_space_center(games)[walker.name]["id"]
+    wait(f"{watcher.name} sees the kerbal", 60, lambda: see(watcher, kerbal) and not see(watcher, kerbal)["packed"], watcher)
+    stand_up(walker, kerbal, 0)
+    time.sleep(3)
+    result = {"both in time": seen_late(walker, watcher, kerbal, 10)}
+    for slow, other in (games, reversed(games)):
+        fall_behind(slow, other, 2)
+        result[f"{slow.name}'s clock 2 s behind"] = seen_late(walker, watcher, kerbal, 10)
+        slow.send("behind", 0)
+        time.sleep(12)
+    watcher.send("freeze", 8)
+    result[f"{watcher.name} stood still for 8 s"] = seen_late(walker, watcher, kerbal, 10)
+    for case, (median, worst, still) in result.items():
+        print(f"     {case}: seen {median:.2f} s later, {worst:.2f} s at most, stands still in {still} % of the frames", flush=True)
+    late = {case: numbers for case, numbers in result.items() if numbers[1] > 0.7 or numbers[2] > 20}
+    if late:
+        raise AssertionError(f"seen too late or not smoothly: {late}")
+
+
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc,
     docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, seat, action_groups, aboard, copilot, board,
-    split)}
+    split, delay)}
 
 
 def health(games):
