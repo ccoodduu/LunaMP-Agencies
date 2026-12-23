@@ -62,7 +62,8 @@ namespace LmpClient.Systems.Quicksave
 
         public void Begin()
         {
-            if (_step != Step.None) return;
+            // Who has almost arrived must leave once more when the server goes back again.
+            if (_step != Step.None && _step != Step.Travelling) return;
             _beganAt = Time.realtimeSinceStartup;
             _place = null;
             GoTo(Step.Leaving);

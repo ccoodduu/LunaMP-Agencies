@@ -123,6 +123,42 @@ public class QuicksaveTest
         Assert.AreEqual((SharedClockState.Idle, 1.0), (runs.State, runs.Segment.Rate));
     }
 
+    /// <summary>Bob's game takes long to load, and Anna crashes again meanwhile.</summary>
+    [DataTestMethod]
+    [DataRow(false, DisplayName = "with F9")]
+    [DataRow(true, DisplayName = "with /goback")]
+    public async Task WhoIsStillOnTheWayComesBackAlsoTheSecondTimeAsync(bool byHost)
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        var token = deadline.Token;
+        await using var server = await ServerProcess.StartAsync(TestContext, token, settings => settings.GameMode = GameMode.Sandbox);
+        await using var anna = Bot("Anna");
+        await using var bob = Bot("Bob");
+        foreach (var bot in new[] { anna, bob }) await JoinAsync(bot, server, token);
+        anna.Quicksave(QuicksaveAction.Save);
+        foreach (var bot in new[] { anna, bob })
+            bot.SendPlace((await bot.WaitForAsync<CaptureSnapshot>(_ => true, token)).Id, double.NaN, new PlayerPlace { Scene = PlaceScene.TrackingStation });
+        await NoticeAsync(anna, QuicksaveNotice.Saved, token);
+
+        await GoBackAsync(server, () => _ = server.TypeAsync("/goback 1", "", token), token, anna, bob);
+        await anna.ConnectAsync(server.Port, token);
+        await ReadyAsync(anna, token);
+        anna.SharedClock(SharedClockAction.Back);
+        await GoBackAsync(server, () =>
+        {
+            if (byHost) _ = server.TypeAsync("/goback 2", "", token); // 1 is the state before the first time
+            else anna.Quicksave(QuicksaveAction.Propose);
+        }, token, anna);
+
+        await anna.ConnectAsync(server.Port, token);
+        await anna.UniversalTimeAsync(token);
+        var held = await anna.WaitForAsync<SharedClockSnapshot>(_ => true, token);
+        Assert.AreEqual(SharedClockState.Holding, held.State);
+        CollectionAssert.AreEqual(new[] { "Anna", "Bob" }, held.Missing.ToArray());
+        await bob.ConnectAsync(server.Port, token);
+        Assert.AreEqual(PlaceScene.TrackingStation, (await ReadyAsync(bob, token)).Scene);
+    }
+
     /// <summary>A disk that is full, or a program that blocks the file.</summary>
     [TestMethod]
     public async Task PlayersHearWhenTheServerCannotGoBackAsync()

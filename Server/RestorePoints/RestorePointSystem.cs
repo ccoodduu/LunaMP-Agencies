@@ -161,7 +161,7 @@ namespace Server.RestorePoints
                 return false;
             }
 
-            if (!Order(point, () => Save(RestorePoint.BeforeGoingBack, keep: point), QuicksaveSystem.Players)) return false;
+            if (!Order(point, () => Save(RestorePoint.BeforeGoingBack, keep: point), QuicksaveSystem.PlayersToBringBack)) return false;
             QuicksaveSystem.AnnounceGoingBack(point);
             // Time to resend a lost packet, before the connection ends
             Thread.Sleep(500);

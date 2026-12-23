@@ -43,6 +43,9 @@ namespace Server.System
         /// <summary>Everybody who has the game loaded</summary>
         public static string[] Players { get { lock (VoteLock) return Vote.Players; } }
 
+        /// <summary>Who comes along when the server goes back: also those whose game is still loading since the last time.</summary>
+        public static string[] PlayersToBringBack => Players.Union(Clock.Elapsed < PlacesAreGoodFor ? PlacesToReturnTo.Keys : Array.Empty<string>()).ToArray();
+
         public static void HandleRequest(ClientStructure client, QuicksaveRequestMsgData request)
         {
             var player = client.PlayerName;
