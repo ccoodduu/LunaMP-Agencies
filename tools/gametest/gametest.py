@@ -1710,6 +1710,20 @@ def goals(games):
     both_have("B changes it and adds one", the_goals, [("Dock in orbit", ""), ("Build a base", "")])
 
     before = len(host.send("logbook")["log"])
+    crew = launch(host, "VAB/Jumping Flea.craft", "LaunchPad")  # before the stations take all kerbals
+    if not crew:
+        raise AssertionError("nobody is aboard who could die")
+    host.send("explode")
+    try:
+        wait("the death is in the log", 20, lambda: any("lost" in line for line in news(guest.send("logbook"), before)), guest)
+    except TimeoutError as error:
+        raise TimeoutError(f"{error}: {host.send('agency')['kerbals']}, crew {crew}") from None
+    lines = news(guest.send("logbook"), before)
+    print(f"     {lines}")
+    if [line for line in lines if "lost" in line] != [f"Player{host.name} lost {kerbal}" for kerbal in crew]:
+        raise AssertionError(f"exactly the crew {crew} should be lost")
+
+    before = len(host.send("logbook")["log"])
     to_orbit(host, 120)
     to_orbit(guest, 120)
     rendezvous(host, guest)
@@ -1738,18 +1752,6 @@ def goals(games):
         game.send("logbookwindow", "true")
         game.shot("logbook", whole_screen=True)
         game.send("logbookwindow", "false")
-
-    before = len(host.send("logbook")["log"])
-    crew = launch(host, "VAB/Jumping Flea.craft", "Runway")
-    host.send("explode")
-    try:
-        wait("the death is in the log", 20, lambda: any("lost" in line for line in news(guest.send("logbook"), before)), guest)
-    except TimeoutError as error:
-        raise TimeoutError(f"{error}: {host.send('agency')['kerbals']}, crew {crew}") from None
-    lines = news(guest.send("logbook"), before)
-    print(f"     {lines}")
-    if [line for line in lines if "lost" in line] != [f"Player{host.name} lost {kerbal}" for kerbal in crew]:
-        raise AssertionError(f"exactly the crew {crew} should be lost")
 
     book = host.send("logbook")
     restart_server(games)
