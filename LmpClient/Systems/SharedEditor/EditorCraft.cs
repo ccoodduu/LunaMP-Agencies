@@ -114,10 +114,11 @@ namespace LmpClient.Systems.SharedEditor
         }
 
         /// <summary>
-        /// Parts beside the craft that are on the new one: an old part that hung on one that has no place, or that another player had put back.
+        /// Deletes those of the parts that are beside the craft: an old one that hung on one without a place, or that another player had put back.
         /// </summary>
-        private static void ThrowAway(HashSet<string> ids)
+        public static void ThrowAway(IEnumerable<string> parts)
         {
+            var ids = new HashSet<string>(parts);
             foreach (var part in Beside().Where(p => ids.Contains(Id(p))))
             {
                 if (part == null || !part.isActiveAndEnabled) continue; // It went with the one it hung on.

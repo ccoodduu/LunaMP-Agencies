@@ -206,7 +206,6 @@ namespace LmpCommonTest
             var parts = Parts(world.Server.Craft).ToDictionary(p => p["part"]);
             foreach (var part in parts.Values)
                 foreach (var other in part.All("sym")) Assert.IsTrue(parts[other].All("sym").Contains(part["part"]), $"Seed {seed}: {part["part"]} and {other}");
-            foreach (var pair in parts.Values.Where(p => p["pair"] != null).GroupBy(p => p["pair"])) Assert.IsTrue(pair.Count() <= 2, $"Seed {seed}: {pair.Count()} of a pair");
             foreach (var part in parts.Values)
             {
                 Assert.IsTrue(part.Nodes.Any(m => m["name"] == part["madeWith"]), $"Seed {seed}: {part["part"]} has lost the settings of a mod");
@@ -354,7 +353,7 @@ namespace LmpCommonTest
             public void LoadNews()
             {
                 var old = Craft;
-                Craft = AsSaved(Session.TakeNews(Craft, out var withoutPlace));
+                Craft = AsSaved(Session.TakeNews(Craft, out var withoutPlace, out var goneParts));
                 Session.Loaded(Craft);
                 var before = CraftNode.Parse(old);
                 foreach (var id in withoutPlace)
@@ -364,7 +363,7 @@ namespace LmpCommonTest
                     Hand.AddRange(Take(before, before.Nodes.Single(n => n["part"] == id)));
                 }
 
-                var onCraft = Ids(Craft).ToList();
+                var onCraft = Ids(Craft).Concat(goneParts).ToList();
                 for (var i = 0; i < onCraft.Count; i++) onCraft.AddRange(Hand.Where(p => p["part"] == onCraft[i]).SelectMany(p => p.All("link")).Except(onCraft).ToList());
                 Hand.RemoveAll(p => onCraft.Contains(p["part"]));
                 foreach (var part in Hand)

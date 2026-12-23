@@ -44,6 +44,12 @@ namespace LmpCommon.Craft
         /// </summary>
         public IReadOnlyList<string> WithoutPlace { get; } = new string[0];
 
+        /// <summary>
+        /// Parts on our craft that the other player removed, or that stand elsewhere now with new counterparts. One can hang on a part without a
+        /// place, and must not stay in the hand with it.
+        /// </summary>
+        public IReadOnlyList<string> Gone { get; } = new string[0];
+
         /// <param name="common">The craft before both changes, as our game saves it</param>
         /// <param name="mine">The craft with our changes, as our game saves it</param>
         /// <param name="theirs">The craft with the changes of the other player</param>
@@ -77,6 +83,8 @@ namespace LmpCommon.Craft
             var twins = new HashSet<string>(_families.Values.Distinct().SelectMany(family => TwinsOf(family, _mine)));
             withoutPlace.UnionWith(_mine.Order.Where(id => IsOnlyOurs(id) && !connected.Contains(id) && !twins.Contains(id)));
             WithoutPlace = OuterParts(withoutPlace);
+            Gone = _families.Values.Distinct().Where(f => f.Winner != _mine).SelectMany(f => f.Shared.Where(_mine.Has).Concat(TwinsOf(f, _mine)))
+                .Where(id => !connected.Contains(id)).ToList();
 
             var merged = new CraftNode { Name = others.Name, Values = MergeValues(before.Values, ours.Values, others.Values) };
             merged.Nodes.AddRange(others.Nodes.Where(n => n.Name != CraftParts.Part));

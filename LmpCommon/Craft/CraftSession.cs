@@ -130,16 +130,18 @@ namespace LmpCommon.Craft
         /// The craft to load: the news with the changes on top that we made in the meantime.
         /// </summary>
         /// <param name="withoutPlace">Our new parts that are not in it, see <see cref="CraftMerge.WithoutPlace"/></param>
-        public string TakeNews(string craft, out IReadOnlyList<string> withoutPlace)
+        /// <param name="gone">See <see cref="CraftMerge.Gone"/></param>
+        public string TakeNews(string craft, out IReadOnlyList<string> withoutPlace, out IReadOnlyList<string> gone)
         {
             Observe(craft);
-            withoutPlace = new string[0];
+            withoutPlace = gone = new string[0];
             _loading = _loadingFrom = _received;
             _received = null;
             if (_commonAsSaved == null || !CraftCheck.HasParts(craft)) return _loading;
 
             var merge = new CraftMerge(_commonAsSaved, craft, _loadingFrom);
             withoutPlace = merge.WithoutPlace;
+            gone = merge.Gone;
             return _loading = merge.Craft;
         }
 

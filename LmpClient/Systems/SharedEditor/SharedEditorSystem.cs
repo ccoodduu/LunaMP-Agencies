@@ -281,7 +281,7 @@ namespace LmpClient.Systems.SharedEditor
         private void LoadNews()
         {
             var own = EditorCraft.Save();
-            var news = _session.TakeNews(own, out var withoutPlace);
+            var news = _session.TakeNews(own, out var withoutPlace, out var gone);
             if (CraftCheck.FindFault(news, EditorCraft.HasPart) is string fault)
             {
                 LeaveBecause(fault);
@@ -299,6 +299,7 @@ namespace LmpClient.Systems.SharedEditor
                 if (EditorCraft.TakeOff(id, out var isInHand) is string title)
                     Say($"{_author} was faster at the place of your {title}. It is {(isInHand ? "in your hand" : "beside the craft")}.");
 
+            EditorCraft.ThrowAway(gone);
             if (!Load(news, own)) return;
             _nextLoad = Time.realtimeSinceStartup + BetweenLoads;
             SendChange();
