@@ -71,6 +71,8 @@ namespace LmpTestHarness
             _verbs["approach"] = VesselCommands.Approach;
             _verbs["undock"] = VesselCommands.Undock;
             _verbs["retreat"] = VesselCommands.Retreat;
+            _verbs["sink"] = VesselCommands.Sink;
+            _verbs["crash"] = _ => VesselCommands.Crash();
             _verbs["distance"] = VesselCommands.Distance;
             _verbs["distances"] = _ => VesselCommands.Distances();
             _verbs["ports"] = _ => VesselCommands.Ports();
@@ -96,6 +98,9 @@ namespace LmpTestHarness
             _verbs["warpto"] = ClockCommands.WarpTo;
             _verbs["clock"] = _ => ClockCommands.Clock();
             _verbs["behind"] = ClockCommands.Behind;
+            _verbs["hang"] = ClockCommands.Hang;
+            _verbs["slow"] = ClockCommands.Slow;
+            _verbs["goback"] = GoBackCommands.Run;
             _verbs["acceptdocking"] = AgencyCommands.AcceptDocking;
             _verbs["losepermission"] = DockingFaults.LosePermission;
             _verbs["breakoff"] = DockingFaults.BreakOff;
@@ -143,6 +148,7 @@ namespace LmpTestHarness
         public void Update()
         {
             EvaRecorder.Record();
+            ClockCommands.HangIfAsked();
             if (Time.unscaledTime < _nextPoll) return;
             _nextPoll = Time.unscaledTime + 0.1f;
 

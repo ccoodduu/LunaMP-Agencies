@@ -23,6 +23,10 @@ namespace Server.Settings.Definition
         [XmlComment(Value = "Interval in ms at which internal LMP structures (Subspaces, Vessels, Scenario files, ...) will be backed up to a file")]
         public int BackupIntervalMs { get; set; } = 30000;
 
+        [XmlComment(Value = "Every so many minutes, while somebody plays, the server saves the whole universe as a restore point in the folder RestorePoints, " +
+                            "also when it starts and when the last player has left. /goback returns to one. 0 = only those that you make with /savepoint")]
+        public int RestorePointMinutesInterval { get; set; } = 15;
+
         [XmlComment(Value = "Interval to force a garbage collection and reduce the memory usage. Specify this value in minutes. 0 = deactivated. " +
                             "Combined with the runtime's System.GC.RetainVM=false / ConserveMemory=9 settings, each forced collection returns " +
                             "decommitted heap segments to the OS, so this also controls how often the working set drops back to its baseline. " +

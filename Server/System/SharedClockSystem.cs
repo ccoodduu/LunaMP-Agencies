@@ -8,6 +8,7 @@ using Server.Log;
 using Server.Server;
 using Server.Settings.Structures;
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -30,6 +31,24 @@ namespace Server.System
         public static void Reset()
         {
             lock (ClockLock) _clock = new SharedClock(WarpContext.LatestSubspace.Time);
+        }
+
+        /// <summary>The clock stands still at this time until these players are back.</summary>
+        public static void Hold(IEnumerable<string> players, double time)
+        {
+            if (!Enabled) return;
+            lock (ClockLock)
+            {
+                _clock.Hold(players, time, Now);
+                FollowClock();
+            }
+        }
+
+        /// <summary>Who joins must know before the first scene whether the clock runs.</summary>
+        public static void SendState(ClientStructure client)
+        {
+            if (!Enabled) return;
+            lock (ClockLock) MessageQueuer.SendToClient<WarpSrvMsg>(client, Describe());
         }
 
         public static void HandleRequest(ClientStructure client, SharedClockRequestMsgData request)
@@ -85,7 +104,7 @@ namespace Server.System
                     _clock.Join(player);
                     return true;
                 case SharedClockAction.Propose:
-                    return _clock.Propose(player, request.Rate, request.Target, now);
+                    return _clock.Propose(player, request.Rate, request.Target, now, request.Physics);
                 case SharedClockAction.Accept:
                     return _clock.Accept(player, request.Id, now);
                 case SharedClockAction.Decline:
@@ -96,6 +115,12 @@ namespace Server.System
                     return _clock.Wish(player, request.Rate, now);
                 case SharedClockAction.Limit:
                     return _clock.Limit(player, request.Rate, now);
+                case SharedClockAction.PhysicsLimit:
+                    return _clock.PhysicsLimit(player, request.Rate, now);
+                case SharedClockAction.Back:
+                    return _clock.Back(player, now);
+                case SharedClockAction.GoOn:
+                    return _clock.GoOn(player, now);
                 default:
                     return false;
             }
@@ -113,10 +138,14 @@ namespace Server.System
             if (before != _clock.State)
                 LunaLog.Debug($"Shared clock: {before} to {_clock.State}, asked by {_clock.Proposer}, {_clock.Notice} {string.Join(", ", _clock.NoticePlayers)}");
 
+            MessageQueuer.SendToAllClients<WarpSrvMsg>(Describe());
+        }
+
+        private static SharedClockStateMsgData Describe()
+        {
             var msgData = ServerContext.ServerMessageFactory.CreateNewMessageData<SharedClockStateMsgData>();
             msgData.Info = _clock.Describe(++_revision);
-
-            MessageQueuer.SendToAllClients<WarpSrvMsg>(msgData);
+            return msgData;
         }
     }
 }

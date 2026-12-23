@@ -56,6 +56,7 @@ namespace Server.Client
                     AboardSystem.Leave(client);
                     WarpSystem.RemoveSubspace(client.Subspace);
                     SharedClockSystem.Leave(client);
+                    QuicksaveSystem.Leave(client);
                 }
 
                 try

@@ -1,4 +1,5 @@
 ﻿using Server.Command.Command.Base;
+using Server.Log;
 
 namespace Server.Command.Command
 {
@@ -7,15 +8,24 @@ namespace Server.Command.Command
         //Executes the RestartServerCommand
         public override bool Execute(string commandArgs)
         {
+            if (!Supervisor.IsPresent)
+            {
+                LunaLog.Error("This server cannot restart itself, because it runs in a debugger.");
+                return false;
+            }
+
             //Restart server
-            RestartServer();
+            _ = MainServer.RestartAsync("Server is restarting");
             return true;
         }
+    }
 
-        //Restarts the server
-        private static void RestartServer()
+    public class StopServerCommand : SimpleCommand
+    {
+        public override bool Execute(string commandArgs)
         {
-            _ = MainServer.RestartAsync();
+            _ = MainServer.ExitAsync();
+            return true;
         }
     }
 }

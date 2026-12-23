@@ -139,7 +139,7 @@ namespace LmpClient.Systems.VesselFlightStateSys
         {
             Profiler.BeginSample(nameof(SendFlightState));
 
-            if (FlightStateSystemReady && TimeToSendFlightStateUpdate && !VesselCommon.IsSpectating && !FlightGlobals.ActiveVessel.isEVA)
+            if (FlightStateSystemReady && TimeToSendFlightStateUpdate && !VesselCommon.IsSpectating && !FlightGlobals.ActiveVessel.isEVA && !WarpSystem.Singleton.SharedWarp.StandsStill)
             {
                 MessageSender.SendCurrentFlightState();
                 LastVesselFlightStateSentTime = LunaComputerTime.UtcNow;
@@ -219,7 +219,7 @@ namespace LmpClient.Systems.VesselFlightStateSys
         private static bool FlightStateUpdateIsTooOld(VesselFlightStateUpdate update)
         {
             var maxInterpolationTime = WarpSystem.Singleton.SubspaceIsEqualOrInThePast(update.SubspaceId) ?
-                TimeSpan.FromMilliseconds(SettingsSystem.ServerSettings.VesselUpdatesMsInterval).TotalSeconds * 2
+                TimeSpan.FromMilliseconds(SettingsSystem.ServerSettings.VesselUpdatesMsInterval).TotalSeconds * 2 * WarpSystem.Singleton.SharedWarp.PhysicsRate
                 : double.MaxValue;
 
             return update.GameTimeStamp < TimeSyncSystem.UniversalTime - maxInterpolationTime;
