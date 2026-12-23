@@ -1,4 +1,5 @@
-﻿using LmpClient.Events;
+﻿using KSP.Localization;
+using LmpClient.Events;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
 using UnityEngine;
@@ -7,6 +8,13 @@ namespace LmpClient.Extensions
 {
     public static class VesselExtension
     {
+        /// <summary>
+        /// A craft that comes with KSP is called "#autoLOC_501248" until somebody renames it. The server, its website and Discord cannot
+        /// translate that.
+        /// </summary>
+        public static string ReadableName(this Vessel vessel) =>
+            vessel.vesselName != null && vessel.vesselName.StartsWith("#autoLOC") ? Localizer.Format(vessel.vesselName) : vessel.vesselName;
+
         /// <summary>
         /// Returns true or false in case the vessel is an asteroid or a comet
         /// </summary>

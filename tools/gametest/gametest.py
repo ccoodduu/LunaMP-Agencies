@@ -1712,8 +1712,10 @@ def goals(games):
     before = len(host.send("logbook")["log"])
     to_orbit(host, 120)
     to_orbit(guest, 120)
-    names = {game.name: active(game)["name"] for game in games}
     rendezvous(host, guest)
+    names = {game.name: see(other, active(game)["id"])["name"] for game, other in ((host, guest), (guest, host))}
+    if any(name.startswith("#") for name in names.values()):
+        raise AssertionError(f"these names need a translation that the server does not have: {names}")
     set_type(games, active(guest)["id"], "Lander")
     agree(games, "both see two vessels", 20, two_vessels)
     dock(guest, active(host)["id"])
@@ -1740,7 +1742,10 @@ def goals(games):
     before = len(host.send("logbook")["log"])
     crew = launch(host, "VAB/Jumping Flea.craft", "Runway")
     host.send("explode")
-    wait("the death is in the log", 20, lambda: any("lost" in line for line in news(guest.send("logbook"), before)), guest)
+    try:
+        wait("the death is in the log", 20, lambda: any("lost" in line for line in news(guest.send("logbook"), before)), guest)
+    except TimeoutError as error:
+        raise TimeoutError(f"{error}: {host.send('agency')['kerbals']}, crew {crew}") from None
     lines = news(guest.send("logbook"), before)
     print(f"     {lines}")
     if [line for line in lines if "lost" in line] != [f"Player{host.name} lost {kerbal}" for kerbal in crew]:
