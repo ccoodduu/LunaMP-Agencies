@@ -16,6 +16,11 @@ namespace LmpClient.Harmony
         private static Guid kerbalVesselId = Guid.Empty;
         private static string kerbalName;
 
+        /// <summary>
+        /// KSP destroys the vessel of the kerbal while it boards. That is no loss that the others have to hear of
+        /// </summary>
+        internal static bool IsBoarding(Guid vesselId) => vesselId == kerbalVesselId;
+
         [HarmonyPrefix]
         private static void PrefixProceedAndBoard(KerbalEVA __instance)
         {

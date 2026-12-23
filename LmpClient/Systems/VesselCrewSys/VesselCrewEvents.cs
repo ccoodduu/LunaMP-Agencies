@@ -1,4 +1,5 @@
 using LmpClient.Base;
+using LmpClient.Systems.Aboard;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.VesselProtoSys;
@@ -18,11 +19,14 @@ namespace LmpClient.Systems.VesselCrewSys
             if (LmpClient.Systems.Agency.ToolingClient.IsBoarding(kerbalId)) return;
             LunaLog.Log("Crew boarding detected!");
 
-            VesselRemoveSystem.Singleton.MessageSender.SendVesselRemove(kerbalId, false, "Kerbal boarded vessel");
-            LockSystem.Singleton.ReleaseAllVesselLocks(new[] { kerbalName }, kerbalId);
+            var vesselId = vessel.id;
             VesselRemoveSystem.Singleton.KillVessel(kerbalId, true, "Killing kerbal-vessel as it boarded a vessel");
-
-            VesselProtoSystem.Singleton.MessageSender.SendVesselMessage(vessel, true, "Crew boarded");
+            AboardSystem.Singleton.WhenInside(() =>
+            {
+                VesselRemoveSystem.Singleton.MessageSender.SendVesselRemove(kerbalId, true, "Kerbal boarded vessel", vesselId);
+                LockSystem.Singleton.ReleaseAllVesselLocks(new[] { kerbalName }, kerbalId);
+                VesselProtoSystem.Singleton.MessageSender.SendVesselMessage(FlightGlobals.FindVessel(vesselId), false, "Crew boarded");
+            });
         }
 
         /// <summary>

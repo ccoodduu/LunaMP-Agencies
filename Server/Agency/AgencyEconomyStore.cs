@@ -1171,6 +1171,7 @@ namespace Server.Agency
                     var removal = ServerContext.ServerMessageFactory.CreateNewMessageData<VesselRemoveMsgData>();
                     removal.VesselId = removed;
                     removal.Reason = "Authoritative economy settlement";
+                    removal.BoardedVesselId = command.Operation == EconomyOperation.BoardEva ? command.ParentVesselId : Guid.Empty;
                     foreach (var held in LockSystem.LockQuery.GetAllLocks().Where(l => l.VesselId == removed).ToArray())
                     {
                         if (!LockSystem.ReleaseLock(held)) continue;

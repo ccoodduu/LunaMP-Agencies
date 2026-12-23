@@ -2958,29 +2958,40 @@ def unheard(games):
 
 
 def in_order(frames, column):
-    """What a column of the recorded frames shows, one entry for each change: how often, how long, and what."""
+    """What a column of recorded frames shows, one entry for each change: what, in how many frames, and how long."""
     runs = []
-    for frame in frames:
+    for number, frame in enumerate(frames):
         if not runs or runs[-1][0] != frame[column]:
-            runs.append([frame[column], frame[0], 0])
-        runs[-1][2] += 1
-    ends = [run[1] for run in runs[1:]] + [frames[-1][0]]
-    return [f"{what} {count}x {(end - start) * 1000:.0f} ms" for (what, start, count), end in zip(runs, ends)]
+            runs.append((frame[column], number))
+    ends = [first for _, first in runs[1:]] + [len(frames) - 1]
+    return [(what, end - first, round((frames[end][0] - frames[first][0]) * 1000)) for (what, first), end in zip(runs, ends)]
 
 
-def largest_step(frames, column):
-    """The largest distance between the places in two frames after each other, and which frames."""
-    return max(((round(math.dist(a[column], b[column]), 2), i) for i, (a, b) in enumerate(zip(frames, frames[1:])) if a[column] and b[column]),
-               default=(0, 0))
+def degrees(one, other):
+    return math.degrees(math.acos(max(-1, min(1, sum(a * b for a, b in zip(one, other))))))
+
+
+def cuts(frames):
+    """Where the view was somewhere else in the next frame, not on the way there: how far, how many degrees, after how many ms, and the cameras."""
+    found = []
+    for (start, camera, place, direction, _, _), (end, next_camera, next_place, next_direction, _, _) in zip(frames, frames[1:]):
+        step, turn, seconds = math.dist(place, next_place), degrees(direction, next_direction), end - start
+        if step > max(0.6, 15 * seconds) or turn > max(15, 500 * seconds):
+            found.append((round(step, 2), round(turn), round(seconds * 1000), camera, next_camera))
+    return found
 
 
 def hatch(games):
-    """B goes outside through a hatch of FreeIva and comes back through it. Needs --mods FreeIva,ModuleManager."""
+    """B goes outside through a hatch of FreeIva and comes back through it. B's view never jumps, and A sees the kerbal in one place in every
+    frame: at the hatch, never in its seat, never twice and never nowhere. Needs --mods FreeIva,ModuleManager."""
     pilot, passenger = games
     station = station_with_both(games)
     kerbal = passenger.send("aboard")["own"]
     walk(pilot, 1)
+    place = pilot.send("aboard")["feet"]
     walk(passenger, 0.5)
+    rebuilds = pilot.log.read_text(errors="replace").count(f"Reloading vessel {station}")
+    mistakes = []
 
     def recorded(what, how, seconds):
         for game in games:
@@ -2990,19 +3001,35 @@ def hatch(games):
         time.sleep(seconds)
         frames = {g.name: g.send("followed") for g in games}
         (pilot.run_dir / f"hatch {what}.json").write_text(json.dumps(frames))
-        for name, seen in frames.items():
-            print(f"     {what}, {name}: {', '.join(in_order(seen, 4))}; {', '.join(in_order(seen, 1))}; largest step of the kerbal "
-                  f"{largest_step(seen, 5)}, of the view {largest_step(seen, 2)}, of its direction {largest_step(seen, 3)}")
-        return frames
+        jumps = cuts(frames[passenger.name])
+        seen = in_order(frames[pilot.name], 4)
+        print(f"     {what}: {passenger.name} looks from {in_order(frames[passenger.name], 1)}, the view jumps {len(jumps)} times {jumps}; "
+              f"{pilot.name} sees the kerbal {seen}")
+        if jumps:
+            mistakes.append(f"{what}: the view jumps: {jumps}")
+        if [where for where, _, _ in seen] != (["inside", "outside"] if what == "out" else ["outside", "inside"]):
+            mistakes.append(f"{what}: {pilot.name} sees the kerbal {seen}")
+        inside = [frame[5] for frame in frames[pilot.name] if frame[4] == "inside"]
+        away = max((math.dist(p, inside[0 if what == "out" else -1]) for p in inside), default=0)
+        print(f"     {what}: inside, {pilot.name} sees the kerbal at most {away:.2f} m from the hatch")
+        if away > 0.8:
+            mistakes.append(f"{what}: {pilot.name} sees the kerbal {away:.2f} m from the hatch")
 
     exits = [i for i, h in enumerate(passenger.send("freeiva", "hatches")) if h["outside"]]
-    print(f"     {len(exits)} hatches lead outside")
     passenger.send("freeiva", "gohatch", exits[0])
     time.sleep(2)
     recorded("out", lambda: passenger.send("freeiva", "open", exits[0]), 5)
-    print(f"     {active(passenger)['type']} {active(passenger)['name']}")
-    recorded("in", lambda: passenger.send("hold", "EVA_Board", 0.2), 5)
-    print(f"     {active(passenger)['type']} {active(passenger)['name']} {passenger.send('freeiva', 'state')}")
+    if active(passenger)["type"] != "EVA":
+        raise AssertionError(f"{passenger.name} is not outside: {active(passenger)}")
+    recorded("in", lambda: passenger.send("hold", "EVA_Board", 0.1), 5)
+    if active(passenger)["id"] != station or passenger.send("freeiva", "state")["buckled"]:
+        raise AssertionError(f"{passenger.name} does not stand inside: {active(passenger)}, {passenger.send('freeiva', 'state')}")
+    sees_the_other({g.name: g.send("aboard") for g in games}, passenger, pilot)
+    stays_there(pilot, place)
+    if (built := pilot.log.read_text(errors="replace").count(f"Reloading vessel {station}") - rebuilds) != 0:
+        mistakes.append(f"{pilot.name} built the station again {built} times")
+    if mistakes:
+        raise AssertionError("; ".join(mistakes))
 
 
 def onekerbal(games):

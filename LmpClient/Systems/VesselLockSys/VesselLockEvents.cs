@@ -1,6 +1,7 @@
 ﻿using LmpClient.Base;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
+using LmpClient.Systems.VesselRemoveSys;
 using LmpClient.VesselUtilities;
 using LmpCommon.Locks;
 using System.Linq;
@@ -198,7 +199,7 @@ namespace LmpClient.Systems.VesselLockSys
                     break;
                 case LockType.UnloadedUpdate:
                 case LockType.Update:
-                    if (HighLogic.LoadedScene < GameScenes.FLIGHT || VesselCommon.IsSpectating) return;
+                    if (HighLogic.LoadedScene < GameScenes.FLIGHT || VesselCommon.IsSpectating || VesselRemoveSystem.Singleton.VesselWillBeKilled(lockDefinition.VesselId)) return;
 
                     var vessel = FlightGlobals.FindVessel(lockDefinition.VesselId);
                     if (vessel != null)

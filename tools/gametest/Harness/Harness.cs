@@ -584,5 +584,18 @@ namespace LmpTestHarness
             private static void Postfix(KeyBinding __instance, ref bool __result) =>
                 __result |= Held.TryGetValue(__instance, out var hold) && Time.frameCount == hold.FirstFrame;
         }
+
+        [HarmonyPatch(typeof(KeyBinding), nameof(KeyBinding.GetKeyUp))]
+        private static class ReleasedKeys
+        {
+            private static readonly Dictionary<KeyBinding, (int Pressed, int Released)> Released = new Dictionary<KeyBinding, (int, int)>();
+
+            private static void Postfix(KeyBinding __instance, ref bool __result)
+            {
+                if (!Held.TryGetValue(__instance, out var hold) || Time.unscaledTime < hold.Until) return;
+                if (!Released.TryGetValue(__instance, out var last) || last.Pressed != hold.FirstFrame) Released[__instance] = last = (hold.FirstFrame, Time.frameCount);
+                __result |= last.Released == Time.frameCount;
+            }
+        }
     }
 }

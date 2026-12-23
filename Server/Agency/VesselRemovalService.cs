@@ -154,7 +154,7 @@ namespace Server.Agency
         private static VesselRemoveMsgData Build(Guid id, string reason, bool killList)
         {
             var message = ServerContext.ServerMessageFactory.CreateNewMessageData<VesselRemoveMsgData>();
-            message.VesselId = id; message.AddToKillList = killList; message.Reason = reason;
+            message.VesselId = id; message.AddToKillList = killList; message.Reason = reason; message.BoardedVesselId = Guid.Empty;
             return message;
         }
 

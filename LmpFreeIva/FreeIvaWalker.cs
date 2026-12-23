@@ -63,6 +63,18 @@ namespace LmpFreeIva
             _setCurrentPart(part.internalModel);
         }
 
+        public bool IsComingIn => Passage.IsComingIn;
+
+        /// <summary>
+        /// Gives the body a speed towards where the player looks. FreeIva slows it down again
+        /// </summary>
+        internal void FloatOn(float speed)
+        {
+            var addon = _instance();
+            if ((bool)_buckled.GetValue(addon)) return;
+            ((Component)_controller.GetValue(addon)).GetComponent<Rigidbody>().velocity = InternalCamera.Instance.transform.forward * speed;
+        }
+
         public void MoveHatch(Part part, int index, bool open) => Hatches.Move(part, index, open);
 
         public bool TryGetHeldProp(out Part part, out int index) => Props.TryGetHeld(out part, out index);

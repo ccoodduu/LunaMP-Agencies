@@ -19,9 +19,11 @@ namespace LmpFreeIva
         {
             try
             {
-                AboardSystem.Walker = new FreeIvaWalker();
+                var walker = new FreeIvaWalker();
+                AboardSystem.Walker = walker;
                 OthersAreTaken.Patch();
                 Hatches.Patch();
+                Passage.Patch(walker);
             }
             catch (Exception e)
             {

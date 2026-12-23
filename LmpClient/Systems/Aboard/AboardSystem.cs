@@ -34,6 +34,16 @@ namespace LmpClient.Systems.Aboard
         private const float WaitForKerbal = 3f;
 
         /// <summary>
+        /// How long the kerbal on EVA of a player who left our vessel may take to arrive
+        /// </summary>
+        private const float WaitForEva = 2f;
+
+        /// <summary>
+        /// How long the own kerbal may need to stand inside after it came through a hatch
+        /// </summary>
+        private const float LongestWayIn = 1f;
+
+        /// <summary>
         /// Two games never have two vessels at exactly the same distance. Closer than this, the vessels could be inside each other
         /// when another player begins to fly one of them.
         /// </summary>
@@ -41,6 +51,11 @@ namespace LmpClient.Systems.Aboard
 
         private readonly Dictionary<string, PlayerAboard> _others = new Dictionary<string, PlayerAboard>();
         private readonly Dictionary<string, KerbalBody> _bodies = new Dictionary<string, KerbalBody>();
+
+        /// <summary>
+        /// The kerbals of the players who left our vessel, and since when
+        /// </summary>
+        private readonly Dictionary<string, float> _leaving = new Dictionary<string, float>();
         private readonly AvatarMemory _memory = new AvatarMemory();
 
         /// <summary>
@@ -60,6 +75,11 @@ namespace LmpClient.Systems.Aboard
         /// </summary>
         private Guid _kerbalVessel;
         private float? _kerbalLeftAt;
+
+        /// <summary>
+        /// The own kerbal left the vessel and is not ready outside yet
+        /// </summary>
+        private bool _isGoingOutside;
 
         /// <summary>
         /// Null outside the cabin
@@ -130,6 +150,7 @@ namespace LmpClient.Systems.Aboard
             GameEvents.onAttemptTransfer.Remove(AttemptTransfer);
             _others.Clear();
             _bodies.Clear();
+            _leaving.Clear();
             _hatches.Clear();
             _memory.Clear();
             Requests.Clear();
@@ -224,6 +245,7 @@ namespace LmpClient.Systems.Aboard
         /// </summary>
         private bool KerbalIsAway(Vessel vessel, string own)
         {
+            _isGoingOutside = false;
             if (own == null) return false;
             if (IsCrew(vessel, own))
             {
@@ -235,7 +257,8 @@ namespace LmpClient.Systems.Aboard
 
             var other = FlightGlobals.VesselsLoaded.FirstOrDefault(v => v != vessel && IsCrew(v, own));
             // KSP goes there itself as soon as the kerbal is ready, also with the pilot.
-            if (other != null && other.isEVA) return true;
+            _isGoingOutside = other != null && other.isEVA;
+            if (_isGoingOutside) return true;
             if (!VesselCommon.IsSpectating) return false;
 
             if (other == null)
@@ -310,6 +333,8 @@ namespace LmpClient.Systems.Aboard
             var own = OwnKerbal;
             var away = KerbalIsAway(vessel, own);
             if (vessel != CurrentVessel) return;
+            // Outside, the others do not have the kerbal yet, so its body stays where it is. Inside, it does not stand at its place yet.
+            if (_isGoingOutside || IsComingIn) return;
 
             if (!away) _place = PlaceInCabin();
             var place = own == null || away ? new Place() : _place.GetValueOrDefault();
@@ -325,6 +350,29 @@ namespace LmpClient.Systems.Aboard
             _reportedAt = Time.realtimeSinceStartup;
             _reportedSeat = seat;
             _reportedPosture = posture;
+        }
+
+        /// <summary>
+        /// Tells the others that our kerbal came in, once it stands behind the hatch. They hear first where that is.
+        /// </summary>
+        public void WhenInside(Action tellOthers)
+        {
+            var latest = Time.realtimeSinceStartup + LongestWayIn;
+            CoroutineUtil.StartConditionRoutine("WhenInside", () =>
+            {
+                ReportPlace();
+                tellOthers();
+            }, () => Walker == null || !IsComingIn && CurrentVessel != null || Time.realtimeSinceStartup > latest, float.MaxValue);
+        }
+
+        private static bool IsComingIn
+        {
+            get
+            {
+                var isComingIn = false;
+                WithWalker(w => isComingIn = w.IsComingIn);
+                return isComingIn;
+            }
         }
 
         private static Place? PlaceInCabin()
@@ -382,6 +430,7 @@ namespace LmpClient.Systems.Aboard
             var vessel = CurrentVessel;
             if (vessel == null || state.VesselId != vessel.id)
             {
+                if (_others.TryGetValue(state.PlayerName, out var left)) _leaving[left.KerbalName] = Time.realtimeSinceStartup;
                 _others.Remove(state.PlayerName);
                 return;
             }
@@ -392,7 +441,9 @@ namespace LmpClient.Systems.Aboard
                     MessageSender.SendHatch(vessel.id, hatch.Key.Key, hatch.Key.Value, hatch.Value);
             if (!_others.ContainsKey(state.PlayerName)) Props.SendAll();
 
-            _others[state.PlayerName] = new PlayerAboard(state);
+            _others.TryGetValue(state.PlayerName, out var earlier);
+            _others[state.PlayerName] = new PlayerAboard(state, earlier);
+            _leaving.Remove(state.KerbalName);
             var kerbal = vessel.GetVesselCrew().FirstOrDefault(k => k.name == state.KerbalName);
             if (kerbal != null && state.KerbalName != OwnKerbal && state.Posture == AboardPosture.Seated)
                 CrewSeats.Seat(vessel, kerbal, new CrewSeat(state.PartFlightId, state.SeatIndex));
@@ -407,6 +458,7 @@ namespace LmpClient.Systems.Aboard
             {
                 _others.Clear();
                 _bodies.Clear();
+                _leaving.Clear();
                 return;
             }
 
@@ -422,7 +474,12 @@ namespace LmpClient.Systems.Aboard
 
             foreach (var name in _bodies.Keys.Where(k => !_others.Values.Any(o => o.KerbalName == k && o.Posture != AboardPosture.Seated)).ToList())
             {
-                if (_bodies[name].Exists) _bodies[name].BackToSeat();
+                if (_bodies[name].Exists)
+                {
+                    if (_leaving.TryGetValue(name, out var since) && Time.realtimeSinceStartup < since + WaitForEva) continue;
+                    _bodies[name].BackToSeat();
+                }
+
                 _bodies.Remove(name);
             }
         }
