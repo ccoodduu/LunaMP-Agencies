@@ -14,6 +14,7 @@ using LmpClient.VesselUtilities;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace LmpClient.Systems.VesselProtoSys
 {
@@ -209,6 +210,14 @@ namespace LmpClient.Systems.VesselProtoSys
             => scene == GameScenes.SPACECENTER || scene == GameScenes.EDITOR;
 
         /// <summary>
+        /// Whether a split that made this vessel, or took parts of it before the given time, is still to come here. It waits for the moment
+        /// that we show of the vessel, and the others for our clock.
+        /// </summary>
+        public static bool SplitIsWaiting(Guid vesselId, double gameTime) =>
+            VesselUndockSystem.Singleton.VesselUndocks.Values.Any(q => q.Any(u => u.NewVesselId == vesselId || u.VesselId == vesselId && u.GameTime <= gameTime)) ||
+            VesselDecoupleSystem.Singleton.VesselDecouples.Values.Any(q => q.Any(d => d.NewVesselId == vesselId || d.VesselId == vesselId && d.GameTime <= gameTime));
+
+        /// <summary>
         /// Check vessels that must be loaded
         /// </summary>
         public void CheckVesselsToLoad()
@@ -256,6 +265,8 @@ namespace LmpClient.Systems.VesselProtoSys
                         VesselDecoupleSystem.Singleton.HandleReceivedDecouples();
                         existingVessel = FlightGlobals.FindVessel(vesselProto.VesselId);
                     }
+                    if (SplitIsWaiting(vesselProto.VesselId, vesselProto.GameTime)) continue;
+
                     var willUseProtoSwap = protoSwapEligible && existingVessel != null && !vesselProto.ForceReload;
 
                     if (!willUseProtoSwap && expensiveReloadsRemaining <= 0)

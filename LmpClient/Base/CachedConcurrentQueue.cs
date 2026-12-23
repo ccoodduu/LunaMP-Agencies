@@ -1,5 +1,7 @@
 ﻿using System.Collections.Concurrent;
 using LmpCommon.Message.Interface;
+using System;
+using System.Linq;
 
 namespace LmpClient.Base
 {
@@ -36,6 +38,8 @@ namespace LmpClient.Base
         {
             return Queue.TryPeek(out result);
         }
+
+        public bool Any(Func<T, bool> condition) => Queue.Any(condition);
 
         public virtual void Clear()
         {
