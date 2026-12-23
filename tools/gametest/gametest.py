@@ -4649,8 +4649,9 @@ def voice(games):
         voice_on([listener])
         if silence_between(speaker, listener, f"{speaker.name} turned voice off"):
             raise AssertionError("sent while voice is off")
+        speaker.send("stand", 5, 0, kerbals[listener.name])
         voice_on(games)
-        expect_voice("both turned it on again", hear(listener, speaker), listener, 0.4 if radio else loudness_at(place["distance"]), radio)
+        expect_voice("both turned it on again, 5 m away", hear(listener, speaker), listener, loudness_at(5), False)
 
         restart_server(games, Voice="false")
         time.sleep(2)
