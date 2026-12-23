@@ -41,6 +41,7 @@ namespace LmpTestHarness
             _verbs["connect"] = Connect;
             _verbs["disconnect"] = _ => { MainSystem.Singleton.DisconnectFromGame(); return null; };
             _verbs["scene"] = LoadScene;
+            _verbs["assemblies"] = AssemblyCommands.ListWhileMaking;
             _verbs["launch"] = Launch;
             _verbs["crewhome"] = _ => { SendCrewHome(); return null; };
             _verbs["lose"] = a => { HighLogic.CurrentGame.CrewRoster[a[0]].StartRespawnPeriod(); return null; };

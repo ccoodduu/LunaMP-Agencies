@@ -21,7 +21,7 @@ internet and with the full mod set wait for the PCs (after Christmas); they are 
 9. [ ] A parachute on another player's rocket that was packed again does not open a second time there.
 10. [ ] The claw: grabbing and releasing another player's vessel.
 11. [x] `AgencyVisibility.ClearHiddenSelection` goes to the space center without saving and may show vessels that are gone.
-12. [ ] A crash (exit code 9) while a flight loads, seen once. The next one leaves its log in the run folder.
+12. [x] A crash (exit code 9) while a flight loads, seen twice.
 
 ## Should: features
 

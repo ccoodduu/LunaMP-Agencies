@@ -10,6 +10,12 @@ namespace LmpCommon.Xml
 {
     public class LunaXmlSerializer
     {
+        /// <summary>
+        /// The first serializer of a type makes an assembly. Call this on the main thread for a type that another thread reads later,
+        /// so that no assembly appears while the game lists them all
+        /// </summary>
+        public static void Prepare<T>() => _ = new XmlSerializer(typeof(T));
+
         #region Read
 
         public static T ReadXmlFromPath<T>(string path) where T : class, new()
