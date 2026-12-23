@@ -1,10 +1,12 @@
-﻿using System;
+﻿using Lidgren.Network;
+using System;
 using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text.RegularExpressions;
+using System.Threading;
 
 #pragma warning disable SYSLIB0014
 
@@ -36,6 +38,16 @@ namespace LmpCommon
                 //This fails on macOS High Sierra
                 return false;
             }
+        }
+
+        /// <summary>
+        /// Starts Lidgren. Right after a failed connection it is still ending the last one, and Start() does nothing then.
+        /// </summary>
+        public static void StartAndWait(this NetPeer peer)
+        {
+            while (peer.Status == NetPeerStatus.ShutdownRequested) Thread.Sleep(10);
+            if (peer.Status == NetPeerStatus.NotRunning) peer.Start();
+            while (peer.Status != NetPeerStatus.Running) Thread.Sleep(10);
         }
 
         public static IPAddress GetOwnInternalIPv4Address()
