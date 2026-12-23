@@ -1,0 +1,109 @@
+using LmpCommon.Hosting;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System;
+using System.IO;
+using System.Linq;
+
+namespace LmpCommonTest
+{
+    [TestClass]
+    public class ServerFolderTest
+    {
+        private string _path;
+        private ServerFolder _folder;
+
+        [TestInitialize]
+        public void Create()
+        {
+            _path = Path.Combine(Path.GetTempPath(), "LmpServerFolder " + Guid.NewGuid());
+            Directory.CreateDirectory(_path);
+            _folder = new ServerFolder(_path);
+        }
+
+        [TestCleanup]
+        public void Delete() => Directory.Delete(_path, true);
+
+        [TestMethod]
+        public void ANewFolderGetsNameAndPasswordAndIsNotInThePublicList()
+        {
+            Assert.IsTrue(_folder.IsNew);
+            Assert.AreEqual("", _folder.Password);
+            _folder.Prepare("Jeb & Bill's <server>", "a<b&\"c\"");
+            Assert.IsFalse(_folder.IsNew);
+            Assert.AreEqual("a<b&\"c\"", _folder.Password);
+            StringAssert.Contains(File.ReadAllText(Path.Combine(_path, "Config", "GeneralSettings.xml")), "Jeb &amp; Bill's &lt;server&gt;");
+            StringAssert.Contains(File.ReadAllText(Path.Combine(_path, "Config", "MasterServerSettings.xml")), "<RegisterWithMasterServer>false<");
+        }
+
+        [TestMethod]
+        public void WhatIsThereIsNeverWrittenOver()
+        {
+            Directory.CreateDirectory(Path.Combine(_path, "Config"));
+            var master = Path.Combine(_path, "Config", "MasterServerSettings.xml");
+            File.WriteAllText(master, "mine");
+            _folder.Prepare("one", "first");
+            Assert.AreEqual("mine", File.ReadAllText(master));
+            _folder.Prepare("two", "second");
+            Assert.AreEqual("first", _folder.Password);
+
+            var other = new ServerFolder(Path.Combine(_path, "other"));
+            Directory.CreateDirectory(Path.Combine(other.Location, "Universe"));
+            Assert.IsFalse(other.IsNew);
+            other.Prepare("three", "third");
+            Assert.IsFalse(Directory.Exists(Path.Combine(other.Location, "Config")));
+        }
+
+        [TestMethod]
+        public void OnlyOneServerCanTakeTheFolderAndItIsFoundWhileItRuns()
+        {
+            Assert.IsNull(_folder.Find());
+            Assert.IsTrue(_folder.TryTake(out var held));
+            using (held)
+            {
+                Assert.IsFalse(new ServerFolder(_path).TryTake(out _));
+                Assert.IsFalse(_folder.Find().Ready, "it has not said anything yet");
+
+                _folder.Tell(new RunningServer { Game = @"C:\Games=1\KSP", Start = "abc", Port = 8801, Ready = true });
+                _folder.Tell(new RunningServer { Game = @"C:\Games=2\KSP", Start = "abc", Port = 8802, Ready = true });
+                var server = _folder.Find();
+                Assert.AreEqual((@"C:\Games=2\KSP", "abc", 8802, true), (server.Game, server.Start, server.Port, server.Ready));
+            }
+
+            Assert.IsNull(_folder.Find(), "what a server left behind that is gone does not count");
+        }
+
+        [TestMethod]
+        public void ARequestToStopIsForOneStartOnly()
+        {
+            _folder.TryTake(out var held);
+            using (held)
+            {
+                _folder.AskToStop("old");
+                _folder.AskToStop("new");
+                _folder.RemoveOldRequests("new");
+                Assert.IsTrue(_folder.IsAskedToStop("new"));
+                Assert.IsFalse(_folder.IsAskedToStop("old"));
+                Assert.IsFalse(_folder.IsAskedToStop(""));
+                _folder.RemoveOldRequests("");
+                Assert.IsFalse(_folder.IsAskedToStop("new"));
+            }
+        }
+
+        [TestMethod]
+        public void TheEndOfTheNewestLogIsShown()
+        {
+            Assert.AreEqual(0, _folder.LastLogLines(3, DateTime.MinValue).Count);
+            var logs = Directory.CreateDirectory(Path.Combine(_path, "logs")).FullName;
+            File.WriteAllText(Path.Combine(logs, "lmpserver_1.log"), "old");
+            File.SetLastWriteTimeUtc(Path.Combine(logs, "lmpserver_1.log"), DateTime.UtcNow.AddMinutes(-5));
+            Assert.AreEqual(0, _folder.LastLogLines(3, DateTime.UtcNow.AddMinutes(-1)).Count);
+
+            using (var writer = new StreamWriter(new FileStream(Path.Combine(logs, "lmpserver_2.log"), FileMode.Create, FileAccess.Write, FileShare.ReadWrite)))
+            {
+                foreach (var i in Enumerable.Range(0, 10)) writer.WriteLine(i);
+                writer.Flush();
+                CollectionAssert.AreEqual(new[] { "7", "8", "9" }, _folder.LastLogLines(3, DateTime.UtcNow.AddMinutes(-1)));
+            }
+        }
+    }
+}

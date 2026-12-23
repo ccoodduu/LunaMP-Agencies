@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-16"?>
+
+<HostText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <Host>Host a game</Host>
+  <NoProgram>Unpack the zip "Host" into your KSP folder, so that this file is there:
+{0}
+Or choose the folder where the server is:</NoProgram>
+  <NewGame>A new game:</NewGame>
+  <SharedBase>Shared base</SharedBase>
+  <SharedBaseMeans>Everybody plays one career together.</SharedBaseMeans>
+  <Bases>Own bases</Bases>
+  <BasesMeans>Friendly neighbours, each with an own career.</BasesMeans>
+  <Rivals>Rivals</Rivals>
+  <RivalsMeans>Like own bases, but others are hidden until you detect them.</RivalsMeans>
+  <Password>Password (may be empty):</Password>
+  <GoesOn>The game in {0} goes on.</GoesOn>
+  <Start>Start</Start>
+  <Starting>The server is starting...</Starting>
+  <Stopping>The server saves and ends...</Stopping>
+  <Running>The server runs. It ends when you quit KSP.</Running>
+  <RunsByItself>A server runs in {0}. It was not started by this game, so stop it in its own window.</RunsByItself>
+  <Join>Join</Join>
+  <Stop>Stop</Stop>
+  <Ended>The server has ended by itself:</Ended>
+</HostText>

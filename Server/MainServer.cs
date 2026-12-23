@@ -7,6 +7,7 @@ using Server.Command;
 using Server.Context;
 using Server.Events;
 using Server.Exit;
+using Server.Hosting;
 using Server.Log;
 using Server.Plugin;
 using Server.Server;
@@ -155,6 +156,7 @@ namespace Server
 
                 LunaLog.Normal($"Luna Server version: {LmpVersioning.CurrentVersion} ({AppContext.BaseDirectory})");
                 LunaLog.Normal($"Server Data Directory: {ServerContext.DataDirectory}");
+                OwnFolder.Take();
 
                 // Truncate the craft create/remove audit file so each server run starts with a clean log.
                 CraftCreationAndRemovalLog.Initialize();
@@ -257,6 +259,7 @@ namespace Server
                     await Task.Delay(500, cancellationToken);
 
                 LunaLog.Normal("All systems up and running. Поехали!");
+                OwnFolder.Ready(ConnectionSettings.SettingsStore.Port, ExitAsync);
                 LmpPluginHandler.FireOnServerStart();
 
                 await QuitSignal.Task;
@@ -276,7 +279,7 @@ namespace Server
             catch (Exception e)
             {
                 LunaLog.Fatal(e is HandledException ? e.Message : $"Error in main server thread, Exception: {e}");
-                Console.ReadLine(); //Avoid closing automatically
+                if (!OwnFolder.StartedByGame) Console.ReadLine(); //Avoid closing automatically
             }
         }
 

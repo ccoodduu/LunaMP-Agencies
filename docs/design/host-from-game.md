@@ -1,0 +1,34 @@
+# Starting the server from the game
+
+The host presses *Start* in our connection window, and the server starts in its own minimized window with everything it needs. The game joins it
+as soon as it is ready. Steam friends join through the host's game ([steam.md](steam.md)), others by address as before.
+
+## How
+
+- **A third zip** has the server for Windows with .NET in it (38 MB). It is unpacked into the KSP folder as `LunaMultiplayerServer/`. Not into
+  `GameData`, because KSP loads every DLL there. Another folder can be chosen in the window. The small server zip stays for everybody else.
+- **It stays an ordinary server** in its own process. It goes on when the host's game loads, freezes or crashes, and the host can type
+  commands in its window. Started by hand in the same folder it has the same universe.
+- **A new universe** gets the preset and the password that the host chose, the player's name in the name of the server, and does not appear in
+  LMP's public list. An existing one goes on as it is: the game never writes over a file of the server and never deletes one.
+- **How the two know of each other.** Every server has the folder `Running` beside its universe. It keeps the file `lock` open, which the system
+  lets go when the process ends in whatever way. So a second server in the same folder refuses to start, and the game knows for sure whether one
+  runs. `server.txt` says which game started it, its port and when it is ready.
+- **How it stops.** The game writes `stop-<number of this start>`. The server looks for that file twice a second and then ends like with Ctrl+C:
+  it saves, tells the players and closes. A file works with a supervisor that starts the server again, after the game itself was started
+  again, and on every system. A closed console or a signal does not reach a process of another console on Windows. The game never kills it.
+
+## The five questions
+
+- **What the player sees.** *Host a game* in the connection window: preset and password, or "goes on"; *Start*; what it is doing; *Join* and *Stop*;
+  the last lines of the log when it fails.
+- **Who decides.** The host. A server that was started by hand or by another KSP folder can be joined, but only its own window stops it.
+- **Messages.** None between games and server.
+- **A player who joins later** notices nothing. When the host quits KSP, the server saves and ends, and everybody reads that it shuts down.
+  When the host only goes to the main menu, the others play on.
+- **A player without the zip** reads in the window where to put it.
+
+## Limits
+
+Windows only, like the zip. If KSP crashes, the server goes on; the next start of the game finds it and offers to join or stop it. Windows may ask
+whether the server may use the network: only friends who join by address need that.
