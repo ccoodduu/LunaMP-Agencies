@@ -110,6 +110,7 @@ namespace LmpTestHarness
             _verbs["joinagency"] = AgencyCommands.Join;
             _verbs["acceptjoin"] = _ => AgencyCommands.AcceptJoin();
             _verbs["editor"] = _ => DlcCommands.Editor();
+            EditorCommands.Register(_verbs);
             _verbs["hiddenparts"] = _ => DlcCommands.HiddenParts();
             _verbs["refusedparts"] = _ => DlcCommands.RefusedParts();
             _verbs["shot"] = Shot;
