@@ -132,7 +132,8 @@ namespace LmpClient.Systems.VesselPositionSys
         #endregion
 
         /// <summary>
-        /// Checks if the vessel contains NaN in any orbit parameter
+        /// Checks if the vessel contains NaN in any orbit parameter. Right after LMP loaded a vessel again KSP has no orbit for it yet, only
+        /// one without a size. A player who sits in that vessel would get a camera that is nowhere, and the game could hang.
         /// </summary>
         private static bool OrbitParametersAreOk(Vessel vessel)
         {
@@ -145,7 +146,7 @@ namespace LmpClient.Systems.VesselPositionSys
                                     double.IsNaN(vessel.orbit.epoch) ||
                                     double.IsNaN(vessel.orbit.referenceBody.flightGlobalsIndex);
 
-            return !orbitParamsAreNan;
+            return !orbitParamsAreNan && vessel.orbit.semiMajorAxis != 0;
         }
     }
 }
