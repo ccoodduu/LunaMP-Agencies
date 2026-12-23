@@ -538,8 +538,8 @@ def evamoves(games):
     """A's kerbal does what a kerbal can do at a launch pad. B's kerbal stands on the road to the pad and sees the same.
     Then B takes over the kerbal, and A sees it walk."""
     owner, watcher = games
-    walk_from_space_center([watcher])
     launch(owner, "VAB/Jumping Flea.craft", "LaunchPad")
+    walk_from_space_center([watcher])
     rocket = next(v["id"] for v in owner.send("dump")["vessels"] if v["active"])
     wait(f"{watcher.name} loads the rocket", 30, lambda: see(watcher, rocket) and see(watcher, rocket)["loaded"], watcher)
     kerbal = owner.send("eva")

@@ -5,7 +5,9 @@ for the kerbal still runs: it waits for keys, falls and lands by itself, and nev
 
 **What the player sees.** Another player's kerbal walks, runs, turns, jumps, climbs, swims, floats and gets up with
 the same KSP animation as on the owner's screen, and shows the jetpack arms, thruster puffs, lamp, helmet, neck ring
-and visor. The animation is delayed as much as the position, so a jump starts when the kerbal rises. Kerbals have one
+and visor. The animation belongs to the same moment as the position, so a jump starts when the kerbal rises. That moment
+follows the messages of the owner and not the clocks of the games (`LmpCommon/Time/PlaybackClock.cs`): a game that does
+not keep up has a clock that is up to 3.5 s behind. Kerbals have one
 speed per gait, so the animation speed is fixed; only the long steps in low gravity send theirs. A ragdoll shows as a
 limp, floating kerbal at the right place, because its limbs are physics and not an animation. Leaning sideways on a
 ladder shows as holding on.
