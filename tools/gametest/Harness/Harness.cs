@@ -120,6 +120,8 @@ namespace LmpTestHarness
             _verbs["tohatch"] = AboardCommands.ToHatch;
             _verbs["board"] = AboardCommands.Board;
             _verbs["experiment"] = _ => AboardCommands.Experiment();
+            _verbs["stow"] = AboardCommands.Stow;
+            _verbs["cargo"] = AboardCommands.Cargo;
             _verbs["plan"] = AboardCommands.Plan;
             _verbs["namesake"] = AboardCommands.Namesake;
             _verbs["seat"] = AboardCommands.Seat;
