@@ -207,5 +207,34 @@ namespace LmpCommonTest
                 last = shown;
             }
         }
+
+        /// <summary>
+        /// When a player takes over a craft, the last messages of the one before are still under way, and that clock can be ahead.
+        /// </summary>
+        [TestMethod]
+        public void TheCraftOfAnotherPlayerDoesNotDisturbTheOwnOnes()
+        {
+            var clock = new PlaybackClock();
+            Guid own = Guid.NewGuid(), taken = Guid.NewGuid();
+            for (var i = 0; i < 1500; i++)
+            {
+                var now = i * Frame;
+                if (i % 5 == 0) clock.Received(own, 1000 + now, now + 0.01);
+                if (i >= 500 && i % 5 == 0) clock.Received(taken, 1000 + now + (i < 520 ? 0.9 : 0), now + 0.01);
+                var shown = clock.Advance(now + 0.015);
+                if (i > 250) Assert.AreEqual(0.13, 1000 + now - shown, 0.1, $"at {now} s");
+            }
+        }
+
+        /// <summary>
+        /// Seven pictures a second, so the game runs at a quarter of its speed and says something every 150 ms at most.
+        /// </summary>
+        [TestMethod]
+        public void IsNotLateWhenAnotherGameCrawls()
+        {
+            var shown = new Flight { Interval = 0.15, SecondInterval = 0.3, Sender = t => 1000 + t * 0.27 }.Play().Where(s => s.At > 5).ToList();
+            Assert.IsTrue(shown.All(s => s.HasNext), "has to wait for the next message");
+            Assert.IsTrue(shown.Max(s => s.Late) / 0.27 < 0.7, $"{shown.Max(s => s.Late) / 0.27} s late");
+        }
     }
 }
