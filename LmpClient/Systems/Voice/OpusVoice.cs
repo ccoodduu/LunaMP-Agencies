@@ -1,4 +1,3 @@
-using Concentus;
 using Concentus.Enums;
 using Concentus.Structs;
 using LmpCommon.Voice;
@@ -47,9 +46,9 @@ namespace LmpClient.Systems.Voice
             {
                 return _decoder.Decode(new ReadOnlySpan<byte>(frame), new Span<float>(samples), samples.Length, false) == samples.Length;
             }
-            catch (Exception e) when (e is OpusException || e is ArgumentException || e is IndexOutOfRangeException)
+            catch (Exception)
             {
-                // Another player sent something that is not from this codec.
+                // Another player sent something that is not from this codec, and it can fail anywhere in there.
                 return false;
             }
         }

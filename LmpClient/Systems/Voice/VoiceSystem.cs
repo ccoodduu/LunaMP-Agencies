@@ -188,7 +188,19 @@ namespace LmpClient.Systems.Voice
             IsSending = !open || _recorder.Sends;
         }
 
-        public static KeyCode Key => Enum.TryParse(Settings.VoiceKey, out KeyCode key) ? key : KeyCode.RightControl;
+        private static string _nameOfKey;
+        private static KeyCode _key;
+
+        public static KeyCode Key
+        {
+            get
+            {
+                // Asked for in every frame, and Mono looks through all the names each time.
+                if (_nameOfKey == Settings.VoiceKey) return _key;
+                _nameOfKey = Settings.VoiceKey;
+                return _key = Enum.TryParse(_nameOfKey, out KeyCode key) ? key : KeyCode.RightControl;
+            }
+        }
 
         /// <summary>
         /// A letter in a text is not the key to talk. Every key from the arrows on writes nothing.

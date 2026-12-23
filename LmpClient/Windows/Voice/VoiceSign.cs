@@ -18,6 +18,8 @@ namespace LmpClient.Windows.Voice
         private const float Width = 400;
 
         private static GUIStyle _text, _shadow;
+        private static string _holdToTalk, _pattern;
+        private static KeyCode _key;
 
         internal static void Draw()
         {
@@ -51,7 +53,15 @@ namespace LmpClient.Windows.Voice
         {
             var text = LocalizationContainer.VoiceText;
             if (voice.IsSending) return text.YouSpeak;
-            return SettingsSystem.CurrentSettings.VoiceMode == VoiceMode.HoldKey ? string.Format(text.HoldToTalk, VoiceSystem.Key) : text.MicrophoneOpen;
+            if (SettingsSystem.CurrentSettings.VoiceMode != VoiceMode.HoldKey) return text.MicrophoneOpen;
+            if (_holdToTalk == null || _key != VoiceSystem.Key || _pattern != text.HoldToTalk)
+            {
+                _key = VoiceSystem.Key;
+                _pattern = text.HoldToTalk;
+                _holdToTalk = string.Format(_pattern, _key);
+            }
+
+            return _holdToTalk;
         }
 
         private static void Draw(string text, Color color, float top)
