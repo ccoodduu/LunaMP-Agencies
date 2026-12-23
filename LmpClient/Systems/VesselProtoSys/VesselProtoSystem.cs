@@ -14,6 +14,7 @@ using LmpClient.VesselUtilities;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace LmpClient.Systems.VesselProtoSys
 {
@@ -229,7 +230,8 @@ namespace LmpClient.Systems.VesselProtoSys
                 var protoSwapEligible = IsProtoSwapEligibleScene(HighLogic.LoadedScene);
                 var expensiveReloadsRemaining = MaxExpensiveReloadsPerTick;
 
-                foreach (var keyVal in VesselProtos)
+                //New ones first: a kerbal that went outside comes before its vessel without it, so it is never nowhere.
+                foreach (var keyVal in VesselProtos.Where(v => !v.Value.IsEmpty).OrderBy(v => FlightGlobals.FindVessel(v.Key) != null))
                 {
                     if (!keyVal.Value.TryPeek(out var vesselProto)) continue;
                     if (vesselProto.GameTime > TimeSyncSystem.UniversalTime) continue;
