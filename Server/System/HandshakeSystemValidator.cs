@@ -1,6 +1,8 @@
 ﻿using LmpCommon.Enums;
 using Server.Client;
 using Server.Command.Command;
+using Server.Context;
+using Server.Log;
 using Server.Settings.Structures;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -9,6 +11,8 @@ namespace Server.System
 {
     public partial class HandshakeSystem
     {
+        private const int UnansweredPings = 3;
+
         public static bool PlayerNameIsValid(string playerName, out string reason)
         {
             reason = string.Empty;
@@ -86,13 +90,26 @@ namespace Server.System
             return true;
         }
 
-        private bool CheckPlayerIsAlreadyConnected(ClientStructure client, string playerName, out string reason)
+        /// <summary>
+        /// A player whose game crashed, or whose goodbye was lost, comes back before the server has noticed. The identifier alone does
+        /// not prove who it is, as every player can read it. So the old connection only ends when nobody answers there any more
+        /// </summary>
+        private bool CheckPlayerIsAlreadyConnected(ClientStructure client, string playerName, string uniqueId, out string reason)
         {
             reason = string.Empty;
             var existingClient = ClientRetriever.GetClientByName(playerName);
             if (existingClient != null)
             {
-                reason = "Username already taken";
+                var samePlayer = existingClient.UniqueIdentifier == uniqueId;
+                if (samePlayer && existingClient.Connection.SecondsWithoutAnswer > UnansweredPings * ServerContext.Config.PingInterval)
+                {
+                    LunaLog.Normal($"{playerName} is back and nobody answers on the old connection. Ending that one");
+                    existingClient.DisconnectClient = true;
+                    ClientConnectionHandler.DisconnectClient(existingClient, "Connected again");
+                    return true;
+                }
+
+                reason = samePlayer ? "You are still connected from before. Try again in a few seconds" : "Username already taken";
                 HandshakeSystemSender.SendHandshakeReply(client, HandshakeReply.InvalidPlayername, reason);
                 return false;
             }

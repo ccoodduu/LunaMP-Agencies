@@ -44,6 +44,11 @@ namespace Lidgren.Network
 			return localTimestamp + m_remoteTimeOffset;
 		}
 
+		/// <summary>
+		/// How long the other side has not answered a ping. It is asked every NetPeerConfiguration.PingInterval
+		/// </summary>
+		public double SecondsWithoutAnswer { get { return NetTime.Now - (m_timeoutDeadline - m_peerConfiguration.m_connectionTimeout); } }
+
 		internal void InitializePing()
 		{
 			m_timeoutDeadline = NetTime.Now + (m_peerConfiguration.m_connectionTimeout * 2.0); // initially allow a little more time
