@@ -52,7 +52,8 @@ namespace LmpClient.Harmony
                 // When LMP is actively syncing a vessel, the reference body is driven by the incoming
                 // position message (Orbit[7]). Calling CheckDominantBody here would race against that,
                 // spuriously switching the body and producing on-rails SOI transition spam in map view.
-                if (driver.vessel && !hasQueuedUpdates)
+                // Without a valid position KSP would think that the vessel has left its planet.
+                if (driver.vessel && !hasQueuedUpdates && !double.IsNaN(driver.pos.x))
                 {
                     driver.CheckDominantBody(driver.referenceBody.position + driver.pos);
                 }
