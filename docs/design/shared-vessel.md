@@ -5,8 +5,9 @@ Several players aboard one vessel, each with a kerbal of their own. They see eac
 ## What the player sees
 
 - You come aboard as today: switch to the vessel, fly to it from the tracking station, or board it with your kerbal.
-  You get a kerbal there: the one you boarded with, else the first one that nobody has. The camera key takes you to
-  another free kerbal, never to one that another player has. The pilot cannot send another player's kerbal on EVA.
+  You get a kerbal there: the one you boarded with, else the one you were last, else the first one that nobody has.
+  The camera key takes you to another free kerbal, never to one that another player has. The pilot cannot send another
+  player's kerbal on EVA.
 - With FreeIva you leave the seat and walk. The others see your kerbal walk, in the same place of the same part. When you
   sit down somewhere else, your kerbal has that seat for everybody.
 - A hatch that one player opens is open for everybody aboard.
@@ -34,6 +35,16 @@ built again, which throws everybody aboard out of their seat. A player who is ne
 players inside, so there the received vessel also decides about the players' kerbals. If a rebuild is needed, you are put
 back where you were.
 
+## The same kerbal again
+
+The server remembers for each kerbal the last player who was it, also after a restart (`Universe/Avatars.json`, written with the
+other backups). It knows players by name, as the locks do, so another computer does not matter.
+
+- You come back after a scene change, a lost connection or a restart of the server: you are the kerbal aboard that you were last.
+- Another player was that kerbal after you: it is theirs. You are the one that you were before it, if that is aboard.
+- Another player is that kerbal now: that player keeps it.
+- Somebody who was never aboard gets a kerbal that no absent player comes back to, if there is one.
+
 ## Messages
 
 A new message group `Aboard`:
@@ -46,6 +57,8 @@ A new message group `Aboard`:
   EVA.
 - `Hatch`: a hatch between two parts was opened or closed. Sent to the others aboard; each game keeps a list and sets its hatches
   after it, also when the interiors are created later. The pilot sends the list to a player who comes aboard.
+- `Memory`: which player was which kerbal last. The server sends all to a player who joins, and each change to everybody. The
+  client chooses a kerbal with it, and the lock decides if two choose the same.
 - `ControlRequest`: from a player aboard, passed on to the pilot.
 - `ControlAnswer`: from the pilot, yes or no; yes also without a request. The server checks that the sender has the control lock,
   that the other player is aboard and may control the vessel (agency rules), moves the lock and tells everybody as with any
@@ -53,7 +66,7 @@ A new message group `Aboard`:
 
 ## What a later joiner gets
 
-The list of all locks, as today, so also who is which kerbal. Places arrive within a second after coming aboard, because
+The list of all locks, as today, so also who is which kerbal, and who was. Places arrive within a second after coming aboard, because
 everybody repeats them. The seats are saved with the vessel, a place on foot is not: who leaves while walking is in the seat again.
 
 ## A player without FreeIva

@@ -44,6 +44,7 @@ namespace Server.System
                 WarpSystem.BackupSubspaces();
                 TimeSystem.BackupStartTime();
                 ScenarioStoreSystem.BackupScenarios();
+                AvatarMemorySystem.Backup();
                 AgencyStore.PersistAll();
                 AgencyScenarioStore.BackupAll();
                 LunaLog.Debug("Backups done");

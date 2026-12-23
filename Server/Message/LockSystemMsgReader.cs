@@ -17,6 +17,7 @@ namespace Server.Message
             switch (data.LockMessageType)
             {
                 case LockMessageType.ListRequest:
+                    AvatarMemorySystem.SendAll(client);
                     LockSystemSender.SendAllLocks(client);
                     //We don't use this message anymore so we can recycle it
                     message.Recycle();

@@ -41,6 +41,7 @@ namespace LmpClient.Systems.Aboard
 
         private readonly Dictionary<string, PlayerAboard> _others = new Dictionary<string, PlayerAboard>();
         private readonly Dictionary<string, KerbalBody> _bodies = new Dictionary<string, KerbalBody>();
+        private readonly AvatarMemory _memory = new AvatarMemory();
 
         /// <summary>
         /// The hatches that somebody moved, by part and number: open or closed
@@ -118,6 +119,7 @@ namespace LmpClient.Systems.Aboard
             _others.Clear();
             _bodies.Clear();
             _hatches.Clear();
+            _memory.Clear();
             _reported = false;
             _afterRebuild = null;
             _place = null;
@@ -153,6 +155,11 @@ namespace LmpClient.Systems.Aboard
 
         public bool AnyOtherPlayerIsCrew => CurrentVessel != null && CurrentVessel.GetVesselCrew().Any(k => !IsFree(k.name));
 
+        public void Remember(AboardMemoryMsgData memory)
+        {
+            for (var i = 0; i < memory.Kerbals.Length; i++) _memory.Remember(memory.Kerbals[i], memory.Players[i]);
+        }
+
         private void TakeKerbal()
         {
             var own = OwnKerbal;
@@ -173,7 +180,7 @@ namespace LmpClient.Systems.Aboard
 
             var camera = KerbalOfCamera?.protoCrewMember.name;
             var wanted = AvatarPolicy.Choose(vessel.GetVesselCrew().Select(k => k.name).Where(MayBe), camera != null && IsFree(camera) ? camera : own,
-                Me, LockSystem.LockQuery.GetAvatarPlayer);
+                Me, LockSystem.LockQuery.GetAvatarPlayer, _memory);
             if (wanted == null)
             {
                 if (own != null) LockSystem.Singleton.ReleaseAvatarLock();

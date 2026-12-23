@@ -39,7 +39,8 @@ namespace LmpClient.Harmony
         private static bool PrefixSetCameraIVA(CameraManager __instance, ref bool __result)
         {
             var own = AboardSystem.Singleton.OwnBody;
-            if (own == null || !AboardSystem.Singleton.AnyOtherPlayerIsCrew) return true;
+            var isInside = __instance.currentCameraMode == CameraManager.CameraMode.IVA;
+            if (own == null || isInside && !AboardSystem.Singleton.AnyOtherPlayerIsCrew) return true;
 
             __result = __instance.SetCameraIVA(own, __instance.IVACameraActiveKerbal != own);
             return false;

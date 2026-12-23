@@ -84,6 +84,7 @@ namespace Server.System
                 }
 
                 LockStore.AddOrUpdateLock(lockDef);
+                if (lockDef.Type == LockType.Avatar) AvatarMemorySystem.Remember(lockDef.KerbalName, lockDef.PlayerName);
                 return true;
             }
             return false;

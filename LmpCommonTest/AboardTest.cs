@@ -23,12 +23,45 @@ namespace LmpCommonTest
             var players = new Dictionary<string, string> { ["Jeb"] = "Pilot", ["Bob"] = "Passenger" };
             string PlayerOf(string kerbal) => players.TryGetValue(kerbal, out var player) ? player : null;
 
-            Assert.AreEqual("Bob", AvatarPolicy.Choose(Crew, "Bob", "Passenger", PlayerOf));
-            Assert.AreEqual("Bill", AvatarPolicy.Choose(Crew, null, "Third", PlayerOf));
-            Assert.AreEqual("Bill", AvatarPolicy.Choose(Crew, "Valentina", "Third", PlayerOf), "the old kerbal is not aboard");
-            Assert.AreEqual("Bill", AvatarPolicy.Choose(Crew, "Jeb", "Third", PlayerOf), "somebody else was faster");
+            var nobody = new AvatarMemory();
+            Assert.AreEqual("Bob", AvatarPolicy.Choose(Crew, "Bob", "Passenger", PlayerOf, nobody));
+            Assert.AreEqual("Bill", AvatarPolicy.Choose(Crew, null, "Third", PlayerOf, nobody));
+            Assert.AreEqual("Bill", AvatarPolicy.Choose(Crew, "Valentina", "Third", PlayerOf, nobody), "the old kerbal is not aboard");
+            Assert.AreEqual("Bill", AvatarPolicy.Choose(Crew, "Jeb", "Third", PlayerOf, nobody), "somebody else was faster");
             players["Bill"] = "Third";
-            Assert.IsNull(AvatarPolicy.Choose(Crew, null, "Fourth", PlayerOf), "more players than kerbals");
+            Assert.IsNull(AvatarPolicy.Choose(Crew, null, "Fourth", PlayerOf, nobody), "more players than kerbals");
+        }
+
+        [TestMethod]
+        public void APlayerWhoComesBackIsTheSameKerbalAgain()
+        {
+            var players = new Dictionary<string, string>();
+            string PlayerOf(string kerbal) => players.TryGetValue(kerbal, out var player) ? player : null;
+            var memory = new AvatarMemory();
+            string ComesBack(string player) => AvatarPolicy.Choose(Crew, null, player, PlayerOf, memory);
+
+            memory.Remember("Jeb", "Pilot");
+            memory.Remember("Bill", "Passenger");
+            memory.Remember("Valentina", "Passenger");
+            Assert.AreEqual("Bill", ComesBack("Passenger"), "Valentina is in another vessel");
+            Assert.AreEqual("Bob", ComesBack("Stranger"), "the two others come back too");
+            memory.Remember("Bob", "Passenger");
+            Assert.AreEqual("Bob", ComesBack("Passenger"), "the newest counts");
+            Assert.AreEqual("Jeb", ComesBack("Stranger"), "better the kerbal of an absent player than none");
+
+            memory.Remember("Bob", "Pilot");
+            Assert.AreEqual("Bob", ComesBack("Pilot"));
+            Assert.AreEqual("Bill", ComesBack("Passenger"), "Bob was somebody else since then");
+            players["Bill"] = "Pilot";
+            Assert.AreEqual("Jeb", ComesBack("Passenger"), "Bill is somebody else now");
+        }
+
+        [TestMethod]
+        public void TheMemoryKeepsTheNewestKerbals()
+        {
+            var memory = new AvatarMemory();
+            for (var i = 0; i <= AvatarMemory.MaxKerbals; i++) memory.Remember("Kerbal " + i, "Player");
+            Assert.AreEqual((AvatarMemory.MaxKerbals, null, "Player"), (memory.All.Count, memory.PlayerOf("Kerbal 0"), memory.PlayerOf("Kerbal 1")));
         }
 
         [TestMethod]
@@ -164,6 +197,18 @@ namespace LmpCommonTest
             answer.Granted = true;
             var receivedAnswer = (AboardControlAnswerMsgData)OverTheWire(factory.CreateNew<AboardSrvMsg>(answer), factory).Data;
             Assert.AreEqual((request.VesselId, "Passenger", true), (receivedAnswer.VesselId, receivedAnswer.PlayerName, receivedAnswer.Granted));
+        }
+
+        [TestMethod]
+        public void TheMemorySurvivesTheWire()
+        {
+            var factory = new ServerMessageFactory();
+            var memory = factory.CreateNewMessageData<AboardMemoryMsgData>();
+            memory.Kerbals = new[] { "Jeb", "Bill" };
+            memory.Players = new[] { "Pilot", "Passenger" };
+            var received = (AboardMemoryMsgData)OverTheWire(factory.CreateNew<AboardSrvMsg>(memory), factory).Data;
+            CollectionAssert.AreEqual(memory.Kerbals, received.Kerbals);
+            CollectionAssert.AreEqual(memory.Players, received.Players);
         }
 
         [TestMethod]

@@ -1670,10 +1670,57 @@ def split(games):
         raise AssertionError(f"{before} became {mine} and {theirs}")
 
 
+def samekerbal(games):
+    """B is the same kerbal again after the space center, a new connection and a restart of the server, unless A was it since then."""
+    pilot, passenger = games
+    station = station_with_both(games)
+    second = passenger.send("aboard")["own"]
+
+    def next_kerbal(game):
+        if game.send("aboard")["camera"] is None:
+            game.send("iva")
+            time.sleep(1)
+        before = game.send("aboard")["own"]
+        game.send("nextkerbal")
+        wait(f"{game.name} is the next kerbal", 10, lambda: game.send("aboard")["own"] not in (None, before), game)
+        return game.send("aboard")["own"]
+
+    def comes_back(game, what):
+        fly(game, station)
+        wait(f"{game.name} has a kerbal", 20, lambda: game.send("aboard")["own"] is not None, game)
+        game.send("iva")
+        time.sleep(2)
+        state = game.send("aboard")
+        print(f"     {game.name} after {what}: {state['own']}, looks through the eyes of {state['camera']}")
+        return state["own"] if state["own"] == state["camera"] else state
+
+    def expect(what, is_now, was):
+        if is_now != was:
+            raise AssertionError(f"{what}: {is_now}, not {was}")
+
+    own = next_kerbal(passenger)
+    print(f"     {pilot.name} is {pilot.send('aboard')['own']}, {passenger.name} was {second} and is {own}")
+    to_space_center(passenger)
+    expect("after the space center", comes_back(passenger, "the space center"), own)
+    passenger.send("disconnect")
+    join(passenger)
+    expect("after a new connection", comes_back(passenger, "a new connection"), own)
+
+    to_space_center(passenger)
+    wait("the pilot sees that nobody is the kerbal", 10, lambda: pilot.send("aboard")["crew"][own]["player"] is None, pilot)
+    while next_kerbal(pilot) != own:
+        pass
+    expect("while the pilot is that kerbal", comes_back(passenger, f"{pilot.name} took {own}"), second)
+
+    restart_server(games)
+    expect("the first one after the restart", comes_back(passenger, "the restart"), second)
+    expect("the second one after the restart", comes_back(pilot, "the restart"), own)
+
+
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc,
     docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, seat, action_groups, aboard, copilot, board,
-    split)}
+    split, samekerbal)}
 
 
 def health(games):

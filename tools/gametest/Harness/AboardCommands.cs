@@ -57,6 +57,15 @@ namespace LmpTestHarness
         }
 
         /// <summary>
+        /// The camera key while the player looks inside.
+        /// </summary>
+        public static object NextKerbal()
+        {
+            CameraManager.Instance.NextCameraIVA();
+            return null;
+        }
+
+        /// <summary>
         /// Puts the kerbal on EVA in front of the hatch of another vessel. Boarding from far away breaks the camera of KSP.
         /// </summary>
         public static object ToHatch(string[] args)

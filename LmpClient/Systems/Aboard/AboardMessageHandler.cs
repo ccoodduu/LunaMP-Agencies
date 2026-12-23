@@ -20,6 +20,9 @@ namespace LmpClient.Systems.Aboard
                 case AboardHatchMsgData hatch:
                     System.HatchWasMoved(hatch);
                     break;
+                case AboardMemoryMsgData memory:
+                    System.Remember(memory);
+                    break;
                 case AboardControlRequestMsgData request:
                     System.ControlWasRequested(request.VesselId, request.PlayerName);
                     break;

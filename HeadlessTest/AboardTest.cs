@@ -51,6 +51,41 @@ public class AboardTest
         await pilot.WaitForAsync<AvatarSnapshot>(s => !s.Taken && s.Kerbal == "Bill Kerman", token);
     }
 
+    /// <summary>
+    /// The player may come back from another computer, so the server knows it, and by the name.
+    /// </summary>
+    [TestMethod]
+    public async Task WhoWasWhichKerbalSurvivesARestartOfTheServerAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        var token = deadline.Token;
+        await using var server = await ServerProcess.StartAsync(TestContext, token);
+        await using var first = Bot("First");
+        await using var second = Bot("Second");
+        await first.ConnectAsync(server.Port, token);
+        await second.ConnectAsync(server.Port, token);
+        async Task IsKerbalAsync(BotClient player, string kerbal)
+        {
+            player.AcquireAvatar(kerbal);
+            foreach (var bot in new[] { first, second }) await bot.WaitForAsync<MemorySnapshot>(s => s.Players == $"{kerbal} was {player.Name}", token);
+        }
+
+        await IsKerbalAsync(first, "Bob Kerman");
+        await IsKerbalAsync(second, "Bill Kerman");
+        await IsKerbalAsync(first, "Jebediah Kerman");
+        await IsKerbalAsync(second, "Bob Kerman");
+        await first.DisconnectForReconnectAsync(token);
+        await second.DisconnectForReconnectAsync(token);
+        await server.RestartAsync(null, token);
+
+        await using var otherComputer = Bot("First");
+        await otherComputer.ConnectAsync(server.Port, token);
+        otherComputer.RequestLocks();
+        var memory = await otherComputer.WaitForAsync<MemorySnapshot>(_ => true, token);
+        Assert.AreEqual("Bill Kerman was Second, Jebediah Kerman was First, Bob Kerman was Second", memory.Players);
+        Assert.IsFalse((await otherComputer.WaitForAsync<LocksSnapshot>(_ => true, token)).Locks.Any(l => l.StartsWith("Avatar")), "who left is no kerbal any more");
+    }
+
     [TestMethod]
     public async Task OnlyThoseAboardHearWhereAPlayerIsAsync()
     {
