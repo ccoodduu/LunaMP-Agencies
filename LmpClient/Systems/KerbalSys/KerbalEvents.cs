@@ -39,7 +39,7 @@ namespace LmpClient.Systems.KerbalSys
         }
         
         /// <summary>
-        /// Event triggered when any kerbal status changes (kerbal dies, etc)
+        /// Event triggered after any kerbal status changed (kerbal dies, etc). KSP would overwrite what we set before the change
         /// </summary>
         public void StatusChange(ProtoCrewMember kerbal, ProtoCrewMember.RosterStatus previousStatus, ProtoCrewMember.RosterStatus newStatus)
         {

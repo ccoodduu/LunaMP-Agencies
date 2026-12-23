@@ -1948,6 +1948,8 @@ def missing_part(games):
     time.sleep(5)
     kerbals_are(games, crew, 1)
     print(f"     {crew} stay aboard, also after {other.name} joins again")
+    other.send("lose", crew[-1])  # like KSP does when a part with a kerbal breaks in this game only
+    kerbals_are(games, crew, 5)
 
     to_space_center(owner)
     server.clear()

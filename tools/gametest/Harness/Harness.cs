@@ -43,6 +43,7 @@ namespace LmpTestHarness
             _verbs["scene"] = LoadScene;
             _verbs["launch"] = Launch;
             _verbs["crewhome"] = _ => { SendCrewHome(); return null; };
+            _verbs["lose"] = a => { HighLogic.CurrentGame.CrewRoster[a[0]].StartRespawnPeriod(); return null; };
             _verbs["eva"] = _ => Eva();
             _verbs["stand"] = Stand;
             _verbs["gravity"] = Gravity;
