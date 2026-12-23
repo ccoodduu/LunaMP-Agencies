@@ -132,7 +132,16 @@ namespace LmpTestHarness
             new HarmonyLib.Harmony("LmpTestHarness").PatchAll(typeof(Harness).Assembly);
         }
 
-        public void FixedUpdate() => MotionRecorder.FixedUpdate();
+        public void FixedUpdate() => MotionRecorder.Record();
+
+        public System.Collections.IEnumerator Start()
+        {
+            while (true)
+            {
+                yield return new WaitForFixedUpdate();
+                MotionRecorder.Steer();
+            }
+        }
 
         public void Update()
         {

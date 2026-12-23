@@ -46,25 +46,26 @@ namespace LmpTestHarness
             return FlightGlobals.GetHomeBody().directRotAngle;
         }
 
-        public static void FixedUpdate()
+        /// <summary>
+        /// After the physics of a frame. Before it KSP may still take a part of the velocity off every vessel, to move the world instead.
+        /// </summary>
+        public static void Steer()
         {
-            if (!HighLogic.LoadedSceneIsFlight) return;
-            Record();
-
-            var lead = _cruising.Length > 0 ? FlightGlobals.FindVessel(_cruising[0]) : null;
+            var lead = HighLogic.LoadedSceneIsFlight && _cruising.Length > 0 ? FlightGlobals.FindVessel(_cruising[0]) : null;
             if (!lead) return;
             var east = Vector3.ProjectOnPlane(lead.mainBody.getRFrmVel(lead.transform.position), lead.upAxis).normalized;
             Vector3d velocity = east * _speed + (Vector3)lead.upAxis * (float)(_altitude - lead.altitude);
             foreach (var vessel in _cruising.Select(FlightGlobals.FindVessel).Where(v => v && !v.packed))
             {
                 vessel.IgnoreGForces(5);
-                vessel.SetWorldVelocity(velocity);
+                vessel.SetWorldVelocity(velocity - Krakensbane.GetFrameVelocity());
                 foreach (var part in vessel.parts.Where(p => p.Rigidbody)) part.Rigidbody.angularVelocity = Vector3.zero;
             }
         }
 
-        private static void Record()
+        public static void Record()
         {
+            if (!HighLogic.LoadedSceneIsFlight) return;
             var vessels = _vessels.Select(FlightGlobals.FindVessel).ToArray();
             if (vessels.Length == 0 || vessels.Any(v => !v || !v.loaded)) return;
 

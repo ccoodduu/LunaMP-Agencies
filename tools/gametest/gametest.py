@@ -539,7 +539,8 @@ def looks_the_same(owner, watcher, kerbal, what, **expected):
 
     def same():
         for game in (owner, watcher):
-            seen[game.name] = {look: see(game, kerbal)["eva"][look] for look in LOOKS}
+            eva = see(game, kerbal)["eva"]
+            seen[game.name] = {look: eva[look] for look in LOOKS}
             if (seen[game.name]["clip"] or "").startswith("idle_"):  # KSP plays one now and then; the list of movements compares them
                 seen[game.name]["clip"] = "idle"
         mine, theirs = seen[owner.name], seen[watcher.name]
@@ -3045,7 +3046,7 @@ def fast(games):
               f"{pace(seen):.0f} m/s for {watcher.name}, stands still in {still:.0f} % and jumps in {jumps:.0f} % of {len(seen)} frames", flush=True)
         if still > 5 or jumps > 5 or abs(pace(seen) / pace(done) - 1) > 0.1:
             faults.append(f"{what}: {still:.0f} % still, {jumps:.0f} % jumps, {pace(seen):.0f} m/s")
-        if not 45 < angle % 360 < 315:
+        if not 90 <= angle % 360 <= 270:
             faults.append(f"at {angle:.0f} degrees a mixture of the planet's directions and the world's does not show")
         for vessel in range(1, len(vessel_ids)):
             own = sorted(apart(row, vessel) for row in done)[len(done) // 2]
@@ -3054,25 +3055,27 @@ def fast(games):
             if off[len(off) * 95 // 100] > 1:
                 faults.append(f"{what}: {off[len(off) * 95 // 100]:.1f} m off")
 
-    measure("the rocket", 300, rocket)
-    parts = see(pilot, rocket)["parts"]
-    pilot.send("decouple", "solidBooster")
-    dropped = time.time()
-    booster = next(v["id"] for v in pilot.send("dump")["vessels"] if v["id"] != rocket and v["type"] != "EVA")
-    pilot.send("cruise", 300, rocket, booster)
-    wait(f"{watcher.name} sees the booster leave", 15, lambda: see(watcher, rocket)["parts"] < parts and see(watcher, booster), watcher)
-    print(f"     {watcher.name} sees the booster leave after {time.time() - dropped:.1f} s", flush=True)
-    if time.time() - dropped > 1.5:
-        faults.append(f"the booster left {time.time() - dropped:.1f} s late")
-    measure("the rocket beside its booster", 300, rocket, booster)
-    pilot.send("cruise", 20, rocket)
-    time.sleep(3)
-    kerbal = pilot.send("eva")
-    wait("the kerbal holds on to the ladder", 15, lambda: "Ladder" in see(pilot, kerbal)["eva"]["state"], pilot)
-    wait(f"{watcher.name} sees the kerbal", 15, lambda: see(watcher, kerbal) and see(watcher, kerbal)["loaded"], watcher)
-    measure("the rocket with a kerbal on the ladder", 100, rocket, kerbal)
-    pilot.send("cruise")
-    watcher.send("behind", 0)
+    try:
+        measure("the rocket", 300, rocket)
+        parts = see(pilot, rocket)["parts"]
+        pilot.send("decouple", "solidBooster")
+        dropped = time.time()
+        booster = next(v["id"] for v in pilot.send("dump")["vessels"] if v["id"] != rocket and v["type"] != "EVA")
+        pilot.send("cruise", 300, rocket, booster)
+        wait(f"{watcher.name} sees the booster leave", 15, lambda: see(watcher, rocket)["parts"] < parts and see(watcher, booster), watcher)
+        print(f"     {watcher.name} sees the booster leave after {time.time() - dropped:.1f} s", flush=True)
+        if time.time() - dropped > 1.5:
+            faults.append(f"the booster left {time.time() - dropped:.1f} s late")
+        measure("the rocket beside its booster", 300, rocket, booster)
+        pilot.send("cruise", 20, rocket)
+        time.sleep(3)
+        kerbal = pilot.send("eva")
+        wait("the kerbal holds on to the ladder", 15, lambda: "Ladder" in see(pilot, kerbal)["eva"]["state"], pilot)
+        wait(f"{watcher.name} sees the kerbal", 15, lambda: see(watcher, kerbal) and see(watcher, kerbal)["loaded"], watcher)
+        measure("the rocket with a kerbal on the ladder", 100, rocket, kerbal)
+    finally:
+        pilot.send("cruise")
+        watcher.send("behind", 0)
     if faults:
         raise AssertionError("; ".join(faults))
 
