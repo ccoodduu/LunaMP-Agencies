@@ -19,9 +19,14 @@ namespace LmpClient.Systems.Quicksave
     public class QuicksaveSystem : MessageSystem<QuicksaveSystem, QuicksaveMessageSender, QuicksaveMessageHandler>
     {
         private const float HoldSeconds = 1;
+        /// <summary>The clock can stand still, or this game can be in another time in the other warp modes. The server does not wait for long.</summary>
+        private const float MaxSecondsToCapture = 1;
 
         private float? _pressedAt;
         private bool _ready;
+        private int? _captureId;
+        private double _captureTime;
+        private float _captureAskedAt;
 
         public override string SystemName { get; } = nameof(QuicksaveSystem);
 
@@ -37,6 +42,7 @@ namespace LmpClient.Systems.Quicksave
         public QuicksaveSystem()
         {
             SetupRoutine(new RoutineDefinition(0, RoutineExecution.Update, ReadAndHandleAllReceivedMessages));
+            SetupRoutine(new RoutineDefinition(0, RoutineExecution.Update, CaptureInTime));
             SetupRoutine(new RoutineDefinition(0, RoutineExecution.Update, CheckKeys));
             SetupRoutine(new RoutineDefinition(250, RoutineExecution.Update, CheckConnection));
         }
@@ -86,8 +92,24 @@ namespace LmpClient.Systems.Quicksave
             Propose();
         }
 
-        /// <summary>The server is about to save, and only the games know exactly where everything is.</summary>
-        public void Capture(int id)
+        /// <summary>The server is about to save, and only the games know exactly where everything is. All take their vessels at the same time.</summary>
+        public void CaptureAt(int id, double time)
+        {
+            _captureId = id;
+            _captureTime = time;
+            _captureAskedAt = Time.realtimeSinceStartup;
+        }
+
+        private void CaptureInTime()
+        {
+            if (_captureId == null) return;
+            var ahead = _captureTime - TimeSyncSystem.UniversalTime;
+            if (ahead > 0 && ahead < MaxSecondsToCapture && Time.realtimeSinceStartup - _captureAskedAt < MaxSecondsToCapture) return;
+            Capture(_captureId.Value);
+            _captureId = null;
+        }
+
+        private void Capture(int id)
         {
             var place = CurrentPlace();
             if (place.Scene == PlaceScene.Flight && !VesselCommon.IsSpectating)

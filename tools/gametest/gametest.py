@@ -1394,13 +1394,16 @@ def quicksave(games):
     if active(pilot)["crew"] != crew:
         raise AssertionError(f"the crew {crew} is not alive again: {active(pilot)['crew']}")
     earlier, later = next(pair for pair in zip(samples, samples[1:]) if pair[0]["ut"] <= saved <= pair[1]["ut"])
-    part = (saved - earlier["ut"]) / (later["ut"] - earlier["ut"])
+    seconds, part = later["ut"] - earlier["ut"], (saved - earlier["ut"]) / (later["ut"] - earlier["ut"])
     was = {what: flying(earlier, own[0])[what] * (1 - part) + flying(later, own[0])[what] * part for what in ("lat", "lon", "alt", "srfSpeed")}
+    # It climbs straight up and its speed grows evenly, so between two samples it is lower than on a straight line.
+    was["alt"] -= (flying(later, own[0])["srfSpeed"] - flying(earlier, own[0])["srfSpeed"]) * seconds * part * (1 - part) / 2
     held = [flying(dump, own[0]) for dump in seen[pilot.name] if dump["scene"] == "FLIGHT" and dump["paused"]]
     now = held[-1]
-    print(f"     the rocket was at {was['alt']:.0f} m with {was['srfSpeed']:.0f} m/s, and is {now['alt'] - was['alt']:.1f} m higher and {meters(now, was):.1f} m away")
-    if abs(now["alt"] - was["alt"]) > 15 or meters(now, was) > 15:
-        raise AssertionError(f"another place than at the save: {was}, {now}")
+    print(f"     the rocket was at {was['alt']:.0f} m with {was['srfSpeed']:.0f} m/s, and is {now['alt'] - was['alt']:.1f} m higher, {meters(now, was):.1f} m away "
+          f"and {now['srfSpeed'] - was['srfSpeed']:.1f} m/s faster")
+    if abs(now["alt"] - was["alt"]) > 15 or meters(now, was) > 15 or abs(now["srfSpeed"] - was["srfSpeed"]) > 15:
+        raise AssertionError(f"another place or speed than at the save: {was}, {now}")
     if abs(active(other)["alt"] - 120_000) > 2_000:
         raise AssertionError(f"{other.name} is not in the orbit of the save: {active(other)['alt']:.0f} m")
     time.sleep(2)

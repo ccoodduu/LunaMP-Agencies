@@ -39,7 +39,9 @@ namespace LmpCommonTest
 
             var capture = _server.CreateNewMessageData<QuicksaveCaptureMsgData>();
             capture.Id = 9;
-            Assert.AreEqual(9, Copy(capture, _server.CreateNewMessageData<QuicksaveCaptureMsgData>()).Id);
+            capture.Time = 1234567.25;
+            var copied = Copy(capture, _server.CreateNewMessageData<QuicksaveCaptureMsgData>());
+            Assert.AreEqual((9, 1234567.25), (copied.Id, copied.Time));
 
             var place = _client.CreateNewMessageData<QuicksavePlaceMsgData>();
             (place.Id, place.Time) = (9, 12345.5);

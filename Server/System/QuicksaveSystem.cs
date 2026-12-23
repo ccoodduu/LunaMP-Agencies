@@ -24,6 +24,8 @@ namespace Server.System
     {
         private static readonly TimeSpan BetweenSaves = TimeSpan.FromSeconds(10);
         private static readonly TimeSpan PatienceForPlaces = TimeSpan.FromSeconds(3);
+        /// <summary>Long enough for the message to reach every game before</summary>
+        private const double SecondsUntilCapture = 0.5;
         private const double MaxSecondsOff = 10;
         /// <summary>Who comes back later than this wants to play something else.</summary>
         private static readonly TimeSpan PlacesAreGoodFor = TimeSpan.FromMinutes(10);
@@ -148,6 +150,7 @@ namespace Server.System
 
                 var capture = ServerContext.ServerMessageFactory.CreateNewMessageData<QuicksaveCaptureMsgData>();
                 capture.Id = _captureId;
+                capture.Time = TimeSystem.UniversalTime + SecondsUntilCapture;
                 MessageQueuer.SendToAllClients<QuicksaveSrvMsg>(capture);
                 var asked = Stopwatch.StartNew();
                 while (asked.Elapsed < PatienceForPlaces && (Players.Any(p => !Captured.ContainsKey(p)) || VesselDataUpdater.IsBusy))

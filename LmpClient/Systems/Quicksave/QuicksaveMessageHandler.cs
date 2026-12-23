@@ -18,7 +18,7 @@ namespace LmpClient.Systems.Quicksave
                     System.StateChanged(state.Info);
                     break;
                 case QuicksaveCaptureMsgData capture:
-                    System.Capture(capture.Id);
+                    System.CaptureAt(capture.Id, capture.Time);
                     break;
                 case QuicksavePlaceMsgData place:
                     System.ReturnTo(place.Place);
