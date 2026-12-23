@@ -3685,10 +3685,15 @@ def run(names, instances, mods, headless, screenshots_of, source, zips, game_mod
             games.append(Game(name, run_dir, headless and name != screenshots_of, name == screenshots_of))
             # Two instances that read the same hard-linked DLL at the same moment get a sharing violation.
             time.sleep(4)
+        bystanders = []
         for number, name in enumerate([*names, *names[1:] * (rounds - 1)]):
             started = time.time()
             try:
                 if name != names[0]:
+                    for game in bystanders:  # a scenario for two games can restart the server without the third one
+                        if game.send("status")["lmp"] != "Running":
+                            main_menu(game)
+                            join(game)
                     for game in games:
                         to_space_center(game)
                     server.clear()
@@ -3696,7 +3701,9 @@ def run(names, instances, mods, headless, screenshots_of, source, zips, game_mod
                         game.send("crewhome")
                 if number > 1 and getattr(SCENARIOS[name], "in_new_universe", False):
                     restart_server(games, new_universe=True)
-                SCENARIOS[name](games if name == "connect" else games[:needed_players(name)])
+                players = len(games) if name == "connect" else needed_players(name)
+                bystanders = games[players:]
+                SCENARIOS[name](games[:players])
                 print(f"PASS {name} {time.time() - started:.0f} s{health(games) if rounds > 1 else ''}", flush=True)
             except Exception as error:
                 failed = True
