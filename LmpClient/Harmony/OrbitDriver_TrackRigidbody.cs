@@ -55,7 +55,8 @@ namespace LmpClient.Harmony
             }
             driver.lastTrackUT = updateUT;
 
-            if (VesselPositionSystem.Singleton.VesselHavePositionUpdatesQueued(driver.vessel.id))
+            //A vessel that just split off has an empty orbit, and no place until it gets one
+            if (driver.orbit.semiMajorAxis != 0 && VesselPositionSystem.Singleton.VesselHavePositionUpdatesQueued(driver.vessel.id))
             {
                 //Do not call UpdateFromStateVectors as that would update the orbit data BASED on the current vessel position
                 return;
