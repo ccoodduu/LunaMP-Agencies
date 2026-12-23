@@ -40,6 +40,17 @@ namespace LmpCommonTest
         }
 
         [TestMethod]
+        public void AStartingServerIsNotTakenForTheOneBefore()
+        {
+            _folder.TryTake(out var before);
+            _folder.TryTell(new RunningServer { Start = "first", Port = 8800, Ready = true });
+            before.Dispose();
+
+            _folder.TryTake(out var held);
+            using (held) Assert.IsFalse(_folder.Find().Ready);
+        }
+
+        [TestMethod]
         public void WhatIsThereIsNeverWrittenOver()
         {
             Directory.CreateDirectory(Path.Combine(_path, "Config"));
