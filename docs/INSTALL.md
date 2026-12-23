@@ -11,6 +11,11 @@ Everybody needs Kerbal Space Program 1.12.5 and the same client zip. One person 
 3. Start KSP, wait for the main menu, and enter a player name in LMP's window. Choose *Servers*, add the address and port that
    the host gave you, and connect. The first connection after each start takes a little longer.
 
+If you have KSP on Steam, you can join a Steam friend who plays, without an address and without open ports: *Join game* in Steam's friend
+list, or *Join* beside the name in LMP's window. While playing, *Invite friends* is in LMP's window. The friend has to stay on the
+server, because your connection may go through their game. *Settings* > *General settings* says who may join through yours: friends,
+only those you invited, or nobody. Whoever joins through you can find out your internet address, and you theirs.
+
 Your own savegames are not touched. The shared game is in `saves/LunaMultiplayer`.
 
 ## The host
@@ -25,7 +30,9 @@ Your own savegames are not touched. The shared game is in `saves/LunaMultiplayer
    `Shared` (one time for everybody, a warp needs everybody's consent) or `Subspace` (everybody warps alone).
    `DlcMakingHistory` and `DlcBreakingGround` in `GeneralSettings.xml` say which DLCs belong to the game. With `true` nobody can
    join without that DLC. With `false`, the default, those who own it cannot use its parts, suits and launch sites.
-4. Start it again with `dotnet Server.dll`. Players on the internet need UDP port 8800 forwarded to this computer, or a common VPN.
+   With `SteamOnlyThroughHost` set to `true` players cannot bring their Steam friends, only you can, from this computer.
+4. Start it again with `dotnet Server.dll`. Steam friends join through your game. Others on the internet need UDP port 8800 forwarded to
+   this computer, or a common VPN.
 5. The universe is in the folder `Universe`. Stop the server and copy it before every update.
 
 Client and server must have the same build. The server refuses others and says which one it wants.

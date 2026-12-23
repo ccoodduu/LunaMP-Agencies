@@ -127,7 +127,8 @@ def deploy(name, mods, source, zips):
         copy_client(source, data)
     (data / "LmpTestHarness").mkdir(exist_ok=True)
     harness = REPO / "tools/gametest/Harness/bin/Release/net472"
-    shutil.copy2(harness / "LmpTestHarness.dll", data / "LmpTestHarness")
+    (data / "LunaMultiplayerTest").mkdir(exist_ok=True)
+    shutil.copy2(harness / "LmpTestHarness.dll", data / "LunaMultiplayerTest")  # KSP loads in this order, and it uses types of LMP
     shutil.copy2(REPO / "tools/gametest/BrokenMod/bin/Release/net472/LmpBrokenMod.dll", data / "LmpTestHarness")
     if not (luna / "Plugins/Newtonsoft.Json.dll").exists():  # plain LunaMultiplayer
         shutil.copy2(harness / "Newtonsoft.Json.dll", data / "LmpTestHarness")
