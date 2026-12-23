@@ -15,12 +15,12 @@ Each open question has the default we work with until it is answered. Answered o
 9. **More launch sites for separate bases?** Without DLC there are only the launch pad and the runway, both at the space center.
    Kerbal Konstructs (free, everybody needs it) adds others; the fork has code for it that nobody has tried in the game.
    **Default:** two bases share the space center, one with the pad and one with the runway.
-10. **Whose friends may join through Steam?** Every player on the server can be joined by their own Steam friends, also by some whom the host does
-    not know. **Default:** yes, and each player can turn it off for themselves. A password on the server keeps strangers out.
-11. **Does a friend who joins through Steam need the server's password?** **Default:** yes, it is asked for once.
 
 ## Answered
 
+- 2026-12-23: who may join through Steam is a setting. We make it two: each player chooses friends (default), only those they invite, or nobody,
+  and the host chooses whether other players may let their friends in at all (default: yes). A friend who joins through Steam needs the
+  server's password too (`docs/design/steam.md`).
 - 2026-12-22: the server has a setting for each DLC. A player without a DLC that the server plays with cannot join, and nobody can use
   the parts of the others (`docs/design/dlc.md`). One player owns both DLCs, another most likely none, so both settings stay `false`.
 - 2026-12-22: `Sigma` is Sigma Replacements (`SigmaReplacements {}` in its settings): sky, suits and menu, visual only. Left out of
