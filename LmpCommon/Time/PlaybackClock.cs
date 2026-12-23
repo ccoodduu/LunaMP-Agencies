@@ -10,9 +10,11 @@ namespace LmpCommon.Time
     public sealed class PlaybackClock
     {
         private const double ShortestBuffer = 0.1, LongestBuffer = 1.5;
-        private const double Jump = 1;
+        private const double JumpForward = 0.5, JumpBack = 1;
         /// <summary>How fast the estimates forget, in seconds per second.</summary>
-        private const double ForgetsAhead = 0.3, ForgetsLateness = 0.02;
+        private const double ForgetsAhead = 0.3, ForgetsLateness = 0.05;
+        /// <summary>How much one message or frame counts in an average. A game can fall to half its speed within a moment.</summary>
+        private const double MessageWeight = 0.1, FrameWeight = 0.2;
         private const int LateMessagesUntilReset = 5;
 
         private readonly object _lock = new object();
@@ -51,17 +53,17 @@ namespace LmpCommon.Time
                     var gap = gameTime - _lastGameTime;
                     if (gap >= 0 && gap < 1 && passed < 1)
                     {
-                        _gameInterval += (gap - _gameInterval) * 0.05;
-                        _interval += (passed - _interval) * 0.05;
+                        _gameInterval += (gap - _gameInterval) * MessageWeight;
+                        _interval += (passed - _interval) * MessageWeight;
                     }
 
                     // A pause, or a clock that was set back. One such message alone was only held up on the way.
-                    _veryLate = _ahead - ahead > Jump ? _veryLate + 1 : 0;
+                    _veryLate = _ahead - ahead > JumpBack ? _veryLate + 1 : 0;
                     if (ahead > _ahead || _veryLate >= LateMessagesUntilReset) _ahead = ahead;
                     else _ahead -= Math.Min(_ahead - ahead, (ForgetsAhead + Math.Max(0, 1 - Speed)) * passed);
 
                     _lateness = Math.Max(0, _lateness - ForgetsLateness * passed);
-                    if (_ahead - ahead <= Jump) _lateness = Math.Max(_lateness, _ahead - ahead);
+                    if (_ahead - ahead <= JumpBack) _lateness = Math.Max(_lateness, _ahead - ahead);
                 }
 
                 _lastGameTime = gameTime;
@@ -75,8 +77,8 @@ namespace LmpCommon.Time
         private double Speed => Math.Min(1.5, _gameInterval / Math.Max(0.001, _interval));
 
         /// <summary>
-        /// Goes one physics frame further. What we show never runs faster than twice or slower than half the speed of the other game, except
-        /// when it is more than a second off: then it jumps.
+        /// Goes one physics frame further, at the speed of the other game and up to four times faster to catch up. When that is not enough
+        /// it jumps.
         /// </summary>
         public double Advance(double now)
         {
@@ -85,13 +87,13 @@ namespace LmpCommon.Time
                 if (!_started) return Shown;
 
                 // KSP makes several physics frames at once and then none for a while, so only the average means something.
-                _frame += (Math.Min(0.25, now - _lastFrame) - _frame) * 0.02;
+                _frame += (Math.Min(0.25, now - _lastFrame) - _frame) * FrameWeight;
                 _lastFrame = now;
 
                 var wanted = now + _ahead - Buffer;
                 var off = wanted - Shown;
-                if (double.IsNaN(Shown) || Math.Abs(off) > Jump) Shown = wanted;
-                else Shown += _frame * Speed * (1 + Math.Max(-0.5, Math.Min(1, 2 * off)));
+                if (double.IsNaN(Shown) || off > JumpForward || off < -JumpBack) Shown = wanted;
+                else Shown += _frame * Math.Max(0.2 * Speed, Speed + Math.Max(-1, Math.Min(3, 4 * off)));
                 return Shown;
             }
         }

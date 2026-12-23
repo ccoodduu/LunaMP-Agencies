@@ -135,6 +135,19 @@ namespace LmpCommonTest
             Assert.IsTrue(shown.All(s => s.Step > 0 && s.Step < 0.1), "jumps");
         }
 
+        /// <summary>
+        /// A game that loads something falls to less than half its speed at once. LMP makes up for it afterwards at 1.2 times the speed.
+        /// </summary>
+        [TestMethod]
+        public void IsHardlyLaterWhenTheGamesChangeTheirSpeed()
+        {
+            double Slows(double t, double from) => 1000 + t - 0.55 * Math.Max(0, Math.Min(3, t - from)) + 0.2 * Math.Max(0, Math.Min(8.25, t - from - 3));
+            var frame = 0;
+            var shown = new Flight { Ping = 0.1, Sender = t => Slows(t, 20), Runs = t => ++frame % 10 < 4 || t < 23.5 || t > 26 }.Play();
+            Assert.IsTrue(shown.Max(s => s.Late) < 0.6, $"{shown.Max(s => s.Late)} s late, at {shown.OrderByDescending(s => s.Late).First().At} s");
+            Assert.IsTrue(shown.All(s => s.Step > 0), "goes back");
+        }
+
         [TestMethod]
         public void IsNotLateWhenTheSenderIsSlow()
         {
