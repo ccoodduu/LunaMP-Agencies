@@ -50,7 +50,8 @@ namespace LmpFreeIva
             var harmony = new Harmony("LunaMultiplayer.FreeIva");
             harmony.Patch(Board, new HarmonyMethod(typeof(Passage), nameof(PrefixBoard)), finalizer: new HarmonyMethod(typeof(Passage), nameof(FinalizerBoard)));
             harmony.Patch(StandAtHatch, postfix: new HarmonyMethod(typeof(Passage), nameof(PostfixStandAtHatch)));
-            GameEvents.onCrewOnEva.Add(GoOut);
+            // KSP's events do not take static methods.
+            GameEvents.onCrewOnEva.Add(kerbal => GoOut(walker, kerbal));
         }
 
         #region In
@@ -121,10 +122,10 @@ namespace LmpFreeIva
 
         #region Out
 
-        private static void GoOut(GameEvents.FromToAction<Part, Part> kerbal)
+        private static void GoOut(FreeIvaWalker walker, GameEvents.FromToAction<Part, Part> kerbal)
         {
             if (EyesOutside || kerbal.from == null || CameraManager.Instance.currentCameraMode != CameraManager.CameraMode.IVA ||
-                !_walker.TryGetFeet(out _, out _, out _, out _)) return;
+                !walker.TryGetFeet(out _, out _, out _, out _)) return;
 
             var eyes = InternalCamera.Instance.transform;
             CameraPath.Begin(kerbal.from, InternalSpace.InternalToWorld(eyes.position), InternalSpace.InternalToWorld(eyes.rotation), true);
