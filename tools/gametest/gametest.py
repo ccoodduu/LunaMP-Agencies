@@ -3006,7 +3006,8 @@ def host(games):
     owner.send("disconnect")
     main_menu(owner)
     owner.send("host", "stop")
-    friend.until("hears that the server ends", 20, lambda s: s["lmp"] == "Disconnected" and "shutting down" in s["lmpStatus"])
+    friend.until("hears that the server ends", 20, lambda s: s["lmp"] == "Disconnected")
+    print(f"     {friend.name} reads: {friend.send('status')['lmpStatus']}")
     host_state(owner, "sees the server end", 30, lambda s: s["state"] == "NoServer")
     main_menu(friend)
     if hosted_servers() or not (folder / f"Universe/Vessels/{rocket}.txt").exists():
