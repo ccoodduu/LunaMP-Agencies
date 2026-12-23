@@ -4,11 +4,13 @@ using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using HarmonyLib;
+using LmpClient.Localization;
 using LmpClient.Network;
 using LmpClient.Systems.Aboard;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.Voice;
+using LmpClient.Windows.Voice;
 using LmpCommon.Message.Client;
 using LmpCommon.Message.Data.Voice;
 using LmpCommon.Message.Interface;
@@ -75,6 +77,10 @@ namespace LmpTestHarness
                     return null;
                 case "volume":
                     Voice.SetVolume(args[1], float.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture), bool.Parse(args[3]));
+                    return null;
+                case "window":
+                    LocalizationContainer.LoadLanguage(args[2]);
+                    VoiceWindow.Singleton.Display = bool.Parse(args[1]);
                     return null;
                 case "listen":
                     lock (Lock) Heard.Clear();

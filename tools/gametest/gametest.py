@@ -4584,6 +4584,16 @@ def voice(games):
     try:
         voice_on(games)
         expect_voice("in the space center", hear(speaker, listener), speaker, 0.4, True)
+        speaker.send("voice", "talk", True)
+        for language, options in (("English", ()), ("Danish", ("open",))):
+            listener.send("voice", "on", *options)
+            listener.send("voice", "window", True, language)
+            time.sleep(1)
+            listener.shot(f"voice_{language}", whole_screen=True)
+        speaker.send("voice", "talk", False)
+        listener.send("voice", "window", False, "English")
+        listener.send("voice", "on")
+        time.sleep(1)
         states = {game.name: game.send("voice", "state") for game in games}
         print(f"     encoding a frame takes {states[speaker.name]['encoding']:.2f} ms, decoding {states[listener.name]['decoding']:.2f} ms")
         listener.send("voice", "volume", f"Player{speaker.name}", 2, False)
