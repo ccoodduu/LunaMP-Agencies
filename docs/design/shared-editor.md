@@ -36,7 +36,9 @@ player's game merges and sends again. The merge works on the text of the craft i
 
 ## Limits
 
-- Every load closes an open part menu and takes a tool off the part. It waits while the player drags, launches or is in another tab of the editor.
+- Every load stands the game still like KSP's undo, half a second with 126 parts. It closes an open part menu and takes a tool off the part. It
+  waits while the player drags, launches or is in another tab of the editor.
+- When two players choose a new root at the same moment, the later choice counts for nothing. New parts come back into the hand.
 - KSP numbers a new part by its place in memory, which two games can share. While building together new parts get a random number.
 - Subassemblies, loose parts, the open tab and the camera stay with each player.
 - If a launch is broken off, for example because the pad is not clear, the player still takes part.

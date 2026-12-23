@@ -3149,6 +3149,8 @@ def build_together(games):
     time.sleep(1)
     first.send("share")
     wait("B hears of it", 10, lambda: [c["players"] for c in second.send("craft")["shared"]] == [[names[0]]], second)
+    second.send("window", True)
+    second.shot("a craft to join", whole_screen=True)
     second.send("sharejoin", names[0])
     same_craft(games, "B has joined", 2)
     joined = second.send("craft")
@@ -3230,8 +3232,8 @@ def build_together(games):
     time.sleep(2)
     second.send("sharejoin", names[0])
     same_craft(games, "B is there again, after A took that part away", 7)
-    for game in games:
-        game.shot("same craft")
+    second.shot("same craft", whole_screen=True)
+    second.send("window", False)
 
     first.send("craftlaunch")
     first.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
