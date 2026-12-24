@@ -7288,6 +7288,45 @@ def danish_agencies(games):
     second.send("language", "load", "English")
 
 
+def launch_together(games):
+    """A and B click on launch at the same moment, and KSP gives both the same kerbal. One of them gets another kerbal. Then B launches while
+    A's flight still loads."""
+    flea = "VAB/Jumping Flea.craft"
+
+    def both_launch(sites, pause=0):
+        for game in games:
+            to_space_center(game)
+        with concurrent.futures.ThreadPoolExecutor(2) as pool:
+            wanted = list(pool.map(lambda job: time.sleep(job[0]) or job[1].send("launch", flea, job[2]), zip((0, pause), games, sites)))
+        for game in games:
+            game.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+        crews = agree(games, "both see both craft", 30, lambda v: len(v) >= 2 and {i: sorted(x["crew"]) for i, x in v.items()})
+        time.sleep(3)
+        mine = {game.name: active(game)["crew"] for game in games}
+        states = [game.send("agency")["kerbals"] for game in games]
+        print(f"     both wanted {wanted}, and {mine} fly")
+        everybody = [kerbal for crew in crews.values() for kerbal in crew]
+        if len(everybody) != len(set(everybody)) or any(state[kerbal] != "Assigned" for state in states for kerbal in everybody):
+            raise AssertionError(f"a kerbal is in two craft or not on the way: {crews}, {states}")
+        return wanted, mine
+
+    for game in games:
+        game.send("keepcrew", True)
+    try:
+        for pause in (0, 1.5):
+            wanted, mine = both_launch(("LaunchPad", "Runway"), pause)
+            if wanted[0] != wanted[1] and not pause:
+                raise AssertionError("KSP did not give both the same kerbal, so this proves nothing")
+            if not all(mine.values()):
+                raise AssertionError(f"a craft without a crew: {mine}")
+            for game in games:
+                game.send("orbit", 120 + 40 * games.index(game) + 100 * pause)
+                wait(f"{game.name} is in orbit", 30, lambda: active(game)["situation"] == "ORBITING", game)
+    finally:
+        for game in games:
+            game.send("keepcrew", False)
+
+
 @in_new_universe
 def random_play(games, what="1-25"):
     """The games do ordinary things in a random order, and after every step all of them and the server must know the same world. Its name can
@@ -7314,7 +7353,7 @@ SCENARIOS = {f.__name__: f for f in (
     mission_control, build_together, build_large, own_sites, pad_in_use, pad_is_free_again, host_updates, voice, voice_aboard, voice_agencies, hatch,
     three_hatch, experiments, board_docked, board_docked_to, board_refused, board_dropped, roles, revert_to_editor,
     revert_to_launch, revert_beside, revert_with_tooling, doors, buildings, buildings_unpaid, leave_buildings, while_in_vab,
-    stolen_thread, languages, danish, danish_together, danish_agencies, random_play, random_three)}
+    stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, random_play, random_three)}
 
 
 def scenario(name):
