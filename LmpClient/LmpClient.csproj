@@ -326,6 +326,7 @@
     <Compile Include="Localization\Structures\HostText.cs" />
     <Compile Include="Localization\Structures\MarkersWindowText.cs" />
     <Compile Include="Localization\Structures\MissionControlWindowText.cs" />
+    <Compile Include="Localization\Structures\AboardText.cs" />
     <Compile Include="Localization\Structures\VoiceText.cs" />
     <Compile Include="LunaLog.cs" />
     <Compile Include="Base\MessageSystem.cs" />
@@ -810,6 +811,7 @@
     <Content Include="Localization\XML\Danish\HostText.xml" />
     <Content Include="Localization\XML\Danish\MarkersWindowText.xml" />
     <Content Include="Localization\XML\Danish\MissionControlWindowText.xml" />
+    <Content Include="Localization\XML\Danish\AboardText.xml" />
     <Content Include="Localization\XML\Danish\VoiceText.xml" />
     <Content Include="Localization\XML\Danish\UpdateWindowText.xml" />
     <Content Include="Localization\XML\Dutch\AdminWindowText.xml" />

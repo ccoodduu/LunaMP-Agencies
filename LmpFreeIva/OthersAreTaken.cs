@@ -1,5 +1,6 @@
 using HarmonyLib;
 using LmpClient;
+using LmpClient.Localization;
 using LmpClient.Systems.Aboard;
 using System.Reflection;
 
@@ -30,7 +31,7 @@ namespace LmpFreeIva
         {
             if (kerbalName == null || AboardSystem.MayBe(kerbalName)) return true;
 
-            LunaScreenMsg.PostScreenMessage($"You cannot be {kerbalName}.", 3f, ScreenMessageStyle.UPPER_CENTER);
+            LunaScreenMsg.PostScreenMessage(string.Format(LocalizationContainer.AboardText.CannotBe, kerbalName), 3f, ScreenMessageStyle.UPPER_CENTER);
             return false;
         }
     }
