@@ -920,6 +920,8 @@ def walk_from_space_center(games):
     for game in games:
         game.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
         kerbals[game.name] = next(v for v in game.send("dump")["vessels"] if v["active"])
+    if len({kerbal["name"] for kerbal in kerbals.values()}) < len(kerbals):
+        raise AssertionError(f"two players walk with the same kerbal: {[(name, kerbal['name'], kerbal['id']) for name, kerbal in kerbals.items()]}")
     return kerbals
 
 
