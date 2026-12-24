@@ -445,7 +445,12 @@ namespace LmpTestHarness
             var beside = origin.transform.position + (Vector3)vessel.north * Meters(0) + (Vector3)vessel.east * Meters(1);
             if (!Physics.Raycast(beside + up * 50, -up, out var ground, 5000, scenery)) throw new InvalidOperationException("No ground there");
             vessel.SetRotation(Quaternion.LookRotation(vessel.north, up));
-            Move(eva, ground.point + up * 0.4f);
+
+            // Seen from high above, the ground is still rough. Where it is too low KSP takes the kerbal for one that crashed through it.
+            var body = vessel.mainBody;
+            body.GetLatLonAlt(ground.point, out var latitude, out var longitude, out var altitude);
+            var missing = body.pqsController == null ? 0 : Math.Max(0, body.TerrainAltitude(latitude, longitude, true) - altitude);
+            Move(eva, ground.point + up * (0.4f + (float)missing));
             return eva.fsm.currentStateName;
         }
 
