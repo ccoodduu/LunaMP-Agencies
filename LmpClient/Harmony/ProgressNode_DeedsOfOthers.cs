@@ -66,7 +66,8 @@ namespace LmpClient.Harmony
     }
 
     /// <summary>
-    /// Records of speed, altitude, depth and distance: a passenger flies the same vessel as the pilot.
+    /// Records of speed, altitude, depth and distance: a passenger flies the same vessel as the pilot. KSP asks for every vessel in every
+    /// frame and then only counts the active one.
     /// </summary>
     [HarmonyPatch]
     public class ProgressNode_Records
@@ -74,7 +75,7 @@ namespace LmpClient.Harmony
         private static IEnumerable<MethodBase> TargetMethods() => DeedsOfOthers.Handlers<Vessel>("iterateVessels");
 
         [HarmonyPrefix]
-        private static bool Prefix(Vessel __0) => DeedsOfOthers.Counts(__0);
+        private static bool Prefix(Vessel __0) => !ReferenceEquals(__0, FlightGlobals.ActiveVessel) || DeedsOfOthers.Counts(__0);
     }
 
     [HarmonyPatch(typeof(ProgressNode))]
