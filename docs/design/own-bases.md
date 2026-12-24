@@ -33,7 +33,8 @@ differ in the kind of site. A free base is open to everybody. The server stores 
 
 - It writes its own search for craft on a launch site over KSP's, and over our patch. A launch then recovered the craft of other players on the
   pad. The same patch is on KK's search now, and a craft far from the site is never found (KSP only compares names).
-- Its launch sites were not in the safety bubble, so two craft on one launch pad ended up inside each other.
+- Its launch sites were not in the safety bubble. Without both fixes a launch from a base where another player's craft stands fails: the player ends up
+  without a craft of their own (`kk_pad_in_use` on `main` before this).
 - A base has no limits for size and mass. In a career it carries as much as the launch pad and runway of the space center.
 - Its buildings do not break, as nobody could repair them there.
 - KSP took a craft on the runway of a base for one at the space center. The next launch from there would have recovered it, and `/nukeksc` removed it.
