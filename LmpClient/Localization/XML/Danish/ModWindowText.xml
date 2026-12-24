@@ -10,4 +10,16 @@
   <NonListedFilesFound>Ikke-listede og forbudte mods fundet:</NonListedFilesFound>
   <MandatoryPartsNotFound>Obligatoriske dele ikke fundet:</MandatoryPartsNotFound>
   <ForbiddenPartsFound>Forbudte dele fundet:</ForbiddenPartsFound>
+  <IsNotAllowed>{0} er ikke tilladt</IsNotAllowed>
+  <DoNotFit>Dine mods passer ikke til serveren. {0}</DoNotFit>
+  <DoNotFitAndMore>Dine mods passer ikke til serveren. {0} og {1} mere, se listen</DoNotFitAndMore>
+  <DlcIsMissing>Serveren spiller med {0}, som ikke er installeret her</DlcIsMissing>
+  <DlcIsHidden>Serveren spiller uden {0}, så de dele er skjult</DlcIsHidden>
+  <And>og</And>
+  <IsMissing>{0} mangler</IsMissing>
+  <OtherVersion>{0}: serveren har version {1}, du har {2}</OtherVersion>
+  <OtherFile>{0}: du har en anden fil {1}</OtherFile>
+  <FileIsMissing>{0}: filen {1} mangler</FileIsMissing>
+  <PartIsMissing>1 del mangler ({1})</PartIsMissing>
+  <PartsAreMissing>{0} dele mangler ({1})</PartsAreMissing>
 </ModWindowText>

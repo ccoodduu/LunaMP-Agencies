@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Linq;
 using LmpClient.Base;
 using LmpClient.Base.Interface;
+using LmpClient.Localization;
 using LmpClient.Network;
 using LmpClient.Systems.AgenciesUpdate;
 using LmpClient.Systems.Mod;
@@ -51,12 +52,12 @@ namespace LmpClient.Systems.Handshake
                 case HandshakeReply.HandshookSuccessfully:
                     ModSystem.Singleton.Clear();
                     ModSystem.Singleton.ModControl = data.ModControl;
-                    var missing = DlcRules.Titles(ServerDlcs.Join(data.Dlcs));
+                    var missing = DlcRules.Titles(ServerDlcs.Join(data.Dlcs), LocalizationContainer.ModWindowText.And);
                     if (missing != "")
                     {
                         ModSystem.Singleton.MissingExpansions.Add(missing);
                         ModWindow.Singleton.Display = true;
-                        NetworkConnection.Disconnect($"This server plays with {missing}, which is not installed here");
+                        NetworkConnection.Disconnect(string.Format(LocalizationContainer.ModWindowText.DlcIsMissing, missing));
                         break;
                     }
 
@@ -71,8 +72,9 @@ namespace LmpClient.Systems.Handshake
                         {
                             LunaLog.LogError("[LMP]: Failed to pass mod validation");
                             var problems = ModSystem.Singleton.Problems;
-                            NetworkConnection.Disconnect($"Your mods do not fit this server. {string.Join(". ", problems.Take(5).ToArray())}" +
-                                                         (problems.Count > 5 ? $" and {problems.Count - 5} more, see the list" : ""));
+                            var text = LocalizationContainer.ModWindowText;
+                            NetworkConnection.Disconnect(string.Format(problems.Count > 5 ? text.DoNotFitAndMore : text.DoNotFit,
+                                string.Join(". ", problems.Take(5).ToArray()), problems.Count - 5));
                         }
                     }
                     else

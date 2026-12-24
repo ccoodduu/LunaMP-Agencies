@@ -29,7 +29,8 @@ namespace LmpCommon.Dlc
             ? FromFolder(partUrl.Substring(Root.Length).Split('/')[0])
             : KspDlc.None;
 
-        public static string Titles(KspDlc dlcs) => string.Join(" and ", new[]
+        /// <param name="and">In the language of the player</param>
+        public static string Titles(KspDlc dlcs, string and = "and") => string.Join($" {and} ", new[]
         {
             (dlcs & KspDlc.MakingHistory) != 0 ? "Making History" : null,
             (dlcs & KspDlc.BreakingGround) != 0 ? "Breaking Ground" : null
