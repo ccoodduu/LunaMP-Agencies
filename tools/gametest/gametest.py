@@ -6443,6 +6443,7 @@ def while_in_vab(games):
     is_inside(visitor, "VehicleAssembly")
     visitor.send("leavebuilding", new)  # and the news that it is gone comes in the same moment
     visitor.until("is on foot again", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+    time.sleep(1)
     if there(visitor) != [kerbal]:
         raise AssertionError(f"{visitor.name} has {there(visitor)}, but {new} went away while the flight was loading")
     print("     what goes away while the flight is loading does not come back", flush=True)

@@ -58,7 +58,6 @@ namespace LmpClient.Systems.VesselRemoveSys
             GameEvents.onVesselWillDestroy.Add(VesselRemoveEvents.OnVesselWillDestroy);
             GameEvents.onGameSceneLoadRequested.Add(SceneLoadBegins);
             GameEvents.onLevelWasLoadedGUIReady.Add(SceneHasLoaded);
-            GameEvents.onFlightReady.Add(RemoveAgain);
 
             SetupRoutine(new RoutineDefinition(2500, RoutineExecution.Update, FlushRemovedVessels));
             SetupRoutine(new RoutineDefinition(500, RoutineExecution.Update, RemoveLateBoarders));
@@ -74,7 +73,6 @@ namespace LmpClient.Systems.VesselRemoveSys
             GameEvents.onVesselWillDestroy.Remove(VesselRemoveEvents.OnVesselWillDestroy);
             GameEvents.onGameSceneLoadRequested.Remove(SceneLoadBegins);
             GameEvents.onLevelWasLoadedGUIReady.Remove(SceneHasLoaded);
-            GameEvents.onFlightReady.Remove(RemoveAgain);
         }
 
         #endregion
@@ -193,11 +191,6 @@ namespace LmpClient.Systems.VesselRemoveSys
         private void SceneLoadBegins(GameScenes next) => _isLoadingScene = true;
 
         private void SceneHasLoaded(GameScenes scene)
-        {
-            if (scene != GameScenes.FLIGHT) RemoveAgain(); //A flight has all its vessels when it is ready
-        }
-
-        private void RemoveAgain()
         {
             _isLoadingScene = false;
             var removed = _removedWhileLoading.ToList();
