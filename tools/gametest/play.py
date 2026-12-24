@@ -78,7 +78,7 @@ class View:
 
     def free_sites(self):
         return [name for name, (lat, lon) in SITES.items() if name not in self.play.taken_sites and not any(
-            v["body"] == "Kerbin" and v["situation"] in STANDS and kit.meters(v, {"lat": lat, "lon": lon}) < 90 for v in self.vessels.values())]
+            v["situation"] in STANDS and kit.meters(v, {"lat": lat, "lon": lon}) < 90 for v in self.play.world["vessels"].values())]
 
     def at_leisure(self):
         return sum(state == "Available" for state in self.kerbals.values())
@@ -110,7 +110,7 @@ def _(view, dice):
 
 @move(6)
 def walk(play, me, name):
-    before = set(kit.vessels(me)) if me.send("status")["scene"] == "FLIGHT" else set(me.send("world")["vessels"])
+    before = me.send("world")["vessels"]
     me.send("walk")
     me.until("is on foot", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
     kerbal = kit.active(me)
@@ -209,6 +209,50 @@ def contract(play, me):
 @options(contract)
 def _(view, dice):
     return () if view.scene == "SPACECENTER" and view.career else None
+
+
+@move(3)
+def editor(play, me, craft):
+    me.send("craftload", CRAFTS[craft])
+    me.until("the editor", 60, lambda s: s["scene"] == "EDITOR" and s["sceneAge"] > 3)
+    kit.wait("the craft is in the editor", 30, lambda: me.send("craft")["parts"], me)
+    return Effect()
+
+
+@options(editor)
+def _(view, dice):
+    return (dice.choice(("flea", "flea", "station")),) if view.scene == "SPACECENTER" else None
+
+
+@move(12)
+def rollout(play, me, name):
+    """The launch button of the editor."""
+    me.send("craftlaunch")
+    me.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+    kit.wait(f"{me.name} has the vessel on the ground", 60, lambda: not kit.active(me)["packed"], me)
+    time.sleep(2)
+    return Effect(new={name: kit.active(me)["id"]})
+
+
+@options(rollout)
+def _(view, dice):
+    if view.scene != "EDITOR" or "LaunchPad" not in view.free_sites() or not view.at_leisure():
+        return None
+    view.play.taken_sites.append("LaunchPad")
+    return (view.play.next_name(view.game),)
+
+
+@move(4)
+def close(play, me):
+    """The exit button of the editor."""
+    me.send("leavebuilding")
+    me.until("space center", 60, kit.in_space_center)
+    return Effect()
+
+
+@options(close)
+def _(view, dice):
+    return () if view.scene == "EDITOR" else None
 
 
 # --- in a ship ---
@@ -638,6 +682,22 @@ def _(view, dice):
     return () if view.own and view.play.saved and view.play.saved[1] == [game.name for game in view.play.online()] == list(view.play.games) else None
 
 
+@move(3, joint=True)
+def revert(play, me, button, name):
+    """KSP's button. To the launch means that the same craft is launched again, with a new number."""
+    own, offered = kit.active(me)["id"], me.send("reverts")
+    if not (offered["launch"] if button == "launch" else offered["editor"]):
+        raise Refused(f"KSP does not offer it: {offered}")
+    kit.press_revert(me, play.online(), button)
+    return Effect(world=play.launched.get(own, play.world), new={name: kit.active(me)["id"]} if button == "launch" else {})
+
+
+@options(revert)
+def _(view, dice):
+    ours = view.pilot and view.ship["id"] in view.play.launched and list(view.play.games) == [game.name for game in view.play.online()]
+    return (dice.choice(("launch", "editor")), view.play.next_name(view.game)) if ours else None
+
+
 # --- leaving and coming back ---
 
 @move(3)
@@ -712,7 +772,8 @@ class Play:
         self.games = {game.name: game for game in games}
         self.run_dir = run_dir
         self.labels, self.made = {}, Counter()
-        self.away, self.dead, self.saved = set(), {}, None
+        self.away, self.dead = set(), {}
+        self.saved, self.launched = None, {}  # the world at the last quicksave, and before the launch of a vessel
         self.logs, self.exceptions, self.known = {}, {}, set()
         self.world, self.seen, self.views = {"vessels": {}}, {}, {}
         self.taken_sites, self.number, self.dice = [], 0, random.Random(0)
@@ -738,8 +799,9 @@ class Play:
         world = {"vessels": {}, "kerbals": {}, "careers": {}}
         for file in (universe / "Vessels").glob("*.txt"):
             text = file.read_text(errors="replace")
-            head = dict(re.findall(r"^(name|type|sit|lat|lon|alt) = (.*)$", text, re.M))
+            head = dict(re.findall(r"^(name|type|sit|lat|lon) = (.*?)\s*$", text, re.M))
             world["vessels"][file.stem] = {"name": head.get("name"), "type": head.get("type"), "situation": head.get("sit"),
+                                           "lat": float(head.get("lat", 0)), "lon": float(head.get("lon", 0)),
                                            "parts": sorted(int(uid) for uid in re.findall(r"^\tuid = (\d+)", text, re.M)),
                                            "crew": sorted(re.findall(r"^\tcrew = (.+?)\s*$", text, re.M))}
         for folder in [universe / "Kerbals", *universe.glob("Agencies/*/Kerbals")]:
@@ -758,7 +820,7 @@ class Play:
         with kit.server.log.open("rb") as log:
             log.seek(started)
             lines = log.read().decode(errors="replace").splitlines()
-        kinds = "Contract|AsteroidComet|Kerbal|Spectator|Avatar|Control|Update|UnloadedUpdate|Engineer|Navigator"
+        kinds = "AsteroidComet|Kerbal|Spectator|Avatar|Control|Update|UnloadedUpdate|Engineer|Navigator"
         world["locks"] = sorted(found[1] for line in lines if (found := re.search(rf"\]: ((?:{kinds}) - (?:.+ - )?Player\w+)\s*$", line)))
         return world
 
@@ -815,7 +877,9 @@ class Play:
             for k in roster.keys() | mine["kerbals"].keys():
                 if roster.get(k) != mine["kerbals"].get(k):
                     found.append(f"{k} is {mine['kerbals'].get(k)} for {player} and {roster.get(k)} on the server")
-            existing = [lock for lock in mine["locks"] if not (i := re.search(r" - ([0-9a-f-]{36}) - ", lock)) or i[1] in world["vessels"]]
+            # An agency can have an own lock for its contracts, which the server does not list.
+            existing = [lock for lock in mine["locks"] if not lock.startswith("Contract") and (
+                not (i := re.search(r" - ([0-9a-f-]{36}) - ", lock)) or i[1] in world["vessels"])]
             if missing := set(world["locks"]) - set(existing):
                 found.append(f"{player} does not know the locks {sorted(missing)}")
             if more := set(existing) - set(world["locks"]):
@@ -856,8 +920,7 @@ class Play:
 
     def unexplained(self, before, after, effects):
         """What changed on the server although nobody did that."""
-        if saved := next((e.world for e in effects if e.world), None):
-            before, effects = saved, []
+        before = next((e.world for e in effects if e.world), before)
         old, new = ({i: v for i, v in world["vessels"].items() if v["type"] != "Debris"} for world in (before, after))
         gone, changed, lost = (set().union(*(getattr(e, what) for e in effects)) for what in ("gone", "changed", "lost"))
         made = {i: label for e in effects for label, i in e.new.items()}
@@ -936,9 +999,8 @@ class Play:
             time.sleep(1)
         self.settled = time.time() - started
         self.world, self.seen = world, seen
-        for effect in effects:
-            if effect.world:
-                self.saved = None
+        if any(effect.world for effect in effects):
+            self.saved, self.launched = None, {}
         self.known = set(self.differences(world, seen))
         self.views = {name: View(self, game, seen[name]) for name, game in self.games.items()}
         return faults
@@ -1000,6 +1062,8 @@ class Play:
         with concurrent.futures.ThreadPoolExecutor(len(moves)) as pool:
             effects = list(pool.map(self.do, moves))
         took = time.time() - started
+        if len(moves) == 1 and re.search(r"\.(launch|rollout)\b", moves[0]):
+            self.launched.update({vessel: self.world for vessel in effects[0].new.values()})
         killed = any(".kill" in text for text in moves)
         faults = self.settle(effects, 75 if killed else 40)
         faults += self.new_exceptions()
