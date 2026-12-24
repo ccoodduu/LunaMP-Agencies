@@ -230,6 +230,10 @@ namespace LmpClient.Systems.VesselProtoSys
                         VesselDecoupleSystem.Singleton.HandleReceivedDecouples();
                         existingVessel = FlightGlobals.FindVessel(vesselProto.VesselId);
                     }
+
+                    //A split that came before this version may still be in the queue of its own system
+                    VesselUndockSystem.Singleton.ReadReceivedUndocks();
+                    VesselDecoupleSystem.Singleton.ReadReceivedDecouples();
                     if (SplitIsWaiting(vesselProto.VesselId, vesselProto.GameTime)) continue;
 
                     var willUseProtoSwap = protoSwapEligible && existingVessel != null && !vesselProto.ForceReload;
