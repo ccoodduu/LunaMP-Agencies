@@ -3155,13 +3155,16 @@ def mun(games):
     if walked[0] < 5 or not 0.7 < walked[1] / walked[0] < 1.4 or largest[1] > 1:
         raise AssertionError("the kerbal jumps between two places")
 
-    # 700 m away KSP keeps it on rails for B, also when it lands. Then A leaves, and it must not go on through the ground.
-    walker.send("mun", 0.2)
-    wait(f"{walker.name} is somewhere else", 30, lambda: see(walker, kerbal)["lon"] > 0.1 and not see(walker, kerbal)["packed"], walker)
-    time.sleep(3)
+    # It comes from 3.5 km away and lands 700 m from B, where KSP keeps it on rails. Then A leaves, and it must not go on through the ground.
+    def is_at(longitude, landed):
+        seen = see(watcher, kerbal)
+        return seen and abs(seen["lon"] - longitude) < 0.05 and (seen["situation"] == "LANDED") == landed and seen["loaded"] == (longitude < 0.5)
+
+    for longitude in (1, 0.2):
+        walker.send("mun", longitude)
+        wait(f"{watcher.name} sees it in the air", 12, lambda: is_at(longitude, landed=False), watcher)
     stand_up(walker, kerbal, 0)
-    wait(f"{watcher.name} sees it stand there", 30, lambda: (v := see(watcher, kerbal)) and v["lon"] > 0.1 and v["loaded"] and v["packed"]
-         and v["situation"] == "LANDED", watcher)
+    wait(f"{watcher.name} sees it on the ground", 30, lambda: is_at(0.2, landed=True) and see(watcher, kerbal)["packed"], watcher)
     time.sleep(5)
     before = see(watcher, kerbal)
     walker.send("disconnect")
