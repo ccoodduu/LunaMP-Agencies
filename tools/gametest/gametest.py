@@ -5205,6 +5205,9 @@ def turn_the_planet(games):
     wait("the planet has turned", 120, lambda: all(g.send("clock")["notice"] == "Arrived" and g.send("clock")["index"] == 0 for g in games))
     for game in wrong:
         to_space_center(game)
+    server.clear()
+    for game in games:
+        game.send("crewhome")
     now = {game.name: round(game.send("planet")[0] % 360) for game in games}
     print(f"     the planet was turned by {({game.name: round(angle % 360) for game, (angle, _) in planets.items()})} degrees, now {now}")
 
