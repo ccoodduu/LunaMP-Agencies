@@ -7,7 +7,7 @@ namespace LmpClient.Systems.Revert
     {
         private readonly RememberedLaunch _launch;
         private readonly EditorFacility _editor;
-        private bool _begun;
+        private bool _asked;
 
         public OwnRevert(RememberedLaunch launch, EditorFacility editor)
         {
@@ -20,17 +20,17 @@ namespace LmpClient.Systems.Revert
         /// </summary>
         public void Begin()
         {
-            if (_begun) return;
+            var isFirst = !_asked;
+            _asked = true;
             if (_editor != EditorFacility.None)
             {
-                _begun = true;
-                _launch.Edit(_editor);
+                if (isFirst) _launch.Edit(_editor);
                 return;
             }
 
-            FlightDriver.newShipToLoadPath = "";
-            _launch.Launch();
-            _begun = FlightDriver.newShipToLoadPath != "";
+            // KSP sets this when it really begins, and that can be later than the call.
+            if (isFirst) FlightDriver.newShipToLoadPath = "";
+            if (FlightDriver.newShipToLoadPath == "") _launch.Launch();
         }
 
         public bool IsDone => _editor == EditorFacility.None
