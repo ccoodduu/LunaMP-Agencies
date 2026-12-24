@@ -1425,6 +1425,7 @@ def claw(games, owned=False, jump=False):
         return grabber.send("claws") == ["Grappled"]
 
     rounds = [("Lander", grabber, other), ("Lander", grabber, other, "port"), ("Station", other, grabber, "port")]
+    jumps = 0
     for vessel_type, pilot, passenger, *place in rounds + ([] if owned else [("Station", None, None)]):
         set_type(games, theirs, vessel_type)
         if pilot is None:
@@ -1450,9 +1451,8 @@ def claw(games, owned=False, jump=False):
         wait(f"{flies.name} flies it", 15, lambda: all(vessels(game)[remains]["control"] == f"Player{flies.name}" for game in games))
         time.sleep(3)
 
-        flies.send("release")
-        if jump:
-            flies.send("behind", -3.6)
+        jumps = jumps + 3.6 if jump else 0
+        flies.send("release", *[-jumps] * jump)  # in the same frame
         # KSP does not know the port of a grabbed part as docked, and the others must not either.
         for game in games:
             ports_are(game, {"Ready"})

@@ -103,7 +103,11 @@ namespace LmpTestHarness
             _verbs["arm"] = _ => ClawCommands.Arm();
             _verbs["lineupclaw"] = ClawCommands.LineUp;
             _verbs["grab"] = ClawCommands.Grab;
-            _verbs["release"] = _ => ClawCommands.Release();
+            _verbs["release"] = args =>
+            {
+                ClawCommands.Release();
+                return args.Length > 0 ? ClockCommands.Behind(args) : null;
+            };
             _verbs["transfer"] = VesselCommands.Transfer;
             _verbs["fly"] = VesselCommands.Fly;
             _verbs["toggle"] = VesselCommands.Toggle;
