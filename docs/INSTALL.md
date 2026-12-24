@@ -16,6 +16,11 @@ list, or *Join* beside the name in LMP's window. While playing, *Invite friends*
 server, because your connection may go through their game. *Settings* > *General settings* says who may join through yours: friends,
 only those you invited, or nobody. Whoever joins through you can find out your internet address, and you theirs.
 
+To talk with each other in the game, press *Voice* in LMP's window and tick *Talk with the others*. From then on the microphone is open, and
+a line at the left edge of the screen says so. The others only hear you while you hold the key, right Ctrl unless you choose another. While
+another program is in front, for example a browser, nobody hears you, also with the open microphone. Kerbals close to each other hear each
+other from where they stand, everybody else is on the radio. What you say goes through the server of the host, and nobody records it.
+
 Your own savegames are not touched. The shared game is in `saves/LunaMultiplayer`.
 
 When there is a new version, a window in the main menu offers it. *Update on exit* downloads it, and it is installed when you close KSP.
@@ -54,6 +59,7 @@ game and your settings stay. By hand, unpack the new host zip over the old one w
    join without that DLC. With `false`, the default, those who own it cannot use its parts, suits and launch sites.
    With `SteamOnlyThroughHost` set to `true` players cannot bring their Steam friends. Only you can, when you play on this
    computer and connect to `127.0.0.1` or its address in your home network, not to the public address of your router.
+   With `Voice` set to `false` nobody can talk in the game.
 4. Start it again with `dotnet Server.dll`. Steam friends join through your game. Others on the internet need UDP port 8800 forwarded to
    this computer, or a common VPN.
 5. To make sure that everybody has the same mods, join with yours and type `/requiremods YourPlayerName` in the window of the server.

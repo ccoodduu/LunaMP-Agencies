@@ -25,6 +25,7 @@ using LmpClient.Systems.Steam;
 using LmpClient.Systems.Warp;
 using LmpClient.Utilities;
 using LmpClient.Windows;
+using LmpClient.Windows.Voice;
 using LmpCommon;
 using LmpCommon.Enums;
 using LmpCommon.ModFile.Structure;
@@ -363,6 +364,7 @@ namespace LmpClient
                 StyleLibrary.DefaultSkin = GUI.skin;
 
             PlayerNameTags.Draw();
+            VoiceSign.Draw();
             MarkerLabels.Draw();
             WindowsHandler.OnGui();
         }

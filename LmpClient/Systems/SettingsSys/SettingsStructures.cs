@@ -1,6 +1,7 @@
 ﻿using Lidgren.Network;
 using LmpClient.Systems.PlayerColorSys;
 using LmpCommon.Steam;
+using LmpCommon.Voice;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -38,6 +39,18 @@ namespace LmpClient.Systems.SettingsSys
         public SteamGuests SteamGuests { get; set; } = SteamGuests.Friends;
         /// <summary>Where the server is that this player hosts, when it is not in the KSP folder.</summary>
         public string ServerFolder { get; set; } = "";
+
+        /// <summary>Off until the player turns it on. Only then the microphone opens.</summary>
+        public bool Voice { get; set; } = false;
+        public VoiceMode VoiceMode { get; set; } = VoiceMode.HoldKey;
+        /// <summary>The name of a KeyCode. KSP, the editor and FreeIva use every letter.</summary>
+        public string VoiceKey { get; set; } = "RightControl";
+        /// <summary>In decibels. An open microphone sends what is louder.</summary>
+        public float VoiceThreshold { get; set; } = -40;
+        /// <summary>Empty for the one that Windows prefers.</summary>
+        public string VoiceMicrophone { get; set; } = "";
+        public bool VoiceOnlyMyAgency { get; set; } = false;
+        public List<VoicePlayer> VoicePlayers { get; set; } = new List<VoicePlayer>();
         public ServerFilters ServerFilters { get; set; } = new ServerFilters();
 
         /// <summary>
@@ -107,6 +120,14 @@ namespace LmpClient.Systems.SettingsSys
         public bool Debug7 { get; set; } = false;
         public bool Debug8 { get; set; } = false;
         public bool Debug9 { get; set; } = false;
+    }
+
+    [Serializable]
+    public class VoicePlayer
+    {
+        public string Name { get; set; } = "";
+        public float Volume { get; set; } = 1;
+        public bool Muted { get; set; } = false;
     }
 
     [Serializable]

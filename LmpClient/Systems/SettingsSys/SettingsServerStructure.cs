@@ -56,6 +56,7 @@ namespace LmpClient.Systems.SettingsSys
         public bool AgencyLaunchSitesPerAgency { get; set; }
         public bool AgencyClaimLaunchSites { get; set; }
         public bool SteamOnlyThroughHost { get; set; }
+        public bool Voice { get; set; } = true;
         public bool AgencyVesselOwnership { get; set; }
     }
 }

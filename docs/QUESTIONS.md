@@ -17,6 +17,8 @@ Each open question has the default we work with until it is answered. Answered o
     arrives. Does that get in the way? **Default:** stays so.
 16. **Markers and plans.** Everybody who sees a marker may change its text or remove it, and only the pilot plans the maneuvers of a vessel.
     A plan is drawn for the others only while somebody flies the vessel. **Default:** stays so.
+17. **Voice in the background.** While KSP is not the window in front, nothing is sent, also with the open microphone. So nobody can talk and look
+    something up in the browser at the same time. **Default:** stays so, because the others would also hear a private call.
 
 ## Answered
 

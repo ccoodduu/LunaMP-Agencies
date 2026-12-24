@@ -43,6 +43,7 @@ namespace Server.Server
             [ClientMessageType.ShareProgress] = new ShareProgressMsgReader(),
             [ClientMessageType.Agency] = new AgencyMsgReader(),
             [ClientMessageType.Aboard] = new AboardMsgReader(),
+            [ClientMessageType.Voice] = new VoiceMsgReader(),
             [ClientMessageType.Marker] = new MarkerMsgReader(),
             [ClientMessageType.Editor] = new EditorMsgReader(),
             [ClientMessageType.Logbook] = new LogbookMsgReader(),
@@ -68,7 +69,8 @@ namespace Server.Server
                 PlaytestDiagnostics.Write("receive.suppressed", () => $"{PlaytestDiagnostics.Client(client)} type={message.MessageType} reason=plugin", true);
                 return;
             }
-            PlaytestDiagnostics.Write("receive.route", () => $"{PlaytestDiagnostics.Client(client)} type={message.MessageType} dataType={message.Data?.GetType().Name}", true);
+            // Not even when somebody spoke is written down.
+            if (message.MessageType != ClientMessageType.Voice) PlaytestDiagnostics.Write("receive.route", () => $"{PlaytestDiagnostics.Client(client)} type={message.MessageType} dataType={message.Data?.GetType().Name}", true);
 
             if (message.VersionMismatch)
             {
