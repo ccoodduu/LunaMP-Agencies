@@ -4,9 +4,9 @@
   <CoPilot>Co-pilot</CoPilot>
   <AsksForControls>{0} beder om styringen.</AsksForControls>
   <AsksForRole>{0} beder om at blive {1}.</AsksForRole>
-  <WillFly>{1} s til at svare. Uden svar flyver {0}. Tryk på en tast, så ændrer intet sig.</WillFly>
-  <WillHaveRole>{1} s til at svare. Uden svar bliver {0} {2}. Tryk på en tast, så ændrer intet sig.</WillHaveRole>
-  <NothingChanges>{0} s til at svare. Uden svar ændrer intet sig, fordi du flyver.</NothingChanges>
+  <WillFly>{1} s til at svare. Uden svar flyver {0}. Tryk på en tast, så sker der ikke noget.</WillFly>
+  <WillHaveRole>{1} s til at svare. Uden svar bliver {0} {2}. Tryk på en tast, så sker der ikke noget.</WillHaveRole>
+  <NothingChanges>{0} s til at svare. Uden svar sker der ikke noget, fordi du flyver.</NothingChanges>
   <Give>Giv</Give>
   <Keep>Behold</Keep>
   <ControlsWereGiven>{0} bad om styringen, og du svarede ikke. {0} har den nu.</ControlsWereGiven>

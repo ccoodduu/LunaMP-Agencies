@@ -16,7 +16,7 @@
   <TimeRuns>Tiden går {0:0}x så hurtigt.</TimeRuns>
   <YouSetRate>Du bestemmer farten.</YouSetRate>
   <SetsRate>{0} bestemmer farten.</SetsRate>
-  <CannotSimulate>Den computer kan ikke følge med til mere.</CannotSimulate>
+  <CannotSimulate>Den computer kan ikke følge med, hvis det går hurtigere.</CannotSimulate>
   <CannotWarp>Warp går videre, når fartøjet kan: ingen atmosfære, motoren slukket, ingen på stigen.</CannotWarp>
   <Stop>Stop for alle</Stop>
   <StopFirst>Stop først den warp, der er i gang</StopFirst>
