@@ -14,7 +14,8 @@
   <Headphones>Use headphones, or the others hear themselves.</Headphones>
   <Microphone>Microphone:</Microphone>
   <PreferredMicrophone>The standard one</PreferredMicrophone>
-  <OnlyMyAgency>Only my agency: nobody else hears me, and I hear nobody else</OnlyMyAgency>
+  <OnlyMyAgency>Only with my agency</OnlyMyAgency>
+  <OnlyMyAgencyMeans>Nobody else hears you, and you hear nobody else.</OnlyMyAgencyMeans>
   <Players>Loudness of the others:</Players>
   <NobodyElse>Nobody else is here.</NobodyElse>
   <Mute>Mute</Mute>

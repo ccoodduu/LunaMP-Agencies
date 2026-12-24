@@ -38,7 +38,7 @@ namespace LmpClient.Windows.Voice
             var top = Screen.height * Top;
             if (voice.MicrophoneIsOpen)
             {
-                Draw(MicrophoneText(voice), voice.IsSending ? Color.red : Color.grey, top);
+                Draw(MicrophoneText(voice), voice.IsSending ? Color.red : Color.white, top);
                 top += LineHeight;
             }
 

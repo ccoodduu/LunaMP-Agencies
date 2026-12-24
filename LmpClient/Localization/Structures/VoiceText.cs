@@ -18,7 +18,8 @@ namespace LmpClient.Localization.Structures
         public string Headphones { get; set; } = "Use headphones, or the others hear themselves.";
         public string Microphone { get; set; } = "Microphone:";
         public string PreferredMicrophone { get; set; } = "The standard one";
-        public string OnlyMyAgency { get; set; } = "Only my agency: nobody else hears me, and I hear nobody else";
+        public string OnlyMyAgency { get; set; } = "Only with my agency";
+        public string OnlyMyAgencyMeans { get; set; } = "Nobody else hears you, and you hear nobody else.";
         public string Players { get; set; } = "Loudness of the others:";
         public string NobodyElse { get; set; } = "Nobody else is here.";
         public string Mute { get; set; } = "Mute";

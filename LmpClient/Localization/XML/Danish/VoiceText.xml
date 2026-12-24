@@ -14,7 +14,8 @@
   <Headphones>Brug hovedtelefoner, ellers hører de andre sig selv.</Headphones>
   <Microphone>Mikrofon:</Microphone>
   <PreferredMicrophone>Den normale</PreferredMicrophone>
-  <OnlyMyAgency>Kun mit agentur: ingen andre hører mig, og jeg hører ingen andre</OnlyMyAgency>
+  <OnlyMyAgency>Kun med mit agentur</OnlyMyAgency>
+  <OnlyMyAgencyMeans>Ingen andre hører dig, og du hører ingen andre.</OnlyMyAgencyMeans>
   <Players>De andres lydstyrke:</Players>
   <NobodyElse>Der er ikke andre her.</NobodyElse>
   <Mute>Slå fra</Mute>

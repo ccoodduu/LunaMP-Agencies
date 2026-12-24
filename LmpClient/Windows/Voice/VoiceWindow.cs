@@ -77,6 +77,7 @@ namespace LmpClient.Windows.Voice
             {
                 DrawSpeaking();
                 Set(Settings.VoiceOnlyMyAgency, GUILayout.Toggle(Settings.VoiceOnlyMyAgency, Text.OnlyMyAgency), v => Settings.VoiceOnlyMyAgency = v);
+                if (Settings.VoiceOnlyMyAgency) GUILayout.Label(Text.OnlyMyAgencyMeans, _text);
                 if (MainSystem.NetworkState >= ClientState.Running) DrawPlayers();
             }
 
@@ -137,11 +138,11 @@ namespace LmpClient.Windows.Voice
                 GUILayout.BeginHorizontal();
                 var color = GUI.contentColor;
                 if (System.WhoSpeaks.Contains(player)) GUI.contentColor = Color.green;
-                GUILayout.Label(player, GUILayout.Width(130));
+                GUILayout.Label(player, GUILayout.Width(120));
                 GUI.contentColor = color;
                 Set(volume, GUILayout.HorizontalSlider(volume, 0, LoudestVolume), v => System.SetVolume(player, v, muted));
                 GUILayout.Label($"{volume * 100:0} %", GUILayout.Width(50));
-                Set(muted, GUILayout.Toggle(muted, Text.Mute, GUILayout.ExpandWidth(false)), v => System.SetVolume(player, volume, v));
+                Set(muted, GUILayout.Toggle(muted, Text.Mute, ToggleButtonStyle, GUILayout.Width(70)), v => System.SetVolume(player, volume, v));
                 GUILayout.EndHorizontal();
             }
 
