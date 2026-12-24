@@ -35,6 +35,8 @@ then ends: its craft go to the new agency, its funds and science are gone.
 - **Launch sites.** Everybody uses the launch pad and the runway. A craft of another agency that stands there is in nobody's way and
   stays there. Whoever wants a site for each agency sets `AgencyLaunchSitesPerAgency` and `AgencyClaimLaunchSites` to `true`
   after the preset; see [launch sites](https://github.com/ccoodduu/LunaMP-Agencies/blob/main/Documentation/AgencyLaunchSites.md).
+- **A place of its own.** With the mod Kerbal Konstructs a group can live at a base away from the space center, and the launch pad and the runway stay open to
+  everybody. See [bases](https://github.com/ccoodduu/LunaMP-Agencies/blob/main/Documentation/Bases.md).
 - **From the shared base to separate bases.** Apply `bases` and restart. The players stay in the shared agency until they create
   or join another one; the shared agency keeps its funds, craft and kerbals, a new one starts from scratch with four kerbals.
 
