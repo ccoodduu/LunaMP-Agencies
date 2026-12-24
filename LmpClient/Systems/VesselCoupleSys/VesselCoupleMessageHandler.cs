@@ -3,6 +3,7 @@ using LmpClient.Base.Interface;
 using LmpClient.Systems.TimeSync;
 using LmpClient.Systems.VesselRemoveSys;
 using LmpClient.Systems.Warp;
+using LmpClient.VesselUtilities;
 using LmpCommon.Message.Data.Vessel;
 using LmpCommon.Message.Interface;
 using System.Collections.Concurrent;
@@ -48,6 +49,9 @@ namespace LmpClient.Systems.VesselCoupleSys
                 //In our own subspace a later time only means that our clock is a bit behind. The merged vessel may arrive next, so do not wait
                 if (msgData.GameTime <= TimeSyncSystem.UniversalTime || msgData.SubspaceId == WarpSystem.Singleton.CurrentSubspace)
                 {
+                    //A kerbal can stand up and sit down again before we show the first
+                    VesselCommon.CatchUpWith(msgData.VesselId);
+                    VesselCommon.CatchUpWith(msgData.CoupledVesselId);
                     VesselCouple.ProcessCouple(msgData);
                 }
                 else

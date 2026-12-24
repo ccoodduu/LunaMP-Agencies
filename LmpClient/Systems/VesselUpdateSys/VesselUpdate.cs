@@ -48,7 +48,8 @@ namespace LmpClient.Systems.VesselUpdateSys
             UpdateVesselFields(vessel);
             UpdateProtoVesselValues(vessel.protoVessel);
 
-            if (vessel.orbitDriver && !vessel.loaded)
+            //KSP only does this when a vessel goes on rails. One that landed after that would follow its orbit through the ground once it is ours
+            if (vessel.orbitDriver && (!vessel.loaded || vessel.packed))
             {
                 if (vessel.situation < Vessel.Situations.FLYING && vessel.orbitDriver.updateMode != OrbitDriver.UpdateMode.IDLE)
                 {

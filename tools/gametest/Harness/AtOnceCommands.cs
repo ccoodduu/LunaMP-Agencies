@@ -1,0 +1,101 @@
+using System;
+using System.Collections;
+using System.Linq;
+using System.Reflection;
+using HarmonyLib;
+using LmpClient;
+using LmpClient.Systems.SettingsSys;
+using LmpClient.Systems.VesselPositionSys;
+using LmpCommon.Message.Data.Vessel;
+using UnityEngine;
+
+namespace LmpTestHarness
+{
+    /// <summary>
+    /// Two things that happen faster than a script can send commands, and other situations that a player rarely gets into.
+    /// </summary>
+    internal static class AtOnceCommands
+    {
+        /// <summary>
+        /// A part of our vessel breaks off and is destroyed a moment later.
+        /// </summary>
+        public static object LosePart(string[] args)
+        {
+            var part = FlightGlobals.ActiveVessel.parts.First(p => p.partInfo.name.StartsWith(args[0]));
+            part.decouple(0);
+            var lost = part.vessel;
+            MainSystem.Singleton.StartCoroutine(Later(3, () => lost.parts.ToList().ForEach(p => p.explode())));
+            return lost.id;
+        }
+
+        /// <summary>
+        /// Our kerbal leaves the seat and sits down again a moment later.
+        /// </summary>
+        public static object StandUpAndSitDown(string[] args)
+        {
+            var seat = FlightGlobals.VesselsLoaded.SelectMany(v => v.FindPartModulesImplementing<KerbalSeat>())
+                .First(s => s.Occupant && s.Occupant.protoModuleCrew[0].name == args[0]);
+            seat.Occupant.FindModuleImplementing<KerbalEVA>().OnDeboardSeat();
+            MainSystem.Singleton.StartCoroutine(Later(5, seat.BoardSeat));
+            return null;
+        }
+
+        private static IEnumerator Later(int frames, Action action)
+        {
+            for (var i = 0; i < frames; i++) yield return new WaitForFixedUpdate();
+            action();
+        }
+
+        /// <summary>Which kerbal takes the next walk.</summary>
+        public static object WalkAs(string[] args) => SettingsSystem.CurrentSettings.WalkingKerbal = args[0];
+
+        /// <summary>
+        /// Puts our kerbal 200 m above the Mun, where the ground is still to be built.
+        /// </summary>
+        public static object Mun(string[] args)
+        {
+            var mun = FlightGlobals.Bodies.First(b => b.name == "Mun");
+            FlightGlobals.fetch.SetVesselPosition(mun.flightGlobalsIndex, 0, double.Parse(args[0], System.Globalization.CultureInfo.InvariantCulture), 200, 0, 0, false);
+            FlightGlobals.ActiveVessel.terrainAltitude = -1; // still that of the old place, and the kerbal would crash if it was higher there
+            return null;
+        }
+
+        private static int _standStill;
+
+        /// <summary>
+        /// For so many positions this game says that its vessels stand still in space, as KSP sometimes does right after LMP loaded a vessel again.
+        /// </summary>
+        public static object StandStill(string[] args) => _standStill = int.Parse(args[0]);
+
+        [HarmonyPatch(typeof(VesselPositionMessageSender), "CreateMessageFromVessel")]
+        private static class StandingStill
+        {
+            private static void Postfix(VesselPositionMsgData __result, Vessel vessel)
+            {
+                if (_standStill <= 0 || __result == null) return;
+                _standStill--;
+                __result.Orbit[1] = 1 - 1e-16;
+                __result.Orbit[2] = vessel.orbit.pos.magnitude / 2;
+                __result.Orbit[5] = 3.14159262071702;
+            }
+        }
+
+        private static bool _wrongName;
+        public static object WrongWalker(string[] args) => _wrongName = bool.Parse(args[0]);
+
+        /// <summary>
+        /// The server refuses a kerbal that says it is somebody else. By reflection for plain LunaMultiplayer.
+        /// </summary>
+        [HarmonyPatch]
+        private static class Refusal
+        {
+            private static MethodBase Method => AccessTools.Method(AccessTools.TypeByName("LmpClient.Systems.Agency.ToolingClient"), "BindWalker");
+            private static bool Prepare() => AccessTools.TypeByName("LmpClient.Systems.Agency.ToolingClient") != null && Method != null;
+            private static MethodBase TargetMethod() => Method;
+            private static void Prefix(ref string name)
+            {
+                if (_wrongName) name = "Nobody Kerman";
+            }
+        }
+    }
+}

@@ -52,8 +52,16 @@ namespace LmpTestHarness
             _verbs["bubble"] = a => { SettingsSystem.ServerSettings.SafetyBubbleDistance = float.Parse(a[0], System.Globalization.CultureInfo.InvariantCulture); return null; };
             _verbs["skydiver"] = Skydiver;
             _verbs["parachute"] = Parachute;
+            _verbs["recover"] = _ => { GameEvents.OnVesselRecoveryRequested.Fire(FlightGlobals.ActiveVessel); return null; };
+            _verbs["chute"] = VesselCommands.Chute;
+            _verbs["packforeign"] = VesselCommands.PackForeign;
+            _verbs["skills"] = args => HighLogic.CurrentGame.Parameters.CustomParams<GameParameters.AdvancedParams>().EnableKerbalExperience = bool.Parse(args[0]);
             _verbs["sea"] = _ => Sea();
             _verbs["stumble"] = _ => { var eva = FlightGlobals.ActiveVessel.evaController; eva.fsm.RunEvent(eva.On_stumble); return null; };
+            _verbs["track"] = MotionRecorder.Track;
+            _verbs["tracked"] = _ => MotionRecorder.Tracked();
+            _verbs["cruise"] = MotionRecorder.Cruise;
+            _verbs["freeze"] = MotionRecorder.Freeze;
             _verbs["record"] = _ => { EvaRecorder.Clear(); return null; };
             _verbs["recorded"] = _ => EvaRecorder.Changes;
             _verbs["ignite"] = Ignite;
@@ -119,7 +127,17 @@ namespace LmpTestHarness
             _verbs["dockingfault"] = DockingFaults.Waiting;
             _verbs["deaf"] = SlowNews.Deaf;
             _verbs["freeiva"] = FreeIvaCommands.Run;
+            _verbs["researchall"] = _ => { ResearchAndDevelopment.Instance.CheatTechnology(); return null; };
+            _verbs["losepart"] = AtOnceCommands.LosePart;
+            _verbs["standupandsitdown"] = AtOnceCommands.StandUpAndSitDown;
+            _verbs["walkas"] = AtOnceCommands.WalkAs;
+            _verbs["standstill"] = AtOnceCommands.StandStill;
+            _verbs["wrongwalker"] = AtOnceCommands.WrongWalker;
+            _verbs["mun"] = AtOnceCommands.Mun;
             _verbs["walk"] = _ => { Lmp("KscWalk.KscWalkSystem", "StartWalk"); return null; };
+            _verbs["rover"] = _ => { Lmp("KscWalk.KscRover", "Bring"); return null; };
+            _verbs["gestures"] = _ => AccessTools.Field(AccessTools.TypeByName("LmpClient.Systems.VesselEvaSys.Gestures"), "All").GetValue(null);
+            _verbs["gesture"] = a => { Lmp("VesselEvaSys.Gestures", "Play", a[0]); return null; };
             _verbs["window"] = a => { MainSystem.ToolbarShowGui = bool.Parse(a[0]); return null; };
             _verbs["look"] = Look;
             _verbs["aboard"] = _ => AboardCommands.Aboard();
@@ -142,6 +160,7 @@ namespace LmpTestHarness
             _verbs["follow"] = PassageRecorder.Follow;
             _verbs["followed"] = _ => PassageRecorder.Followed();
             _verbs["agency"] = _ => AgencyCommands.State();
+            _verbs["coowner"] = AgencyCommands.AddCoOwner;
             _verbs["share"] = AgencyCommands.ShareCraft;
             _verbs["agencysend"] = AgencyCommands.Send;
             _verbs["acceptcontract"] = _ => AgencyCommands.AcceptContract();
@@ -203,6 +222,17 @@ namespace LmpTestHarness
             if (OnlyScreenshots) UnityEngine.Rendering.OnDemandRendering.renderFrameInterval = int.MaxValue;
 
             new HarmonyLib.Harmony("LmpTestHarness").PatchAll(typeof(Harness).Assembly);
+        }
+
+        public void FixedUpdate() => MotionRecorder.Record();
+
+        public System.Collections.IEnumerator Start()
+        {
+            while (true)
+            {
+                yield return new WaitForFixedUpdate();
+                MotionRecorder.Steer();
+            }
         }
 
         public void Update()
@@ -282,12 +312,14 @@ namespace LmpTestHarness
                 ["active"] = vessel == FlightGlobals.ActiveVessel,
                 ["loaded"] = vessel.loaded,
                 ["packed"] = vessel.packed,
+                ["parachutes"] = vessel.loaded ? vessel.FindPartModulesImplementing<ModuleParachute>().Select(VesselCommands.ParachuteState).ToList() : null,
                 ["situation"] = vessel.situation.ToString(),
                 ["body"] = vessel.mainBody.name,
                 ["lat"] = vessel.latitude,
                 ["lon"] = vessel.longitude,
                 ["alt"] = vessel.altitude,
                 ["srfSpeed"] = vessel.srfSpeed,
+                ["orbitMode"] = vessel.orbitDriver.updateMode.ToString(),
                 ["sas"] = vessel.ActionGroups[KSPActionGroup.SAS],
                 ["turns"] = vessel.angularVelocity.magnitude * Mathf.Rad2Deg,
                 ["rotation"] = new[] { vessel.srfRelRotation.x, vessel.srfRelRotation.y, vessel.srfRelRotation.z, vessel.srfRelRotation.w },
@@ -366,6 +398,7 @@ namespace LmpTestHarness
             var site = args.Length > 1 ? args[1] : "LaunchPad";
             foreach (var old in ShipConstruction.FindVesselsLandedAt(HighLogic.CurrentGame.flightState, site))
                 ShipConstruction.RecoverVesselFromFlight(old, HighLogic.CurrentGame.flightState, true);
+            if (SettingsSystem.ServerSettings.AgencyTooling) craft = Upgraded(craft);
             var manifest = Crew(craft);
             if (args.Length > 2 && int.TryParse(args[2], out var crew)) AboardCommands.FillSeats(manifest, crew);
             else if (args.Length > 2) DlcCommands.Pocket(manifest, args[2]);
@@ -375,6 +408,17 @@ namespace LmpTestHarness
             if (FlightDriver.LaunchSiteName != site && !SettingsSystem.ServerSettings.AgencyTooling) throw new InvalidOperationException("The launch was refused: " +
                 string.Join(" / ", ScreenMessages.Instance.ActiveMessages.Select(m => m.message).ToArray()));
             return manifest.GetAllCrew(false).Select(c => c.name).ToList();
+        }
+
+        /// <summary>
+        /// KSP's window for a launch replaces outdated parts in the file first. The server compares the names with the price list.
+        /// </summary>
+        private static string Upgraded(string craft)
+        {
+            var upgraded = Path.Combine(KSPUtil.ApplicationRootPath, "saves", HighLogic.SaveFolder, Path.GetFileName(craft));
+            KSPUpgradePipeline.Process(ConfigNode.Load(craft), craft, SaveUpgradePipeline.LoadContext.Craft, node => node.Save(upgraded),
+                (option, node) => throw new InvalidOperationException("KSP cannot upgrade the craft"));
+            return upgraded;
         }
 
         internal static VesselCrewManifest Crew(string craft)
@@ -425,7 +469,12 @@ namespace LmpTestHarness
             var beside = origin.transform.position + (Vector3)vessel.north * Meters(0) + (Vector3)vessel.east * Meters(1);
             if (!Physics.Raycast(beside + up * 50, -up, out var ground, 5000, scenery)) throw new InvalidOperationException("No ground there");
             vessel.SetRotation(Quaternion.LookRotation(vessel.north, up));
-            Move(eva, ground.point + up * 0.4f);
+
+            // Seen from high above, the ground is still rough. Where it is too low KSP takes the kerbal for one that crashed through it.
+            var body = vessel.mainBody;
+            body.GetLatLonAlt(ground.point, out var latitude, out var longitude, out var altitude);
+            var missing = body.pqsController == null ? 0 : Math.Max(0, body.TerrainAltitude(latitude, longitude, true) - altitude);
+            Move(eva, ground.point + up * (0.4f + (float)missing));
             return eva.fsm.currentStateName;
         }
 

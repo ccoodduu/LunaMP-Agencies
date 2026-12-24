@@ -1,6 +1,7 @@
 using LmpClient.Base;
 using LmpClient.Base.Interface;
 using LmpClient.Events;
+using LmpClient.VesselUtilities;
 using LmpCommon.Enums;
 using LmpCommon.Locks;
 using LmpCommon.Message.Data.Lock;
@@ -38,6 +39,7 @@ namespace LmpClient.Systems.Lock
                 case LockMessageType.Acquire:
                     {
                         var data = (LockAcquireMsgData)msgData;
+                        VesselCommon.CatchUpBeforeTakingOver(data.Lock);
                         LockSystem.LockStore.AddOrUpdateLock(data.Lock);
 
                         LockEvent.onLockAcquire.Fire(data.Lock);

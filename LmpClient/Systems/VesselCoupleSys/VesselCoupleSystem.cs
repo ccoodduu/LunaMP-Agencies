@@ -1,6 +1,7 @@
 ﻿using LmpClient.Base;
 using LmpClient.Events;
 using LmpClient.Systems.TimeSync;
+using LmpClient.Systems.VesselProtoSys;
 using System;
 using System.Collections.Concurrent;
 
@@ -54,7 +55,8 @@ namespace LmpClient.Systems.VesselCoupleSys
         {
             foreach (var keyVal in VesselCouples)
             {
-                while (keyVal.Value.TryPeek(out var update) && update.GameTime <= TimeSyncSystem.UniversalTime)
+                while (keyVal.Value.TryPeek(out var update) && update.GameTime <= TimeSyncSystem.UniversalTime &&
+                       !VesselProtoSystem.SplitIsWaiting(update.VesselId, update.GameTime) && !VesselProtoSystem.SplitIsWaiting(update.CoupledVesselId, update.GameTime))
                 {
                     keyVal.Value.TryDequeue(out update);
                     update.ProcessCouple();

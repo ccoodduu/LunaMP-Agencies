@@ -241,7 +241,7 @@ namespace Server.Message
                     var existing=VesselStoreSystem.VesselExists(msgData.VesselId);
                     if (AgencyEconomyStore.ToolingEnabled && !existing && !topologyChild)
                     {
-                        var registration = msgData.EconomyParentVesselId != Guid.Empty ? AgencyEconomyStore.RegisterEva(client, msgData, vesselText, parsed) : AgencyEconomyStore.Register(client, msgData, vesselText, parsed);
+                        var registration = msgData.EconomyParentVesselId != Guid.Empty || !string.IsNullOrEmpty(msgData.EconomyEvaCrew) ? AgencyEconomyStore.RegisterEva(client, msgData, vesselText, parsed) : AgencyEconomyStore.Register(client, msgData, vesselText, parsed);
                         AgencyEconomyStore.SendResult(client, registration);
                         if (!registration.Success)
                         {
@@ -251,7 +251,7 @@ namespace Server.Message
                         }
                     }
                     if(!existing) AgencyVesselMap.RegisterNew(msgData.VesselId,client.AgencyId);
-                    if (AgencyEconomyStore.ToolingEnabled && !AgencyEconomyStore.ValidatePublishedParts(msgData.VesselId, AgencyVesselMap.PartIds(parsed))) { DropVessel(client, msgData, "Split parts do not match the published craft."); return; }
+                    if (AgencyEconomyStore.ToolingEnabled && !AgencyEconomyStore.ValidatePublishedParts(msgData.VesselId, parsed)) { DropVessel(client, msgData, "Split parts do not match the published craft."); return; }
                     // At the actual store write: a crew name leaving a stored craft may be about to board EVA.
                     if (existing) AgencyEconomyStore.RecordCrewDepartures(client, msgData.VesselId, parsed);
                     VesselDataUpdater.KeepFlightPlan(msgData.VesselId, parsed);
