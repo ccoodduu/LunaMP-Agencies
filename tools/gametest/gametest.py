@@ -7545,7 +7545,7 @@ def needed_players(name):
 def preset_mistakes(names, preset):
     """The scenarios among these that say they need another preset."""
     needs = {name: re.search(r"Needs\s+--preset (\w+)(?: \(or (\w+)\))?", SCENARIOS[name].__doc__ or "") for name in names}
-    return [f"{name} needs --preset {need[1]}" for name, need in needs.items() if need and preset not in need.groups()]
+    return [f"{name} needs --preset {need[1]}" for name, need in needs.items() if need and preset not in filter(None, need.groups())]
 
 
 def health(games):
