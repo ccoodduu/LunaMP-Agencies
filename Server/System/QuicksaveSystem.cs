@@ -293,7 +293,7 @@ namespace Server.System
 
         private static void GoBack()
         {
-            if (RestorePointSystem.GoBack(_point)) return;
+            if (RestorePointSystem.GoBack(_point, _point.IsLaunch ? RestorePoint.BeforeReverting : RestorePoint.BeforeGoingBack)) return;
             lock (VoteLock)
             {
                 Vote.Set(GoBackState.Idle);

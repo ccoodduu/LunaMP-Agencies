@@ -193,7 +193,8 @@ namespace Server.RestorePoints
         public static string[] PlayedSince(RestorePoint point) => LastPlayed.Since(UniverseArchive.ReadText(Path.Combine(Folder, point.File), LastPlayed.FileName));
 
         /// <summary>Saves the present, sends everybody away and restarts with the old universe.</summary>
-        public static bool GoBack(RestorePoint point)
+        /// <param name="present">What the point of the present is called, which decides how long it stays</param>
+        public static bool GoBack(RestorePoint point, string present = RestorePoint.BeforeGoingBack)
         {
             if (!Supervisor.IsPresent)
             {
@@ -201,7 +202,7 @@ namespace Server.RestorePoints
                 return false;
             }
 
-            if (!Order(point, () => Save(point.IsLaunch ? RestorePoint.BeforeReverting : RestorePoint.BeforeGoingBack, keep: point), QuicksaveSystem.PlayersToBringBack)) return false;
+            if (!Order(point, () => Save(present, keep: point), QuicksaveSystem.PlayersToBringBack)) return false;
             QuicksaveSystem.AnnounceGoingBack(point);
             // Time to resend a lost packet, before the connection ends
             Thread.Sleep(500);
