@@ -254,6 +254,13 @@ internal sealed class BotClient : IAsyncDisposable
         d.NumBytes = d.Data.Length;
         d.Details = null;
     });
+    public void UpgradeBuilding(string id, int level, float part) => Send<ShareProgressCliMsg, ShareProgressFacilityUpgradeMsgData>(d => { d.FacilityId = id; d.Level = level; d.NormLevel = part; });
+    public void SendStrategy(string name, string text) => Send<ShareProgressCliMsg, ShareProgressStrategyMsgData>(d =>
+    {
+        var bytes = Encoding.UTF8.GetBytes(text);
+        d.Strategy = new StrategyInfo { Name = name, Data = bytes, NumBytes = bytes.Length };
+    });
+    public void SendExperimentalPart(string part, int count) => Send<ShareProgressCliMsg, ShareProgressExperimentalPartMsgData>(d => { d.PartName = part; d.Count = count; });
     public void OpenCraft(Guid craft, string text, bool sph = false) => Send<EditorCliMsg, EditorOpenMsgData>(d =>
     {
         Fill(d, craft, 0, text);
@@ -620,6 +627,9 @@ internal sealed class BotClient : IAsyncDisposable
         ShareProgressFundsMsgData _ => new ProgressSnapshot(generation, "funds"),
         ShareProgressScienceMsgData _ => new ProgressSnapshot(generation, "science"),
         ShareProgressReputationMsgData _ => new ProgressSnapshot(generation, "reputation"),
+        ShareProgressFacilityUpgradeMsgData _ => new ProgressSnapshot(generation, "building"),
+        ShareProgressStrategyMsgData _ => new ProgressSnapshot(generation, "strategy"),
+        ShareProgressExperimentalPartMsgData _ => new ProgressSnapshot(generation, "experimental part"),
         AdminReplyMsgData d => new AdminReplySnapshot(generation, d.Response),
         VoiceSoundMsgData d => new VoiceSnapshot(generation, d.PlayerName, d.Number, d.Frames),
         LogbookGoalsMsgData d => new GoalsSnapshot(generation, d.Goals),
