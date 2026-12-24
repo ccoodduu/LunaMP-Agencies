@@ -89,12 +89,13 @@ namespace LmpTestHarness
 
         internal static object Demolish(string[] args)
         {
-            foreach (var part in Facility(Named(args[0])).GetComponentsInChildren<DestructibleBuilding>())
+            var parts = Facility(Named(args[0])).GetComponentsInChildren<DestructibleBuilding>();
+            foreach (var part in parts)
             {
-                if (args[1] == "repair") part.Repair();
-                else part.Demolish();
+                if (args[1] == "repair" && part.IsDestroyed) part.Repair();
+                if (args[1] == "destroy") part.Demolish();
             }
-            return null;
+            return parts.All(part => part.IsIntact);
         }
 
         /// <summary>

@@ -5122,7 +5122,8 @@ def leave_buildings(games):
         if "destroyed" not in text or game.send("buildings")["here"] != "None":
             raise AssertionError(f"{game.name} enters a ruin: {text}, {game.send('buildings')}")
         print(f"     {game.name}: {text}", flush=True)
-    visitor.send("demolish", "AstronautComplex", "repair")
+    wait("the building is repaired", 90, lambda: visitor.send("demolish", "AstronautComplex", "repair"), visitor)  # KSP lets it fall down first
+    wait(f"{watcher.name} sees that", 30, lambda: watcher.send("demolish", "AstronautComplex", "look"), watcher)
 
 
 def while_in_vab(games):
