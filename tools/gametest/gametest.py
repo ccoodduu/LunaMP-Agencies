@@ -7339,6 +7339,68 @@ def launch_together(games):
 
 
 @in_new_universe
+def career_lasts(games):
+    """In one shared career A upgrades all buildings, B researches something, and B's rocket stands on the upgraded launch pad. A joins again,
+    and then the server starts again. Both games still have the same career each time, and the rocket stands there in one piece. The pad was
+    lower after joining, and the rocket fell. Needs --preset sharedbase."""
+    first, second = games
+    server.command(f"/setagencyfunds {first.send('agency')['id']} 1000000")
+    first.send("upgradeall", "now")
+    second.send("openresearch")
+    buildings_until(second, "R&D opens", 15, lambda s: s["here"] == "Research" and s["screens"])
+    time.sleep(1)
+    second.send("study")
+    second.send("leavebuilding")
+    buildings_until(second, "R&D is closed", 15, lambda s: s["here"] == "None" and not s["screens"])
+    launch(second, "VAB/Jumping Flea.craft", "LaunchPad")
+    rocket = active(second)
+    walker = walk_from_space_center([first])[first.name]["id"]
+    time.sleep(5)
+
+    def same_career(what, expected=None):
+        seen = []
+
+        def same():
+            seen[:] = [game.send("world")["career"] for game in games]
+            for career in seen:
+                career["funds"], career["science"], career["reputation"] = (round(career[key], 1) for key in ("funds", "science", "reputation"))
+                career["milestones"] = {path: state.split(",")[0] for path, state in career["milestones"].items()}
+            return seen[0] == seen[1] and seen[0] == (expected or seen[0])
+
+        try:
+            wait(f"the same career {what}", 20, same)
+        except TimeoutError as error:
+            raise TimeoutError(f"{error}: {[{key: value for key, value in career.items() if value != (expected or seen[1])[key]} for career in seen]}") from None
+        print(f"     {what}: {seen[0]['funds']} funds, {seen[0]['science']} science, {len(seen[0]['technologies'])} technologies, buildings "
+              f"{sorted(set(seen[0]['buildings'].values()))}", flush=True)
+        return seen[0]
+
+    def rocket_stands(what):
+        for game in games:
+            wait(f"{game.name} has the rocket", 30, lambda: rocket["id"] in vessels(game), game)
+        now = [vessels(game)[rocket["id"]] for game in games]
+        if any(v["parts"] != rocket["parts"] or v["crew"] != rocket["crew"] or abs(v["alt"] - rocket["alt"]) > 1 for v in now):
+            raise AssertionError(f"{what} the rocket is {now} and was {rocket}")
+
+    before = same_career("at first")
+    if set(before["buildings"].values()) != {1} or len(before["technologies"]) < 2:
+        raise AssertionError(f"nothing was upgraded or researched, so this proves nothing: {before}")
+    first.send("disconnect")
+    join(first)
+    same_career("after A joined again", before)
+    fly(first, walker)
+    time.sleep(8)  # A's game puts the rocket on its own launch pad
+    rocket_stands("after A joined again")
+    same_career("with A on foot again", before)
+    restart_server(games)
+    same_career("after a restart of the server", before)
+    fly(first, walker)
+    fly(second, rocket["id"])
+    time.sleep(8)
+    rocket_stands("after a restart of the server")
+
+
+@in_new_universe
 def random_play(games, what="1-25"):
     """The games do ordinary things in a random order, and after every step all of them and the server must know the same world. Its name can
     carry the seed and the number of steps, or the steps themselves: random_play-7-40. See play.py."""
@@ -7364,7 +7426,7 @@ SCENARIOS = {f.__name__: f for f in (
     mission_control, build_together, build_large, own_sites, pad_in_use, pad_is_free_again, host_updates, voice, voice_aboard, voice_agencies, hatch,
     three_hatch, experiments, board_docked, board_docked_to, board_refused, board_dropped, roles, revert_to_editor,
     revert_to_launch, revert_beside, revert_with_tooling, doors, buildings, buildings_unpaid, leave_buildings, while_in_vab,
-    stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, random_play, random_three)}
+    stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, career_lasts, random_play, random_three)}
 
 
 def scenario(name):
