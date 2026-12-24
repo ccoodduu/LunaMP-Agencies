@@ -3141,6 +3141,7 @@ def mun(games):
         wait("physics starts for the kerbal", 60, lambda: not see(game, kerbals[game.name])["packed"], game)
         game.send("mun", longitude)
         wait(f"{game.name} is at the Mun", 30, lambda: (v := see(game, kerbals[game.name])) and v["body"] == "Mun" and not v["packed"], game)
+        time.sleep(4)  # it falls for 15 s, and KSP needs a moment to build the ground
         stand_up(game, kerbals[game.name], 0)
     kerbal = kerbals[walker.name]
     wait(f"{watcher.name} sees the kerbal", 60, lambda: see(watcher, kerbal) and see(watcher, kerbal)["loaded"] and see(watcher, kerbal)["body"] == "Mun", watcher)
@@ -3173,7 +3174,7 @@ def mun(games):
 
     def jump(longitude):
         walker.send("mun", longitude)
-        time.sleep(4)  # it falls for 15 s, and KSP needs a moment to build the ground
+        time.sleep(4)
         if longitude < 0.5:
             b_sees_it(longitude, landed=False)
         stand_up(walker, kerbal, 0)
