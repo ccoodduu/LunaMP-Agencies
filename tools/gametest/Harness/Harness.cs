@@ -136,6 +136,7 @@ namespace LmpTestHarness
             _verbs["latecouplings"] = SlowNews.SlowCouplings;
             _verbs["latesplits"] = AtOnceCommands.LateSplits;
             _verbs["standstill"] = AtOnceCommands.StandStill;
+            _verbs["park"] = _ => { FlightGlobals.ActiveVessel.ActionGroups.SetGroup(KSPActionGroup.Brakes, true); return null; };
             _verbs["wrongwalker"] = AtOnceCommands.WrongWalker;
             _verbs["mun"] = AtOnceCommands.Mun;
             _verbs["walk"] = _ => { Lmp("KscWalk.KscWalkSystem", "StartWalk"); return null; };
@@ -213,6 +214,8 @@ namespace LmpTestHarness
             _verbs["careerofall"] = _ => BuildingCommands.Career();
             _verbs["hire"] = _ => BuildingCommands.Hire();
             _verbs["study"] = _ => BuildingCommands.Study();
+            _verbs["studyfor"] = BuildingCommands.StudyFor;
+            _verbs["openresearch"] = _ => { GameEvents.onGUIRnDComplexSpawn.Fire(); return null; };
             _verbs["godoor"] = BuildingCommands.GoToDoor;
             _verbs["doors"] = BuildingCommands.Doors;
             _verbs["update"] = UpdateCommands.Run;
