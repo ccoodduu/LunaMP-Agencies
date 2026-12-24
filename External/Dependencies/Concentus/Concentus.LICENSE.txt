@@ -35,7 +35,3 @@ versions of the Opus C reference library, which is maintained by Xiph.org and th
 Opus open-source contributors. The source code for these libraries is freely available
 at https://gitlab.xiph.org/xiph/opus/-/tags/v1.5.2, and all binaries are being
 redistributed to you under the same terms of the general Opus license dictated above.
-
-
-Changed for LunaMP-Agencies: this Concentus.dll is the one of the package Concentus 2.2.3, but it takes the arrays
-for one call from a pool (tools/concentus in the source of LunaMP-Agencies). It makes the same bytes and the same sound.

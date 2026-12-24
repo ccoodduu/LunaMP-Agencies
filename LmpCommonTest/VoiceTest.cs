@@ -55,30 +55,6 @@ namespace LmpCommonTest
             }
         }
 
-        /// <summary>
-        /// KSP stands still while it collects garbage, and at 80 KB for each frame that somebody says it did so several times as often.
-        /// </summary>
-        [TestMethod]
-        public void TalkingMakesLittleGarbage()
-        {
-            var encoder = new OpusVoiceEncoder();
-            var decoder = new OpusVoiceDecoder();
-            var tone = new Tone(Rate, Amplitude);
-            var frame = new float[VoiceFormat.FrameSamples];
-            var samples = new float[VoiceFormat.FrameSamples];
-            const int frames = 500;
-            long before = 0;
-            for (var i = -50; i < frames; i++)
-            {
-                if (i == 0) before = GC.GetAllocatedBytesForCurrentThread();
-                tone.Fill(frame, i % 100 < 50);
-                Assert.IsTrue(decoder.Decode(encoder.Encode(frame), samples));
-            }
-
-            var perFrame = (GC.GetAllocatedBytesForCurrentThread() - before) / frames;
-            Assert.IsTrue(perFrame < 10_000, $"{perFrame} bytes for each frame");
-        }
-
         [TestMethod]
         public void ABrokenFrameIsRefusedAndTheNextOneIsHeard()
         {

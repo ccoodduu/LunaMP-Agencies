@@ -44,9 +44,11 @@ game a guest came through, could listen with a changed program.
 
 ## Cost
 
-Encoding a frame takes about 1 ms beside the main loop. Concentus as it is makes 66 to 84 KB of garbage for each frame that a player says, up to 4 MB per second
-and several times as much as KSP itself, so the game stopped more often to collect it. Ours takes these arrays from a pool: 6 KB for a frame that is said and 0.2 KB
-for one that is heard. `tools/concentus` makes the changed library from the package and compares all it encodes and decodes with the original, byte by byte.
+Encoding a frame takes about 1 ms beside the main loop. Concentus makes 66 to 84 KB of garbage for each frame that a player says, up to 4 MB per second, and 11 KB
+for each frame that a player hears. In the game (two players in a small plane, no graphics, five runs, 24 s with and 24 s without) the one who talks had 1 to 4
+garbage collections instead of 0 or 1. The average frame took up to 0.1 ms longer, in one run on a busy machine 1.2 ms; the longest frames did not differ
+clearly. Not fixed, because it would mean changing Concentus. A collection takes longer in a large game, so look there first when the game jerks while
+somebody talks.
 
 ## Proof
 
