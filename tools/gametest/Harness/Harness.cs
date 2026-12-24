@@ -216,6 +216,7 @@ namespace LmpTestHarness
             {
                 yield return new WaitForFixedUpdate();
                 MotionRecorder.Steer();
+                Watches.Approach();
             }
         }
 
