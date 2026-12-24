@@ -44,10 +44,11 @@ namespace LmpClient.Systems.Revert
             ShipConstruction.ShipManifest = _crew;
         }
 
-        /// <summary>KSP keeps the last launch of the editor in this file too.</summary>
+        /// <summary>KSP keeps the last launch of the editor in this file too. It has no name for it before the editor was open for the first time.</summary>
         private string WriteCraft()
         {
-            var file = $"{ShipConstruction.GetShipsPathFor(HighLogic.SaveFolder, Facility)}{KSPUtil.SanitizeString(EditorLogic.autoShipName, '_', true)}.craft";
+            var name = KSPUtil.SanitizeString(EditorLogic.autoShipName ?? "Auto-Saved Ship", '_', true);
+            var file = $"{ShipConstruction.GetShipsPathFor(HighLogic.SaveFolder, Facility)}{name}.craft";
             Directory.CreateDirectory(Path.GetDirectoryName(file));
             File.WriteAllText(file, _craft);
             return file;

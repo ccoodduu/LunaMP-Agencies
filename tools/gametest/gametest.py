@@ -2442,7 +2442,7 @@ def point_of(launch_it):
 def offers_to_revert(game):
     """KSP's buttons are there, and say how long ago the launch was."""
     offered = game.send("reverts")
-    if not offered["launch"] or offered["editor"] != "VAB" or not 0 <= offered["secondsAgo"] < 120:
+    if not offered["launch"] or offered["editor"] != "VAB" or not 0 <= offered["secondsAgo"] < 200:
         raise AssertionError(f"KSP does not offer to revert: {offered}")
 
 
@@ -2505,7 +2505,7 @@ def revert_to_editor(games):
 
 
 def revert_to_launch(games):
-    """In a career with one agency, B orbits when A launches. A flies away and reverts to the launch, and B accepts. A is on the pad again
+    """Nobody has opened the editor yet. In a career with one agency, B orbits when A launches. A flies away and reverts to the launch, and B accepts. A is on the pad again
     with the same craft and crew, paid once, and B is where it was at the launch. A does it a second time, and at last goes to the
     VAB from the pad. Needs --preset sharedbase."""
     pilot, other = games
@@ -2524,6 +2524,7 @@ def revert_to_launch(games):
         wait(f"A is on the pad {attempt}", 30, lambda: active(pilot)["situation"] in ("PRELAUNCH", "LANDED") and not active(pilot)["packed"], pilot)
         if (active(pilot)["crew"], active(pilot)["parts"]) != (crew, parts) or active(pilot)["alt"] > 200:
             raise AssertionError(f"not as after the launch: {active(pilot)}")
+        offers_to_revert(other)  # the own launch, although KSP did not begin this flight with it
         careers_are(games, f"on the pad {attempt}", funds=launched["funds"], kerbals=launched["kerbals"])
         back_in_orbit(other, orbiter, 120)
         wait("both see both vessels", 20, lambda: all(len(vessels(game)) == 2 for game in games))
