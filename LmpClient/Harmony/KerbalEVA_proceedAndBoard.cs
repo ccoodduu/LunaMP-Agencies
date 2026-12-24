@@ -33,7 +33,7 @@ namespace LmpClient.Harmony
         {
             // With paid designs another patch can refuse. The kerbal is still outside then.
             if (__instance.part.protoModuleCrew.Count > 0) return;
-            EvaEvent.onCrewEvaBoarded.Fire(kerbalVesselId, kerbalName, p.vessel);
+            EvaEvent.onCrewEvaBoarded.Fire(kerbalVesselId, kerbalName, p);
         }
 
         /// <summary>

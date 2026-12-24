@@ -194,6 +194,12 @@ namespace Server.Message
                 LunaLog.Debug($"Ignored a copy of vessel {msgData.VesselId} from {client.PlayerName}. It belongs to another player.");
                 return;
             }
+            // The pilot split it off and has not sent it yet. Who climbed in meanwhile is news for the others, but the vessel comes from the pilot.
+            if (!VesselStoreSystem.VesselExists(msgData.VesselId) && LockSystem.LockQuery.VesselBelongsToAnotherPlayer(msgData.VesselId, client.PlayerName))
+            {
+                MessageQueuer.RelayMessage<VesselSrvMsg>(client, msgData);
+                return;
+            }
             if (CouplingSystem.RefuseWithoutDocked(client, msgData.VesselId, vesselText)) return;
             var completedSplitParent = Guid.Empty;
             global::Server.System.Vessel.Classes.Vessel launched = null;

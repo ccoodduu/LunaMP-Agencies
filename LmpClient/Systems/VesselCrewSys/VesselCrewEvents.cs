@@ -20,17 +20,17 @@ namespace LmpClient.Systems.VesselCrewSys
         /// <summary>
         /// Event triggered when a kerbal boards a vessel
         /// </summary>
-        public void OnCrewBoard(Guid kerbalId, string kerbalName, Vessel vessel)
+        public void OnCrewBoard(Guid kerbalId, string kerbalName, Part part)
         {
             if (LmpClient.Systems.Agency.ToolingClient.IsBoarding(kerbalId)) return;
             LunaLog.Log("Crew boarding detected!");
 
-            var vesselId = vessel.id;
+            var vesselId = part.vessel.id;
             VesselRemoveSystem.Singleton.KillVessel(kerbalId, true, "Killing kerbal-vessel as it boarded a vessel");
             AboardSystem.Singleton.WhenInside(vesselId, () =>
             {
-                // It can have docked to another one since then.
-                var boarded = FlightGlobals.FindVessel(vesselId) ?? FlightGlobals.ActiveVessel;
+                // The part can have docked, or left with another vessel, since then.
+                var boarded = part ? part.vessel : FlightGlobals.FindVessel(vesselId) ?? FlightGlobals.ActiveVessel;
                 VesselRemoveSystem.Singleton.MessageSender.SendVesselRemove(kerbalId, true, "Kerbal boarded vessel", boarded?.id ?? vesselId);
                 LockSystem.Singleton.ReleaseAllVesselLocks(new[] { kerbalName }, kerbalId);
                 VesselProtoSystem.Singleton.MessageSender.SendVesselMessage(boarded, false, "Crew boarded");
