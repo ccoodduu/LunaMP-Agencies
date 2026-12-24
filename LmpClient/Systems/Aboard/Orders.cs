@@ -79,7 +79,7 @@ namespace LmpClient.Systems.Aboard
         public void ChangePriority(Part part, int offset)
         {
             var order = Create(OrderKind.Priority, part);
-            order.Index = offset;
+            order.Value = offset.ToString(CultureInfo.InvariantCulture);
             System.MessageSender.SendMessage(order);
         }
 
@@ -238,8 +238,9 @@ namespace LmpClient.Systems.Aboard
                     if (part.Resources.Get(order.Name) is PartResource tank) tank.flowState = bool.Parse(order.Value);
                     break;
                 case OrderKind.Priority:
-                    if (order.Index == 0) part.ResetPri();
-                    else part.ChangeResourcePriority(order.Index);
+                    var offset = int.Parse(order.Value, CultureInfo.InvariantCulture);
+                    if (offset == 0) part.ResetPri();
+                    else part.ChangeResourcePriority(offset);
                     break;
                 case OrderKind.Pump:
                     var other = CrewSeats.FindPart(vessel, order.FromPartFlightId);

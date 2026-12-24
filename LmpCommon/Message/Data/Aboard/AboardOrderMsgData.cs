@@ -28,7 +28,7 @@ namespace LmpCommon.Message.Data.Aboard
         public uint FromPartFlightId;
 
         /// <summary>
-        /// The number of the module in the part, of the action group or of the stage, or how much earlier a tank is emptied, 0 as at first
+        /// The number of the module in the part, of the action group or of the stage
         /// </summary>
         public int Index;
 
@@ -38,7 +38,8 @@ namespace LmpCommon.Message.Data.Aboard
         public string Name;
 
         /// <summary>
-        /// The new value of a field, whether a tank is open, how much to pump, the parts of the stages, or the target before
+        /// The new value of a field, whether a tank is open, how much to pump, how much earlier a tank is emptied (0: as at first), the parts of the
+        /// stages, or the target before
         /// </summary>
         public string Value;
 
