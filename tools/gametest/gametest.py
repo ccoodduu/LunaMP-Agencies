@@ -263,11 +263,13 @@ DLC_PART, MOD_PART = "lmpTestDlcPart", "lmpTestModPart"
 
 def add_part(install, name, folder, craft_name):
     """Gives an install a fin that the other one does not have, and a craft with that fin. Returns the text of the craft without it."""
-    fin = (install / "GameData/Squad/Parts/Aero/basicFin/basicFin.cfg").read_text(encoding="utf-8-sig")
-    folder = install / "GameData" / folder
+    original = install / "GameData/Squad/Parts/Aero/basicFin"
+    url, folder = folder, install / "GameData" / folder
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / f"{name}.cfg").write_text(
-        fin.replace("name = basicFin", f"name = {name}").replace("mesh = basicFin.mu", "MODEL { model = Squad/Parts/Aero/basicFin/basicFin }"))
+    for file in ("basicFin.mu", "BasicFin.dds"):  # a model of its own, because ReStock takes the one of KSP away
+        shutil.copy2(original / file, folder)
+    (folder / f"{name}.cfg").write_text((original / "basicFin.cfg").read_text(encoding="utf-8-sig").replace("name = basicFin", f"name = {name}")
+                                        .replace("mesh = basicFin.mu", f"MODEL {{ model = {url}/basicFin }}"))
     ships = install / "Ships/VAB"
     craft = (ships / "Jumping Flea.craft").read_text(encoding="utf-8-sig")
     (ships / f"{craft_name}.craft").write_text(craft.replace("basicFin_", f"{name}_"))
@@ -7292,13 +7294,18 @@ def danish_agencies(games):
 
 
 def other_mods(games):
-    """Which other plugins run beside LMP, and which methods of KSP they patch as well. For a look at the list, with --mods all."""
-    game = games[0]
+    """Which methods of KSP other mods patch as well as LMP, for a look at the list, with --mods all. And with --screenshots B, whether the
+    window of a flight comes up without a fault: a library that LMP brings along stopped KSP's search for masks."""
+    game, painter = games
     shared = game.send("patches")
     print(f"     patches: {game.send('patchowners')}")
     for method, patches in shared.items():
         print(f"     {method}: {json.dumps(patches)}")
-    (game.run_dir / "patches.json").write_text(json.dumps(shared, indent=1))
+    launch(painter, "VAB/Jumping Flea.craft", "LaunchPad")
+    painter.shot("flight", whole_screen=True)
+    faults = re.findall(r"\[EXC [^\n]*\n(?:\t[^\n]*\n)*?\tSoftMasking[^\n]*", painter.log.read_text(errors="replace"))
+    if faults:
+        raise AssertionError(f"{len(faults)} faults in KSP's masks: {faults[0]}")
 
 
 def cpu_times(process):

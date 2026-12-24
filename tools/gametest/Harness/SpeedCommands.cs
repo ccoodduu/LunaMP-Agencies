@@ -190,6 +190,8 @@ namespace LmpTestHarness
                 methods.Add(lmp.GetType("LmpClient.Systems." + name.Split(':')[0])?.GetMethod(name.Split(':')[1], all));
             methods.AddRange(lmp.GetTypes().Where(t => t.IsClass && !t.IsAbstract && typeof(LmpClient.Base.Interface.IMessageHandler).IsAssignableFrom(t))
                 .Select(t => t.GetMethod("HandleMessage", all | BindingFlags.DeclaredOnly)));
+            methods.AddRange(lmp.GetTypes().Where(t => t.IsClass && t.Name.EndsWith("Events") && t.Namespace?.StartsWith("LmpClient.Systems") == true)
+                .SelectMany(t => t.GetMethods(all | BindingFlags.DeclaredOnly)).Where(m => m.ReturnType == typeof(void)));
             methods.AddRange(HarmonyLib.Harmony.GetAllPatchedMethods().Select(HarmonyLib.Harmony.GetPatchInfo).Where(info => info != null)
                 .SelectMany(info => info.Prefixes.Concat(info.Postfixes).Concat(info.Finalizers)).Where(patch => patch.PatchMethod.DeclaringType?.Assembly == lmp)
                 .Select(patch => (MethodBase)patch.PatchMethod));

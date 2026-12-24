@@ -29,6 +29,8 @@ namespace LmpClient.Harmony
     /// and return null, so the exception never leaves the SoftMask method and the multicast invoke carries on. Each failing
     /// instance is then repaired: rebuild the missing <c>_materials</c> in place and mark it dirty; if it keeps failing,
     /// disable/enable it (bounded); if that fails too, leave just that SoftMask disabled so its content renders unmasked.
+    /// LMP itself brings such an assembly: Newtonsoft.Json needs System.Xml.Linq, whose types name an attribute that KSP's System.Xml
+    /// lacks. So the scan passes over a type that cannot be read, and the first SoftMask of a flight is whole from the start.
     /// </para>
     /// Every lookup is reflective so a KSP build without these members skips the guard with one log line.
     /// </summary>
@@ -74,6 +76,8 @@ namespace LmpClient.Harmony
                 else
                 {
                     ResolveRepairMembers();
+                    var replacer = AccessTools.TypeByName("SoftMasking.MaterialReplacer");
+                    TryPatch(harmony, "MaterialReplacer.IsMaterialReplacerType", replacer == null ? null : AccessTools.DeclaredMethod(replacer, "IsMaterialReplacerType"), Hook(nameof(UnreadableTypeFinalizer)));
                     var finalizer = Hook(nameof(VoidFinalizer));
                     TryPatch(harmony, "SoftMask.OnWillRenderCanvases", AccessTools.DeclaredMethod(_softMaskType, "OnWillRenderCanvases", Type.EmptyTypes), finalizer);
                     TryPatch(harmony, "SoftMask.UpdateMaskParameters", AccessTools.DeclaredMethod(_softMaskType, "UpdateMaskParameters", Type.EmptyTypes), finalizer);
@@ -157,6 +161,12 @@ namespace LmpClient.Harmony
         #endregion
 
         #region Finalizers - must never throw
+
+        private static Exception UnreadableTypeFinalizer(ref bool __result, Exception __exception)
+        {
+            if (__exception != null) __result = false;
+            return null;
+        }
 
         private static Exception VoidFinalizer(Exception __exception, object __instance, MethodBase __originalMethod)
         {
