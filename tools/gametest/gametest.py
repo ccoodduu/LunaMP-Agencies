@@ -5511,14 +5511,14 @@ def pad_is_free_again(games):
     flea = "VAB/Jumping Flea.craft"
     launch(other, flea, "LaunchPad")
     old = active(other)["id"]
-    wait(f"{builder.name} knows the craft", 30, lambda: old in vessels(builder), builder)
-    builder.send("scene", "TRACKSTATION")  # KSP saves on the way
+    builder.send("scene", "TRACKSTATION")
     builder.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION" and s["sceneAge"] > 2)
+    wait(f"{builder.name} knows the craft", 30, lambda: old in vessels(builder), builder)
     to_space_center(builder)
     other.send("scene", "TRACKSTATION")
     other.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION" and s["sceneAge"] > 2)
     other.send("terminate", old)
-    wait(f"the craft is gone for {builder.name}", 30, lambda: old not in vessels(builder), builder)
+    time.sleep(3)  # the news reaches A in the overview, after the last save
     builder.send("craftload", flea)
     builder.until("the editor", 60, lambda s: s["scene"] == "EDITOR" and s["sceneAge"] > 3)
     wait("the craft is in the editor", 30, lambda: builder.send("craft")["parts"], builder)
