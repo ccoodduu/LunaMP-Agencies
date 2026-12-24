@@ -32,6 +32,7 @@ namespace Server.Client
 
             if (client.Authenticated && !string.IsNullOrEmpty(client.UniqueIdentifier))
                 global::Server.Agency.AgencyVesselMap.CancelPendingSplits(client.UniqueIdentifier, client.ConnectionTime.Ticks);
+            CouplingSystem.Leave(client);
             global::Server.Agency.AgencyEconomyStore.CancelPending(client);
             global::Server.Agency.VesselOwnershipSystem.Disconnect(client);
             //Remove Clients from list
