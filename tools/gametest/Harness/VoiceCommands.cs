@@ -33,6 +33,7 @@ namespace LmpTestHarness
         private static readonly List<Piece> Heard = new List<Piece>();
         private static bool _holdsKey;
         private static bool _hasFocus = true;
+        private static bool _wantsToType;
 
         /// <summary>
         /// What the microphone heard before this moment is a secret, and sounds different
@@ -94,9 +95,11 @@ namespace LmpTestHarness
                     settings.VoiceKey = args[1];
                     return null;
                 case "type": // in the name of the craft
-                    var field = EditorLogic.fetch.shipNameField;
-                    if (bool.Parse(args[1])) field.ActivateInputField();
-                    else field.DeactivateInputField(); // It stays selected, as after Enter.
+                    _wantsToType = bool.Parse(args[1]);
+                    if (!_wantsToType) EditorLogic.fetch.shipNameField.DeactivateInputField(); // It stays selected, as after Enter.
+                    // A new install shows what is new in KSP, and nobody can type until that is closed.
+                    foreach (var name in InputLockManager.lockStack.Where(l => ((ControlTypes)l.Value & ControlTypes.EDITOR_EDIT_NAME_FIELDS) != 0).Select(l => l.Key).ToList())
+                        InputLockManager.RemoveControlLock(name);
                     return null;
                 case "secret":
                     _secretUntil = bool.Parse(args[1]) ? float.MaxValue : 0;
@@ -154,6 +157,9 @@ namespace LmpTestHarness
         internal static void CountFrame()
         {
             if (Frames.Count < 100000) Frames.Add(Time.unscaledDeltaTime * 1000);
+            if (!_wantsToType || !HighLogic.LoadedSceneIsEditor || !EditorLogic.fetch.shipNameField.IsInteractable()) return;
+            EditorLogic.fetch.shipNameField.ActivateInputField();
+            _wantsToType = false;
         }
 
         private static object FramesSinceLastTime()
@@ -182,6 +188,7 @@ namespace LmpTestHarness
             ["decibels"] = Voice.Decibels,
             ["problem"] = Voice.Problem.ToString(),
             ["unityHasFocus"] = Application.isFocused,
+            ["typing"] = AccessTools.Property(typeof(VoiceSystem), "IsTyping").GetValue(null, null),
             ["speakers"] = Voice.WhoSpeaks.ToList(),
             ["speakersOpen"] = Ears.IsOpen || GameObject.Find("LMP voice") != null,
             ["sent"] = _sent,

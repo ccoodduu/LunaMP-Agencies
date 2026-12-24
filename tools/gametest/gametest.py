@@ -4995,7 +4995,7 @@ def voice(games):
         in_the_vab(speaker)
         speaker.send("voice", "key", "V")
         speaker.send("voice", "type", True)
-        time.sleep(1)
+        wait("the player can write", 10, lambda: speaker.send("voice", "state")["typing"], speaker)
         if silence_between(speaker, listener, f"{speaker.name} writes the letter of the key into the name of a craft"):
             raise AssertionError("a letter in a text counts as the key to talk")
         speaker.send("voice", "type", False)
