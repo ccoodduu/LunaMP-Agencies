@@ -19,6 +19,7 @@ namespace LmpClient.Systems.KerbalSys
             var crew = FlightDriver.newShipManifest;
             if (crew == null) return;
 
+            if (validationResult) LaunchCrew.ReplaceTaken(crew);
             foreach (var protoCrew in crew.GetAllCrew(false))
             {
                 if (protoCrew == null) continue;
@@ -34,6 +35,7 @@ namespace LmpClient.Systems.KerbalSys
                 {
                     System.SetKerbalStatusWithoutTriggeringEvent(protoCrew, ProtoCrewMember.RosterStatus.Available);
                     System.MessageSender.SendKerbal(protoCrew);
+                    LockSystem.Singleton.ReleaseKerbalLock(protoCrew.name, 0);
                 }
             }
         }
