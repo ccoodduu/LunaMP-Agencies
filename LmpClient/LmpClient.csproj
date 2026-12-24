@@ -419,6 +419,7 @@
     <Compile Include="Windows\Voice\VoiceSign.cs" />
     <Compile Include="Windows\Voice\VoiceWindow.cs" />
     <Compile Include="Systems\Hosting\HostSystem.cs" />
+    <Compile Include="Systems\Hosting\HostUpdate.cs" />
     <Compile Include="Systems\Hosting\ServerProcess.cs" />
     <Compile Include="Windows\Hosting\HostDrawer.cs" />
     <Compile Include="Systems\Screenshot\ScreenshotStructures.cs" />
@@ -762,6 +763,7 @@
     <Compile Include="Windows\Status\StatusWindow.cs" />
     <Compile Include="Systems\AgenciesUpdate\AgenciesUpdateClient.cs" />
     <Compile Include="Systems\AgenciesUpdate\MainThreadQueue.cs" />
+    <Compile Include="Systems\AgenciesUpdate\ReleasePackage.cs" />
     <Compile Include="Windows\Update\UpdateDrawer.cs" />
     <Compile Include="Windows\Update\UpdateWindow.cs" />
     <Compile Include="Windows\Vessels\VesselFilter.cs" />

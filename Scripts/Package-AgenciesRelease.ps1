@@ -1,7 +1,8 @@
 <#
  Packages an Agencies release: builds Release, stages client + server (each with the
  updater helper and build.txt) and the server with .NET in it for a host who starts it
- from the game, zips them and writes SHA256SUMS.txt.
+ from the game, zips them and writes SHA256SUMS.txt. Scripts/package.sh does the same on
+ Linux, without the Windows installer, see docs/RELEASE.md.
  Tag is derived from LmpCommon/Agency/AgenciesBuild.cs (v{UpstreamVersion}-agencies.{Number}).
  Output: Artifacts/Release-<tag>/
 #>
@@ -75,12 +76,13 @@ if ($badTop) { throw "server package has protected top-level entries: $($badTop.
 $bad = Get-ChildItem (Join-Path $srv 'Updater') -Recurse -File -Filter *.dll
 if ($bad) { throw 'dll found under server Updater/' }
 
-# The host's server: for Windows, with .NET in it. The launcher only looks for .NET, and there are no automatic updates for it.
+# The host's server: for Windows, with .NET in it. The launcher only looks for .NET. The game updates it.
 $hostDir = Join-Path $out 'Host'
 $hostSrv = Join-Path $hostDir 'LunaMultiplayerServer'
 & $dotnet publish (Join-Path $repo 'Server\Server.csproj') -c Release -r win-x64 --self-contained -o $hostSrv
 if ($LASTEXITCODE -ne 0) { throw 'host server publish failed' }
 Remove-Item (Join-Path $hostSrv 'StartLunaServer.bat') -Force
+Add-Updater (Join-Path $hostSrv 'Updater')
 foreach ($f in 'docs\INSTALL.md', 'Documentation\Presets.md') { Copy-Item (Join-Path $repo $f) $hostSrv -Force }
 if (-not (Test-Path (Join-Path $hostSrv 'coreclr.dll'))) { throw 'the host server has no .NET in it' }
 

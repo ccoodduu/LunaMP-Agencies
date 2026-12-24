@@ -286,7 +286,7 @@ namespace LmpClient
             }
             else
             {
-                StartCoroutine(AgenciesUpdateClient.CheckOnBoot(false));
+                StartCoroutine(AgenciesUpdateClient.CheckOnBoot());
             }
         }
 

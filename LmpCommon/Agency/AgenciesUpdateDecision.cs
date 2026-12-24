@@ -44,5 +44,17 @@ namespace LmpCommon.Agency
             if (skippedAndQuiet) return AgenciesUpdateAction.None;
             return auto ? AgenciesUpdateAction.AutoDownload : AgenciesUpdateAction.Prompt;
         }
+
+        /// <summary>
+        /// Why the latest release (0 = not found) does not help a player whom a newer server refuses, or null when it is the one that the
+        /// server wants.
+        /// </summary>
+        public static string WhyNotLatest(int latest, int server)
+        {
+            if (latest == server) return null;
+            if (latest == 0) return $"The latest release could not be looked up. Ask the host for the client zip of agencies.{server}.";
+            if (latest < server) return $"agencies.{server} is not released yet. Ask the host for its client zip.";
+            return $"The latest release is agencies.{latest}, so the server has to be updated too.";
+        }
     }
 }

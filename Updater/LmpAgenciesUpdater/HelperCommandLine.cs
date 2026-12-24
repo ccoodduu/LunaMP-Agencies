@@ -18,13 +18,17 @@ namespace LmpAgenciesUpdater
     {
         public HelperMode Mode;
         public string Zip, Sha256, Target, Extract, Backup, Result;
-        public int Pid, Build;
+        /// <summary>The process to wait for; 0 = none.</summary>
+        public int Pid;
+        public int Build;
         /// <summary>Seconds to wait for the process to exit; 0 = wait forever.</summary>
         public int WaitTimeoutSeconds;
         public string Relaunch;
         /// <summary>Raw Windows command-line string for the relaunched process (not base64: the encoding only exists on the wire).</summary>
         public string RelaunchArgs;
         public string RelaunchDir;
+        /// <summary>The folder in a server package that holds the files, or null when they are at its top.</summary>
+        public string Folder;
     }
 
     /// <summary>
@@ -48,6 +52,7 @@ namespace LmpAgenciesUpdater
         private const string RelaunchFlag = "--relaunch";
         private const string RelaunchArgsFlag = "--relaunch-args";
         private const string RelaunchDirFlag = "--relaunch-dir";
+        private const string FolderFlag = "--folder";
 
         /// <summary>
         /// Quotes one argument by the CommandLineToArgvW / C runtime rules: quote when it is empty or has a space, tab,
@@ -104,7 +109,7 @@ namespace LmpAgenciesUpdater
         }
 
         /// <summary>
-        /// The command line for the helper. Optional flags (timeout, relaunch, relaunch args and dir) are left out when
+        /// The command line for the helper. Optional flags (timeout, relaunch, relaunch args and dir, folder) are left out when
         /// they are 0, null or empty. The relaunch arguments travel as base64 of their UTF-8 bytes so that no quoting
         /// layer can mangle them.
         /// </summary>
@@ -135,6 +140,7 @@ namespace LmpAgenciesUpdater
             if (!string.IsNullOrEmpty(o.Relaunch)) Append(sb, RelaunchFlag, o.Relaunch);
             if (!string.IsNullOrEmpty(o.RelaunchArgs)) Append(sb, RelaunchArgsFlag, Convert.ToBase64String(Encoding.UTF8.GetBytes(o.RelaunchArgs)));
             if (!string.IsNullOrEmpty(o.RelaunchDir)) Append(sb, RelaunchDirFlag, o.RelaunchDir);
+            if (!string.IsNullOrEmpty(o.Folder)) Append(sb, FolderFlag, o.Folder);
             return sb.ToString();
         }
 
@@ -200,6 +206,9 @@ namespace LmpAgenciesUpdater
 
             var relaunchDir = Lookup(values, RelaunchDirFlag);
             if (!string.IsNullOrEmpty(relaunchDir)) o.RelaunchDir = relaunchDir;
+
+            var folder = Lookup(values, FolderFlag);
+            if (!string.IsNullOrEmpty(folder)) o.Folder = folder;
 
             return o;
         }
