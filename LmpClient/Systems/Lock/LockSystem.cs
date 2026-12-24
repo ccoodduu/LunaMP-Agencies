@@ -1,5 +1,6 @@
 ﻿using LmpClient.Base;
 using LmpClient.Events;
+using LmpClient.Harmony;
 using LmpClient.Network;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Utilities;
@@ -241,13 +242,14 @@ namespace LmpClient.Systems.Lock
         }
 
         /// <summary>
-        /// Releases all the player locks
+        /// Releases all the player locks, but not those of the own kerbal who climbs into a vessel at this moment. Another game would take them,
+        /// as it does not know that yet. They end when the others hear of the boarding.
         /// </summary>
         public void ReleaseAllPlayerSpecifiedLocks(params LockType[] lockTypes)
         {
             foreach (var lockToRelease in LockQuery.GetAllPlayerLocks(SettingsSystem.CurrentSettings.PlayerName))
             {
-                if (lockTypes.Contains(lockToRelease.Type))
+                if (lockTypes.Contains(lockToRelease.Type) && !(lockToRelease.VesselId != Guid.Empty && KerbalEVA_proceedAndBoard.IsBoarding(lockToRelease.VesselId)))
                     ReleaseLock(lockToRelease);
             }
         }
