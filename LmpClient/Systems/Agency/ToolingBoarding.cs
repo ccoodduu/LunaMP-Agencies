@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using LmpClient.Localization;
 using LmpClient.VesselUtilities;
 using LmpClient.Systems.VesselLockSys;
 using LmpCommon.Agency;
@@ -38,13 +39,13 @@ namespace LmpClient.Systems.Agency
         internal static void EndBoarding(bool entered, Exception error)
         {
             if (!entered || boarding == null) return;
-            if (error != null) { RecoveryDisconnect("Boarding interrupted; reload authoritative craft."); return; }
+            if (error != null) { RecoveryDisconnect(LocalizationContainer.AgencyMessageText.BoardingInterrupted); return; }
             boarding.Finished = true;
         }
         private static void TickBoarding()
         {
             if (boarding == null) return;
-            if (DateTime.UtcNow > boarding.Deadline) { RecoveryDisconnect("Boarding confirmation timed out."); return; }
+            if (DateTime.UtcNow > boarding.Deadline) { RecoveryDisconnect(LocalizationContainer.AgencyMessageText.BoardingTimedOut); return; }
             if (!boarding.Finished || boarding.Sent) return;
             try
             {

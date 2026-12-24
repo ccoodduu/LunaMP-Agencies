@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="utf-16"?>
+
+<AgencyWindowText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <Title>LMP - Agenturer</Title>
+  <Mine>Mit agentur</Mine>
+  <Browse>Find agentur</Browse>
+  <Create>Opret</Create>
+  <Leaderboard>Rangliste</Leaderboard>
+  <Vessels>Fartøjer</Vessels>
+  <CommNet>CommNet</CommNet>
+  <Trade>Handel</Trade>
+  <Visibility>Synlighed</Visibility>
+  <Designs>Designs</Designs>
+  <Firsts>Førstepladser</Firsts>
+  <Funds>Funds</Funds>
+  <Science>Science</Science>
+  <NoAgency>Du har ikke noget agentur endnu.</NoAgency>
+  <AgencyIs>Agentur: {0}</AgencyIs>
+  <OwnerIs>Ejer: {0}</OwnerIs>
+  <MemberCount>Medlemmer: {0}</MemberCount>
+  <FundsAre>Funds: {0:N0}</FundsAre>
+  <ScienceIs>Science: {0:N1}</ScienceIs>
+  <ReputationIs>Reputation: {0:N1}</ReputationIs>
+  <TechCount>Låst op i tech tree: {0}</TechCount>
+  <IsSolo>Solo-agentur: ja (automatisk)</IsSolo>
+  <IsNotSolo>Solo-agentur: nej</IsNotSolo>
+  <Members>Medlemmer:</Members>
+  <Kick>Smid ud</Kick>
+  <TransferOwnership>Ny ejer</TransferOwnership>
+  <PendingRequests>Vil være med:</PendingRequests>
+  <None>(ingen)</None>
+  <Approve>Godkend</Approve>
+  <Reject>Afvis</Reject>
+  <RenameAgency>Omdøb agenturet:</RenameAgency>
+  <Rename>Omdøb</Rename>
+  <Leave>Forlad agenturet</Leave>
+  <SendResources>=== Send til et andet agentur ===</SendResources>
+  <NoOtherAgencies>(der er ingen andre agenturer)</NoOtherAgencies>
+  <Amount>Beløb:</Amount>
+  <SendFunds>Send funds</SendFunds>
+  <SendScience>Send science</SendScience>
+  <AllAgencies>Alle agenturer på serveren (uden solo-agenturer):</AllAgencies>
+  <AgencyWithMembers>{0} ({1} medlemmer)</AgencyWithMembers>
+  <IsYours>[dit]</IsYours>
+  <RequestToJoin>Bed om at joine</RequestToJoin>
+  <CreateMeans>Opret et nyt agentur. Du bliver selv ejer af det.</CreateMeans>
+  <CreateLeaves>Hvis du er med i et andet agentur, forlader du det.</CreateLeaves>
+  <AgencyName>Agenturets navn:</AgencyName>
+  <NameIsEmpty>Agenturet skal have et navn.</NameIsEmpty>
+  <DockNobody>Ingen</DockNobody>
+  <DockCoOwners>Medejere</DockCoOwners>
+  <DockAnyone>Alle</DockAnyone>
+  <Inherit>Som agenturet</Inherit>
+  <Share>Del</Share>
+  <Private>Privat</Private>
+  <CloseAppearance>Luk agenturets udseende</CloseAppearance>
+  <CustomizeAppearance>Vælg agenturets flag og farve</CustomizeAppearance>
+  <AppearanceSaved>Agenturets udseende er gemt.</AppearanceSaved>
+  <AppearanceChanged>Agenturets udseende er blevet ændret. Hent det, før du gemmer igen.</AppearanceChanged>
+  <ReloadAppearance>Hent det gemte udseende</ReloadAppearance>
+  <FlagIs>Flag: {0}</FlagIs>
+  <CloseFlags>Luk listen med flag</CloseFlags>
+  <ChooseFlag>Vælg flag</ChooseFlag>
+  <UseColour>Brug en farve til agenturet</UseColour>
+  <Red>Rød</Red>
+  <Green>Grøn</Green>
+  <Blue>Blå</Blue>
+  <RandomColour>Tilfældig farve</RandomColour>
+  <ResetAppearance>Nulstil</ResetAppearance>
+  <SaveAppearance>Gem agenturets udseende</SaveAppearance>
+  <UploadFailed>Serveren godtog ikke flaget. Vælg et andet flag.</UploadFailed>
+  <Search>Søg</Search>
+  <FlagCount>{0} flag</FlagCount>
+  <Previous>Forrige</Previous>
+  <Next>Næste</Next>
+  <OnlySmallFlags>Kun PNG-flag på højst 1 MB kan deles. Nye bliver uploadet, når du gemmer.</OnlySmallFlags>
+  <FlagCannotBeShared>Flaget kan ikke deles (kun PNG-flag på højst 1 MB).</FlagCannotBeShared>
+  <UploadingFlag>Flaget bliver uploadet til serveren, og udseendet gemmes af sig selv.</UploadingFlag>
+  <AppearanceSent>Udseendet er sendt. Serverens svar kommer øverst.</AppearanceSent>
+  <OwnershipOff>Fartøjer har ingen ejer på denne server.</OwnershipOff>
+  <WaitingForOwnership>Venter på, at serveren siger, hvem der ejer hvad. Du kan ikke flyve, før det kommer.</WaitingForOwnership>
+  <NotLoaded>{0} (ikke hentet)</NotLoaded>
+  <Ownership>Hvem ejer hvilke fartøjer</Ownership>
+  <OwnershipMeans>Dit agentur og medejere kan flyve et fartøj. Andre agenturer kan se med. Herunder kan du overtage fartøjer uden ejer og give andre adgang.</OwnershipMeans>
+  <NoCraft>Ingen fartøjer endnu.</NoCraft>
+  <ChooseCraft>Vælg et fartøj for at se, hvem der ejer det og må flyve det.</ChooseCraft>
+  <CanFly>Dit agentur kan flyve fartøjet.</CanFly>
+  <CanSpectate>Dit agentur kan kun se med på fartøjet.</CanSpectate>
+  <ClaimMeans>Det agentur, der først overtager fartøjet, ejer det.</ClaimMeans>
+  <Claim>Overtag til mit agentur</Claim>
+  <CoOwners>Medejere</CoOwners>
+  <Remove>Fjern</Remove>
+  <NoCoOwners>Ingen medejere.</NoCoOwners>
+  <OfflinePolicyIs>Må docke, når ejeren er offline: {0}</OfflinePolicyIs>
+  <DeleteCraft>Slet fartøjet…</DeleteCraft>
+  <WaitingForServer>Venter på serveren...</WaitingForServer>
+  <DeleteMeans>Vil du slette {0} for altid? Fartøjet og lasten forsvinder, og du får intet igen. Få først besætningen ud eller hjem, og forlad så flyvningen.</DeleteMeans>
+  <ConfirmDelete>Ja, slet</ConfirmDelete>
+  <Cancel>Annuller</Cancel>
+  <OfflinePolicy>Hvem må docke, når I er offline</OfflinePolicy>
+  <OnlinePolicy>Når dit agentur er online, bliver I spurgt, før andre docker.</OnlinePolicy>
+  <ChooseAgency>Vælg et andet agentur</ChooseAgency>
+  <AddCoOwner>Gør agenturet til medejer</AddCoOwner>
+  <HandOver>Giv fartøjet til agenturet…</HandOver>
+  <HandOverMeans>Vil du give det til {0}? Medejere bliver fjernet, og ingen må docke offline. Undock først andres fartøjer.</HandOverMeans>
+  <ConfirmHandOver>Ja, giv det væk</ConfirmHandOver>
+  <OnlyOwner>Kun ejeren af det agentur, som har fartøjet, kan give adgang eller give det væk.</OnlyOwner>
+  <ServerSays>Serveren: {0}</ServerSays>
+  <AfterConfirmation>Ændringer ses, når serveren har bekræftet dem.</AfterConfirmation>
+  <Docking>Docking: {0} → {1}</Docking>
+  <DockRequest>{0} ({1}) vil gerne docke én gang. {2} s tilbage. Imens I er docket, har hele fartøjet én ejer. Når I undocker, får alle deres eget igen.</DockRequest>
+  <AllowOnce>Tillad én gang</AllowOnce>
+  <Decline>Afvis</Decline>
+  <DockGranted>Du må docke. Fortsæt inden for {0} s.</DockGranted>
+  <DockWaiting>Venter på svar fra ejeren ({0} s).</DockWaiting>
+  <Pending>Venter</Pending>
+  <Granted>Tilladt</Granted>
+  <Denied>Afvist</Denied>
+  <Expired>Udløbet</Expired>
+  <Cancelled>Annulleret</Cancelled>
+  <Consumed>Brugt</Consumed>
+  <Completed>Færdig</Completed>
+  <Rejected>Afvist af serveren</Rejected>
+  <RecoveryRequired>Serveren skal genoprette det</RecoveryRequired>
+  <Ownerless>Ingen ejer</Ownerless>
+  <UnknownAgency>Agentur {0}</UnknownAgency>
+  <YourSites>DINE OPSENDELSESSTEDER</YourSites>
+  <WaitingForSites>Venter på serveren. Du kan ikke sende noget op endnu.</WaitingForSites>
+  <NoSiteYet>Ingen endnu. Det første sted, du sender noget op fra, bliver dit, hvis ingen ejer det.</NoSiteYet>
+  <NoSite>I har ikke noget opsendelsessted. Bed en admin om at give jer et.</NoSite>
+  <OneSite>1 sted</OneSite>
+  <SiteCount>{0} steder</SiteCount>
+  <CommNetOff>Radar og CommNet-aftaler er slået fra på denne server.</CommNetOff>
+  <RadarAndCommunications>Radar og kommunikation</RadarAndCommunications>
+  <Agreements>CommNet-aftaler</Agreements>
+  <AgreementsMean>Dit agenturs fartøjer har altid forbindelse. Med andres fartøjer skal begge sider sige ja. "Accepter alle andres fartøjer" siger ja fra din side, men den anden skal også sige ja.</AgreementsMean>
+  <CommNetNotReady>Fartøjernes indstillinger er ikke kommet endnu.</CommNetNotReady>
+  <CommNetBroken>CommNet virker ikke: {0}</CommNetBroken>
+  <NoOwnCraft>Send et fartøj op, eller overtag et, for at bruge radar og aftaler.</NoOwnCraft>
+  <YourCraft>Dine fartøjer</YourCraft>
+  <PassiveRadar>Lyt passivt</PassiveRadar>
+  <ActiveRadar>Aktiv radar</ActiveRadar>
+  <RadarRange>Radaren når {0:N1} km, uanset om den er aktiv. Aktiv: ser alle fartøjer inden for rækkevidde, men andre med rækkevidde til dig hører den. Passiv: hører kun fartøjer med aktiv radar. Planeter spærrer for begge.</RadarRange>
+  <NoAntenna>Der er ingen antenne, der kan bruges. Radar kræver en antenne, der er slået til.</NoAntenna>
+  <RadarOnly>Radaren ændrer hverken kommunikation eller aftaler.</RadarOnly>
+  <AcceptAll>Accepter alle andres fartøjer</AcceptAll>
+  <Agreed>Aftalt · forbindelse, når antennerne når hinanden</Agreed>
+  <TheyAgree>De siger ja · slå din side til for at få forbindelse</TheyAgree>
+  <WaitingForAgreement>Venter på deres ja</WaitingForAgreement>
+  <NoAgreement>Ingen aftale</NoAgreement>
+  <NoForeignCraft>Ingen af andres fartøjer passer.</NoForeignCraft>
+  <AgreementsOff>CommNet-aftaler er slået fra på denne server. Radaren virker stadig.</AgreementsOff>
+  <CommNetConfirmation>Ændringer ses, når serveren har bekræftet dem. Skifter et fartøj ejer, nulstilles dets radar og aftaler.</CommNetConfirmation>
+  <HidingOff>Fartøjer er ikke skjult på denne server.</HidingOff>
+  <WaitingForVisibility>Venter på, at serveren siger, hvem der ser hvad...</WaitingForVisibility>
+  <WhoSees>Vælg, hvem der kan se dit agenturs fartøjer</WhoSees>
+  <WhoSeesMeans>Skjulte fartøjer kan ses med radar, hvis ingen planet eller måne er i vejen, eller når man er helt tæt på. Radaren når længere med flere antenner. Et delt fartøj kan ses på enhver afstand.</WhoSeesMeans>
+  <AllCraft>Alle fartøjer</AllCraft>
+  <OneCraft>Et enkelt fartøj</OneCraft>
+  <OnlyOwnerShares>Kun ejeren af agenturet kan ændre, hvad der er delt.</OnlyOwnerShares>
+  <ChooseOneCraft>Vælg et fartøj</ChooseOneCraft>
+  <NoOwnMatch>Ingen af agenturets fartøjer passer.</NoOwnMatch>
+  <RulesMean>"Som agenturet" følger det, du har valgt for alle fartøjer. "Del" viser altid fartøjet. "Privat" deler det ikke, men radar kan stadig finde det.</RulesMean>
+  <FindAgency>Find agentur</FindAgency>
+  <SharesWithThem>Dit agentur deler sine fartøjer med dette agentur.</SharesWithThem>
+  <OnlyWhenDetected>Ser kun fartøjer, som de finder med radar, og dem, du deler enkeltvis.</OnlyWhenDetected>
+  <StopSharing>Hold op med at dele</StopSharing>
+  <ShareCraft>Del agenturets fartøjer</ShareCraft>
+  <DefaultIsShared>Agenturet: deler</DefaultIsShared>
+  <DefaultIsPrivate>Agenturet: deler ikke</DefaultIsPrivate>
+  <AlwaysShared>Kan ses på enhver afstand.</AlwaysShared>
+  <OnlyByRange>Kan kun ses med radar eller helt tæt på.</OnlyByRange>
+  <BackToLeaderboard>Tilbage til ranglisten</BackToLeaderboard>
+  <AllFirsts>Alle førstepladser</AllFirsts>
+  <AgencyFirsts>Agenturets førstepladser</AgencyFirsts>
+  <NoFirsts>Ingen førstepladser endnu.</NoFirsts>
+  <SortBy>Sådan står det til. Sorter efter:</SortBy>
+  <Timeline>Tidslinje med alle førstepladser</Timeline>
+  <RankYou>{0}. {1} (dig)</RankYou>
+  <Balances>Funds: {0:N0}   Science: {1:N1}   Fartøjer: {2}</Balances>
+  <FirstsDetails>Førstepladser: {0} - vis dem</FirstsDetails>
+  <Awarded>Givet: {0}</Awarded>
+  <GameTime>Tid i spillet: {0}</GameTime>
+  <VesselWas>Fartøj: {0}</VesselWas>
+  <CrewWas>Besætning: {0}</CrewWas>
+  <CrewWasLarger>Besætning: {0} (kun de første {1} vises)</CrewWasLarger>
+  <Unknown>ukendt</Unknown>
+  <Uncrewed>ubemandet</Uncrewed>
+  <LastSeen>Sidst set for {0} siden | glemmes om {1}</LastSeen>
+  <Identifying>Genkender {0} % | Set i {1} / {2}</Identifying>
+  <ApproachToIdentify>Kom inden for {0} km for at se, hvad det er</ApproachToIdentify>
+  <Contact>Kontakt {0}</Contact>
+  <SomeAgency>Ukendt agentur</SomeAgency>
+  <Small>Lille</Small>
+  <Medium>Mellem</Medium>
+  <Large>Stort</Large>
+  <SomeCraft>Ukendt fartøj</SomeCraft>
+  <WaitingForSettings>Venter på serverens indstillinger.</WaitingForSettings>
+  <SavingVisibility>Gemmer, hvem der kan se hvad...</SavingVisibility>
+</AgencyWindowText>

@@ -14,20 +14,20 @@ namespace LmpClient.Windows.Agency
         {
             if (_firstsTimeline || _firstsAgency != Guid.Empty)
             {
-                if (GUILayout.Button("Back to leaderboard")) { _firstsTimeline = false; _firstsAgency = Guid.Empty; }
-                GUILayout.Label(_firstsTimeline ? "All agency firsts" : "Agency firsts");
+                if (GUILayout.Button(Text.BackToLeaderboard)) { _firstsTimeline = false; _firstsAgency = Guid.Empty; }
+                GUILayout.Label(_firstsTimeline ? Text.AllFirsts : Text.AgencyFirsts);
                 _leaderboardScrollPos = GUILayout.BeginScrollView(_leaderboardScrollPos);
                 var entries = AgencySystem.Singleton.KnownAgencies.Values.Where(a => !a.IsSolo && (_firstsTimeline || a.Id == _firstsAgency))
                     .SelectMany(a => a.FirstAchievements.Select(f => new { Agency = a, First = f }))
                     .OrderBy(e => e.First.UtcTicks).ThenBy(e => e.First.Key, StringComparer.Ordinal).ThenBy(e => e.Agency.Id).ToArray();
-                if (entries.Length == 0) GUILayout.Label("No firsts recorded.");
+                if (entries.Length == 0) GUILayout.Label(Text.NoFirsts);
                 foreach (var entry in entries) DrawFirst(entry.Agency, entry.First);
                 GUILayout.EndScrollView();
                 return;
             }
-            GUILayout.Label("Current agency balances. Sort by:");
+            GUILayout.Label(Text.SortBy);
             _leaderboardSort = GUILayout.Toolbar(_leaderboardSort, _leaderboardSortLabels);
-            if (GUILayout.Button("Global firsts timeline")) _firstsTimeline = true;
+            if (GUILayout.Button(Text.Timeline)) _firstsTimeline = true;
             var rows = AgencySystem.Singleton.KnownAgencies.Values.Where(a => !a.IsSolo).ToArray();
             switch (_leaderboardSort)
             {
@@ -41,9 +41,9 @@ namespace LmpClient.Windows.Agency
             {
                 var a = rows[i];
                 GUILayout.BeginVertical(GUI.skin.box);
-                DrawIdentityLabel(a.Id, (i + 1) + ". " + a.Name + (a.Id == AgencySystem.Singleton.MyAgencyId ? " (you)" : ""));
-                GUILayout.Label("Funds: " + a.Funds.ToString("N0") + "   Science: " + a.Science.ToString("N1") + "   Vessels: " + a.VesselsLaunched);
-                if (GUILayout.Button("Firsts: " + a.FirstAchievementsCount + " - details")) _firstsAgency = a.Id;
+                DrawIdentityLabel(a.Id, a.Id == AgencySystem.Singleton.MyAgencyId ? string.Format(Text.RankYou, i + 1, a.Name) : (i + 1) + ". " + a.Name);
+                GUILayout.Label(string.Format(Text.Balances, a.Funds, a.Science, a.VesselsLaunched));
+                if (GUILayout.Button(string.Format(Text.FirstsDetails, a.FirstAchievementsCount))) _firstsAgency = a.Id;
                 GUILayout.EndVertical();
             }
             GUILayout.EndScrollView();
@@ -53,12 +53,12 @@ namespace LmpClient.Windows.Agency
             GUILayout.BeginVertical(GUI.skin.box);
             DrawIdentityLabel(agency.Id, AchievementWire.ReadableName(first.Key) + " - " + agency.Name);
             var validDate = first.UtcTicks > 0 && first.UtcTicks <= DateTime.MaxValue.Ticks;
-            GUILayout.Label("Awarded: " + (validDate ? new DateTime(first.UtcTicks, DateTimeKind.Utc).ToString("yyyy-MM-dd HH:mm:ss 'UTC'") : "unknown"));
+            GUILayout.Label(string.Format(Text.Awarded, validDate ? new DateTime(first.UtcTicks, DateTimeKind.Utc).ToString("yyyy-MM-dd HH:mm:ss 'UTC'") : Text.Unknown));
             var details = first.Details;
-            GUILayout.Label("Game time: " + (details?.UniversalTime != null ? KSPUtil.PrintDate(details.UniversalTime.Value, true, true) : "unknown"));
-            GUILayout.Label("Vessel: " + (string.IsNullOrEmpty(details?.VesselName) ? "unknown" : details.VesselName));
-            GUILayout.Label("Crew: " + (details?.CrewNames == null ? "unknown" : details.CrewNames.Length == 0 ? "uncrewed" : string.Join(", ", details.CrewNames))
-                + (details?.CrewTruncated == true ? " (first " + details.CrewNames.Length + " crew shown)" : ""));
+            GUILayout.Label(string.Format(Text.GameTime, details?.UniversalTime != null ? KSPUtil.PrintDate(details.UniversalTime.Value, true, true) : Text.Unknown));
+            GUILayout.Label(string.Format(Text.VesselWas, string.IsNullOrEmpty(details?.VesselName) ? Text.Unknown : details.VesselName));
+            var crew = details?.CrewNames == null ? Text.Unknown : details.CrewNames.Length == 0 ? Text.Uncrewed : string.Join(", ", details.CrewNames);
+            GUILayout.Label(string.Format(details?.CrewTruncated == true ? Text.CrewWasLarger : Text.CrewWas, crew, details?.CrewNames?.Length));
             GUILayout.EndVertical();
         }
     }

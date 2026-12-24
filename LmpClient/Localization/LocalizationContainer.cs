@@ -35,6 +35,8 @@ namespace LmpClient.Localization
         public static SteamText SteamText = new SteamText();
         public static HostText HostText = new HostText();
         public static VoiceText VoiceText = new VoiceText();
+        public static AgencyMessageText AgencyMessageText = new AgencyMessageText();
+        public static AgencyWindowText AgencyWindowText = new AgencyWindowText();
         public static SharedEditorText SharedEditorText = new SharedEditorText();
         public static GoBackText GoBackText = new GoBackText();
         public static WarpTogetherText WarpTogetherText = new WarpTogetherText();
@@ -106,6 +108,8 @@ namespace LmpClient.Localization
             LoadWindowTexts(language, ref SteamText);
             LoadWindowTexts(language, ref HostText);
             LoadWindowTexts(language, ref VoiceText);
+            LoadWindowTexts(language, ref AgencyMessageText);
+            LoadWindowTexts(language, ref AgencyWindowText);
             LoadWindowTexts(language, ref SharedEditorText);
             LoadWindowTexts(language, ref GoBackText);
             LoadWindowTexts(language, ref WarpTogetherText);
@@ -148,6 +152,8 @@ namespace LmpClient.Localization
                 LunaXmlSerializer.WriteToXmlFile(SteamText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(SteamText)}.xml"));
                 LunaXmlSerializer.WriteToXmlFile(HostText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(HostText)}.xml"));
                 LunaXmlSerializer.WriteToXmlFile(VoiceText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(VoiceText)}.xml"));
+                LunaXmlSerializer.WriteToXmlFile(AgencyMessageText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(AgencyMessageText)}.xml"));
+                LunaXmlSerializer.WriteToXmlFile(AgencyWindowText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(AgencyWindowText)}.xml"));
                 LunaXmlSerializer.WriteToXmlFile(SharedEditorText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(SharedEditorText)}.xml"));
                 LunaXmlSerializer.WriteToXmlFile(GoBackText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(GoBackText)}.xml"));
                 LunaXmlSerializer.WriteToXmlFile(WarpTogetherText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(WarpTogetherText)}.xml"));

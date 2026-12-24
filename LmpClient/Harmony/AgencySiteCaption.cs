@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using KSP.UI.Screens.Mapview;
+using LmpClient.Localization;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.SettingsSys;
 using LmpCommon.Agency;
@@ -51,9 +52,8 @@ namespace LmpClient.Harmony
                 {
                     cached.TmpName = style.TmpName;
                     cached.Colour = style.TextColourHex;
-                    cached.Line = style.TextColourHex == null
-                        ? "Assigned: " + style.TmpName
-                        : "Assigned: <color=" + style.TextColourHex + ">" + style.TmpName + "</color>";
+                    cached.Line = string.Format(LocalizationContainer.AgencyMessageText.SiteOf,
+                        style.TextColourHex == null ? style.TmpName : "<color=" + style.TextColourHex + ">" + style.TmpName + "</color>");
                 }
                 data.captionLine3 = cached.Line;
             }

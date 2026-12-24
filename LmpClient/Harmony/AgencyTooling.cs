@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
+using LmpClient.Localization;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.ShareFunds;
 using LmpClient.Systems.ShareScience;
@@ -163,7 +164,7 @@ namespace LmpClient.Harmony
         {
             if (__state == null) return __exception;
             recovery = __state.Previous;
-            if (__exception != null) ToolingClient.RecoveryDisconnect("Recovery interrupted; reload authoritative state.");
+            if (__exception != null) ToolingClient.RecoveryDisconnect(LocalizationContainer.AgencyMessageText.RecoveryInterrupted);
             else
             {
                 try
