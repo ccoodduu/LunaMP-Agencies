@@ -6709,7 +6709,7 @@ NARROW = [("AgencyWindowText", name, 0, width) for name, width in (("Kick", 60),
 
 
 def danish(games):
-    """The windows of LMP in Danish and English, with a picture of each. Needs --screenshots B --preset sharedbase."""
+    """The windows of LMP at the space center in Danish and English, with a picture of each. Needs --screenshots B --preset sharedbase."""
     first, second = games
     languages(games)
     restart_server(games, AdminPassword="test", AgencyTooling="true")
@@ -6719,7 +6719,6 @@ def danish(games):
     first.send("marker", "own", "Launch pad", "false")
     time.sleep(2)
     if not second.headless:
-        second.send("language", "font")
         second.send("language", "load", "Danish")
         widths = {(kind, name): (round(second.send("language", "width", kind, name)[style]), room) for kind, name, style, room in NARROW}
         print(f"     wider than their place: { {name: w for name, w in widths.items() if w[0] > w[1]} }")
@@ -6736,11 +6735,23 @@ def danish(games):
             *((f"agency_{name}", "Agency.AgencyWindow", {"_tab": tab}) for tab, name in enumerate(("mine", "browse", "create", "leaderboard"))),
             ("agency_designs", "Agency.AgencyWindow", {"_tab": 8})):
         in_both_languages(second, label, window, **choices)
+    second.send("language", "load", "English")
 
+
+def danish_together(games):
+    """The same for what the players do together: on foot, warp, going back, in the VAB and aboard, and for the main menu. Needs
+    --screenshots B --preset sharedbase."""
+    first, second = games
+    restart_server(games, AgencyTooling="true")
+    if not second.headless:
+        second.send("language", "font")
+    second.send("window", True)
     second.send("walk")
     second.until("walks around", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
     in_both_languages(second, "status_on_foot", "Status.StatusWindow", close=False)
+    launch(first, "VAB/Jumping Flea.craft", "Runway")
     launch(second, "VAB/Jumping Flea.craft", "LaunchPad")
+    second.send("language", "load", "Danish")
     second.send("language", "say", "AboardText", "YouAreNavigator")
     second.send("look", active(second)["id"], 30)
     second.shot("message", whole_screen=True)
@@ -6766,12 +6777,6 @@ def danish(games):
     if second.send("goback")["missing"]:
         second.send("goback", "Decline")
 
-    station_with_both((second, first), crew=2)
-    in_both_languages(second, "status_pilot", "Status.StatusWindow", close=False)
-    first.send("control", "ask")
-    wait("B is asked for the controls", 10, lambda: second.send("control", "questions"), second)
-    second.shot("controls", whole_screen=True)
-
     for game in games:
         in_the_vab(game)
     first.send("partnew", "mk1pod.v2")
@@ -6781,6 +6786,13 @@ def danish(games):
     wait("B hears of it", 10, lambda: second.send("craft")["shared"], second)
     in_both_languages(second, "status_editor", "Status.StatusWindow", close=False)
     in_both_languages(second, "tooling", "Agency.ToolingEditorWindow", close=False)
+
+    restart_server(games, AgencyTooling="false")  # the station would have to be paid
+    station_with_both((second, first), crew=2)
+    in_both_languages(second, "status_pilot", "Status.StatusWindow", close=False)
+    first.send("control", "ask")
+    wait("B is asked for the controls", 10, lambda: second.send("control", "questions"), second)
+    second.shot("controls", whole_screen=True)
     second.send("disconnect")
     main_menu(second)
     in_both_languages(second, "connection", "Connection.ConnectionWindow", close=False)
@@ -6819,7 +6831,7 @@ SCENARIOS = {f.__name__: f for f in (
     board_and_split, steam, steam_password, steam_cold, host_without_lock, host, host_goes_back, maneuvers, hidden_plan, markers,
     mission_control, build_together, build_large, own_sites, pad_in_use, host_updates, voice, voice_aboard, voice_agencies, hatch,
     three_hatch, experiments, board_docked, board_docked_to, board_refused, board_dropped, roles, revert_to_editor,
-    revert_to_launch, revert_beside, revert_with_tooling, languages, danish, danish_agencies)}
+    revert_to_launch, revert_beside, revert_with_tooling, languages, danish, danish_together, danish_agencies)}
 
 
 def needed_players(name):
