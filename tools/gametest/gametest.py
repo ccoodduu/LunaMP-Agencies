@@ -7322,16 +7322,15 @@ def kk_base(games):
 
 def live_at_base(games):
     pilot, driver = games
-    pad = kk_sites(games)[f"{KK_BASE} LaunchPad"]
+    kk_sites(games)
     launch(pilot, "VAB/Jumping Flea.craft", f"{KK_BASE} LaunchPad")
-    rocket = active(pilot)["id"]
+    rocket, start_of_rocket = active(pilot)["id"], active(pilot)
     launch(driver, "SPH/Crater Crawler.craft", f"{KK_BASE} Runway")
     rover = active(driver)["id"]
     agree(games, "both know both crews", 20, two_vessels)
     if see(driver, rocket)["loaded"] or see(pilot, rover)["loaded"]:
         raise AssertionError("the players see each other in the safety bubble")
 
-    goes_near(pilot, pad, north=150)
     driver.send("hold", "BRAKES", 0.1)
     with holding(driver, "WHEEL_THROTTLE_UP"):
         wait(f"{pilot.name} sees the rover outside the safety bubble", 60, lambda: see(pilot, rover)["loaded"], pilot)
@@ -7340,11 +7339,20 @@ def live_at_base(games):
         driven = meters(start, see(pilot, rover))
     driver.send("hold", "BRAKES", 60)
     wait("the rover stops", 60, lambda: see(driver, rover)["srfSpeed"] < 0.1, driver)
-    pilots_place = stands_the_same(games, rocket, "the rocket beside the launch pad")
     stands_the_same(games, rover, f"the rover after {driven:.0f} m")
-    before = agree(games, "both see both crews", 20, two_vessels)  # the rocket may lose a fin when it comes down
     if driven < 5:
         raise AssertionError(f"{pilot.name} saw the rover drive only {driven:.1f} m")
+
+    pilot.send("sink", 100)  # it drifts out of the safety bubble
+    wait("the rocket flies", 20, lambda: see(driver, rocket)["situation"] == "FLYING", driver)
+    wait("the rocket landed", 60, lambda: see(pilot, rocket)["situation"] == "LANDED" and see(pilot, rocket)["srfSpeed"] < 0.1, pilot)
+    away = meters(start_of_rocket, see(pilot, rocket))
+    if away < 110:
+        raise AssertionError(f"the rocket landed only {away:.0f} m away, still in the safety bubble")
+    landed = stands_the_same(games, rocket, f"the rocket after it landed {away:.0f} m away")
+    before = agree(games, "both see what is left of the rocket", 20, two_vessels)  # the booster under the capsule seldom survives
+    if active(pilot)["crew"] != see(driver, rocket)["crew"] or not active(pilot)["crew"]:
+        raise AssertionError(f"the crew is gone after the landing: {before}")
 
     kerbal = pilot.send("eva")
     time.sleep(3)
@@ -7357,14 +7365,6 @@ def live_at_base(games):
     stands_the_same(games, kerbal, f"the kerbal after {meters(walked_from, see(pilot, kerbal)):.1f} m")
     pilot.send("board", rocket)
     agree(games, "the kerbal is back in the rocket", 20, lambda v: two_vessels(v) == before and before)
-
-    pilot.send("sink", 60)
-    wait("the rocket flies", 20, lambda: see(driver, rocket)["situation"] == "FLYING", driver)
-    wait("the rocket landed", 60, lambda: see(pilot, rocket)["situation"] == "LANDED" and see(pilot, rocket)["srfSpeed"] < 0.1, pilot)
-    landed = stands_the_same(games, rocket, "the rocket after it landed at the base")
-    before = agree(games, "both see what is left of the rocket", 20, two_vessels)  # the booster under the capsule seldom survives
-    if active(pilot)["crew"] != see(driver, rocket)["crew"] or not active(pilot)["crew"]:
-        raise AssertionError(f"the crew is gone after the landing: {before}")
 
     def as_before(what, height):
         now = agree(games, f"both see both vessels {what}", 30, two_vessels)
@@ -7383,7 +7383,7 @@ def live_at_base(games):
     as_before("after both came back", landed)
     if active(pilot)["control"] != f"Player{pilot.name}" or active(driver)["control"] != f"Player{driver.name}":
         raise AssertionError(f"not in control of the own vessel: {active(pilot)}, {active(driver)}")
-    print(f"     the rocket stood {pilots_place:.1f} m high before the flight and {landed:.1f} m after it")
+    print(f"     the rocket stood {start_of_rocket['alt']:.1f} m high before the flight and {landed:.1f} m after it")
 
 
 @in_new_universe
@@ -7424,7 +7424,8 @@ def kk_pad_in_use(games):
 def kk_parked(games):
     """A launch only takes away what is in its way. A leaves a rover with its crew beside a launch pad and a rocket that landed on it, and
     launches again, at a base and at the space center. Needs --mods KerbalKonstructs."""
-    player, _ = games
+    player, neighbour = games
+    to_tracking_station(neighbour)
     places = {**kk_sites(games), "LaunchPad": player.send("spawnpoint", "LaunchPad")}
     for site, away in ((f"{KK_BASE} LaunchPad", 60), ("LaunchPad", 80)):
         launch(player, "SPH/Crater Crawler.craft", site)
@@ -7521,8 +7522,8 @@ def kk_missing(games):
     fly(resident, guest["id"])
     time.sleep(5)
     put_on_base(active(resident), "B's rocket when A came later")
-    to_space_center(resident)
-    to_tracking_station(visitor)
+    for game in games:
+        to_tracking_station(game)
     visitor.send("recover", guest["id"])
     wait("B recovered it", 30, lambda: all(guest["id"] not in vessels(game) for game in games))
 
