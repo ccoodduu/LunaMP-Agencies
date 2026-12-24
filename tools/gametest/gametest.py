@@ -7504,8 +7504,8 @@ def kk_missing(games):
     def put_on_base(found, what):
         ground = found and resident.send("ground", found["id"])
         print(f"     {what}: {found and (found['situation'], round(found['alt'], 1), ground)}, it stood {guest['alt']:.1f} m high for B", flush=True)
-        if not found or found["parts"] != guest["parts"] or found["crew"] != guest["crew"] or not 0 < ground["above"] < 5:
-            raise AssertionError(f"B's rocket had {guest['parts']} parts and {guest['crew']}, now {found}")
+        if not found or found["parts"] != guest["parts"] or found["crew"] != guest["crew"] or not 0 < (ground["above"] or 0) < 5:
+            raise AssertionError(f"B's rocket had {guest['parts']} parts and {guest['crew']} and stood on the ground, now {found}")
 
     wait("A sees B's rocket and does not move it", 30, lambda: not see(resident, guest["id"])["packed"] and
          see(resident, guest["id"])["update"] == f"Player{visitor.name}", resident)
