@@ -12,7 +12,7 @@ Each site belongs to one agency. Assigning it elsewhere moves ownership immediat
 
 ## Without an admin
 
-With `<AgencyClaimLaunchSites>true</AgencyClaimLaunchSites>` as well, a site that nobody owns is open to everybody, and an agency without a site owns the first free one it launches from. When `LaunchPad` and `Runway` both have an owner, an agency without a site may use them as a guest. The [presets](Presets.md) `bases` and `rivals` use this. Reasons: [design note](../docs/design/launch-site-claims.md).
+With `<AgencyClaimLaunchSites>true</AgencyClaimLaunchSites>` as well, a site that nobody owns is open to everybody, and an agency without a site owns the first free one it launches from. When `LaunchPad` and `Runway` both have an owner, an agency without a site may use them as a guest. No [preset](Presets.md) uses this: they leave all sites open to everybody. Reasons: [design note](../docs/design/launch-site-claims.md).
 
 ## Admin controls
 
@@ -46,4 +46,4 @@ Use updated clients with the updated server. Enforcement is client-side, as inte
 
 Automated tests cover assignment policy, persistence, command parsing, admin authentication, network sync, protocol compatibility and the KK purchase-pattern matcher. Installed KSP/KK assemblies and pinned KK source were inspected to verify hook targets. These checks do not prove rendered UI or actual launch behaviour.
 
-The game test `bases` shows in two real games that the first launch claims `LaunchPad` and `Runway`, and that the other agency is refused there. Making History, KK and the site selector in the editor remain **NOT RUN** in the game. For a future playtest, enable client and server verbose diagnostics as described in [PlaytestDiagnostics.md](PlaytestDiagnostics.md), then check assignment, reassignment, no-site denial, reconnect, and feature-off restoration. Send the client and server logs together, including the attempted site and agency.
+The game test `own_sites` shows in two real games that the first launch claims `LaunchPad` and `Runway`, and that the other agency is refused there. Making History, KK and the site selector in the editor remain **NOT RUN** in the game. For a future playtest, enable client and server verbose diagnostics as described in [PlaytestDiagnostics.md](PlaytestDiagnostics.md), then check assignment, reassignment, no-site denial, reconnect, and feature-off restoration. Send the client and server logs together, including the attempted site and agency.
