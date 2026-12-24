@@ -1377,8 +1377,8 @@ def dock_slow_line(games):
         raise AssertionError("the vessels did not dock in one piece")
     if not far:
         raise AssertionError("A heard of the docking at once, so this did not test anything")
-    if min(far) < far[0] - 0.5:
-        raise AssertionError("A saw B's ship inside its own")
+    if max(far) - min(far) > 1:
+        raise AssertionError("A saw B's ship in other places than where it docked")
 
 
 def claw_slow_line(games):

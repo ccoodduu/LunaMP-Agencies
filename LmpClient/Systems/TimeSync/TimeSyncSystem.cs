@@ -3,6 +3,7 @@ using LmpClient.Events;
 using LmpClient.Extensions;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
+using LmpClient.Systems.VesselPositionSys;
 using LmpClient.Systems.Warp;
 using LmpCommon.Time;
 using System;
@@ -219,6 +220,9 @@ namespace LmpClient.Systems.TimeSync
                 //As we are syncing to a new game time, we must advance all the ship positions and put them in the correct orbit "epoch"
                 var vesselsToUpdate = LockSystem.LockQuery.GetAllUnloadedUpdateLocks(SettingsSystem.CurrentSettings.PlayerName)
                     .Select(l => FlightGlobals.FindVessel(l.VesselId))
+                    //A ship that has become a part of another one is without locks until we hear of the docking. At the speed of an orbit it
+                    //would stay behind by meters for every millisecond, and the other ship could be inside it
+                    .Union(new[] { FlightGlobals.ActiveVessel }.Where(v => v && !VesselPositionSystem.Singleton.VesselHavePositionUpdatesQueued(v.id)))
                     .Where(v => v != null);
 
                 foreach (var vessel in vesselsToUpdate)
