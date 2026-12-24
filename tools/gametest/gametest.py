@@ -6101,12 +6101,12 @@ def picture(game, label, window, close=True, keep=True, **choices):
     return looked["cutOff"]
 
 
-def in_both_languages(game, label, window, **choices):
-    """Danish needs as much room as it takes, and only what English has no room for either may be cut off."""
+def in_both_languages(game, label, window, hurry=False, **choices):
+    """Only what English has no room for either may be cut off in Danish. A question that ends after 30 s is only looked at in Danish."""
     if game.headless:
         return
     game.send("language", "load", "English")
-    english = picture(game, f"{label}_english", window, keep=False, **choices)
+    english = [] if hurry else picture(game, f"{label}_english", window, keep=False, **choices)
     game.send("language", "load", "Danish")
     danish = picture(game, label, window, **choices)
     print(f"     {label}: no room for {danish} (English: {english})", flush=True)
@@ -6186,9 +6186,15 @@ def danish(games):
     second.send("language", "say", "AboardText", "YouAreNavigator")
     second.send("look", active(second)["id"], 30)
     second.shot("message", whole_screen=True)
-    first.send("rate", 4)
-    wait("B is asked to warp", 10, lambda: second.send("clock")["state"] == "Proposed", second)
-    in_both_languages(second, "warp_question", "WarpTogether.WarpTogetherWindow", close=False)
+
+    def ask_to_warp():
+        first.send("rate", 4)
+        wait("B is asked to warp", 10, lambda: second.send("clock")["state"] == "Proposed", second)
+
+    ask_to_warp()
+    in_both_languages(second, "warp_question", "WarpTogether.WarpTogetherWindow", hurry=True, close=False)
+    if second.send("clock")["state"] != "Proposed":  # the picture took too long
+        ask_to_warp()
     second.send("rate", 1)
     wait("both warp", 10, lambda: second.send("clock")["state"] == "Warping", second)
     in_both_languages(second, "warp", "WarpTogether.WarpTogetherWindow", close=False)
@@ -6198,8 +6204,9 @@ def danish(games):
     time.sleep(3)
     first.send("hold", "QUICKLOAD", 1.5)
     wait("B is asked to go back", 10, lambda: second.send("goback")["missing"] == [f"Player{second.name}"], second)
-    in_both_languages(second, "go_back", "GoBack.GoBackWindow", close=False)
-    second.send("goback", "Decline")
+    in_both_languages(second, "go_back", "GoBack.GoBackWindow", hurry=True, close=False)
+    if second.send("goback")["missing"]:
+        second.send("goback", "Decline")
 
     station_with_both((second, first), crew=2)
     in_both_languages(second, "status_pilot", "Status.StatusWindow", close=False)
