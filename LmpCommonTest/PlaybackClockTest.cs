@@ -21,6 +21,8 @@ namespace LmpCommonTest
             public double SecondInterval, SecondFrom, SecondUntil = double.MaxValue;
             /// <summary>Game time of the sender at a real time.</summary>
             public Func<double, double> Sender = t => 1000 + t;
+            /// <summary>How fast the players let the time run at a real time. All games do that at the same moment.</summary>
+            public Func<double, double> Rate = _ => 1;
             /// <summary>Whether the game of the receiver runs at a real time.</summary>
             public Func<double, bool> Runs = _ => true;
 
@@ -34,7 +36,7 @@ namespace LmpCommonTest
                 var clock = new PlaybackClock();
                 var underWay = new List<(double Arrives, double GameTime)>();
                 var shown = new List<(double, double, double, bool)>();
-                double last = double.NaN, newest = 0, nextSend = 0, nextSecond = 0;
+                double rate = 1, last = double.NaN, newest = 0, nextSend = 0, nextSecond = 0;
                 Guid first = Guid.NewGuid(), second = Guid.NewGuid();
                 for (var t = 0.0; t < Seconds; t += Frame)
                 {
@@ -60,6 +62,8 @@ namespace LmpCommonTest
                     }
 
                     if (!Runs(t)) continue;
+                    if (Rate(t) != rate) clock.RateChanged(Rate(t) / rate);
+                    rate = Rate(t);
                     var now = clock.Advance(t);
                     if (double.IsNaN(now)) continue;
                     shown.Add((t, Sender(t) - now, now - last, now <= newest));
@@ -138,6 +142,42 @@ namespace LmpCommonTest
                 Assert.IsTrue(Math.Abs(GameTime(places[0]) - shown) < 0.01 || Math.Abs(GameTime(places[0]) - shown) is > 3.49 and < 3.51 && GameTime(places[0] - 0.2) != GameTime(places[0]) - 0.2 * speed,
                     $"shows {shown} for {GameTime(places[0])} at {now} s");
                 before = places;
+            }
+        }
+
+        /// <summary>
+        /// The players let the time in the air run 4 times faster for a while. Then a craft must not fall behind and jump again and again.
+        /// </summary>
+        [DataTestMethod]
+        [DataRow(0.05, 0.02)]
+        [DataRow(0.15, 0.02)]
+        [DataRow(0.15, 0.2)]
+        public void KeepsUpWithFasterTime(double interval, double ping)
+        {
+            double Rate(double t) => t > 20 && t < 40 ? 4 : 1;
+            var shown = new Flight { Interval = interval, Ping = ping, Rate = Rate, Sender = t => 1000 + t + 3 * Math.Max(0, Math.Min(20, t - 20)) }.Play();
+            Assert.IsTrue(shown.All(s => s.Step > 0 && s.Step < 0.3), "goes back or jumps");
+            foreach (var frame in shown.Where(s => s.At < 20 || s.At > 21 && s.At < 40 || s.At > 41))
+                Assert.AreEqual(Rate(frame.At), frame.Step / Frame, Rate(frame.At) * 0.5, $"jumps or waits at {frame.At} s");
+            Assert.IsTrue(shown.Where(s => s.At < 20 || s.At > 25 && s.At < 40 || s.At > 45).All(s => s.HasNext && s.Late / Rate(s.At) < 0.4 + ping));
+        }
+
+        /// <summary>
+        /// At the end of a warp a game may hear too late that it is over. Its time goes much too far and then back again. The time that it
+        /// skipped before must not come back later.
+        /// </summary>
+        [TestMethod]
+        public void ShowsTheRightTimeAfterAWarpThatWentTooFar()
+        {
+            double GameTime(double t) => 1000 + (t < 20 ? t : t < 25.5 ? 20 + (t - 20) * 100 : 520 + (t - 25));
+            var clock = new PlaybackClock();
+            var crafts = new[] { (Id: Guid.NewGuid(), Every: 3), (Id: Guid.NewGuid(), Every: 8) };
+            for (var i = 0; i < 4000; i++)
+            {
+                var now = i * Frame;
+                foreach (var craft in crafts) if (i % craft.Every == 0) clock.Received(craft.Id, GameTime(now), now + 0.03);
+                var shown = clock.Advance(now + 0.035);
+                if (now > 28) Assert.AreEqual(GameTime(now), shown, 1, $"at {now} s");
             }
         }
 

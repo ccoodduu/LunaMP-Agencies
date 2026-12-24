@@ -78,8 +78,8 @@ namespace LmpClient.Systems.VesselPositionSys
         public double InterpolationDuration => LunaMath.Clamp(Target.GameTimeStamp - GameTimeStamp + ExtraInterpolationTime, 0, MaxInterpolationDuration);
 
         /// <summary>
-        /// How many seconds a vessel goes on as before when its next position does not come. Without that one lost message stops it for a
-        /// moment, and then it jumps.
+        /// How many seconds of real time a vessel goes on as before when its next position does not come. Without that one lost message stops it
+        /// for a moment, and then it jumps.
         /// </summary>
         private const double GoesOnFor = 0.5;
 
@@ -97,7 +97,7 @@ namespace LmpClient.Systems.VesselPositionSys
                 if (_targetIsElsewhere) return _shownProgress >= Target.Progress ? 1 : 0;
 
                 //Two messages of nearly the same moment do not say how the vessel moves
-                var goesOnFor = duration < 0.01 ? 0 : GoesOnFor;
+                var goesOnFor = duration < 0.01 ? 0 : GoesOnFor * WarpSystem.Singleton.SharedWarp.PhysicsRate;
                 return (float)(LunaMath.Clamp(_shownProgress - Progress, 0, duration + goesOnFor) / duration);
             }
         }

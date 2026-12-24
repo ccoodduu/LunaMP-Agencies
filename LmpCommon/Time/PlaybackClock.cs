@@ -20,6 +20,10 @@ namespace LmpCommon.Time
         /// <summary>In seconds per second. The buffer grows when the player gets a second craft, and nobody should see that.</summary>
         private const double BufferChange = 0.25;
         private const double JumpForward = 0.5, JumpBack = 1;
+        /// <summary>LMP sets a clock when it is 3.5 s off. Less than this is a game that got faster.</summary>
+        private const double SkipsFrom = 2;
+        /// <summary>The players can run the time in the air 4 times faster, and LMP a game 20 % faster than that.</summary>
+        private const double FastestGame = 5;
         /// <summary>How fast the estimates forget, in seconds per second.</summary>
         private const double Forgets = 0.3, ForgetsLateness = 0.05;
         /// <summary>How much one message or frame counts in an average. A game can fall to half its speed within a moment.</summary>
@@ -82,7 +86,7 @@ namespace LmpCommon.Time
                 {
                     var passed = Math.Max(0, now - _lastArrival);
                     var expected = _theirProgress + passed * Speed;
-                    if (progress > expected + JumpForward)
+                    if (progress > expected + SkipsFrom)
                     {
                         _skipped += progress - expected;
                         progress = expected;
@@ -107,7 +111,15 @@ namespace LmpCommon.Time
                     var late = _theirProgress + passed * Speed - progress;
                     // A pause, or a clock that was set back. One such message alone was only held up on the way.
                     _veryLate = late > JumpBack ? _veryLate + 1 : 0;
-                    if (late < 0 || _veryLate >= LateMessagesUntilReset) _theirProgress = progress;
+                    var wentBack = _veryLate >= LateMessagesUntilReset;
+                    if (wentBack)
+                    {
+                        // What was skipped before that is not shown any more.
+                        _skips.Clear();
+                        _skippedInShown = _skipped;
+                    }
+
+                    if (late < 0 || wentBack) _theirProgress = progress;
                     else _theirProgress = progress + Math.Max(0, late - Forgets * passed);
 
                     _lateness = Math.Max(0, _lateness - ForgetsLateness * passed);
@@ -123,7 +135,21 @@ namespace LmpCommon.Time
         /// <summary>
         /// How fast the other game runs. KSP slows down when a computer does not keep up.
         /// </summary>
-        private double Speed => Math.Min(1.5, _gameStep / Math.Max(0.001, _realStep));
+        private double Speed => Math.Min(FastestGame, _gameStep / Math.Max(0.001, _realStep));
+
+        /// <summary>
+        /// The players let the time run faster or slower from now on. All games do that at the same moment, so there is no need to learn it
+        /// from the messages.
+        /// </summary>
+        /// <param name="factor">4 when it goes from 1x to 4x.</param>
+        public void RateChanged(double factor)
+        {
+            lock (_lock)
+            {
+                _gameStep *= factor;
+                foreach (var vessel in _vessels.Values) vessel.Interval *= factor;
+            }
+        }
 
         /// <summary>
         /// Goes one physics frame further, at the speed of the other game and up to four times faster to catch up. When that is not enough

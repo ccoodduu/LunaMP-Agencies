@@ -58,6 +58,9 @@ namespace LmpClient.Systems.VesselPositionSys
         /// </summary>
         private static readonly ConcurrentDictionary<string, PlaybackClock> Clocks = new ConcurrentDictionary<string, PlaybackClock>();
 
+        /// <summary>How fast the time runs for everybody, in the last physics frame.</summary>
+        private float _rate = 1;
+
         /// <summary>
         /// A clock that never jumps and that every thread can read.
         /// </summary>
@@ -113,8 +116,13 @@ namespace LmpClient.Systems.VesselPositionSys
             Profiler.BeginSample(nameof(HandleVesselUpdates));
 
             var now = RealTime;
+            var rate = WarpSystem.Singleton.SharedWarp.PhysicsRate;
             foreach (var clock in Clocks)
+            {
+                if (rate != _rate) clock.Value.RateChanged(rate / _rate);
                 clock.Value.Advance(now);
+            }
+            _rate = rate;
 
             foreach (var keyVal in CurrentVesselUpdate)
             {
