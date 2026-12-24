@@ -23,7 +23,7 @@ LMP writes a copy of KSP's log to `Logs/LMP/session*.log`, beside the main loop,
 ## Who decides
 
 - **Each player** whether the game adds its part (*Add my log to the reports of others*, on by default) and whether chat may be in reports (on). If one player says
-  no to chat, no report contains any from this run of the server, since it is in the server's log.
+  no to chat, no report contains any from this run of the server, since it is in the server's log. Chat inside an agency is never in one, nor in the picture.
 - **The server** allows one report at a time, the next one a minute later, ten in an hour, at most 4 MB from each game, and only passes the parts on. It keeps none.
 - **Where craft are hidden** (`AgencyHideCraft`) the logs would tell rivals about them. There the parts of the others stay on the server, in `Reports`, which
   keeps the last ten. The same for `/report` and the button on the website.

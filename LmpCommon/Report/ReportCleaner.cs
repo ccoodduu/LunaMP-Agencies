@@ -17,6 +17,11 @@ namespace LmpCommon.Report
         private const string Hidden = "<hidden>";
 
         /// <summary>
+        /// The server puts the name of the agency in brackets before what is only for its members. That is never for whoever reads a report.
+        /// </summary>
+        private const char AgencyBegins = '[';
+
+        /// <summary>
         /// The word after "password=" and the like, also in quotation marks
         /// </summary>
         private static readonly Regex AfterName = new Regex(
@@ -98,7 +103,7 @@ namespace LmpCommon.Report
         public string Clean(string line)
         {
             if (string.IsNullOrEmpty(line)) return line;
-            if (LeaveOutChat && IsChat(line, out var from)) return line.Substring(0, from) + "<left out>";
+            if (IsChat(line, out var from) && (LeaveOutChat || line[from] == AgencyBegins)) return line.Substring(0, from) + "<left out>";
 
             foreach (var word in _words) line = Replace(line, word.Key, word.Value);
             var seen = Look(line);
@@ -130,6 +135,7 @@ namespace LmpCommon.Report
                 var place = line.IndexOf(sign, StringComparison.Ordinal);
                 if (place < 0 || place > 20) continue;
                 textBegins = place + sign.Length;
+                if (textBegins == line.Length) return false;
                 return string.CompareOrdinal(line, textBegins, "/", 0, 1) != 0 || string.CompareOrdinal(line, textBegins, "/say", 0, 4) == 0;
             }
 

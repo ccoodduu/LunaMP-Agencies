@@ -7338,6 +7338,8 @@ def report(games):
     at once is refused. Who switched the sharing off adds nothing. With hidden craft the logs of the others stay on the server. The games go on
     meanwhile."""
     asker, other = games
+    in_both_languages(other, "report_question", "Report.ReportWindow")
+    other.send("language", "load", "English")
     launch(asker, "VAB/Jumping Flea.craft", "LaunchPad")
     for game in games:
         for text in SECRETS:
@@ -7449,10 +7451,13 @@ def report_without_the_other(games):
 
     start_again(other)
     report_state(other, "offers a report of the session before", 30, lambda s: s["window"] and s["step"] == "AfterCrash")
+    in_both_languages(other, "report_offer", "Report.ReportWindow", close=False)
+    other.send("language", "load", "English")
     before = reports_of(other.install / "LunaMultiplayer-reports")
     other.send("report", "whenback", "It crashed")
     join(other)
-    state = report_state(other, "makes the report when it is back", 120, lambda s: s["step"] == "Ready")
+    state = report_state(other, "makes the report when it is back", 120, lambda s: s["step"] == "Ready" and s["window"])
+    in_both_languages(other, "report_ready", "Report.ReportWindow", close=False)
     _, parts, _, overview = read_report((reports_of(other.install / "LunaMultiplayer-reports") - before).pop(), asker.run_dir, "report_after_crash")
     if set(parts) != {"server", asker_part, other_part} or "the last words" not in parts[other_part].text("last-KSP.log"):
         raise AssertionError("the end of the crashed session is missing")

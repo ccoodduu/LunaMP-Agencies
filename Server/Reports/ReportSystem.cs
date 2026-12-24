@@ -207,8 +207,8 @@ namespace Server.Reports
                         entry.Write(content);
                     }
 
-                LunaLog.Normal($"Report {report.Id} is ready: {Path.Combine(Folder, file)}");
                 ReportFile.KeepNewest(Folder, ReportRules.FilesOnServer);
+                LunaLog.Normal($"Report {report.Id} is ready: {Path.Combine(Folder, file)}");
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {

@@ -85,7 +85,8 @@ namespace LmpCommonTest
         }
 
         [DataTestMethod]
-        [DataRow("[16:08:29][Chat]: [Shared Base] Anna: my secret plan", "[16:08:29][Chat]: <left out>")]
+        [DataRow("[16:08:29][Chat]: Anna: my secret plan", "[16:08:29][Chat]: <left out>")]
+        [DataRow("[16:08:29][Chat]: ", "[16:08:29][Chat]: ")]
         [DataRow("[16:08:29][LMP]: Command input: hello all", "[16:08:29][LMP]: Command input: <left out>")]
         [DataRow("[16:08:29][LMP]: Command input: /say hello", "[16:08:29][LMP]: Command input: <left out>")]
         [DataRow("[16:08:29][LMP]: Broadcasting hello", "[16:08:29][LMP]: Broadcasting <left out>")]
@@ -96,6 +97,13 @@ namespace LmpCommonTest
             Assert.AreEqual(line, new ReportCleaner().Clean(line));
             Assert.AreEqual(withoutChat, new ReportCleaner { LeaveOutChat = true }.Clean(line));
         }
+
+        /// <summary>
+        /// The report may go to a player of another agency.
+        /// </summary>
+        [TestMethod]
+        public void WhatIsSaidInAnAgencyIsNeverInAReport() =>
+            Assert.AreEqual("[16:08:29][Chat]: <left out>", new ReportCleaner().Clean("[16:08:29][Chat]: [Shared Base] Anna: my secret plan"));
 
         private class SomeSettings
         {

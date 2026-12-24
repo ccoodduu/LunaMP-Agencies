@@ -103,6 +103,7 @@ public class ReportTest
         await using var server = await StartAsync();
         var (anna, bob, carl) = (await JoinAsync(server, "Anna"), await JoinAsync(server, "Bob"), await JoinAsync(server, "Carl"));
         bob.SendChat("hello Anna", ChatChannel.Global, Guid.Empty);
+        bob.SendChat("our own plan", ChatChannel.Agency, Guid.Empty);
         await server.TypeAsync($"/changesettings GeneralSettings AdminPassword {AdminPassword}", "Command input", _deadline.Token);
 
         anna.ReportProblem("The rocket is gone");
@@ -128,7 +129,7 @@ public class ReportTest
         StringAssert.Contains(files["server.log"], "Client Bob (<id of Bob>) handshake successful");
         StringAssert.Contains(files["server.log"], "[Chat]: Bob: hello Anna");
         foreach (var (name, text) in files)
-        foreach (var secret in new[] { AdminPassword, "abcDEF", anna.Identity, bob.Identity, carl.Identity })
+        foreach (var secret in new[] { AdminPassword, "abcDEF", "our own plan", anna.Identity, bob.Identity, carl.Identity })
             Assert.IsFalse(text.Contains(secret, StringComparison.OrdinalIgnoreCase), $"{name} contains {secret}");
     }
 
