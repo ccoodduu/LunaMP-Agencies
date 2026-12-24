@@ -56,6 +56,7 @@ namespace LmpTestHarness
         {
             var mun = FlightGlobals.Bodies.First(b => b.name == "Mun");
             FlightGlobals.fetch.SetVesselPosition(mun.flightGlobalsIndex, 0, double.Parse(args[0], System.Globalization.CultureInfo.InvariantCulture), 200, 0, 0, false);
+            FlightGlobals.ActiveVessel.terrainAltitude = -1; // still that of the old place, and the kerbal would crash if it was higher there
             return null;
         }
 
