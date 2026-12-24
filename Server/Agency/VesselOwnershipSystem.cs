@@ -176,6 +176,8 @@ namespace Server.Agency
                         }
                         var text=new UTF8Encoding(false,true).GetString(data.MergedVesselData);var merged=new global::Server.System.Vessel.Classes.Vessel(text);
                         if(!Guid.TryParse(merged.Fields.GetSingle("pid")?.Value,out var parsed) || parsed!=data.VesselId) throw new InvalidOperationException("Merged vessel identity mismatch.");
+                        // The file, the journal and the other games get this text.
+                        if(global::Server.System.Vessel.VesselDataUpdater.KeepFlightPlan(data.VesselId,merged)) {text=merged.ToString();data.MergedVesselData=new UTF8Encoding(false).GetBytes(text);}
                         AgencyVesselMap.CommitCouple(data.OperationId,client.UniqueIdentifier,data.VesselId,data.CoupledVesselId,text,merged,data.PartFlightId,data.CoupledPartFlightId);
                         newlyApplied = true;
                         if(r!=null) r.Status=DockConsentStatus.Consumed; completed=true;

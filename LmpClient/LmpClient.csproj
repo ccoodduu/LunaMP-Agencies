@@ -328,6 +328,17 @@
     <Compile Include="Systems\Aboard\IWalker.cs" />
     <Compile Include="Systems\Aboard\KerbalBody.cs" />
     <Compile Include="Systems\Aboard\PlayerAboard.cs" />
+    <Compile Include="Systems\Markers\MarkerLabels.cs" />
+    <Compile Include="Systems\Markers\MarkerMessageHandler.cs" />
+    <Compile Include="Systems\Markers\MarkerMessageSender.cs" />
+    <Compile Include="Systems\Markers\MarkerPlace.cs" />
+    <Compile Include="Systems\Markers\MarkerSystem.cs" />
+    <Compile Include="Systems\Markers\MarkerWaypoints.cs" />
+    <Compile Include="Windows\Markers\MarkersTexts.cs" />
+    <Compile Include="Windows\Markers\MarkersWindow.cs" />
+    <Compile Include="Windows\MissionControl\FlightReport.cs" />
+    <Compile Include="Windows\MissionControl\MissionControlTexts.cs" />
+    <Compile Include="Windows\MissionControl\MissionControlWindow.cs" />
     <Compile Include="Harmony\CraftNumbers.cs" />
     <Compile Include="Harmony\EditorLogic_RestoreState.cs" />
     <Compile Include="Systems\SharedEditor\EditorCraft.cs" />
@@ -511,6 +522,11 @@
     <Compile Include="Systems\VesselEvaSys\VesselEvaMessageHandler.cs" />
     <Compile Include="Systems\VesselEvaSys\VesselEvaMessageSender.cs" />
     <Compile Include="Systems\VesselEvaSys\VesselEvaSystem.cs" />
+    <Compile Include="Systems\VesselFlightPlanSys\PlanOnMap.cs" />
+    <Compile Include="Systems\VesselFlightPlanSys\VesselFlightPlanMessageHandler.cs" />
+    <Compile Include="Systems\VesselFlightPlanSys\VesselFlightPlanMessageSender.cs" />
+    <Compile Include="Systems\VesselFlightPlanSys\VesselFlightPlanSystem.cs" />
+    <Compile Include="Systems\VesselFlightPlanSys\VesselPlan.cs" />
     <Compile Include="Systems\VesselUndockSys\VesselUndock.cs" />
     <Compile Include="Systems\VesselUndockSys\VesselUndockEvents.cs" />
     <Compile Include="Systems\VesselUndockSys\VesselUndockMessageHandler.cs" />
@@ -549,6 +565,7 @@
     <Compile Include="Base\SystemBase.cs" />
     <Compile Include="Base\Window.cs" />
     <Compile Include="Base\SystemWindow.cs" />
+    <Compile Include="Base\WindowLock.cs" />
     <Compile Include="GlobalSuppressions.cs" />
     <Compile Include="Network\NetworkMain.cs" />
     <Compile Include="Network\NetworkStatistics.cs" />
@@ -662,6 +679,7 @@
     <Compile Include="Diagnostics\VesselSyncDiagnostics.cs" />
     <Compile Include="Diagnostics\PlaytestDiagnostics.cs" />
     <Compile Include="Utilities\CommonUtil.cs" />
+    <Compile Include="Utilities\MapScreen.cs" />
     <Compile Include="Extensions\ConfigNodeSerializer.cs" />
     <Compile Include="Systems\AsteroidComet\AsteroidCometSystem.cs" />
     <Compile Include="Base\Interface\ISystem.cs" />

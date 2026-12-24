@@ -19,6 +19,8 @@ namespace LmpClient.Systems.VesselFlightStateSys
             if (!VesselCommon.DoVesselChecks(vesselId))
                 return;
 
+            VesselFlightStateSystem.LastThrottle[vesselId] = msgData.MainThrottle;
+
             //System is not ready nor in use so just skip the message
             if (!System.FlightStateSystemReady)
                 return;
