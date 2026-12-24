@@ -1,3 +1,5 @@
+using LmpClient.Localization;
+using LmpClient.Localization.Structures;
 using LmpAgenciesUpdater;
 using LmpCommon.Agency;
 using System;
@@ -18,6 +20,8 @@ namespace LmpClient.Systems.AgenciesUpdate
         private const string UserAgent = "LunaMP-Agencies";
         private const int SecondsForSmallFiles = 30;
         private const float SecondsWithoutProgress = 60;
+
+        private static UpdateWindowText Text => LocalizationContainer.UpdateWindowText;
 
         private readonly string _folder, _zip;
         private string _sha256;
@@ -40,7 +44,7 @@ namespace LmpClient.Systems.AgenciesUpdate
             }
             catch (Exception e)
             {
-                Error = "Update failed: " + e.Message;
+                Error = string.Format(Text.FailedBecause, e.Message);
                 yield break;
             }
 
@@ -50,7 +54,7 @@ namespace LmpClient.Systems.AgenciesUpdate
                 yield return www.SendWebRequest();
                 if (www.isNetworkError || www.isHttpError)
                 {
-                    Error = $"Update download failed: {www.error}";
+                    Error = string.Format(Text.NotDownloaded, www.error);
                     yield break;
                 }
                 sums = www.downloadHandler.text;
@@ -65,7 +69,7 @@ namespace LmpClient.Systems.AgenciesUpdate
                 }
                 catch (Exception e)
                 {
-                    Error = "Update failed: " + e.Message;
+                    Error = string.Format(Text.FailedBecause, e.Message);
                     yield break;
                 }
 
@@ -81,11 +85,11 @@ namespace LmpClient.Systems.AgenciesUpdate
                 if (!www.isDone)
                 {
                     www.Abort();
-                    Error = "Update download failed: the connection is silent.";
+                    Error = Text.ConnectionSilent;
                 }
                 else if (www.isNetworkError || www.isHttpError)
                 {
-                    Error = $"Update download failed: {www.error}";
+                    Error = string.Format(Text.NotDownloaded, www.error);
                 }
             }
 
@@ -108,12 +112,12 @@ namespace LmpClient.Systems.AgenciesUpdate
                 if (string.Equals(expected, _sha256, StringComparison.OrdinalIgnoreCase)) return null;
 
                 TryDelete(_zip);
-                return "Update download failed verification.";
+                return Text.NotVerified;
             }
             catch (Exception e)
             {
                 TryDelete(_zip);
-                return "Update failed: " + e.Message;
+                return string.Format(Text.FailedBecause, e.Message);
             }
         }
 
@@ -127,7 +131,7 @@ namespace LmpClient.Systems.AgenciesUpdate
             {
                 if (!ExtractHelper(helperEntry, helperExe))
                 {
-                    Error = "Invalid update package.";
+                    Error = Text.InvalidPackage;
                     return null;
                 }
 
@@ -144,7 +148,7 @@ namespace LmpClient.Systems.AgenciesUpdate
             {
                 TryDelete(_zip);
                 TryDelete(helperExe);
-                Error = "Update failed: " + e.Message;
+                Error = string.Format(Text.FailedBecause, e.Message);
                 return null;
             }
         }

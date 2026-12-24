@@ -8,4 +8,33 @@
   <Changelog>Ændringslog</Changelog>
   <CurrentVersion>Din nuværende version:</CurrentVersion>
   <LatestVersion>Seneste version:</LatestVersion>
+  <AgenciesTitle>Opdatering af LMP Agencies</AgenciesTitle>
+  <Current>Du har: agencies.{0}</Current>
+  <Latest>Nyeste: agencies.{0}</Latest>
+  <OpenPage>Åbn siden med downloads</OpenPage>
+  <Retry>Prøv igen</Retry>
+  <UpdateOnExit>Opdater ved afslutning</UpdateOnExit>
+  <Skip>Spring over</Skip>
+  <Later>Senere</Later>
+  <Close>Luk</Close>
+  <Status>Status: {0}</Status>
+  <AlwaysUpdate>Opdater altid automatisk</AlwaysUpdate>
+  <Relaunch>Start KSP igen efter opdateringen</Relaunch>
+  <WillInstall>agencies.{0} bliver installeret, når KSP lukker.</WillInstall>
+  <Downloading>Henter agencies.{0}...</Downloading>
+  <Updated>Opdateret til agencies.{0}</Updated>
+  <NoEffect>Opdateringen til agencies.{0} virkede ikke.</NoEffect>
+  <LastHadNoEffect>Den sidste installation af agencies.{0} virkede ikke.</LastHadNoEffect>
+  <Failed>Opdateringen til agencies.{0} mislykkedes.</Failed>
+  <FailedBecause>Opdateringen mislykkedes: {0}</FailedBecause>
+  <NotDownloaded>Opdateringen kunne ikke hentes: {0}</NotDownloaded>
+  <ConnectionSilent>Opdateringen kunne ikke hentes: forbindelsen er gået i stå.</ConnectionSilent>
+  <NotVerified>Den hentede opdatering er ikke den rigtige fil.</NotVerified>
+  <InvalidPackage>Ugyldig opdateringspakke.</InvalidPackage>
+  <NoResult>Installationen sluttede uden et resultat.</NoResult>
+  <ServerIsNewer>Forskellige versioner: serveren har agencies.{0}, du har agencies.{1}. Opdater fra {2}.</ServerIsNewer>
+  <ServerIsOlder>Forskellige versioner: du har agencies.{1}, men serveren har agencies.{0}. Serveren skal opdateres.</ServerIsOlder>
+  <ReleaseNotFound>Den nyeste udgivelse kunne ikke findes. Spørg værten om client-zippen til agencies.{0}.</ReleaseNotFound>
+  <NotReleased>agencies.{0} er ikke udgivet endnu. Spørg værten om client-zippen.</NotReleased>
+  <ReleaseIsNewer>Den nyeste udgivelse er agencies.{1}, så serveren skal også opdateres.</ReleaseIsNewer>
 </UpdateWindowText>

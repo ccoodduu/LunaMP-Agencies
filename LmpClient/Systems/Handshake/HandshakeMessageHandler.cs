@@ -85,6 +85,9 @@ namespace LmpClient.Systems.Handshake
                     break;
                 case HandshakeReply.AgenciesBuildMismatch:
                     // This runs on a network worker thread: only enqueue, the main thread does the Unity work.
+                    var update = LocalizationContainer.UpdateWindowText;
+                    data.Reason = string.Format(data.ServerAgenciesBuild > AgenciesBuild.Number ? update.ServerIsNewer : update.ServerIsOlder,
+                        data.ServerAgenciesBuild, AgenciesBuild.Number, AgenciesBuild.ReleasesPage);
                     AgenciesUpdateClient.QueueServerMismatch(data.ServerAgenciesBuild, data.Reason);
                     goto default;
                 default:
