@@ -19,7 +19,7 @@ namespace Server.Settings
             new Dictionary<string, (string, Action<GeneralSettingsDefinition>)>(StringComparer.OrdinalIgnoreCase)
             {
                 ["sharedbase"] = ("Career. Every new player joins one agency and shares its funds, science, contracts and kerbals", SharedBase),
-                ["bases"] = ("Career. Every agency has its own economy, contracts and kerbals; trade; launch sites, craft and relays visible to all", s => Bases(s, rivals: false)),
+                ["bases"] = ("Career. Every agency has its own economy, contracts and kerbals; trade; launch sites open to all; craft and relays visible to all", s => Bases(s, rivals: false)),
                 ["rivals"] = ("As bases, but experiments count per agency, relays need an agreement and craft are hidden until detected", s => Bases(s, rivals: true)),
             };
 
