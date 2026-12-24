@@ -186,6 +186,13 @@ namespace LmpClient.Systems.Agency
             return true;
         }
         /// <summary>The answer of the server decides which version of these vessels is right</summary>
+        private static Guid justDocked;
+        private static DateTime othersKnowAt;
+        /// <summary>
+        /// The others get the merged vessel in one large message. Its small positions would overtake that, and be those of a vessel that is one
+        /// for us and still two for them: theirs would be inside ours for a moment, and break. In space they go on along the orbit without news.
+        /// </summary>
+        internal static bool OthersMayNotKnow(Guid vessel) => vessel == justDocked && DateTime.UtcNow < othersKnowAt;
         internal static bool AwaitsAnswer(Guid vessel) => pending != null && (vessel == pending.Source || vessel == pending.Target);
         public static bool BeforeDestroy(Vessel vessel)
         {
@@ -229,6 +236,8 @@ namespace LmpClient.Systems.Agency
             var survivor = FlightGlobals.FindVessel(accepted.Survivor);
             if (survivor)
             {
+                justDocked = accepted.Survivor;
+                othersKnowAt = DateTime.UtcNow.AddSeconds(2);
                 VesselCoupleEvents.CompleteAccepted(accepted.Survivor, accepted.Removed, accepted.Trigger);
                 foreach (var fragment in accepted.Fragments.Where(f => FlightGlobals.FindVessel(f.Key)))
                 {

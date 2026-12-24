@@ -2,6 +2,7 @@
 using LmpClient.Base.Interface;
 using LmpClient.Extensions;
 using LmpClient.Network;
+using LmpClient.Systems.Agency;
 using LmpClient.Systems.TimeSync;
 using LmpClient.Systems.Warp;
 using LmpClient.Utilities;
@@ -28,7 +29,7 @@ namespace LmpClient.Systems.VesselPositionSys
         /// Avoid checking it unless is really needed as it uses reflection that's slow</param>
         public void SendVesselPositionUpdate(Vessel vessel, bool doOrbitDriverReadyCheck = false)
         {
-            if (vessel == null) return;
+            if (vessel == null || DockingCoordinator.OthersMayNotKnow(vessel.id)) return;
 
             if (doOrbitDriverReadyCheck && !vessel.orbitDriver.Ready())
             {
