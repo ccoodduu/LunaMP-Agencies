@@ -1995,6 +1995,15 @@ def assemblies(games):
             raise AssertionError("the fault did not come up, so this proves nothing")
 
 
+def stolen_thread(games):
+    """KSP's maneuver tool stops its calculation by ending a thread, long after somebody else works there: a connection attempt or a message
+    of the other player."""
+    for game in games:
+        others_ended, stopped = game.send("stopcalculations")
+        print(f"     {game.name}: ended the work of {others_ended} others, a calculation that runs {'stops' if stopped else 'goes on'}")
+        if others_ended or not stopped:
+            raise AssertionError("the maneuver tool ends the wrong thread")
+
 
 def dlc(games):
     """A has a part of a DLC. The server plays without DLCs, so A cannot use it. When the server plays with that DLC, nobody
@@ -2226,11 +2235,10 @@ def bases(games):
         if refused:
             raise AssertionError(f"{game.name} may not launch from the {site}: {refused}")
         game.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+        wait(f"{game.name}'s agency pays for the launch", 15, lambda: game.send("agency")["funds"] < start[game.name]["funds"], game)
         wait("the server knows the funds after the launch", 15, lambda: same_funds(game, other, agency[game.name]), game)
         funds = game.send("agency")["funds"]
         print(f"     {game.name} launched from the {site}: {start[game.name]['funds']:.0f} -> {funds:.0f} funds")
-        if funds >= start[game.name]["funds"]:
-            raise AssertionError(f"{game.name}'s agency did not pay for the launch")
         if other.send("agency")["funds"] != others_funds:
             raise AssertionError(f"{other.name}'s funds changed from {others_funds} to {other.send('agency')['funds']}")
     crews = {game.name: {v["id"]: v["crew"] for v in game.send("dump")["vessels"]} for game in games}
@@ -7572,7 +7580,7 @@ SCENARIOS = {f.__name__: f for f in (
     mission_control, build_together, build_large, own_sites, pad_in_use, host_updates, voice, voice_aboard, voice_agencies, hatch,
     three_hatch, experiments, board_docked, board_docked_to, board_refused, board_dropped, roles, revert_to_editor,
     revert_to_launch, revert_beside, revert_with_tooling, doors, buildings, buildings_unpaid, leave_buildings, while_in_vab,
-    languages, danish, danish_together, danish_agencies,
+    stolen_thread, languages, danish, danish_together, danish_agencies,
     kk_ground, kk_base, kk_pad_in_use, kk_missing, kk_career, kk_own_base, kk_edited)}
 
 

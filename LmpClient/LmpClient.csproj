@@ -270,6 +270,7 @@
     <Compile Include="Harmony\QuickSaveLoad_QuickLoad.cs" />
     <Compile Include="Harmony\QuicksavePatches.cs" />
     <Compile Include="Harmony\ProtoCrewMember_Die.cs" />
+    <Compile Include="Harmony\SafeAbortBackgroundWorker_Threads.cs" />
     <Compile Include="Harmony\ShipConstruction_FindVesselsLandedAt.cs" />
     <Compile Include="Harmony\SpaceTracking_FlyVessel.cs" />
     <Compile Include="Harmony\SpaceTracking_SetVessel.cs" />
