@@ -5585,11 +5585,14 @@ def buildings(games):
         is_inside(visitor, building)
         print(f"     {watcher.name} sees {waits_at_door(watcher, visitor, mine, building)['tag']['text']!r}", flush=True)
         if building == "VehicleAssembly":
-            time.sleep(40)  # nothing comes from the VAB, and the kerbal must not go anywhere
-            waiting = see(watcher, mine)
-            print(f"     40 s later: loaded {waiting['loaded']}, {meters(waiting, place):.2f} m from its place, {waiting['srfSpeed']:.2f} m/s")
-            if not waiting["loaded"] or meters(waiting, place) > 0.5 or waiting["srfSpeed"] > 0.1:
-                raise AssertionError(f"the kerbal does not wait at the door: {json.dumps(waiting)}")
+            far = []  # nothing comes from the VAB, and the kerbal must not go anywhere. Its speed says nothing: LMP sets the place again and again
+            for _ in range(40):
+                time.sleep(1)
+                waiting = see(watcher, mine)
+                far.append(meters(waiting, place) if waiting["loaded"] else 9999)
+            print(f"     for 40 s at most {max(far):.2f} m from its place")
+            if max(far) > 0.1:
+                raise AssertionError(f"the kerbal does not wait at the door: {far}")
         watcher.send("switch", mine)
         time.sleep(2)
         if not watcher.send("status")["spectating"] or see(watcher, mine)["control"] != f"Player{visitor.name}":
