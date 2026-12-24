@@ -34,6 +34,7 @@ namespace LmpClient.Localization
         public static SteamText SteamText = new SteamText();
         public static HostText HostText = new HostText();
         public static VoiceText VoiceText = new VoiceText();
+        public static ReportText ReportText = new ReportText();
         public static TradeText TradeText = new TradeText();
         public static ToolingText ToolingText = new ToolingText();
         public static AgencyMessageText AgencyMessageText = new AgencyMessageText();
@@ -109,6 +110,7 @@ namespace LmpClient.Localization
             LoadWindowTexts(language, ref SteamText);
             LoadWindowTexts(language, ref HostText);
             LoadWindowTexts(language, ref VoiceText);
+            LoadWindowTexts(language, ref ReportText);
             LoadWindowTexts(language, ref TradeText);
             LoadWindowTexts(language, ref ToolingText);
             LoadWindowTexts(language, ref AgencyMessageText);
@@ -155,6 +157,7 @@ namespace LmpClient.Localization
                 LunaXmlSerializer.WriteToXmlFile(SteamText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(SteamText)}.xml"));
                 LunaXmlSerializer.WriteToXmlFile(HostText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(HostText)}.xml"));
                 LunaXmlSerializer.WriteToXmlFile(VoiceText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(VoiceText)}.xml"));
+                LunaXmlSerializer.WriteToXmlFile(ReportText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(ReportText)}.xml"));
                 LunaXmlSerializer.WriteToXmlFile(TradeText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(TradeText)}.xml"));
                 LunaXmlSerializer.WriteToXmlFile(ToolingText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(ToolingText)}.xml"));
                 LunaXmlSerializer.WriteToXmlFile(AgencyMessageText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(AgencyMessageText)}.xml"));

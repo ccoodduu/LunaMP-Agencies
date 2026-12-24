@@ -8,6 +8,7 @@ using LmpClient.Systems.CraftLibrary;
 using LmpClient.Systems.KscWalk;
 using LmpClient.Systems.VesselEvaSys;
 using LmpClient.Systems.PlayerColorSys;
+using LmpClient.Systems.Report;
 using LmpClient.Systems.Screenshot;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.SharedEditor;
@@ -55,6 +56,7 @@ namespace LmpClient.Windows.Status
             SteamDrawer.DrawInvitations();
             DrawPlanningButtons();
             DrawBottomButtons();
+            if (GUILayout.Button(LocalizationContainer.ReportText.Button)) ReportSystem.Singleton.Open();
             GUILayout.EndVertical();
         }
 

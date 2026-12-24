@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-16"?>
+
+<ReportText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <Title>Report a problem</Title>
+  <Button>Report a problem (F8)</Button>
+  <WhatHappened>What went wrong? What did you do just before?</WhatHappened>
+  <WhatIsInIt>The report has the end of the logs of all games and of the server, the mods, the settings and a picture of each screen. Passwords, internet addresses and user names in paths are taken out. Nothing is sent to the internet: you get a file that you can send to whoever looks for the fault.</WhatIsInIt>
+  <Make>Make the report</Make>
+  <NotConnected>You are not on a server, so the report has only the logs of your own game.</NotConnected>
+  <AfterCrash>KSP did not end properly the last time. A report helps to find out why. What did you do just before?</AfterCrash>
+  <MakeNow>Now, only with my logs</MakeNow>
+  <MakeWhenBack>When I am on the server again, with the logs of all</MakeWhenBack>
+  <WillBeMade>The report is made as soon as you are on a server.</WillBeMade>
+  <No>No</No>
+  <BeingMade>The report is being made. This can take a minute, and you can play on.</BeingMade>
+  <Server>The server</Server>
+  <Host>The host</Host>
+  <Arrived>there</Arrived>
+  <Refused>Somebody made a report just now, and your logs are in it too. You can make another one in {0} s.</Refused>
+  <Failed>The report could not be made: {0}</Failed>
+  <Ready>The report is ready. Send this file to whoever looks for the fault:</Ready>
+  <ReadyIn>The report is ready: {0}</ReadyIn>
+  <OpenFolder>Open the folder</OpenFolder>
+  <Close>Close</Close>
+  <StaysOnServer>Craft are hidden from each other here, so the logs of the others stay on the computer of the server, in the folder Reports: {0}. Ask the host for that file too.</StaysOnServer>
+  <Declined>{0} does not share the log.</Declined>
+  <Gone>{0}: the connection ended before the log was there. If the game crashed, it offers a report of its own at its next start.</Gone>
+  <Silent>{0}: no log came in time.</Silent>
+  <YouShare>{0} makes a report of a problem. Your game adds the end of its log, your mods and settings, and a picture of the screen, without passwords and addresses. The options turn this off.</YouShare>
+  <YouShareNothing>{0} makes a report of a problem. Your game adds nothing, as you chose in the options.</YouShareNothing>
+  <Share>Add my log and a picture of my screen to the reports of others</Share>
+  <WithoutChat>Leave the chat out of reports, for everybody</WithoutChat>
+</ReportText>

@@ -16,6 +16,7 @@ using LmpClient.Systems.ModApi;
 using LmpClient.Systems.Motd;
 using LmpClient.Systems.PlayerColorSys;
 using LmpClient.Systems.PlayerConnection;
+using LmpClient.Systems.Report;
 using LmpClient.Systems.Scenario;
 using LmpClient.Systems.Screenshot;
 using LmpClient.Systems.SettingsSys;
@@ -308,6 +309,9 @@ namespace LmpClient.Network
                     break;
                 case ServerMessageType.Aboard:
                     AboardSystem.Singleton.EnqueueMessage(msg);
+                    break;
+                case ServerMessageType.Report:
+                    ReportSystem.Singleton.EnqueueMessage(msg);
                     break;
                 case ServerMessageType.Voice:
                     VoiceSystem.Singleton.EnqueueMessage(msg);

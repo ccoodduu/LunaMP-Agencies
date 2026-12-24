@@ -26,6 +26,21 @@ Your own savegames are not touched. The shared game is in `saves/LunaMultiplayer
 When there is a new version, a window in the main menu offers it. *Update on exit* downloads it, and it is installed when you close KSP.
 Everybody in the group needs the same version. If the server has another one, it does not let you in, and you read which one it wants.
 
+## When something goes wrong
+
+Press **F8**, write what happened, and press *Make the report*. You can play on meanwhile. You get one file, in the folder `LunaMultiplayer-reports` in your
+KSP folder, with the logs of all games and of the server. Send that file to whoever looks for the fault; nothing is sent by itself. When no window opens any
+more, hold F8 for two seconds instead. *Report a problem* in LMP's window and in the options does the same as F8.
+
+If KSP crashed, start it again. It offers to make a report of what happened: best when you are back on the server, so that the logs of the others are in it.
+
+**What your game adds when somebody else makes a report:** the end of its log, the log of the session before, your mods, LMP's settings, what you were
+doing, and a picture of KSP's screen. A message tells you every time. Passwords, internet addresses, Steam ids, e-mail addresses and user names in paths are
+taken out before anything leaves your computer. This is on unless you turn it off: untick *Add my log and a picture of my screen to the reports of others* in
+the options. With *Leave the chat out of reports, for everybody* no report contains what was written in the chat.
+
+The host can also type `/report what went wrong` in the window of the server. That file is in the folder `Reports` of the server.
+
 ## The host, from the game
 
 The easy way, on Windows. The server starts and ends with your game.

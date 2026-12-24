@@ -114,6 +114,10 @@
       <HintPath>..\External\KSPLibraries\UnityEngine.ImageConversionModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
+    <Reference Include="UnityEngine.ScreenCaptureModule">
+      <HintPath>..\External\KSPLibraries\UnityEngine.ScreenCaptureModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
     <Reference Include="UnityEngine.IMGUIModule">
       <HintPath>..\External\KSPLibraries\UnityEngine.IMGUIModule.dll</HintPath>
       <Private>False</Private>
@@ -333,6 +337,7 @@
     <Compile Include="Localization\Structures\ToolingText.cs" />
     <Compile Include="Localization\Structures\TradeText.cs" />
     <Compile Include="Localization\Structures\VoiceText.cs" />
+    <Compile Include="Localization\Structures\ReportText.cs" />
     <Compile Include="Localization\Structures\BuildingsText.cs" />
     <Compile Include="LunaLog.cs" />
     <Compile Include="Base\MessageSystem.cs" />
@@ -424,6 +429,13 @@
     <Compile Include="Systems\Steam\KspSteamLink.cs" />
     <Compile Include="Systems\Steam\SteamSystem.cs" />
     <Compile Include="Windows\Steam\SteamDrawer.cs" />
+    <Compile Include="Systems\Report\GameLog.cs" />
+    <Compile Include="Systems\Report\GameReportPart.cs" />
+    <Compile Include="Systems\Report\ReportMessageHandler.cs" />
+    <Compile Include="Systems\Report\ReportMessageSender.cs" />
+    <Compile Include="Systems\Report\ReportPicture.cs" />
+    <Compile Include="Systems\Report\ReportState.cs" />
+    <Compile Include="Systems\Report\ReportSystem.cs" />
     <Compile Include="Systems\Voice\ISpeakers.cs" />
     <Compile Include="Systems\Voice\OpusVoice.cs" />
     <Compile Include="Systems\Voice\RecorderThread.cs" />
@@ -433,6 +445,7 @@
     <Compile Include="Systems\Voice\VoiceMessageSender.cs" />
     <Compile Include="Systems\Voice\VoicePlaces.cs" />
     <Compile Include="Systems\Voice\VoiceSystem.cs" />
+    <Compile Include="Windows\Report\ReportWindow.cs" />
     <Compile Include="Windows\Voice\VoiceSign.cs" />
     <Compile Include="Windows\Voice\VoiceWindow.cs" />
     <Compile Include="Systems\Hosting\HostSystem.cs" />
@@ -829,6 +842,7 @@
     <Content Include="Localization\XML\Danish\AgencyMessageText.xml" />
     <Content Include="Localization\XML\Danish\ToolingText.xml" />
     <Content Include="Localization\XML\Danish\TradeText.xml" />
+    <Content Include="Localization\XML\Danish\ReportText.xml" />
     <Content Include="Localization\XML\Danish\VoiceText.xml" />
     <Content Include="Localization\XML\Danish\BuildingsText.xml" />
     <Content Include="Localization\XML\Danish\UpdateWindowText.xml" />
