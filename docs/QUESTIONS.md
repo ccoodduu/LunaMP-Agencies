@@ -19,6 +19,8 @@ Each open question has the default we work with until it is answered. Answered o
     A plan is drawn for the others only while somebody flies the vessel. **Default:** stays so.
 17. **Voice in the background.** While KSP is not the window in front, nothing is sent, also with the open microphone. So nobody can talk and look
     something up in the browser at the same time. **Default:** stays so, because the others would also hear a private call.
+18. **Revert.** The state from before a revert is kept for 2 hours (after F9 it is 7 days), because people revert often. A revert is offered until KSP is
+    closed, also after a visit to the space center. **Default:** stays so.
 
 ## Answered
 

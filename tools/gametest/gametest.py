@@ -1765,8 +1765,9 @@ def come_back(games, late=None, meanwhile=None):
                 continue
             if not state["underway"] and status["lmp"] == "Running":
                 back.setdefault(game.name, time.time() - started)
-            if state["holding"] and status["scene"] in ("SPACECENTER", "FLIGHT") and status["sceneAge"] > 1 and (
-                    dump := game.send("dump")) and game.send("goback")["holding"]:
+            # Until LMP runs in the first scene, KSP counts from zero.
+            if state["holding"] and status["lmp"] == "Running" and status["scene"] in ("SPACECENTER", "FLIGHT") and \
+                    status["sceneAge"] > 1 and (dump := game.send("dump")) and game.send("goback")["holding"]:
                 seen[game.name].append({**dump, "at": time.time(), "paused": state["paused"]})
         return len(back) == len(games) and not any(game.send("goback")["holding"] for game in games)
 
@@ -2556,6 +2557,197 @@ def quicksave_alone(games):
     join(other)
 
 
+def press_revert(game, games, button, answer="Accept", late=None, meanwhile=None):
+    """The player of the game presses KSP's button, and the others answer."""
+    where = game.send("revert", button)
+    for other in games:
+        if other is not game or len(games) == 1:
+            wait(f"{other.name} is asked", 10, lambda: other.send("goback")["missing"] == [f"Player{other.name}"], other)
+            print(f"     {game.name} pressed '{button}' {where}, {other.name} is asked about {other.send('goback')['point']}")
+            other.send("goback", answer)
+    if answer == "Decline":
+        wait(f"{game.name} hears no", 10, lambda: game.send("goback")["state"] == "Idle", game)
+        return None
+    return come_back(games, late, meanwhile)
+
+
+def point_of(launch_it):
+    """Launches, and returns the point that the server made before it and the universal time of that."""
+    points = server.data / "RestorePoints"
+    before = set(points.glob("*(launch of *).zip"))
+    launch_it()
+    new = [p for p in points.glob("*(launch of *).zip") if p not in before]
+    if len(new) != 1:
+        raise AssertionError(f"not one point for the launch: {new}")
+    print(f"     {new[0].name}, {new[0].stat().st_size / 1000:.0f} KB")
+    info = zipfile.ZipFile(new[0]).read("Universe/RestorePoint.txt").decode()
+    return new[0], float(re.search(r"UniversalTime = (\S+)", info)[1])
+
+
+def offers_to_revert(game):
+    """KSP's buttons are there, and say how long ago the launch was."""
+    offered = game.send("reverts")
+    if not offered["launch"] or offered["editor"] != "VAB" or not 0 <= offered["secondsAgo"] < 200:
+        raise AssertionError(f"KSP does not offer to revert: {offered}")
+
+
+def back_in_orbit(game, vessel, kilometers):
+    if active(game)["id"] != vessel or abs(active(game)["alt"] - kilometers * 1000) > 2_000:
+        raise AssertionError(f"{game.name} is not in the orbit of that moment: {active(game)}")
+
+
+def revert_to_editor(games):
+    """In a career with one agency, B orbits when A launches from the VAB and crashes with the kerbal. A presses KSP's button in the window
+    after the crash. B refuses once and then accepts: A is in the VAB with the craft, B in the orbit of that moment, and the launch
+    never happened. A launches again and pays the same. Needs --preset sharedbase."""
+    pilot, other = games
+    to_orbit(other, 120)
+    orbiter = active(other)["id"]
+    pilot.send("craftload", "VAB/Jumping Flea.craft")
+    pilot.until("the editor", 60, lambda s: s["scene"] == "EDITOR" and s["sceneAge"] > 3)
+    wait("the craft is in the editor", 30, lambda: pilot.send("craft")["parts"], pilot)
+    craft = pilot.send("craft")
+    before, reputation, known = career(other), other.send("agency")["reputation"], other.send("milestones")
+
+    def launch_from_editor():
+        pilot.send("craftlaunch")
+        pilot.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+        wait("the rocket is on the pad", 60, lambda: not active(pilot)["packed"], pilot)
+
+    _, saved = point_of(launch_from_editor)
+    wait("the rocket is paid", 15, lambda: career(other)["funds"] < before["funds"], pilot)
+    launched, crew = career(other), active(pilot)["crew"]
+    print(f"     the launch cost {before['funds'] - launched['funds']} funds, crew {crew}")
+    pilot.send("ignite")
+    wait("the rocket is in the air", 30, lambda: active(pilot)["alt"] > 1000, pilot)
+    other.send("orbit", 400)
+    pilot.send("crash", "ground")
+    wait("the kerbal is dead for both", 30, lambda: all(career(game)["kerbals"].get(crew[0]) not in ("Assigned", "Available") for game in games))
+    wait("KSP shows its window after the crash", 30, lambda: pilot.send("reverts")["results"], pilot)
+    offers_to_revert(pilot)
+    press_revert(pilot, games, "editor", "Decline")
+    if pilot.send("status")["scene"] != "FLIGHT" or crew[0] not in career(other)["kerbals"] or career(other)["kerbals"][crew[0]] == "Available":
+        raise AssertionError("A reverted although B refused")
+
+    pressed = time.time()
+    press_revert(pilot, games, "editor", late=other)
+    later = other.send("status")["ut"] - saved
+    print(f"     {time.time() - pressed:.0f} s later B's clock is {later:.1f} s after the launch")
+    if not 0 <= later < 10:
+        raise AssertionError("the clock did not wait until B was back")
+    after, scene = pilot.send("craft"), pilot.send("status")["scene"]
+    if scene != "EDITOR" or len(after["parts"]) != len(craft["parts"]) or after["name"] != craft["name"]:
+        raise AssertionError(f"in {scene}, and {craft['name']} with {len(craft['parts'])} parts became {after['name']} with {len(after['parts'])}")
+    careers_are([other], "the launch never happened", **before)
+    if abs(other.send("agency")["reputation"] - reputation) > 0.1 or other.send("milestones") != known:
+        raise AssertionError(f"reputation {reputation} became {other.send('agency')['reputation']}, or the milestones are not as before")
+    back_in_orbit(other, orbiter, 120)
+    if len(vessels(other)) != 1:
+        raise AssertionError(f"there is more than B's vessel: {vessels(other)}")
+
+    launch_from_editor()
+    careers_are(games, "after the second launch", funds=launched["funds"], kerbals=launched["kerbals"])
+
+
+def revert_to_launch(games):
+    """In a career with one agency, B orbits when A launches. A flies away and reverts to the launch, and B accepts. A is on the pad again
+    with the same craft and crew, paid once, and B is where it was at the launch. A does it a second time, and at last goes to the
+    VAB from the pad. Nobody has been in the editor before. Needs --preset sharedbase."""
+    pilot, other = games
+    for game in games:
+        game.send("forgeteditor")
+    to_orbit(other, 120)
+    orbiter, start = active(other)["id"], career(other)
+    _, saved = point_of(lambda: launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad"))
+    points = set(server.data.glob("RestorePoints/*(launch of *).zip"))
+    wait("the rocket is paid", 15, lambda: career(other)["funds"] < start["funds"], pilot)
+    launched, crew, parts = career(other), active(pilot)["crew"], active(pilot)["parts"]
+
+    for attempt in ("the first time", "the second time"):
+        pilot.send("ignite")
+        other.send("orbit", 400)
+        wait("the rocket is in the air", 30, lambda: active(pilot)["alt"] > 1000, pilot)
+        offers_to_revert(pilot)
+        expect_clock_stood_still(press_revert(pilot, games, "launch", late=other), saved)
+        wait(f"A is on the pad {attempt}", 30, lambda: active(pilot)["situation"] in ("PRELAUNCH", "LANDED") and not active(pilot)["packed"], pilot)
+        if (active(pilot)["crew"], active(pilot)["parts"]) != (crew, parts) or active(pilot)["alt"] > 200:
+            raise AssertionError(f"not as after the launch: {active(pilot)}")
+        offers_to_revert(other)  # the own launch, although KSP did not begin this flight with it
+        careers_are(games, f"on the pad {attempt}", funds=launched["funds"], kerbals=launched["kerbals"])
+        back_in_orbit(other, orbiter, 120)
+        wait("both see both vessels", 20, lambda: all(len(vessels(game)) == 2 for game in games))
+    if set(server.data.glob("RestorePoints/*(launch of *).zip")) != points:
+        raise AssertionError("a launch that repeats an old one made a point of its own")
+
+    press_revert(pilot, games, "editor")
+    if pilot.send("status")["scene"] != "EDITOR" or len(pilot.send("craft")["parts"]) != parts:
+        raise AssertionError(f"A is not in the editor with the craft: {pilot.send('status')}")
+    careers_are([other], "the launch never happened", funds=start["funds"], kerbals=start["kerbals"])
+
+
+def revert_beside(games):
+    """In a career with one agency, B sits in a rocket on the launch pad when A launches from it, too. A reverts to the launch and is
+    on the pad again while B's game still hangs. Nobody recovers B's rocket. Then B builds in the editor when A reverts once more: B is
+    in the rocket again, and the craft from the editor has a file of its own. Needs --preset sharedbase."""
+    pilot, other = games
+    flea = "VAB/Jumping Flea.craft"
+    folder = other.install / "saves/LunaMultiplayer/Ships/VAB"
+    last_launched, unfinished = folder / "Auto-Saved Ship.craft", folder / "Unfinished Half a rocket.craft"
+    unfinished.unlink(missing_ok=True)
+
+    def as_at_the_launch(what):
+        careers_are(games, what, funds=launched["funds"], kerbals=launched["kerbals"])
+        for game in games:
+            there = vessels(game)
+            if len(there) != 2 or there.get(rocket["id"], {}).get("crew") != rocket["crew"] or there[rocket["id"]]["parts"] != rocket["parts"]:
+                raise AssertionError(f"{what} B's rocket {rocket['id']} with {rocket['crew']} is not as before for {game.name}: {crew_and_parts(there)}")
+        if active(other)["id"] != rocket["id"] or active(other)["control"] != f"Player{other.name}":
+            raise AssertionError(f"{what} B does not sit in the rocket: {active(other)}")
+        if active(pilot)["id"] == rocket["id"] or active(pilot)["control"] != f"Player{pilot.name}":
+            raise AssertionError(f"{what} A does not sit in the own rocket: {active(pilot)}")
+
+    restart_server(games, SafetyBubbleDistance="100")  # the default, or one rocket would stand in the other
+    launch(other, flea, "LaunchPad")
+    rocket = active(other)
+    paid = career(pilot)["funds"]
+    point_of(lambda: launch(pilot, flea, "LaunchPad"))
+    wait("the second rocket is paid", 15, lambda: career(other)["funds"] < paid, pilot)
+    launched = career(other)
+    as_at_the_launch("after the launch")
+
+    def launched_before_the_other_is_back():
+        if (state := active(pilot))["situation"] not in ("PRELAUNCH", "LANDED"):
+            raise AssertionError(f"A is not on the pad: {state}")
+        if (beside := vessels(pilot).get(rocket["id"])) is None or beside["control"]:
+            raise AssertionError(f"B's rocket is gone, or B is in it already: {beside}")
+        print("     A is on the pad again, and B is still on the way")
+
+    press_revert(pilot, games, "launch", late=other, meanwhile=launched_before_the_other_is_back)
+    as_at_the_launch("on the pad again")
+
+    to_space_center(other)
+    other.send("craftload", flea)
+    other.until("the editor", 60, lambda s: s["scene"] == "EDITOR" and s["sceneAge"] > 3)
+    wait("the craft is in the editor", 30, lambda: other.send("craft")["parts"], other)
+    other.send("craftname", "Half a rocket")
+    before = last_launched.read_bytes() if last_launched.exists() else None
+    press_revert(pilot, games, "launch")
+    as_at_the_launch("after B was in the editor")
+    offers_to_revert(other)
+    if not unfinished.exists():
+        raise AssertionError(f"B's unfinished craft is not saved: {[file.name for file in folder.glob('*.craft')]}")
+    if len(re.findall(r"(?m)^PART", text := unfinished.read_text("utf-8-sig"))) != rocket["parts"] or "ship = Half a rocket" not in text:
+        raise AssertionError(f"B's unfinished craft is another one: {text[:200]}")
+    if (last_launched.read_bytes() if last_launched.exists() else None) != before:
+        raise AssertionError("the last launched craft of B's editor is another one now")
+
+
+def revert_with_tooling(games):
+    """The same with the optional economy of an agency, where the server confirms the price before KSP launches. Needs --preset sharedbase."""
+    restart_server(games, AgencyTooling="true", UntooledLaunchMultiplier="1")
+    revert_to_launch(games)
+
+
 def quicksave_aboard(games):
     """Both are aboard one station and B, who does not fly, saves. After going back B's game is faster and has the controls for a moment.
     When A is there too, A flies again, and each player is the same kerbal as before."""
@@ -2801,7 +2993,7 @@ def copilot(games):
     gives = no_answer()
     print(f"     the pilot does not answer: {keeps}, {gives}")
     wait("the passenger flies without an answer", 10, lambda: flies(passenger))
-    if not all(28 <= seconds <= 36 and 15 <= waits <= 22 for _, waits, seconds in (keeps, gives)) or "you keep" not in keeps[0] or "flies" not in gives[0]:
+    if not all(28 <= seconds <= 36 and 15 <= waits <= 22 for _, waits, seconds in (keeps, gives)) or "nothing changes" not in keeps[0] or "flies" not in gives[0]:
         raise AssertionError(f"the players see something else: {keeps}, {gives}")
     for name, (turns, differ) in log.items():
         print(f"     {name} holds the key: turned {turns[0]} degrees for A, {turns[1]} for B, {differ} apart")
@@ -3241,6 +3433,176 @@ def goes_out_and_in(goer, watchers, station, through_hatch=True, brings=0):
     if builds() != before:
         mistakes.append(f"the station was built again when {goer.name} went out and in: {before} became {builds()}")
     return mistakes
+
+
+def roles(games):
+    """B asks to be the engineer: the stages, the action groups and the menus of the parts work for B, once for every press and with the same
+    result in both games, and the stages not for A any more until A takes them back. Nothing drops while B sees other stages than A, and A's
+    SAS stays on when B's game builds the vessel again. Then B is the navigator: the maneuvers are B's, and both have the same target. A role
+    ends when B gets the controls or leaves."""
+    pilot, passenger = games
+    pilot.send("upgradeall", "now")
+    wait("both have the upgraded buildings", 30, lambda: all(g.send("upgradeall") == 1 for g in games))
+    ship = station_with_both(games, "VAB/Kerbal X.craft", 3)
+    us = {g.name: f"Player{g.name}" for g in games}
+
+    def have(what, **expected):
+        wait(what, 15, lambda: all({k: g.send("aboard")[k] for k in expected} == expected for g in games))
+
+    def craft():
+        return [g.send("ship") for g in games]
+
+    def both(what, view):
+        """Waits until both games show the same, which fulfils the condition."""
+        seen = []
+        try:
+            wait(what, 15, lambda: seen.append([view(c) for c in craft()]) or seen[-1][0] is not None and seen[-1][0] == seen[-1][1])
+        except TimeoutError as error:
+            raise TimeoutError(f"{error}: {seen[-1]}") from None
+        print(f"     {what}: {str(seen[-1][0])[:200]}", flush=True)
+        return seen[-1][0]
+
+    def presses(game, key):
+        """What a key changed in the game of the pilot, and in the other one."""
+        before = craft()
+        game.send("hold", key, 0.1)
+        time.sleep(4)
+        after = craft()
+        return [{k: (b[k], a[k]) for k in ("stage", "parts", "groups") if b[k] != a[k]} for b, a in zip(before, after)]
+
+    def group(changes, name):
+        return [{k: v for k, v in (c.get("groups") or ({}, {}))[1].items() if v != c["groups"][0][k]} if c.get("groups") else {} for c in changes]
+
+    def rebuilds():
+        """A sends the vessel as after every experiment that is kept, and B's game builds it again."""
+        count = lambda: passenger.log.read_text(errors="replace").count(f"Reloading vessel {ship}")
+        before = count()
+        pilot.send("rebuild")
+        wait("B's game builds the vessel again", 30, lambda: count() > before, passenger)
+        time.sleep(6)
+
+    if any(presses(passenger, "CustomActionGroup1")):
+        raise AssertionError("a passenger without a role has the action groups")
+    passenger.send("control", "ask", "Engineer")
+    wait("the pilot is asked", 10, lambda: pilot.send("control", "questions") == [f"{us[passenger.name]} asks to be the engineer."], pilot)
+    pilot.send("control", "press", "Give")
+    have("B is the engineer", pilot=us[pilot.name], engineer=us[passenger.name], navigator=None)
+
+    if not pilot.send("ship")["sas"]:
+        pilot.send("control", "sas")
+    rebuilds()
+    if not pilot.send("ship")["sas"]:
+        raise AssertionError("SAS went off in A's game because B's game built the vessel again")
+    pilot.send("control", "sas")
+
+    for key, name in (("CustomActionGroup1", "Custom01"), ("LANDING_GEAR", "Gear"), ("HEADLIGHT_TOGGLE", "Light")):
+        mine, theirs = presses(pilot, key), presses(passenger, key)
+        print(f"     {key}: A changes {mine}, B changes {group(theirs, name)}", flush=True)
+        if any(mine) or [list(c) for c in group(theirs, name)] != [[name]] * 2:
+            raise AssertionError(f"{key} works for the wrong player: {mine}, {theirs}")
+
+    both("the stages", lambda c: c["stages"])
+    moved = next(part for part, stage in craft()[1]["stages"].items() if stage == craft()[1]["stage"] - 1)
+    passenger.send("restage", moved, 0)
+    if any(changes := presses(passenger, "LAUNCH_STAGES")):
+        raise AssertionError(f"a stage dropped that B did not see: {changes}")
+    both("B sees the stages of A again", lambda c: c["stages"])
+
+    for _ in range(2):
+        mine, theirs = presses(pilot, "LAUNCH_STAGES"), presses(passenger, "LAUNCH_STAGES")
+        print(f"     stages: A changes {mine}, B changes {[{k: c[k] for k in c if k != 'groups'} for c in theirs]}", flush=True)
+        if any(mine) or theirs[0]["stage"][0] - theirs[0]["stage"][1] != 1:
+            raise AssertionError("not one stage for each press of the engineer")
+    both("both have the same vessel", lambda c: (c["stage"], c["parts"]))
+
+    engine, twins = next((name, e["twins"]) for name, e in craft()[0]["engines"].items() if e["twins"])
+    was = both("one engine of several", lambda c: c["engines"][engine]["on"])
+    passenger.send("menu", "press", engine, "Shutdown" if was else "Activate")
+    both("B switches the engine", lambda c: {c["engines"][engine]["on"]} == {not was} or None)
+    if {pilot.send("ship")["engines"][twin]["on"] for twin in twins} != {was}:
+        raise AssertionError("the button of one engine switched the others too")
+    passenger.send("menu", "set", engine, "thrustPercentage", 40)
+    both("B limits the engine", lambda c: c["engines"][engine]["limit"] == 40 or None)
+
+    tank, giver = [t for t, _ in sorted(craft()[0]["tanks"].items(), key=lambda t: t[1]["stage"])][:2]
+    passenger.send("menu", "flow", tank, "LiquidFuel")
+    wait("B closes a tank", 15, lambda: not pilot.send("ship")["tanks"][tank]["open"], pilot)
+    passenger.send("menu", "flow", tank, "LiquidFuel")
+    wait("B opens it again", 15, lambda: pilot.send("ship")["tanks"][tank]["open"], pilot)
+    passenger.send("menu", "priority", tank, 1)
+    both("B changes which tank is emptied first", lambda c: c["tanks"][tank]["priority"] or None)
+    pilot.send("settank", tank, "LiquidFuel", 0)
+    wait("both see the empty tank", 15, lambda: all(c["tanks"][tank]["amount"] < 1 for c in craft()))
+    total = sum(t["amount"] for t in pilot.send("ship")["tanks"].values())
+    passenger.send("menu", "open", tank, giver)
+    time.sleep(2)
+    if passenger.send("menu", "pump", tank, "LiquidFuel") != 1:
+        raise AssertionError("KSP does not pump from the other tank")
+    wait("B pumps fuel", 20, lambda: pilot.send("ship")["tanks"][tank]["amount"] > 20, pilot)
+    passenger.send("menu", "stop", tank, "LiquidFuel")
+    time.sleep(5)
+    amounts = [{t: round(c["tanks"][t]["amount"]) for t in (tank, giver)} for c in craft()]
+    left = sum(t["amount"] for t in pilot.send("ship")["tanks"].values())
+    print(f"     pumped: {amounts}, {total:.1f} in all became {left:.1f}", flush=True)
+    if abs(total - left) > 0.5 or any(abs(amounts[0][t] - amounts[1][t]) > 1 for t in amounts[0]):
+        raise AssertionError("the games do not agree about the fuel, or some is lost")
+
+    pilot.send("control", "takeback", "Engineer")
+    have("A takes the role back", engineer=None)
+    mine, theirs = presses(pilot, "CustomActionGroup1"), presses(passenger, "CustomActionGroup1")
+    if not all(mine) or any(theirs):
+        raise AssertionError(f"the action groups are not A's again: {mine}, {theirs}")
+
+    pilot.send("maneuver", "add", 600, 0, 0, 50)
+    pilot.send("control", "give", us[passenger.name], "Navigator")
+    have("B is the navigator", engineer=None, navigator=us[passenger.name])
+
+    def plans():
+        return [[round(n[3], 1) for n in g.send("plans")["nodes"]] for g in games]
+
+    def same_plans(what, expected):
+        wait(what, 15, lambda: plans() == [expected] * 2)
+        may = [g.send("plans")["mayEdit"] for g in games]
+        print(f"     {what}: {plans()}, may change them: {may}", flush=True)
+        return may
+
+    if same_plans("B has the plan of A", [50]) != [False, True]:
+        raise AssertionError("not only the navigator plans")
+    passenger.send("maneuver", "change", 0, 120)
+    passenger.send("maneuver", "add", 1200, 0, 0, 30)
+    same_plans("A gets the plan of B", [120, 30])
+
+    def target(game):
+        return game.send("aboard")["target"]
+
+    pilot.send("target", "Mun")
+    wait("B has the target of A", 10, lambda: target(passenger) == "Mun", passenger)
+    passenger.send("target", "Minmus")
+    wait("A has the target of B", 10, lambda: target(pilot) == "Minmus", pilot)
+    rebuilds()
+    if [target(g) for g in games] != ["Minmus"] * 2:
+        raise AssertionError(f"the targets after B's game built the vessel again: {[target(g) for g in games]}")
+    passenger.send("target", "none")
+    wait("neither has a target", 10, lambda: [target(g) for g in games] == [None, None])
+
+    pilot.send("control", "give", us[passenger.name])
+    have("B gets the controls and needs no role", pilot=us[passenger.name], navigator=None)
+    if same_plans("the plan stays", [120, 30]) != [False, True]:
+        raise AssertionError("not only the pilot plans")
+    for role in ("Engineer", "Navigator"):
+        passenger.send("control", "give", us[pilot.name], role)
+    have("A has both roles", engineer=us[pilot.name], navigator=us[pilot.name])
+    to_space_center(pilot)
+    wait("the roles end when A leaves", 20, lambda: (lambda s: (s["engineer"], s["navigator"]))(passenger.send("aboard")) == (None, None), passenger)
+    if not passenger.send("plans")["mayEdit"] or not any(presses_alone(passenger, "CustomActionGroup1")):
+        raise AssertionError("B does not have everything again")
+
+
+def presses_alone(game, key):
+    before = game.send("ship")["groups"]
+    game.send("hold", key, 0.1)
+    time.sleep(2)
+    return [k for k, v in game.send("ship")["groups"].items() if v != before[k]]
 
 
 def hatch(games):
@@ -4286,11 +4648,10 @@ def late_meeting(games):
 
 @in_new_universe
 def shared_milestones(games):
-    """Two members of one agency climb side by side, meet in orbit, and one of them reverts to the launch while the other one reports.
-    Every milestone is paid once, both know the same ones, and nobody loses any. Needs --preset sharedbase."""
+    """Two members of one agency climb side by side and meet in orbit. Every milestone is paid once, and both know the same ones. Then both
+    go back to the launch of the first one: neither has a milestone from after it. Needs --preset sharedbase."""
     a, b = games
     flea = "VAB/Jumping Flea.craft"
-    restart_server(games, GameDifficulty="Custom")  # with a ready-made difficulty the clients never hear that they may revert
     old = {game.name: len(game.send("paid")) for game in games}
     faults, earlier = [], []
 
@@ -4320,7 +4681,10 @@ def shared_milestones(games):
         old.update({game.name: len(game.send("paid")) for game in games})
         return a.send("milestones"), a.send("agency")["funds"]
 
+    at_launch = None
     for game, site in zip(games, ("LaunchPad", "Runway")):
+        if game is b:
+            at_launch = a.send("milestones"), a.send("agency")["funds"]
         refused = game.send("clicksite", flea, site)
         if refused:
             raise AssertionError(f"{game.name} may not launch from the {site}: {refused}")
@@ -4344,20 +4708,16 @@ def shared_milestones(games):
     rendezvous(a, b)
     time.sleep(5)
     print(f"     the meeting is paid: {payments()}")
-    known, funds = everything_once("after the meeting in orbit")
+    known, _ = everything_once("after the meeting in orbit")
     if "Kerbin/Rendezvous" not in known:
         faults.append(f"nobody counted the rendezvous: {known}")
 
-    b.send("report", "FirstLaunch", 40)
-    a.send("revert")
-    time.sleep(3)
-    a.until("on the launch pad again", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"] and s["sceneAge"] > 5)
-    if active(a)["situation"] not in ("PRELAUNCH", "LANDED"):
-        faults.append(f"A did not revert: {active(a)}")
+    press_revert(a, games, "launch")
+    earlier.clear()  # what is undone may be paid again
     after = everything_once("after a revert")
-    if after != (known, funds):
-        lost = {path: (state, after[0].get(path)) for path, state in known.items() if after[0].get(path) != state}
-        faults.append(f"the revert changed the funds from {funds} to {after[1]} and the milestones {lost}")
+    if after != at_launch:
+        gained = {path: state for path, state in after[0].items() if at_launch[0].get(path) != state}
+        faults.append(f"after the revert the funds are {after[1]} instead of {at_launch[1]}, and these milestones are new: {gained}")
     if faults:
         raise AssertionError("\n       ".join(["", *faults]))
 
@@ -6033,14 +6393,14 @@ def while_in_vab(games):
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, rejoin, restart, warp, bases,
     sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
-    seat_and_gone, action_groups, aboard, copilot, board, split, goback, quicksave, quicksave_aboard, quicksave_alone, fasttime,
+    seat_and_gone, action_groups, aboard, copilot, board, split, goback, quicksave, quicksave_aboard, quicksave_alone,
+    revert_to_editor, revert_to_launch, revert_beside, revert_with_tooling, fasttime,
     missing_part, fairings, hidden_craft, regroup, presets, same_mods, guests, burns_up, three_meet, three_on_foot, three_warp,
     three_docking, three_aboard, three_agencies, two_against_one, shared_milestones, late_meeting, assemblies, goals, samekerbal,
     spacewalk, props, unheard, onekerbal, board_and_split, steam, steam_password, steam_cold, host_without_lock, host,
     host_goes_back, build_together, build_large, own_sites, pad_in_use, maneuvers, hidden_plan, markers, mission_control,
     voice, voice_aboard, voice_agencies, host_updates, hatch, three_hatch, experiments, board_docked, board_docked_to,
-    board_refused, board_dropped,
-    doors, buildings, leave_buildings, while_in_vab)}
+    board_refused, board_dropped, doors, buildings, leave_buildings, while_in_vab, roles)}
 
 
 def needed_players(name):

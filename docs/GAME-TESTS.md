@@ -46,3 +46,8 @@ it has passed, and note the result in STATUS.md.
     minutes in a large game with mods: no jerks every few seconds.
 20. **From a spacewalk through a hatch with FreeIva.** Climb to a hatch, open it and go in, while the other player flies the vessel. No black screen, no
     jump, the other one sees the kerbal come in; and out again.
+21. **Roles aboard.** Two players in one ship. The pilot makes the other one the engineer in the status window: the other one presses Space, gear, lights and an
+    action group, opens a part menu from outside and pumps fuel; the pilot sees all of it. Then the other one is the navigator and plans a maneuver. The
+    pilot takes the role back.
+22. **Revert together.** One player crashes and presses *Revert to launch* in KSP's menu: the other sees who asks and how many minutes back, and accepts. Both are
+    back, the rocket stands on the pad again, and funds and kerbals are as before. Then the same with *Revert to VAB*: the craft is open in the editor.

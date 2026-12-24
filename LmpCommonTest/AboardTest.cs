@@ -1,5 +1,6 @@
 using Lidgren.Network;
 using LmpCommon.Aboard;
+using LmpCommon.Locks;
 using LmpCommon.Message;
 using LmpCommon.Message.Client;
 using LmpCommon.Message.Data.Aboard;
@@ -277,6 +278,55 @@ namespace LmpCommonTest
             var received = (VesselRemoveMsgData)OverTheWire(factory.CreateNew<VesselSrvMsg>(removal), factory).Data;
             Assert.AreEqual((removal.VesselId, true, "Kerbal boarded vessel", removal.BoardedVesselId),
                 (received.VesselId, received.AddToKillList, received.Reason, received.BoardedVesselId));
+        }
+
+        [TestMethod]
+        public void AnOrderArrivesAsItWasSent()
+        {
+            var factory = new ServerMessageFactory();
+            var order = factory.CreateNewMessageData<AboardOrderMsgData>();
+            order.VesselId = Guid.NewGuid();
+            order.PlayerName = "Engineer";
+            order.Kind = OrderKind.Pump;
+            order.PartFlightId = 4000000000;
+            order.FromPartFlightId = 7;
+            order.Index = -1;
+            order.Name = "LiquidFuel";
+            order.Value = "12.5";
+            order.TargetVesselId = Guid.NewGuid();
+            var received = (AboardOrderMsgData)OverTheWire(factory.CreateNew<AboardSrvMsg>(order), factory).Data;
+            Assert.AreEqual((order.VesselId, "Engineer", OrderKind.Pump, 4000000000u, 7u, -1, "LiquidFuel", "12.5", order.TargetVesselId),
+                (received.VesselId, received.PlayerName, received.Kind, received.PartFlightId, received.FromPartFlightId, received.Index, received.Name, received.Value,
+                    received.TargetVesselId));
+        }
+
+        [TestMethod]
+        public void OnlyTheEngineerOrdersWhatTheVesselDoes()
+        {
+            foreach (OrderKind kind in Enum.GetValues(typeof(OrderKind)))
+            {
+                var isTarget = kind == OrderKind.Target;
+                Assert.AreEqual((isTarget || kind == OrderKind.Stage, !isTarget, isTarget), (AboardRoles.MayOrder(AboardRole.Pilot, kind), AboardRoles.MayOrder(AboardRole.Engineer, kind),
+                    AboardRoles.MayOrder(AboardRole.Navigator, kind)), kind.ToString());
+            }
+        }
+
+        [TestMethod]
+        public void AVesselHasOnePlayerForEachRole()
+        {
+            var store = new LockStore();
+            var query = new LockQuery(store);
+            Guid one = Guid.NewGuid(), other = Guid.NewGuid();
+            store.AddOrUpdateLock(new LockDefinition(LockType.Engineer, "Anna", one));
+            store.AddOrUpdateLock(new LockDefinition(LockType.Navigator, "Anna", one));
+            store.AddOrUpdateLock(new LockDefinition(LockType.Engineer, "Bob", one));
+            store.AddOrUpdateLock(new LockDefinition(LockType.Engineer, "Anna", other));
+            Assert.AreEqual(("Bob", "Anna", "Anna", null), (query.GetRolePlayer(LockType.Engineer, one), query.GetRolePlayer(LockType.Navigator, one),
+                query.GetRolePlayer(LockType.Engineer, other), query.GetRolePlayer(LockType.Navigator, other)));
+            Assert.IsTrue(query.LockBelongsToPlayer(LockType.Engineer, one, null, "Bob") && !query.LockBelongsToPlayer(LockType.Engineer, one, null, "Anna"));
+            Assert.AreEqual(2, query.GetAllPlayerLocks("Anna").Count());
+            store.RemoveLock(new LockDefinition(LockType.Engineer, "Bob", one));
+            Assert.AreEqual((null, 2), (query.GetRolePlayer(LockType.Engineer, one), query.GetAllLocks().Count()));
         }
 
         private static IMessageBase OverTheWire(IMessageBase message, LmpCommon.Message.Base.FactoryBase factory)

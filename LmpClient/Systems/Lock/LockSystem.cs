@@ -205,6 +205,14 @@ namespace LmpClient.Systems.Lock
         }
 
         /// <summary>
+        /// Give a role aboard back to the pilot
+        /// </summary>
+        public void ReleaseRoleLock(LockType role, Guid vesselId)
+        {
+            ReleaseLock(new LockDefinition(role, SettingsSystem.CurrentSettings.PlayerName, vesselId));
+        }
+
+        /// <summary>
         /// Release the spectator lock
         /// </summary>
         public void ReleaseSpectatorLock()

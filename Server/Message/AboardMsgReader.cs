@@ -25,6 +25,9 @@ namespace Server.Message
                 case AboardControlRequestMsgData request when request.PlayerName == client.PlayerName:
                     AboardSystem.HandleControlRequest(client, request);
                     break;
+                case AboardOrderMsgData order when order.PlayerName == client.PlayerName:
+                    AboardSystem.HandleOrder(client, order);
+                    break;
                 case AboardControlAnswerMsgData answer:
                     AboardSystem.HandleControlAnswer(client, answer);
                     break;

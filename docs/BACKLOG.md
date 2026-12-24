@@ -40,14 +40,14 @@ internet and with the full mod set wait for the PCs (after Christmas); they are 
 41. [x] Joining a friend through Steam: *Join game* in the friend list, invitations, a list of friends in the connection window, and a
     connection without open ports ([design](design/steam.md)). Asked for by the user on 2026-12-23, so it goes before 26 to 40.
 42. [x] Starting and stopping the server from the game, so that the host needs no second program. Goes with 41.
-43. [ ] Revert with everybody's consent: *Revert to launch* and *Revert to VAB* ask the others, like F9, and bring all back to the moment before
+43. [x] Revert with everybody's consent: *Revert to launch* and *Revert to VAB* ask the others, like F9, and bring all back to the moment before
     the launch.
 44. [x] The presets `bases` and `rivals` no longer give each group a launch site of its own; the setting stays for who wants it.
 
 ## Could
 
 25. [x] Props that somebody holds in FreeIva are visible to the others.
-26. [ ] Roles aboard: pilot, engineer and navigator, each with a part of the controls.
+26. [x] Roles aboard: pilot, engineer and navigator, each with a part of the controls.
 27. [x] From EVA through a hatch into the vessel without a cut.
 28. [x] Two players build one craft in the VAB or SPH. Left out for now: seeing the part that somebody holds, redo, undoing the other's work.
 29. [ ] Buildings at the space center that a kerbal can enter.

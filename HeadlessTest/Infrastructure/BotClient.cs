@@ -84,7 +84,7 @@ internal sealed record VesselRemoveSnapshot(int Generation, Guid VesselId, Guid 
 internal sealed record VesselOwnerSnapshot(Guid VesselId, Guid OwnerAgencyId, IReadOnlyList<Guid> CoOwners, VesselDockingPolicy Policy);
 internal sealed record OwnershipMapSnapshot(int Generation, bool Ready, long Revision, IReadOnlyList<VesselOwnerSnapshot> Records) : BotSnapshot(Generation);
 internal sealed record ScenarioSnapshot(int Generation, IReadOnlyDictionary<string, string> Modules) : BotSnapshot(Generation);
-internal sealed record SettingsSnapshot(int Generation, bool HideCraft, bool RelaysNeedAgreement, bool ClaimLaunchSites) : BotSnapshot(Generation);
+internal sealed record SettingsSnapshot(int Generation, bool HideCraft, bool RelaysNeedAgreement, bool ClaimLaunchSites, bool CanRevert, GameDifficulty Difficulty) : BotSnapshot(Generation);
 internal sealed record ContractLockSnapshot(int Generation, string Player, bool Held) : BotSnapshot(Generation);
 internal sealed record ContractsSnapshot(int Generation, IReadOnlyList<Guid> Contracts) : BotSnapshot(Generation);
 internal sealed record ProgressSnapshot(int Generation, string Kind) : BotSnapshot(Generation);
@@ -92,6 +92,8 @@ internal sealed record MilestoneSnapshot(int Generation, string Id, string Confi
 internal sealed record SharedCraftsSnapshot(int Generation, IReadOnlyList<SharedCraftInfo> Crafts) : BotSnapshot(Generation);
 internal sealed record SharedCraftSnapshot(int Generation, Guid Id, int Number, string Author, string Text) : BotSnapshot(Generation);
 internal sealed record BuilderLeftSnapshot(int Generation, string Player, bool Launched, IReadOnlyList<string> LostParts) : BotSnapshot(Generation);
+internal sealed record RoleSnapshot(int Generation, LockType Role, string Player, bool Granted) : BotSnapshot(Generation);
+internal sealed record OrderSnapshot(int Generation, OrderKind Kind, string Player, string Name, string Value) : BotSnapshot(Generation);
 internal sealed record LocksSnapshot(int Generation, IReadOnlyList<string> Locks) : BotSnapshot(Generation);
 internal sealed record AvatarSnapshot(int Generation, string Kerbal, string Player, bool Taken) : BotSnapshot(Generation);
 internal sealed record AboardSnapshot(int Generation, Guid VesselId, string Player, string Kerbal, float X) : BotSnapshot(Generation);
@@ -101,7 +103,7 @@ internal sealed record MarkersSnapshot(int Generation, IReadOnlyList<SharedMarke
 internal sealed record MemorySnapshot(int Generation, string Players) : BotSnapshot(Generation);
 internal sealed record PropSnapshot(int Generation, Guid VesselId, string Player, uint Part, PropState State) : BotSnapshot(Generation);
 internal sealed record HatchSnapshot(int Generation, Guid VesselId, uint Part, bool Open) : BotSnapshot(Generation);
-internal sealed record ControlRequestSnapshot(int Generation, Guid VesselId, string Player) : BotSnapshot(Generation);
+internal sealed record ControlRequestSnapshot(int Generation, Guid VesselId, string Player, AboardRole Role) : BotSnapshot(Generation);
 internal sealed record ControlRefusedSnapshot(int Generation, Guid VesselId, string Player, bool TimeIsOver) : BotSnapshot(Generation);
 internal sealed record SharedClockSnapshot(int Generation, int Revision, SharedClockState State, int Id, string Proposer, string Slowest,
     SharedClockNotice Notice, IReadOnlyList<string> Missing, ClockSegment Segment) : BotSnapshot(Generation);
@@ -244,7 +246,7 @@ internal sealed class BotClient : IAsyncDisposable
         d.ScienceSubject = new ScienceSubjectInfo { Id = id, Data = bytes, NumBytes = bytes.Length };
     });
     public IReadOnlyList<Guid> UnreadContracts { get { lock (_gate) { ThrowIfFaulted(); return _pending.OfType<ContractsSnapshot>().SelectMany(c => c.Contracts).ToArray(); } } }
-    public void SendFunds(double funds) => Send<ShareProgressCliMsg, ShareProgressFundsMsgData>(d => { d.Funds = funds; d.Reason = "Headless"; });
+    public void SendFunds(double funds, string reason = "Headless") => Send<ShareProgressCliMsg, ShareProgressFundsMsgData>(d => { d.Funds = funds; d.Reason = reason; });
     public void SendMilestone(string id, string text) => Send<ShareProgressCliMsg, ShareProgressAchievementsMsgData>(d =>
     {
         d.Id = id;
@@ -280,7 +282,7 @@ internal sealed class BotClient : IAsyncDisposable
     public void RequestSettings() => Send<SettingsCliMsg, SettingsRequestMsgData>(_ => { });
     public void SharedClock(SharedClockAction action, int id = 0, double rate = 0, double target = 0, bool physics = false)
         => Send<WarpCliMsg, SharedClockRequestMsgData>(d => { d.Action = action; d.Id = id; d.Rate = rate; d.Target = target; d.Physics = physics; });
-    public void Quicksave(QuicksaveAction action, int id = 0) => Send<QuicksaveCliMsg, QuicksaveRequestMsgData>(d => { d.Action = action; d.Id = id; });
+    public void Quicksave(QuicksaveAction action, int id = 0, string craft = "") => Send<QuicksaveCliMsg, QuicksaveRequestMsgData>(d => { d.Action = action; d.Id = id; d.Craft = craft; });
     public void SendPlace(int capture, double time, PlayerPlace place) => Send<QuicksaveCliMsg, QuicksavePlaceMsgData>(d => { d.Id = capture; d.Time = time; d.Place = place; });
     public void RequestSubspaces() => Send<WarpCliMsg, WarpSubspacesRequestMsgData>(_ => { });
     public void CreateSubspace(double time) => Send<WarpCliMsg, WarpNewSubspaceMsgData>(d => { d.PlayerCreator = Name; d.ServerTimeDifference = time; });
@@ -328,10 +330,18 @@ internal sealed class BotClient : IAsyncDisposable
     {
         d.VesselId = vessel; d.PlayerName = player ?? Name; d.PartFlightId = part; d.State = PropState.Held;
     });
-    public void RequestControl(Guid vessel) => Send<AboardCliMsg, AboardControlRequestMsgData>(d => { d.VesselId = vessel; d.PlayerName = Name; });
-    public void AnswerControl(Guid vessel, string player, bool granted, bool timeIsOver = false) => Send<AboardCliMsg, AboardControlAnswerMsgData>(d =>
+    public void RequestControl(Guid vessel, AboardRole role = AboardRole.Pilot) => Send<AboardCliMsg, AboardControlRequestMsgData>(d =>
     {
-        d.VesselId = vessel; d.PlayerName = player; d.Granted = granted; d.TimeIsOver = timeIsOver;
+        d.VesselId = vessel; d.PlayerName = Name; d.Role = role;
+    });
+    public void AcquireRole(Guid vessel, LockType role) => Send<LockCliMsg, LockAcquireMsgData>(d => { d.Lock = new LockDefinition(role, Name, vessel); d.Force = true; });
+    public void Order(Guid vessel, OrderKind kind, string name = null, string value = null) => Send<AboardCliMsg, AboardOrderMsgData>(d =>
+    {
+        d.VesselId = vessel; d.PlayerName = Name; d.Kind = kind; d.Name = name; d.Value = value; d.TargetVesselId = Guid.Empty;
+    });
+    public void AnswerControl(Guid vessel, string player, bool granted, bool timeIsOver = false, AboardRole role = AboardRole.Pilot) => Send<AboardCliMsg, AboardControlAnswerMsgData>(d =>
+    {
+        d.VesselId = vessel; d.PlayerName = player; d.Granted = granted; d.TimeIsOver = timeIsOver; d.Role = role;
     });
     public void RemoveVessel(Guid vessel, Guid boarded = default) => Send<VesselCliMsg, VesselRemoveMsgData>(d =>
     {
@@ -601,7 +611,7 @@ internal sealed class BotClient : IAsyncDisposable
         AgencyVisibilityResultMsgData d => new VisibilityResultBot(generation, d.RequestId, d.Success, d.Reason),
         ScenarioDataMsgData d => new ScenarioSnapshot(generation, d.ScenariosData.Take(d.ScenarioCount)
             .ToDictionary(s => s.Module, s => Encoding.UTF8.GetString(s.Data, 0, s.NumBytes))),
-        SettingsReplyMsgData d => new SettingsSnapshot(generation, d.AgencyHideCraft, d.AgencyCommNetPerAgency && d.AgencyCommNetOptIn, d.AgencyLaunchSitesPerAgency && d.AgencyClaimLaunchSites),
+        SettingsReplyMsgData d => new SettingsSnapshot(generation, d.AgencyHideCraft, d.AgencyCommNetPerAgency && d.AgencyCommNetOptIn, d.AgencyLaunchSitesPerAgency && d.AgencyClaimLaunchSites, d.CanRevert, d.GameDifficulty),
         ShareProgressContractsMsgData d => new ContractsSnapshot(generation, d.Contracts.Take(d.ContractCount).Select(c => c.ContractGuid).ToArray()),
         ShareProgressAchievementsMsgData d => new MilestoneSnapshot(generation, d.Id, Encoding.UTF8.GetString(d.Data, 0, d.NumBytes)),
         EditorCraftMsgData d => new SharedCraftSnapshot(generation, d.CraftId, d.Number, d.PlayerName, CraftText.Unpack(d.Data, d.NumBytes)),
@@ -631,6 +641,9 @@ internal sealed class BotClient : IAsyncDisposable
         LockReleaseMsgData d when d.Lock.Type == LockType.Control => new ControlSnapshot(generation, d.Lock.VesselId, d.Lock.PlayerName, false, "released"),
         LockAcquireMsgData d when d.Lock.Type == LockType.Avatar => new AvatarSnapshot(generation, d.Lock.KerbalName, d.Lock.PlayerName, true),
         LockReleaseMsgData d when d.Lock.Type == LockType.Avatar => new AvatarSnapshot(generation, d.Lock.KerbalName, d.Lock.PlayerName, false),
+        LockAcquireMsgData d when AboardRoles.IsRole(d.Lock.Type) => new RoleSnapshot(generation, d.Lock.Type, d.Lock.PlayerName, true),
+        LockReleaseMsgData d when AboardRoles.IsRole(d.Lock.Type) => new RoleSnapshot(generation, d.Lock.Type, d.Lock.PlayerName, false),
+        AboardOrderMsgData d => new OrderSnapshot(generation, d.Kind, d.PlayerName, d.Name, d.Value),
         LockListReplyMsgData d => new LocksSnapshot(generation, Array.AsReadOnly(d.Locks.Take(d.LocksCount).Select(l => l.ToString()).ToArray())),
         AboardStateMsgData d => new AboardSnapshot(generation, d.VesselId, d.PlayerName, d.KerbalName, d.Position[0]),
         VesselFlightPlanMsgData d => new FlightPlanSnapshot(generation, d.VesselId, Array.AsReadOnly(d.Maneuvers)),
@@ -639,7 +652,7 @@ internal sealed class BotClient : IAsyncDisposable
         AboardMemoryMsgData d => new MemorySnapshot(generation, string.Join(", ", d.Kerbals.Zip(d.Players, (kerbal, player) => $"{kerbal} was {player}"))),
         AboardPropMsgData d => new PropSnapshot(generation, d.VesselId, d.PlayerName, d.PartFlightId, d.State),
         AboardHatchMsgData d => new HatchSnapshot(generation, d.VesselId, d.PartFlightId, d.Open),
-        AboardControlRequestMsgData d => new ControlRequestSnapshot(generation, d.VesselId, d.PlayerName),
+        AboardControlRequestMsgData d => new ControlRequestSnapshot(generation, d.VesselId, d.PlayerName, d.Role),
         AboardControlAnswerMsgData d => new ControlRefusedSnapshot(generation, d.VesselId, d.PlayerName, d.TimeIsOver),
         AgencyVesselOwnershipResultMsgData d => new OwnershipResultSnapshot(generation, d.RequestId, d.VesselId, d.Success, d.Reason),
         AgencyDockStatusMsgData d => new DockStatusSnapshot(generation, d.RequestId, d.SourceVesselId, d.TargetVesselId, d.RequesterAgencyId, d.Status, d.ExpiresUtcTicks, d.Reason, d.OperationId, d.GrantId),

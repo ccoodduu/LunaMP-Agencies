@@ -57,7 +57,7 @@ namespace LmpClient.Windows.GoBack
         {
             var me = SettingsSystem.CurrentSettings.PlayerName;
             var isMine = state.Proposer == me;
-            GUILayout.Label($"{(isMine ? "You want" : state.Proposer + " wants")} to go back {Ago(state.SecondsAgo)}, to {state.Point.Trim('(', ')')}. " +
+            GUILayout.Label($"{(isMine ? "You want" : state.Proposer + " wants")} to go back {Ago(state.SecondsAgo)}, to {(state.Launch == 0 ? "the" : "before the")} {state.Point.Trim('(', ')')}. " +
                             "Everything since then is lost for everybody.");
             var others = state.Missing.Where(p => p != me).ToArray();
             if (others.Length > 0) GUILayout.Label("Waiting for " + string.Join(", ", others));

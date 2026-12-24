@@ -1,5 +1,6 @@
 using Server.Diagnostics;
 using System;
+using LmpCommon.Aboard;
 using LmpCommon.Message.Data.Lock;
 using LmpCommon.Message.Interface;
 using LmpCommon.Message.Types;
@@ -26,7 +27,8 @@ namespace Server.Message
                     var acquireData = (LockAcquireMsgData)data;
                     if (acquireData.Lock.PlayerName != client.PlayerName)
                         PlaytestDiagnostics.Write("lock.request.reject", () => $"{PlaytestDiagnostics.Client(client)} vessel={acquireData.Lock.VesselId} reason=owner-mismatch");
-                    if (acquireData.Lock.PlayerName == client.PlayerName)
+                    // Only the word of the pilot gives a role.
+                    if (acquireData.Lock.PlayerName == client.PlayerName && !AboardRoles.IsRole(acquireData.Lock.Type))
                         LockSystemSender.SendLockAcquireMessage(client, acquireData.Lock, acquireData.Force);
                     break;
                 case LockMessageType.Release:

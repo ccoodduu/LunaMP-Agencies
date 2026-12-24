@@ -33,9 +33,9 @@ namespace LmpCommonTest
         public void MessagesArriveUnchanged()
         {
             var request = _client.CreateNewMessageData<QuicksaveRequestMsgData>();
-            (request.Action, request.Id) = (QuicksaveAction.Decline, 7);
+            (request.Action, request.Id, request.Craft) = (QuicksaveAction.Launch, 7, "Månen 2");
             var requested = Copy(request, _client.CreateNewMessageData<QuicksaveRequestMsgData>());
-            Assert.AreEqual((request.Action, request.Id), (requested.Action, requested.Id));
+            Assert.AreEqual((request.Action, request.Id, request.Craft), (requested.Action, requested.Id, requested.Craft));
 
             var capture = _server.CreateNewMessageData<QuicksaveCaptureMsgData>();
             capture.Id = 9;
@@ -51,13 +51,14 @@ namespace LmpCommonTest
             state.Info = new GoBackInfo
             {
                 Revision = 3, State = GoBackState.Proposed, Id = 2, Proposer = "Æsa", Missing = new[] { "Bob", "Cilla" }, Notice = QuicksaveNotice.Saved,
-                NoticePlayers = new[] { "Ærø" }, Point = "(quicksave by Æsa)", SecondsAgo = 12.5
+                NoticePlayers = new[] { "Ærø" }, Point = "(quicksave by Æsa)", SecondsAgo = 12.5, Launch = 8, Awaited = new[] { Guid.NewGuid(), Guid.NewGuid() }
             };
             var copy = Copy(state, _server.CreateNewMessageData<QuicksaveStateMsgData>()).Info;
-            Assert.AreEqual((3, GoBackState.Proposed, 2, "Æsa", QuicksaveNotice.Saved, "(quicksave by Æsa)", 12.5),
-                (copy.Revision, copy.State, copy.Id, copy.Proposer, copy.Notice, copy.Point, copy.SecondsAgo));
+            Assert.AreEqual((3, GoBackState.Proposed, 2, "Æsa", QuicksaveNotice.Saved, "(quicksave by Æsa)", 12.5, 8),
+                (copy.Revision, copy.State, copy.Id, copy.Proposer, copy.Notice, copy.Point, copy.SecondsAgo, copy.Launch));
             CollectionAssert.AreEqual(state.Info.Missing, copy.Missing);
             CollectionAssert.AreEqual(state.Info.NoticePlayers, copy.NoticePlayers);
+            CollectionAssert.AreEqual(state.Info.Awaited, copy.Awaited);
         }
 
         /// <summary>The server makes the point when it has the places of all players, so a place may not overtake a vessel.</summary>

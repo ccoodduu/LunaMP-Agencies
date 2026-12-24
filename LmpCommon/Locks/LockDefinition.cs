@@ -47,12 +47,12 @@ namespace LmpCommon.Locks
         }
 
         /// <summary>
-        /// Control/Update/UnlUpdate constructor
+        /// Control/Update/UnlUpdate/Engineer/Navigator constructor
         /// </summary>
         public LockDefinition(LockType type, string playerName, Guid vesselId)
         {
-            if (type != LockType.Control && type != LockType.Update && type != LockType.UnloadedUpdate)
-                throw new Exception("This constructor is only for Control/Update/UnlUpdate type!");
+            if (type != LockType.Control && type != LockType.Update && type != LockType.UnloadedUpdate && type != LockType.Engineer && type != LockType.Navigator)
+                throw new Exception("This constructor is only for Control/Update/UnlUpdate/Engineer/Navigator type!");
 
             Type = type;
             PlayerName = playerName;

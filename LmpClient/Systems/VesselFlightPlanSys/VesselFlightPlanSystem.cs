@@ -1,4 +1,5 @@
 using LmpClient.Base;
+using LmpClient.Systems.Aboard;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.PlayerColorSys;
@@ -69,9 +70,11 @@ namespace LmpClient.Systems.VesselFlightPlanSys
 
         internal void Received(Guid vesselId, PlannedManeuver[] plan)
         {
+            // The plan of the one who planned until now can come after the news that this player does it.
+            var takesOver = !_sent.ContainsKey(vesselId);
             _received[vesselId] = plan;
             _sent.Remove(vesselId);
-            Correct(vesselId);
+            Correct(vesselId, takesOver);
         }
 
         /// <summary>
@@ -85,9 +88,12 @@ namespace LmpClient.Systems.VesselFlightPlanSys
 
         private void SceneStarts(GameScenes scene) => _sceneEnds = false;
 
-        private void SendOwnPlans()
+        /// <summary>
+        /// Also call it before somebody else gets to plan. That player would go on with an old plan.
+        /// </summary>
+        public void SendOwnPlans()
         {
-            if (_sceneEnds || !HighLogic.LoadedSceneIsFlight || !FlightGlobals.ready || VesselCommon.IsSpectating || !FlightGlobals.ActiveVessel) return;
+            if (_sceneEnds || !HighLogic.LoadedSceneIsFlight || !FlightGlobals.ready || !FlightGlobals.ActiveVessel) return;
 
             var active = FlightGlobals.ActiveVessel;
             if (_solver != active.patchedConicSolver)
@@ -96,7 +102,8 @@ namespace LmpClient.Systems.VesselFlightPlanSys
                 _sent.Remove(active.id);
             }
 
-            if (LockSystem.LockQuery.ControlLockBelongsToPlayer(active.id, Me)) SendIfChanged(active);
+            if (RoleControls.IsPlanner(active.id)) SendIfChanged(active);
+            if (VesselCommon.IsSpectating) return;
             foreach (var left in VesselCommon.GetSecondaryVessels().Where(v => _sent.ContainsKey(v.id)).ToList()) SendIfChanged(left);
         }
 
@@ -114,9 +121,9 @@ namespace LmpClient.Systems.VesselFlightPlanSys
             foreach (var vesselId in _received.Keys.ToList()) Correct(vesselId);
         }
 
-        private void Correct(Guid vesselId)
+        private void Correct(Guid vesselId, bool takesOver = false)
         {
-            if (_sceneEnds || HighLogic.LoadedScene < GameScenes.SPACECENTER || LockSystem.LockQuery.ControlLockBelongsToPlayer(vesselId, Me)) return;
+            if (_sceneEnds || HighLogic.LoadedScene < GameScenes.SPACECENTER || RoleControls.IsPlanner(vesselId) && !takesOver) return;
 
             var vessel = FlightGlobals.FindVessel(vesselId);
             if (vessel) VesselPlan.Set(vessel, _received[vesselId]);

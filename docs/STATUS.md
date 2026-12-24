@@ -4,6 +4,15 @@ Newest first. One entry per work session.
 
 ## 2026-12-24 — backlog
 
+- *Revert to launch* and *Revert to VAB/SPH* work for everybody together ([design](design/restore-points.md)): KSP's own buttons ask the others like
+  F9, and the server brings all back to a save from just before the launch, with funds, contracts, milestones and kerbals. `revert_to_launch`,
+  `revert_to_editor`, `revert_beside` and `shared_milestones` pass, also at 80 ms. A review found seven faults, all fixed; the worst recovered the rocket
+  of another player who stood on the same launch pad. LMP's old way to revert is gone. Not proven: real Windows, three players, the SPH.
+- Roles aboard ([design](design/roles.md)): the pilot can make another player the engineer (stages, action groups, gear, lights, part menus, tanks) or the
+  navigator (maneuvers, target, faster time). KSP's own keys and menus work for them, and without roles everything is as before. `roles` passes, also at
+  80 ms with FreeIva. A review found ten faults, all fixed; the worst switched the pilot's SAS off, or left the pilot without stages when the engineer's
+  game hung. Not proven: the buttons with a mouse, three players with both roles, roles across a docking.
+- In Mono a stray thread abort while connecting could end the attempt (seen twice in all runs). It is ignored now.
 - With FreeIva a player walks from a spacewalk through a hatch into the vessel without a cut, also when another player flies it (`hatch`, `three_hatch`,
   `board_*`, also at 80 ms, [design](design/shared-vessel.md)). Experiments that a kerbal carries stay, and a refused boarding loses nobody. Fixed on the
   way: a vessel that was just loaded ran ahead in orbit, another game could take over a kerbal and then ignore its player, and a part that splits off

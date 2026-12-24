@@ -15,11 +15,12 @@ namespace LmpClient.Systems.Quicksave
             NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<QuicksaveCliMsg>(msg));
         }
 
-        public void SendRequest(QuicksaveAction action, int id = 0)
+        public void SendRequest(QuicksaveAction action, int id = 0, string craft = "")
         {
             var request = NetworkMain.CliMsgFactory.CreateNewMessageData<QuicksaveRequestMsgData>();
             request.Action = action;
             request.Id = id;
+            request.Craft = craft;
             SendMessage(request);
         }
 

@@ -67,6 +67,7 @@ namespace Server.Message
             msgData.StockMaxDiscount = stockRates.MaxDiscount;
             msgData.StockFullDiscountUnits = stockRates.FullDiscountUnits;
 
+            msgData.CanRevert = GameplaySettings.SettingsStore.CanRevert;
             if (GeneralSettings.SettingsStore.GameDifficulty == GameDifficulty.Custom && GameplaySettings.SettingsStore != null)
             {
                 msgData.EnableCommNet = GameplaySettings.SettingsStore.CommNetwork;
@@ -80,7 +81,6 @@ namespace Server.Message
                 msgData.ReentryHeatScale = GameplaySettings.SettingsStore.ReentryHeatScale;
                 msgData.ResourceAbundance = GameplaySettings.SettingsStore.ResourceAbundance;
                 msgData.FundsGainMultiplier = GameplaySettings.SettingsStore.FundsGainMultiplier;
-                msgData.CanRevert = GameplaySettings.SettingsStore.CanRevert;
                 msgData.RepLossDeclined = GameplaySettings.SettingsStore.RepLossDeclined;
                 msgData.FundsLossMultiplier = GameplaySettings.SettingsStore.FundsLossMultiplier;
                 msgData.RepGainMultiplier = GameplaySettings.SettingsStore.RepGainMultiplier;

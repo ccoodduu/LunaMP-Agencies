@@ -79,6 +79,7 @@ namespace LmpCommonTest
             Assert.IsTrue(_vote.Decline(player, _vote.Id));
             Assert.AreEqual((GoBackState.Idle, notice), (_vote.State, _vote.Notice));
             CollectionAssert.AreEqual(new[] { player }, _vote.NoticePlayers);
+            Assert.AreEqual("", _vote.Proposer, "when the host goes back later, that is nobody's wish");
 
             _vote.Propose("A", 200);
             CollectionAssert.AreEqual(new[] { "B", "C" }, _vote.Missing, "a new question needs new answers");
