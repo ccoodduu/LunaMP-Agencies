@@ -128,22 +128,24 @@ namespace LmpClient.Systems.Hosting
         }
 
         /// <summary>
-        /// Gets the server that belongs to this game. Never an older one, because it may not understand the universe any more.
+        /// Gets the server that belongs to this game. Never an older one, because it may not understand the universe any more. Without a server it
+        /// goes beside GameData, because in the other folder can be anything.
         /// </summary>
         public void UpdateServer()
         {
-            if (State != HostState.NoServer || !HasProgram || ServerBuild >= AgenciesBuild.Number || IsUpdating) return;
+            if (State != HostState.NoServer || ServerBuild >= AgenciesBuild.Number || IsUpdating) return;
 
             Failure = new List<string>();
             IsUpdating = true;
-            LunaLog.Log($"[LMP]: Updating the server in {Folder.Location} from agencies.{ServerBuild}");
-            MainSystem.Singleton.StartCoroutine(HostUpdate.Run(Folder, (problem, isDownloaded) =>
+            var folder = HasProgram ? Folder : new ServerFolder(Path.Combine(Game, FolderName));
+            LunaLog.Log($"[LMP]: Updating the server in {folder.Location} from agencies.{ServerBuild}");
+            MainSystem.Singleton.StartCoroutine(HostUpdate.Run(folder, (problem, isDownloaded) =>
             {
                 IsUpdating = false;
                 if (problem == null) return;
                 LunaLog.LogError($"[LMP]: The server is not updated: {problem}");
-                Failure = isDownloaded ? new List<string> { Text.NotUpdated, problem }
-                    : new List<string> { string.Format(Text.NotDownloaded, AgenciesBuild.AssetName(AgenciesBuild.HostAssetPrefix, AgenciesBuild.Tag), Folder.Location) };
+                var zip = AgenciesBuild.AssetName(AgenciesBuild.HostAssetPrefix, AgenciesBuild.Tag);
+                Failure = new List<string> { isDownloaded ? Text.NotUpdated : string.Format(Text.NotDownloaded, zip, folder.Location), problem };
             }));
         }
 

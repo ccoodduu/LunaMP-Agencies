@@ -4,6 +4,7 @@ using System;
 using System.Collections;
 using System.Diagnostics;
 using System.IO;
+using UnityEngine;
 using UnityEngine.Networking;
 
 namespace LmpClient.Systems.AgenciesUpdate
@@ -15,6 +16,8 @@ namespace LmpClient.Systems.AgenciesUpdate
     internal sealed class ReleasePackage
     {
         private const string UserAgent = "LunaMP-Agencies";
+        private const int SecondsForSmallFiles = 30;
+        private const float SecondsWithoutProgress = 60;
 
         private readonly string _folder, _zip;
         private string _sha256;
@@ -42,7 +45,7 @@ namespace LmpClient.Systems.AgenciesUpdate
             }
 
             string sums;
-            using (var www = NewGet(sumsUrl))
+            using (var www = NewSmallGet(sumsUrl))
             {
                 yield return www.SendWebRequest();
                 if (www.isNetworkError || www.isHttpError)
@@ -56,14 +59,40 @@ namespace LmpClient.Systems.AgenciesUpdate
             TryDelete(_zip);
             using (var www = NewGet(zipUrl))
             {
-                www.downloadHandler = new DownloadHandlerFile(_zip);
-                yield return www.SendWebRequest();
-                if (www.isNetworkError || www.isHttpError)
+                try
                 {
-                    Error = $"Update download failed: {www.error}";
-                    TryDelete(_zip);
+                    www.downloadHandler = new DownloadHandlerFile(_zip) { removeFileOnAbort = true };
+                }
+                catch (Exception e)
+                {
+                    Error = "Update failed: " + e.Message;
                     yield break;
                 }
+
+                www.SendWebRequest();
+                var idle = 0f;
+                for (var bytes = 0UL; !www.isDone && idle < SecondsWithoutProgress; bytes = www.downloadedBytes)
+                {
+                    yield return null;
+                    // A frame that takes long, or a game that stood still in the background, says nothing about the connection.
+                    idle = www.downloadedBytes == bytes ? idle + Math.Min(Time.unscaledDeltaTime, 1) : 0;
+                }
+
+                if (!www.isDone)
+                {
+                    www.Abort();
+                    Error = "Update download failed: the connection is silent.";
+                }
+                else if (www.isNetworkError || www.isHttpError)
+                {
+                    Error = $"Update download failed: {www.error}";
+                }
+            }
+
+            if (Error != null)
+            {
+                TryDelete(_zip);
+                yield break;
             }
 
             // a yield cannot sit inside a try with a catch, so everything after the download is one helper
@@ -132,7 +161,14 @@ namespace LmpClient.Systems.AgenciesUpdate
             return true;
         }
 
-        internal static UnityWebRequest NewGet(string url)
+        internal static UnityWebRequest NewSmallGet(string url)
+        {
+            var www = NewGet(url);
+            www.timeout = SecondsForSmallFiles;
+            return www;
+        }
+
+        private static UnityWebRequest NewGet(string url)
         {
             var www = UnityWebRequest.Get(url);
             www.SetRequestHeader("User-Agent", UserAgent);

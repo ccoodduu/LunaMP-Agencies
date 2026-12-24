@@ -27,17 +27,15 @@ namespace LmpClient.Windows.Update
                 GUILayout.EndScrollView();
 
                 var settings = SettingsSystem.CurrentSettings;
-                var auto = GUILayout.Toggle(settings.AgenciesAutoUpdate, "Always update automatically");
-                var relaunch = GUILayout.Toggle(settings.AgenciesRelaunchAfterUpdate, "Relaunch KSP after updating");
-                if (auto != settings.AgenciesAutoUpdate || relaunch != settings.AgenciesRelaunchAfterUpdate)
-                {
-                    settings.AgenciesAutoUpdate = auto;
-                    settings.AgenciesRelaunchAfterUpdate = relaunch;
-                    SettingsSystem.SaveSettings();
-                }
+                if (AgenciesUpdateClient.CanInstall) DrawInstallOptions(settings);
 
                 GUILayout.BeginHorizontal();
-                if (!string.IsNullOrEmpty(Failure))
+                if (!AgenciesUpdateClient.CanInstall)
+                {
+                    if (GUILayout.Button("Open the download page"))
+                        Application.OpenURL(AgenciesBuild.ReleasesPage);
+                }
+                else if (!string.IsNullOrEmpty(Failure))
                 {
                     if (GUILayout.Button("Retry"))
                         AgenciesUpdateClient.Retry(info);
@@ -61,6 +59,17 @@ namespace LmpClient.Windows.Update
             GUILayout.Label($"Status: {Status}");
 
             GUILayout.EndVertical();
+        }
+
+        private static void DrawInstallOptions(SettingStructure settings)
+        {
+            var auto = GUILayout.Toggle(settings.AgenciesAutoUpdate, "Always update automatically");
+            var relaunch = GUILayout.Toggle(settings.AgenciesRelaunchAfterUpdate, "Relaunch KSP after updating");
+            if (auto == settings.AgenciesAutoUpdate && relaunch == settings.AgenciesRelaunchAfterUpdate) return;
+
+            settings.AgenciesAutoUpdate = auto;
+            settings.AgenciesRelaunchAfterUpdate = relaunch;
+            SettingsSystem.SaveSettings();
         }
     }
 }

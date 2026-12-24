@@ -3,6 +3,7 @@ using HarmonyLib;
 using LmpClient;
 using LmpClient.Systems.AgenciesUpdate;
 using LmpClient.Systems.Hosting;
+using LmpClient.Systems.SettingsSys;
 using LmpClient.Windows.Update;
 using LmpCommon.Agency;
 
@@ -25,6 +26,11 @@ namespace LmpTestHarness
                             new HarmonyMethod(typeof(UpdateCommands), nameof(AskStandIn)));
                     _standIn = $"http://127.0.0.1:{args[1]}/";
                     break;
+                case "linux": // the game then thinks that it is not on Windows, where the installer does not run
+                    new HarmonyLib.Harmony("LmpTestHarness.Linux").Patch(AccessTools.PropertyGetter(typeof(AgenciesUpdateClient), nameof(AgenciesUpdateClient.CanInstall)),
+                        new HarmonyMethod(typeof(UpdateCommands), nameof(No)));
+                    SettingsSystem.CurrentSettings.AgenciesAutoUpdate = true;
+                    break;
                 case "check": MainSystem.Singleton.StartCoroutine(AgenciesUpdateClient.CheckOnBoot()); break;
                 case "game": AgenciesUpdateClient.StartDownload(UpdateWindow.Info); break;
                 case "server": HostSystem.Singleton.UpdateServer(); break;
@@ -43,6 +49,8 @@ namespace LmpTestHarness
                 ["serverFailure"] = HostSystem.Singleton.Failure,
             };
         }
+
+        private static bool No(ref bool __result) => __result = false;
 
         private static void AskStandIn(ref string url) => url = url.Replace("https://", _standIn);
     }

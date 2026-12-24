@@ -36,9 +36,10 @@ namespace LmpClient.Windows.Hosting
             {
                 case HostState.NoServer:
                     DrawFailure();
-                    if (System.HasProgram && System.ServerBuild != AgenciesBuild.Number) DrawOtherBuild();
-                    else if (System.HasProgram) DrawStart();
-                    else GUILayout.Label(string.Format(Text.NoProgram, System.Folder.ProgramPath));
+                    if (System.IsUpdating) GUILayout.Label(Text.Updating);
+                    else if (!System.HasProgram) DrawNoProgram();
+                    else if (System.ServerBuild != AgenciesBuild.Number) DrawOtherBuild();
+                    else DrawStart();
                     if (!System.HasProgram || System.IsChosenFolder) DrawFolder();
                     break;
                 case HostState.Starting:
@@ -66,10 +67,15 @@ namespace LmpClient.Windows.Hosting
             SettingsSystem.SaveSettings();
         }
 
+        private static void DrawNoProgram()
+        {
+            if (GUILayout.Button(Text.Download)) System.UpdateServer();
+            GUILayout.Label(string.Format(Text.NoProgram, System.Folder.ProgramPath));
+        }
+
         private static void DrawOtherBuild()
         {
-            if (System.IsUpdating) GUILayout.Label(Text.Updating);
-            else if (System.ServerBuild > AgenciesBuild.Number) GUILayout.Label(string.Format(Text.NewerServer, System.Folder.Location));
+            if (System.ServerBuild > AgenciesBuild.Number) GUILayout.Label(string.Format(Text.NewerServer, System.Folder.Location));
             else
             {
                 GUILayout.Label(string.Format(Text.OlderServer, System.Folder.Location));

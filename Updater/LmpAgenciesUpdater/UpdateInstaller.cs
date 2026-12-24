@@ -35,12 +35,17 @@ namespace LmpAgenciesUpdater
         public const string FaultClientNewInstalled = "client-new-installed";
         public const string FaultClientHarmonySwapped = "client-harmony-swapped";
         public const string FaultServerBackedUp = "server-backed-up";
+        public const string FaultServerFileCopied = "server-file-copied";
         public const string FaultServerCopied = "server-copied";
 
         private const string InvalidPackage = "Invalid update package";
         private const string ClientModPath = "GameData/LunaMultiplayer/";
         private const string ClientHarmonyDll = "GameData/000_Harmony/0Harmony.dll";
+        private const string ServerBuildFile = "Updater/build.txt";
         private const string MutexPrefix = "Global\\LmpAgenciesUpdater-";
+
+        /// <summary>How long a virus scanner or an indexer may keep a file. Tests make it shorter.</summary>
+        internal static TimeSpan Patience = TimeSpan.FromSeconds(10);
 
         private static readonly StringComparison PathComparison =
             Path.DirectorySeparatorChar == '\\' ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
@@ -217,8 +222,9 @@ namespace LmpAgenciesUpdater
             if (o.Mode == HelperMode.Client)
             {
                 ValidateClientLayout(o);
-                preSwap?.Invoke(); // Last guard after expensive extraction, before any live directory moves.
-                note = SwapClient(o, faultInjector, state.Previous, clientInstaller); // 5
+                CarryOverFromOldMod(o, clientInstaller);
+                preSwap?.Invoke(); // Last guard after expensive copying, before any live directory moves.
+                note = SwapClient(o, faultInjector, state.Previous); // 5
             }
             else
             {
@@ -355,8 +361,8 @@ namespace LmpAgenciesUpdater
             RequireFile(files, "Server.dll");
             RequireFile(files, "Server.exe");
             RequireFile(files, "Updater/LmpAgenciesUpdater.exe");
-            RequireFile(files, "Updater/build.txt");
-            RequireBuild(o, Path.Combine(payload, "Updater", "build.txt"));
+            RequireFile(files, ServerBuildFile);
+            RequireBuild(o, Path.Combine(payload, ServerBuildFile));
         }
 
         private static void RequireFile(List<string> files, string relative)
@@ -396,7 +402,22 @@ namespace LmpAgenciesUpdater
 
         // ------------------------------------------------------------------ client swap
 
-        private static string SwapClient(HelperOptions o, Action<string> fault, int previous, bool preserveCustomFiles)
+        /// <summary>
+        /// Puts what survives from the old mod into the new one: Data (replacing the payload's), Screenshots, missing Flags. It can take long, so
+        /// the old mod stays where it is meanwhile. When an update was interrupted between the two renames, the old mod is in the backup.
+        /// </summary>
+        private static void CarryOverFromOldMod(HelperOptions o, bool preserveCustomFiles)
+        {
+            var old = Path.Combine(o.Target, "LunaMultiplayer");
+            if (!Directory.Exists(old)) old = Path.Combine(o.Backup, "LunaMultiplayer");
+            if (!Directory.Exists(old)) return;
+
+            var payloadMod = Path.Combine(o.Extract, "GameData", "LunaMultiplayer");
+            CarryOver(old, payloadMod);
+            if (preserveCustomFiles) CarryOverCustomFiles(old, payloadMod);
+        }
+
+        private static string SwapClient(HelperOptions o, Action<string> fault, int previous)
         {
             var live = Path.Combine(o.Target, "LunaMultiplayer");
             var liveHarmony = Path.Combine(o.Target, "000_Harmony");
@@ -405,7 +426,9 @@ namespace LmpAgenciesUpdater
             var payloadMod = Path.Combine(o.Extract, "GameData", "LunaMultiplayer");
             var payloadHarmony = Path.Combine(o.Extract, "GameData", "000_Harmony");
 
-            ResetDirectory(o.Backup);
+            // Without a mod in the game the backup may hold the only settings of the player.
+            if (Directory.Exists(live)) Persist(() => ResetDirectory(o.Backup));
+            else Directory.CreateDirectory(o.Backup);
 
             var oldMoved = false;
             var newPlaced = false;
@@ -417,29 +440,26 @@ namespace LmpAgenciesUpdater
                 // a. the installed mod goes to the backup
                 if (Directory.Exists(live))
                 {
-                    Directory.Move(live, backupMod);
+                    Persist(() => Directory.Move(live, backupMod));
                     oldMoved = true;
                 }
                 RunFault(fault, FaultClientOldMoved);
 
-                // b. only these things survive from the old install: Data (replacing the payload's), Screenshots, missing Flags
-                if (oldMoved) CarryOver(backupMod, payloadMod);
-                if (oldMoved && preserveCustomFiles) CarryOverCustomFiles(backupMod, payloadMod);
-
-                // c. the new mod takes its place
-                Directory.Move(payloadMod, live);
+                // b. the new mod takes its place
+                Persist(() => Directory.Move(payloadMod, live));
                 newPlaced = true;
                 RunFault(fault, FaultClientNewInstalled);
 
-                // d. Harmony lives only in GameData/000_Harmony and only moves forward
+                // c. Harmony lives only in GameData/000_Harmony and only moves forward
                 if (ShouldReplaceHarmony(liveHarmony, payloadHarmony))
                 {
                     if (Directory.Exists(liveHarmony))
                     {
-                        Directory.Move(liveHarmony, backupHarmony);
+                        Persist(() => DeleteDirectory(backupHarmony));
+                        Persist(() => Directory.Move(liveHarmony, backupHarmony));
                         harmonyOldMoved = true;
                     }
-                    Directory.Move(payloadHarmony, liveHarmony);
+                    Persist(() => Directory.Move(payloadHarmony, liveHarmony));
                     harmonyNewPlaced = true;
                 }
                 else
@@ -454,17 +474,17 @@ namespace LmpAgenciesUpdater
                 {
                     if (harmonyOldMoved)
                     {
-                        DeleteDirectory(liveHarmony);
-                        Directory.Move(backupHarmony, liveHarmony);
+                        Persist(() => DeleteDirectory(liveHarmony));
+                        Persist(() => Directory.Move(backupHarmony, liveHarmony));
                     }
                     else if (harmonyNewPlaced)
                     {
-                        DeleteDirectory(liveHarmony);
+                        Persist(() => DeleteDirectory(liveHarmony));
                     }
 
                     // once the old mod is safely in the backup, whatever sits at the live path is ours (or nothing)
-                    if (oldMoved || newPlaced) DeleteDirectory(live);
-                    if (oldMoved) Directory.Move(backupMod, live);
+                    if (oldMoved || newPlaced) Persist(() => DeleteDirectory(live));
+                    if (oldMoved) Persist(() => Directory.Move(backupMod, live));
                 }
                 catch (Exception rollback)
                 {
@@ -482,7 +502,7 @@ namespace LmpAgenciesUpdater
             if (Directory.Exists(oldData))
             {
                 var newData = Path.Combine(newMod, "Data");
-                DeleteDirectory(newData);
+                Persist(() => DeleteDirectory(newData));
                 CopyDirectory(oldData, newData, false);
             }
 
@@ -538,11 +558,13 @@ namespace LmpAgenciesUpdater
         private static string SwapServer(HelperOptions o, string payload, Action<string> fault, int previous)
         {
             var files = ListFiles(payload);
+            files.Remove(ServerBuildFile);
+            files.Add(ServerBuildFile);
             var backedUp = new List<string>();
             var added = new List<string>();
             var createdDirectories = new List<string>();
 
-            ResetDirectory(o.Backup);
+            Persist(() => ResetDirectory(o.Backup));
             try
             {
                 // Only files the package replaces are backed up; the rest of the server folder is not ours.
@@ -561,35 +583,36 @@ namespace LmpAgenciesUpdater
                 }
                 RunFault(fault, FaultServerBackedUp);
 
+                // An update that is interrupted must be able to run again, so the build is unknown until every other file is there.
+                var liveBuild = Path.Combine(o.Target, ServerBuildFile);
+                if (File.Exists(liveBuild)) Persist(() => File.Delete(liveBuild));
                 foreach (var relative in files)
                 {
                     var livePath = Path.Combine(o.Target, relative);
                     EnsureDirectory(Path.GetDirectoryName(livePath), createdDirectories);
-                    File.Copy(Path.Combine(payload, relative), livePath, true);
+                    CopyFile(Path.Combine(payload, relative), livePath);
+                    RunFault(fault, FaultServerFileCopied);
                 }
                 RunFault(fault, FaultServerCopied);
             }
             catch (Exception e)
             {
-                try
+                var undo = new List<Action>();
+                foreach (var relative in backedUp) undo.Add(() => File.Copy(Path.Combine(o.Backup, relative), Path.Combine(o.Target, relative), true));
+                foreach (var relative in added)
                 {
-                    foreach (var relative in backedUp) CopyFile(Path.Combine(o.Backup, relative), Path.Combine(o.Target, relative));
-                    foreach (var relative in added)
-                    {
-                        var livePath = Path.Combine(o.Target, relative);
-                        if (File.Exists(livePath)) File.Delete(livePath);
-                    }
-                    for (var i = createdDirectories.Count - 1; i >= 0; i--)
-                    {
-                        try { Directory.Delete(createdDirectories[i], false); }
-                        catch (IOException) { /* not empty or in use: leave it */ }
-                    }
+                    var livePath = Path.Combine(o.Target, relative);
+                    undo.Add(() => { if (File.Exists(livePath)) File.Delete(livePath); });
                 }
-                catch (Exception rollback)
+                var problem = TryAll(undo);
+                for (var i = createdDirectories.Count - 1; i >= 0; i--)
                 {
-                    throw new InstallException("Update failed (" + e.Message + ") and rolling back failed (" + rollback.Message +
+                    try { Directory.Delete(createdDirectories[i], false); }
+                    catch (Exception) { /* not empty or in use: leave it */ }
+                }
+                if (problem != null)
+                    throw new InstallException("Update failed (" + e.Message + ") and rolling back failed (" + problem.Message +
                                                "); the previous files are in " + o.Backup + ".");
-                }
                 throw new InstallException("Update failed (" + e.Message + "); rolled back to agencies." + previous + ".");
             }
             return "";
@@ -685,6 +708,49 @@ namespace LmpAgenciesUpdater
             if (fault != null) fault(stage);
         }
 
+        /// <summary>Tries for a while, because a virus scanner or an indexer opens new files for a moment.</summary>
+        private static void Persist(Action change)
+        {
+            var clock = Stopwatch.StartNew();
+            while (true)
+            {
+                try
+                {
+                    change();
+                    return;
+                }
+                catch (Exception e) when ((e is IOException || e is UnauthorizedAccessException) && clock.Elapsed < Patience)
+                {
+                    Thread.Sleep(200);
+                }
+            }
+        }
+
+        /// <summary>Goes on with the others when one fails, and tries that one again for a while. Returns a problem that is left, or null.</summary>
+        private static Exception TryAll(List<Action> changes)
+        {
+            var clock = Stopwatch.StartNew();
+            while (true)
+            {
+                Exception problem = null;
+                changes.RemoveAll(change =>
+                {
+                    try
+                    {
+                        change();
+                        return true;
+                    }
+                    catch (Exception e)
+                    {
+                        problem = e;
+                        return false;
+                    }
+                });
+                if (problem == null || clock.Elapsed >= Patience) return problem;
+                Thread.Sleep(200);
+            }
+        }
+
         private static void ResetDirectory(string path)
         {
             DeleteDirectory(path);
@@ -716,7 +782,7 @@ namespace LmpAgenciesUpdater
         private static void CopyFile(string source, string destination)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(destination));
-            File.Copy(source, destination, true);
+            Persist(() => File.Copy(source, destination, true));
         }
 
         /// <summary>Copies a folder tree. With onlyMissing, files that already exist at the destination are left alone.</summary>
@@ -727,7 +793,7 @@ namespace LmpAgenciesUpdater
             {
                 var target = Path.Combine(destination, Path.GetFileName(file));
                 if (onlyMissing && File.Exists(target)) continue;
-                File.Copy(file, target, true);
+                Persist(() => File.Copy(file, target, true));
             }
             foreach (var directory in Directory.GetDirectories(source))
                 CopyDirectory(directory, Path.Combine(destination, Path.GetFileName(directory)), onlyMissing);

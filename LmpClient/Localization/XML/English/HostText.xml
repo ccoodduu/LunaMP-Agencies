@@ -2,8 +2,9 @@
 
 <HostText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
   <Host>Host a game</Host>
-  <NoProgram>Unpack the zip "Host" into your KSP folder, so that this file is there:
+  <NoProgram>Or unpack the zip "Host" into your KSP folder, so that this file is there:
 {0}</NoProgram>
+  <Download>Download the server (38 MB)</Download>
   <OtherFolder>Or the folder where the server is:</OtherFolder>
   <NewGame>A new game:</NewGame>
   <SharedBase>Shared base</SharedBase>
@@ -29,7 +30,7 @@
   <OlderServer>The server in {0} is of an older version than this game. Your game and your settings there stay.</OlderServer>
   <NewerServer>The server in {0} is of a newer version than this game. Update the game.</NewerServer>
   <Update>Update the server</Update>
-  <Updating>The server is being updated...</Updating>
-  <NotDownloaded>The new server could not be downloaded. Get {0} where you got this mod, and put the files in it over those in {1}.</NotDownloaded>
-  <NotUpdated>The server was not updated:</NotUpdated>
+  <Updating>The server is being downloaded and installed...</Updating>
+  <NotDownloaded>The new server could not be downloaded. Get {0} where you got this mod, and put the files from its folder LunaMultiplayerServer over those in {1}.</NotDownloaded>
+  <NotUpdated>The server was not installed:</NotUpdated>
 </HostText>

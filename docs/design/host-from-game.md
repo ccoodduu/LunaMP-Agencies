@@ -17,6 +17,8 @@ as soon as it is ready. Steam friends join through the host's game ([steam.md](s
   is older, the host presses *Update the server*: the game downloads the host zip of its own release, checks it, and starts the update helper
   in it. That one holds the server's lock, replaces the program files, leaves everything else, and puts the old files back if something fails. An older
   server never replaces a newer one, because it might not understand the universe. Without a download the window names the zip and the folder.
+  When there is no server yet, the same way puts it beside `GameData`. An update that was killed halfway leaves a server without a build, so it
+  counts as older and can run again.
 - **How the two know of each other.** Every server has the folder `Running` beside its universe. It keeps the file `lock` open, which the system
   lets go when the process ends in whatever way. So a second server in the same folder refuses to start, and the game knows for sure whether one
   runs. `server.txt` says which game started it, its port and when it is ready.
@@ -33,7 +35,7 @@ as soon as it is ready. Steam friends join through the host's game ([steam.md](s
 - **Messages.** None between games and server.
 - **A player who joins later** notices nothing. When the host quits KSP, the server saves and ends, and everybody reads that it shuts down.
   When the host only goes to the main menu, the others play on.
-- **A player without the zip** reads in the window where to put it.
+- **A player without the zip** can download it in the window, or reads there where to put it.
 
 - **When it starts again** by `/restartserver` or to go back to a restore point ([restore-points.md](restore-points.md)), its supervisor goes on. The
   next server takes the lock and has the same number, so the window shows that the server starts, and *Stop* still works. The host joins again

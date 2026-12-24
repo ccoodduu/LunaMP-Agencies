@@ -4934,10 +4934,18 @@ def stand_in_for_github(folder):
         def log_message(self, *_):
             pass
 
+        def copyfile(self, source, outputfile):
+            if self.server.falls_silent and self.path.endswith(".zip"):
+                outputfile.write(source.read(1 << 20))
+                time.sleep(90)
+            else:
+                super().copyfile(source, outputfile)
+
     web = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Files, directory=str(folder)))
+    web.falls_silent = False
     threading.Thread(target=web.serve_forever, daemon=True).start()
     try:
-        yield web.server_port
+        yield web
     finally:
         web.shutdown()
 
@@ -4978,8 +4986,9 @@ class RelaunchedGame:
 
 def host_updates(games):
     """The next build is released while A hosts. A's game updates itself, starts again and keeps A's settings. Then the server beside it is too
-    old: the game fetches the new one, and the universe goes on. B still has the old build, reads which one A's server wants, and is offered it. The zips are
-    made by Scripts/package.sh and the installer in them is the real one. Only GitHub is played by a web server on this computer."""
+    old: the game fetches the new one, also when there is none, and the universe goes on. B still has the old build and plays as if on Linux. B
+    reads which build A's server wants and is offered it, but nothing is downloaded. The zips are made by Scripts/package.sh and the installer in
+    them is the real one. Only GitHub is played by a web server on this computer."""
     owner, friend = games
     for game in games:
         game.send("disconnect")
@@ -5000,7 +5009,7 @@ def host_updates(games):
     (mod / "Flags/own.png").write_bytes((mod / "Flags" / os.listdir(mod / "Flags")[0]).read_bytes())
 
     with stand_in_for_github(release) as github:
-        owner.send("update", "from", github)
+        owner.send("update", "from", github.server_port)
         owner.send("update", "check")
         offer = update_state(owner, "is offered the new build", 20, lambda s: s["offered"] and s["shown"])
         old, new = offer["build"], offer["offered"]
@@ -5043,11 +5052,28 @@ def host_updates(games):
         failure = update_state(owner, "says what to do without a download", 60, lambda s: s["serverFailure"])["serverFailure"]
         owner.shot("no-download", whole_screen=True)
         print(f"     without a download: {failure}")
-        owner.send("update", "from", github)
+        owner.send("update", "from", github.server_port)
+        github.falls_silent = True
         owner.send("update", "server")
-        state = update_state(owner, "is ready with the server", 180, lambda s: not s["updatesServer"])
+        failure = update_state(owner, "gives up a download that stands still", 90, lambda s: s["serverFailure"])["serverFailure"]
+        github.falls_silent = False
+        print(f"     when it stands still: {failure[1]}")
+
+        folder.rename(folder.with_name("aside"))
+        host_state(owner, "misses the server", 10, lambda s: not s["hasProgram"])
+        owner.shot("no-server", whole_screen=True)
+        owner.send("update", "server")
+        state = update_state(owner, "has a server again", 180, lambda s: s["serverBuild"] == new or s["serverFailure"])
+        if state["serverFailure"] or not owner.send("host", "state")["isNew"]:
+            raise AssertionError(f"the game did not get a server: {state}")
+        shutil.rmtree(folder)
+        folder.with_name("aside").rename(folder)
+        host_state(owner, "finds the old server", 10, lambda s: s["hasProgram"] and not s["isNew"])
+
+        owner.send("update", "server")
+        state = update_state(owner, "is ready with the server", 180, lambda s: s["serverBuild"] == new or s["serverFailure"])
         print(f"     the server was agencies.{old} and is agencies.{state['serverBuild']} now, {len(before)} files of the host")
-        if state["serverBuild"] != new or state["serverFailure"] or (folder / "Server.dll").read_bytes() == (old_server / "Server.dll").read_bytes():
+        if state["serverFailure"] or (folder / "Server.dll").read_bytes() == (old_server / "Server.dll").read_bytes():
             raise AssertionError(f"the server was not updated: {state}")
         if what_the_host_has(folder) != before:
             raise AssertionError("the update changed what belongs to the host")
@@ -5059,13 +5085,16 @@ def host_updates(games):
         if active(owner)["crew"] != crew:
             raise AssertionError(f"the rocket lost its crew {crew}")
 
-        friend.send("update", "from", github)
+        friend.send("update", "from", github.server_port)
+        friend.send("update", "linux")
         friend.send("connect", "127.0.0.1", port, "secret")
         state = update_state(friend, "is offered the build of the server", 60, lambda s: s["offered"] == new and s["shown"])
         friend.shot("refused", whole_screen=True)
         print(f"     {friend.name} reads: {state['status']}")
         if f"server is on agencies.{new}" not in state["status"]:
             raise AssertionError("B does not read which build the server wants")
+        if (friend.install / UPDATES).exists():
+            raise AssertionError("B downloads an update that cannot be installed there")
         main_menu(friend)
 
     owner.send("disconnect")

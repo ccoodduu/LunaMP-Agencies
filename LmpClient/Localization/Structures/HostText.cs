@@ -6,7 +6,8 @@ namespace LmpClient.Localization.Structures
     public class HostText
     {
         public string Host { get; set; } = "Host a game";
-        public string NoProgram { get; set; } = "Unpack the zip \"Host\" into your KSP folder, so that this file is there:\n{0}";
+        public string NoProgram { get; set; } = "Or unpack the zip \"Host\" into your KSP folder, so that this file is there:\n{0}";
+        public string Download { get; set; } = "Download the server (38 MB)";
         public string OtherFolder { get; set; } = "Or the folder where the server is:";
         public string NewGame { get; set; } = "A new game:";
         public string SharedBase { get; set; } = "Shared base";
@@ -32,8 +33,8 @@ namespace LmpClient.Localization.Structures
         public string OlderServer { get; set; } = "The server in {0} is of an older version than this game. Your game and your settings there stay.";
         public string NewerServer { get; set; } = "The server in {0} is of a newer version than this game. Update the game.";
         public string Update { get; set; } = "Update the server";
-        public string Updating { get; set; } = "The server is being updated...";
-        public string NotDownloaded { get; set; } = "The new server could not be downloaded. Get {0} where you got this mod, and put the files in it over those in {1}.";
-        public string NotUpdated { get; set; } = "The server was not updated:";
+        public string Updating { get; set; } = "The server is being downloaded and installed...";
+        public string NotDownloaded { get; set; } = "The new server could not be downloaded. Get {0} where you got this mod, and put the files from its folder LunaMultiplayerServer over those in {1}.";
+        public string NotUpdated { get; set; } = "The server was not installed:";
     }
 }

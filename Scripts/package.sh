@@ -51,8 +51,8 @@ cp docs/INSTALL.md docs/WEBSITE.md Documentation/Presets.md "$out/host/LunaMulti
 # In the zip the server is built already, so its image is only the last stage.
 sed -n '/^FROM .*runtime/,$p' Dockerfile_Server | sed 's|--from=build /LMPServer|.|' > "$out/server/Dockerfile_Server"
 grep -q '^COPY . /LMPServer$' "$out/server/Dockerfile_Server"
-# The passwords and the universe of the host, which are in data, or here after running the server without Docker. Older zips had LMPServer.
-printf '%s\n' data LMPServer Config Universe RestorePoints Running logs Plugins 'LMP*.txt' update-staging 'universe-*.tar.gz' \
+# The passwords and the universe of the host: in data and its copies, or here after running the server without Docker. Older zips had LMPServer.
+printf '%s\n' 'data*' LMPServer Config Universe RestorePoints Running logs Plugins 'LMP*.txt' update-staging 'universe-*.tar.gz' \
     > "$out/server/.dockerignore"
 
 # KSP refuses to start with a second Harmony.

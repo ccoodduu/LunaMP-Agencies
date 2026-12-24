@@ -7,6 +7,7 @@ using System.Collections;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using UnityEngine;
 
 namespace LmpClient.Systems.AgenciesUpdate
 {
@@ -21,6 +22,9 @@ namespace LmpClient.Systems.AgenciesUpdate
         private static bool _busy;
 
         internal static string Root => Path.Combine(MainSystem.KspPath, "LunaMultiplayer-update");
+
+        /// <summary>The installer is a program for Windows. Everybody else gets the page with the releases.</summary>
+        public static bool CanInstall => Application.platform == RuntimePlatform.WindowsPlayer;
 
         public static IEnumerator CheckOnBoot()
         {
@@ -65,7 +69,7 @@ namespace LmpClient.Systems.AgenciesUpdate
 
         private static IEnumerator FetchLatest(Action<AgenciesReleaseInfo> found)
         {
-            using (var www = ReleasePackage.NewGet(AgenciesBuild.LatestReleaseApi))
+            using (var www = ReleasePackage.NewSmallGet(AgenciesBuild.LatestReleaseApi))
             {
                 yield return www.SendWebRequest();
                 if (www.isNetworkError || www.isHttpError)
@@ -83,7 +87,7 @@ namespace LmpClient.Systems.AgenciesUpdate
         {
             var settings = SettingsSystem.CurrentSettings;
             var action = AgenciesUpdateDecision.Decide(AgenciesBuild.Number, info.Build, settings.AgenciesSkippedBuild,
-                settings.AgenciesAutoUpdate, last, settings.AgenciesFailedBuild, forced);
+                settings.AgenciesAutoUpdate && CanInstall, last, settings.AgenciesFailedBuild, forced);
             LunaLog.Log($"[LMP]: Agencies latest build {info.Build}, current {AgenciesBuild.Number}, action {action}");
 
             // set before the switch so the AutoDownload status ("will install when KSP closes") is not overwritten
