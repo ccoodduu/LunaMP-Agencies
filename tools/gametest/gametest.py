@@ -3157,7 +3157,10 @@ def delay(games):
     kerbal = walk_from_space_center(games)[walker.name]["id"]
     wait(f"{watcher.name} sees the kerbal", 60, lambda: see(watcher, kerbal) and not see(watcher, kerbal)["packed"], watcher)
     stand_up(walker, kerbal, 0)
-    time.sleep(3)
+    # While both load, messages come up to a second late, again and again. B keeps that distance for a while and gives it back slowly.
+    after_loading = seen_late(walker, watcher, kerbal, 4)
+    print(f"     right after loading: seen {after_loading[0]:.2f} s later, {after_loading[1]:.2f} s at most", flush=True)
+    time.sleep(12)
     result = {"both in time": seen_late(walker, watcher, kerbal, 10)}
     for slow, other in (games, reversed(games)):
         fall_far_behind(slow, other, 2)
@@ -3169,6 +3172,8 @@ def delay(games):
     for case, (median, worst, still) in result.items():
         print(f"     {case}: seen {median:.2f} s later, {worst:.2f} s at most, stands still in {still} % of the frames", flush=True)
     late = {case: numbers for case, numbers in result.items() if numbers[1] > 0.7 or numbers[2] > 20}
+    if after_loading[1] > 1.4:
+        late["right after loading"] = after_loading
     if late:
         raise AssertionError(f"seen too late or not smoothly: {late}")
 
