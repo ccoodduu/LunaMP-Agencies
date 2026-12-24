@@ -2992,7 +2992,6 @@ def mun(games):
     for game, longitude in zip(games, (0, 0.002)):  # 7 m
         wait("physics starts for the kerbal", 60, lambda: not see(game, kerbals[game.name])["packed"], game)
         game.send("mun", longitude)
-    for game in games:
         wait(f"{game.name} is at the Mun", 30, lambda: (v := see(game, kerbals[game.name])) and v["body"] == "Mun" and not v["packed"], game)
         stand_up(game, kerbals[game.name], 0)
     kerbal = kerbals[walker.name]
