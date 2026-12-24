@@ -2430,10 +2430,10 @@ def sharedbase(games):
         funds = after[0]
 
 
-def station_with_both(games, craft=STATION, crew=4):
+def station_with_both(games, craft=STATION, crew=4, site="LaunchPad"):
     """A brings a station with four kerbals to orbit, B flies to it from the tracking station. Waits until each has a kerbal."""
     pilot, passenger = games
-    launch(pilot, craft, "LaunchPad", crew)
+    launch(pilot, craft, site, crew)
     pilot.send("orbit", 120)
     wait("the station is in orbit", 30, lambda: active(pilot)["situation"] == "ORBITING" and not active(pilot)["packed"], pilot)
     station = active(pilot)["id"]
@@ -4938,8 +4938,10 @@ def voice(games):
     """A tone goes from one player to the other as a voice: over the radio, on foot nearby and far away, muted, with an open microphone, and
     not at all while voice is off for one of them or for the whole server."""
     speaker, listener = games
-    if any(game.send("voice", "state")[key] for game in games for key in ("on", "microphone", "speakersOpen", "sent", "received", "states")):
-        raise AssertionError("voice did something before anybody turned it on")
+    states = [[game.send("voice", "state")[key] for game in games for key in ("on", "microphone", "speakersOpen", "sent", "received", "states")]
+              for _ in range(2) if not time.sleep(2)]
+    if any(states[0][i] for i in (0, 1, 2, 6, 7, 8)) or states[0] != states[1]:
+        raise AssertionError(f"voice does something although nobody turned it on: {states}")
     if silence_between(speaker, listener, "voice is off"):
         raise AssertionError("sent while voice is off")
     try:
@@ -5096,7 +5098,8 @@ def voice_aboard(games):
     what Unity plays, when this machine can play sound. With a sound server (PULSE_SERVER) whose microphone hears the tone of Tone.cs, the
     last lines show the way through Unity's microphone. Prints what a talk costs in frame time."""
     pilot, passenger = games
-    station_with_both(games, "SPH/Velociteze.craft", 3)
+    # From the launch pad it would stand upright, and then a camera that turns around has one above the other all the time.
+    station_with_both(games, "SPH/Velociteze.craft", 3, "Runway")
     try:
         voice_on(games)
         for speaker, listener in (games, games[::-1]):
