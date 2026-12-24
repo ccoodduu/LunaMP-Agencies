@@ -1346,6 +1346,40 @@ def claw_agencies(games):
     claw(games, owned=True)
 
 
+def dock_slow_line(games):
+    """The message that two vessels are one is large and comes a second late, but the next positions of the one that remains do not. The
+    player whose vessel became a part of it must not see it inside the own one: both would break."""
+    host, guest = games
+    restart_server(games, AgencyVesselOwnership="true")
+    to_orbit(host, 120)
+    to_orbit(guest, 120)
+    rendezvous(host, guest)
+    ship, target = active(guest)["id"], active(host)["id"]
+    set_type(games, ship, "Station")
+    set_type(games, target, "Lander")
+    before = agree(games, "both see two vessels", 20, two_vessels)
+    host.send("latecouplings", 1)
+    try:
+        dock(guest, target, host)
+        after = agree(games, "both see one vessel", 20, one_vessel)
+    finally:
+        host.send("latecouplings", 0)
+    time.sleep(3)
+    debris = [game.send("debris") for game in games]
+    print(f"     {before} became {after}, debris: {debris}")
+    if list(after) != [ship] or total(after) != total(before) or any(debris):
+        raise AssertionError("the vessels did not dock in one piece")
+
+
+def claw_slow_line(games):
+    """As claw, and the message that both are one comes a second late to B."""
+    games[1].send("latecouplings", 1)
+    try:
+        claw(games)
+    finally:
+        games[1].send("latecouplings", 0)
+
+
 def claw(games, owned=False):
     """A grabs B's vessel with a claw and lets it go again. A's vessel is the one that remains, then B's, and at last nobody controls
     B's vessel. The claw holds the cabin or a docking port."""
@@ -4550,13 +4584,8 @@ def guests(games):
     agency = guest.send("agency")["id"].replace("-", "")
     rendezvous(host, guest)
     set_type(games, active(guest)["id"], "Lander")
-    host.send("latecouplings", 0.7)  # on a slow line A hears where the docked vessel is before it hears of the docking
-    before = agree(games, "both see two vessels", 20, two_vessels)
     dock(guest, station, host)
-    after = agree(games, "both see one vessel", 20, one_vessel)
-    host.send("latecouplings", 0)
-    if total(after) != total(before) or any(game.send("debris") for game in games):
-        raise AssertionError(f"{before} became {after}, debris: {[game.send('debris') for game in games]}")
+    agree(games, "both see one vessel", 20, one_vessel)
     time.sleep(3)
     for game in (guest, host):
         to_space_center(game)
@@ -7251,8 +7280,8 @@ def danish_agencies(games):
 
 
 SCENARIOS = {f.__name__: f for f in (
-    connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, rejoin, restart, warp, bases,
-    sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
+    connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, claw_slow_line, dock_slow_line,
+    rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
     seat_and_gone, action_groups, aboard, copilot, board, split, delay, repack, walk_unpaid, gestures, rover, paid_seat, at_once,
     mun, missing_part, fairings, hidden_craft, regroup, presets, same_mods, guests, burns_up, three_meet, three_on_foot, three_warp,
     three_docking, three_aboard, three_agencies, two_against_one, shared_milestones, late_meeting, assemblies, fast, goback,
