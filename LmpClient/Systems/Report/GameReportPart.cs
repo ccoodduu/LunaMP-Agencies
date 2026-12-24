@@ -1,5 +1,6 @@
 using Ionic.Zip;
 using Ionic.Zlib;
+using LmpClient.Diagnostics;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.Mod;
 using LmpClient.Systems.SettingsSys;
@@ -48,6 +49,7 @@ namespace LmpClient.Systems.Report
         public byte[] Make()
         {
             GameLog.Session?.Flush(TimeSpan.FromSeconds(2));
+            VesselSyncDiagnostics.Flush();
             return ReportFile.Fit(divisor =>
             {
                 var cleaner = Cleaner();

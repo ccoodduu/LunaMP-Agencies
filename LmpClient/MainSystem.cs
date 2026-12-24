@@ -84,6 +84,11 @@ namespace LmpClient
         public bool StartGame { get; set; }
         public bool Enabled { get; set; } = true;
 
+        /// <summary>
+        /// Not when LMP does not fit this KSP. Then nothing of it runs.
+        /// </summary>
+        private bool _awakened;
+
         private static int _mainThreadId;
         /// <summary>
         /// Checks if you are in the Unity thread or not
@@ -160,7 +165,7 @@ namespace LmpClient
             //interesting as one with it enabled — both surface as a gap in the
             //HEARTBEAT timestamp sequence in KSP.log.
             EmitHeartbeatIfDue();
-            ReportSystem.Singleton.EveryFrame();
+            if (_awakened) ReportSystem.Singleton.EveryFrame();
 
             if (!Enabled) return;
 
@@ -259,12 +264,25 @@ namespace LmpClient
 
         public void OnApplicationQuit()
         {
-            OnExit();
+            Exit();
         }
 
         public void OnDestroy()
         {
-            OnExit();
+            Exit();
+        }
+
+        private void Exit()
+        {
+            try
+            {
+                OnExit();
+            }
+            finally
+            {
+                // Otherwise the next start takes this one for a crash.
+                GameLog.EndsWell();
+            }
         }
 
         public void Start()
@@ -329,6 +347,7 @@ namespace LmpClient
             ModSystem.Singleton.BuildDllFileList();
 
             LunaLog.Log("[LMP]: LMP Finished awakening");
+            _awakened = true;
 
             //Trigger a reset!
             NetworkState = ClientState.Disconnected;
@@ -391,7 +410,6 @@ namespace LmpClient
             //the user decided to quit (often the same seconds they want to send us a
             //bug report about).
             VesselSyncDiagnostics.Flush();
-            GameLog.EndsWell();
         }
 
         public Game.Modes ConvertGameMode(GameMode inputMode)
