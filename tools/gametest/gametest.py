@@ -3155,6 +3155,25 @@ def mun(games):
     if walked[0] < 5 or not 0.7 < walked[1] / walked[0] < 1.4 or largest[1] > 1:
         raise AssertionError("the kerbal jumps between two places")
 
+    # 700 m away KSP keeps it on rails for B, also when it lands. Then A leaves, and it must not go on through the ground.
+    walker.send("mun", 0.2)
+    wait(f"{walker.name} is somewhere else", 30, lambda: see(walker, kerbal)["lon"] > 0.1 and not see(walker, kerbal)["packed"], walker)
+    time.sleep(3)
+    stand_up(walker, kerbal, 0)
+    wait(f"{watcher.name} sees it stand there", 30, lambda: (v := see(watcher, kerbal)) and v["lon"] > 0.1 and v["loaded"] and v["packed"]
+         and v["situation"] == "LANDED", watcher)
+    time.sleep(5)
+    before = see(watcher, kerbal)
+    walker.send("disconnect")
+    watcher.until("sees the player leave", 30, lambda s: f"Player{walker.name}" not in s["players"])
+    time.sleep(10)
+    after = see(watcher, kerbal)
+    moved = after and (round(meters(before, after) * scale, 2), round(after["alt"] - before["alt"], 2))
+    print(f"     moved after its player left: {moved} m")
+    if not after or max(map(abs, moved)) > 1:
+        raise AssertionError("the kerbal does not stay where it was")
+    join(walker)
+
 
 def gestures(games):
     """A's kerbal makes every gesture of the menu and B sees the same. A kerbal that walks away ends its gesture."""
