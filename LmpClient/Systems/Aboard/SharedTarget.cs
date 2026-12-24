@@ -3,18 +3,33 @@ using LmpCommon.Aboard;
 using LmpCommon.Message.Data.Aboard;
 using System;
 using System.Linq;
+using UnityEngine;
 
 namespace LmpClient.Systems.Aboard
 {
     /// <summary>
-    /// The pilot and the navigator have the same target. Either can choose it.
+    /// The pilot and the navigator have the same target. Either can choose it. When both do at the same time, the pilot's counts.
     /// </summary>
     public class SharedTarget : SubSystem<AboardSystem>
     {
         /// <summary>
-        /// The target that both know, null before they do
+        /// KSP gives a vessel that was just loaded its target back after some frames, but gives up when it does not find it
         /// </summary>
-        private string _known;
+        private const float KspLooks = 10f;
+
+        /// <summary>
+        /// The target that this game had when both agreed, null before they did
+        /// </summary>
+        private AboardOrderMsgData _known;
+
+        /// <summary>
+        /// What they agreed on. This game may not know that vessel, and has no target then.
+        /// </summary>
+        private string _agreed = string.Empty;
+
+        private Vessel _vessel;
+        private float _loadedAt;
+        private bool _isNew;
 
         private static bool IsNavigator => System.Roles.IsOwn(AboardRole.Navigator);
 
@@ -22,29 +37,65 @@ namespace LmpClient.Systems.Aboard
         {
             if (!HighLogic.LoadedSceneIsFlight || !FlightGlobals.ready || !IsNavigator && !(System.IsPilot && System.Roles.PlayerWith(AboardRole.Navigator) != null))
             {
-                _known = null;
+                Clear();
                 return;
             }
 
-            var order = Describe();
-            var now = Text(order);
-            if (now == _known) return;
+            var vessel = FlightGlobals.ActiveVessel;
+            if (vessel != _vessel)
+            {
+                _vessel = vessel;
+                _loadedAt = Time.realtimeSinceStartup;
+                if (_known != null && _known.VesselId != vessel.id) _known = null;
+                _isNew = _known != null;
+            }
+
+            if (vessel.pTI != null && Time.realtimeSinceStartup < _loadedAt + KspLooks) return;
+            if (_isNew)
+            {
+                // The same vessel was built again, perhaps from an older version.
+                _isNew = false;
+                FlightGlobals.fetch.SetVesselTarget(Find(_known), true);
+            }
+
+            var now = Describe();
+            if (AreSame(now, _known)) return;
 
             // At first only the pilot tells, so a new navigator does not take the target away.
-            if (_known != null || System.IsPilot) System.MessageSender.SendMessage(order);
-            _known = now;
+            if (_known != null || System.IsPilot)
+            {
+                now.Value = _agreed;
+                _agreed = Text(now);
+                System.MessageSender.SendMessage(now);
+            }
+
+            _known = Describe();
         }
 
         public void Set(AboardOrderMsgData order)
         {
             if (FlightGlobals.ActiveVessel == null || order.VesselId != FlightGlobals.ActiveVessel.id || !IsNavigator && !System.IsPilot) return;
 
+            if (System.IsPilot && !(AreSame(Describe(), _known) && order.Value == _agreed))
+            {
+                // The pilot chose another one, which the navigator did not know yet. It is told again.
+                _known = null;
+                return;
+            }
+
             FlightGlobals.fetch.SetVesselTarget(Find(order), true);
-            // Also when this game does not know the target. Otherwise it would tell the other player to forget it.
-            _known = Text(Describe());
+            _known = Describe();
+            _agreed = Text(order);
+            // KSP could give the vessel an older target after this.
+            _isNew = FlightGlobals.ActiveVessel.pTI != null;
         }
 
-        public void Clear() => _known = null;
+        public void Clear()
+        {
+            _known = null;
+            _agreed = string.Empty;
+            _vessel = null;
+        }
 
         private static AboardOrderMsgData Describe()
         {
@@ -77,6 +128,8 @@ namespace LmpClient.Systems.Aboard
             var part = vessel == null || order.PartFlightId == 0 ? null : CrewSeats.FindPart(vessel, order.PartFlightId);
             return part == null ? vessel : part.Modules.OfType<ITargetable>().FirstOrDefault() ?? vessel;
         }
+
+        private static bool AreSame(AboardOrderMsgData one, AboardOrderMsgData other) => one != null && other != null && Text(one) == Text(other);
 
         private static string Text(AboardOrderMsgData order) => $"{order.Name} {order.TargetVesselId} {order.PartFlightId}";
     }
