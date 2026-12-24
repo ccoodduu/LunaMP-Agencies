@@ -1,3 +1,4 @@
+using LmpClient.Localization;
 using LmpClient.Network;
 using LmpClient.Systems.Aboard;
 using LmpClient.Systems.Lock;
@@ -44,10 +45,10 @@ namespace LmpClient.Systems.Quicksave
             {
                 switch (_step)
                 {
-                    case Step.Leaving: return "Leaving";
-                    case Step.Connecting: return "Waiting for the server";
-                    case Step.Joining: return "Joining again";
-                    default: return "Returning to your place";
+                    case Step.Leaving: return LocalizationContainer.GoBackText.Leaving;
+                    case Step.Connecting: return LocalizationContainer.GoBackText.Connecting;
+                    case Step.Joining: return LocalizationContainer.GoBackText.Joining;
+                    default: return LocalizationContainer.GoBackText.Returning;
                 }
             }
         }
@@ -104,7 +105,7 @@ namespace LmpClient.Systems.Quicksave
             if (_step == Step.None) return;
             if (Time.realtimeSinceStartup - _beganAt > SecondsForAll)
             {
-                QuicksaveSystem.Show("Could not join again by itself", 10);
+                QuicksaveSystem.Show(LocalizationContainer.GoBackText.NotJoined, 10);
                 GiveUp();
                 return;
             }
@@ -183,7 +184,7 @@ namespace LmpClient.Systems.Quicksave
             if ((!vessel || !complete) && InStep < SecondsForTheVessel) return false;
             if (!vessel)
             {
-                QuicksaveSystem.Show("Your vessel is not there. The log says why it did not load.", 10);
+                QuicksaveSystem.Show(LocalizationContainer.GoBackText.NoVessel, 10);
                 return true;
             }
 
@@ -212,7 +213,7 @@ namespace LmpClient.Systems.Quicksave
         {
             if (!HighLogic.LoadedSceneIsEditor || !EditorLogic.fetch || EditorLogic.fetch.ship == null || EditorLogic.fetch.ship.parts.Count == 0) return;
             EditorLogic.fetch.ship.SaveShip().Save(ShipConstruction.GetSavePath(EditorLogic.autoShipName));
-            QuicksaveSystem.Show($"Your craft is saved as {EditorLogic.autoShipName}", 10);
+            QuicksaveSystem.Show(string.Format(LocalizationContainer.GoBackText.CraftSaved, EditorLogic.autoShipName), 10);
         }
     }
 }

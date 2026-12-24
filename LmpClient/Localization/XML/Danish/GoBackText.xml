@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-16"?>
+
+<GoBackText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <Title>Gå tilbage</Title>
+  <YouWant>Du vil gå {1} tilbage, til {2}. Alt siden da går tabt for alle.</YouWant>
+  <Wants>{0} vil gå {1} tilbage, til {2}. Alt siden da går tabt for alle.</Wants>
+  <Seconds>{0} sekunder</Seconds>
+  <Minutes>{0} minutter</Minutes>
+  <WaitingFor>Venter på {0}</WaitingFor>
+  <GoBack>Gå tilbage</GoBack>
+  <Accept>Accepter</Accept>
+  <Decline>Afvis</Decline>
+  <Cancel>Annuller</Cancel>
+  <EverybodyGoesBack>Alle går tilbage. {0}...</EverybodyGoesBack>
+  <Leaving>Forlader spillet</Leaving>
+  <Connecting>Venter på serveren</Connecting>
+  <Joining>Joiner igen</Joining>
+  <Returning>Finder din plads igen</Returning>
+  <GiveUp>Afbryd</GiveUp>
+  <ClockStandsStill>Uret står stille, til alle er tilbage. Venter på {0}</ClockStandsStill>
+  <GoOn>Fortsæt uden dem</GoOn>
+  <NotJoined>Spillet kunne ikke joine igen af sig selv</NotJoined>
+  <NoVessel>Dit fartøj er der ikke. Loggen siger, hvorfor det ikke kunne hentes.</NoVessel>
+  <CraftSaved>Dit fartøj er gemt som {0}</CraftSaved>
+  <HoldKey>Hold {0} nede for at gå tilbage til sidste quicksave</HoldKey>
+  <WantsLast>{0} vil gå tilbage til sidste quicksave</WantsLast>
+  <YouSaved>Du gemte spillet for alle. Hold {1} nede for at komme tilbage hertil.</YouSaved>
+  <Saved>{0} gemte spillet for alle. Hold {1} nede for at komme tilbage hertil.</Saved>
+  <NotSaved>Serveren kunne ikke gemme spillet</NotSaved>
+  <TooSoon>Spillet er lige blevet gemt</TooSoon>
+  <NoQuicksave>Der er ingen quicksave endnu. Lav en med {0}.</NoQuicksave>
+  <Declined>{0} vil ikke gå tilbage</Declined>
+  <NoAnswer>Ingen går tilbage: intet svar fra {0}</NoAnswer>
+  <Withdrawn>{0} vil ikke gå tilbage alligevel</Withdrawn>
+  <SomebodyAway>Kun værten kan gå tilbage nu. Har spillet siden sidste quicksave, men er her ikke: {0}</SomebodyAway>
+  <NotPossible>Serveren kan ikke gå tilbage. Dens vindue siger hvorfor.</NotPossible>
+</GoBackText>

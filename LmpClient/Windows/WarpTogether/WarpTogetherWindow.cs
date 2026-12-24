@@ -1,4 +1,6 @@
 using LmpClient.Base;
+using LmpClient.Localization;
+using LmpClient.Localization.Structures;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.Warp;
 using LmpCommon.Time;
@@ -15,6 +17,7 @@ namespace LmpClient.Windows.WarpTogether
         private const float WindowWidth = 320;
         private const float WindowHeight = 90;
 
+        private static WarpTogetherText Text => LocalizationContainer.WarpTogetherText;
         private static SharedWarp Warp => WarpSystem.Singleton.SharedWarp;
 
         public override bool Display
@@ -27,7 +30,7 @@ namespace LmpClient.Windows.WarpTogether
         protected override void DrawGui()
         {
             GUI.skin = DefaultSkin;
-            WindowRect = FixWindowPos(GUILayout.Window(6740 + MainSystem.WindowOffset, WindowRect, DrawContent, "Warp together", LayoutOptions));
+            WindowRect = FixWindowPos(GUILayout.Window(6740 + MainSystem.WindowOffset, WindowRect, DrawContent, Text.Title, LayoutOptions));
         }
 
         public override void SetStyles()
@@ -49,16 +52,16 @@ namespace LmpClient.Windows.WarpTogether
 
             if (state.State == SharedClockState.Proposed)
             {
-                var target = state.Target > 0 ? $" for {KSPUtil.PrintTime(state.Target - Planetarium.GetUniversalTime(), 2, false)}" : string.Empty;
-                GUILayout.Label($"{(state.Proposer == me ? "You want" : state.Proposer + " wants")} {(state.Physics ? "time to run" : "to warp at")} {state.ProposedRate:0}x{(state.Physics ? " as fast for everybody. Flying goes on" : target)}");
-                GUILayout.Label("Waiting for " + string.Join(", ", state.Missing));
+                GUILayout.Label(string.Format(Wish(state, state.Proposer == me), state.Proposer, state.ProposedRate,
+                    state.Target > 0 ? KSPUtil.PrintTime(state.Target - Planetarium.GetUniversalTime(), 2, false) : string.Empty));
+                GUILayout.Label(string.Format(Text.WaitingFor, string.Join(", ", state.Missing)));
                 GUILayout.BeginHorizontal();
                 if (state.Missing.Contains(me))
                 {
-                    if (GUILayout.Button("Accept")) Warp.Accept();
-                    if (GUILayout.Button("Decline")) Warp.Decline();
+                    if (GUILayout.Button(Text.Accept)) Warp.Accept();
+                    if (GUILayout.Button(Text.Decline)) Warp.Decline();
                 }
-                else if (state.Proposer == me && GUILayout.Button("Cancel"))
+                else if (state.Proposer == me && GUILayout.Button(Text.Cancel))
                 {
                     Warp.Stop();
                 }
@@ -66,13 +69,20 @@ namespace LmpClient.Windows.WarpTogether
             }
             else if (state.State == SharedClockState.Warping)
             {
-                GUILayout.Label($"{(state.Physics ? "Time runs" : "Everybody warps at")} {Warp.Rate:0}x{(state.Physics ? " as fast" : "")}. {(state.Slowest == me ? "You set" : state.Slowest + " sets")} the rate.");
+                GUILayout.Label($"{string.Format(state.Physics ? Text.TimeRuns : Text.Warping, Warp.Rate)} {string.Format(state.Slowest == me ? Text.YouSetRate : Text.SetsRate, state.Slowest)}");
                 if (state.Segment.Rate <= 1)
-                    GUILayout.Label(state.Physics ? "That computer cannot simulate faster." : "The warp goes on when this vessel can: no atmosphere, engine off, no ladder.");
-                if (GUILayout.Button("Stop for all")) Warp.Stop();
+                    GUILayout.Label(state.Physics ? Text.CannotSimulate : Text.CannotWarp);
+                if (GUILayout.Button(Text.Stop)) Warp.Stop();
             }
 
             GUILayout.EndVertical();
+        }
+
+        private static string Wish(SharedClockInfo state, bool isMine)
+        {
+            if (state.Physics) return isMine ? Text.YouWantFasterTime : Text.WantsFasterTime;
+            if (state.Target > 0) return isMine ? Text.YouWantFor : Text.WantsFor;
+            return isMine ? Text.YouWant : Text.Wants;
         }
     }
 }

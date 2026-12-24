@@ -1,4 +1,6 @@
 using LmpClient.Base;
+using LmpClient.Localization;
+using LmpClient.Localization.Structures;
 using LmpClient.Systems.Quicksave;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.Warp;
@@ -17,6 +19,7 @@ namespace LmpClient.Windows.GoBack
         private const float WindowWidth = 320;
         private const float WindowHeight = 90;
 
+        private static GoBackText Text => LocalizationContainer.GoBackText;
         private static QuicksaveSystem System => QuicksaveSystem.Singleton;
         private static bool IsAsked => System.State?.State == GoBackState.Proposed && HighLogic.LoadedScene >= GameScenes.SPACECENTER;
         private static bool ClockStandsStill => SharedWarp.Enabled && WarpSystem.Singleton.SharedWarp.StandsStill;
@@ -30,7 +33,7 @@ namespace LmpClient.Windows.GoBack
         protected override void DrawGui()
         {
             GUI.skin = DefaultSkin;
-            WindowRect = FixWindowPos(GUILayout.Window(6741 + MainSystem.WindowOffset, WindowRect, DrawContent, "Go back", LayoutOptions));
+            WindowRect = FixWindowPos(GUILayout.Window(6741 + MainSystem.WindowOffset, WindowRect, DrawContent, Text.Title, LayoutOptions));
         }
 
         public override void SetStyles()
@@ -57,36 +60,35 @@ namespace LmpClient.Windows.GoBack
         {
             var me = SettingsSystem.CurrentSettings.PlayerName;
             var isMine = state.Proposer == me;
-            GUILayout.Label($"{(isMine ? "You want" : state.Proposer + " wants")} to go back {Ago(state.SecondsAgo)}, to {state.Point.Trim('(', ')')}. " +
-                            "Everything since then is lost for everybody.");
+            GUILayout.Label(string.Format(isMine ? Text.YouWant : Text.Wants, state.Proposer, Ago(state.SecondsAgo), state.Point.Trim('(', ')')));
             var others = state.Missing.Where(p => p != me).ToArray();
-            if (others.Length > 0) GUILayout.Label("Waiting for " + string.Join(", ", others));
+            if (others.Length > 0) GUILayout.Label(string.Format(Text.WaitingFor, string.Join(", ", others)));
             GUILayout.BeginHorizontal();
             if (state.Missing.Contains(me))
             {
-                if (GUILayout.Button(isMine ? "Go back" : "Accept")) System.Accept();
-                if (GUILayout.Button(isMine ? "Cancel" : "Decline")) System.Decline();
+                if (GUILayout.Button(isMine ? Text.GoBack : Text.Accept)) System.Accept();
+                if (GUILayout.Button(isMine ? Text.Cancel : Text.Decline)) System.Decline();
             }
-            else if (isMine && GUILayout.Button("Cancel"))
+            else if (isMine && GUILayout.Button(Text.Cancel))
             {
                 System.Decline();
             }
             GUILayout.EndHorizontal();
         }
 
-        private static string Ago(double seconds) => seconds < 90 ? $"{Math.Round(seconds)} seconds" : $"{Math.Round(seconds / 60)} minutes";
+        private static string Ago(double seconds) => seconds < 90 ? string.Format(Text.Seconds, Math.Round(seconds)) : string.Format(Text.Minutes, Math.Round(seconds / 60));
 
         private static void DrawHomecoming()
         {
-            GUILayout.Label($"Everybody goes back. {System.Homecoming.Status}...");
-            if (GUILayout.Button("Stop this")) System.Homecoming.GiveUp();
+            GUILayout.Label(string.Format(Text.EverybodyGoesBack, System.Homecoming.Status));
+            if (GUILayout.Button(Text.GiveUp)) System.Homecoming.GiveUp();
         }
 
         private static void DrawWaiting()
         {
             var warp = WarpSystem.Singleton.SharedWarp;
-            GUILayout.Label("The clock stands still until everybody is back. Waiting for " + string.Join(", ", warp.State.Missing));
-            if (!warp.State.Missing.Contains(SettingsSystem.CurrentSettings.PlayerName) && GUILayout.Button("Go on without them")) warp.GoOn();
+            GUILayout.Label(string.Format(Text.ClockStandsStill, string.Join(", ", warp.State.Missing)));
+            if (!warp.State.Missing.Contains(SettingsSystem.CurrentSettings.PlayerName) && GUILayout.Button(Text.GoOn)) warp.GoOn();
         }
     }
 }

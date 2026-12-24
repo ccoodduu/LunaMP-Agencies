@@ -1,6 +1,8 @@
 using HarmonyLib;
 using LmpClient.Base;
 using LmpClient.Events;
+using LmpClient.Localization;
+using LmpClient.Localization.Structures;
 using LmpClient.Systems.Quicksave;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.TimeSync;
@@ -71,6 +73,7 @@ namespace LmpClient.Systems.Warp
 
         public double Rate => _plan?.RateAt(TimeSyncSystem.ServerClockSec) ?? 1;
 
+        private static WarpTogetherText Text => LocalizationContainer.WarpTogetherText;
         private static string Me => SettingsSystem.CurrentSettings.PlayerName;
 
         public void Clear()
@@ -126,7 +129,7 @@ namespace LmpClient.Systems.Warp
             var rates = physics ? warp.physicsWarpRates : warp.warpRates;
             if (State.State == SharedClockState.Warping && State.Physics != physics && State.Segment.Rate > 1)
             {
-                System.DisplayMessage("Stop this warp first", 5f);
+                System.DisplayMessage(Text.StopFirst, 5f);
                 return false;
             }
 
@@ -311,25 +314,27 @@ namespace LmpClient.Systems.Warp
             switch (now.State == SharedClockState.Proposed ? SharedClockNotice.None : now.Notice)
             {
                 case SharedClockNotice.None:
-                    if (now.Proposer != Me) System.DisplayMessage($"{now.Proposer} wants {(now.Physics ? "time to run faster" : "to warp")}. Press {GameSettings.TIME_WARP_INCREASE.primary} to accept or {GameSettings.TIME_WARP_STOP.primary} to decline.", 10f);
+                    if (now.Proposer != Me)
+                        System.DisplayMessage(string.Format(now.Physics ? Text.AsksForFasterTime : Text.AsksForWarp, now.Proposer,
+                            GameSettings.TIME_WARP_INCREASE.primary, GameSettings.TIME_WARP_STOP.primary), 10f);
                     break;
                 case SharedClockNotice.Declined:
-                    System.DisplayMessage($"{players} does not want to warp now", 5f);
+                    System.DisplayMessage(string.Format(Text.Declined, players), 5f);
                     break;
                 case SharedClockNotice.NoAnswer:
-                    System.DisplayMessage($"No warp: no answer from {players}", 5f);
+                    System.DisplayMessage(string.Format(Text.NoAnswer, players), 5f);
                     break;
                 case SharedClockNotice.Withdrawn:
-                    System.DisplayMessage($"{players} took back the warp", 5f);
+                    System.DisplayMessage(string.Format(Text.Withdrawn, players), 5f);
                     break;
                 case SharedClockNotice.Stopped:
-                    System.DisplayMessage($"{players} stopped the warp", 5f);
+                    System.DisplayMessage(string.Format(Text.Stopped, players), 5f);
                     break;
                 case SharedClockNotice.Arrived:
-                    System.DisplayMessage("The warp has reached its target", 5f);
+                    System.DisplayMessage(Text.Arrived, 5f);
                     break;
                 case SharedClockNotice.Resumed:
-                    System.DisplayMessage(players == "" ? "Everybody is back" : $"The clock runs again without {players}", 5f);
+                    System.DisplayMessage(players == "" ? Text.EverybodyIsBack : string.Format(Text.RunsWithout, players), 5f);
                     break;
             }
         }

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-16"?>
+
+<WarpTogetherText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <Title>Warp sammen</Title>
+  <YouWant>Du vil warpe med {1:0}x</YouWant>
+  <YouWantFor>Du vil warpe med {1:0}x i {2}</YouWantFor>
+  <Wants>{0} vil warpe med {1:0}x</Wants>
+  <WantsFor>{0} vil warpe med {1:0}x i {2}</WantsFor>
+  <YouWantFasterTime>Du vil lade tiden gå {1:0}x så hurtigt for alle. I kan stadig flyve</YouWantFasterTime>
+  <WantsFasterTime>{0} vil lade tiden gå {1:0}x så hurtigt for alle. I kan stadig flyve</WantsFasterTime>
+  <WaitingFor>Venter på {0}</WaitingFor>
+  <Accept>Accepter</Accept>
+  <Decline>Afvis</Decline>
+  <Cancel>Annuller</Cancel>
+  <Warping>Alle warper med {0:0}x.</Warping>
+  <TimeRuns>Tiden går {0:0}x så hurtigt.</TimeRuns>
+  <YouSetRate>Du bestemmer farten.</YouSetRate>
+  <SetsRate>{0} bestemmer farten.</SetsRate>
+  <CannotSimulate>Den computer kan ikke følge med til mere.</CannotSimulate>
+  <CannotWarp>Warp går videre, når fartøjet kan: ingen atmosfære, motoren slukket, ingen på stigen.</CannotWarp>
+  <Stop>Stop for alle</Stop>
+  <StopFirst>Stop først den warp, der er i gang</StopFirst>
+  <AsksForWarp>{0} vil warpe. Tryk på {1} for at acceptere eller {2} for at afvise.</AsksForWarp>
+  <AsksForFasterTime>{0} vil have tiden til at gå hurtigere. Tryk på {1} for at acceptere eller {2} for at afvise.</AsksForFasterTime>
+  <Declined>{0} vil ikke warpe nu</Declined>
+  <NoAnswer>Ingen warp: intet svar fra {0}</NoAnswer>
+  <Withdrawn>{0} vil ikke warpe alligevel</Withdrawn>
+  <Stopped>{0} stoppede warp</Stopped>
+  <Arrived>Warp er nået frem til målet</Arrived>
+  <EverybodyIsBack>Alle er tilbage</EverybodyIsBack>
+  <RunsWithout>Uret går igen uden {0}</RunsWithout>
+</WarpTogetherText>

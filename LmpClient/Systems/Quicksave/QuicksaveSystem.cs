@@ -1,4 +1,6 @@
 using LmpClient.Base;
+using LmpClient.Localization;
+using LmpClient.Localization.Structures;
 using LmpClient.Systems.Aboard;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.TimeSync;
@@ -31,6 +33,8 @@ namespace LmpClient.Systems.Quicksave
         public GoBackInfo State { get; private set; }
 
         public Homecoming Homecoming { get; } = new Homecoming();
+
+        private static GoBackText Text => LocalizationContainer.GoBackText;
 
         private static string Me => SettingsSystem.CurrentSettings.PlayerName;
 
@@ -77,7 +81,7 @@ namespace LmpClient.Systems.Quicksave
             if (GameSettings.QUICKLOAD.GetKeyDown())
             {
                 _pressedAt = Time.realtimeSinceStartup;
-                Show($"Hold {GameSettings.QUICKLOAD.name} to go back to the last quicksave", HoldSeconds);
+                Show(string.Format(Text.HoldKey, GameSettings.QUICKLOAD.name), HoldSeconds);
             }
 
             if (!GameSettings.QUICKLOAD.GetKey()) _pressedAt = null;
@@ -122,36 +126,36 @@ namespace LmpClient.Systems.Quicksave
 
         private static void Announce(GoBackInfo state, bool isNewProposal)
         {
-            if (isNewProposal && state.Proposer != Me) Show($"{state.Proposer} wants to go back to the last quicksave", 10);
+            if (isNewProposal && state.Proposer != Me) Show(string.Format(Text.WantsLast, state.Proposer), 10);
             var players = string.Join(", ", state.NoticePlayers);
             switch (state.Notice)
             {
                 case QuicksaveNotice.Saved:
-                    Show($"{(players == Me ? "You" : players)} saved the game for everybody. Hold {GameSettings.QUICKLOAD.name} to come back here.", 5);
+                    Show(string.Format(players == Me ? Text.YouSaved : Text.Saved, players, GameSettings.QUICKLOAD.name), 5);
                     break;
                 case QuicksaveNotice.NotSaved:
-                    Show("The server could not save the game", 5);
+                    Show(Text.NotSaved, 5);
                     break;
                 case QuicksaveNotice.TooSoon:
-                    Show("The game was saved a moment ago", 3);
+                    Show(Text.TooSoon, 3);
                     break;
                 case QuicksaveNotice.NoQuicksave:
-                    Show($"There is no quicksave yet. {GameSettings.QUICKSAVE.name} makes one.", 5);
+                    Show(string.Format(Text.NoQuicksave, GameSettings.QUICKSAVE.name), 5);
                     break;
                 case QuicksaveNotice.Declined:
-                    Show($"{players} does not want to go back", 5);
+                    Show(string.Format(Text.Declined, players), 5);
                     break;
                 case QuicksaveNotice.NoAnswer:
-                    Show($"Nobody goes back: no answer from {players}", 5);
+                    Show(string.Format(Text.NoAnswer, players), 5);
                     break;
                 case QuicksaveNotice.Withdrawn when players != Me:
-                    Show($"{players} does not want to go back any more", 5);
+                    Show(string.Format(Text.Withdrawn, players), 5);
                     break;
                 case QuicksaveNotice.SomebodyAway:
-                    Show($"Only the host can go back now. Not here, but played since the quicksave: {players}", 8);
+                    Show(string.Format(Text.SomebodyAway, players), 8);
                     break;
                 case QuicksaveNotice.NotPossible:
-                    Show("The server cannot go back. Its window says why.", 5);
+                    Show(Text.NotPossible, 5);
                     break;
             }
         }
