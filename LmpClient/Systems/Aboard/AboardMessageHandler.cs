@@ -36,6 +36,9 @@ namespace LmpClient.Systems.Aboard
                 case AboardOrderMsgData order when order.Kind == OrderKind.Target:
                     System.Target.Set(order);
                     break;
+                case AboardOrderMsgData order when order.Kind == OrderKind.Stage && !System.IsPilot:
+                    System.Orders.ShowStages(order);
+                    break;
                 case AboardOrderMsgData order:
                     System.Orders.Obey(order);
                     break;

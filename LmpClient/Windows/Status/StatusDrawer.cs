@@ -26,6 +26,7 @@ using LmpClient.Windows.Systems;
 using LmpClient.Windows.Vessels;
 using LmpCommon;
 using System;
+using System.Linq;
 using UnityEngine;
 
 namespace LmpClient.Windows.Status
@@ -236,7 +237,8 @@ namespace LmpClient.Windows.Status
         private static void DrawRoles(string playerName)
         {
             var aboard = AboardSystem.Singleton;
-            if (!aboard.Others.ContainsKey(playerName)) return;
+            // A player whose game hangs does not count as aboard, and the pilot can still take the roles back.
+            if (!aboard.Others.ContainsKey(playerName) && !(aboard.IsPilot && AboardRoles.ToGive.Any(r => aboard.Roles.PlayerWith(r) == playerName))) return;
             if (!aboard.IsPilot && aboard.Pilot != playerName)
             {
                 foreach (var role in AboardRoles.ToGive)

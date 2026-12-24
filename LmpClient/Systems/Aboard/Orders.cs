@@ -23,6 +23,12 @@ namespace LmpClient.Systems.Aboard
         private readonly Dictionary<string, AboardOrderMsgData> _fields = new Dictionary<string, AboardOrderMsgData>();
         private readonly Dictionary<string, KeyValuePair<AboardOrderMsgData, double>> _pumped = new Dictionary<string, KeyValuePair<AboardOrderMsgData, double>>();
 
+        private const KSPActionGroup GroupsOfTheEngineer = KSPActionGroup.Custom01 | KSPActionGroup.Custom02 | KSPActionGroup.Custom03 |
+            KSPActionGroup.Custom04 | KSPActionGroup.Custom05 | KSPActionGroup.Custom06 | KSPActionGroup.Custom07 | KSPActionGroup.Custom08 |
+            KSPActionGroup.Custom09 | KSPActionGroup.Custom10 | KSPActionGroup.Gear | KSPActionGroup.Light | KSPActionGroup.Abort;
+
+        private const string OtherStages = "other stages";
+
         /// <summary>
         /// The valves that this player switched, and when
         /// </summary>
@@ -36,7 +42,46 @@ namespace LmpClient.Systems.Aboard
         public static bool AreNeededFor(Vessel vessel) => VesselCommon.IsSpectating && vessel != null && vessel == FlightGlobals.ActiveVessel &&
                                                           System.Roles.IsOwn(AboardRole.Engineer);
 
-        public void Stage() => System.MessageSender.SendMessage(Create(OrderKind.Stage));
+        public static bool IsOfTheEngineer(KSPActionGroup group) => (GroupsOfTheEngineer & group) != 0;
+
+        /// <summary>
+        /// The pilot's game only drops the stage that the engineer sees
+        /// </summary>
+        public void Stage()
+        {
+            var order = Create(OrderKind.Stage);
+            order.Index = FlightGlobals.ActiveVessel.currentStage;
+            order.Value = NextStage(FlightGlobals.ActiveVessel);
+            System.MessageSender.SendMessage(order);
+        }
+
+        private static string NextStage(Vessel vessel) =>
+            string.Join(" ", vessel.parts.Where(p => p.stagingOn && p.inverseStage == vessel.currentStage - 1).Select(p => p.flightID).OrderBy(id => id).ToArray());
+
+        /// <summary>
+        /// The pilot tells the stages. The own ones can be different, because dragging them is not told to the others.
+        /// </summary>
+        public void ShowStages(AboardOrderMsgData order)
+        {
+            var vessel = FlightGlobals.ActiveVessel;
+            if (vessel == null || vessel.id != order.VesselId || !System.Roles.IsOwn(AboardRole.Engineer)) return;
+
+            foreach (var stage in order.Value.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Select(s => s.Split(':')))
+                if (CrewSeats.FindPart(vessel, uint.Parse(stage[0])) is Part part) part.inverseStage = int.Parse(stage[1]);
+            // As KSP does it for a vessel that the player switches to
+            vessel.ClearStaging();
+            vessel.currentStage = order.Index;
+            vessel.ResumeStaging();
+            if (order.Name == OtherStages)
+                LunaScreenMsg.PostScreenMessage($"Nothing was dropped, because {order.PlayerName} has other stages. You see them now, so press again.", 5f, ScreenMessageStyle.UPPER_CENTER);
+        }
+
+        public void ChangePriority(Part part, int offset)
+        {
+            var order = Create(OrderKind.Priority, part);
+            order.Index = offset;
+            System.MessageSender.SendMessage(order);
+        }
 
         public void Toggle(KSPActionGroup group)
         {
@@ -113,6 +158,19 @@ namespace LmpClient.Systems.Aboard
 
         #region Pilot
 
+        /// <summary>
+        /// All stages, for the engineer, who sees and presses the same ones then
+        /// </summary>
+        public void TellStages(string whyNothing = null)
+        {
+            var vessel = FlightGlobals.ActiveVessel;
+            var order = Create(OrderKind.Stage);
+            order.Index = vessel.currentStage;
+            order.Name = whyNothing;
+            order.Value = string.Join(" ", vessel.parts.Where(p => p.stagingOn).Select(p => $"{p.flightID}:{p.inverseStage}").ToArray());
+            System.MessageSender.SendMessage(order);
+        }
+
         public void Obey(AboardOrderMsgData order)
         {
             var vessel = FlightGlobals.ActiveVessel;
@@ -134,16 +192,24 @@ namespace LmpClient.Systems.Aboard
         {
             if (order.Kind == OrderKind.Stage)
             {
+                if (order.Index != vessel.currentStage || order.Value != NextStage(vessel))
+                {
+                    LunaScreenMsg.PostScreenMessage($"{order.PlayerName} sees other stages, so nothing was dropped.", 5f, ScreenMessageStyle.UPPER_CENTER);
+                    System.Orders.TellStages(OtherStages);
+                    return;
+                }
+
                 // As FlightInputHandler does with the key
                 if (!vessel.ActionControlBlocked(KSPActionGroup.Stage)) StageManager.ActivateNextStage();
                 vessel.ActionGroups.ToggleGroup(KSPActionGroup.Stage);
                 LunaScreenMsg.PostScreenMessage($"{order.PlayerName}: next stage", 3f, ScreenMessageStyle.UPPER_CENTER);
+                System.Orders.TellStages();
                 return;
             }
 
             if (order.Kind == OrderKind.ActionGroup)
             {
-                vessel.ActionGroups.ToggleGroup((KSPActionGroup)order.Index);
+                if (IsOfTheEngineer((KSPActionGroup)order.Index)) vessel.ActionGroups.ToggleGroup((KSPActionGroup)order.Index);
                 return;
             }
 
@@ -170,6 +236,10 @@ namespace LmpClient.Systems.Aboard
                     break;
                 case OrderKind.Flow:
                     if (part.Resources.Get(order.Name) is PartResource tank) tank.flowState = bool.Parse(order.Value);
+                    break;
+                case OrderKind.Priority:
+                    if (order.Index == 0) part.ResetPri();
+                    else part.ChangeResourcePriority(order.Index);
                     break;
                 case OrderKind.Pump:
                     var other = CrewSeats.FindPart(vessel, order.FromPartFlightId);

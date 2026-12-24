@@ -28,7 +28,10 @@ namespace LmpClient.Harmony
         {
             if (VesselActionGroup.IsReceived || !Orders.AreNeededFor(__instance.v)) return true;
             // KSP toggles this group after it dropped a stage. The pilot's game does it there.
-            if (group != KSPActionGroup.Stage) AboardSystem.Singleton.Orders.Toggle(group);
+            if (group == KSPActionGroup.Stage) return false;
+            // LMP switches others by itself, such as SAS after the vessel was built again.
+            if (!Orders.IsOfTheEngineer(group)) return true;
+            AboardSystem.Singleton.Orders.Toggle(group);
             return false;
         }
     }
@@ -40,13 +43,7 @@ namespace LmpClient.Harmony
         private static bool Prefix(Part ___part, PartModule ___partModule, BaseEvent ___evt)
         {
             if (___part == null || ___evt == null || !Orders.AreNeededFor(___part.vessel)) return true;
-
-            // KSP presses the button on the opposite parts as well, unless their menus are open.
             AboardSystem.Singleton.Orders.Press(___part, ___partModule, ___evt);
-            if (___partModule == null || UIPartActionController.Instance.ItemListContainsCounterparts(___part)) return false;
-            var index = ___part.Modules.IndexOf(___partModule);
-            foreach (var opposite in ___part.symmetryCounterparts)
-                if (index < opposite.Modules.Count) AboardSystem.Singleton.Orders.Press(opposite, opposite.Modules[index], ___evt);
             return false;
         }
     }
@@ -89,7 +86,31 @@ namespace LmpClient.Harmony
         [HarmonyPrefix]
         private static void Prefix(PartResource resource, double amount, Part other)
         {
-            if (amount > 0 && other != null && Orders.AreNeededFor(resource.part.vessel)) AboardSystem.Singleton.Orders.Pump(resource, amount, other);
+            // An intake or a drill fills its own part this way.
+            if (amount > 0 && other != null && other != resource.part && Orders.AreNeededFor(resource.part.vessel)) AboardSystem.Singleton.Orders.Pump(resource, amount, other);
+        }
+    }
+
+    /// <summary>
+    /// Which tank is emptied first. It also changes here, so the menu shows it.
+    /// </summary>
+    [HarmonyPatch(typeof(Part), nameof(Part.ChangeResourcePriority))]
+    public class Part_ChangeResourcePriority_Ordered
+    {
+        [HarmonyPrefix]
+        private static void Prefix(Part __instance, int offset)
+        {
+            if (Orders.AreNeededFor(__instance.vessel)) AboardSystem.Singleton.Orders.ChangePriority(__instance, offset);
+        }
+    }
+
+    [HarmonyPatch(typeof(Part), nameof(Part.ResetPri))]
+    public class Part_ResetPri_Ordered
+    {
+        [HarmonyPrefix]
+        private static void Prefix(Part __instance)
+        {
+            if (Orders.AreNeededFor(__instance.vessel)) AboardSystem.Singleton.Orders.ChangePriority(__instance, 0);
         }
     }
 }
