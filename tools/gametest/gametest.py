@@ -602,8 +602,9 @@ def looks_the_same(owner, watcher, kerbal, what, **expected):
     try:
         wait(what, 15, same, watcher)
     except TimeoutError as error:
-        place = {name: see(owner, kerbal)[name] for name in ("lat", "lon", "alt", "situation")}
-        raise TimeoutError(f"{error}: expected {expected}, seen {json.dumps(seen)}, at {place}") from None
+        places = {game.name: [[v[key] for key in ("name", "active", "loaded", "packed", "lat", "lon", "alt", "situation", "control", "update")]
+                              for v in game.send("dump")["vessels"]] for game in (owner, watcher)}
+        raise TimeoutError(f"{error}: expected {expected}, seen {json.dumps(seen)}, vessels {json.dumps(places)}") from None
     print(f"     {what}: {seen[watcher.name]['clip']}", flush=True)
 
 
@@ -4645,11 +4646,18 @@ def buildings(games):
         place, fuel = go_in(visitor, building)
         is_inside(visitor, building)
         print(f"     {watcher.name} sees {waits_at_door(watcher, visitor, mine, building)['tag']['text']!r}", flush=True)
+        if building == "VehicleAssembly":
+            time.sleep(40)  # nothing comes from the VAB, and the kerbal must not go anywhere
+            waiting = see(watcher, mine)
+            print(f"     40 s later: loaded {waiting['loaded']}, {meters(waiting, place):.2f} m from its place, {waiting['srfSpeed']:.2f} m/s")
+            if not waiting["loaded"] or meters(waiting, place) > 0.5 or waiting["srfSpeed"] > 0.1:
+                raise AssertionError(f"the kerbal does not wait at the door: {json.dumps(waiting)}")
         watcher.send("switch", mine)
         time.sleep(2)
         if not watcher.send("status")["spectating"] or see(watcher, mine)["control"] != f"Player{visitor.name}":
             raise AssertionError(f"{watcher.name} took the kerbal of {visitor.name}: {see(watcher, mine)}")
         watcher.send("switch", theirs)
+        wait(f"{watcher.name} has its own kerbal again", 10, lambda: active(watcher)["id"] == theirs and active(watcher)["control"] == f"Player{watcher.name}", watcher)
         left = time.time()
         visitor.send("leavebuilding")
         came_out(visitor, watcher, mine, place, fuel)
