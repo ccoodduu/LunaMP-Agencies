@@ -29,7 +29,6 @@ namespace LmpClient.Localization
         public static ButtonTooltips ButtonTooltips = new ButtonTooltips();
         public static UpdateWindowText UpdateWindowText = new UpdateWindowText();
         public static CompatibleDialogText CompatibleDialogText = new CompatibleDialogText();
-        public static RevertDialogText RevertDialogText = new RevertDialogText();
         public static ServerListFiltersText ServerListFiltersText = new ServerListFiltersText();
         public static LogbookWindowText LogbookWindowText = new LogbookWindowText();
         public static SteamText SteamText = new SteamText();
@@ -94,7 +93,6 @@ namespace LmpClient.Localization
             LoadWindowTexts(language, ref ButtonTooltips);
             LoadWindowTexts(language, ref UpdateWindowText);
             LoadWindowTexts(language, ref CompatibleDialogText);
-            LoadWindowTexts(language, ref RevertDialogText);
             LoadWindowTexts(language, ref ServerListFiltersText);
             LoadWindowTexts(language, ref LogbookWindowText);
             LoadWindowTexts(language, ref SteamText);
@@ -130,7 +128,6 @@ namespace LmpClient.Localization
                 LunaXmlSerializer.WriteToXmlFile(ButtonTooltips, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(ButtonTooltips)}.xml"));
                 LunaXmlSerializer.WriteToXmlFile(UpdateWindowText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(UpdateWindowText)}.xml"));
                 LunaXmlSerializer.WriteToXmlFile(CompatibleDialogText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(CompatibleDialogText)}.xml"));
-                LunaXmlSerializer.WriteToXmlFile(RevertDialogText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(RevertDialogText)}.xml"));
                 LunaXmlSerializer.WriteToXmlFile(ServerListFiltersText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(ServerListFiltersText)}.xml"));
                 LunaXmlSerializer.WriteToXmlFile(LogbookWindowText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(LogbookWindowText)}.xml"));
                 LunaXmlSerializer.WriteToXmlFile(SteamText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(SteamText)}.xml"));

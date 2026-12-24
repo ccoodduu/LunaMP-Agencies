@@ -25,11 +25,10 @@ namespace LmpClient.Systems.Agency
         private static DateTime nextQuote;
         private static string editorQuoteHash;
         private static PendingLaunch pending;
-        private static bool resumeLaunch, resumeRevert;
-        private static Guid pendingRevert;
+        private static bool resumeLaunch;
+        /// <summary>The launch that the player asked for before starts only now, after the server has confirmed it.</summary>
+        internal static bool IsResumingLaunch => resumeLaunch;
         private static DateTime settlementDeadline;
-        private static EditorFacility revertFacility;
-        private static bool revertToLaunch;
         private static readonly HashSet<Guid> settling = new HashSet<Guid>();
         /// <summary>Kerbals on EVA that the server did not accept. It does not know them, so it cannot settle their recovery or boarding.</summary>
         private static readonly HashSet<Guid> refusedKerbals = new HashSet<Guid>();
@@ -592,26 +591,6 @@ namespace LmpClient.Systems.Agency
         {
             lock (stateLock) return snapshot?.Vessels?.FirstOrDefault(v => v.VesselId == id);
         }
-        internal static bool BeginRevert(EditorFacility facility, bool toLaunch)
-        {
-            if (MainSystem.NetworkState >= ClientState.Connected && !SettingsSystem.ServerSettings.CanRevert)
-            {
-                resumeRevert = false;
-                LatestStatus = "Reverting is disabled by the server.";
-                Diagnostics.PlaytestDiagnostics.Write("client.revert.denied", () => $"toLaunch={toLaunch} reason=server-policy");
-                return false;
-            }
-            if (!Enabled || resumeRevert) { resumeRevert = false; return true; }
-            if (pendingRevert != Guid.Empty || !Ready || !FlightGlobals.ActiveVessel) return false;
-            var paid = PaidVessel(FlightGlobals.ActiveVessel.id);
-            var launches = paid?.Parts?.Select(p => p.LaunchId).Where(id => id != Guid.Empty).Distinct().ToArray();
-            if (launches == null || launches.Length != 1) { LatestStatus = "This craft has no single eligible launch to revert."; return false; }
-            revertFacility = facility; revertToLaunch = toLaunch;
-            pendingRevert = Send(new EconomyCommand { Operation = toLaunch ? EconomyOperation.RevertLaunch : EconomyOperation.Revert,
-                LaunchId = launches[0], VesselId = FlightGlobals.ActiveVessel.id });
-            settlementDeadline = DateTime.UtcNow.AddSeconds(45);
-            LatestStatus = "Checking revert eligibility..."; return false;
-        }
         internal static Guid Recover(EconomyCommand command) => IsRefused(command.VesselId) ? Guid.Empty : Send(command);
         internal static void Tick()
         {
@@ -692,7 +671,7 @@ namespace LmpClient.Systems.Agency
             if (result.Operation == EconomyOperation.Recover)
             {
                 if (!result.Success) { RecoveryDisconnect(result.Reason); return; }
-                lock (stateLock) { settling.Remove(result.VesselId); if (settling.Count == 0 && pendingRevert == Guid.Empty) settlementDeadline = default(DateTime); }
+                lock (stateLock) { settling.Remove(result.VesselId); if (settling.Count == 0) settlementDeadline = default(DateTime); }
             }
             if (result.RecoveryRequired) { RecoveryDisconnect(result.Reason); return; }
             // Only the answer for a kerbal on EVA has the vessel as its request. A flag or an asteroid is refused too, but nobody asked for it.
@@ -708,16 +687,6 @@ namespace LmpClient.Systems.Agency
                 if (!result.Success) { RecoveryDisconnect(result.Reason); return; }
                 lock (stateLock) bindings.Remove(result.VesselId);
                 pending = null; InputLockManager.RemoveControlLock(LaunchLock); return;
-            }
-            if (pendingRevert != Guid.Empty && result.RequestId == pendingRevert)
-            {
-                pendingRevert = Guid.Empty;
-                lock (stateLock) { if (settling.Count == 0) settlementDeadline = default(DateTime); }
-                if (result.Success)
-                {
-                    RecoveryDisconnect("Revert completed. Reconnect to load the authoritative saved state.");
-                }
-                return;
             }
             if (pending == null || result.RequestId != pending.Request || result.Operation != EconomyOperation.PrepareLaunch) return;
             // A refused stock launch (for example the last unit went to another launch) falls back to normal pricing on the next quote.
@@ -757,7 +726,7 @@ namespace LmpClient.Systems.Agency
             settlementDeadline = default(DateTime);
             boarding = null; InputLockManager.RemoveControlLock(BoardingLock);
             splitting = null; splitQueue.Clear(); splitBytes = 0; InputLockManager.RemoveControlLock(SplitLock);
-            pending = null; pendingRevert = Guid.Empty; resumeLaunch = resumeRevert = false; EditorQuote = null; EditorVoucher = null; LatestStatus = null;
+            pending = null; resumeLaunch = false; EditorQuote = null; EditorVoucher = null; LatestStatus = null;
             EditorStock = null; EditorBlueprintNeedsSave = false; EditorBlueprintOversizeBytes = 0; blueprintCheckKey = null; blueprintRecheck = true;
             buildRequest = saveRequest = Guid.Empty; buildDeadline = saveDeadline = default(DateTime);
             loadRequest = Guid.Empty; loadDeadline = default(DateTime); loadFingerprint = null; loadScene = default(GameScenes); loadConfirmed = false;

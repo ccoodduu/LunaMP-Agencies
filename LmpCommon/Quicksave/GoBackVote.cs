@@ -6,7 +6,7 @@ namespace LmpCommon.Quicksave
 {
     public enum GoBackState { Idle, Proposed, GoingBack }
 
-    public enum QuicksaveNotice { None, Saved, NotSaved, TooSoon, NoQuicksave, Declined, NoAnswer, Withdrawn, NotPossible, SomebodyAway }
+    public enum QuicksaveNotice { None, Saved, NotSaved, TooSoon, NoQuicksave, Declined, NoAnswer, Withdrawn, NotPossible, SomebodyAway, NoLaunch, OtherQuestion }
 
     /// <summary>
     /// What the players know about going back. A higher revision replaces a lower one.
@@ -17,6 +17,12 @@ namespace LmpCommon.Quicksave
         /// The reason of the disconnection starts with this. The message about going back could get lost just before the connection ends.
         /// </summary>
         public const string Farewell = "The server goes back to ";
+
+        /// <summary>
+        /// The game and the server know so many launches of each player. After a revert somebody can sit in an older flight again, and the
+        /// last launch may have been refused.
+        /// </summary>
+        public const int KnownLaunches = 3;
 
         public int Revision;
         public GoBackState State;
@@ -31,6 +37,10 @@ namespace LmpCommon.Quicksave
         public string Point = "";
         /// <summary>How long ago the point was made, in real seconds</summary>
         public double SecondsAgo;
+        /// <summary>The number of the launch that the point was made for, or 0</summary>
+        public int Launch;
+        /// <summary>Players come back to these vessels since the last time that the server went back</summary>
+        public Guid[] Awaited = new Guid[0];
     }
 
     /// <summary>
@@ -116,6 +126,7 @@ namespace LmpCommon.Quicksave
         private void End(QuicksaveNotice notice, params string[] players)
         {
             State = GoBackState.Idle;
+            Proposer = "";
             Tell(notice, players);
         }
     }

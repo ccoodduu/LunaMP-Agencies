@@ -22,16 +22,52 @@ screenshots are not in it. An empty folder is, because an agency with an empty f
 
 - F5 makes a point "quicksave by A" (at most one per 10 s, the last five are kept). Everybody reads that A saved.
 - Holding F9 for a second proposes to go back to the last quicksave. The others get a window: who asks, how many minutes back, Accept
-  and Decline. As with a warp everybody must accept; a decline or 30 seconds without an answer ends it. A player who is alone
-  gets the window too, and confirms. KSP's own quicksave and quickload stay off, also in its menus.
+  and Decline. After going back the minutes count from there, not from when the file was written. As with a warp everybody must accept;
+  a decline or 30 seconds without an answer ends it. A player who is alone gets the window too, and confirms. KSP's own quicksave and quickload stay off, also in its menus.
 - **Nobody loses work without being asked.** When somebody has played since the quicksave and is not in the game now, F9 says who, and only
   the host can go back. Somebody who leaves before answering ends the question.
 - All games leave to the main menu, join again by themselves and return to the vessel or scene in which the player was at the time of the
-  point. Who flew a vessel flies it again, and everybody is the same kerbal. An unsaved craft in the editor is saved as KSP's
-  "Auto-Saved Ship", and its builder comes back to the space center. The same happens to players when the host types `/goback`.
+  point. Who flew a vessel flies it again, and everybody is the same kerbal. An open craft in the editor is saved as
+  "Unfinished" with its name, and its builder comes back to the space center. The same happens to players when the host types `/goback`.
 - **The clock stands still** until everybody is back: a lander 10 seconds before the ground is still there. A window says who is
   missing. It ends after 2 minutes at the latest, because a game with many mods needs one to join and load a flight, or
   when somebody who is back presses "Go on without them".
+
+## Reverting a launch
+
+KSP's *Revert to launch* and *Revert to VAB/SPH*, in the pause menu and in the window after a crash, are a question to go back to the moment
+before that launch. Everything about F9 holds: the window says who asks, for which launch and how long ago it was, everybody must accept, a player who is alone
+confirms, and only the host can go back when somebody has played since and is not there.
+
+- **To launch**: whoever reverts launches the same craft with the same crew again, and sits on the pad. The launch is paid once, because going
+  back returned the money. **To VAB/SPH**: that player is in the editor with the craft and its crew, and the launch never happened: funds,
+  crew, contracts and milestones are as before. The others return to where they were at that moment. The clock waits for all.
+- The buttons are there in every flight with the vessel of one of the player's last three launches, also after going back or after a visit to
+  the space center. Three, because after a revert somebody can sit in an older flight again.
+- `CanRevert` in `GameplaySettings.xml` decides, on every difficulty. It is on by default, also for Hard, and does not make a difficulty `Custom`.
+- When only the reverting player has done anything since the launch, the others are asked nevertheless. They have to load the game again too.
+
+**The point.** The game tells the server right before it starts to load the flight. KSP pays for the rocket, takes the crew and creates the vessel only
+after loading. The server asks all games for their vessels and places as for F5, but waits only one second, and not for the one that is
+launching. A launch costs the server about as much as the backup that it makes every 30 seconds anyway. It keeps the last three launches of each player
+for a day. The present before a vote to revert stays for two hours as "(before reverting)", because people revert often. When the host types
+`/goback` to such a point, the present stays for a week like before.
+
+**Half a launch.** The crew, the vessel and the price reach the server one after the other, within some seconds. A point from between them would have the
+crew and the funds gone for nothing. `LaunchesUnderWay` knows from the message above who is launching. Every save, also F5 and the one every 15 minutes,
+waits up to 10 seconds until such a launch is complete. For the player's own launch there is no waiting: when a piece of it arrives before the point is
+written, or another launch is still half done then, there is no point, and who presses the button reads that.
+
+**A craft on the launch pad.** KSP recovers what stands where a rocket is launched. LMP leaves out the vessels that somebody controls, but after going
+back nobody controls anything until the games are back. So the server tells which vessels its players are coming back to, and a launch
+leaves those alone while anybody is on the way.
+
+**The launch is known by a number** that the game chooses and the server writes into `RestorePoint.txt`, so nobody goes back to the wrong one when
+a point is missing. The game itself remembers the craft, the crew, the launch site and the flag. So a revert needs the same run of KSP, as without multiplayer. A launch
+that repeats an old one makes no new point: the old one is still right, and players who still load would have no place in a new one.
+
+LMP's own way to revert, which took one vessel out of a universe that went on, is gone, and with it what waited for its end: the reports
+of milestones, funds and science.
 
 ## Who decides
 
@@ -92,7 +128,7 @@ Windows: it waited for a loop that does not end.
 
 A new group `Quicksave`, in the channel of the vessels, so a place arrives after the vessels that belong to it:
 
-- Client: `Request` (ready, save, propose, accept, decline) and `Place`.
+- Client: `Request` (ready, save, propose, accept, decline; launch and revert with the number of the launch and the name of the craft) and `Place`.
 - Server: `Capture` ("send your vessels and your place"), `State` (always the whole vote, with a revision that only rises, the point, and
   a notice such as "A saved" or "B declined"; also "going back, join again"), and `Place` ("this is where you were").
 

@@ -78,7 +78,7 @@ namespace Server.Settings
                     break;
             }
 
-            return typeof(GameplaySettingsDefinition).GetProperties()
+            return typeof(GameplaySettingsDefinition).GetProperties().Where(p => p.Name != nameof(GameplaySettingsDefinition.CanRevert))
                 .Select(p => new
                 {
                     value = p.GetValue(GameplaySettings.SettingsStore).ToString(),

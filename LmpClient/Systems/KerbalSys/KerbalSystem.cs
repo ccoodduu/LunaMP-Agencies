@@ -69,7 +69,6 @@ namespace LmpClient.Systems.KerbalSys
             GameEvents.onKerbalLevelUp.Add(KerbalEvents.KerbalLevelUp);
             GameEvents.onKerbalStatusChanged.Add(KerbalEvents.StatusChange);
             GameEvents.onKerbalTypeChanged.Add(KerbalEvents.TypeChange);
-            RevertEvent.onReturningToEditor.Add(KerbalEvents.ReturningToEditor);
             RemoveEvent.onLmpTerminatedVessel.Add(KerbalEvents.OnVesselTerminated);
             RemoveEvent.onLmpRecoveredVessel.Add(KerbalEvents.OnVesselRecovered);
             RemoveEvent.onLmpDestroyVessel.Add(KerbalEvents.OnVesselWillDestroy);
@@ -86,7 +85,6 @@ namespace LmpClient.Systems.KerbalSys
             VesselAssemblyEvent.onVesselValidationBeforAssembly.Remove(KerbalEvents.ValidationBeforeAssembly);
             GameEvents.onKerbalStatusChanged.Remove(KerbalEvents.StatusChange);
             GameEvents.onKerbalTypeChanged.Remove(KerbalEvents.TypeChange);
-            RevertEvent.onReturningToEditor.Remove(KerbalEvents.ReturningToEditor);
             RemoveEvent.onLmpTerminatedVessel.Remove(KerbalEvents.OnVesselTerminated);
             RemoveEvent.onLmpRecoveredVessel.Remove(KerbalEvents.OnVesselRecovered);
             RemoveEvent.onLmpDestroyVessel.Remove(KerbalEvents.OnVesselWillDestroy);

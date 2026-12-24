@@ -8,8 +8,9 @@ namespace Server.Settings.Definition
     {
         //General options
 
-        [XmlComment(Value = "Allow reverting to launch or the editor. Also enforced for agency economy settlements.")]
-        public bool CanRevert { get; set; }
+        [XmlComment(Value = "Players may revert to launch or to the editor. Everybody has to agree, because all go back to the moment before the launch. " +
+                            "This counts on every difficulty and does not make it Custom")]
+        public bool CanRevert { get; set; } = true;
 
         [XmlComment(Value = "Missing Crews Respawn")]
         public bool MissingCrewsRespawn { get; set; }
@@ -289,7 +290,7 @@ namespace Server.Settings.Definition
 
         public void SetHard()
         {
-            CanRevert = false;
+            CanRevert = true;
             MissingCrewsRespawn = false;
             RespawnTime = 2f;
             AutoHireCrews = false;

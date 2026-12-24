@@ -95,23 +95,6 @@ namespace LmpClient.Systems.KerbalSys
         }
 
         /// <summary>
-        /// When returning to editor force all kerbals as available.
-        /// Bear in mind that we will NOT have the kerbal lock!
-        /// </summary>
-        public void ReturningToEditor(EditorFacility data)
-        {
-            if (FlightGlobals.ActiveVessel == null || VesselCommon.IsSpectating) return;
-
-            //Force setting the kerbals as available as when reverting their status will be "assigned"
-            var kerbals = FlightGlobals.ActiveVessel.GetVesselCrew();
-            foreach (var kerbal in kerbals)
-            {
-                System.SetKerbalStatusWithoutTriggeringEvent(kerbal, ProtoCrewMember.RosterStatus.Available);
-                System.MessageSender.SendKerbal(kerbal);
-            }
-        }
-
-        /// <summary>
         /// Force setting the kerbals as missing in a terminated vessel. We are sure that we have the locks as this event is triggered by LMP
         /// </summary>
         public void OnVesselTerminated(ProtoVessel terminatedVessel)
