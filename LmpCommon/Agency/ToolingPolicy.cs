@@ -56,6 +56,8 @@ namespace LmpCommon.Agency
     /// <summary>Pure pricing of physical-part multisets. Inventory is always full price.</summary>
     public static class ToolingPolicy
     {
+        /// <summary>The part of a kerbal on EVA. KSP has one for every suit.</summary>
+        public static bool IsKerbal(string partName) => partName != null && partName.StartsWith("kerbalEVA", StringComparison.Ordinal);
         public const int MaxParts = 2048;
         public const int MaxCargo = 2048;
         public const int MaxDesigns = 512;
