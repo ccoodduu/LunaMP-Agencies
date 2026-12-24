@@ -6911,7 +6911,8 @@ def kk_career(games):
         raise AssertionError(f"a rocket of 130 t may start with the first launch pad of a career: {checks}")
     to_space_center(player)
 
-    def launched_and_recovered(away):
+    def launched_and_recovered(away, milestones=False):
+        before = player.send("agency")["funds"]
         launch_from_editor(player, "VAB/Jumping Flea.craft", pad)
         player.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
         wait("A has the vessel on the ground", 60, lambda: not active(player)["packed"], player)
@@ -6925,11 +6926,13 @@ def kk_career(games):
         player.until("space center", 60, in_space_center)
         time.sleep(5)
         after = {game.name: game.send("agency")["funds"] for game in games}
-        print(f"     funds: {start[player.name]:.0f} at first, {paid:.0f} after the launch, {after[player.name]:.0f} after the recovery {away} m away")
-        if paid >= start[player.name] or abs(after[player.name] - start[player.name]) > 1 or after[other.name] != start[other.name]:
-            raise AssertionError(f"wrong funds: {start}, {paid}, {after}")
+        print(f"     funds: {before:.0f} at first, {paid:.0f} after the launch, {after[player.name]:.0f} after the recovery {away} m away{' with milestones' * milestones}")
+        earned = after[player.name] - before
+        if paid >= before or earned < -1 or earned > 1 and not milestones or after[other.name] != start[other.name]:
+            raise AssertionError(f"wrong funds: {before}, {paid}, {after}")
 
     launched_and_recovered(0)
+    launched_and_recovered(300, milestones=True)
     launched_and_recovered(300)
     level = player.send("upgradeall", "all")
     time.sleep(5)
