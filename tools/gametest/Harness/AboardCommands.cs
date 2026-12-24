@@ -74,18 +74,19 @@ namespace LmpTestHarness
         /// </summary>
         public static object ToHatch(string[] args)
         {
-            var hatch = PartToBoard(args[0]).airlock;
+            var hatch = PartToBoard(args).airlock;
             FlightGlobals.ActiveVessel.SetPosition(hatch.position + hatch.forward * 1.5f);
             FlightGlobals.ActiveVessel.SetWorldVelocity(Vector3d.zero);
             return null;
         }
 
-        private static Part PartToBoard(string vessel) => FlightGlobals.Vessels.First(v => v.id == new Guid(vessel)).parts
-            .First(p => p.airlock != null && p.protoModuleCrew.Count < p.CrewCapacity);
+        /// <param name="args">The vessel, and the part when it matters</param>
+        private static Part PartToBoard(string[] args) => FlightGlobals.Vessels.First(v => v.id == new Guid(args[0])).parts
+            .First(p => p.airlock != null && p.protoModuleCrew.Count < p.CrewCapacity && (args.Length < 2 || p.flightID == uint.Parse(args[1])));
 
         public static object Board(string[] args)
         {
-            var part = PartToBoard(args[0]);
+            var part = PartToBoard(args);
             FlightGlobals.ActiveVessel.evaController.BoardPart(part);
             return part.flightID;
         }

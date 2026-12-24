@@ -3197,13 +3197,15 @@ def board_dropped(games):
     the cabin for both, and on the server too."""
     pilot, passenger = games
     station, before, part = outside_at_the_cabin(games)
+    passenger.send("tohatch", station, part)
+    time.sleep(1)
     kerbal = active(passenger)["name"]
     passenger.send("deaf", "boarding")
     pilot.send("decouple", part)
     time.sleep(3)
     if len([v for v in vessels(passenger).values() if v["type"] != "EVA"]) != 1:
         raise AssertionError("B's game heard of the split too early")
-    passenger.send("board", station)
+    passenger.send("board", station, part)
     after = agree(games, "both see the same two vessels with everybody", 30, lambda v: two_vessels(v) if total(crew_and_parts(v)) == total(before) else None)
     print(f"     {total(before)} became {list(after.values())}")
     cabin, = set(after) - {station}
