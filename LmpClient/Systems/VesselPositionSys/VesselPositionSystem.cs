@@ -128,7 +128,11 @@ namespace LmpClient.Systems.VesselPositionSys
 
             foreach (var keyVal in CurrentVesselUpdate)
             {
-                keyVal.Value.ApplyInterpolatedVesselUpdate();
+                //We got the vessel, for example because its player left. Without this it would hang where that player had it last
+                if (LockSystem.LockQuery.UpdateLockBelongsToPlayer(keyVal.Key, SettingsSystem.CurrentSettings.PlayerName) && !VesselHavePositionUpdatesQueued(keyVal.Key))
+                    RemoveVessel(keyVal.Key);
+                else
+                    keyVal.Value.ApplyInterpolatedVesselUpdate();
             }
 
             Profiler.EndSample();

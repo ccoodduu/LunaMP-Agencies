@@ -67,7 +67,7 @@ namespace LmpClient.Systems.VesselPositionSys.ExtensionMethods
         /// </summary>
         private static Vector3d GetPosition(Vessel vessel, VesselPositionUpdate update, CelestialBody body, Quaternion rotation)
         {
-            var inSpace = !vessel.Landed && !vessel.Splashed && (!body.atmosphere || vessel.altitude > body.atmosphereDepth);
+            var inSpace = !vessel.Landed && !vessel.Splashed && (body.atmosphere ? vessel.altitude > body.atmosphereDepth : IsFarAboveGround(vessel));
             var goal = inSpace ? 1 : 0;
             update.OrbitShare = float.IsNaN(update.OrbitShare) ? goal : Mathf.MoveTowards(update.OrbitShare, goal, Time.fixedDeltaTime);
 
@@ -77,6 +77,11 @@ namespace LmpClient.Systems.VesselPositionSys.ExtensionMethods
             var orbitPosition = vessel.orbit.getPositionAtUT(TimeSyncSystem.UniversalTime) - rotation * vessel.localCoM; //The orbit is that of the center of mass
             return update.OrbitShare >= 1 ? orbitPosition : Vector3d.Lerp(toldPosition, orbitPosition, Mathf.SmoothStep(0, 1, update.OrbitShare));
         }
+
+        /// <summary>
+        /// Where there is no air, a kerbal is off the ground at every step. KSP says -1 when it finds no ground below.
+        /// </summary>
+        private static bool IsFarAboveGround(Vessel vessel) => vessel.heightFromTerrain < 0 || vessel.heightFromTerrain > 500;
 
         /// <summary>
         /// Here we set the position and the rotation of every part at once, this is much more optimized than calling SetRotation and SetPosition
