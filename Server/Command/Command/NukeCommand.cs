@@ -34,11 +34,12 @@ namespace Server.Command.Command
             return true;
         }
 
-        private static bool IsAtKsc(global::Server.System.Vessel.Classes.Vessel vessel)
+        internal static bool IsAtKsc(global::Server.System.Vessel.Classes.Vessel vessel)
         {
             var landed = (vessel.Fields.GetSingle("landed")?.Value ?? string.Empty).ToLower();
             var landedAt = (vessel.Fields.GetSingle("landedAt")?.Value ?? string.Empty).ToLower();
-            return landed == "true" && landedAt.Contains("ksc") || landedAt.Contains("runway") || landedAt.Contains("launchpad");
+            //Not in the middle of the name, as a base elsewhere has a "Sunrise Runway"
+            return landed == "true" && landedAt.Contains("ksc") || landedAt.StartsWith("runway") || landedAt.StartsWith("launchpad");
         }
 
         private static void RunNuke()

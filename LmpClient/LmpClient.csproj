@@ -252,6 +252,7 @@
     <Compile Include="Harmony\Vessel_GoOnRails.cs" />
     <Compile Include="Harmony\Vessel_GetDominantVessel.cs" />
     <Compile Include="Harmony\Vessel_GoOffRails.cs" />
+    <Compile Include="Harmony\Vessel_SetLandedAt.cs" />
     <Compile Include="Harmony\MissingBase_KeepsVessels.cs" />
     <Compile Include="Localization\Structures\ServerListFiltersText.cs" />
     <Compile Include="Localization\Structures\LogbookWindowText.cs" />

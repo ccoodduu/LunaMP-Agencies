@@ -119,6 +119,19 @@ namespace ServerTest.Agency
             }
         }
 
+        [DataTestMethod]
+        [DataRow("LaunchPad", true)]
+        [DataRow("Runway", true)]
+        [DataRow("KSC_LaunchPad_Platform", true)]
+        [DataRow("Sunrise LaunchPad", false)]
+        [DataRow("Sunrise Runway", false)]
+        [DataRow("", false)]
+        public void NukeCleansTheSpaceCenterAndNotTheBasesElsewhere(string landedAt, bool cleaned)
+        {
+            var vessel = new global::Server.System.Vessel.Classes.Vessel($"landed = True\nlandedAt = {landedAt}\n" + AgencyEconomyTest.Proto(Guid.NewGuid()));
+            Assert.AreEqual(cleaned, NukeCommand.IsAtKsc(vessel));
+        }
+
         [TestMethod]
         public void ProvenanceOnlyOrphanIsRemovedAndANoOpWritesNothing()
         {
