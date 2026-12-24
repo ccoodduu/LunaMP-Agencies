@@ -927,6 +927,9 @@ class Play:
                 found.append(f"the clock of {player} is {mine['behind']:.1f} s behind")
             found += self.career_differences(player, view, world["careers"].get(view["agency"]))
         found += [f"a lock of somebody who is not there: {lock}" for lock in world["locks"] if lock.rsplit(" - ", 1)[1] not in players]
+        states = {k: state for roster in world["kerbals"].values() for k, state in roster.items()}
+        found += [f"a lock for a kerbal who is {states[k]}: {lock}" for lock in world["locks"]
+                  if lock.startswith("Kerbal") and states.get(k := lock.split(" - ")[1], "Assigned") != "Assigned"]
         places = Counter(k for v in world["vessels"].values() for k in v["crew"])
         found += [f"{k} is in {count} places on the server" for k, count in places.items() if count > 1]
         teams = {}
