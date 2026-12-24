@@ -23,6 +23,7 @@ namespace LmpTestHarness
             verbs["validsites"] = _ => EditorDriver.ValidLaunchSites;
             verbs["goto"] = GoTo;
             verbs["kkraise"] = Raise;
+            verbs["opensites"] = _ => { UnityEngine.Object.FindObjectOfType<KSP.UI.UILaunchsiteController>().OnPointerEnter(null); return null; };
             verbs["spawnpoint"] = a => Place(string.Join(" ", a));
         }
 
