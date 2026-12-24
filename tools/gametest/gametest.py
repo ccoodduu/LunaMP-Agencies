@@ -1348,6 +1348,50 @@ def claw_agencies(games):
     claw(games, owned=True)
 
 
+def dock_slow_line(games):
+    """The message that two vessels are one is large and comes a second late, but the next positions of the one that remains do not. The
+    player whose vessel became a part of it must not see it inside the own one: both would break."""
+    host, guest = games
+    restart_server(games, AgencyVesselOwnership="true")
+    to_orbit(host, 120)
+    to_orbit(guest, 120)
+    rendezvous(host, guest)
+    ship, target = active(guest)["id"], active(host)["id"]
+    set_type(games, ship, "Station")
+    set_type(games, target, "Lander")
+    before = agree(games, "both see two vessels", 20, two_vessels)
+    host.send("latecouplings", 1.5)
+    far = []
+    try:
+        dock(guest, target, host)
+        while active(host)["id"] == target and isinstance(away := host.send("distance", ship), float) and away:
+            far.append(round(away, 1))
+        print(f"     until A hears of the docking, B's ship is {far} m away for A")
+        after = agree(games, "both see one vessel", 20, one_vessel)
+    finally:
+        host.send("latecouplings", 0)
+    time.sleep(3)
+    debris = [game.send("debris") for game in games]
+    print(f"     {before} became {after}, debris: {debris}")
+    if list(after) != [ship] or total(after) != total(before) or any(debris):
+        raise AssertionError("the vessels did not dock in one piece")
+    if not far:
+        raise AssertionError("A heard of the docking at once, so this did not test anything")
+    # The middles of two docked stations are 6.5 m apart. A's ship still has its part of the speed of the approach, so it comes up to half a
+    # meter closer in that time. With the wrong center of mass, B's ship would be 3 m closer
+    if min(far) < 5.5 or max(far) > 12:
+        raise AssertionError("A saw B's ship in other places than where it docked")
+
+
+def claw_slow_line(games):
+    """As claw, and the message that both are one comes a second late to B."""
+    games[1].send("latecouplings", 1)
+    try:
+        claw(games)
+    finally:
+        games[1].send("latecouplings", 0)
+
+
 def claw(games, owned=False):
     """A grabs B's vessel with a claw and lets it go again. A's vessel is the one that remains, then B's, and at last nobody controls
     B's vessel. The claw holds the cabin or a docking port."""
@@ -1653,6 +1697,9 @@ def restart_server(games, new_universe=False, config=None, **settings):
     for game in games:
         main_menu(game)
         join(game)
+        threads = re.findall(r"Receive thread (started|exited)", game.log.read_text(errors="replace"))
+        if threads.count("started") != threads.count("exited") + 1:
+            raise AssertionError(f"{game.name} reads the messages of the server with several threads, so their order can change: {threads}")
 
 
 def begin_like_the_first(games, config, new_universe):
@@ -7506,8 +7553,8 @@ def random_three(games, what="1-25"):
 
 
 SCENARIOS = {f.__name__: f for f in (
-    connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, rejoin, restart, warp, bases,
-    sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
+    connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, claw_slow_line, dock_slow_line,
+    rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
     seat_and_gone, action_groups, aboard, copilot, board, split, delay, repack, walk_unpaid, gestures, rover, paid_seat, at_once,
     mun, missing_part, fairings, hidden_craft, regroup, presets, same_mods, guests, burns_up, three_meet, three_on_foot, three_warp,
     three_docking, three_aboard, three_agencies, two_against_one, shared_milestones, late_meeting, assemblies, fast, goback,

@@ -41,6 +41,7 @@ namespace LmpClient.Systems.VesselPositionSys
             Array.Copy(msgData.VelocityVector, value.VelocityVector, 3);
             Array.Copy(msgData.NormalVector, value.NormalVector, 3);
             Array.Copy(msgData.Orbit, value.Orbit, 8);
+            Array.Copy(msgData.CenterOfMass, value.CenterOfMass, 3);
         }
     }
 }
