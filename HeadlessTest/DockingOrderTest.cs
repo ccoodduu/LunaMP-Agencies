@@ -174,6 +174,40 @@ public class DockingOrderTest
         Assert.IsTrue(vessels.ContainsKey(station));
     }
 
+    /// <summary>
+    /// A passenger can get the controls of the part that left before the pilot has sent it. The server keeps the version of the pilot,
+    /// so that a later player gets the part, and nobody aboard is lost when the passenger's game crashes.
+    /// </summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task ThePilotSendsTheVesselThatSplitOffAlsoWhenAPassengerFliesItAsync(bool passengerFirst)
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        var token = deadline.Token;
+        await using var server = await ServerProcess.StartAsync(TestContext, token, settings => settings.GameMode = GameMode.Sandbox);
+        await using var pilot = new BotClient("Pilot", "pilot-" + Guid.NewGuid().ToString("N"));
+        await using var walker = new BotClient("Walker", "walker-" + Guid.NewGuid().ToString("N"));
+        await pilot.ConnectAsync(server.Port, token);
+        await walker.ConnectAsync(server.Port, token);
+        Guid station = Guid.NewGuid(), cabin = Guid.NewGuid();
+        pilot.UploadVessel(station, Vessel(station, 1001, 1002));
+        await walker.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == station, token);
+        pilot.AcquireControl(station);
+        pilot.Undock(station, 1002, cabin);
+        if (passengerFirst)
+        {
+            walker.AcquireControl(cabin);
+            await pilot.WaitForAsync<ControlSnapshot>(s => s.VesselId == cabin && s.Player == "Walker", token);
+        }
+
+        pilot.UploadVessel(cabin, Vessel(cabin, 1002));
+        pilot.UploadVessel(station, Vessel(station, 1001));
+        await walker.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == cabin, token);
+        await Task.Delay(500, token);
+        CollectionAssert.AreEquivalent(new[] { station, cabin }, (await VesselsAsync(server.Port, token)).Keys);
+    }
+
     /// <summary>What a player gets who joins now</summary>
     private async Task<Dictionary<Guid, string>> VesselsAsync(int port, CancellationToken token)
     {
