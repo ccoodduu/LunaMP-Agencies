@@ -22,6 +22,7 @@ namespace LmpTestHarness
             verbs["preflight"] = a => Checks(string.Join(" ", a));
             verbs["validsites"] = _ => EditorDriver.ValidLaunchSites;
             verbs["goto"] = GoTo;
+            verbs["kkraise"] = Raise;
             verbs["recover"] = _ => { GameEvents.OnVesselRecoveryRequested.Fire(FlightGlobals.ActiveVessel); return null; };
             verbs["spawnpoint"] = a => Place(string.Join(" ", a));
         }
@@ -45,6 +46,18 @@ namespace LmpTestHarness
                 shown = Get(instance, "isActive"),
             };
         });
+
+        /// <summary>Lifts all buildings of a base by some meters and saves, like the editor of the mod</summary>
+        private static object Raise(string[] args)
+        {
+            var api = AccessTools.TypeByName("KerbalKonstructs.API");
+            var group = AccessTools.Method(api, "GetGroupCenter").Invoke(null, new object[] { args[0], "Kerbin" });
+            var height = AccessTools.Field(group.GetType(), "RadiusOffset");
+            height.SetValue(group, (float)height.GetValue(group) + float.Parse(args[1], CultureInfo.InvariantCulture));
+            AccessTools.Method(group.GetType(), "Update").Invoke(group, null);
+            AccessTools.Method(api, "Save").Invoke(null, null);
+            return height.GetValue(group);
+        }
 
         /// <summary>The checks before a launch of the craft in the editor from that site, and which of them it passes</summary>
         private static object Checks(string site)

@@ -6299,6 +6299,29 @@ def kk_missing(games):
         raise AssertionError(f"B's rocket is damaged: {found['parts']} of {guest['parts']} parts, crew {found['crew']}")
 
 
+def kk_edited(games):
+    """A lifts a base by 8 m in the editor of Kerbal Konstructs. It is saved in the files of A, and B does not get it. A craft that A leaves
+    there comes down on the launch pad of B in one piece. Needs --mods KerbalKonstructs."""
+    editor, neighbour = games
+    pad = f"{KK_BASE} LaunchPad"
+    to_space_center(editor)
+    launch(neighbour, "VAB/Jumping Flea.craft", f"{KK_BASE} Runway")
+    height = editor.send("kkraise", f"{KK_BASE} Base", 8)
+    saved = (editor.install / f"GameData/LunaMultiplayer/Bases/{KK_BASE}/Center.cfg").read_text()
+    if abs(float(re.search(r"RadiusOffset = (\S+)", saved)[1]) - height) > 0.1:
+        raise AssertionError(f"the editor did not save {height} m: {saved}")
+    launch(editor, "VAB/Jumping Flea.craft", pad)
+    rocket = active(editor)
+    goes_near(neighbour, neighbour.send("spawnpoint", pad), north=60)
+    wait("B loads the rocket", 30, lambda: see(neighbour, rocket["id"])["loaded"], neighbour)
+    print(f"     A's rocket for A and for B: {[game.send('ground', rocket['id']) for game in games]}")
+    to_space_center(editor)
+    down = stands(neighbour, rocket["id"])
+    print(f"     after A left: {rocket['alt']:.1f} -> {down['alt']:.1f} m high, {neighbour.send('ground', rocket['id'])}")
+    if down["parts"] != rocket["parts"] or not 6 < rocket["alt"] - down["alt"] < 9:
+        raise AssertionError(f"the rocket did not come down on B's launch pad in one piece: {down}")
+
+
 def stands(game, vessel):
     wait(f"{game.name} moves the vessel itself", 60, lambda: not see(game, vessel)["packed"], game)
     time.sleep(3)
@@ -6412,7 +6435,7 @@ SCENARIOS = {f.__name__: f for f in (
     host_goes_back, build_together, build_large, own_sites, pad_in_use, maneuvers, hidden_plan, markers, mission_control,
     voice, voice_aboard, voice_agencies, host_updates, hatch, three_hatch, experiments, board_docked, board_docked_to,
     board_refused, board_dropped, roles, kk_ground, kk_base, kk_pad_in_use, kk_missing, kk_career,
-    kk_own_base)}
+    kk_own_base, kk_edited)}
 
 
 def needed_players(name):
