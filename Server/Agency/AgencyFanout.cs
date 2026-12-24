@@ -5,6 +5,8 @@ using Server.Client;
 using Server.Context;
 using Server.Server;
 using Server.Settings.Structures;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace Server.Agency
 {
@@ -18,31 +20,57 @@ namespace Server.Agency
         private static bool ModeHasFundsAndReputation => GeneralSettings.SettingsStore.GameMode == GameMode.Career;
         private static bool ModeHasScience => GeneralSettings.SettingsStore.GameMode != GameMode.Sandbox;
 
+        /// <summary>
+        /// The new total for every member. Each one hears how many of the own changes are in it.
+        /// </summary>
         public static void PushFundsToMembers(Agency agency, double funds, string reason)
         {
             if (agency == null || !ModeHasFundsAndReputation) return;
-            var msg = ServerContext.ServerMessageFactory.CreateNewMessageData<ShareProgressFundsMsgData>();
-            msg.Funds = funds;
-            msg.Reason = reason ?? "agency-sync";
-            MessageQueuer.SendMessageToAgency<ShareProgressSrvMsg>(agency.Id, msg);
+            foreach (var client in Members(agency)) SendFunds(client, funds, reason ?? "agency-sync");
         }
 
-        public static void PushScienceToMembers(Agency agency, float science)
+        public static void PushScienceToMembers(Agency agency, float science, string reason = "agency-sync")
         {
             if (agency == null || !ModeHasScience) return;
-            var msg = ServerContext.ServerMessageFactory.CreateNewMessageData<ShareProgressScienceMsgData>();
-            msg.Science = science;
-            msg.Reason = "agency-sync";
-            MessageQueuer.SendMessageToAgency<ShareProgressSrvMsg>(agency.Id, msg);
+            foreach (var client in Members(agency)) SendScience(client, science, reason);
         }
 
-        public static void PushReputationToMembers(Agency agency, float reputation)
+        public static void PushReputationToMembers(Agency agency, float reputation, string reason = "agency-sync")
         {
             if (agency == null || !ModeHasFundsAndReputation) return;
+            foreach (var client in Members(agency)) SendReputation(client, reputation, reason);
+        }
+
+        private static IEnumerable<ClientStructure> Members(Agency agency) => ServerContext.Clients.Values.Where(c => c.AgencyId == agency.Id);
+
+        private static void SendFunds(ClientStructure client, double funds, string reason)
+        {
+            var msg = ServerContext.ServerMessageFactory.CreateNewMessageData<ShareProgressFundsMsgData>();
+            msg.Funds = funds;
+            msg.Reason = reason;
+            msg.Change = 0;
+            msg.Counted = client.FundsChanges;
+            MessageQueuer.SendToClient<ShareProgressSrvMsg>(client, msg);
+        }
+
+        private static void SendScience(ClientStructure client, float science, string reason)
+        {
+            var msg = ServerContext.ServerMessageFactory.CreateNewMessageData<ShareProgressScienceMsgData>();
+            msg.Science = science;
+            msg.Reason = reason;
+            msg.Change = 0;
+            msg.Counted = client.ScienceChanges;
+            MessageQueuer.SendToClient<ShareProgressSrvMsg>(client, msg);
+        }
+
+        private static void SendReputation(ClientStructure client, float reputation, string reason)
+        {
             var msg = ServerContext.ServerMessageFactory.CreateNewMessageData<ShareProgressReputationMsgData>();
             msg.Reputation = reputation;
-            msg.Reason = "agency-sync";
-            MessageQueuer.SendMessageToAgency<ShareProgressSrvMsg>(agency.Id, msg);
+            msg.Reason = reason;
+            msg.Change = 0;
+            msg.Counted = client.ReputationChanges;
+            MessageQueuer.SendToClient<ShareProgressSrvMsg>(client, msg);
         }
 
         /// <summary>
@@ -60,25 +88,11 @@ namespace Server.Agency
         {
             if (client == null || agency == null) return;
 
-            if (ModeHasScience)
-            {
-                var sci = ServerContext.ServerMessageFactory.CreateNewMessageData<ShareProgressScienceMsgData>();
-                sci.Science = agency.Science;
-                sci.Reason = "agency-join-sync";
-                MessageQueuer.SendToClient<ShareProgressSrvMsg>(client, sci);
-            }
-
+            if (ModeHasScience) SendScience(client, agency.Science, "agency-join-sync");
             if (!ModeHasFundsAndReputation) return;
 
-            var funds = ServerContext.ServerMessageFactory.CreateNewMessageData<ShareProgressFundsMsgData>();
-            funds.Funds = agency.Funds;
-            funds.Reason = "agency-join-sync";
-            MessageQueuer.SendToClient<ShareProgressSrvMsg>(client, funds);
-
-            var rep = ServerContext.ServerMessageFactory.CreateNewMessageData<ShareProgressReputationMsgData>();
-            rep.Reputation = agency.Reputation;
-            rep.Reason = "agency-join-sync";
-            MessageQueuer.SendToClient<ShareProgressSrvMsg>(client, rep);
+            SendFunds(client, agency.Funds, "agency-join-sync");
+            SendReputation(client, agency.Reputation, "agency-join-sync");
         }
     }
 }

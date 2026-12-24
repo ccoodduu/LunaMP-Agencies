@@ -1,14 +1,16 @@
 using LmpCommon.Message.Data.ShareProgress;
-using LmpCommon.Message.Server;
 using Server.Agency;
 using Server.Client;
 using Server.Log;
-using Server.Server;
+using System;
 
 namespace Server.System
 {
     public static class ShareReputationSystem
     {
+        /// <summary>KSP's reputation goes from the negative of this to this</summary>
+        private const float HighestReputation = 1000;
+
         public static void ReputationReceived(ClientStructure client, ShareProgressReputationMsgData data)
         {
             var agency = AgencySystem.GetAgency(client.AgencyId);
@@ -18,12 +20,14 @@ namespace Server.System
                 return;
             }
 
-            LunaLog.Info($"[Agency] ReputationUpdate agency='{agency.Name}' player={client.PlayerName} before={agency.Reputation} after={data.Reputation} reason={data.Reason}");
+            client.ReputationChanges++;
+            var total = Math.Clamp(agency.Reputation + data.Change, -HighestReputation, HighestReputation);
+            LunaLog.Info($"[Agency] ReputationUpdate agency='{agency.Name}' player={client.PlayerName} before={agency.Reputation} after={total} reason={data.Reason}");
 
-            AgencyScenarioUpdater.WriteReputation(agency.Id, data.Reputation);
-            AgencySystem.SetAgencyReputation(agency, data.Reputation, data.Reason ?? "reputation-update");
+            AgencyScenarioUpdater.WriteReputation(agency.Id, total);
+            AgencySystem.SetAgencyReputation(agency, total, data.Reason ?? "reputation-update");
 
-            MessageQueuer.RelayMessageToAgency<ShareProgressSrvMsg>(client, agency.Id, data);
+            AgencyFanout.PushReputationToMembers(agency, total, data.Reason);
         }
     }
 }

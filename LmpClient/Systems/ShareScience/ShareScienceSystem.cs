@@ -11,6 +11,8 @@ namespace LmpClient.Systems.ShareScience
 
         private float _lastScience;
 
+        public SharedCurrency Shared { get; } = new SharedCurrency();
+
         protected override bool ShareSystemReady => ResearchAndDevelopment.Instance != null;
 
         protected override GameMode RelevantGameModes => GameMode.Career | GameMode.Science;
@@ -18,6 +20,7 @@ namespace LmpClient.Systems.ShareScience
         protected override void OnEnabled()
         {
             base.OnEnabled();
+            Shared.Reset();
 
             if (!CurrentGameModeIsRelevant) return;
             GameEvents.OnScienceChanged.Add(ShareScienceEvents.ScienceChanged);
@@ -44,6 +47,8 @@ namespace LmpClient.Systems.ShareScience
             base.RestoreState();
             ResearchAndDevelopment.Instance.SetScience(_lastScience, TransactionReasons.None);
         }
+
+        public float Loaded(float saved) => (float)Shared.Loaded(saved, Enabled && CurrentGameModeIsRelevant && !LmpClient.Systems.Agency.ToolingClient.BalanceAuthorityEnabled);
 
         public void SetScienceWithoutTriggeringEvent(float science)
         {

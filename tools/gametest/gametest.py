@@ -7290,12 +7290,18 @@ def danish_agencies(games):
 
 def launch_together(games):
     """A and B click on launch at the same moment, and KSP gives both the same kerbal. One of them gets another kerbal. Then B launches while
-    A's flight still loads."""
+    A's flight still loads. In a career with one agency both pay for their rockets, and both see the same funds."""
     flea = "VAB/Jumping Flea.craft"
+
+    def rollouts():
+        """What each launch has cost so far, as the server counts it."""
+        return [float(after) - float(before) for before, after in
+                re.findall(r"FundsUpdate .* before=(\S+) after=(\S+) reason=VesselRollout", server.log.read_text(errors="replace"))]
 
     def both_launch(sites, pause=0):
         for game in games:
             to_space_center(game)
+        paid = len(rollouts())
         with concurrent.futures.ThreadPoolExecutor(2) as pool:
             wanted = list(pool.map(lambda job: time.sleep(job[0]) or job[1].send("launch", flea, job[2]), zip((0, pause), games, sites)))
         for game in games:
@@ -7308,6 +7314,11 @@ def launch_together(games):
         everybody = [kerbal for crew in crews.values() for kerbal in crew]
         if len(everybody) != len(set(everybody)) or any(state[kerbal] != "Assigned" for state in states for kerbal in everybody):
             raise AssertionError(f"a kerbal is in two craft or not on the way: {crews}, {states}")
+        prices, funds = rollouts()[paid:], [game.send("agency")["funds"] for game in games]
+        if funds[0] is not None and games[0].send("agency")["id"] == games[1].send("agency")["id"]:
+            print(f"     the launches cost {prices}, and the games show {funds}")
+            if len(prices) != 2 or abs(prices[0] - prices[1]) > 1 or abs(funds[0] - funds[1]) > 1:
+                raise AssertionError(f"one of the launches was not paid, or the games show other funds: {prices}, {funds}")
         return wanted, mine
 
     for game in games:

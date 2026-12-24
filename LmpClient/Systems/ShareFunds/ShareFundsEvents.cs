@@ -6,11 +6,13 @@ namespace LmpClient.Systems.ShareFunds
     {
         public void FundsChanged(double funds, TransactionReasons reason)
         {
+            var change = System.Shared.ChangedTo(funds);
             if (LmpClient.Systems.Agency.ToolingClient.Enabled) return;
             LunaLog.Log($"Funds changed to: {funds} reason: {reason}");
 
-            if (System.IgnoreEvents || LmpClient.Systems.Agency.ToolingClient.BalanceAuthorityEnabled) return;
-            System.MessageSender.SendFundsMessage(funds, reason.ToString());
+            if (System.IgnoreEvents || LmpClient.Systems.Agency.ToolingClient.BalanceAuthorityEnabled || change == 0) return;
+            System.Shared.Sent(change);
+            System.MessageSender.SendFundsMessage(funds, change, reason.ToString());
         }
     }
 }

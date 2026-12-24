@@ -1,9 +1,9 @@
 ﻿using LmpCommon.Message.Data.ShareProgress;
-using LmpCommon.Message.Server;
 using Server.Agency;
 using Server.Client;
 using Server.Log;
-using Server.Server;
+using Server.Settings.Structures;
+using System;
 
 namespace Server.System
 {
@@ -19,21 +19,23 @@ namespace Server.System
                 return;
             }
 
-            LunaLog.Info($"[Agency] ScienceUpdate agency='{agency.Name}' player={client.PlayerName} before={agency.Science} after={data.Science} reason={data.Reason}");
+            client.ScienceChanges++;
+            var total = agency.Science + data.Change;
+            if (!GameplaySettings.SettingsStore.AllowNegativeCurrency) total = Math.Max(0, total);
+            LunaLog.Info($"[Agency] ScienceUpdate agency='{agency.Name}' player={client.PlayerName} before={agency.Science} after={total} reason={data.Reason}");
 
             // Leaderboard: only positive deltas count toward lifetime
             // generated. Spending science on tech nodes shouldn't reduce
             // the cumulative produced figure.
-            var delta = data.Science - agency.Science;
-            if (delta > 0)
+            if (data.Change > 0)
             {
-                lock (agency.Lock) agency.LifetimeScienceGenerated += delta;
+                lock (agency.Lock) agency.LifetimeScienceGenerated += data.Change;
             }
 
-            AgencyScenarioUpdater.WriteScience(agency.Id, data.Science);
-            AgencySystem.SetAgencyScience(agency, data.Science, data.Reason ?? "science-update");
+            AgencyScenarioUpdater.WriteScience(agency.Id, total);
+            AgencySystem.SetAgencyScience(agency, total, data.Reason ?? "science-update");
 
-            MessageQueuer.RelayMessageToAgency<ShareProgressSrvMsg>(client, agency.Id, data);
+            AgencyFanout.PushScienceToMembers(agency, total, data.Reason);
         }
     }
 }

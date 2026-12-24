@@ -20,17 +20,18 @@ namespace LmpClient.Systems.ShareReputation
             if (msgData is ShareProgressReputationMsgData data)
             {
                 var reputation = data.Reputation; //create a copy of the reputation value so it will not change in the future.
+                var counted = data.Counted;
                 LunaLog.Log($"Queue ReputationUpdate with: {reputation}");
                 ShareCareerSystem.Singleton.QueueAction(() =>
                 {
-                    ReputationUpdate(reputation);
+                    ReputationUpdate(reputation, counted);
                 });
             }
         }
 
-        private static void ReputationUpdate(float reputation)
+        private static void ReputationUpdate(float reputation, int counted)
         {
-            System.SetReputationWithoutTriggeringEvent(reputation);
+            System.SetReputationWithoutTriggeringEvent((float)System.Shared.Answered(reputation, counted));
             LunaLog.Log($"ReputationUpdate received - reputation changed to: {reputation}");
         }
     }

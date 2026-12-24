@@ -15,11 +15,13 @@ namespace LmpClient.Systems.ShareReputation
         }
 
 
-        public void SendReputationMsg(float reputation, string reason)
+        public void SendReputationMsg(float reputation, float change, string reason)
         {
             var msgData = NetworkMain.CliMsgFactory.CreateNewMessageData<ShareProgressReputationMsgData>();
             msgData.Reputation = reputation;
             msgData.Reason = reason;
+            msgData.Change = change;
+            msgData.Counted = 0;
 
             SendMessage(msgData);
         }

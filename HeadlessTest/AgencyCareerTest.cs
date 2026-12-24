@@ -71,6 +71,35 @@ public class AgencyCareerTest
         AssertBought(false, await CareerAsync(newcomer, token), newcomer.Name);
     }
 
+    /// <summary>
+    /// Each one sent its new total, and the last one won: two rockets that were launched at the same time cost as much as one.
+    /// </summary>
+    [TestMethod]
+    public async Task MembersWhoSpendAtTheSameTimeBothPayAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        var token = deadline.Token;
+        await using var server = await ServerProcess.StartAsync(TestContext, token, preset: "sharedbase");
+        await using var a = Bot("Anna");
+        await using var b = Bot("Bob");
+        var start = (await a.ConnectAsync(server.Port, token)).Agencies.Single().Funds;
+        await b.ConnectAsync(server.Port, token);
+
+        a.SendFunds(-20878, "VesselRollout");
+        b.SendFunds(-6894, "VesselRollout");
+        a.SendFunds(4800, "Progression");
+        var total = start - 20878 - 6894 + 4800;
+        foreach (var (bot, changes) in new[] { (a, 2), (b, 1) })
+            await bot.WaitForAsync<ProgressSnapshot>(p => p.Kind == "funds" && p.Total == total && p.Counted == changes, token);
+
+        b.SendFunds(-1e9);
+        await a.WaitForAsync<ProgressSnapshot>(p => p.Kind == "funds" && p.Total == 0 && p.Counted == 2, token);
+        await b.DisconnectForReconnectAsync(token);
+        await b.ConnectAsync(server.Port, token);
+        a.SendFunds(100);
+        await b.WaitForAsync<ProgressSnapshot>(p => p.Kind == "funds" && p.Total == 100 && p.Counted == 0, token);
+    }
+
     private static BotClient Bot(string name) => new(name, name + "-" + Guid.NewGuid().ToString("N"));
 
     private static void Buy(BotClient bot)
