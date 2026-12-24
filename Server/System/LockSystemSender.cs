@@ -1,4 +1,5 @@
-﻿using LmpCommon.Locks;
+﻿using LmpCommon.Aboard;
+using LmpCommon.Locks;
 using LmpCommon.Message.Data.Lock;
 using LmpCommon.Message.Server;
 using Server.Agency;
@@ -64,7 +65,7 @@ namespace Server.System
             lock (AgencyVesselMap.TransactionGate)
             {
                 otherControlLocks = lockDefinition.Type != LockType.Control ? new LockDefinition[0] : LockSystem.LockQuery.GetAllPlayerLocks(lockDefinition.PlayerName)
-                    .Where(l => l.Type == LockType.Control && l.VesselId != lockDefinition.VesselId).ToArray();
+                    .Where(l => l.Type == LockType.Control && l.VesselId != lockDefinition.VesselId || AboardRoles.IsRole(l.Type)).ToArray();
                 acquired = (lockDefinition.Type != LockType.Control || VesselOwnershipSystem.CanControl(client, lockDefinition.VesselId))
                            && LockSystem.AcquireLock(lockDefinition, force, out repeatedAcquire);
             }
@@ -78,7 +79,9 @@ namespace Server.System
                     var releaseData = ServerContext.ServerMessageFactory.CreateNewMessageData<LockReleaseMsgData>();
                     releaseData.Lock = replaced;
                     releaseData.LockResult = true;
-                    MessageQueuer.RelayMessage<LockSrvMsg>(client, releaseData);
+                    // The player gave up the other vessel, but does not know that a role ended.
+                    if (AboardRoles.IsRole(replaced.Type)) MessageQueuer.SendToAllClients<LockSrvMsg>(releaseData);
+                    else MessageQueuer.RelayMessage<LockSrvMsg>(client, releaseData);
                 }
 
                 var msgData = ServerContext.ServerMessageFactory.CreateNewMessageData<LockAcquireMsgData>();

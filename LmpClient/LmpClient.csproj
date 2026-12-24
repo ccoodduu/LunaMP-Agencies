@@ -338,6 +338,10 @@
     <Compile Include="Systems\Aboard\AboardProps.cs" />
     <Compile Include="Systems\Aboard\AboardSystem.cs" />
     <Compile Include="Systems\Aboard\ControlRequests.cs" />
+    <Compile Include="Systems\Aboard\Orders.cs" />
+    <Compile Include="Systems\Aboard\RoleControls.cs" />
+    <Compile Include="Systems\Aboard\SharedTarget.cs" />
+    <Compile Include="Harmony\RolePatches.cs" />
     <Compile Include="Systems\Aboard\CrewSeats.cs" />
     <Compile Include="Systems\Aboard\IWalker.cs" />
     <Compile Include="Systems\Aboard\KerbalBody.cs" />

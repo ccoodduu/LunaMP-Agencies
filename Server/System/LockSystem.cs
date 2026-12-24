@@ -1,4 +1,5 @@
 ﻿using Server.Diagnostics;
+using LmpCommon.Aboard;
 using LmpCommon.Locks;
 using Server.Client;
 using Server.Settings.Structures;
@@ -81,8 +82,8 @@ namespace Server.System
                 if (lockDef.Type == LockType.Control)
                 {
                     //If they acquired a control lock they probably switched vessels or something like that and they can only have one control lock.
-                    //So remove the other control locks just for safety...
-                    var controlLocks = LockQuery.GetAllPlayerLocks(lockDef.PlayerName).Where(l => l.Type == LockType.Control);
+                    //So remove the other control locks just for safety... Who flies does everything that nobody else has, so also needs no role
+                    var controlLocks = LockQuery.GetAllPlayerLocks(lockDef.PlayerName).Where(l => l.Type == LockType.Control || AboardRoles.IsRole(l.Type));
                     foreach (var control in controlLocks)
                         ReleaseLock(control);
                 }

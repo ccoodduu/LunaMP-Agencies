@@ -21,6 +21,10 @@ namespace LmpClient.Windows.Status
 
         public const string GiveControlsBtnTxt = "Give the controls";
         public const string AskForControlsBtnTxt = "Ask for the controls";
+        public const string EngineerBtnTxt = "Engineer";
+        public const string EngineerTooltip = "Has the stages, the action groups, gear and lights, and the menus of the parts";
+        public const string NavigatorBtnTxt = "Navigator";
+        public const string NavigatorTooltip = "Has the maneuvers, and can choose the target and ask for faster time";
 
         public const string BuildTogetherBtnTxt = "Build together";
         public const string BuildAloneBtnTxt = "Build alone";

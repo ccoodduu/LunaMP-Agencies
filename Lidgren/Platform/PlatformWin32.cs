@@ -43,7 +43,14 @@ namespace Lidgren.Network
 			catch (System.Threading.ThreadAbortException)
 			{
 				// Seen in KSP's Mono, although nobody ends the thread. Without this the player cannot connect
-				System.Threading.Thread.ResetAbort();
+				try
+				{
+					System.Threading.Thread.ResetAbort();
+				}
+				catch (System.Threading.ThreadStateException)
+				{
+					// Mono has forgotten the abort already
+				}
 				return null;
 			}
 #endif

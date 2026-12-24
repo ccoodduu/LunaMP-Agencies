@@ -137,6 +137,11 @@ namespace LmpTestHarness
             _verbs["aboard"] = _ => AboardCommands.Aboard();
             _verbs["control"] = AboardCommands.Control;
             _verbs["tohatch"] = AboardCommands.ToHatch;
+            _verbs["menu"] = RoleCommands.Menu;
+            _verbs["upgradeall"] = AgencyCommands.UpgradeBuildings;
+            _verbs["settank"] = RoleCommands.SetTank;
+            _verbs["restage"] = RoleCommands.Restage;
+            _verbs["ship"] = _ => RoleCommands.State();
             _verbs["board"] = AboardCommands.Board;
             _verbs["experiment"] = _ => AboardCommands.Experiment();
             _verbs["stow"] = AboardCommands.Stow;

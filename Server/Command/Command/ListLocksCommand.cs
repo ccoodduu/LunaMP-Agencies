@@ -27,6 +27,8 @@ namespace Server.Command.Command
                     case LockType.Control:
                     case LockType.Update:
                     case LockType.UnloadedUpdate:
+                    case LockType.Engineer:
+                    case LockType.Navigator:
                         if (VesselStoreSystem.VesselExists(lockDefinition.VesselId))
                             allLocks.Add(lockDefinition);
                         break;

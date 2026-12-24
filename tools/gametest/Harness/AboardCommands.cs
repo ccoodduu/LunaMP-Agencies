@@ -50,9 +50,12 @@ namespace LmpTestHarness
                 ["camera"] = CameraManager.Instance.currentCameraMode == CameraManager.CameraMode.IVA
                     ? CameraManager.Instance.IVACameraActiveKerbal?.crewMemberName : null,
                 ["pilot"] = AboardSystem.Singleton.Pilot,
+                ["engineer"] = AboardSystem.Singleton.Roles.PlayerWith(AboardRole.Engineer),
+                ["navigator"] = AboardSystem.Singleton.Roles.PlayerWith(AboardRole.Navigator),
                 ["feet"] = walking ? Place(part, part.internalModel.transform.TransformPoint(feet), part.internalModel.transform.rotation * rotation) : null,
                 ["eyes"] = walking ? Place(part, InternalCamera.Instance.transform.position, InternalCamera.Instance.transform.rotation) : null,
                 ["posture"] = posture.ToString(),
+                ["target"] = FlightGlobals.fetch.VesselTarget?.GetName(),
                 ["free"] = FlightGlobals.ActiveVessel.parts.Where(p => p.internalModel != null && p.protoModuleCrew.Count < p.CrewCapacity)
                     .SelectMany(p => p.internalModel.seats.Where(s => !s.taken).Select(s => new object[] { p.flightID, p.internalModel.seats.IndexOf(s) })).ToList(),
                 ["crew"] = FlightGlobals.ActiveVessel.parts.SelectMany(p => p.protoModuleCrew.Select(k => new { Part = p, Kerbal = k }))
@@ -157,7 +160,7 @@ namespace LmpTestHarness
         }
 
         /// <summary>
-        /// ask, give &lt;player&gt;, press &lt;button of the question&gt; [player who asked], sas,
+        /// ask [role], give &lt;player&gt; [role], takeback &lt;role&gt;, press &lt;button of the question&gt; [player who asked], sas,
         /// halt (stops the turn of the vessel at once), state, questions (all that the pilot sees). Returns the question that the pilot sees with its countdown, or null, and
         /// how many seconds the player who asked still waits, or null.
         /// </summary>
@@ -165,11 +168,12 @@ namespace LmpTestHarness
         {
             var questions = UnityEngine.Object.FindObjectsOfType<PopupDialog>().Where(d => d.dialogToDisplay?.name.StartsWith("LmpControlRequest") == true)
                 .OrderBy(d => d.dialogToDisplay.message).ToList();
-            var question = args.Length > 2 ? questions.First(q => q.dialogToDisplay.message.StartsWith(args[2])) : questions.FirstOrDefault();
+            var question = args[0] == "press" && args.Length > 2 ? questions.First(q => q.dialogToDisplay.message.StartsWith(args[2])) : questions.FirstOrDefault();
             switch (args[0])
             {
-                case "ask": AboardSystem.Singleton.Requests.Ask(); break;
-                case "give": AboardSystem.Singleton.Requests.Answer(args[1], true, false); break;
+                case "ask": AboardSystem.Singleton.Requests.Ask(Role(args, 1)); break;
+                case "give": AboardSystem.Singleton.Requests.Answer(args[1], Role(args, 2), true, false); break;
+                case "takeback": AboardSystem.Singleton.Roles.TakeBack(Role(args, 1)); break;
                 case "sas": FlightGlobals.ActiveVessel.ActionGroups.ToggleGroup(KSPActionGroup.SAS); break;
                 case "halt": Halt(FlightGlobals.ActiveVessel); break;
                 case "press":
@@ -185,6 +189,8 @@ namespace LmpTestHarness
                 ["waits"] = AboardSystem.Singleton.Requests.SecondsLeft,
             };
         }
+
+        private static AboardRole Role(string[] args, int index) => args.Length > index ? (AboardRole)Enum.Parse(typeof(AboardRole), args[index]) : AboardRole.Pilot;
 
         private static void Halt(Vessel vessel)
         {

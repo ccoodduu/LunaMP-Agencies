@@ -111,7 +111,8 @@ namespace ServerTest
             foreach (LockType type in Enum.GetValues(typeof(LockType)))
             {
                 LockSystem.AcquireLock(type == LockType.Kerbal || type == LockType.Avatar ? new LockDefinition(type, _player1, "Jeb")
-                    : type == LockType.Control || type == LockType.Update || type == LockType.UnloadedUpdate ? new LockDefinition(type, _player1, _vessel1)
+                    : type == LockType.Control || type == LockType.Update || type == LockType.UnloadedUpdate || type == LockType.Engineer || type == LockType.Navigator
+                        ? new LockDefinition(type, _player1, _vessel1)
                     : new LockDefinition(type, _player1), true, out _);
             }
 

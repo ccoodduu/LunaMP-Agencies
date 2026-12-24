@@ -17,6 +17,11 @@ namespace LmpClient.Systems.VesselActionGroupSys
         public KSPActionGroup ActionGroup;
         public bool Value;
 
+        /// <summary>
+        /// Another game changed the group, so nobody here pressed it
+        /// </summary>
+        public static bool IsReceived { get; private set; }
+
         #endregion
 
         public void ProcessActionGroup()
@@ -34,7 +39,15 @@ namespace LmpClient.Systems.VesselActionGroupSys
                 var currentValue = vessel.ActionGroups[ActionGroup];
                 if (currentValue != Value)
                 {
-                    vessel.ActionGroups.ToggleGroup(ActionGroup);
+                    IsReceived = true;
+                    try
+                    {
+                        vessel.ActionGroups.ToggleGroup(ActionGroup);
+                    }
+                    finally
+                    {
+                        IsReceived = false;
+                    }
                 }
             }
 

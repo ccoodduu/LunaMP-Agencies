@@ -1,5 +1,6 @@
 ﻿using LmpClient.Localization;
 using LmpClient.Systems.Aboard;
+using LmpCommon.Aboard;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.Chat;
 using LmpClient.Systems.CraftLibrary;
@@ -27,6 +28,7 @@ using LmpClient.Windows.Vessels;
 using LmpClient.Windows.Voice;
 using LmpCommon;
 using System;
+using System.Linq;
 using UnityEngine;
 
 namespace LmpClient.Windows.Status
@@ -251,6 +253,40 @@ namespace LmpClient.Windows.Status
             DrawControlButton(playerStatus.PlayerName);
             GUILayout.Label(playerStatus.DisplayText, _stateTextStyle);
             GUILayout.EndHorizontal();
+            DrawRoles(playerStatus.PlayerName);
+        }
+
+        /// <summary>
+        /// The pilot gives roles to each player aboard and takes them back. A passenger asks the pilot, gives the own ones back, and sees who
+        /// has the others
+        /// </summary>
+        private static void DrawRoles(string playerName)
+        {
+            var aboard = AboardSystem.Singleton;
+            // A player whose game hangs does not count as aboard, and the pilot can still take the roles back.
+            if (!aboard.Others.ContainsKey(playerName) && !(aboard.IsPilot && AboardRoles.ToGive.Any(r => aboard.Roles.PlayerWith(r) == playerName))) return;
+            if (!aboard.IsPilot && aboard.Pilot != playerName)
+            {
+                foreach (var role in AboardRoles.ToGive)
+                    if (aboard.Roles.PlayerWith(role) == playerName) GUILayout.Label(role == AboardRole.Engineer ? StatusTexts.EngineerBtnTxt : StatusTexts.NavigatorBtnTxt, _stateTextStyle);
+                return;
+            }
+
+            GUILayout.BeginHorizontal();
+            foreach (var role in AboardRoles.ToGive)
+            {
+                var player = aboard.Roles.PlayerWith(role);
+                var has = player != null && player == (aboard.IsPilot ? playerName : SettingsSystem.CurrentSettings.PlayerName);
+                var button = role == AboardRole.Engineer ? new GUIContent(StatusTexts.EngineerBtnTxt, StatusTexts.EngineerTooltip)
+                    : new GUIContent(StatusTexts.NavigatorBtnTxt, StatusTexts.NavigatorTooltip);
+                if (GUILayout.Toggle(has, button, ToggleButtonStyle) == has) continue;
+
+                if (has) aboard.Roles.TakeBack(role);
+                else if (aboard.IsPilot) aboard.Requests.Answer(playerName, role, true, false);
+                else aboard.Requests.Ask(role);
+            }
+
+            GUILayout.EndHorizontal();
         }
 
         private static void DrawControlButton(string playerName)
@@ -260,12 +296,12 @@ namespace LmpClient.Windows.Status
 
             if (aboard.IsPilot)
             {
-                if (GUILayout.Button(StatusTexts.GiveControlsBtnTxt)) aboard.Requests.Answer(playerName, true, false);
+                if (GUILayout.Button(StatusTexts.GiveControlsBtnTxt)) aboard.Requests.Answer(playerName, AboardRole.Pilot, true, false);
             }
             else if (aboard.Pilot == playerName)
             {
                 if (aboard.Requests.SecondsLeft is int seconds) GUILayout.Label($"{seconds} s");
-                else if (GUILayout.Button(StatusTexts.AskForControlsBtnTxt)) aboard.Requests.Ask();
+                else if (GUILayout.Button(StatusTexts.AskForControlsBtnTxt)) aboard.Requests.Ask(AboardRole.Pilot);
             }
         }
 

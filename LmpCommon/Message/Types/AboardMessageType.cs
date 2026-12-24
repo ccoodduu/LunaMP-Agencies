@@ -8,5 +8,6 @@ namespace LmpCommon.Message.Types
         Hatch = 3,
         Memory = 4,
         Prop = 5,
+        Order = 6,
     }
 }

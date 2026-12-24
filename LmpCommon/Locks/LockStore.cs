@@ -60,6 +60,12 @@ namespace LmpCommon.Locks
         internal ConcurrentDictionary<string, LockDefinition> AvatarLocks { get; } = new ConcurrentDictionary<string, LockDefinition>();
 
         /// <summary>
+        /// A vessel can have one lock of each role
+        /// </summary>
+        internal ConcurrentDictionary<Guid, LockDefinition> EngineerLocks { get; } = new ConcurrentDictionary<Guid, LockDefinition>();
+        internal ConcurrentDictionary<Guid, LockDefinition> NavigatorLocks { get; } = new ConcurrentDictionary<Guid, LockDefinition>();
+
+        /// <summary>
         /// Adds or replace the given lock to the storage
         /// </summary>
         public void AddOrUpdateLock(LockDefinition lockDefinition)
@@ -115,6 +121,12 @@ namespace LmpCommon.Locks
                             AvatarLocks.TryRemove(previous.Key, out _);
                     AvatarLocks[safeLockDefinition.KerbalName] = safeLockDefinition;
                     break;
+                case LockType.Engineer:
+                    EngineerLocks[safeLockDefinition.VesselId] = safeLockDefinition;
+                    break;
+                case LockType.Navigator:
+                    NavigatorLocks[safeLockDefinition.VesselId] = safeLockDefinition;
+                    break;
                 case LockType.Contract:
                     lock (_contractSyncLock)
                     {
@@ -160,6 +172,12 @@ namespace LmpCommon.Locks
                 case LockType.Avatar:
                     AvatarLocks.TryRemove(lockDefinition.KerbalName, out _);
                     break;
+                case LockType.Engineer:
+                    EngineerLocks.TryRemove(lockDefinition.VesselId, out _);
+                    break;
+                case LockType.Navigator:
+                    NavigatorLocks.TryRemove(lockDefinition.VesselId, out _);
+                    break;
                 case LockType.Contract:
                     lock (_contractSyncLock)
                     {
@@ -202,6 +220,12 @@ namespace LmpCommon.Locks
                 case LockType.Avatar:
                     AvatarLocks.TryRemove(kerbalName, out _);
                     break;
+                case LockType.Engineer:
+                    EngineerLocks.TryRemove(vesselId, out _);
+                    break;
+                case LockType.Navigator:
+                    NavigatorLocks.TryRemove(vesselId, out _);
+                    break;
                 case LockType.Contract:
                     lock (_contractSyncLock)
                     {
@@ -231,6 +255,8 @@ namespace LmpCommon.Locks
             ControlLocks.Clear();
             SpectatorLocks.Clear();
             AvatarLocks.Clear();
+            EngineerLocks.Clear();
+            NavigatorLocks.Clear();
             UnloadedUpdateLocks.Clear();
         }
     }

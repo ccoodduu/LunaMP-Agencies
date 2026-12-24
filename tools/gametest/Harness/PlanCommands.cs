@@ -65,11 +65,11 @@ namespace LmpTestHarness
         }
 
         /// <summary>
-        /// Targets a vessel like a click on the map, or none. Then KSP gives it a solver.
+        /// Targets a vessel or a planet like a click on the map, or none. Then KSP gives a vessel a solver.
         /// </summary>
         public static object Target(string[] args)
         {
-            FlightGlobals.fetch.SetVesselTarget(args[0] == "none" ? null : VesselCommands.Find(args[0]), true);
+            FlightGlobals.fetch.SetVesselTarget(args[0] == "none" ? null : (ITargetable)FlightGlobals.Bodies.Find(b => b.name == args[0]) ?? VesselCommands.Find(args[0]), true);
             return null;
         }
 
