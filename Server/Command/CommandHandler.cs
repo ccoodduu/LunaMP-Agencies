@@ -46,6 +46,7 @@ namespace Server.Command
             RegisterCommand("savepoint", new SavePointCommand().Execute, "Saves the universe as a restore point that stays until you delete it. Usage: /savepoint [name]");
             RegisterCommand("listpoints", new ListPointsCommand().Execute, "Lists the restore points");
             RegisterCommand("goback", new GoBackCommand().Execute, "Restarts the server with the universe of a restore point. Usage: /goback <number or name>");
+            RegisterCommand("report", new ReportCommand().Execute, "Collects the logs of all games and of the server in one file, for whoever looks for a fault. Usage: /report [what went wrong]");
             RegisterCommand("say", new SayCommand().Execute, "Broadcasts a message to clients");
             RegisterCommand("vessel", new VesselCommand().Execute, "Vessel related commands. Usage: /vessel info [name/guid]");
             RegisterCommand("backup", new BackupCommand().Execute, "Backup related commands. Usage: /backup [now]");

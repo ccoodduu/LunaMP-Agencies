@@ -114,8 +114,8 @@ namespace LmpCommonTest
         {
             CollectionAssert.AreEqual(new[]
             {
-                "AddedNextYear: (a text that is not shown here)", "Day: Monday", "Empty: (empty)", "Password: (a text that is not shown here)", "Rate: 1.5",
-                "ServerName: Our server", "Servers: (1 entries)", "Voice: true"
+                "AddedNextYear: <hidden>", "Day: Monday", "Empty: <empty>", "Password: <hidden>", "Rate: 1.5",
+                "ServerName: Our server", "Servers: <1 entries>", "Voice: true"
             }, SettingsText.Describe(new SomeSettings(), "ServerName").ToArray());
         }
 

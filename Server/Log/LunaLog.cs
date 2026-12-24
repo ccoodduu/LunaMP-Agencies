@@ -138,7 +138,8 @@ namespace Server.Log
 
         public new static void ChatMessage(string message)
         {
-            Singleton.ChatMessage(message);
+            // A player could forge other lines of the log, and a report without chat would miss them.
+            Singleton.ChatMessage(message.Replace('\r', ' ').Replace('\n', ' '));
         }
 
         #endregion

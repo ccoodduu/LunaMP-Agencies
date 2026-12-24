@@ -20,7 +20,7 @@ namespace Server.Message
 
             if (!messageData.Relay)
             {
-                LunaLog.Warning($"{messageData.From}: {messageData.Text}");
+                LunaLog.ChatMessage($"{messageData.From}: {messageData.Text}");
                 return;
             }
 

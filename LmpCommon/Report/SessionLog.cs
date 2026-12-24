@@ -148,7 +148,7 @@ namespace LmpCommon.Report
                 while (_waiting.TryDequeue(out var entry))
                 {
                     written++;
-                    _file.WriteLine($"[{entry.Kind} {entry.Time:HH:mm:ss.fff}] {entry.Text}");
+                    _file.WriteLine($"[{entry.Kind} {entry.Time.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)}] {entry.Text}");
                     if (!string.IsNullOrEmpty(entry.Trace)) _file.WriteLine("\t" + entry.Trace.TrimEnd().Replace("\n", "\n\t"));
                     if (_file.BaseStream.Position > (_part == 1 ? _beginBytes : _endBytes)) NextFile();
                 }

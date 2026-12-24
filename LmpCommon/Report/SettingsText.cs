@@ -24,13 +24,13 @@ namespace LmpCommon.Report
         {
             switch (value)
             {
-                case null: return "(empty)";
-                case string text when text.Length == 0: return "(empty)";
-                case string text: return isHarmless ? text.Replace("\r", " ").Replace("\n", " ") : "(a text that is not shown here)";
-                case ICollection list: return $"({list.Count} entries)";
+                case null: return "<empty>";
+                case string text when text.Length == 0: return "<empty>";
+                case string text: return isHarmless ? text.Replace("\r", " ").Replace("\n", " ") : "<hidden>";
+                case ICollection list: return $"<{list.Count} entries>";
                 case IFormattable number when value.GetType().IsPrimitive || value.GetType().IsEnum: return number.ToString(null, CultureInfo.InvariantCulture);
                 case bool flag: return flag ? "true" : "false";
-                default: return $"({value.GetType().Name})";
+                default: return $"<{value.GetType().Name}>";
             }
         }
     }
