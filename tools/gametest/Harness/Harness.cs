@@ -227,6 +227,7 @@ namespace LmpTestHarness
             _verbs["shot"] = Shot;
             _verbs["screen"] = Screenshot;
             _verbs["world"] = _ => PlayCommands.World();
+            _verbs["leavewithnews"] = _ => PlayCommands.LeaveWithNews();
             _verbs["beginstrategy"] = _ => PlayCommands.BeginStrategy();
             _verbs["experimentalpart"] = PlayCommands.ExperimentalPart;
             _verbs["keepcrew"] = a => { PlayCommands.CrewIsNotSentHome = bool.Parse(a[0]); return null; };
@@ -387,7 +388,7 @@ namespace LmpTestHarness
         /// <summary>
         /// Saves like KSP's buttons do. The next scene loads the saved game, so without it old vessels come back.
         /// </summary>
-        private static object LoadScene(string[] args)
+        internal static object LoadScene(string[] args)
         {
             if (HighLogic.LoadedSceneIsFlight) AccessTools.Method(typeof(FlightGlobals), "ClearpersistentIdDictionaries").Invoke(null, null);
             if (HighLogic.LoadedSceneIsFlight || HighLogic.LoadedScene == GameScenes.SPACECENTER || HighLogic.LoadedScene == GameScenes.TRACKSTATION)
