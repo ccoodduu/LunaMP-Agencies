@@ -42,6 +42,8 @@ namespace LmpTestHarness
             _verbs["disconnect"] = _ => { MainSystem.Singleton.DisconnectFromGame(); return null; };
             _verbs["scene"] = LoadScene;
             _verbs["assemblies"] = AssemblyCommands.ListWhileMaking;
+            _verbs["patches"] = _ => PatchCommands.Shared();
+            _verbs["patchowners"] = _ => PatchCommands.Owners();
             _verbs["stopcalculations"] = _ => ThreadCommands.StopCalculations();
             _verbs["launch"] = Launch;
             _verbs["crewhome"] = _ => { SendCrewHome(); return null; };

@@ -31,6 +31,8 @@ import zipfile
 from datetime import datetime
 from pathlib import Path
 
+import mods as mod_set
+
 REPO = Path(__file__).resolve().parents[2]
 WINDOWS = os.name == "nt"
 ROOT = Path(os.environ.get("KSP_TEST_ROOT", Path.home() / "KSP-TestInstalls"))
@@ -7288,6 +7290,16 @@ def danish_agencies(games):
     second.send("language", "load", "English")
 
 
+def other_mods(games):
+    """Which other plugins run beside LMP, and which methods of KSP they patch as well. For a look at the list, with --mods all."""
+    game = games[0]
+    shared = game.send("patches")
+    print(f"     patches: {game.send('patchowners')}")
+    for method, patches in shared.items():
+        print(f"     {method}: {json.dumps(patches)}")
+    (game.run_dir / "patches.json").write_text(json.dumps(shared, indent=1))
+
+
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, rejoin, restart, warp, bases,
     sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
@@ -7299,7 +7311,7 @@ SCENARIOS = {f.__name__: f for f in (
     mission_control, build_together, build_large, own_sites, pad_in_use, pad_is_free_again, host_updates, voice, voice_aboard, voice_agencies, hatch,
     three_hatch, experiments, board_docked, board_docked_to, board_refused, board_dropped, roles, revert_to_editor,
     revert_to_launch, revert_beside, revert_with_tooling, doors, buildings, buildings_unpaid, leave_buildings, while_in_vab,
-    stolen_thread, languages, danish, danish_together, danish_agencies)}
+    stolen_thread, languages, danish, danish_together, danish_agencies, other_mods)}
 
 
 def needed_players(name):
@@ -7338,6 +7350,7 @@ def run(names, instances, mods, headless, screenshots_of, source, zips, game_mod
     lock = one_run_at_a_time()
     print("started", datetime.now().strftime("%H:%M:%S"), flush=True)
     add_missing(instances)
+    mod_set.fetch_missing(mods, ROOT / "mods")
     for name in instances:
         deploy(name, mods, source, zips)
     if any(name.startswith("host") for name in names):
@@ -7398,7 +7411,8 @@ def main():
     parser.add_argument("command", choices=["setup", "run"])
     parser.add_argument("scenarios", nargs="*")
     parser.add_argument("--instances", help="the test installs to use, by default A,B and as many more as the scenarios need")
-    parser.add_argument("--mods", default="", help="folders in the test root's mods folder, comma-separated")
+    parser.add_argument("--mods", default="", help="folders in the test root's mods folder, comma-separated, or all: "
+                        "the mods of the players, see mods.py")
     parser.add_argument("--preset", help="start the server with this preset, see Documentation/Presets.md")
     parser.add_argument("--zips", type=Path, metavar="DIR", help="install the client and the server from the zips in this folder, "
                         "which Scripts/package.sh made of the same commit")
@@ -7430,7 +7444,7 @@ def main():
         time.sleep(10)
     if not args.no_idle_check and idle_seconds() < IDLE_SECONDS:
         sys.exit(f"The PC was used {idle_seconds():.0f} s ago; not starting the game.")
-    sys.exit(run(args.scenarios, instances, [m for m in args.mods.split(",") if m],
+    sys.exit(run(args.scenarios, instances, mod_set.chosen(m for m in args.mods.split(",") if m),
                  args.headless or not WINDOWS, args.screenshots, args.source.resolve(), args.zips and args.zips.resolve(), args.game_mode, args.preset, args.rounds, args.ping))
 
 
