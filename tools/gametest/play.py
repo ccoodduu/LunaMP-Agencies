@@ -14,7 +14,7 @@ from collections import Counter
 
 CRAFTS = {"flea": "VAB/Jumping Flea.craft", "station": "VAB/Space Station Core.craft", "kx": "VAB/Kerbal X.craft", "rover": "SPH/Prospector Rover.craft",
           "orbiter": "VAB/Orbiter One.craft", "lander": "VAB/Two-Stage Lander.craft", "junior": "VAB/Science Jr.craft"}
-SITES = {"LaunchPad": (-0.0972, -74.5577), "Runway": (-0.0486, -74.7244)}
+SITES = {"LaunchPad": [(-0.0972, -74.5577)], "Runway": [(-0.0486, -74.7245), (-0.0489, -74.7102)]}  # the runway begins elsewhere at each level
 STANDS = {"PRELAUNCH", "LANDED", "SPLASHED"}
 SAFE_TO_LEAVE = STANDS | {"ORBITING", "ESCAPING"}
 FAULTS_UNTIL_THE_END = 4
@@ -32,8 +32,8 @@ class Refused(Exception):
 class Effect:
     """What a move may change. Everything else must be as before."""
 
-    def __init__(self, new=None, gone=(), changed=(), lost=(), world=None, loses_parts=False):
-        self.new, self.gone, self.changed, self.lost, self.world, self.loses_parts = new or {}, set(gone), set(changed), set(lost), world, loses_parts
+    def __init__(self, new=None, gone=(), changed=(), lost=(), world=None, keeps_parts=False):
+        self.new, self.gone, self.changed, self.lost, self.world, self.keeps_parts = new or {}, set(gone), set(changed), set(lost), world, keeps_parts
 
 
 def move(weight, joint=False, upsets=lambda view, args: set(), needs=lambda view, args: set()):
@@ -66,6 +66,7 @@ class View:
         self.vessels = {label: {**v, "id": i} for i, v in seen["world"]["vessels"].items() if (label := play.labels.get(i)) and v["type"] != "Debris"}
         self.crews = {k for v in self.vessels.values() for k in v["crew"]}
         self.kerbals = seen["world"]["kerbals"]
+        self.ours = {label for label in self.vessels if play.seen.get(label[0].upper(), seen) in (None, seen) or play.seen[label[0].upper()]["agency"] == seen["agency"]}
         own = next((label for label, v in self.vessels.items() if v["active"]), None) if self.scene == "FLIGHT" else None
         self.own, self.ship = own, self.vessels.get(own)
         self.flies = bool(own) and not seen["spectating"]
@@ -79,15 +80,15 @@ class View:
         self.at_home = bool(own) and self.ship["body"] == "Kerbin" and abs(self.ship["lat"]) < 0.5 and -75.2 < self.ship["lon"] < -74.2
 
     def free_sites(self):
-        return [name for name, (lat, lon) in SITES.items() if name not in self.play.taken_sites and not any(
-            v["situation"] in STANDS and kit.meters(v, {"lat": lat, "lon": lon}) < 90 for v in self.play.world["vessels"].values())]
+        return [name for name, places in SITES.items() if name not in self.play.taken_sites and not any(
+            v["situation"] in STANDS and kit.meters(v, {"lat": lat, "lon": lon}) < 90 for v in self.play.world["vessels"].values() for lat, lon in places)]
 
     def at_leisure(self):
         return sum(state == "Available" for state in self.kerbals.values())
 
     def near(self, meters, condition=lambda v: True):
         """The vessels on the ground this close to the own one."""
-        return sorted(label for label, v in self.vessels.items() if label != self.own and v["loaded"] and v["body"] == self.ship["body"]
+        return sorted(label for label, v in self.vessels.items() if label != self.own and label in self.ours and v["loaded"] and v["body"] == self.ship["body"]
                       and v["situation"] in STANDS and kit.meters(v, self.ship) < meters and condition(v))
 
 
@@ -149,7 +150,7 @@ def fly(play, me, name):
 
 @options(fly)
 def _(view, dice):
-    ships = view.scene == "TRACKSTATION" and sorted(label for label, v in view.vessels.items() if v["situation"] in SAFE_TO_LEAVE)
+    ships = view.scene == "TRACKSTATION" and sorted(label for label, v in view.vessels.items() if v["situation"] in SAFE_TO_LEAVE and label in view.ours)
     return (dice.choice(ships),) if ships else None
 
 
@@ -162,7 +163,7 @@ def terminate(play, me, name):
 
 @options(terminate)
 def _(view, dice):
-    empty = view.scene == "TRACKSTATION" and sorted(label for label, v in view.vessels.items() if not v["crew"])
+    empty = view.scene == "TRACKSTATION" and sorted(label for label, v in view.vessels.items() if not v["crew"] and label in view.ours)
     return (dice.choice(empty),) if empty else None
 
 
@@ -287,7 +288,7 @@ def orbit(play, me, kilometers):
     me.send("orbit", kilometers)
     kit.wait(f"{me.name} is in orbit", 30, lambda: (v := kit.active(me))["situation"] == "ORBITING" and not v["packed"], me)
     time.sleep(2)
-    return Effect(changed=[own], loses_parts=True)
+    return Effect(changed=[own])
 
 
 @options(orbit)
@@ -302,7 +303,7 @@ def sink(play, me, meters):
     me.send("sink", meters)
     time.sleep(3)
     kit.wait("the craft has landed", 120, lambda: own not in (seen := kit.vessels(me)) or seen[own]["situation"] in STANDS and seen[own]["srfSpeed"] < 1, me)
-    return Effect(changed=[own], loses_parts=True)
+    return Effect(changed=[own])
 
 
 @options(sink)
@@ -327,7 +328,7 @@ def _(view, dice):
 @move(6)
 def leave(play, me):
     kit.to_space_center(me)
-    return Effect(changed=[kit_rover(play, me)] if kit_rover(play, me) else ())
+    return Effect(gone=[kit_rover(play, me)] if kit_rover(play, me) else ())
 
 
 def kit_rover(play, me):
@@ -364,8 +365,10 @@ def dock(play, me, name):
 
     kit.wait(f"{me.name} loads the other vessel", 40, loaded, me)
     time.sleep(3)
-    kit.dock(me, target)
-    return Effect(gone=[own, target], changed=[own, target])
+    owner = play.games.get(name[0].upper())
+    foreign = owner and owner.name not in play.away and play.seen[owner.name]["agency"] != play.seen[me.name]["agency"]
+    kit.dock(me, target, owner if foreign else None)
+    return Effect(gone=[own, target], changed=[own, target], keeps_parts=True)
 
 
 @options(dock)
@@ -373,6 +376,7 @@ def _(view, dice):
     if not view.pilot or not view.orbits or "Ready" not in view.ship["ports"].values():
         return None
     targets = sorted(label for label, v in view.vessels.items() if label != view.own and v["situation"] == "ORBITING" and v["hasPort"] and v["body"] == view.ship["body"])
+    targets = [label for label in targets if label in view.ours or label[0].upper() not in view.play.away]  # somebody has to accept
     return (dice.choice(targets),) if targets else None
 
 
@@ -383,7 +387,7 @@ def undock(play, me, name):
     kit.wait("the vessels are apart", 15, lambda: set(kit.vessels(me)) - before, me)
     other, = set(kit.vessels(me)) - before
     me.send("retreat", other, 40)
-    return Effect(new={name: other}, changed=[own])
+    return Effect(new={name: other}, changed=[own], keeps_parts=True)
 
 
 @options(undock)
@@ -397,7 +401,7 @@ def transfer(play, me, first_name):
     own = kit.active(me)["id"]
     if not me.send("transfer", kerbal):
         raise Refused(f"{kerbal} may not move")
-    return Effect(changed=[own])
+    return Effect(changed=[own], keeps_parts=True)
 
 
 def full_name(first_name):
@@ -420,7 +424,7 @@ def outside(play, me, first_name, name):
     if ship["situation"] in STANDS:
         time.sleep(1)
         kit.stand_up(me, outside, 8)
-    return Effect(new={name: outside}, changed=[ship["id"]])
+    return Effect(new={name: outside}, changed=[ship["id"]], keeps_parts=True)
 
 
 @options(outside)
@@ -437,7 +441,7 @@ def stage(play, me):
     me.send("throttle", 0)
     me.send("hold", "LAUNCH_STAGES", 0.1)
     time.sleep(3)
-    return Effect(changed=[own], loses_parts=True)
+    return Effect(changed=[own])
 
 
 @options(stage)
@@ -554,7 +558,10 @@ def _(view, dice):
 @move(12, needs=lambda view, args: {args[0]}, upsets=lambda view, args: {view.own})
 def board(play, me, name):
     ship, own = play.find(name), kit.active(me)["id"]
-    me.send("tohatch", ship)
+    if kit.vessels(me)[ship]["situation"] in STANDS:
+        me.send("stand", 6, 0, ship)
+    else:
+        me.send("tohatch", ship)
     time.sleep(1)
     me.send("board", ship)
     kit.wait(f"{me.name} is aboard", 30, lambda: kit.active(me)["id"] == ship, me)
@@ -565,7 +572,7 @@ def board(play, me, name):
 def _(view, dice):
     if not view.on_foot:
         return None
-    ships = [label for label, v in sorted(view.vessels.items()) if label != view.own and v["loaded"] and not v["packed"] and v["freeSeats"] and v["type"] != "EVA"
+    ships = [label for label, v in sorted(view.vessels.items()) if label != view.own and label in view.ours and v["loaded"] and not v["packed"] and v["freeSeats"] and v["type"] != "EVA"
              and (view.orbits and v["situation"] == "ORBITING" or view.stands and v["situation"] in STANDS)]
     return (dice.choice(ships),) if ships else None
 
@@ -611,7 +618,7 @@ def drive(play, me, seconds):
         time.sleep(int(seconds))
     me.send("park")
     time.sleep(3)
-    return Effect(changed=[kit.active(me)["id"]], loses_parts=True)
+    return Effect(changed=[kit.active(me)["id"]])
 
 
 @options(drive)
@@ -633,7 +640,7 @@ def stand(play, me, name):
 
 @options(stand)
 def _(view, dice):
-    return (view.play.next_name(view.game),) if view.own and view.stands and view.ship["crew"] and view.ship["openSeats"] is not None \
+    return (view.play.next_name(view.game),) if view.pilot and view.stands and view.ship["crew"] \
         and "kerbalEVA" in " ".join(view.ship["seats"].values()) else None
 
 
@@ -957,12 +964,10 @@ class Play:
             for what in ("parts", "crew"):
                 if old[i][what] != new[i][what]:
                     found.append(f"nobody touched {self.labels.get(i, '?')} {i[:8]}, but its {what} went from {brief(old[i][what])} to {brief(new[i][what])}")
-        if effects and not any(e.loses_parts for e in effects):
-            touched = gone | changed
-            were = {part for i in touched & old.keys() for part in old[i]["parts"]}
-            are = {part for v in after["vessels"].values() for part in v["parts"]}
-            if not any(e.gone and not e.changed for e in effects) and (missing := were - are):
-                found.append(f"{len(missing)} parts of {[self.labels.get(i, i[:8]) for i in touched]} are gone")
+        for effect in effects:
+            were = {part for i in effect.gone | effect.changed if i in old for part in old[i]["parts"]}
+            if effect.keeps_parts and (missing := were - {part for v in after["vessels"].values() for part in v["parts"]}):
+                found.append(f"{len(missing)} parts of {[self.labels.get(i, i[:8]) for i in effect.gone | effect.changed]} are gone")
         for agency, roster in before.get("kerbals", {}).items():
             now = after["kerbals"].get(agency, {})
             for kerbal, state in roster.items():
