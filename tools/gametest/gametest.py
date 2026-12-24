@@ -7327,7 +7327,7 @@ def live_at_base(games):
     rocket = active(pilot)["id"]
     launch(driver, "SPH/Crater Crawler.craft", f"{KK_BASE} Runway")
     rover = active(driver)["id"]
-    before = agree(games, "both know both crews", 20, two_vessels)
+    agree(games, "both know both crews", 20, two_vessels)
     if see(driver, rocket)["loaded"] or see(pilot, rover)["loaded"]:
         raise AssertionError("the players see each other in the safety bubble")
 
@@ -7342,6 +7342,7 @@ def live_at_base(games):
     wait("the rover stops", 60, lambda: see(driver, rover)["srfSpeed"] < 0.1, driver)
     pilots_place = stands_the_same(games, rocket, "the rocket beside the launch pad")
     stands_the_same(games, rover, f"the rover after {driven:.0f} m")
+    before = agree(games, "both see both crews", 20, two_vessels)  # the rocket may lose a fin when it comes down
     if driven < 5:
         raise AssertionError(f"{pilot.name} saw the rover drive only {driven:.1f} m")
 
@@ -7433,9 +7434,7 @@ def kk_parked(games):
         named = player.send("ground", rover["id"])["landedAt"]
         launch(player, "VAB/Jumping Flea.craft", site)
         rocket = active(player)["id"]
-        player.send("sink", 30)
-        wait("the rocket flies", 20, lambda: see(player, rocket)["situation"] == "FLYING", player)
-        wait("the rocket landed", 60, lambda: see(player, rocket)["situation"] == "LANDED" and see(player, rocket)["srfSpeed"] < 0.1, player)
+        goes_near(player, places[site])
         landed = player.send("ground", rocket)
         print(f"     {site}: a rover {meters(rover, places[site]):.0f} m away, landed at '{named}', and a rocket {meters(see(player, rocket), places[site]):.1f} m "
               f"away on {landed['ground']}, landed at '{landed['landedAt']}'", flush=True)
