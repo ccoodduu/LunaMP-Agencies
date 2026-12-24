@@ -1,12 +1,7 @@
-﻿using LmpCommon.Message.Data.Chat;
-using LmpCommon.Message.Data.ShareProgress;
-using LmpCommon.Message.Server;
+﻿using Server.Agency;
 using Server.Command.Command.Base;
 using Server.Command.Common;
-using Server.Context;
 using Server.Log;
-using Server.Server;
-using Server.Settings.Structures;
 using Server.System.Scenario;
 
 namespace Server.Command.Command
@@ -34,22 +29,12 @@ namespace Server.Command.Command
             }
         }
 
-        //Sets given funds value
+        //Sets given funds value for every agency
         private static void SetFunds(double funds)
         {
-            //Fund update to server
             ScenarioDataUpdater.WriteFundsDataToFile(funds);
-            //Fund update to all other clients
-            var data = ServerContext.ServerMessageFactory.CreateNewMessageData<ShareProgressFundsMsgData>();
-            data.Funds = funds;
-            data.Reason = "Server Command";
-            MessageQueuer.SendToAllClients<ShareProgressSrvMsg>(data);
-            LunaLog.Debug($"Funds received: {data.Funds} Reason: {data.Reason}");
-            ScenarioDataUpdater.WriteFundsDataToFile(data.Funds);
-            //var msgData = ServerContext.ServerMessageFactory.CreateNewMessageData<ChatMsgData>();
-            //msgData.From = GeneralSettings.SettingsStore.ConsoleIdentifier;
-            //msgData.Text = "Funds were changed to " + funds.ToString();
-            //MessageQueuer.SendToAllClients<ChatSrvMsg>(msgData);
+            foreach (var agency in AgencyStore.Agencies.Values) AgencyCareer.ChangeFunds(agency, _ => funds, "Server Command");
+            LunaLog.Debug($"Funds received: {funds} Reason: Server Command");
         }
 
         //Checks the given parameter

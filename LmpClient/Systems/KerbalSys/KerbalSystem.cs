@@ -2,8 +2,11 @@
 using KSP.UI.Screens;
 using LmpClient.Base;
 using LmpClient.Events;
+using LmpClient.Systems.Lock;
+using LmpClient.Systems.SettingsSys;
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using UnityEngine;
@@ -21,6 +24,13 @@ namespace LmpClient.Systems.KerbalSys
         public ConcurrentQueue<ConfigNode> KerbalsToProcess { get; private set; } = new ConcurrentQueue<ConfigNode>();
 
         private bool _pendingGameUpdate;
+
+        /// <summary>
+        /// KSP reads all kerbals from the save again when a scene has loaded, so what came until then has to be done once more
+        /// </summary>
+        private readonly List<ConfigNode> _changedWhileLoading = new List<ConfigNode>();
+        private readonly List<string> _removedWhileLoading = new List<string>();
+        private bool _isLoadingScene;
 
         public bool KerbalSystemReady => Enabled && HighLogic.CurrentGame?.CrewRoster != null;
 
@@ -74,6 +84,9 @@ namespace LmpClient.Systems.KerbalSys
             RemoveEvent.onLmpDestroyVessel.Add(KerbalEvents.OnVesselWillDestroy);
 
             VesselLoadEvent.onLmpVesselLoaded.Add(KerbalEvents.OnVesselLoaded);
+
+            GameEvents.onGameSceneLoadRequested.Add(SceneLoadBegins);
+            GameEvents.onLevelWasLoadedGUIReady.Add(SceneHasLoaded);
         }
 
         protected override void OnDisabled()
@@ -90,6 +103,10 @@ namespace LmpClient.Systems.KerbalSys
             RemoveEvent.onLmpDestroyVessel.Remove(KerbalEvents.OnVesselWillDestroy);
 
             VesselLoadEvent.onLmpVesselLoaded.Remove(KerbalEvents.OnVesselLoaded);
+
+            GameEvents.onGameSceneLoadRequested.Remove(SceneLoadBegins);
+            GameEvents.onLevelWasLoadedGUIReady.Remove(SceneHasLoaded);
+            ForgetWhatCameWhileLoading();
         }
 
         #endregion
@@ -149,11 +166,8 @@ namespace LmpClient.Systems.KerbalSys
                 var refreshDialog = false;
                 while (KerbalsToRemove.TryDequeue(out var kerbalNameToRemove))
                 {
-                    var kerbalToRemove = HighLogic.CurrentGame.CrewRoster[kerbalNameToRemove];
-                    if (kerbalToRemove != null)
-                    {
-                        HighLogic.CurrentGame.CrewRoster.Remove(kerbalToRemove);
-                    }
+                    if (_isLoadingScene) _removedWhileLoading.Add(kerbalNameToRemove);
+                    RemoveKerbal(kerbalNameToRemove);
                     refreshDialog = true;
                 }
 
@@ -185,6 +199,30 @@ namespace LmpClient.Systems.KerbalSys
 
         #region Private
 
+        private void SceneLoadBegins(GameScenes next) => _isLoadingScene = true;
+
+        private void SceneHasLoaded(GameScenes scene)
+        {
+            var changed = _changedWhileLoading.ToArray();
+            var removed = _removedWhileLoading.ToArray();
+            ForgetWhatCameWhileLoading();
+            if (HighLogic.CurrentGame?.CrewRoster == null) return;
+
+            //The crew of a launch that has just begun is ours, and we know better
+            foreach (var kerbal in changed)
+                if (!LockSystem.LockQuery.KerbalLockBelongsToPlayer(kerbal.GetValue("name") ?? "", SettingsSystem.CurrentSettings.PlayerName))
+                    TryLoadKerbal(kerbal);
+            foreach (var kerbal in removed) RemoveKerbal(kerbal);
+            if (changed.Length + removed.Length > 0) RefreshCrewDialog();
+        }
+
+        private void ForgetWhatCameWhileLoading()
+        {
+            _isLoadingScene = false;
+            _changedWhileLoading.Clear();
+            _removedWhileLoading.Clear();
+        }
+
         /// <summary>
         /// Runs trough the concurrentKerbalQueue and process them
         /// </summary>
@@ -193,26 +231,38 @@ namespace LmpClient.Systems.KerbalSys
             var refreshDialog = false;
             while (KerbalsToProcess.TryDequeue(out var kerbalNode))
             {
-                try
-                {
-                    LoadKerbal(kerbalNode);
-                }
-                catch (Exception e)
-                {
-                    // Isolate per-kerbal so one corrupt roster entry (e.g. a boolean field that is
-                    // not "True"/"False", which makes KSP's ProtoCrewMember ctor throw a
-                    // FormatException) cannot abort the whole queue and strand the player at connect
-                    // inside MainSystem.StartGameNow. The full node is logged so the offending value
-                    // can be identified from the log without a debugger.
-                    LmpClient.Diagnostics.PlaytestDiagnostics.Write("client.kerbal.apply-error", () => $"exception={e.GetType().Name} remaining={KerbalsToProcess.Count}");
-                    var kerbalName = kerbalNode?.GetValue("name") ?? "<unknown>";
-                    LunaLog.LogError($"[LMP]: Failed to load kerbal '{kerbalName}' from server data; skipping it. " +
-                                     $"Exception: {e}{Environment.NewLine}Kerbal node:{Environment.NewLine}{kerbalNode}");
-                }
+                if (_isLoadingScene) _changedWhileLoading.Add(kerbalNode);
+                TryLoadKerbal(kerbalNode);
                 refreshDialog = true;
             }
 
             if (refreshDialog) RefreshCrewDialog();
+        }
+
+        private void TryLoadKerbal(ConfigNode kerbalNode)
+        {
+            try
+            {
+                LoadKerbal(kerbalNode);
+            }
+            catch (Exception e)
+            {
+                // Isolate per-kerbal so one corrupt roster entry (e.g. a boolean field that is
+                // not "True"/"False", which makes KSP's ProtoCrewMember ctor throw a
+                // FormatException) cannot abort the whole queue and strand the player at connect
+                // inside MainSystem.StartGameNow. The full node is logged so the offending value
+                // can be identified from the log without a debugger.
+                LmpClient.Diagnostics.PlaytestDiagnostics.Write("client.kerbal.apply-error", () => $"exception={e.GetType().Name} remaining={KerbalsToProcess.Count}");
+                var kerbalName = kerbalNode?.GetValue("name") ?? "<unknown>";
+                LunaLog.LogError($"[LMP]: Failed to load kerbal '{kerbalName}' from server data; skipping it. " +
+                                 $"Exception: {e}{Environment.NewLine}Kerbal node:{Environment.NewLine}{kerbalNode}");
+            }
+        }
+
+        private static void RemoveKerbal(string name)
+        {
+            var kerbal = HighLogic.CurrentGame.CrewRoster[name];
+            if (kerbal != null) HighLogic.CurrentGame.CrewRoster.Remove(kerbal);
         }
 
         /// <summary>

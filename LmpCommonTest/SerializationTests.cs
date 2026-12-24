@@ -5,6 +5,7 @@ using LmpCommon.Message.Client;
 using LmpCommon.Message.Data.Chat;
 using LmpCommon.Message.Data.Kerbal;
 using LmpCommon.Message.Data.Vessel;
+using LmpCommon.Message.Server;
 using LmpCommon.Xml;
 using LmpCommonTest.Properties;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -69,6 +70,42 @@ namespace LmpCommonTest
             //Deserialize
             var msgDes = Factory.Deserialize(lidgrenMsgRecv, Environment.TickCount);
 
+        }
+
+        /// <summary>
+        /// The center of mass comes last, so a message from a version without it can still be read. The data comes from a pool, so nothing may
+        /// be left of the message before.
+        /// </summary>
+        [TestMethod]
+        public void PositionKeepsTheCenterOfMassAndWorksWithoutIt()
+        {
+            var sent = Factory.CreateNewMessageData<VesselPositionMsgData>();
+            sent.VesselId = Guid.NewGuid();
+            sent.BodyName = "Kerbin";
+            sent.Orbit[7] = 42;
+            sent.CenterOfMass[0] = 1.5f;
+            sent.CenterOfMass[2] = -4.25f;
+            var msg = Factory.CreateNew<VesselSrvMsg>(sent);
+            var buffer = Client.CreateMessage(msg.GetMessageSize());
+            msg.Serialize(buffer);
+            Assert.IsTrue(msg.GetMessageSize() >= buffer.LengthBytes);
+            var data = buffer.ReadBytes(buffer.LengthBytes);
+
+            VesselPositionMsgData Read(int bytes)
+            {
+                var received = Client.CreateIncomingMessage(NetIncomingMessageType.Data, data);
+                received.LengthBytes = bytes;
+                return (VesselPositionMsgData)Factory.Deserialize(received, Environment.TickCount).Data;
+            }
+
+            var read = Read(data.Length);
+            Assert.AreEqual("Kerbin", read.BodyName);
+            Assert.AreEqual(42, read.Orbit[7]);
+            CollectionAssert.AreEqual(new[] { 1.5f, 0, -4.25f }, read.CenterOfMass);
+
+            read = Read(data.Length - 3 * sizeof(float));
+            Assert.AreEqual("Kerbin", read.BodyName);
+            Assert.IsTrue(Array.TrueForAll(read.CenterOfMass, float.IsNaN));
         }
 
         /// <summary>

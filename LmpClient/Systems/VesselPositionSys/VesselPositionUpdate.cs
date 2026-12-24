@@ -45,6 +45,7 @@ namespace LmpClient.Systems.VesselPositionSys
         public double[] LatLonAlt { get; set; } = new double[3];
         public double[] VelocityVector { get; set; } = new double[3];
         public double[] NormalVector { get; set; } = new double[3];
+        public float[] CenterOfMass { get; set; } = new float[3];
         public double[] Orbit { get; set; } = new double[8];
         public float[] SrfRelRotation { get; set; } = new float[4];
         public float PingSec { get; set; }
@@ -59,6 +60,7 @@ namespace LmpClient.Systems.VesselPositionSys
 
         public Orbit KspOrbit { get; set; } = new Orbit();
         public Vector3d Velocity => new Vector3d(VelocityVector[0], VelocityVector[1], VelocityVector[2]);
+        public Vector3 LocalCoM => new Vector3(CenterOfMass[0], CenterOfMass[1], CenterOfMass[2]);
         public Quaternion SurfaceRelRotation => new Quaternion(SrfRelRotation[0], SrfRelRotation[1], SrfRelRotation[2], SrfRelRotation[3]);
         public Vector3 Normal => new Vector3d(NormalVector[0], NormalVector[1], NormalVector[2]);
 
@@ -161,6 +163,7 @@ namespace LmpClient.Systems.VesselPositionSys
             Array.Copy(msgData.VelocityVector, VelocityVector, 3);
             Array.Copy(msgData.NormalVector, NormalVector, 3);
             Array.Copy(msgData.Orbit, Orbit, 8);
+            Array.Copy(msgData.CenterOfMass, CenterOfMass, 3);
         }
 
         public void CopyFrom(VesselPositionUpdate update)
@@ -183,6 +186,7 @@ namespace LmpClient.Systems.VesselPositionSys
             Array.Copy(update.VelocityVector, VelocityVector, 3);
             Array.Copy(update.NormalVector, NormalVector, 3);
             Array.Copy(update.Orbit, Orbit, 8);
+            Array.Copy(update.CenterOfMass, CenterOfMass, 3);
         }
 
         #endregion

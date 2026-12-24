@@ -9,6 +9,7 @@ using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.Status;
 using LmpClient.Systems.VesselProtoSys;
 using LmpClient.Systems.VesselRemoveSys;
+using LmpClient.Utilities;
 using LmpClient.VesselUtilities;
 using LmpCommon.Aboard;
 using LmpCommon.Ksc;
@@ -45,6 +46,7 @@ namespace LmpClient.Systems.Aboard
         private readonly Dictionary<string, Guid> _flights = new Dictionary<string, Guid>();
         private string _waitsFor;
         private string _asked;
+        private string _departsTo;
         private Guid _vessel;
         private float _answerAt;
 
@@ -84,7 +86,7 @@ namespace LmpClient.Systems.Aboard
         /// <summary>
         /// The player whom this one asked or waits for, or null
         /// </summary>
-        public string With => _asked ?? _waitsFor;
+        public string With => _asked ?? _waitsFor ?? _departsTo;
 
         public static bool IsTogetherWith(string player) => RidePolicy.AreTogether(AgencyPresentation.GetPlayerAgency(player) == AgencySystem.Singleton.MyAgencyId,
             AgencySystem.OwnershipEnabled, SettingsSystem.ServerSettings.AgencyKerbalsPerAgency);
@@ -109,9 +111,10 @@ namespace LmpClient.Systems.Aboard
         public void Cancel()
         {
             // The pilot's game may have given away a seat meanwhile.
-            if (_asked != null) System.MessageSender.SendRide(RideKind.GetOut, _vessel, _asked);
+            if ((_asked ?? _departsTo) is string pilot) System.MessageSender.SendRide(RideKind.GetOut, _vessel, pilot);
             _asked = null;
             _waitsFor = null;
+            _departsTo = null;
         }
 
         /// <summary>
@@ -204,7 +207,7 @@ namespace LmpClient.Systems.Aboard
                 Tell(string.Format(Text.NotFlying, _waitsFor));
                 _waitsFor = null;
             }
-            else if (_waitsFor != null && _asked == null && _flights.TryGetValue(_waitsFor, out var vessel) && vessel != Guid.Empty && CanLeave)
+            else if (_waitsFor != null && _asked == null && _flights.TryGetValue(_waitsFor, out var vessel) && vessel != Guid.Empty && HasSettled && CanLeave)
             {
                 Begin(_waitsFor);
             }
@@ -260,8 +263,10 @@ namespace LmpClient.Systems.Aboard
         /// </summary>
         private static ProtoVessel Saved(Guid vesselId) => HighLogic.CurrentGame?.flightState?.protoVessels?.FirstOrDefault(v => v != null && v.vesselID == vesselId);
 
-        private static bool CanLeave => HighLogic.LoadedSceneIsGame && Time.timeSinceLevelLoad > SecondsToSettle && (!HighLogic.LoadedSceneIsFlight || VesselCommon.IsSpectating ||
-                                        FlightGlobals.ready && FlightGlobals.ActiveVessel && FlightGlobals.ClearToSave(false) == ClearToSaveStatus.CLEAR);
+        private static bool HasSettled => HighLogic.LoadedSceneIsGame && Time.timeSinceLevelLoad > SecondsToSettle && (!HighLogic.LoadedSceneIsFlight || FlightGlobals.ready);
+
+        private static bool CanLeave => !HasSettled || !HighLogic.LoadedSceneIsFlight || VesselCommon.IsSpectating ||
+                                        FlightGlobals.ActiveVessel && FlightGlobals.ClearToSave(false) == ClearToSaveStatus.CLEAR;
 
         private void WaitForLaunch(string player)
         {
@@ -300,6 +305,18 @@ namespace LmpClient.Systems.Aboard
 
         private void Go(string player, Guid vesselId, string kerbal, string arrival)
         {
+            if (!HasSettled)
+            {
+                // The player was fast, and that is no reason to say no.
+                _departsTo = player;
+                CoroutineUtil.StartConditionRoutine("FlyAlong", () =>
+                {
+                    if (_departsTo == player) Go(player, vesselId, kerbal, arrival);
+                }, () => HasSettled || _departsTo == null, float.MaxValue);
+                return;
+            }
+
+            _departsTo = null;
             if (!CanLeave)
             {
                 Tell(Text.CannotLeave);
@@ -385,6 +402,7 @@ namespace LmpClient.Systems.Aboard
         {
             _asked = null;
             _waitsFor = null;
+            _departsTo = null;
             CloseInvitation();
             _flights.Clear();
             _pilot = null;
