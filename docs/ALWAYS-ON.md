@@ -4,7 +4,7 @@ For a host who wants the server to run without a window that somebody has to kee
 computer at home that is always on. You type the commands below in a terminal; you need no other knowledge. Docker starts the server,
 starts it again after a crash or a reboot, and keeps your universe in one folder.
 
-To play for one evening on your own PC you do not need this. Use `LMPServer/INSTALL.md`.
+To play for one evening on your own PC you do not need this. Use `INSTALL.md`.
 
 ## What you need
 
@@ -30,7 +30,7 @@ unzip ../LunaMultiplayer-Agencies-Server-*.zip
 sudo install -d -m 700 -o 1000 -g 1000 data
 ```
 
-All other commands are typed in this folder. `data` holds everything that is yours. Other users of the machine cannot read it, because your
+All other commands are typed in this folder. The other files are the server itself, and you can leave them alone. `data` holds everything that is yours. Other users of the machine cannot read it, because your
 passwords are in it:
 
 | Folder in `data` | What it is |
@@ -50,7 +50,7 @@ then the last line above. That downloads much more, and a very small machine may
 sudo docker compose run --rm lunamultiplayer --preset sharedbase
 ```
 
-`sharedbase` is one career for everybody; `LMPServer/Presets.md` explains the others. The first time takes a few minutes. When you read
+`sharedbase` is one career for everybody; `Presets.md` explains the others. The first time takes a few minutes. When you read
 *All systems up and running*, stop it with Ctrl+C.
 
 Now set a name and a password:
@@ -99,7 +99,7 @@ A stop saves the universe and tells the players. So does a reboot or shutdown of
 ## A website for you
 
 The server can show who is online, and let you send messages, kick, save and stop from a browser or a phone. It is off until you turn it on:
-`WEBSITE.md` (in the server zip in `LMPServer`) says how. *Save and stop* on that page restarts a server in Docker, since Docker starts it again.
+`WEBSITE.md` in the server zip says how. *Save and stop* on that page restarts a server in Docker, since Docker starts it again.
 
 ## Messages in Discord
 
@@ -111,7 +111,7 @@ show it to nobody. If it got out, delete the webhook in Discord and make a new o
 ## Copy the universe
 
 The server keeps earlier moments in `data/RestorePoints` by itself. Type `/listpoints` and `/goback 3` in its console to go back to number 3 of the list;
-*Going back* in `LMPServer/INSTALL.md` explains more. If the server does not start any more, do it like this and stop it with Ctrl+C when it runs:
+*Going back* in `INSTALL.md` explains more. If the server does not start any more, do it like this and stop it with Ctrl+C when it runs:
 
 ```bash
 sudo docker compose stop

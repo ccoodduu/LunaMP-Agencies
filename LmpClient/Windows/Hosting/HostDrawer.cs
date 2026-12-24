@@ -2,6 +2,7 @@ using LmpClient.Localization;
 using LmpClient.Localization.Structures;
 using LmpClient.Systems.Hosting;
 using LmpClient.Systems.SettingsSys;
+using LmpCommon.Agency;
 using LmpCommon.Enums;
 using UnityEngine;
 
@@ -35,7 +36,8 @@ namespace LmpClient.Windows.Hosting
             {
                 case HostState.NoServer:
                     DrawFailure();
-                    if (System.HasProgram) DrawStart();
+                    if (System.HasProgram && System.ServerBuild != AgenciesBuild.Number) DrawOtherBuild();
+                    else if (System.HasProgram) DrawStart();
                     else GUILayout.Label(string.Format(Text.NoProgram, System.Folder.ProgramPath));
                     if (!System.HasProgram || System.IsChosenFolder) DrawFolder();
                     break;
@@ -62,6 +64,17 @@ namespace LmpClient.Windows.Hosting
             if (folder == SettingsSystem.CurrentSettings.ServerFolder) return;
             SettingsSystem.CurrentSettings.ServerFolder = folder;
             SettingsSystem.SaveSettings();
+        }
+
+        private static void DrawOtherBuild()
+        {
+            if (System.IsUpdating) GUILayout.Label(Text.Updating);
+            else if (System.ServerBuild > AgenciesBuild.Number) GUILayout.Label(string.Format(Text.NewerServer, System.Folder.Location));
+            else
+            {
+                GUILayout.Label(string.Format(Text.OlderServer, System.Folder.Location));
+                if (GUILayout.Button(Text.Update)) System.UpdateServer();
+            }
         }
 
         private static void DrawStart()

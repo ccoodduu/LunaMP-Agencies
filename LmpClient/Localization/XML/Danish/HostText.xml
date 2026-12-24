@@ -26,4 +26,10 @@
   <Ended>Serveren stoppede af sig selv:</Ended>
   <EndedWithCode>Serveren stoppede med koden {1}. Filerne i {0}\logs kan sige hvorfor.</EndedWithCode>
   <Silent>Serveren i {0} siger ikke, hvor langt den er. Den er måske ældre. Kig i dens vindue.</Silent>
+  <OlderServer>Serveren i {0} er en ældre version end spillet her. Dit spil og dine indstillinger dér bliver.</OlderServer>
+  <NewerServer>Serveren i {0} er en nyere version end spillet her. Opdater spillet.</NewerServer>
+  <Update>Opdater serveren</Update>
+  <Updating>Serveren bliver opdateret...</Updating>
+  <NotDownloaded>Den nye server kunne ikke hentes. Hent {0} der, hvor du fik modden, og læg filerne i den oven i dem i {1}.</NotDownloaded>
+  <NotUpdated>Serveren blev ikke opdateret:</NotUpdated>
 </HostText>

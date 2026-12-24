@@ -18,6 +18,9 @@ only those you invited, or nobody. Whoever joins through you can find out your i
 
 Your own savegames are not touched. The shared game is in `saves/LunaMultiplayer`.
 
+When there is a new version, a window in the main menu offers it. *Update on exit* downloads it, and it is installed when you close KSP.
+Everybody in the group needs the same version. If the server has another one, it does not let you in, and you read which one it wants.
+
 ## The host, from the game
 
 The easy way, on Windows. The server starts and ends with your game.
@@ -32,11 +35,14 @@ The easy way, on Windows. The server starts and ends with your game.
    stop and start it, and change the password in `LunaMultiplayerServer/Config/GeneralSettings.xml` while it does not run.
 
 It is the same server as below, so everything about `Config`, `Universe` and commands holds for it too. It does not appear in the public
-server list; `RegisterWithMasterServer` in `Config/MasterServerSettings.xml` changes that. To update it, unpack the new zip over the old one.
+server list; `RegisterWithMasterServer` in `Config/MasterServerSettings.xml` changes that.
+
+Update the game first. If the server does not fit it any more, *Host a game* says so, and *Update the server* gets the new one. Your
+game and your settings stay. By hand, unpack the new host zip over the old one while the server does not run.
 
 ## The host, with a server of its own
 
-1. Install the .NET 10 runtime from Microsoft and unpack the server zip into a folder of its own.
+1. Install the .NET 10 runtime from Microsoft and unpack the server zip into a new folder of its own.
 2. Choose how you play and run the server there once with that preset, for example `dotnet Server.dll --preset sharedbase`
    (more in `Presets.md` in the server zip). It writes its settings to `Config` and starts an empty universe. Stop it with Ctrl+C.
    - `sharedbase`: one career that everybody shares.
@@ -57,7 +63,9 @@ server list; `RegisterWithMasterServer` in `Config/MasterServerSettings.xml` cha
    server and copy the whole server folder anyway.
 7. To stop the server, type `/stopserver` or press Ctrl+C in its window. It saves everything first.
 
-Client and server must have the same build. The server refuses others and says which one it wants.
+Client and server must have the same build. The server refuses others and says which one it wants. To update the server, stop it and unpack
+the new zip over the old one. On Windows it does that by itself when it starts, if you set `AgencyAutoUpdate` in
+`Config/GeneralSettings.xml` to `true`.
 
 A server that runs all the time, on a rented machine or a home server: `ALWAYS-ON.md` in the server zip.
 ## Going back

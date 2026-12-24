@@ -11,7 +11,11 @@ as soon as it is ready. Steam friends join through the host's game ([steam.md](s
   for still running after a crash, nor end the server together with it. It goes on when the host's game loads, freezes or crashes, and the host can type
   commands in its window. Started by hand in the same folder it has the same universe.
 - **A new universe** gets the preset and the password that the host chose, the player's name in the name of the server and the host's terrain
-  quality, without which the host could not join, and does not appear in LMP's public list. An existing one goes on as it is: the game never writes over a file of the server and never deletes one.
+  quality, without which the host could not join, and does not appear in LMP's public list. An existing one goes on as it is: the game never writes over a setting or a part of the universe and never deletes one.
+- **A server of another build** would refuse the host. So the game reads the build in `Updater/build.txt` and does not start such a server. If it
+  is older, the host presses *Update the server*: the game downloads the host zip of its own release, checks it, and starts the update helper
+  in it. That one holds the server's lock, replaces the program files, leaves everything else, and puts the old files back if something fails. An older
+  server never replaces a newer one, because it might not understand the universe. Without a download the window names the zip and the folder.
 - **How the two know of each other.** Every server has the folder `Running` beside its universe. It keeps the file `lock` open, which the system
   lets go when the process ends in whatever way. So a second server in the same folder refuses to start, and the game knows for sure whether one
   runs. `server.txt` says which game started it, its port and when it is ready.

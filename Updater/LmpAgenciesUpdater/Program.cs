@@ -76,6 +76,8 @@ namespace LmpAgenciesUpdater
         /// <summary>Polls until the process is gone. False when the timeout (null = never) runs out first.</summary>
         private static bool WaitForExit(int pid, TimeSpan? timeout)
         {
+            if (pid == 0) return true;
+
             var clock = Stopwatch.StartNew();
             while (true)
             {

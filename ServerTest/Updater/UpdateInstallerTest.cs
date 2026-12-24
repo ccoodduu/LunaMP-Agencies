@@ -1,4 +1,5 @@
 using LmpAgenciesUpdater;
+using LmpCommon.Hosting;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.Collections.Generic;
@@ -720,6 +721,50 @@ namespace ServerTest.Updater
                 backedUp);
             Assert.AreEqual("old-server-dll", File.ReadAllText(Path.Combine(o.Backup, "Server.dll")));
             Assert.IsFalse(Directory.Exists(o.Extract));
+        }
+
+        /// <summary>The host zip has the server in a folder, because people unpack it into the KSP folder.</summary>
+        [TestMethod]
+        public void Server_InAFolderOfThePackage_IsInstalled()
+        {
+            const string folder = "LunaMultiplayerServer";
+            InstallServer();
+            var o = ServerOptions(ServerPayload(3).ToDictionary(e => folder + "/" + e.Key, e => e.Value));
+            AssertRejected(o, UpdateInstaller.Run(o, Exited), "Invalid update package");
+
+            o.Folder = "Other";
+            AssertRejected(o, UpdateInstaller.Run(o, Exited), "missing Other");
+
+            o.Folder = folder;
+            var result = UpdateInstaller.Run(o, Exited);
+
+            Assert.IsTrue(result.Success, result.Message);
+            Assert.AreEqual("new-server-exe", File.ReadAllText(Path.Combine(_bin, "Server.exe")));
+            Assert.AreEqual("added in a new folder", File.ReadAllText(Path.Combine(_bin, "Sub", "Added.txt")));
+            Assert.AreEqual("universe", File.ReadAllText(Path.Combine(_bin, "Universe", "x.txt")));
+            Assert.IsFalse(Directory.Exists(Path.Combine(_bin, folder)));
+        }
+
+        /// <summary>Somebody may start the server while the new one is downloaded. ServerFolder is what the server itself uses.</summary>
+        [TestMethod]
+        public void Server_ThatRuns_IsNotReplaced()
+        {
+            InstallServer();
+            WriteFile(Path.Combine(_bin, "Running", "lock"), "");
+            var before = Snapshot(_bin, excludeTop: "update-staging");
+            var o = ServerOptions(ServerPayload(3));
+
+            Assert.IsTrue(new ServerFolder(_bin).TryTake(out var held));
+            using (held) AssertRejected(o, UpdateInstaller.Run(o, Exited), "A server runs in");
+            AssertSame(before, Snapshot(_bin, excludeTop: "update-staging"), "the server folder");
+
+            var canStartMeanwhile = true;
+            var result = UpdateInstaller.Run(o, Exited, stage =>
+            {
+                if (stage == "server-backed-up") canStartMeanwhile = new ServerFolder(_bin).TryTake(out _);
+            });
+            Assert.IsTrue(result.Success, result.Message);
+            Assert.IsFalse(canStartMeanwhile);
         }
 
         [DataTestMethod]

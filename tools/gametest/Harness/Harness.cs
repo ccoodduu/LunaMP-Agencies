@@ -161,6 +161,7 @@ namespace LmpTestHarness
 #if STEAM
             _verbs["steam"] = SteamCommands.Run;
             _verbs["host"] = HostCommands.Run;
+            _verbs["update"] = UpdateCommands.Run;
 #endif
             _verbs["shot"] = Shot;
             _verbs["screen"] = Screenshot;

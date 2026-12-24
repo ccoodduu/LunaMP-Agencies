@@ -222,8 +222,10 @@ namespace LmpAgenciesUpdater
             }
             else
             {
-                ValidateServerLayout(o);
-                note = SwapServer(o, faultInjector, state.Previous); // 6
+                var payload = Path.Combine(o.Extract, o.Folder ?? "");
+                ValidateServerLayout(o, payload);
+                using (HoldServerFolder(o.Target))
+                    note = SwapServer(o, payload, faultInjector, state.Previous); // 6
             }
 
             // 7. done; a leftover scratch folder is not worth failing a finished install
@@ -335,9 +337,11 @@ namespace LmpAgenciesUpdater
             }
         }
 
-        private static void ValidateServerLayout(HelperOptions o)
+        private static void ValidateServerLayout(HelperOptions o, string payload)
         {
-            foreach (var entry in Directory.GetFileSystemEntries(o.Extract))
+            if (!Directory.Exists(payload)) throw new InstallException(InvalidPackage + ": missing " + o.Folder + ".");
+
+            foreach (var entry in Directory.GetFileSystemEntries(payload))
             {
                 var name = Path.GetFileName(entry);
                 foreach (var protectedName in ServerProtected)
@@ -347,12 +351,12 @@ namespace LmpAgenciesUpdater
                 }
             }
 
-            var files = ListFiles(o.Extract);
+            var files = ListFiles(payload);
             RequireFile(files, "Server.dll");
             RequireFile(files, "Server.exe");
             RequireFile(files, "Updater/LmpAgenciesUpdater.exe");
             RequireFile(files, "Updater/build.txt");
-            RequireBuild(o, Path.Combine(o.Extract, "Updater", "build.txt"));
+            RequireBuild(o, Path.Combine(payload, "Updater", "build.txt"));
         }
 
         private static void RequireFile(List<string> files, string relative)
@@ -505,9 +509,35 @@ namespace LmpAgenciesUpdater
 
         // ------------------------------------------------------------------ server swap
 
-        private static string SwapServer(HelperOptions o, Action<string> fault, int previous)
+        /// <summary>
+        /// A server keeps Running/lock open while it runs, see ServerFolder in LmpCommon. Holding it here also keeps a new one from starting
+        /// on half of the files. Null when no server has run in this folder.
+        /// </summary>
+        private static FileStream HoldServerFolder(string target)
         {
-            var files = ListFiles(o.Extract);
+            var running = Path.Combine(target, "Running");
+            if (!Directory.Exists(running)) return null;
+            // A game that looks whether a server runs has the file open for a moment.
+            for (var tries = 0; ; tries++)
+            {
+                try
+                {
+                    return new FileStream(Path.Combine(running, "lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                }
+                catch (IOException) when (tries < 10)
+                {
+                    Thread.Sleep(100);
+                }
+                catch (IOException)
+                {
+                    throw new InstallException("A server runs in " + target + ". Stop it first.");
+                }
+            }
+        }
+
+        private static string SwapServer(HelperOptions o, string payload, Action<string> fault, int previous)
+        {
+            var files = ListFiles(payload);
             var backedUp = new List<string>();
             var added = new List<string>();
             var createdDirectories = new List<string>();
@@ -535,7 +565,7 @@ namespace LmpAgenciesUpdater
                 {
                     var livePath = Path.Combine(o.Target, relative);
                     EnsureDirectory(Path.GetDirectoryName(livePath), createdDirectories);
-                    File.Copy(Path.Combine(o.Extract, relative), livePath, true);
+                    File.Copy(Path.Combine(payload, relative), livePath, true);
                 }
                 RunFault(fault, FaultServerCopied);
             }
