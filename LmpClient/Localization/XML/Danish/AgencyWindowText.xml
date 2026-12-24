@@ -11,7 +11,7 @@
   <Trade>Handel</Trade>
   <Visibility>Synlighed</Visibility>
   <Designs>Designs</Designs>
-  <Firsts>Førstepladser</Firsts>
+  <Firsts>Bedrifter</Firsts>
   <Funds>Funds</Funds>
   <Science>Science</Science>
   <NoAgency>Du har ikke noget agentur endnu.</NoAgency>
@@ -148,7 +148,7 @@
   <TheyAgree>De siger ja · slå din side til for at få forbindelse</TheyAgree>
   <WaitingForAgreement>Venter på deres ja</WaitingForAgreement>
   <NoAgreement>Ingen aftale</NoAgreement>
-  <NoForeignCraft>Ingen af andres fartøjer passer.</NoForeignCraft>
+  <NoForeignCraft>Ingen af andres fartøjer passer til søgningen.</NoForeignCraft>
   <AgreementsOff>CommNet-aftaler er slået fra på denne server. Radaren virker stadig.</AgreementsOff>
   <CommNetConfirmation>Ændringer ses, når serveren har bekræftet dem. Skifter et fartøj ejer, nulstilles dets radar og aftaler.</CommNetConfirmation>
   <HidingOff>Fartøjer er ikke skjult på denne server.</HidingOff>
@@ -159,26 +159,26 @@
   <OneCraft>Et enkelt fartøj</OneCraft>
   <OnlyOwnerShares>Kun ejeren af agenturet kan ændre, hvad der er delt.</OnlyOwnerShares>
   <ChooseOneCraft>Vælg et fartøj</ChooseOneCraft>
-  <NoOwnMatch>Ingen af agenturets fartøjer passer.</NoOwnMatch>
+  <NoOwnMatch>Ingen af agenturets fartøjer passer til søgningen.</NoOwnMatch>
   <RulesMean>"Som agenturet" følger det, du har valgt for alle fartøjer. "Del" viser altid fartøjet. "Privat" deler det ikke, men radar kan stadig finde det.</RulesMean>
   <FindAgency>Find agentur</FindAgency>
   <SharesWithThem>Dit agentur deler sine fartøjer med dette agentur.</SharesWithThem>
   <OnlyWhenDetected>Ser kun fartøjer, som de finder med radar, og dem, du deler enkeltvis.</OnlyWhenDetected>
   <StopSharing>Hold op med at dele</StopSharing>
   <ShareCraft>Del agenturets fartøjer</ShareCraft>
-  <DefaultIsShared>Agenturet: deler</DefaultIsShared>
-  <DefaultIsPrivate>Agenturet: deler ikke</DefaultIsPrivate>
+  <DefaultIsShared>Som agenturet: deles</DefaultIsShared>
+  <DefaultIsPrivate>Som agenturet: deles ikke</DefaultIsPrivate>
   <AlwaysShared>Kan ses på enhver afstand.</AlwaysShared>
   <OnlyByRange>Kan kun ses med radar eller helt tæt på.</OnlyByRange>
   <BackToLeaderboard>Tilbage til ranglisten</BackToLeaderboard>
-  <AllFirsts>Alle førstepladser</AllFirsts>
-  <AgencyFirsts>Agenturets førstepladser</AgencyFirsts>
-  <NoFirsts>Ingen førstepladser endnu.</NoFirsts>
+  <AllFirsts>Alle agenturers bedrifter</AllFirsts>
+  <AgencyFirsts>Agenturets bedrifter</AgencyFirsts>
+  <NoFirsts>Ingen bedrifter endnu.</NoFirsts>
   <SortBy>Sådan står det til. Sorter efter:</SortBy>
-  <Timeline>Tidslinje med alle førstepladser</Timeline>
+  <Timeline>Tidslinje med alle bedrifter</Timeline>
   <RankYou>{0}. {1} (dig)</RankYou>
   <Balances>Funds: {0:N0}   Science: {1:N1}   Fartøjer: {2}</Balances>
-  <FirstsDetails>Førstepladser: {0} - vis dem</FirstsDetails>
+  <FirstsDetails>Bedrifter: {0} - vis dem</FirstsDetails>
   <Awarded>Givet: {0}</Awarded>
   <GameTime>Tid i spillet: {0}</GameTime>
   <VesselWas>Fartøj: {0}</VesselWas>

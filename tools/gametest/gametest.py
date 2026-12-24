@@ -6134,7 +6134,7 @@ def languages(games):
         game.send("language", "load", "English")
     print(f"     {json.dumps(seen, ensure_ascii=False)}")
     ours = ["Build together", "Verbose diagnostics"]
-    if seen != {"Danish": ["Byg sammen", "Udførlig log til fejlsøgning", "Spillere"], "German": [*ours, "Spieler"], "broken German": [*ours, "Players"],
+    if seen != {"Danish": ["Byg sammen", "Udførlig log til fejlsøgning", "Spillere"], "German": [*ours, "Spieleranzahl"], "broken German": [*ours, "Players"],
                 "English": [*ours, "Players"]}:
         raise AssertionError("not the expected language")
     if sorted(folder.rglob("*")) != before:

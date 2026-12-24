@@ -57,7 +57,7 @@
   <Assign>Giv til det valgte</Assign>
   <Move>Flyt til det valgte</Move>
   <Unassign>Fratag</Unassign>
-  <NoMatch>Ingen steder passer. Tryk på "Opdater", når Space Center er hentet.</NoMatch>
+  <NoMatch>Ingen steder passer til søgningen. Tryk på "Opdater", når Space Center er hentet.</NoMatch>
   <ListMeans>Listen viser stederne i dit spil. Ændringer ses, når serveren har bekræftet dem.</ListMeans>
   <LastReply>Serverens sidste svar: {0}</LastReply>
   <ConfirmRemoval>Vil du tage stedet fra {0}?</ConfirmRemoval>
