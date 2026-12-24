@@ -3241,8 +3241,9 @@ def goes_out_and_in(goer, watchers, station, through_hatch=True, brings=0):
 
 def roles(games):
     """B asks to be the engineer: the stages, the action groups and the menus of the parts work for B, once for every press and with the same
-    result in both games, and the stages not for A any more until A takes them back. Then B is the navigator: the maneuvers are B's, and both
-    have the same target. A role ends when B gets the controls or leaves."""
+    result in both games, and the stages not for A any more until A takes them back. Nothing drops while B sees other stages than A, and A's
+    SAS stays on when B's game builds the vessel again. Then B is the navigator: the maneuvers are B's, and both have the same target. A role
+    ends when B gets the controls or leaves."""
     pilot, passenger = games
     pilot.send("upgradeall", "now")
     wait("both have the upgraded buildings", 30, lambda: all(g.send("upgradeall") == 1 for g in games))
@@ -3262,7 +3263,7 @@ def roles(games):
             wait(what, 15, lambda: seen.append([view(c) for c in craft()]) or seen[-1][0] is not None and seen[-1][0] == seen[-1][1])
         except TimeoutError as error:
             raise TimeoutError(f"{error}: {seen[-1]}") from None
-        print(f"     {what}: {seen[-1][0]}", flush=True)
+        print(f"     {what}: {str(seen[-1][0])[:200]}", flush=True)
         return seen[-1][0]
 
     def presses(game, key):
@@ -3276,6 +3277,14 @@ def roles(games):
     def group(changes, name):
         return [{k: v for k, v in (c.get("groups") or ({}, {}))[1].items() if v != c["groups"][0][k]} if c.get("groups") else {} for c in changes]
 
+    def rebuilds():
+        """A sends the vessel as after every experiment that is kept, and B's game builds it again."""
+        count = lambda: passenger.log.read_text(errors="replace").count(f"Reloading vessel {ship}")
+        before = count()
+        pilot.send("rebuild")
+        wait("B's game builds the vessel again", 30, lambda: count() > before, passenger)
+        time.sleep(6)
+
     if any(presses(passenger, "CustomActionGroup1")):
         raise AssertionError("a passenger without a role has the action groups")
     passenger.send("control", "ask", "Engineer")
@@ -3283,11 +3292,25 @@ def roles(games):
     pilot.send("control", "press", "Give")
     have("B is the engineer", pilot=us[pilot.name], engineer=us[passenger.name], navigator=None)
 
+    if not pilot.send("ship")["sas"]:
+        pilot.send("control", "sas")
+    rebuilds()
+    if not pilot.send("ship")["sas"]:
+        raise AssertionError("SAS went off in A's game because B's game built the vessel again")
+    pilot.send("control", "sas")
+
     for key, name in (("CustomActionGroup1", "Custom01"), ("LANDING_GEAR", "Gear"), ("HEADLIGHT_TOGGLE", "Light")):
         mine, theirs = presses(pilot, key), presses(passenger, key)
         print(f"     {key}: A changes {mine}, B changes {group(theirs, name)}", flush=True)
         if any(mine) or [list(c) for c in group(theirs, name)] != [[name]] * 2:
             raise AssertionError(f"{key} works for the wrong player: {mine}, {theirs}")
+
+    both("the stages", lambda c: c["stages"])
+    moved = next(part for part, stage in craft()[1]["stages"].items() if stage == craft()[1]["stage"] - 1)
+    passenger.send("restage", moved, 0)
+    if any(changes := presses(passenger, "LAUNCH_STAGES")):
+        raise AssertionError(f"a stage dropped that B did not see: {changes}")
+    both("B sees the stages of A again", lambda c: c["stages"])
 
     for _ in range(2):
         mine, theirs = presses(pilot, "LAUNCH_STAGES"), presses(passenger, "LAUNCH_STAGES")
@@ -3296,10 +3319,12 @@ def roles(games):
             raise AssertionError("not one stage for each press of the engineer")
     both("both have the same vessel", lambda c: (c["stage"], c["parts"]))
 
-    engine, now = max(craft()[0]["engines"].items(), key=lambda e: -e[1]["stage"])
-    was = both("the last engine", lambda c: c["engines"][engine]["on"])
+    engine, twins = next((name, e["twins"]) for name, e in craft()[0]["engines"].items() if e["twins"])
+    was = both("one engine of several", lambda c: c["engines"][engine]["on"])
     passenger.send("menu", "press", engine, "Shutdown" if was else "Activate")
-    both("B switches the engine", lambda c: c["engines"][engine]["on"] is not was or None)
+    both("B switches the engine", lambda c: {c["engines"][engine]["on"]} == {not was} or None)
+    if {pilot.send("ship")["engines"][twin]["on"] for twin in twins} != {was}:
+        raise AssertionError("the button of one engine switched the others too")
     passenger.send("menu", "set", engine, "thrustPercentage", 40)
     both("B limits the engine", lambda c: c["engines"][engine]["limit"] == 40 or None)
 
@@ -3308,6 +3333,8 @@ def roles(games):
     wait("B closes a tank", 15, lambda: not pilot.send("ship")["tanks"][tank]["open"], pilot)
     passenger.send("menu", "flow", tank, "LiquidFuel")
     wait("B opens it again", 15, lambda: pilot.send("ship")["tanks"][tank]["open"], pilot)
+    passenger.send("menu", "priority", tank, 1)
+    both("B changes which tank is emptied first", lambda c: c["tanks"][tank]["priority"] or None)
     pilot.send("settank", tank, "LiquidFuel", 0)
     wait("both see the empty tank", 15, lambda: all(c["tanks"][tank]["amount"] < 1 for c in craft()))
     total = sum(t["amount"] for t in pilot.send("ship")["tanks"].values())
@@ -3356,6 +3383,9 @@ def roles(games):
     wait("B has the target of A", 10, lambda: target(passenger) == "Mun", passenger)
     passenger.send("target", "Minmus")
     wait("A has the target of B", 10, lambda: target(pilot) == "Minmus", pilot)
+    rebuilds()
+    if [target(g) for g in games] != ["Minmus"] * 2:
+        raise AssertionError(f"the targets after B's game built the vessel again: {[target(g) for g in games]}")
     passenger.send("target", "none")
     wait("neither has a target", 10, lambda: [target(g) for g in games] == [None, None])
 

@@ -14,7 +14,7 @@ namespace LmpTestHarness
     {
         /// <summary>
         /// press &lt;part&gt; &lt;button&gt; | set &lt;part&gt; &lt;field&gt; &lt;value&gt; | flow &lt;part&gt; &lt;resource&gt; | open &lt;part&gt; &lt;other part&gt;
-        /// | pump &lt;part&gt; &lt;resource&gt; | stop &lt;part&gt; &lt;resource&gt;. Opens the menu of the part and uses it like the mouse. Pumping needs the
+        /// | pump &lt;part&gt; &lt;resource&gt; | stop &lt;part&gt; &lt;resource&gt; | priority &lt;part&gt; &lt;how much earlier&gt;. Opens the menu of the part and uses it like the mouse. Pumping needs the
         /// menus of both tanks, opened a moment before. Answers from how many tanks KSP pumps
         /// </summary>
         public static object Menu(string[] args)
@@ -46,6 +46,9 @@ namespace LmpTestHarness
                     var transfer = Shown<UIPartActionResourceTransfer>(UIPartActionController.Instance.GetItem(part, false), r => r.Resource.resourceName == args[2]);
                     AccessTools.Method(typeof(UIPartActionResourceTransfer), "OnBtnIn").Invoke(transfer, null);
                     return transfer.Targets.Count(t => t.gameObject.activeInHierarchy && t.State == UIPartActionResourceTransfer.FlowState.Out);
+                case "priority":
+                    part.ChangeResourcePriority(int.Parse(args[2]));
+                    break;
                 case "stop":
                     AccessTools.Method(typeof(UIPartActionResourceTransfer), "OnBtnStop").Invoke(Shown<UIPartActionResourceTransfer>(UIPartActionController.Instance.GetItem(part, false), r => r.Resource.resourceName == args[2]), null);
                     break;
@@ -63,6 +66,11 @@ namespace LmpTestHarness
         }
 
         /// <summary>
+        /// Moves a part to another stage, as somebody does who drags its icon: restage &lt;part&gt; &lt;stage&gt;
+        /// </summary>
+        public static object Restage(string[] args) => PartOf(args[0]).inverseStage = int.Parse(args[1]);
+
+        /// <summary>
         /// Sets how much of a resource a part has: settank &lt;part&gt; &lt;resource&gt; &lt;amount&gt;
         /// </summary>
         public static object SetTank(string[] args) => PartOf(args[0]).Resources.Get(args[1]).amount = double.Parse(args[2], CultureInfo.InvariantCulture);
@@ -77,12 +85,16 @@ namespace LmpTestHarness
             {
                 ["stage"] = vessel.currentStage,
                 ["parts"] = vessel.parts.Count,
+                ["stages"] = vessel.parts.Where(p => p.stagingOn).ToDictionary(p => p.flightID.ToString(), p => p.inverseStage),
+                ["sas"] = vessel.ActionGroups[KSPActionGroup.SAS],
                 ["groups"] = new[] { KSPActionGroup.Custom01, KSPActionGroup.Gear, KSPActionGroup.Light, KSPActionGroup.Abort }.ToDictionary(g => g.ToString(), g => vessel.ActionGroups[g]),
                 ["engines"] = vessel.FindPartModulesImplementing<ModuleEngines>().GroupBy(e => e.part.flightID).ToDictionary(e => e.Key.ToString(),
-                    e => new Dictionary<string, object> { ["on"] = e.First().EngineIgnited, ["limit"] = e.First().thrustPercentage, ["stage"] = e.First().part.inverseStage }),
+                    e => new Dictionary<string, object> { ["on"] = e.First().EngineIgnited, ["limit"] = e.First().thrustPercentage, ["stage"] = e.First().part.inverseStage,
+                        ["twins"] = e.First().part.symmetryCounterparts.Select(p => p.flightID.ToString()).ToList() }),
                 ["tanks"] = vessel.parts.Where(p => p.Resources.Contains("LiquidFuel")).ToDictionary(p => p.flightID.ToString(), p => new Dictionary<string, object>
                 {
                     ["open"] = p.Resources.Get("LiquidFuel").flowState, ["amount"] = p.Resources.Get("LiquidFuel").amount, ["stage"] = p.inverseStage,
+                    ["priority"] = p.resourcePriorityOffset,
                 }),
                 ["locks"] = InputLockManager.lockStack.ToDictionary(l => l.Key, l => ((ControlTypes)l.Value).ToString()),
             };
