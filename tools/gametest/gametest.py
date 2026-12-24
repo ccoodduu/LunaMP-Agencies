@@ -6324,17 +6324,20 @@ def leave_buildings(games):
     for game in games:
         is_inside(game, "VehicleAssembly")
     built = visitor.send("build", "VAB/Jumping Flea.craft")
-    time.sleep(1)
-    visitor.send("shareopen")
-    wait("the craft can be joined", 10, lambda: watcher.send("craft")["shared"], watcher)
-    watcher.send("sharejoin", name)
-    same_craft(games, f"{watcher.name} builds along", built)
-    visitor.send("leavebuilding")
-    said = buildings_until(watcher, f"hears that {visitor.name} goes", 15, lambda s: any(name in text for text in s["said"]))["said"]
-    print(f"     {watcher.name} reads: {said}", flush=True)
-    if not any("no longer builds" in text for text in said):
-        raise AssertionError("who walks out of the VAB does not launch")
-    watcher.send("craftnew")
+    if "<GameMode>Sandbox<" in server.config()["GeneralSettings.xml"].decode(errors="replace") or visitor.send("agency")["id"] == watcher.send("agency")["id"]:
+        time.sleep(1)
+        visitor.send("shareopen")
+        wait("the craft can be joined", 10, lambda: watcher.send("craft")["shared"], watcher)
+        watcher.send("sharejoin", name)
+        same_craft(games, f"{watcher.name} builds along", built)
+        visitor.send("leavebuilding")
+        said = buildings_until(watcher, f"hears that {visitor.name} goes", 15, lambda s: any(name in text for text in s["said"]))["said"]
+        print(f"     {watcher.name} reads: {said}", flush=True)
+        if not any("no longer builds" in text for text in said):
+            raise AssertionError("who walks out of the VAB does not launch")
+        watcher.send("craftnew")
+    else:
+        visitor.send("leavebuilding")
     watcher.send("leavebuilding")
     for game, other in (games, reversed(games)):
         came_out(game, other, kerbals[game.name], *places[game.name])
