@@ -36,7 +36,7 @@ namespace LmpClient.Systems.Facility
         {
             DestroyedFacilities.Clear();
 
-            GameEvents.OnKSCStructureRepaired.Remove(FacilityEvents.FacilityRepairing);
+            GameEvents.OnKSCStructureRepairing.Remove(FacilityEvents.FacilityRepairing);
             GameEvents.OnKSCStructureCollapsing.Remove(FacilityEvents.FacilityCollapsing);
 
             GameEvents.onFlightReady.Remove(FacilityEvents.FlightReady);
