@@ -42,7 +42,7 @@ internet and with the full mod set wait for the PCs (after Christmas); they are 
 42. [x] Starting and stopping the server from the game, so that the host needs no second program. Goes with 41.
 43. [ ] Revert with everybody's consent: *Revert to launch* and *Revert to VAB* ask the others, like F9, and bring all back to the moment before
     the launch.
-44. [ ] The presets `bases` and `rivals` no longer give each group a launch site of its own; the setting stays for who wants it.
+44. [x] The presets `bases` and `rivals` no longer give each group a launch site of its own; the setting stays for who wants it.
 
 ## Could
 

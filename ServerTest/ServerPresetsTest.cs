@@ -66,12 +66,13 @@ namespace ServerTest
 
             Assert.IsTrue(new PresetCommand().Execute(" bases "));
             Assert.AreEqual("", settings.Read().AgencyForNewPlayers);
-            Assert.IsTrue(settings.Read().AgencyClaimLaunchSites);
+            Assert.IsTrue(settings.Read().AgencyVesselOwnership);
+            Assert.IsFalse(settings.Read().AgencyLaunchSitesPerAgency, "Everybody uses the same launch pad");
             Assert.IsFalse(settings.Read().AgencyHideCraft);
-            Assert.IsFalse(GeneralSettings.SettingsStore.AgencyClaimLaunchSites, "The running server keeps its settings until the restart");
+            Assert.IsFalse(GeneralSettings.SettingsStore.AgencyVesselOwnership, "The running server keeps its settings until the restart");
 
             Assert.IsTrue(new PresetCommand().Execute("sharedbase"));
-            Assert.IsFalse(settings.Read().AgencyLaunchSitesPerAgency);
+            Assert.IsFalse(settings.Read().AgencyVesselOwnership);
         }
 
         [TestMethod]

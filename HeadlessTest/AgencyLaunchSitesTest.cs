@@ -99,6 +99,35 @@ public class AgencyLaunchSitesTest
         }
     }
 
+    [TestMethod]
+    public async Task TheFirstLaunchFromAFreeSiteClaimsItAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        var token = deadline.Token;
+        await using var server = await ServerProcess.StartAsync(TestContext, token, settings =>
+        {
+            settings.AgencyLaunchSitesPerAgency = true;
+            settings.AgencyClaimLaunchSites = true;
+        });
+        await using var a = new BotClient("ClaimsA", "claims-a-" + Guid.NewGuid().ToString("N"));
+        await using var b = new BotClient("ClaimsB", "claims-b-" + Guid.NewGuid().ToString("N"));
+        var agencyA = (await a.ConnectAsync(server.Port, token)).MyAgencyId;
+        var agencyB = (await b.ConnectAsync(server.Port, token)).MyAgencyId;
+
+        ServerPresetsTest.Launch(a, "LaunchPad");
+        var first = await WaitMap(b, -1, "LaunchPad", agencyA, token);
+        ServerPresetsTest.Launch(b, "LaunchPad");
+        ServerPresetsTest.Launch(b, "Runway");
+        await WaitMap(a, first.LaunchSitesRevision, "Runway", agencyB, token);
+        ServerPresetsTest.Launch(a, "Woomerang_Launch_Site");
+        a.RequestKerbals();
+        await a.WaitForAsync<KerbalRosterSnapshot>(_ => true, token);
+        await a.DisconnectForReconnectAsync(token);
+        CollectionAssert.AreEquivalent(new[] { ("LaunchPad", agencyA), ("Runway", agencyB) },
+            (await a.ConnectAsync(server.Port, token)).LaunchSites.Select(s => (s.SiteId, s.AgencyId)).ToArray(), "Only the first launch of an agency claims a site");
+        server.ThrowIfExited();
+    }
+
     private static async Task ExpectSuccess(BotClient bot, CancellationToken token)
     {
         var reply = await bot.WaitForAsync<AgencyReplySnapshot>(_ => true, token);
