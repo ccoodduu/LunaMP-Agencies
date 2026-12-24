@@ -3176,7 +3176,10 @@ def roles(games):
     pilot.send("settank", tank, "LiquidFuel", 0)
     wait("both see the empty tank", 15, lambda: all(c["tanks"][tank]["amount"] < 1 for c in craft()))
     total = sum(t["amount"] for t in pilot.send("ship")["tanks"].values())
-    passenger.send("menu", "pump", tank, "LiquidFuel", giver)
+    passenger.send("menu", "open", tank, giver)
+    time.sleep(2)
+    if passenger.send("menu", "pump", tank, "LiquidFuel") != 1:
+        raise AssertionError("KSP does not pump from the other tank")
     wait("B pumps fuel", 20, lambda: pilot.send("ship")["tanks"][tank]["amount"] > 20, pilot)
     passenger.send("menu", "stop", tank, "LiquidFuel")
     time.sleep(5)

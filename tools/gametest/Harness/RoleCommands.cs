@@ -13,8 +13,9 @@ namespace LmpTestHarness
     internal static class RoleCommands
     {
         /// <summary>
-        /// press &lt;part&gt; &lt;button&gt; | set &lt;part&gt; &lt;field&gt; &lt;value&gt; | flow &lt;part&gt; &lt;resource&gt; | pump &lt;part&gt; &lt;resource&gt; &lt;from part&gt;
-        /// | stop &lt;part&gt; &lt;resource&gt;. Opens the menu of the part and uses it like the mouse
+        /// press &lt;part&gt; &lt;button&gt; | set &lt;part&gt; &lt;field&gt; &lt;value&gt; | flow &lt;part&gt; &lt;resource&gt; | open &lt;part&gt; &lt;other part&gt;
+        /// | pump &lt;part&gt; &lt;resource&gt; | stop &lt;part&gt; &lt;resource&gt;. Opens the menu of the part and uses it like the mouse. Pumping needs the
+        /// menus of both tanks, opened a moment before. Answers from how many tanks KSP pumps
         /// </summary>
         public static object Menu(string[] args)
         {
@@ -34,16 +35,19 @@ namespace LmpTestHarness
                 case "flow":
                     AccessTools.Method(typeof(UIPartActionResource), "FlowBtnToggled").Invoke(Item<UIPartActionResource>(part, r => r.Resource.resourceName == args[2]), null);
                     break;
-                case "pump":
-                    // KSP offers it while the menus of two tanks are open, which needs a key.
+                case "open":
+                    // A second menu needs a key.
                     _keepsMenus = true;
-                    UIPartActionController.Instance.SpawnPartActionWindow(PartOf(args[3]));
-                    UIPartActionController.Instance.SpawnPartActionWindow(part);
+                    foreach (var one in new[] { PartOf(args[2]), part }.Where(p => UIPartActionController.Instance.GetItem(p, false) == null))
+                        UIPartActionController.Instance.SpawnPartActionWindow(one);
                     _keepsMenus = false;
-                    AccessTools.Method(typeof(UIPartActionResourceTransfer), "OnBtnIn").Invoke(Item<UIPartActionResourceTransfer>(part, r => r.Resource.resourceName == args[2]), null);
                     break;
+                case "pump":
+                    var transfer = Shown<UIPartActionResourceTransfer>(UIPartActionController.Instance.GetItem(part, false), r => r.Resource.resourceName == args[2]);
+                    AccessTools.Method(typeof(UIPartActionResourceTransfer), "OnBtnIn").Invoke(transfer, null);
+                    return transfer.Targets.Count(t => t.gameObject.activeInHierarchy && t.State == UIPartActionResourceTransfer.FlowState.Out);
                 case "stop":
-                    AccessTools.Method(typeof(UIPartActionResourceTransfer), "OnBtnStop").Invoke(Item<UIPartActionResourceTransfer>(part, r => r.Resource.resourceName == args[2]), null);
+                    AccessTools.Method(typeof(UIPartActionResourceTransfer), "OnBtnStop").Invoke(Shown<UIPartActionResourceTransfer>(UIPartActionController.Instance.GetItem(part, false), r => r.Resource.resourceName == args[2]), null);
                     break;
             }
 
@@ -98,6 +102,12 @@ namespace LmpTestHarness
 
             menu.displayDirty = true;
             menu.UpdateWindow();
+            return Shown(menu, isIt);
+        }
+
+        private static T Shown<T>(UIPartActionWindow menu, Func<T, bool> isIt) where T : UIPartActionItem
+        {
+            if (menu == null) throw new InvalidOperationException("The menu is closed");
             return menu.ListItems.OfType<T>().FirstOrDefault(isIt) ?? throw new InvalidOperationException(
                 $"The menu has no such {typeof(T).Name}, only {string.Join(", ", menu.ListItems.Select(i => i.GetType().Name).Distinct().ToArray())}");
         }
