@@ -1377,8 +1377,7 @@ def dock_slow_line(games):
         raise AssertionError("the vessels did not dock in one piece")
     if not far:
         raise AssertionError("A heard of the docking at once, so this did not test anything")
-    # The middles of two docked stations are 6.5 m apart. While A's ship is on rails it can be one step of the physics off, that is 44 m
-    if min(far) < 6 or max(far) > 100:
+    if min(far) < 6 or max(far) > 12:  # the middles of two docked stations are 6.5 m apart
         raise AssertionError("A saw B's ship in other places than where it docked")
 
 
