@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-16"?>
+
+<TradeText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <IsOff>Handel er slået fra på denne server.</IsOff>
+  <Syncing>Henter agenturets tilbud og købte designs...</Syncing>
+  <Offers>Tilbud</Offers>
+  <NewOffer>Nyt tilbud</NewOffer>
+  <ReceivedDesigns>Købte designs</ReceivedDesigns>
+  <Terms>Funds {0}  |  Science {1}</Terms>
+  <NoOffers>Ingen tilbud endnu. Lav et tilbud til et andet agentur, og byt fartøjer, designs, funds eller science.</NoOffers>
+  <From>Fra {0} · {1}</From>
+  <To>Til {0} · {1}</To>
+  <Open>Åbent</Open>
+  <Accepted>Accepteret</Accepted>
+  <Declined>Afvist</Declined>
+  <Cancelled>Trukket tilbage</Cancelled>
+  <Expired>Udløbet</Expired>
+  <Invalidated>Ugyldigt</Invalidated>
+  <Craft>Fartøj: {0}</Craft>
+  <FreeLaunchOf>Én gratis opsendelse af: {0} ({1})</FreeLaunchOf>
+  <SellerPrepays>Sælgeren betaler {0} forud, når du accepterer. Ved opsendelsen betaler du kun for inventory og det, delene koster ud over det (for eksempel ekstra brændstof). Du får ingen tooling.</SellerPrepays>
+  <YouPrepay>Dit agentur betaler {0} forud, når køberen accepterer. Der er ingen tooling med.</YouPrepay>
+  <StockOf>Fra lager: {0} × {1} (delene er betalt, i alt {2})</StockOf>
+  <StockForYou>Dem sender du op gratis (du betaler for inventory og ekstra dele). Du får ingen tooling.</StockForYou>
+  <StockFromYou>De er sat af til tilbuddet og kommer tilbage på lageret, hvis det bliver afvist, trukket tilbage eller udløber. Du beholder din tooling.</StockFromYou>
+  <TooledDesign>Design med tooling: {0} ({1})</TooledDesign>
+  <YouGive>Dit agentur giver</YouGive>
+  <YouReceive>Dit agentur får</YouReceive>
+  <YouReceivePlus>Dit agentur får det ovenfor og</YouReceivePlus>
+  <Expires>Udløber {0}</Expires>
+  <ConfirmExchange>Vil du bytte? Serveren flytter begge dele på samme tid.</ConfirmExchange>
+  <ConfirmPrepayment>Sælgeren betaler {0} forud i samme øjeblik.</ConfirmPrepayment>
+  <ConfirmStock>De {0} stk. fra lageret flyttes sammen med pengene.</ConfirmStock>
+  <Exchange>Ja, byt</Exchange>
+  <Review>Se det igennem, og accepter</Review>
+  <Back>Tilbage</Back>
+  <Decline>Afvis</Decline>
+  <Withdraw>Træk tilbuddet tilbage</Withdraw>
+  <OwnerManages>Kun ejeren af agenturet kan svare på tilbud.</OwnerManages>
+  <OwnerCreates>Kun ejeren af agenturet kan lave et tilbud.</OwnerCreates>
+  <ReviewOfferTo>Tilbud til {0}</ReviewOfferTo>
+  <TransfersCraft>De bliver ejer af {0}.</TransfersCraft>
+  <GivesStock>De får {0} stk. af {1}. De forlader dit lager nu og kommer tilbage, hvis tilbuddet bliver afvist, trukket tilbage eller udløber. Du beholder din tooling.</GivesStock>
+  <GivesLaunch>De får en kopi af {0} ({1}) og én gratis opsendelse, men ingen tooling.</GivesLaunch>
+  <PrepaysTooled>Dit agentur betaler cirka {0} forud, når køberen accepterer. Det er din pris med tooling, {1}x. Køberen betaler kun for inventory og ekstra dele.</PrepaysTooled>
+  <PrepaysUntooled>Dit agentur betaler cirka {0} forud, når køberen accepterer. Det er din pris uden tooling, {1}x. Køberen betaler kun for inventory og ekstra dele.</PrepaysUntooled>
+  <GivesTooling>De får tooling og en kopi af {0} ({1}): alle opsendelser til prisen med tooling. Du beholder din egen tooling.</GivesTooling>
+  <NothingYet>Intet bliver flyttet, før ejeren af det andet agentur accepterer. Der bliver alt tjekket igen.</NothingYet>
+  <Send>Send tilbuddet</Send>
+  <BackToEdit>Ret det</BackToEdit>
+  <ChooseBuyer>1. Vælg, hvem der får tilbuddet</ChooseBuyer>
+  <ChooseItems>2. Vælg, hvad du giver (hvis du vil)</ChooseItems>
+  <NoCraft>Intet fartøj</NoCraft>
+  <Design>Design</Design>
+  <NeedsTooling>Du kan ikke sælge designs, for tooling er slået fra på denne server.</NeedsTooling>
+  <NoDesign>Intet design</NoDesign>
+  <EditorCraft>Fartøjet, du bygger på</EditorCraft>
+  <SavedCraft>Et gemt fartøj</SavedCraft>
+  <ChooseVab>Vælg fra VAB</ChooseVab>
+  <ChooseSph>Vælg fra SPH</ChooseSph>
+  <ChooseFromLibrary>Vælg et af dine gemte fartøjer.</ChooseFromLibrary>
+  <SetBothSides>3. Vælg, hvad begge parter giver</SetBothSides>
+  <TheyGive>Det andet agentur giver</TheyGive>
+  <ReviewOffer>Se tilbuddet igennem</ReviewOffer>
+  <ToolFirst>Køb først tooling til designet i VAB eller SPH, eller sælg én gratis opsendelse i stedet.</ToolFirst>
+  <WrongDesign>Fartøjet er ikke det design, du ville sælge. Vælg filen med det rigtige.</WrongDesign>
+  <NoStock>Du har ikke noget på lager af designet. Byg først til lager i fanen Designs.</NoStock>
+  <ChooseCraftFirst>Vælg først et fartøj.</ChooseCraftFirst>
+  <BuyerGets>Det får køberen</BuyerGets>
+  <SellTooling>Design + tooling: alle opsendelser til prisen med tooling (du beholder din egen)</SellTooling>
+  <ToolToSell>Køb først tooling til designet i VAB eller SPH, hvis du vil sælge tooling.</ToolToSell>
+  <SellLaunchTooled>Design + én gratis opsendelse (uden tooling): du betaler {0} nu, din pris med tooling ({1}x)</SellLaunchTooled>
+  <SellLaunchUntooled>Design + én gratis opsendelse (uden tooling): du betaler {0} nu, din pris uden tooling ({1}x)</SellLaunchUntooled>
+  <SellNoStock>Sælg fra lager: du har ingen (uden tooling; køberen sender dem op gratis)</SellNoStock>
+  <SellStock>Sælg fra lager: {0} af {1} stk. (uden tooling; køberen sender dem op gratis)</SellStock>
+  <SellStockUpTo>Sælg fra lager: op til {1} stk. (uden tooling; køberen sender dem op gratis)</SellStockUpTo>
+  <BuildFirst>Byg først til lager i fanen Designs.</BuildFirst>
+  <Units>Antal</Units>
+  <OfAvailable>af {0}</OfAvailable>
+  <LibraryNotOpened>Listen med fartøjer kunne ikke åbnes: {0}</LibraryNotOpened>
+  <Funds>Funds</Funds>
+  <Science>Science</Science>
+  <WrongAmount>Skriv funds og science som tal med punktum, for eksempel 100 eller 12.5.</WrongAmount>
+  <NothingReceived>Her kommer de designs og det lager, du køber. Det, du har på lager, sender du op gratis, til der ikke er mere (inventory og ekstra dele koster stadig). Med design og tooling er alle opsendelser til prisen med tooling. En gratis opsendelse bliver brugt, næste gang du sender præcis de samme dele op, og derefter er det et design uden tooling. Med flere eller færre dele er det et andet design.</NothingReceived>
+  <FreeLaunchUsed>Én gratis opsendelse: brugt (sælgeren har betalt {0} forud)</FreeLaunchUsed>
+  <FreeLaunchReserved>Én gratis opsendelse: i gang (sælgeren har betalt {0} forud)</FreeLaunchReserved>
+  <FreeLaunchAvailable>Én gratis opsendelse: klar (sælgeren har betalt {0} forud)</FreeLaunchAvailable>
+  <StockAvailable>Lager: {0} klar</StockAvailable>
+  <StockHeld>Lager: {0} klar ({1} med dem, der er sat til salg eller på vej op)</StockHeld>
+  <Unlimited>Tooling + design (alle opsendelser)</Unlimited>
+  <LoadingReplaces>Det erstatter fartøjet, du bygger på. Gem først det, du vil beholde.</LoadingReplaces>
+  <ReplaceAndLoad>Erstat, og hent designet</ReplaceAndLoad>
+  <LoadInEditor>Hent i VAB/SPH</LoadInEditor>
+  <Cancel>Annuller</Cancel>
+  <OpenCraftFirst>Åbn først et fartøj i VAB eller SPH.</OpenCraftFirst>
+  <FileTooLarge>Filen med fartøjet mangler eller er for stor.</FileTooLarge>
+  <ChooseSavedCraft>Vælg først et gemt fartøj.</ChooseSavedCraft>
+  <OnlyThisSave>Vælg et fartøj fra VAB eller SPH i dette spil.</OnlyThisSave>
+  <NotACraft>Vælg et rigtigt fartøj fra VAB eller SPH.</NotACraft>
+  <PurchasedCraft>Købt fartøj</PurchasedCraft>
+  <StockNeedsTooling>Salg fra lager kræver, at tooling er slået til.</StockNeedsTooling>
+  <ChooseStockFile>Vælg filen med det fartøj, du vil sælge fra lageret.</ChooseStockFile>
+  <NotADesign>Fartøjet, du valgte, er ikke et gyldigt design.</NotADesign>
+  <NotTheStock>Fartøjet, du valgte, er ikke det, du har på lager.</NotTheStock>
+  <SellBetween>Du kan sælge mellem 1 og {0} stk. af designet.</SellBetween>
+  <LaunchNeedsTooling>Salg af én opsendelse kræver, at tooling er slået til.</LaunchNeedsTooling>
+  <ChooseLaunchDesign>Vælg det design, du vil sælge en opsendelse af.</ChooseLaunchDesign>
+  <OnlyOwnLaunch>Du kan kun sælge en opsendelse, som du selv kunne lave. {0}</OnlyOwnLaunch>
+  <WaitingForTrade>Venter på agenturets handel.</WaitingForTrade>
+  <MayBeLaunched>Alle dele i designet er låst op.</MayBeLaunched>
+  <FreeLaunchVoucher>Gratis opsendelse</FreeLaunchVoucher>
+  <StockFile>Design fra lager (fil med fartøjet)</StockFile>
+  <PurchasedLicense>Købt tilladelse til fartøjet</PurchasedLicense>
+  <SavedTo>Gemt blandt dine fartøjer i {0}</SavedTo>
+  <FileIsMissing>Filen med fartøjet er ikke blandt dine fartøjer</FileIsMissing>
+  <ReceivedNotValid>Der er fejl i det fartøj, du fik.</ReceivedNotValid>
+  <ReceivedOther>Fartøjet, du fik, har andre dele end det, du købte.</ReceivedOther>
+  <NotSaved>Kunne ikke gemme det: {0}</NotSaved>
+  <NotValid>Der er fejl i fartøjet.</NotValid>
+  <OtherFileThere>Der ligger allerede en anden fil med det navn.</OtherFileThere>
+  <SaveReceivedFirst>Gem først det fartøj, du fik.</SaveReceivedFirst>
+  <ConfirmReplace>Bekræft, at fartøjet, du bygger på, må erstattes.</ConfirmReplace>
+  <SavedFileChanged>Filen er ændret. Læg den, du fik, tilbage, før du henter den.</SavedFileChanged>
+</TradeText>

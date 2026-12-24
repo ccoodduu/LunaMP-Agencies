@@ -1,4 +1,6 @@
 using LmpAgenciesUpdater;
+using LmpClient.Localization;
+using LmpClient.Localization.Structures;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Windows.Update;
 using LmpCommon.Agency;
@@ -17,6 +19,8 @@ namespace LmpClient.Systems.AgenciesUpdate
     public static class AgenciesUpdateClient
     {
         private const string HelperEntry = "GameData/LunaMultiplayer/Updater/LmpAgenciesUpdater.exe";
+
+        private static UpdateWindowText Text => LocalizationContainer.UpdateWindowText;
 
         private static int _staged;
         private static bool _busy;
@@ -56,7 +60,7 @@ namespace LmpClient.Systems.AgenciesUpdate
             AgenciesReleaseInfo info = null;
             yield return FetchLatest(latest => info = latest);
 
-            var whyNot = AgenciesUpdateDecision.WhyNotLatest(info?.Build ?? 0, serverBuild);
+            var whyNot = AgenciesUpdateDecision.WhyNotLatest(info?.Build ?? 0, serverBuild, Text);
             if (whyNot != null)
             {
                 ShowServerReason($"{reason} {whyNot}");
@@ -106,7 +110,7 @@ namespace LmpClient.Systems.AgenciesUpdate
                 case AgenciesUpdateAction.ShowFailure:
                     var failure = last != null && !string.IsNullOrEmpty(last.Message) && last.Build == info.Build
                         ? last.Message
-                        : $"The previous install of agencies.{info.Build} did not take effect.";
+                        : string.Format(Text.LastHadNoEffect, info.Build);
                     UpdateWindow.Show(info, failure);
                     break;
             }
@@ -160,12 +164,12 @@ namespace LmpClient.Systems.AgenciesUpdate
         {
             if (_staged == info.Build)
             {
-                UpdateWindow.Status = $"agencies.{info.Build} will install when KSP closes.";
+                UpdateWindow.Status = string.Format(Text.WillInstall, info.Build);
                 yield break;
             }
             if (_busy) yield break;
             _busy = true;
-            UpdateWindow.Status = $"Downloading agencies.{info.Build}...";
+            UpdateWindow.Status = string.Format(Text.Downloading, info.Build);
 
             try
             {
@@ -179,7 +183,7 @@ namespace LmpClient.Systems.AgenciesUpdate
                 }
 
                 _staged = info.Build;
-                UpdateWindow.Status = $"agencies.{info.Build} will install when KSP closes.";
+                UpdateWindow.Status = string.Format(Text.WillInstall, info.Build);
             }
             finally
             {
@@ -250,9 +254,9 @@ namespace LmpClient.Systems.AgenciesUpdate
 
         private static string ResultText(AgenciesLastResult last)
         {
-            if (last.Success && last.Build == AgenciesBuild.Number) return $"Updated to agencies.{last.Build}";
-            if (last.Success) return $"Update to agencies.{last.Build} did not take effect.";
-            return string.IsNullOrEmpty(last.Message) ? $"Update to agencies.{last.Build} failed." : last.Message;
+            if (last.Success && last.Build == AgenciesBuild.Number) return string.Format(Text.Updated, last.Build);
+            if (last.Success) return string.Format(Text.NoEffect, last.Build);
+            return string.IsNullOrEmpty(last.Message) ? string.Format(Text.Failed, last.Build) : last.Message;
         }
     }
 }

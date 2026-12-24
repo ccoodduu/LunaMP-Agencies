@@ -1,4 +1,5 @@
 ﻿using LmpClient.Localization;
+using LmpClient.Localization.Structures;
 using LmpClient.Systems.Aboard;
 using LmpCommon.Aboard;
 using LmpClient.Systems.Agency;
@@ -37,6 +38,7 @@ namespace LmpClient.Windows.Status
     public partial class StatusWindow
     {
         private static readonly WarpSystem WarpSystem = WarpSystem.Singleton;
+        private static StatusWindowText Text => LocalizationContainer.StatusWindowText;
 
         protected override void DrawWindowContent(int windowId)
         {
@@ -65,7 +67,7 @@ namespace LmpClient.Windows.Status
             GUILayout.BeginHorizontal();
             GUI.enabled = Gestures.Available;
             foreach (var gesture in Gestures.All)
-                if (GUILayout.Button(gesture.Key))
+                if (GUILayout.Button(gesture.Key()))
                     Gestures.Play(gesture.Value);
             GUI.enabled = true;
             GUILayout.EndHorizontal();
@@ -75,9 +77,9 @@ namespace LmpClient.Windows.Status
         {
             GUILayout.BeginHorizontal();
             MarkersWindow.Singleton.Display = GUILayout.Toggle(MarkersWindow.Singleton.Display,
-                new GUIContent(MarkersTexts.Button, MarkersTexts.ButtonTooltip), ToggleButtonStyle);
+                new GUIContent(LocalizationContainer.MarkersWindowText.Button, LocalizationContainer.MarkersWindowText.ButtonTooltip), ToggleButtonStyle);
             MissionControlWindow.Singleton.Display = GUILayout.Toggle(MissionControlWindow.Singleton.Display,
-                new GUIContent(MissionControlTexts.Button, MissionControlTexts.ButtonTooltip), ToggleButtonStyle);
+                new GUIContent(LocalizationContainer.MissionControlWindowText.Button, LocalizationContainer.MissionControlWindowText.ButtonTooltip), ToggleButtonStyle);
             GUILayout.EndHorizontal();
         }
 
@@ -87,21 +89,21 @@ namespace LmpClient.Windows.Status
             var editor = SharedEditorSystem.Singleton;
             if (editor.IsBuilding)
             {
-                GUILayout.Label(editor.Current == null ? StatusTexts.JoiningCraftTxt : StatusTexts.GetBuilders(editor.Current));
-                if (GUILayout.Button(StatusTexts.BuildAloneBtnTxt)) editor.Leave(false);
+                GUILayout.Label(editor.Current == null ? Text.JoiningCraft : StatusTexts.GetBuilders(editor.Current));
+                if (GUILayout.Button(Text.BuildAlone)) editor.Leave(false);
                 return;
             }
 
             GUI.enabled = SharedEditorSystem.CanOpen;
-            if (GUILayout.Button(StatusTexts.BuildTogetherBtnTxt)) editor.Open();
+            if (GUILayout.Button(Text.BuildTogether)) editor.Open();
             GUI.enabled = true;
             foreach (var craft in editor.Crafts)
             {
                 GUILayout.BeginHorizontal();
                 GUILayout.Label(StatusTexts.GetBuilders(craft));
                 GUILayout.FlexibleSpace();
-                if (!SharedEditorSystem.IsInSameEditor(craft)) GUILayout.Label(craft.Sph ? StatusTexts.InSphTxt : StatusTexts.InVabTxt);
-                else if (GUILayout.Button(StatusTexts.JoinCraftBtnTxt)) editor.Join(craft);
+                if (!SharedEditorSystem.IsInSameEditor(craft)) GUILayout.Label(craft.Sph ? Text.InSph : Text.InVab);
+                else if (GUILayout.Button(Text.JoinCraft)) editor.Join(craft);
                 GUILayout.EndHorizontal();
             }
         }
@@ -117,14 +119,14 @@ namespace LmpClient.Windows.Status
             if (HighLogic.LoadedScene == GameScenes.SPACECENTER)
             {
                 GUI.enabled = KscWalkSystem.Singleton.Available;
-                if (GUILayout.Button(StatusTexts.WalkBtnTxt))
+                if (GUILayout.Button(Text.Walk))
                     KscWalkSystem.Singleton.StartWalk();
                 GUI.enabled = true;
             }
             if (OnFoot)
             {
                 GUI.enabled = KscRover.Available;
-                if (GUILayout.Button(StatusTexts.RoverBtnTxt))
+                if (GUILayout.Button(Text.Rover))
                     KscRover.Bring();
                 GUI.enabled = true;
             }
@@ -151,7 +153,7 @@ namespace LmpClient.Windows.Status
             // the toolbar workable without adding new texture assets.
             AgencyWindow.Singleton.DisplayToggle = GUILayout.Toggle(
                 AgencyWindow.Singleton.DisplayToggle,
-                new GUIContent("Agency", "Open the agency management window"),
+                new GUIContent(Text.Agency, Text.AgencyTooltip),
                 ToggleButtonStyle);
 
             GUILayout.EndHorizontal();
@@ -269,7 +271,7 @@ namespace LmpClient.Windows.Status
             if (!aboard.IsPilot && aboard.Pilot != playerName)
             {
                 foreach (var role in AboardRoles.ToGive)
-                    if (aboard.Roles.PlayerWith(role) == playerName) GUILayout.Label(role == AboardRole.Engineer ? StatusTexts.EngineerBtnTxt : StatusTexts.NavigatorBtnTxt, _stateTextStyle);
+                    if (aboard.Roles.PlayerWith(role) == playerName) GUILayout.Label(role == AboardRole.Engineer ? Text.Engineer : Text.Navigator, _stateTextStyle);
                 return;
             }
 
@@ -278,8 +280,8 @@ namespace LmpClient.Windows.Status
             {
                 var player = aboard.Roles.PlayerWith(role);
                 var has = player != null && player == (aboard.IsPilot ? playerName : SettingsSystem.CurrentSettings.PlayerName);
-                var button = role == AboardRole.Engineer ? new GUIContent(StatusTexts.EngineerBtnTxt, StatusTexts.EngineerTooltip)
-                    : new GUIContent(StatusTexts.NavigatorBtnTxt, StatusTexts.NavigatorTooltip);
+                var button = role == AboardRole.Engineer ? new GUIContent(Text.Engineer, Text.EngineerTooltip)
+                    : new GUIContent(Text.Navigator, Text.NavigatorTooltip);
                 if (GUILayout.Toggle(has, button, ToggleButtonStyle) == has) continue;
 
                 if (has) aboard.Roles.TakeBack(role);
@@ -297,12 +299,12 @@ namespace LmpClient.Windows.Status
 
             if (aboard.IsPilot)
             {
-                if (GUILayout.Button(StatusTexts.GiveControlsBtnTxt)) aboard.Requests.Answer(playerName, AboardRole.Pilot, true, false);
+                if (GUILayout.Button(Text.GiveControls)) aboard.Requests.Answer(playerName, AboardRole.Pilot, true, false);
             }
             else if (aboard.Pilot == playerName)
             {
                 if (aboard.Requests.SecondsLeft is int seconds) GUILayout.Label($"{seconds} s");
-                else if (GUILayout.Button(StatusTexts.AskForControlsBtnTxt)) aboard.Requests.Ask(AboardRole.Pilot);
+                else if (GUILayout.Button(Text.AskForControls)) aboard.Requests.Ask(AboardRole.Pilot);
             }
         }
 

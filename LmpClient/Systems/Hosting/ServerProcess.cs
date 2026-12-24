@@ -1,3 +1,4 @@
+using LmpClient.Localization;
 using LmpCommon.Hosting;
 using System;
 using System.ComponentModel;
@@ -39,7 +40,7 @@ namespace LmpClient.Systems.Hosting
             using (var process = Process.Start(console))
             {
                 if (process == null || !process.WaitForExit(MillisecondsToStart) || process.ExitCode != 0)
-                    throw new Win32Exception($"Windows does not start {folder.ProgramPath}");
+                    throw new Win32Exception(string.Format(LocalizationContainer.HostText.NotStartedByWindows, folder.ProgramPath));
             }
 
             return Find(folder);

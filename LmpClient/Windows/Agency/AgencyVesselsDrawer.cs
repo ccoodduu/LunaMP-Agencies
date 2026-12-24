@@ -25,7 +25,6 @@ namespace LmpClient.Windows.Agency
         private static GUIStyle _vesselText;
         private static GUIStyle _vesselHeading;
         private static GUIStyle _vesselButton;
-        private static readonly string[] DockPolicyLabels = { "Nobody", "Co-owners", "Anyone" };
 
         public static void ResetVesselOwnershipUi()
         {
@@ -59,13 +58,13 @@ namespace LmpClient.Windows.Agency
             }
             if (!SettingsSystem.ServerSettings.AgencyVesselOwnership)
             {
-                GUILayout.Label("Vessel ownership is disabled on this server.", _vesselText);
+                GUILayout.Label(Text.OwnershipOff, _vesselText);
                 return;
             }
             var system = AgencySystem.Singleton;
             if (!system.OwnershipReady)
             {
-                GUILayout.Label("Waiting for vessel permissions from the server. Flight control is locked until they arrive.", _vesselText);
+                GUILayout.Label(Text.WaitingForOwnership, _vesselText);
                 return;
             }
             var records = system.GetOwnershipSnapshot();
@@ -74,13 +73,13 @@ namespace LmpClient.Windows.Agency
                 foreach (var vessel in FlightGlobals.Vessels)
                     if (vessel != null && VisibilityClient.CanSee(vessel)) names[vessel.id] = vessel.vesselName ?? ShortVesselId(vessel.id);
             foreach (var id in records.Keys)
-                if (!names.ContainsKey(id) && VisibilityClient.CanSee(id)) names[id] = ShortVesselId(id) + " (not loaded)";
+                if (!names.ContainsKey(id) && VisibilityClient.CanSee(id)) names[id] = string.Format(Text.NotLoaded, ShortVesselId(id));
 
             DrawDockRequests(names);
-            GUILayout.Label("Craft ownership", _vesselHeading);
-            GUILayout.Label("Your agency and co-owners can fly a craft. Other agencies spectate. Claim ownerless craft or manage access below.", _vesselText);
+            GUILayout.Label(Text.Ownership, _vesselHeading);
+            GUILayout.Label(Text.OwnershipMeans, _vesselText);
             GUILayout.BeginHorizontal();
-            GUILayout.Label("Search", GUILayout.Width(48));
+            GUILayout.Label(Text.Search, GUILayout.Width(48));
             _vesselSearch = GUILayout.TextField(_vesselSearch);
             GUILayout.EndHorizontal();
             var compact = Screen.width < 620;
@@ -101,42 +100,42 @@ namespace LmpClient.Windows.Agency
                     _deleteConfirmation = Guid.Empty;
                 }
             }
-            if (names.Count == 0) GUILayout.Label("No craft received yet.", _vesselText);
+            if (names.Count == 0) GUILayout.Label(Text.NoCraft, _vesselText);
             GUILayout.EndScrollView();
             GUILayout.EndVertical();
             GUILayout.BeginVertical(GUI.skin.box);
             _vesselDetailsScroll = GUILayout.BeginScrollView(_vesselDetailsScroll);
             if (_selectedVessel == Guid.Empty || !names.ContainsKey(_selectedVessel))
-                GUILayout.Label("Choose a craft to view its ownership and access.", _vesselText);
+                GUILayout.Label(Text.ChooseCraft, _vesselText);
             else
             {
                 records.TryGetValue(_selectedVessel, out var record);
                 var owner = record?.OwnerAgencyId ?? Guid.Empty;
                 GUILayout.Label(names[_selectedVessel], _vesselHeading);
                 GUILayout.Label(OwnershipAgencyName(owner), _vesselText);
-                GUILayout.Label(system.CanControlVessel(_selectedVessel) ? "Your agency can fly this craft." : "Your agency can spectate this craft.", _vesselText);
+                GUILayout.Label(system.CanControlVessel(_selectedVessel) ? Text.CanFly : Text.CanSpectate, _vesselText);
                 if (owner == Guid.Empty)
                 {
-                    GUILayout.Label("The first accepted claim assigns this craft to that agency.", _vesselText);
-                    if (GUILayout.Button("Claim for my agency", _vesselButton))
+                    GUILayout.Label(Text.ClaimMeans, _vesselText);
+                    if (GUILayout.Button(Text.Claim, _vesselButton))
                         system.MessageSender.SendOwnershipCommand(VesselOwnershipOperation.Claim, _selectedVessel);
                 }
                 else
                 {
                     GUILayout.Space(6);
-                    GUILayout.Label("Co-owners", _vesselHeading);
+                    GUILayout.Label(Text.CoOwners, _vesselHeading);
                     if (record != null)
                     {
                         foreach (var agencyId in record.CoOwnerAgencyIds)
                         {
                             GUILayout.BeginHorizontal();
                             GUILayout.Label(OwnershipAgencyName(agencyId), _vesselText);
-                            if (system.CanManageVessel(_selectedVessel) && GUILayout.Button("Remove", GUILayout.Width(68)))
+                            if (system.CanManageVessel(_selectedVessel) && GUILayout.Button(Text.Remove, GUILayout.Width(68)))
                                 system.MessageSender.SendOwnershipCommand(VesselOwnershipOperation.RemoveCoOwner, _selectedVessel, agencyId);
                             GUILayout.EndHorizontal();
                         }
-                        if (record.CoOwnerAgencyIds.Count == 0) GUILayout.Label("No co-owners.", _vesselText);
-                        GUILayout.Label("When the owning agency is offline: " + DockPolicyLabels[(int)record.DockingPolicy], _vesselText);
+                        if (record.CoOwnerAgencyIds.Count == 0) GUILayout.Label(Text.NoCoOwners, _vesselText);
+                        GUILayout.Label(string.Format(Text.OfflinePolicyIs, _dockPolicyLabels[(int)record.DockingPolicy]), _vesselText);
                     }
                     if (system.CanManageVessel(_selectedVessel))
                     {
@@ -144,31 +143,31 @@ namespace LmpClient.Windows.Agency
                         var deleting = DeleteWaiting(system, _selectedVessel);
                         var deleteEnabled = GUI.enabled;
                         GUI.enabled = deleteEnabled && !deleting;
-                        if (GUILayout.Button("Delete craft…", _vesselButton)) _deleteConfirmation = _selectedVessel;
+                        if (GUILayout.Button(Text.DeleteCraft, _vesselButton)) _deleteConfirmation = _selectedVessel;
                         GUI.enabled = deleteEnabled;
-                        if (deleting) GUILayout.Label("Waiting for server...", _vesselText);
+                        if (deleting) GUILayout.Label(Text.WaitingForServer, _vesselText);
                         else if (_deleteConfirmation == _selectedVessel)
                         {
-                            GUILayout.Label("Permanently delete " + names[_selectedVessel] + "? This removes the craft and its cargo with no refund. Recover or remove crew first, then leave flight.", _vesselText);
+                            GUILayout.Label(string.Format(Text.DeleteMeans, names[_selectedVessel]), _vesselText);
                             GUILayout.BeginHorizontal();
-                            if (GUILayout.Button("Confirm deletion", _vesselButton))
+                            if (GUILayout.Button(Text.ConfirmDelete, _vesselButton))
                             {
                                 _deleteRequest = system.MessageSender.SendOwnershipCommand(VesselOwnershipOperation.Delete, _selectedVessel);
                                 _deleteRequestVessel = _selectedVessel; _deleteRequestSince = DateTime.UtcNow;
                                 _deleteConfirmation = Guid.Empty;
                             }
-                            if (GUILayout.Button("Cancel")) _deleteConfirmation = Guid.Empty;
+                            if (GUILayout.Button(Text.Cancel)) _deleteConfirmation = Guid.Empty;
                             GUILayout.EndHorizontal();
                         }
                         GUILayout.Space(6);
-                        GUILayout.Label("Offline docking policy", _vesselHeading);
+                        GUILayout.Label(Text.OfflinePolicy, _vesselHeading);
                         var currentPolicy = record == null ? 0 : (int)record.DockingPolicy;
-                        var selectedPolicy = GUILayout.Toolbar(currentPolicy, DockPolicyLabels);
+                        var selectedPolicy = GUILayout.Toolbar(currentPolicy, _dockPolicyLabels);
                         if (selectedPolicy != currentPolicy)
                             system.MessageSender.SendOwnershipCommand(VesselOwnershipOperation.SetDockingPolicy, _selectedVessel, Guid.Empty, (VesselDockingPolicy)selectedPolicy);
-                        GUILayout.Label("When your agency is online, foreign docking requests ask for consent.", _vesselText);
+                        GUILayout.Label(Text.OnlinePolicy, _vesselText);
                         GUILayout.Space(6);
-                        GUILayout.Label("Choose another agency", _vesselHeading);
+                        GUILayout.Label(Text.ChooseAgency, _vesselHeading);
                         _accessAgenciesScroll = GUILayout.BeginScrollView(_accessAgenciesScroll, GUILayout.Height(95));
                         foreach (var agency in system.KnownAgencies.Values.Where(a => a.Id != owner).OrderBy(a => a.Name))
                             if (GUILayout.Toggle(_accessAgency == agency.Id, agency.Name, _vesselButton) && _accessAgency != agency.Id)
@@ -176,32 +175,32 @@ namespace LmpClient.Windows.Agency
                         GUILayout.EndScrollView();
                         var enabled = GUI.enabled;
                         GUI.enabled = enabled && _accessAgency != Guid.Empty && system.KnownAgencies.ContainsKey(_accessAgency) && _accessAgency != owner;
-                        if (GUILayout.Button("Add selected agency as co-owner", _vesselButton))
+                        if (GUILayout.Button(Text.AddCoOwner, _vesselButton))
                             system.MessageSender.SendOwnershipCommand(VesselOwnershipOperation.AddCoOwner, _selectedVessel, _accessAgency);
-                        if (GUILayout.Button("Hand over to selected agency…", _vesselButton)) _transferConfirmation = _accessAgency;
+                        if (GUILayout.Button(Text.HandOver, _vesselButton)) _transferConfirmation = _accessAgency;
                         GUI.enabled = enabled;
                         if (_transferConfirmation != Guid.Empty)
                         {
-                            GUILayout.Label("Transfer to " + OwnershipAgencyName(_transferConfirmation) + "? Existing co-owners will be removed and offline docking set to Nobody. Undock foreign craft first.", _vesselText);
+                            GUILayout.Label(string.Format(Text.HandOverMeans, OwnershipAgencyName(_transferConfirmation)), _vesselText);
                             GUILayout.BeginHorizontal();
-                            if (GUILayout.Button("Confirm handover", _vesselButton))
+                            if (GUILayout.Button(Text.ConfirmHandOver, _vesselButton))
                             {
                                 system.MessageSender.SendOwnershipCommand(VesselOwnershipOperation.Transfer, _selectedVessel, _transferConfirmation);
                                 _transferConfirmation = Guid.Empty;
                             }
-                            if (GUILayout.Button("Cancel")) _transferConfirmation = Guid.Empty;
+                            if (GUILayout.Button(Text.Cancel)) _transferConfirmation = Guid.Empty;
                             GUILayout.EndHorizontal();
                         }
                     }
-                    else GUILayout.Label("Only the owning agency's owner can change access or hand over this craft.", _vesselText);
+                    else GUILayout.Label(Text.OnlyOwner, _vesselText);
                 }
             }
             GUILayout.EndScrollView();
             GUILayout.EndVertical();
             if (compact) GUILayout.EndVertical(); else GUILayout.EndHorizontal();
             var result = system.LatestOwnershipResult;
-            if (result != null) GUILayout.Label("Server: " + result.Reason, _vesselText);
-            GUILayout.Label("Changes appear after server confirmation.", _vesselText);
+            if (result != null) GUILayout.Label(string.Format(Text.ServerSays, result.Reason), _vesselText);
+            GUILayout.Label(Text.AfterConfirmation, _vesselText);
         }
 
         private static void DrawDockRequests(IReadOnlyDictionary<Guid, string> names)
@@ -215,25 +214,40 @@ namespace LmpClient.Windows.Agency
             {
                 var seconds = Math.Max(0, (int)Math.Ceiling((request.ExpiresUtcTicks - DateTime.UtcNow.Ticks) / (double)TimeSpan.TicksPerSecond));
                 GUILayout.BeginVertical(GUI.skin.box);
-                GUILayout.Label("Docking: " + VesselDisplayName(names, request.SourceVesselId) + " → " + VesselDisplayName(names, request.TargetVesselId), _vesselHeading);
+                GUILayout.Label(string.Format(Text.Docking, VesselDisplayName(names, request.SourceVesselId), VesselDisplayName(names, request.TargetVesselId)), _vesselHeading);
                 if (request.RequesterAgencyId != system.MyAgencyId && request.Status == DockConsentStatus.Pending && seconds > 0)
                 {
-                    GUILayout.Label(request.RequesterName + " (" + OwnershipAgencyName(request.RequesterAgencyId) + ") requests one dock. " + seconds + "s remaining. The combined craft keeps the surviving vessel's owner; original ownership returns on undock.", _vesselText);
+                    GUILayout.Label(string.Format(Text.DockRequest, request.RequesterName, OwnershipAgencyName(request.RequesterAgencyId), seconds), _vesselText);
                     GUILayout.BeginHorizontal();
-                    if (GUILayout.Button("Allow once")) system.MessageSender.RespondDock(request.RequestId, true);
-                    if (GUILayout.Button("Decline")) system.MessageSender.RespondDock(request.RequestId, false);
+                    if (GUILayout.Button(Text.AllowOnce)) system.MessageSender.RespondDock(request.RequestId, true);
+                    if (GUILayout.Button(Text.Decline)) system.MessageSender.RespondDock(request.RequestId, false);
                     GUILayout.EndHorizontal();
                 }
-                else GUILayout.Label(request.Status == DockConsentStatus.Granted && seconds > 0 ? "Permission granted. Continue your approach within " + seconds + "s."
-                    : request.Status == DockConsentStatus.Pending && seconds > 0 ? "Waiting for the owning agency's response (" + seconds + "s)."
-                    : request.Status + ": " + request.Reason, _vesselText);
+                else GUILayout.Label(request.Status == DockConsentStatus.Granted && seconds > 0 ? string.Format(Text.DockGranted, seconds)
+                    : request.Status == DockConsentStatus.Pending && seconds > 0 ? string.Format(Text.DockWaiting, seconds)
+                    : NameOf(request.Status) + ": " + request.Reason, _vesselText);
                 GUILayout.EndVertical();
             }
             GUILayout.EndScrollView();
         }
 
-        private static string OwnershipAgencyName(Guid id) => id == Guid.Empty ? "Ownerless" :
-            AgencySystem.Singleton.KnownAgencies.TryGetValue(id, out var agency) ? agency.Name : "Agency " + ShortVesselId(id);
+        private static string OwnershipAgencyName(Guid id) => id == Guid.Empty ? Text.Ownerless :
+            AgencySystem.Singleton.KnownAgencies.TryGetValue(id, out var agency) ? agency.Name : string.Format(Text.UnknownAgency, ShortVesselId(id));
+        private static string NameOf(DockConsentStatus status)
+        {
+            switch (status)
+            {
+                case DockConsentStatus.Pending: return Text.Pending;
+                case DockConsentStatus.Granted: return Text.Granted;
+                case DockConsentStatus.Denied: return Text.Denied;
+                case DockConsentStatus.Expired: return Text.Expired;
+                case DockConsentStatus.Cancelled: return Text.Cancelled;
+                case DockConsentStatus.Consumed: return Text.Consumed;
+                case DockConsentStatus.Completed: return Text.Completed;
+                case DockConsentStatus.RecoveryRequired: return Text.RecoveryRequired;
+                default: return Text.Rejected;
+            }
+        }
         private static string ShortVesselId(Guid id) => id.ToString("N").Substring(0, 8);
         private static string VesselDisplayName(IReadOnlyDictionary<Guid, string> names, Guid id) => names.TryGetValue(id, out var name) ? name : ShortVesselId(id);
     }

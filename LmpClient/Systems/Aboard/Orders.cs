@@ -1,6 +1,7 @@
 using KSP.UI.Screens;
 using LmpClient.Base;
 using LmpClient.Harmony;
+using LmpClient.Localization;
 using LmpClient.Systems.TimeSync;
 using LmpClient.VesselUtilities;
 using LmpCommon.Aboard;
@@ -73,7 +74,7 @@ namespace LmpClient.Systems.Aboard
             vessel.currentStage = order.Index;
             vessel.ResumeStaging();
             if (order.Name == OtherStages)
-                LunaScreenMsg.PostScreenMessage($"Nothing was dropped, because {order.PlayerName} has other stages. You see them now, so press again.", 5f, ScreenMessageStyle.UPPER_CENTER);
+                LunaScreenMsg.PostScreenMessage(string.Format(LocalizationContainer.AboardText.YouSawOtherStages, order.PlayerName), 5f, ScreenMessageStyle.UPPER_CENTER);
         }
 
         public void ChangePriority(Part part, int offset)
@@ -194,7 +195,7 @@ namespace LmpClient.Systems.Aboard
             {
                 if (order.Index != vessel.currentStage || order.Value != NextStage(vessel))
                 {
-                    LunaScreenMsg.PostScreenMessage($"{order.PlayerName} sees other stages, so nothing was dropped.", 5f, ScreenMessageStyle.UPPER_CENTER);
+                    LunaScreenMsg.PostScreenMessage(string.Format(LocalizationContainer.AboardText.EngineerSeesOtherStages, order.PlayerName), 5f, ScreenMessageStyle.UPPER_CENTER);
                     System.Orders.TellStages(OtherStages);
                     return;
                 }
@@ -202,7 +203,7 @@ namespace LmpClient.Systems.Aboard
                 // As FlightInputHandler does with the key
                 if (!vessel.ActionControlBlocked(KSPActionGroup.Stage)) StageManager.ActivateNextStage();
                 vessel.ActionGroups.ToggleGroup(KSPActionGroup.Stage);
-                LunaScreenMsg.PostScreenMessage($"{order.PlayerName}: next stage", 3f, ScreenMessageStyle.UPPER_CENTER);
+                LunaScreenMsg.PostScreenMessage(string.Format(LocalizationContainer.AboardText.NextStage, order.PlayerName), 3f, ScreenMessageStyle.UPPER_CENTER);
                 System.Orders.TellStages();
                 return;
             }

@@ -136,7 +136,7 @@ namespace LmpCommonTest
                 "Tanks is missing",
                 "1 part is missing (written by the host)",
             }, ModRequirements.Problems(needed, new[] { gone, extra }, new Dictionary<DllFile, string> { [older] = "1.2.2", [rebuilt] = "2.0" },
-                needed.MandatoryParts.Where(p => p.PartName != "e").ToArray()));
+                needed.MandatoryParts.Where(p => p.PartName != "e").ToArray(), new ModProblemText()));
         }
     }
 }

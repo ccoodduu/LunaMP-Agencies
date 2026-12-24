@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-16"?>
+
+<MarkersWindowText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <Button>Markører</Button>
+  <ButtonTooltip>Steder, som spillerne markerer for hinanden</ButtonTooltip>
+  <Title>Markører</Title>
+  <NewMarker>Ny markør:</NewMarker>
+  <OnlyAgency>Kun for mit agentur</OnlyAgency>
+  <OwnPlace>Hvor jeg er</OwnPlace>
+  <OwnPlaceTooltip>Markerer stedet, hvor dit fartøj eller din kerbal er</OwnPlaceTooltip>
+  <OnMap>Vælg på kortet</OnMap>
+  <OnMapTooltip>Åbn kortet først</OnMapTooltip>
+  <ClickOnMap>Klik på en planet eller et kredsløb.</ClickOnMap>
+  <NothingThere>Der er hverken en planet eller et kredsløb her.</NothingThere>
+  <None>Der er ingen markører endnu. Skriv en tekst ovenfor, og vælg et sted.</None>
+  <ShowWay>Naviger</ShowWay>
+  <StopWay>Stop</StopWay>
+  <ShowWayTooltip>Viser vejen på navball</ShowWayTooltip>
+  <Change>Ret</Change>
+  <Remove>Fjern</Remove>
+  <Save>Gem</Save>
+  <Cancel>Annuller</Cancel>
+  <Show>Vis markører på kortet og under flyvning</Show>
+  <NoText>Markøren mangler en tekst.</NoText>
+  <TooMany>Du har allerede sat {0} markører. Fjern en først.</TooMany>
+  <ServerIsFull>Spillerne har for mange markører tilsammen. Fjern en først.</ServerIsFull>
+  <Gone>Nogen har fjernet denne markør.</Gone>
+  <TooFast>For mange ændringer på én gang. Vent et par sekunder.</TooFast>
+  <Refused>Serveren afviste denne markør.</Refused>
+  <SetBy>sat af {0}</SetBy>
+  <SetAndChangedBy>sat af {0}, tekst af {1}</SetAndChangedBy>
+  <Distance>{0} væk</Distance>
+  <InSpace>{0}, {1} over havet, i rummet</InSpace>
+  <North>N</North>
+  <South>S</South>
+  <East>Ø</East>
+  <West>V</West>
+  <MillionKm>{0:N1} mio. km</MillionKm>
+</MarkersWindowText>

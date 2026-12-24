@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-16"?>
+
+<SharedEditorText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <BuildsWithYou>{0} bygger med.</BuildsWithYou>
+  <BuildsThere>{0} bygger {1} i {2}. Der kan du bygge med fra statusvinduet.</BuildsThere>
+  <NobodyBuilds>Ingen bygger på fartøjet længere.</NobodyBuilds>
+  <Launched>{0} sender fartøjet op. Du kan bygge videre på dit.</Launched>
+  <Left>{0} bygger ikke med længere.</Left>
+  <PartsLost>{0} havde dele i hånden, som ikke har en plads på fartøjet længere. De er væk: {1}.</PartsLost>
+  <MorePartsLost>{0} havde dele i hånden, som ikke har en plads på fartøjet længere. De er væk: {1} og {2} mere.</MorePartsLost>
+  <WasFasterInHand>{0} var hurtigere på pladsen til din {1}. Den er i din hånd.</WasFasterInHand>
+  <WasFasterBeside>{0} var hurtigere på pladsen til din {1}. Den er ved siden af fartøjet.</WasFasterBeside>
+  <Alone>Du bygger alene igen.</Alone>
+  <AloneMissingParts>Du bygger alene igen: dit spil har ikke {0}.</AloneMissingParts>
+  <AloneBroken>Du bygger alene igen, for der er en fejl i fartøjet: {0}.</AloneBroken>
+  <AloneNotLoaded>Du bygger alene igen: de andres fartøj kunne ikke hentes.</AloneNotLoaded>
+  <AloneRefused>Du bygger alene igen: serveren godtog ikke dit fartøj.</AloneRefused>
+  <TooLarge>Fartøjet er for stort til at bygge sammen på.</TooLarge>
+  <OwnSaved>Dit eget fartøj er gemt som {0}.</OwnSaved>
+  <OwnName>{0} (egen)</OwnName>
+  <OwnNameWithNumber>{0} (egen {1})</OwnNameWithNumber>
+  <NothingToUndo>Der er intet at fortryde, eller også har du stadig delen i hånden.</NothingToUndo>
+</SharedEditorText>

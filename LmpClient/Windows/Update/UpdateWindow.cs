@@ -47,7 +47,7 @@ namespace LmpClient.Windows.Update
 
         protected override void DrawGui()
         {
-            WindowRect = FixWindowPos(GUILayout.Window(6728 + MainSystem.WindowOffset, WindowRect, DrawContent, "LMP Agencies update", LayoutOptions));
+            WindowRect = FixWindowPos(GUILayout.Window(6728 + MainSystem.WindowOffset, WindowRect, DrawContent, Text.AgenciesTitle, LayoutOptions));
         }
 
         public override void SetStyles()

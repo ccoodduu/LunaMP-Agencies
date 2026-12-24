@@ -1,4 +1,6 @@
+using LmpClient.Localization;
 using LmpClient.VesselUtilities;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -11,14 +13,14 @@ namespace LmpClient.Systems.VesselEvaSys
     public static class Gestures
     {
         /// <summary>
-        /// The text of the button and the field in KSP's KerbalAnimationManager. KSP has no waving for kerbals on EVA.
+        /// The text of the button in the language of the player, and the field in KSP's KerbalAnimationManager. KSP has no waving for kerbals on EVA.
         /// </summary>
-        public static readonly KeyValuePair<string, string>[] All =
+        public static readonly KeyValuePair<Func<string>, string>[] All =
         {
-            new KeyValuePair<string, string>("Salute", "idle_g"),
-            new KeyValuePair<string, string>("Hop", "idle_i"),
-            new KeyValuePair<string, string>("Look around", "idle_a"),
-            new KeyValuePair<string, string>("Fix helmet", "idle_c"),
+            new KeyValuePair<Func<string>, string>(() => LocalizationContainer.StatusWindowText.Salute, "idle_g"),
+            new KeyValuePair<Func<string>, string>(() => LocalizationContainer.StatusWindowText.Hop, "idle_i"),
+            new KeyValuePair<Func<string>, string>(() => LocalizationContainer.StatusWindowText.LookAround, "idle_a"),
+            new KeyValuePair<Func<string>, string>(() => LocalizationContainer.StatusWindowText.FixHelmet, "idle_c"),
         };
 
         /// <summary>KSP does not play them with the jetpack in use, because its arms are in the way.</summary>

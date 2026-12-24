@@ -1,4 +1,5 @@
 using LmpClient.Localization;
+using LmpClient.Localization.Structures;
 using LmpClient.Systems.Admin;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.SettingsSys;
@@ -15,8 +16,9 @@ namespace LmpClient.Windows.Admin
     {
         // Keep administration tasks separate so assignment controls stay easy to find.
         private static int _adminTab;
-        private static readonly string[] AdminTabLabels = { "Players", "Agencies", "Launch sites" };
+        private static readonly string[] AdminTabLabels = new string[3];
         private static Vector2 _adminDetailsScroll;
+        private static AdminWindowText Text => LocalizationContainer.AdminWindowText;
 
         // Agencies tab state.
         private static Guid _selectedAgencyId;
@@ -41,11 +43,14 @@ namespace LmpClient.Windows.Admin
             }
 
             GUILayout.BeginHorizontal();
-            GUILayout.Label(LocalizationContainer.AdminWindowText.Password);
+            GUILayout.Label(Text.Password);
             AdminSystem.Singleton.AdminPassword = GUILayout.PasswordField(AdminSystem.Singleton.AdminPassword, '*', 30, GUILayout.Width(200)); // Max 32 characters
             GUILayout.EndHorizontal();
             GUILayout.Space(5);
 
+            AdminTabLabels[0] = Text.Players;
+            AdminTabLabels[1] = Text.Agencies;
+            AdminTabLabels[2] = Text.LaunchSites;
             _adminTab = GUILayout.Toolbar(_adminTab, AdminTabLabels);
             GUILayout.Space(4);
 
@@ -95,13 +100,13 @@ namespace LmpClient.Windows.Admin
 
         private static void DrawAgenciesTab()
         {
-            GUILayout.Label("Agencies on this server:");
+            GUILayout.Label(Text.AgenciesHere);
             _adminAgencyScrollPos = GUILayout.BeginScrollView(_adminAgencyScrollPos, GUILayout.Height(140));
             foreach (var a in AgencySystem.Singleton.KnownAgencies.Values
                          .OrderBy(a => a.Name, StringComparer.OrdinalIgnoreCase))
             {
                 GUILayout.BeginHorizontal();
-                if (GUILayout.Toggle(_selectedAgencyId == a.Id, $"{a.Name}  [{a.MemberUniqueIds?.Length ?? 0} members, {(a.IsSolo ? "solo" : "public")}]"))
+                if (GUILayout.Toggle(_selectedAgencyId == a.Id, string.Format(a.IsSolo ? Text.SoloAgency : Text.PublicAgency, a.Name, a.MemberUniqueIds?.Length ?? 0)))
                 {
                     _selectedAgencyId = a.Id;
                 }
@@ -111,19 +116,19 @@ namespace LmpClient.Windows.Admin
 
             if (_selectedAgencyId == Guid.Empty || !AgencySystem.Singleton.KnownAgencies.TryGetValue(_selectedAgencyId, out var sel))
             {
-                GUILayout.Label("Select an agency above to inspect or cheat.");
+                GUILayout.Label(Text.SelectAgency);
                 return;
             }
 
-            GUILayout.Label($"Selected: {sel.Name}");
-            GUILayout.Label($"Funds={sel.Funds:N0}  Sci={sel.Science:N1}  Rep={sel.Reputation:N1}  Tech={sel.UnlockedTechCount}");
+            GUILayout.Label(string.Format(Text.Selected, sel.Name));
+            GUILayout.Label(string.Format(Text.Balances, sel.Funds, sel.Science, sel.Reputation, sel.UnlockedTechCount));
 
             // Membership / ownership actions
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Delete (force)") && IsPasswordSet())
+            if (GUILayout.Button(Text.Delete) && IsPasswordSet())
                 SendAdmin(AgencyAdminOp.Delete, sel.Id, "", 0);
             _adminRenameText = GUILayout.TextField(_adminRenameText ?? string.Empty, GUILayout.Width(160));
-            if (GUILayout.Button("Rename") && IsPasswordSet() && !string.IsNullOrWhiteSpace(_adminRenameText))
+            if (GUILayout.Button(Text.Rename) && IsPasswordSet() && !string.IsNullOrWhiteSpace(_adminRenameText))
             {
                 SendAdmin(AgencyAdminOp.Rename, sel.Id, _adminRenameText.Trim(), 0);
                 _adminRenameText = "";
@@ -132,7 +137,7 @@ namespace LmpClient.Windows.Admin
 
             // Move players or force-set an owner for the selected agency.
             GUILayout.Space(4);
-            GUILayout.Label("Move / set owner for " + sel.Name + ":");
+            GUILayout.Label(string.Format(Text.MoveTo, sel.Name));
             foreach (var other in AgencySystem.Singleton.KnownAgencies.Values)
             {
                 if (other.MemberUniqueIds == null) continue;
@@ -144,12 +149,12 @@ namespace LmpClient.Windows.Admin
                     var isCurrentOwner = uid == sel.OwnerUniqueId;
 
                     GUILayout.BeginHorizontal();
-                    GUILayout.Label($"  {name}  (from '{other.Name}')" + (isCurrentOwner ? "  [owner]" : ""));
+                    GUILayout.Label(string.Format(isCurrentOwner ? Text.OwnerOf : Text.MemberOf, name, other.Name));
                     GUI.enabled = IsPasswordSet() && other.Id != sel.Id;
-                    if (GUILayout.Button("Move here", GUILayout.Width(100)))
+                    if (GUILayout.Button(Text.MoveHere, GUILayout.Width(100)))
                         SendAdmin(AgencyAdminOp.MoveMember, sel.Id, uid, 0);
                     GUI.enabled = IsPasswordSet() && !isCurrentOwner;
-                    if (GUILayout.Button("Set owner", GUILayout.Width(100)))
+                    if (GUILayout.Button(Text.SetOwner, GUILayout.Width(100)))
                         SendAdmin(AgencyAdminOp.SetOwner, sel.Id, uid, 0);
                     GUI.enabled = !string.IsNullOrEmpty(AdminSystem.Singleton.AdminPassword);
                     GUILayout.EndHorizontal();
@@ -157,42 +162,42 @@ namespace LmpClient.Windows.Admin
             }
 
             GUILayout.Space(6);
-            GUILayout.Label("=== Cheats ===");
+            GUILayout.Label(Text.Cheats);
 
             GUILayout.BeginHorizontal();
-            GUILayout.Label("Funds", GUILayout.Width(60));
+            GUILayout.Label(Text.Funds, GUILayout.Width(60));
             _cheatFundsText = GUILayout.TextField(_cheatFundsText ?? string.Empty, GUILayout.Width(120));
-            if (GUILayout.Button("Set funds") && IsPasswordSet() && double.TryParse(_cheatFundsText, out var f))
+            if (GUILayout.Button(Text.SetFunds) && IsPasswordSet() && double.TryParse(_cheatFundsText, out var f))
                 SendAdmin(AgencyAdminOp.SetFunds, sel.Id, "", f);
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
-            GUILayout.Label("Science", GUILayout.Width(60));
+            GUILayout.Label(Text.Science, GUILayout.Width(60));
             _cheatScienceText = GUILayout.TextField(_cheatScienceText ?? string.Empty, GUILayout.Width(120));
-            if (GUILayout.Button("Set science") && IsPasswordSet() && double.TryParse(_cheatScienceText, out var s))
+            if (GUILayout.Button(Text.SetScience) && IsPasswordSet() && double.TryParse(_cheatScienceText, out var s))
                 SendAdmin(AgencyAdminOp.SetScience, sel.Id, "", s);
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
-            GUILayout.Label("Rep", GUILayout.Width(60));
+            GUILayout.Label(Text.Reputation, GUILayout.Width(60));
             _cheatRepText = GUILayout.TextField(_cheatRepText ?? string.Empty, GUILayout.Width(120));
-            if (GUILayout.Button("Set rep") && IsPasswordSet() && double.TryParse(_cheatRepText, out var r))
+            if (GUILayout.Button(Text.SetReputation) && IsPasswordSet() && double.TryParse(_cheatRepText, out var r))
                 SendAdmin(AgencyAdminOp.SetReputation, sel.Id, "", r);
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
-            GUILayout.Label("Tech id", GUILayout.Width(60));
+            GUILayout.Label(Text.TechId, GUILayout.Width(60));
             _cheatTechText = GUILayout.TextField(_cheatTechText ?? string.Empty, GUILayout.Width(200));
-            if (GUILayout.Button("Unlock tech") && IsPasswordSet() && !string.IsNullOrWhiteSpace(_cheatTechText))
+            if (GUILayout.Button(Text.UnlockTech) && IsPasswordSet() && !string.IsNullOrWhiteSpace(_cheatTechText))
                 SendAdmin(AgencyAdminOp.UnlockTechNode, sel.Id, _cheatTechText.Trim(), 0);
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
-            GUILayout.Label("Contract", GUILayout.Width(60));
+            GUILayout.Label(Text.Contract, GUILayout.Width(60));
             _cheatContractText = GUILayout.TextField(_cheatContractText ?? string.Empty, GUILayout.Width(200));
-            if (GUILayout.Button("Complete") && IsPasswordSet() && !string.IsNullOrWhiteSpace(_cheatContractText))
+            if (GUILayout.Button(Text.Complete) && IsPasswordSet() && !string.IsNullOrWhiteSpace(_cheatContractText))
                 SendAdmin(AgencyAdminOp.CompleteContract, sel.Id, _cheatContractText.Trim(), 0);
-            if (GUILayout.Button("Cancel") && IsPasswordSet() && !string.IsNullOrWhiteSpace(_cheatContractText))
+            if (GUILayout.Button(Text.Cancel) && IsPasswordSet() && !string.IsNullOrWhiteSpace(_cheatContractText))
                 SendAdmin(AgencyAdminOp.CancelContract, sel.Id, _cheatContractText.Trim(), 0);
             GUILayout.EndHorizontal();
         }

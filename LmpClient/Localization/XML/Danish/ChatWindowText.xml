@@ -3,4 +3,7 @@
 <ChatWindowText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
   <Title>Chat</Title>
   <Send>Send</Send>
+  <Global>Alle</Global>
+  <Agency>Agentur</Agency>
+  <AgencyMessage>[Agentur] {0}: {1}</AgencyMessage>
 </ChatWindowText>

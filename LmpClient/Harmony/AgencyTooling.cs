@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
+using LmpClient.Localization;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.ShareFunds;
 using LmpClient.Systems.ShareScience;
@@ -169,7 +170,7 @@ namespace LmpClient.Harmony
                 __state.Parts.Add(new RecoveryPart { FlightId = part.flightID });
             var kerbals = new HashSet<uint>(__state.Physical.Where(p => ToolingPolicy.IsKerbal(p.partName)).Select(p => p.flightID));
             __state.Cargo.RemoveAll(c => c.CrewName == null && kerbals.Contains(c.ContainerFlightId));
-            if (__exception != null) ToolingClient.RecoveryDisconnect("Recovery interrupted; reload authoritative state.");
+            if (__exception != null) ToolingClient.RecoveryDisconnect(LocalizationContainer.AgencyMessageText.RecoveryInterrupted);
             else
             {
                 try

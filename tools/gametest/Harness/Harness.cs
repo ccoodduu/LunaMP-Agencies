@@ -137,7 +137,8 @@ namespace LmpTestHarness
             _verbs["mun"] = AtOnceCommands.Mun;
             _verbs["walk"] = _ => { Lmp("KscWalk.KscWalkSystem", "StartWalk"); return null; };
             _verbs["rover"] = _ => { Lmp("KscWalk.KscRover", "Bring"); return null; };
-            _verbs["gestures"] = _ => AccessTools.Field(AccessTools.TypeByName("LmpClient.Systems.VesselEvaSys.Gestures"), "All").GetValue(null);
+            _verbs["gestures"] = _ => ((System.Collections.IEnumerable)AccessTools.Field(AccessTools.TypeByName("LmpClient.Systems.VesselEvaSys.Gestures"), "All").GetValue(null))
+                .Cast<object>().Select(gesture => Traverse.Create(gesture).Property("Value").GetValue()).ToList();
             _verbs["gesture"] = a => { Lmp("VesselEvaSys.Gestures", "Play", a[0]); return null; };
             _verbs["window"] = a => { MainSystem.ToolbarShowGui = bool.Parse(a[0]); return null; };
             _verbs["look"] = Look;
@@ -187,6 +188,7 @@ namespace LmpTestHarness
             _verbs["marker"] = MarkerCommands.Marker;
             _verbs["markers"] = _ => MarkerCommands.State();
             _verbs["openwindow"] = OpenWindow;
+            _verbs["language"] = LanguageCommands.Run;
             _verbs["flight_report"] = MissionCommands.Report;
             _verbs["flights"] = _ => MissionCommands.Flights();
             _verbs["throttle"] = MissionCommands.Throttle;
@@ -589,7 +591,7 @@ namespace LmpTestHarness
             var image = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
             image.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
             RenderTexture.active = active;
-            File.WriteAllBytes(Path.Combine(Dir, args[0] + ".png"), image.EncodeToPNG());
+            File.WriteAllBytes(Path.Combine(Dir, args[0] + ".jpg"), image.EncodeToJPG(80));
             Destroy(image);
             target.Release();
             return null;
@@ -600,7 +602,7 @@ namespace LmpTestHarness
         /// </summary>
         private static object Screenshot(string[] args)
         {
-            MainSystem.Singleton.StartCoroutine(TakeScreenshot(Path.Combine(Dir, args[0] + ".png")));
+            MainSystem.Singleton.StartCoroutine(TakeScreenshot(Path.Combine(Dir, args[0] + ".jpg")));
             return null;
         }
 
@@ -613,7 +615,7 @@ namespace LmpTestHarness
             yield return new WaitForEndOfFrame();
             var image = ScreenCapture.CaptureScreenshotAsTexture();
             UnityEngine.Rendering.OnDemandRendering.renderFrameInterval = interval;
-            File.WriteAllBytes(file, image.EncodeToPNG());
+            File.WriteAllBytes(file, image.EncodeToJPG(80));
             Destroy(image);
         }
 

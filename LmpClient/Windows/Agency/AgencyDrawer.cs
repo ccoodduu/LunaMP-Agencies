@@ -1,3 +1,5 @@
+using LmpClient.Localization;
+using LmpClient.Localization.Structures;
 using LmpClient.Systems.Agency;
 using LmpCommon.Agency;
 using System;
@@ -9,7 +11,8 @@ namespace LmpClient.Windows.Agency
     public partial class AgencyWindow
     {
         private static int _tab;
-        private static readonly string[] TabLabels = { "Mine", "Browse", "Create", "Leaderboard", "Vessels", "CommNet", "Trade", "Visibility", "Designs" };
+        private static AgencyWindowText _labelsFrom;
+        private static string[] _tabLabels, _leaderboardSortLabels, _dockPolicyLabels, _visibilityRuleLabels;
         private static string _createName = "";
         private static string _renameName = "";
         private static string _lastStatusMessage = "";
@@ -18,19 +21,31 @@ namespace LmpClient.Windows.Agency
 
         // Leaderboard tab state.
         private static int _leaderboardSort; // 0=firsts 1=funds 2=science 3=vessels
-        private static readonly string[] _leaderboardSortLabels =
-            { "Firsts", "Funds", "Science", "Vessels" };
         private static Vector2 _leaderboardScrollPos;
+
+        /// <summary>
+        /// Another language comes with a new object.
+        /// </summary>
+        private static void UpdateLabels()
+        {
+            if (_labelsFrom == Text) return;
+            _labelsFrom = Text;
+            _tabLabels = new[] { Text.Mine, Text.Browse, Text.Create, Text.Leaderboard, Text.Vessels, Text.CommNet, Text.Trade, Text.Visibility, Text.Designs };
+            _leaderboardSortLabels = new[] { Text.Firsts, Text.Funds, Text.Science, Text.Vessels };
+            _dockPolicyLabels = new[] { Text.DockNobody, Text.DockCoOwners, Text.DockAnyone };
+            _visibilityRuleLabels = new[] { Text.Inherit, Text.Share, Text.Private };
+        }
 
         protected override void DrawWindowContent(int windowId)
         {
+            UpdateLabels();
             GUILayout.BeginVertical();
             GUI.DragWindow(MoveRect);
 
             DrainStatusQueue();
             DrawStatusBanner();
 
-            _tab = GUILayout.SelectionGrid(_tab, TabLabels, Screen.width < 620 ? 3 : 4);
+            _tab = GUILayout.SelectionGrid(_tab, _tabLabels, Screen.width < 620 ? 3 : 4);
             GUILayout.Space(6);
 
             switch (_tab)
@@ -75,23 +90,23 @@ namespace LmpClient.Windows.Agency
             var mine = AgencySystem.Singleton.GetMyAgency();
             if (mine == null)
             {
-                GUILayout.Label("No agency assigned yet.");
+                GUILayout.Label(Text.NoAgency);
                 return;
             }
 
-            DrawIdentityLabel(mine.Id, $"Agency: {mine.Name}");
+            DrawIdentityLabel(mine.Id, string.Format(Text.AgencyIs, mine.Name));
             DrawIdentityEditor(mine);
-            GUILayout.Label($"Owner:  {mine.OwnerDisplayName}");
-            GUILayout.Label($"Members: {mine.MemberDisplayNames?.Length ?? 0}");
-            GUILayout.Label($"Funds:     {mine.Funds:N0}");
-            GUILayout.Label($"Science:   {mine.Science:N1}");
-            GUILayout.Label($"Reputation:{mine.Reputation:N1}");
-            GUILayout.Label($"Tech unlocked: {mine.UnlockedTechCount}");
-            GUILayout.Label($"Solo agency:   {(mine.IsSolo ? "yes (auto)" : "no")}");
+            GUILayout.Label(string.Format(Text.OwnerIs, mine.OwnerDisplayName));
+            GUILayout.Label(string.Format(Text.MemberCount, mine.MemberDisplayNames?.Length ?? 0));
+            GUILayout.Label(string.Format(Text.FundsAre, mine.Funds));
+            GUILayout.Label(string.Format(Text.ScienceIs, mine.Science));
+            GUILayout.Label(string.Format(Text.ReputationIs, mine.Reputation));
+            GUILayout.Label(string.Format(Text.TechCount, mine.UnlockedTechCount));
+            GUILayout.Label(mine.IsSolo ? Text.IsSolo : Text.IsNotSolo);
             DrawLaunchSitesSummary(mine.Id);
 
             GUILayout.Space(8);
-            GUILayout.Label("Members:");
+            GUILayout.Label(Text.Members);
             _scrollPos = GUILayout.BeginScrollView(_scrollPos, GUILayout.Height(140));
             if (mine.MemberDisplayNames != null)
             {
@@ -105,9 +120,9 @@ namespace LmpClient.Windows.Agency
                     GUILayout.Label(name);
                     if (AgencySystem.Singleton.AmIOwnerOfMine() && uid != mine.OwnerUniqueId)
                     {
-                        if (GUILayout.Button("Kick", GUILayout.Width(60)))
+                        if (GUILayout.Button(Text.Kick, GUILayout.Width(60)))
                             AgencySystem.Singleton.MessageSender.SendKick(mine.Id, uid);
-                        if (GUILayout.Button("Transfer", GUILayout.Width(80)))
+                        if (GUILayout.Button(Text.TransferOwnership, GUILayout.Width(80)))
                             AgencySystem.Singleton.MessageSender.SendTransferOwner(mine.Id, uid);
                     }
                     GUILayout.EndHorizontal();
@@ -118,7 +133,7 @@ namespace LmpClient.Windows.Agency
             if (AgencySystem.Singleton.AmIOwnerOfMine() && !mine.IsSolo)
             {
                 GUILayout.Space(8);
-                GUILayout.Label("Pending join requests:");
+                GUILayout.Label(Text.PendingRequests);
                 JoinRequestInfo[] requests;
                 lock (AgencySystem.Singleton.RequestsLock)
                     requests = AgencySystem.Singleton.PendingIncomingRequests
@@ -126,7 +141,7 @@ namespace LmpClient.Windows.Agency
 
                 if (requests.Length == 0)
                 {
-                    GUILayout.Label("(none)");
+                    GUILayout.Label(Text.None);
                 }
                 else
                 {
@@ -134,19 +149,19 @@ namespace LmpClient.Windows.Agency
                     {
                         GUILayout.BeginHorizontal();
                         GUILayout.Label(r.PlayerDisplayName);
-                        if (GUILayout.Button("Approve", GUILayout.Width(80)))
+                        if (GUILayout.Button(Text.Approve, GUILayout.Width(80)))
                             AgencySystem.Singleton.MessageSender.SendApproveJoin(mine.Id, r.PlayerUniqueId);
-                        if (GUILayout.Button("Reject", GUILayout.Width(80)))
+                        if (GUILayout.Button(Text.Reject, GUILayout.Width(80)))
                             AgencySystem.Singleton.MessageSender.SendRejectJoin(mine.Id, r.PlayerUniqueId);
                         GUILayout.EndHorizontal();
                     }
                 }
 
                 GUILayout.Space(6);
-                GUILayout.Label("Rename agency:");
+                GUILayout.Label(Text.RenameAgency);
                 GUILayout.BeginHorizontal();
                 _renameName = GUILayout.TextField(_renameName ?? string.Empty);
-                if (GUILayout.Button("Rename", GUILayout.Width(80)) && !string.IsNullOrWhiteSpace(_renameName))
+                if (GUILayout.Button(Text.Rename, GUILayout.Width(80)) && !string.IsNullOrWhiteSpace(_renameName))
                 {
                     AgencySystem.Singleton.MessageSender.SendRename(mine.Id, _renameName.Trim());
                     _renameName = "";
@@ -157,7 +172,7 @@ namespace LmpClient.Windows.Agency
             GUILayout.Space(8);
             if (!mine.IsSolo)
             {
-                if (GUILayout.Button("Leave agency"))
+                if (GUILayout.Button(Text.Leave))
                     AgencySystem.Singleton.MessageSender.SendLeave();
             }
 
@@ -173,7 +188,7 @@ namespace LmpClient.Windows.Agency
         private static void DrawTransferSection(LmpCommon.Agency.AgencyInfo mine)
         {
             GUILayout.Space(10);
-            GUILayout.Label("=== Send resources to another agency ===");
+            GUILayout.Label(Text.SendResources);
 
             var targets = AgencySystem.Singleton.KnownAgencies.Values
                 .Where(a => a.Id != mine.Id && !a.IsSolo)
@@ -182,7 +197,7 @@ namespace LmpClient.Windows.Agency
 
             if (targets.Length == 0)
             {
-                GUILayout.Label("(no other agencies available)");
+                GUILayout.Label(Text.NoOtherAgencies);
                 return;
             }
 
@@ -191,19 +206,19 @@ namespace LmpClient.Windows.Agency
             _transferTargetIdx = GUILayout.SelectionGrid(_transferTargetIdx, labels, System.Math.Min(labels.Length, 3));
 
             GUILayout.BeginHorizontal();
-            GUILayout.Label("Amount:", GUILayout.Width(60));
+            GUILayout.Label(Text.Amount, GUILayout.Width(60));
             _transferAmountText = GUILayout.TextField(_transferAmountText ?? string.Empty, GUILayout.Width(120));
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Send Funds"))
+            if (GUILayout.Button(Text.SendFunds))
             {
                 if (double.TryParse(_transferAmountText, out var amt) && amt > 0)
                     AgencySystem.Singleton.MessageSender.SendTransferResources(
                         mine.Id, targets[_transferTargetIdx].Id,
                         LmpCommon.Agency.ResourceKind.Funds, amt);
             }
-            if (GUILayout.Button("Send Science"))
+            if (GUILayout.Button(Text.SendScience))
             {
                 if (double.TryParse(_transferAmountText, out var amt) && amt > 0)
                     AgencySystem.Singleton.MessageSender.SendTransferResources(
@@ -215,7 +230,7 @@ namespace LmpClient.Windows.Agency
 
         private static void DrawBrowseTab()
         {
-            GUILayout.Label("All agencies on this server (solo agencies hidden):");
+            GUILayout.Label(Text.AllAgencies);
 
             _scrollPos = GUILayout.BeginScrollView(_scrollPos);
 
@@ -226,22 +241,22 @@ namespace LmpClient.Windows.Agency
 
             if (list.Length == 0)
             {
-                GUILayout.Label("(none)");
+                GUILayout.Label(Text.None);
             }
             else
             {
                 foreach (var a in list)
                 {
                     GUILayout.BeginHorizontal();
-                    DrawIdentityLabel(a.Id, $"{a.Name} ({a.MemberUniqueIds?.Length ?? 0} members)");
+                    DrawIdentityLabel(a.Id, string.Format(Text.AgencyWithMembers, a.Name, a.MemberUniqueIds?.Length ?? 0));
                     GUILayout.FlexibleSpace();
                     if (a.Id == AgencySystem.Singleton.MyAgencyId)
                     {
-                        GUILayout.Label("[you]");
+                        GUILayout.Label(Text.IsYours);
                     }
                     else
                     {
-                        if (GUILayout.Button("Request to join", GUILayout.Width(140)))
+                        if (GUILayout.Button(Text.RequestToJoin, GUILayout.Width(140)))
                             AgencySystem.Singleton.MessageSender.SendJoinRequest(a.Id);
                     }
                     GUILayout.EndHorizontal();
@@ -252,14 +267,14 @@ namespace LmpClient.Windows.Agency
 
         private static void DrawCreateTab()
         {
-            GUILayout.Label("Create a new agency. You will automatically become its owner.");
-            GUILayout.Label("If you are currently in another agency, you will leave it.");
+            GUILayout.Label(Text.CreateMeans);
+            GUILayout.Label(Text.CreateLeaves);
             GUILayout.Space(4);
-            GUILayout.Label("Agency name:");
+            GUILayout.Label(Text.AgencyName);
             _createName = GUILayout.TextField(_createName ?? string.Empty);
 
             GUILayout.Space(4);
-            if (GUILayout.Button("Create"))
+            if (GUILayout.Button(Text.Create))
             {
                 if (!string.IsNullOrWhiteSpace(_createName))
                 {
@@ -268,7 +283,7 @@ namespace LmpClient.Windows.Agency
                 }
                 else
                 {
-                    _lastStatusMessage = "Name cannot be empty.";
+                    _lastStatusMessage = Text.NameIsEmpty;
                 }
             }
         }

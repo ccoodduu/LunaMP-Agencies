@@ -1,5 +1,6 @@
 using HarmonyLib;
 using LmpClient.Extensions;
+using LmpClient.Localization;
 using LmpClient.Systems.VesselPartSyncFieldSys;
 
 // ReSharper disable All
@@ -59,7 +60,7 @@ namespace LmpClient.Harmony
         {
             if (!__instance.vessel || !__instance.vessel.IsImmortal() || LivePartState.Packing) return true;
 
-            LunaScreenMsg.PostScreenMessage("Only the player who has this craft can pack its parachute.", 5f, ScreenMessageStyle.UPPER_CENTER);
+            LunaScreenMsg.PostScreenMessage(LocalizationContainer.ScreenText.ParachuteNotYours, 5f, ScreenMessageStyle.UPPER_CENTER);
             return false;
         }
     }

@@ -1,4 +1,6 @@
 using LmpClient.Base;
+using LmpClient.Localization;
+using LmpClient.Localization.Structures;
 using LmpClient.Systems.SettingsSys;
 using LmpCommon.Enums;
 using UnityEngine;
@@ -21,7 +23,7 @@ namespace LmpClient.Windows.Agency
     {
         private const float WindowWidth = 660;
         private const float WindowHeight = 620;
-        private static readonly string Title = "LMP - Agencies";
+        private static AgencyWindowText Text => LocalizationContainer.AgencyWindowText;
 
         public override bool Display
         {
@@ -73,7 +75,7 @@ namespace LmpClient.Windows.Agency
         protected override void DrawGui()
         {
             WindowRect = FixWindowPos(GUILayout.Window(6811 + MainSystem.WindowOffset,
-                WindowRect, DrawContent, Title, LayoutOptions));
+                WindowRect, DrawContent, Text.Title, LayoutOptions));
         }
     }
 }
