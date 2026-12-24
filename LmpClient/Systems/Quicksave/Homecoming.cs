@@ -243,7 +243,10 @@ namespace LmpClient.Systems.Quicksave
         {
             var editor = EditorLogic.fetch;
             if (!HighLogic.LoadedSceneIsEditor || !editor || editor.ship == null || editor.ship.parts.Count == 0) return;
-            var name = $"Unfinished {editor.shipNameField.text}";
+            // KSP takes them from the fields only when the player saves or changes a part.
+            editor.ship.shipName = editor.shipNameField.text;
+            editor.ship.shipDescription = editor.shipDescriptionField.text;
+            var name = $"Unfinished {editor.ship.shipName}";
             editor.ship.SaveShip().Save(ShipConstruction.GetSavePath(name));
             QuicksaveSystem.Show($"Your craft is saved as \"{name}\"", 10);
         }

@@ -2725,8 +2725,10 @@ def revert_beside(games):
     press_revert(pilot, games, "launch")
     as_at_the_launch("after B was in the editor")
     offers_to_revert(other)
-    if not unfinished.exists() or len(re.findall(r"(?m)^PART", unfinished.read_text("utf-8-sig"))) != rocket["parts"]:
+    if not unfinished.exists():
         raise AssertionError(f"B's unfinished craft is not saved: {[file.name for file in folder.glob('*.craft')]}")
+    if len(re.findall(r"(?m)^PART", text := unfinished.read_text("utf-8-sig"))) != rocket["parts"] or "ship = Half a rocket" not in text:
+        raise AssertionError(f"B's unfinished craft is another one: {text[:200]}")
     if (last_launched.read_bytes() if last_launched.exists() else None) != before:
         raise AssertionError("the last launched craft of B's editor is another one now")
 
