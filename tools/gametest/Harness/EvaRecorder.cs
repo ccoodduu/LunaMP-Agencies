@@ -43,6 +43,9 @@ namespace LmpTestHarness
             }
         }
 
+        // Once: it looks through every class of every mod, and in every frame that made the game six times slower
+        private static readonly Type EvaSystem = AccessTools.TypeByName("LmpClient.Systems.VesselEvaSys.VesselEvaSystem");
+
         /// <summary>
         /// The pose that the owner sent last, or that we show for another player's kerbal. An animation fades in at the speed of the
         /// game, so on a slow machine it says too late when a pose began. By reflection for plain LunaMultiplayer.
@@ -52,8 +55,7 @@ namespace LmpTestHarness
             var remote = eva.GetComponent("RemoteKerbal") as MonoBehaviour;
             if (remote && remote.enabled) return Look(remote, "_shown");
 
-            var system = AccessTools.TypeByName("LmpClient.Systems.VesselEvaSys.VesselEvaSystem");
-            var own = system == null ? null : (IDictionary)AccessTools.Field(system, "_own").GetValue(AccessTools.Property(system, "Singleton").GetValue(null, null));
+            var own = EvaSystem == null ? null : (IDictionary)AccessTools.Field(EvaSystem, "_own").GetValue(AccessTools.Property(EvaSystem, "Singleton").GetValue(null, null));
             return own != null && own.Contains(eva.vessel.id) ? Look(own[eva.vessel.id], "_sent") : null;
         }
 
