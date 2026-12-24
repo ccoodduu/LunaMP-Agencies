@@ -46,3 +46,12 @@ Parts that broke off in the meantime are sent as new vessels after a yes, and re
 **And when another player lacks an optional mod?** That changes nothing here.
 
 The connection still ends when the server could not write an accepted docking to its disk, or gives no answer for 60 s.
+
+## The others hear of it later
+
+The message with the merged vessel is large, over 100 KB for two stations. The positions after it are small and overtake it on a slow
+line. In space a position is that of the center of mass, and a docking moves that by meters. So each position also says where the center
+of mass is, as seen from the root part. Until the large message arrives, the other player sees the ship exactly where it docked. A
+version that does not know this value ignores it, and without it the receiver uses its own center of mass, as before.
+
+In that moment the other player's own ship has no locks any more. When the clock is set then, that ship is moved to the new time too.
