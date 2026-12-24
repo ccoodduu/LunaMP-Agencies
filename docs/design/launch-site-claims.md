@@ -1,7 +1,10 @@
 # Launch sites without an admin (M5)
 
-With `AgencyLaunchSitesPerAgency` an agency without a site could not launch, and an admin had to assign each site. The preset
-`bases` must be playable from the first start, so `AgencyClaimLaunchSites` adds a rule.
+The presets do not use this rule any more. Rockets need the launch pad and planes the runway, so dividing the two among the groups
+made no sense. In `bases` and `rivals` everybody uses all sites (scenario `pad_in_use`). The rule stays for who wants it.
+
+With `AgencyLaunchSitesPerAgency` an agency without a site could not launch, and an admin had to assign each site. To
+be playable from the first start, `AgencyClaimLaunchSites` adds a rule.
 
 ## The rule
 
