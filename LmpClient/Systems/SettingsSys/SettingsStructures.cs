@@ -27,6 +27,8 @@ namespace LmpClient.Systems.SettingsSys
         public string WalkingKerbal { get; set; } = "";
         /// <summary>Its vessel. Another player may have put a kerbal with the same name outside meanwhile.</summary>
         public Guid WalkingVessel { get; set; }
+        /// <summary>The rover that LMP put beside it. A player has at most one.</summary>
+        public Guid RoverVessel { get; set; }
         public List<ServerEntry> Servers { get; set; } = new List<ServerEntry>();
         public int InitialConnectionSyncTimeRequests { get; set; } = 10;
         public int MaxGroupsPerPlayer { get; set; } = 1;

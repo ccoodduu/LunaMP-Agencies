@@ -1,15 +1,21 @@
 ﻿using LmpClient.Base;
 using LmpClient.Events;
+using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.TimeSync;
+using LmpClient.Systems.VesselCoupleSys;
+using LmpClient.Systems.VesselProtoSys;
 using LmpClient.Systems.Warp;
 using LmpClient.VesselUtilities;
+using LmpCommon.Message.Data.Vessel;
 using LmpCommon.Time;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.Profiling;
+using Stopwatch = System.Diagnostics.Stopwatch;
 
 namespace LmpClient.Systems.VesselPositionSys
 {
@@ -49,6 +55,19 @@ namespace LmpClient.Systems.VesselPositionSys
 
         public static ConcurrentDictionary<Guid, PositionUpdateQueue> TargetVesselUpdateQueue { get; } =
             new ConcurrentDictionary<Guid, PositionUpdateQueue>();
+
+        /// <summary>
+        /// By player, so that all craft of one player are shown at the same moment. A craft that nobody owns has one of its own.
+        /// </summary>
+        private static readonly ConcurrentDictionary<string, PlaybackClock> Clocks = new ConcurrentDictionary<string, PlaybackClock>();
+
+        /// <summary>How fast the time runs for everybody, in the last physics frame.</summary>
+        private float _rate = 1;
+
+        /// <summary>
+        /// A clock that never jumps and that every thread can read.
+        /// </summary>
+        private static double RealTime => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
 
         private List<Vessel> SecondaryVesselsToUpdate { get; } = new List<Vessel>();
         private List<Vessel> AbandonedVesselsToUpdate { get; } = new List<Vessel>();
@@ -92,15 +111,32 @@ namespace LmpClient.Systems.VesselPositionSys
             GameEvents.onVesselSwitching.Remove(PositionEvents.OnVesselSwitching);
             CurrentVesselUpdate.Clear();
             TargetVesselUpdateQueue.Clear();
+            Clocks.Clear();
         }
 
         private void HandleVesselUpdates()
         {
             Profiler.BeginSample(nameof(HandleVesselUpdates));
 
+            //The first position of a merged vessel would push the vessel, which is still without the other one here, into that one
+            VesselCoupleSystem.Singleton.HandleReceivedCouplings();
+
+            var now = RealTime;
+            var rate = WarpSystem.Singleton.SharedWarp.PhysicsRate;
+            foreach (var clock in Clocks)
+            {
+                if (rate != _rate) clock.Value.RateChanged(rate / _rate);
+                clock.Value.Advance(now);
+            }
+            _rate = rate;
+
             foreach (var keyVal in CurrentVesselUpdate)
             {
-                keyVal.Value.ApplyInterpolatedVesselUpdate();
+                //We got the vessel, for example because its player left. Without this it would hang where that player had it last
+                if (LockSystem.LockQuery.UpdateLockBelongsToPlayer(keyVal.Key, SettingsSystem.CurrentSettings.PlayerName) && !VesselHavePositionUpdatesQueued(keyVal.Key))
+                    RemoveVessel(keyVal.Key);
+                else
+                    keyVal.Value.ApplyInterpolatedVesselUpdate();
             }
 
             Profiler.EndSample();
@@ -194,13 +230,39 @@ namespace LmpClient.Systems.VesselPositionSys
         /// </summary>
         public bool VesselHavePositionUpdatesQueued(Guid vesselId)
         {
-            if (TargetVesselUpdateQueue.TryGetValue(vesselId, out var positionQueue))
-            {
-                return positionQueue.Count > 0;
-            }
-
-            return false;
+            return TargetVesselUpdateQueue.TryGetValue(vesselId, out var positionQueue) && positionQueue.Count > 0 ||
+                   CurrentVesselUpdate.TryGetValue(vesselId, out var current) && current.StillMoving;
         }
+
+        /// <summary>
+        /// Tells the clock of the player who updates this vessel that a message came. This runs on the thread of the network.
+        /// </summary>
+        internal static PlaybackClock HearFromOwner(VesselPositionMsgData msgData, out double progress)
+        {
+            var owner = LockSystem.LockQuery.GetPositionSender(msgData.VesselId) ?? msgData.VesselId.ToString();
+            var velocity = new Vector3d(msgData.VelocityVector[0], msgData.VelocityVector[1], msgData.VelocityVector[2]).magnitude;
+            var clock = Clocks.GetOrAdd(owner, _ => new PlaybackClock());
+            progress = clock.Received(msgData.VesselId, msgData.GameTime, RealTime, velocity);
+            return clock;
+        }
+
+        /// <summary>
+        /// Which moment of its owner's game we show of this vessel. Everything else that is shown of the vessel should fit to it.
+        /// False when it is not known, see <see cref="VesselPositionUpdate.ShownTime"/>.
+        /// </summary>
+        public static bool TryGetShownTime(Guid vesselId, out double shownTime)
+        {
+            shownTime = CurrentVesselUpdate.TryGetValue(vesselId, out var current) ? current.ShownTime : double.NaN;
+            return !double.IsNaN(shownTime);
+        }
+
+        /// <summary>
+        /// Whether something that happened to a vessel belongs to the moment that we show of it, or to one before. Never before the vessel split
+        /// off here: it would find no vessel and be lost.
+        /// </summary>
+        public static bool IsDue(Guid vesselId, double gameTime) =>
+            !VesselProtoSystem.ParentsOfWaitingSplits(vesselId).Any() &&
+            (VesselCommon.IsCatchingUp(vesselId) || gameTime <= (TryGetShownTime(vesselId, out var shownTime) ? shownTime : TimeSyncSystem.UniversalTime));
 
         /// <summary>
         /// Removes a vessel from the system

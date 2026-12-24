@@ -18,4 +18,9 @@
   <InVab>i VAB</InVab>
   <HoldsOnePart>holder 1 del</HoldsOnePart>
   <HoldsParts>holder {0} dele</HoldsParts>
+  <Rover>Rover</Rover>
+  <Salute>Honnør</Salute>
+  <Hop>Hop</Hop>
+  <LookAround>Kig rundt</LookAround>
+  <FixHelmet>Ret hjelm</FixHelmet>
 </StatusWindowText>

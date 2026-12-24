@@ -24,6 +24,11 @@ namespace LmpClient.Systems.Agency
         {
             entered = false;
             if (!Enabled || DockingCoordinator.Replaying) return true;
+            if (eva && eva.vessel && IsRefused(eva.vessel.id))
+            {
+                LunaScreenMsg.PostScreenMessage(LocalizationContainer.ScreenText.KerbalCannotBoard, 5f, ScreenMessageStyle.UPPER_CENTER);
+                return false;
+            }
             if (!Ready || boarding != null || !eva || !target || !target.vessel || !eva.vessel ||
                 eva.part.protoModuleCrew.Count != 1 || !AgencySystem.Singleton.CanControlVessel(eva.vessel.id) ||
                 !AgencySystem.Singleton.CanControlVessel(target.vessel.id)) return false;

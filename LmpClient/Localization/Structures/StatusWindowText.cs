@@ -21,5 +21,11 @@
         public string InVab { get; set; } = "in the VAB";
         public string HoldsOnePart { get; set; } = "holds 1 part";
         public string HoldsParts { get; set; } = "holds {0} parts";
+
+        public string Rover { get; set; } = "Rover";
+        public string Salute { get; set; } = "Salute";
+        public string Hop { get; set; } = "Hop";
+        public string LookAround { get; set; } = "Look around";
+        public string FixHelmet { get; set; } = "Fix helmet";
     }
 }

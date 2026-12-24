@@ -98,7 +98,8 @@ namespace LmpClient.Systems.Agency
             var cargo = new List<ToolingCargo>();
             foreach (var part in vessel.protoPartSnapshots)
             {
-                if (vessel.vesselType != VesselType.EVA)
+                // What a kerbal carries comes with the crew, also when it sits in an outside seat of a craft.
+                if (!ToolingPolicy.IsKerbal(part.partName))
                     foreach (var module in part.modules)
                         if (module.moduleName == "ModuleInventoryPart") CaptureInventory(module.moduleValues, part.flightID, null, cargo);
                 foreach (var crew in part.protoModuleCrew)

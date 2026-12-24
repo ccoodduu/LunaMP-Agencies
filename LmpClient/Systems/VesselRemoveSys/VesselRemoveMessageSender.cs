@@ -14,8 +14,8 @@ namespace LmpClient.Systems.VesselRemoveSys
     {
         public void SendMessage(IMessageData msg)
         {
-            var epoch = LmpClient.Systems.Agency.VesselPublicationGuard.CaptureEpoch();
-            TaskFactory.StartNew(() => NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<VesselCliMsg>(msg), epoch));
+            //Not in a task: the locks that are released next could overtake it, and another player would take a vessel that is gone
+            NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<VesselCliMsg>(msg));
         }
 
         /// <summary>

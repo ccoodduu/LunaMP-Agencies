@@ -4,6 +4,7 @@ using LmpClient.Harmony;
 using LmpClient.Network;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Utilities;
+using LmpClient.VesselUtilities;
 using LmpCommon.Locks;
 using LmpCommon.Message.Data.Lock;
 using System;
@@ -58,6 +59,7 @@ namespace LmpClient.Systems.Lock
 
             if (force && immediate)
             {
+                VesselCommon.CatchUpBeforeTakingOver(lockDefinition);
                 LockStore.AddOrUpdateLock(lockDefinition);
             }
         }

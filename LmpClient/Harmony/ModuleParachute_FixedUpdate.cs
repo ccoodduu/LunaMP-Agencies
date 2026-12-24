@@ -1,5 +1,7 @@
 using HarmonyLib;
 using LmpClient.Extensions;
+using LmpClient.Localization;
+using LmpClient.Systems.VesselPartSyncFieldSys;
 
 // ReSharper disable All
 
@@ -44,6 +46,23 @@ namespace LmpClient.Harmony
         [HarmonyPrefix]
         private static bool PrefixCutParachute(ModuleParachute __instance) => !__instance.vessel || !__instance.vessel.IsImmortal()
             || OwnersParachute.State(__instance) == nameof(ModuleParachute.deploymentStates.CUT);
+    }
+
+    /// <summary>
+    /// Our engineer cannot pack the parachute of a craft that another player updates: that player's game would not know.
+    /// </summary>
+    [HarmonyPatch(typeof(ModuleParachute))]
+    [HarmonyPatch("Repack")]
+    public class ModuleParachute_Repack
+    {
+        [HarmonyPrefix]
+        private static bool PrefixRepack(ModuleParachute __instance)
+        {
+            if (!__instance.vessel || !__instance.vessel.IsImmortal() || LivePartState.Packing) return true;
+
+            LunaScreenMsg.PostScreenMessage(LocalizationContainer.ScreenText.ParachuteNotYours, 5f, ScreenMessageStyle.UPPER_CENTER);
+            return false;
+        }
     }
 
     internal static class OwnersParachute

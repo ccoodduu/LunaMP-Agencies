@@ -67,6 +67,27 @@ namespace LmpCommonTest
         }
 
         /// <summary>
+        /// A text in the code would be in English for everybody. The files named here have some of plain LunaMultiplayer, most of them for developers.
+        /// </summary>
+        [TestMethod]
+        public void NoTextIsWrittenInTheCode()
+        {
+            var ofOthers = new[]
+            {
+                "Windows/Debug/", "Windows/Systems/", "Windows/Vessels/", "Windows/ServerList/", "OptionsDrawer.cs", "CraftLibraryDrawer.cs", "ModSystem.cs",
+                "ProtoVesselExtension.cs", "DebugToolbar_WindowCheats.cs", "UniverseConverter.cs", "AdminMessageHandler.cs", "PlayerConnectionMessageHandler.cs"
+            };
+            var shows = new Regex(@"\b(?:PostScreenMessage|DisplayMessage|Tell|Say|GUILayout\.(?:Button|Label|Toggle))\(|\bLatestStatus ?= ?");
+            var noText = new Regex(@"ToString\(""[^""]*""|LunaLog.*");
+            var text = new Regex(@"""((?:[^""\\]|\\.)*)""");
+            var written = Directory.GetFiles(Path.Combine(Folder(), "..", ".."), "*.cs", SearchOption.AllDirectories)
+                .Where(file => !ofOthers.Any(file.Replace('\\', '/').Contains))
+                .SelectMany(file => File.ReadLines(file).Select(line => noText.Replace(line, "")).Where(line => shows.IsMatch(line)).SelectMany(line => text.Matches(line))
+                    .Select(m => Regex.Replace(m.Groups[1].Value, @"\{[^}]*\}", "")).Where(t => Regex.IsMatch(t, "[a-z]{2}")).Select(t => $"{Path.GetFileName(file)}: {t}"));
+            Assert.AreEqual("", string.Join("\n", written));
+        }
+
+        /// <summary>
         /// The other languages have none of the texts of this fork.
         /// </summary>
         [TestMethod]
