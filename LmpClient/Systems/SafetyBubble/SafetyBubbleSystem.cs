@@ -162,12 +162,13 @@ namespace LmpClient.Systems.SafetyBubble
         {
             if (PSystemSetup.Instance == null) return;
 
-            var facilityLaunchSites = PSystemSetup.Instance.SpaceCenterFacilityLaunchSites;
-            if (facilityLaunchSites != null)
+            //Not SpaceCenterFacilityLaunchSites, which lacks the sites that a mod like Kerbal Konstructs adds
+            var facilities = PSystemSetup.Instance.SpaceCenterFacilities;
+            if (facilities != null)
             {
-                foreach (var launchsite in facilityLaunchSites)
+                foreach (var launchsite in facilities)
                 {
-                    if (launchsite?.hostBody == null) continue;
+                    if (launchsite?.hostBody == null || !launchsite.IsLaunchFacility()) continue;
 
                     if (!SpawnPoints.ContainsKey(launchsite.hostBody.name))
                         SpawnPoints.Add(launchsite.hostBody.name, new List<SpawnPointLocation>());
