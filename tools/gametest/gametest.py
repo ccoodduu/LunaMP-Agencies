@@ -1377,7 +1377,9 @@ def dock_slow_line(games):
         raise AssertionError("the vessels did not dock in one piece")
     if not far:
         raise AssertionError("A heard of the docking at once, so this did not test anything")
-    if min(far) < 6 or max(far) > 12:  # the middles of two docked stations are 6.5 m apart
+    # The middles of two docked stations are 6.5 m apart. A's ship still has its part of the speed of the approach, so it comes up to half a
+    # meter closer in that time. With the wrong center of mass, B's ship would be 3 m closer
+    if min(far) < 5.5 or max(far) > 12:
         raise AssertionError("A saw B's ship in other places than where it docked")
 
 
