@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-16"?>
+
+<AgencyMessageText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <JoinRequest>{0} vil gerne være med i agenturet</JoinRequest>
+  <JoinApproved>Du er kommet med i agenturet. Forbind igen for at begynde.</JoinApproved>
+  <JoinRejected>Du kom ikke med i agenturet.</JoinRejected>
+  <Succeeded>OK: {0}</Succeeded>
+  <Failed>Fejl: {0}</Failed>
+  <WaitingForSites>Venter på, at serveren siger, hvem der har hvilke opsendelsessteder.</WaitingForSites>
+  <NoAgency>Du har ikke noget agentur.</NoAgency>
+  <NotYourSite>Dit agentur har ikke dette opsendelsessted.</NotYourSite>
+  <OthersSite>{0} tilhører {1}. Dit agentur sender op fra {2}.</OthersSite>
+  <OthersSiteChooseFree>{0} tilhører {1}. Vælg et sted, som ingen ejer endnu. Det bliver dit, når du sender noget op derfra.</OthersSiteChooseFree>
+  <AnotherAgency>et andet agentur</AnotherAgency>
+  <KonstructsBroken>Kerbal Konstructs virker ikke her. Se KSP.log.</KonstructsBroken>
+  <NoSiteForEditor>Dit agentur har ikke noget opsendelsessted til dette værksted.</NoSiteForEditor>
+  <SitesAreAssigned>Agenturerne bestemmer adgangen</SitesAreAssigned>
+  <SiteOf>Tilhører: {0}</SiteOf>
+  <AgencyWithoutName>Agentur</AgencyWithoutName>
+  <DockRequested>Du har bedt om lov til at docke. Bliv, hvor du er, til ejeren svarer.</DockRequested>
+  <DockWait>Vent, til dockingen er bekræftet.</DockWait>
+  <DockApproved>Du må docke. Flyv eventuelt hen til porten igen, før tiden løber ud.</DockApproved>
+  <DockNotPossible>Dockingen var ikke mulig: {0} Fartøjerne er hver for sig igen.</DockNotPossible>
+  <DockNotSaved>Serveren kan ikke gemme dockingen.</DockNotSaved>
+  <DockCraftChanged>Fartøjet blev ændret, før dockingen var bekræftet.</DockCraftChanged>
+  <DockEconomyChanged>Fartøjet blev ændret, før serveren havde bekræftet det.</DockEconomyChanged>
+  <DockTimedOut>Dockingen blev ikke bekræftet i tide. Forbind igen for at hente fartøjet fra serveren.</DockTimedOut>
+  <BoardingInterrupted>Kerbalen kom ikke om bord. Hent fartøjet fra serveren igen.</BoardingInterrupted>
+  <BoardingTimedOut>Serveren bekræftede ikke i tide, at kerbalen er om bord.</BoardingTimedOut>
+  <SplitFailed>Serveren kan ikke bekræfte, at fartøjet blev delt: {0}</SplitFailed>
+  <SplitSessionChanged>Forbindelsen skiftede, mens fartøjet blev delt.</SplitSessionChanged>
+  <RecoveryInterrupted>Fartøjet blev ikke hentet hjem. Forbind igen for at hente alt fra serveren.</RecoveryInterrupted>
+  <TooManyRemovals>For mange fartøjer skulle fjernes på én gang.</TooManyRemovals>
+</AgencyMessageText>

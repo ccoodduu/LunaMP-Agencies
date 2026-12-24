@@ -7,20 +7,20 @@
   <NobodyPlays>Der er ingen at joine lige nu.</NobodyPlays>
   <Join>Join</Join>
   <Cancel>Annuller</Cancel>
-  <PasswordNeeded>{0}s server kræver et password:</PasswordNeeded>
-  <Question>Forlad dette spil og join {0}?</Question>
+  <PasswordNeeded>{0} er på en server med password:</PasswordNeeded>
+  <Question>Vil du forlade dette spil og joine {0}?</Question>
   <Stay>Bliv</Stay>
   <LeaveFirst>Du joiner {0}, så snart du er i hovedmenuen.</LeaveFirst>
   <Waiting>Venter på {0}...</Waiting>
   <NoAnswer>{0} svarer ikke.</NoAnswer>
   <NotOnServer>{0} er ikke på en server.</NotOnServer>
-  <OnlyThroughHost>Kun værten for denne server kan tage venner med. Join værten i stedet for {0}.</OnlyThroughHost>
-  <IsGuest>{0} er også kommet ind gennem en ven. Join den ven.</IsGuest>
+  <OnlyThroughHost>Kun værten på denne server kan tage venner med. Join værten i stedet for {0}.</OnlyThroughHost>
+  <IsGuest>{0} er også joinet gennem en ven. Join den ven.</IsGuest>
   <OtherVersion>{0} har en anden version af Luna Multiplayer.</OtherVersion>
-  <Full>For mange spillere er kommet ind gennem {0}.</Full>
+  <Full>For mange spillere har joinet gennem {0}.</Full>
   <NoFriend>Du kan kun joine dine Steam-venner.</NoFriend>
   <ServerSilent>{0} svarer, men serveren gør ikke.</ServerSilent>
-  <FriendLeft>{0} forlod serveren, og din forbindelse gik gennem det spil.</FriendLeft>
+  <FriendLeft>{0} forlod serveren, og du var forbundet gennem det spil.</FriendLeft>
   <Invite>Inviter</Invite>
   <InviteFriends>Inviter venner</InviteFriends>
   <NobodyOnline>Ingen Steam-venner er online.</NobodyOnline>
@@ -30,6 +30,6 @@
   <MayFriends>Venner</MayFriends>
   <MayInvited>Kun inviterede</MayInvited>
   <MayNobody>Ingen</MayNobody>
-  <AddressWarning>Den, der joiner gennem dig, kan finde din internetadresse, og du kan finde deres.</AddressWarning>
-  <NoAdmin>Du er forbundet gennem {0}, hvis spil kunne læse passwordet. Join med en adresse for at bruge dette vindue.</NoAdmin>
+  <AddressWarning>Den, der joiner gennem dig, kan se din IP-adresse, og du kan se deres.</AddressWarning>
+  <NoAdmin>Du er forbundet gennem {0}, og det spil kunne læse passwordet. Join med adressen for at bruge dette vindue.</NoAdmin>
 </SteamText>

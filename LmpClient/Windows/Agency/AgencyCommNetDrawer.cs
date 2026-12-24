@@ -32,16 +32,16 @@ namespace LmpClient.Windows.Agency
             var radarEnabled = settings.AgencyHideCraft;
             if (!agreementsEnabled && !radarEnabled)
             {
-                GUILayout.Label("Craft detection and CommNet agreements are disabled on this server.", commNetText);
+                GUILayout.Label(Text.CommNetOff, commNetText);
                 return;
             }
             var system = AgencySystem.Singleton;
-            GUILayout.Label(radarEnabled ? "Radar and communications" : "CommNet agreements", GUI.skin.box);
+            GUILayout.Label(radarEnabled ? Text.RadarAndCommunications : Text.Agreements, GUI.skin.box);
             if (agreementsEnabled)
-                GUILayout.Label("Your agency's craft always link. Foreign craft need agreement at both ends. Accept all gives your side's permission; the other craft must still agree.", commNetText);
-            if (!system.CommNetReady) { GUILayout.Label("Craft settings are unavailable or still syncing.", commNetText); return; }
+                GUILayout.Label(Text.AgreementsMean, commNetText);
+            if (!system.CommNetReady) { GUILayout.Label(Text.CommNetNotReady, commNetText); return; }
             if (agreementsEnabled && !LmpClient.Harmony.CommNet_AgencyFilter.Ready)
-                GUILayout.Label("CommNet hook unavailable: " + LmpClient.Harmony.CommNet_AgencyFilter.DiagnosticReason, commNetText);
+                GUILayout.Label(string.Format(Text.CommNetBroken, LmpClient.Harmony.CommNet_AgencyFilter.DiagnosticReason), commNetText);
             var endpoints = system.GetCommNetEndpoints();
             var preferences = system.GetCommNetPreferences();
             var names = new Dictionary<Guid, string>();
@@ -51,14 +51,14 @@ namespace LmpClient.Windows.Agency
             var own = endpoints.Values.Where(e => e.OwnerAgencyId == system.MyAgencyId && e.OwnerAgencyId != Guid.Empty)
                 .OrderBy(e => VesselDisplayName(names, e.VesselId), StringComparer.OrdinalIgnoreCase).ToArray();
             if (!own.Any(e => e.VesselId == commNetSelected)) commNetSelected = own.FirstOrDefault()?.VesselId ?? Guid.Empty;
-            if (own.Length == 0) { GUILayout.Label("Launch or claim a craft to configure its radar or relay agreements.", commNetText); return; }
+            if (own.Length == 0) { GUILayout.Label(Text.NoOwnCraft, commNetText); return; }
             var compact = Screen.width < 620;
             var ownWidth = compact ? Mathf.Max(160, Singleton.WindowRect.width - 85) : 160;
             var targetWidth = Mathf.Max(150, Singleton.WindowRect.width - (compact ? 95 : 305));
             if (compact) GUILayout.BeginVertical(); else GUILayout.BeginHorizontal();
             if (compact) GUILayout.BeginVertical(GUI.skin.box, GUILayout.Height(105));
             else GUILayout.BeginVertical(GUI.skin.box, GUILayout.Width(190));
-            GUILayout.Label("Your craft");
+            GUILayout.Label(Text.YourCraft);
             commNetOwnScroll = GUILayout.BeginScrollView(commNetOwnScroll);
             foreach (var endpoint in own)
                 if (GUILayout.Toggle(commNetSelected == endpoint.VesselId, new GUIContent(VesselDisplayName(names, endpoint.VesselId), VesselDisplayName(names, endpoint.VesselId)), commNetButton, GUILayout.Width(ownWidth)))
@@ -73,7 +73,7 @@ namespace LmpClient.Windows.Agency
             if (radarEnabled)
             {
                 var scanning = validMine && mine.ActiveScanning;
-                var radarMode = GUILayout.Toolbar(scanning ? 1 : 0, new[] { "Passive listening", "Active radar" });
+                var radarMode = GUILayout.Toolbar(scanning ? 1 : 0, new[] { Text.PassiveRadar, Text.ActiveRadar });
                 if ((radarMode == 1) != scanning)
                     system.MessageSender.SendCommNetCommand(CommNetOperation.SetActiveScanning, commNetSelected, enabled: radarMode == 1);
                 if (radarRangeVessel != commNetSelected || DateTime.UtcNow >= radarRangeExpires)
@@ -84,15 +84,15 @@ namespace LmpClient.Windows.Agency
                     radarRange = vessel ? VisibilityPolicy.RadarRadius(VisibilitySensors.TotalPower(vessel), settings.AgencyDetectionRangeMultiplier, settings.AgencyActiveDetectionRangeMultiplier) : 0;
                 }
                 GUILayout.Label(radarRange > 0
-                    ? $"Radar range {radarRange / 1000:N1} km, the same in both modes. Active: sees all craft in range and is heard by listeners whose range reaches you. Passive: hears only active craft. Planets block both."
-                    : "No usable antenna detected. Radar needs an enabled antenna.", commNetText);
-                GUILayout.Label("Radar mode does not change communications or sharing agreements.", commNetText);
+                    ? string.Format(Text.RadarRange, radarRange / 1000)
+                    : Text.NoAntenna, commNetText);
+                GUILayout.Label(Text.RadarOnly, commNetText);
             }
             if (agreementsEnabled)
             {
-                var all = GUILayout.Toggle(acceptAll, "Accept all foreign craft");
+                var all = GUILayout.Toggle(acceptAll, Text.AcceptAll);
                 if (all != acceptAll) system.MessageSender.SendCommNetCommand(CommNetOperation.SetAcceptAll, commNetSelected, enabled: all);
-                GUILayout.BeginHorizontal(); GUILayout.Label("Search", GUILayout.Width(48)); commNetSearch = GUILayout.TextField(commNetSearch); GUILayout.EndHorizontal();
+                GUILayout.BeginHorizontal(); GUILayout.Label(Text.Search, GUILayout.Width(48)); commNetSearch = GUILayout.TextField(commNetSearch); GUILayout.EndHorizontal();
                 commNetTargetsScroll = GUILayout.BeginScrollView(commNetTargetsScroll);
                 var count = 0;
                 foreach (var target in endpoints.Values.Where(e => e.OwnerAgencyId != Guid.Empty && e.OwnerAgencyId != source.OwnerAgencyId && VisibilityClient.CanSee(e.VesselId))
@@ -111,17 +111,17 @@ namespace LmpClient.Windows.Agency
                     GUILayout.Label(new GUIContent(label, label), commNetText, GUILayout.Width(targetWidth - 32));
                     GUILayout.EndHorizontal();
                     if (next != selected) system.MessageSender.SendCommNetCommand(CommNetOperation.SetTarget, commNetSelected, target.VesselId, next);
-                    GUILayout.Label((acceptAll || selected) && otherAgrees ? "Agreed · links available when in antenna range" : otherAgrees ? "They agree · enable your side to connect" : acceptAll || selected ? "Waiting for their agreement" : "No agreement", commNetText);
+                    GUILayout.Label((acceptAll || selected) && otherAgrees ? Text.Agreed : otherAgrees ? Text.TheyAgree : acceptAll || selected ? Text.WaitingForAgreement : Text.NoAgreement, commNetText);
                     GUILayout.EndVertical();
                 }
-                if (count == 0) GUILayout.Label("No matching foreign craft.", commNetText);
+                if (count == 0) GUILayout.Label(Text.NoForeignCraft, commNetText);
                 GUILayout.EndScrollView();
             }
-            else GUILayout.Label("CommNet agreements are disabled on this server. Radar remains available.", commNetText);
+            else GUILayout.Label(Text.AgreementsOff, commNetText);
             GUILayout.EndVertical();
             if (compact) GUILayout.EndVertical(); else GUILayout.EndHorizontal();
-            if (system.LatestCommNetResult != null) GUILayout.Label("Server: " + system.LatestCommNetResult.Reason, commNetText);
-            GUILayout.Label("Changes appear after server confirmation. Ownership changes reset radar mode and affected agreements.", commNetText);
+            if (system.LatestCommNetResult != null) GUILayout.Label(string.Format(Text.ServerSays, system.LatestCommNetResult.Reason), commNetText);
+            GUILayout.Label(Text.CommNetConfirmation, commNetText);
         }
     }
 }

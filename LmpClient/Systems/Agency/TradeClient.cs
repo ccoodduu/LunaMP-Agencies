@@ -5,6 +5,8 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using LmpCommon.Agency;
+using LmpClient.Localization;
+using LmpClient.Localization.Structures;
 using LmpClient.Systems.SettingsSys;
 using LmpCommon.Enums;
 using LmpClient.Harmony;
@@ -32,6 +34,7 @@ namespace LmpClient.Systems.Agency
     }
     public static class TradeClient
     {
+        private static TradeText Text => LocalizationContainer.TradeText;
         private static readonly object gate = new object();
         private static TradeOffer[] offers = Array.Empty<TradeOffer>();
         private static TradeEntitlement[] entitlements = Array.Empty<TradeEntitlement>();
@@ -167,7 +170,7 @@ namespace LmpClient.Systems.Agency
         }
         public static TradeCommand CaptureCurrentDesign(out ToolingManifest manifest)
         {
-            if (!HighLogic.LoadedSceneIsEditor || EditorLogic.fetch?.ship == null) throw new InvalidOperationException("Open a craft in the editor first.");
+            if (!HighLogic.LoadedSceneIsEditor || EditorLogic.fetch?.ship == null) throw new InvalidOperationException(Text.OpenCraftFirst);
             var node = EditorLogic.fetch.ship.SaveShip();
             return CaptureNode(node, node.Serialize(), out manifest);
         }
@@ -175,13 +178,13 @@ namespace LmpClient.Systems.Agency
         {
             absolutePath = ValidateBlueprintPath(absolutePath);
             var info = new FileInfo(absolutePath);
-            if (!info.Exists || info.Length <= 0 || info.Length > TradeLimits.MaxBlueprintBytes) throw new InvalidOperationException("Blueprint is missing or too large.");
+            if (!info.Exists || info.Length <= 0 || info.Length > TradeLimits.MaxBlueprintBytes) throw new InvalidOperationException(Text.FileTooLarge);
             var bytes = File.ReadAllBytes(absolutePath);
             return CaptureNode(ConfigNode.Parse(Encoding.UTF8.GetString(bytes)), bytes, out manifest);
         }
         private static string ValidateBlueprintPath(string path)
         {
-            if (string.IsNullOrEmpty(path)) throw new InvalidOperationException("Choose a saved craft first.");
+            if (string.IsNullOrEmpty(path)) throw new InvalidOperationException(Text.ChooseSavedCraft);
             var saves = Path.GetFullPath(Path.Combine(KSPUtil.ApplicationRootPath, "saves"));
             var save = Path.GetFullPath(Path.Combine(saves, HighLogic.SaveFolder));
             if (!save.StartsWith(saves + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) throw new IOException("Invalid save directory.");
@@ -189,7 +192,7 @@ namespace LmpClient.Systems.Agency
             var folder = Path.GetDirectoryName(full);
             if (!string.Equals(Path.GetExtension(full), ".craft", StringComparison.OrdinalIgnoreCase) ||
                 !new[] { "VAB", "SPH" }.Any(editor => string.Equals(folder, Path.Combine(save, "Ships", editor), StringComparison.OrdinalIgnoreCase)))
-                throw new IOException("Choose a VAB or SPH craft from the current save.");
+                throw new IOException(Text.OnlyThisSave);
             if (File.Exists(full) && (File.GetAttributes(full) & FileAttributes.ReparsePoint) != 0) throw new IOException("Linked craft files are unsupported.");
             for (var current = new DirectoryInfo(folder); current != null && current.FullName.Length >= saves.Length; current = current.Parent)
                 if (current.Exists && (current.Attributes & FileAttributes.ReparsePoint) != 0) throw new IOException("Linked craft directories are unsupported.");
@@ -197,10 +200,10 @@ namespace LmpClient.Systems.Agency
         }
         private static TradeCommand CaptureNode(ConfigNode node, byte[] bytes, out ToolingManifest manifest)
         {
-            if (bytes == null || bytes.Length == 0 || bytes.Length > TradeLimits.MaxBlueprintBytes) throw new InvalidOperationException("Blueprint is missing or too large.");
-            if (node == null || (node.GetValue("type") != "VAB" && node.GetValue("type") != "SPH")) throw new InvalidOperationException("Choose a valid VAB or SPH craft.");
+            if (bytes == null || bytes.Length == 0 || bytes.Length > TradeLimits.MaxBlueprintBytes) throw new InvalidOperationException(Text.FileTooLarge);
+            if (node == null || (node.GetValue("type") != "VAB" && node.GetValue("type") != "SPH")) throw new InvalidOperationException(Text.NotACraft);
             manifest = ToolingManifestBuilder.FromConfig(node, null);
-            return new TradeCommand { BlueprintData=bytes, BlueprintName=node.GetValue("ship") ?? "Purchased craft",
+            return new TradeCommand { BlueprintData=bytes, BlueprintName=node.GetValue("ship") ?? Text.PurchasedCraft,
                 Editor=node.GetValue("type"), DesignFingerprint=ToolingPolicy.Fingerprint(manifest) };
         }
         public static Guid CreateOffer(TradeCommand draft, ToolingManifest manifest = null)
@@ -210,22 +213,22 @@ namespace LmpClient.Systems.Agency
             if (draft.DesignMode == TradeDesignMode.Stock)
             {
                 // No research guard: the seller holds the units. The craft file only has to match the stocked design.
-                if (!ToolingClient.Enabled) { LatestStatus = "Stock offers need agency tooling."; return Guid.Empty; }
-                if (manifest == null || string.IsNullOrEmpty(draft.DesignFingerprint)) { LatestStatus = "Choose the craft file of the stock to sell."; return Guid.Empty; }
+                if (!ToolingClient.Enabled) { LatestStatus = Text.StockNeedsTooling; return Guid.Empty; }
+                if (manifest == null || string.IsNullOrEmpty(draft.DesignFingerprint)) { LatestStatus = Text.ChooseStockFile; return Guid.Empty; }
                 string fingerprint;
                 try { fingerprint = ToolingPolicy.Fingerprint(manifest); }
-                catch (ArgumentException) { LatestStatus = "The chosen craft is not a valid design."; return Guid.Empty; }
-                if (fingerprint != draft.DesignFingerprint) { LatestStatus = "The chosen craft does not match the stock design."; return Guid.Empty; }
+                catch (ArgumentException) { LatestStatus = Text.NotADesign; return Guid.Empty; }
+                if (fingerprint != draft.DesignFingerprint) { LatestStatus = Text.NotTheStock; return Guid.Empty; }
                 var available = ToolingClient.AvailableStockUnits(fingerprint);
-                if (draft.StockUnits < 1 || draft.StockUnits > available) { LatestStatus = "Sell between 1 and " + available + " units of this design."; return Guid.Empty; }
+                if (draft.StockUnits < 1 || draft.StockUnits > available) { LatestStatus = string.Format(Text.SellBetween, available); return Guid.Empty; }
                 return Send(EconomyOperation.TradeCreate, draft);
             }
             if (draft.DesignMode == TradeDesignMode.SingleLaunch)
             {
                 // Consistent with the other client-side research checks: the seller must be able to launch the design themselves.
-                if (!ToolingClient.Enabled) { LatestStatus = "Single-launch offers need agency tooling."; return Guid.Empty; }
-                if (manifest == null) { LatestStatus = "Choose a design to sell one launch of."; return Guid.Empty; }
-                if (!AgencyTradeResearch.Validate(manifest, out var reason)) { LatestStatus = "You can only sell a launch you could make yourself. " + reason; return Guid.Empty; }
+                if (!ToolingClient.Enabled) { LatestStatus = Text.LaunchNeedsTooling; return Guid.Empty; }
+                if (manifest == null) { LatestStatus = Text.ChooseLaunchDesign; return Guid.Empty; }
+                if (!AgencyTradeResearch.Validate(manifest, out var reason)) { LatestStatus = string.Format(Text.OnlyOwnLaunch, reason); return Guid.Empty; }
             }
             return Send(EconomyOperation.TradeCreate, draft, draft.DesignMode == TradeDesignMode.SingleLaunch ? manifest : null);
         }
@@ -234,7 +237,7 @@ namespace LmpClient.Systems.Agency
         public static Guid CancelOffer(Guid id, long expectedRevision) => Send(EconomyOperation.TradeCancel, new TradeCommand {OfferId=id,ExpectedRevision=expectedRevision});
         private static Guid Send(EconomyOperation operation, TradeCommand command, ToolingManifest manifest = null)
         {
-            if (!Ready) {LatestStatus="Waiting for agency trade data."; return Guid.Empty;}
+            if (!Ready) {LatestStatus=Text.WaitingForTrade; return Guid.Empty;}
             var copy=new TradeCommand {OfferId=command.OfferId,BuyerAgencyId=command.BuyerAgencyId,VesselId=command.VesselId,EntitlementId=command.EntitlementId,
                 ExpectedRevision=command.ExpectedRevision,SellerFunds=command.SellerFunds,SellerScience=command.SellerScience,BuyerFunds=command.BuyerFunds,
                 BuyerScience=command.BuyerScience,DesignFingerprint=command.DesignFingerprint,BlueprintName=command.BlueprintName,Editor=command.Editor,
@@ -259,7 +262,7 @@ namespace LmpClient.Systems.Agency
             }
             if (HighLogic.LoadedSceneIsEditor && EditorLogic.fetch?.ship != null)
             {
-                try { EditorAllowanceStatus = AgencyTradeResearch.ValidateLive(EditorLogic.fetch.ship, out var reason) ? "Current design meets launch research requirements." : reason; }
+                try { EditorAllowanceStatus = AgencyTradeResearch.ValidateLive(EditorLogic.fetch.ship, out var reason) ? Text.MayBeLaunched : reason; }
                 catch (Exception e) {EditorAllowanceStatus=e.Message;}
             }
         }
@@ -269,9 +272,9 @@ namespace LmpClient.Systems.Agency
             lock(gate)
                 if(deliveries.TryGetValue(item.EntitlementId,out var saved) && saved.Delivered && (item.Delivered || acknowledged.Contains(item.EntitlementId))) return;
             var view = new ReceivedTradeDesign {Id=item.EntitlementId,SellerAgencyId=item.SellerAgencyId,VesselId=item.VesselId,Name=item.BlueprintName,
-                Editor=item.Editor,Fingerprint=item.Fingerprint,DeliveryStatus=item.Kind==TradeEntitlementKind.SingleLaunch?"Free launch voucher":item.Kind==TradeEntitlementKind.StockDesign?"Stock design (craft file)":"Purchased vessel allowance",
+                Editor=item.Editor,Fingerprint=item.Fingerprint,DeliveryStatus=item.Kind==TradeEntitlementKind.SingleLaunch?Text.FreeLaunchVoucher:item.Kind==TradeEntitlementKind.StockDesign?Text.StockFile:Text.PurchasedLicense,
                 Kind=item.Kind,Redeemed=item.Redeemed,PrepaidFunds=item.PrepaidFunds};
-            var stem="Trade-"+CraftFileName(item.BlueprintName,"Purchased craft")+"-"+item.EntitlementId.ToString("N");
+            var stem="Trade-"+CraftFileName(item.BlueprintName,Text.PurchasedCraft)+"-"+item.EntitlementId.ToString("N");
             var alternate="Trade-"+item.EntitlementId.ToString("N")+"-"+item.BlueprintHash;
             try
             {
@@ -281,21 +284,21 @@ namespace LmpClient.Systems.Agency
                     if (item.Kind==TradeEntitlementKind.StockDesign && item.Delivered)
                     {
                         var existing=FindCraftFile(item.Editor,stem,alternate,item.BlueprintHash);
-                        if(existing!=null) {view.LocalPath=existing;view.Delivered=true;view.DeliveryStatus="Saved to "+item.Editor+" craft library";}
-                        else view.DeliveryStatus="Craft file missing from your library";
+                        if(existing!=null) {view.LocalPath=existing;view.Delivered=true;view.DeliveryStatus=string.Format(Text.SavedTo,item.Editor);}
+                        else view.DeliveryStatus=Text.FileIsMissing;
                     }
                     lock(gate) deliveries[item.EntitlementId]=view;
                     return;
                 }
                 if (item.BlueprintData.Length > TradeLimits.MaxBlueprintBytes || Hash(item.BlueprintData)!=item.BlueprintHash || (item.Editor!="VAB" && item.Editor!="SPH"))
-                    throw new InvalidOperationException("Received blueprint failed validation.");
+                    throw new InvalidOperationException(Text.ReceivedNotValid);
                 var node=ConfigNode.Parse(Encoding.UTF8.GetString(item.BlueprintData));
-                if (ToolingPolicy.Fingerprint(ToolingManifestBuilder.FromConfig(node,null))!=item.Fingerprint) throw new InvalidOperationException("Received blueprint parts do not match its license.");
+                if (ToolingPolicy.Fingerprint(ToolingManifestBuilder.FromConfig(node,null))!=item.Fingerprint) throw new InvalidOperationException(Text.ReceivedOther);
                 view.LocalPath=WriteCraftFile(item.Editor,stem,alternate,item.BlueprintData,item.BlueprintHash);
-                view.Delivered=true; view.DeliveryStatus="Saved to "+item.Editor+" craft library";
+                view.Delivered=true; view.DeliveryStatus=string.Format(Text.SavedTo,item.Editor);
                 if(!item.Delivered && acknowledged.Add(item.EntitlementId)) Send(EconomyOperation.TradeDelivered,new TradeCommand {EntitlementId=item.EntitlementId});
             }
-            catch(Exception e) {view.DeliveryStatus="Could not save: "+e.Message;LatestStatus=view.DeliveryStatus;}
+            catch(Exception e) {view.DeliveryStatus=string.Format(Text.NotSaved,e.Message);LatestStatus=view.DeliveryStatus;}
             if(!deliveryDiagnostics.TryGetValue(item.EntitlementId,out var previous) || previous!=view.DeliveryStatus)
             {
                 deliveryDiagnostics[item.EntitlementId]=view.DeliveryStatus;
@@ -312,7 +315,7 @@ namespace LmpClient.Systems.Agency
         /// <summary>The current save's Ships/&lt;editor&gt; directory, refusing anything outside saves/ or reached through a link.</summary>
         internal static string CraftDirectory(string editor)
         {
-            if (editor!="VAB" && editor!="SPH") throw new InvalidOperationException("Choose a valid VAB or SPH craft.");
+            if (editor!="VAB" && editor!="SPH") throw new InvalidOperationException(Text.NotACraft);
             var saveRoot=Path.GetFullPath(Path.Combine(KSPUtil.ApplicationRootPath,"saves"));
             var directory=Path.GetFullPath(Path.Combine(saveRoot,HighLogic.SaveFolder,"Ships",editor));
             if (!directory.StartsWith(saveRoot+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)) throw new IOException("Invalid save directory.");
@@ -326,12 +329,12 @@ namespace LmpClient.Systems.Agency
         /// </summary>
         internal static string WriteCraftFile(string editor, string fileStem, string alternateStem, byte[] bytes, string hash)
         {
-            if (bytes==null || bytes.Length==0 || bytes.Length>TradeLimits.MaxBlueprintBytes || Hash(bytes)!=hash) throw new InvalidOperationException("Blueprint failed validation.");
+            if (bytes==null || bytes.Length==0 || bytes.Length>TradeLimits.MaxBlueprintBytes || Hash(bytes)!=hash) throw new InvalidOperationException(Text.NotValid);
             var directory=CraftDirectory(editor);
             Directory.CreateDirectory(directory);
             var path=Path.Combine(directory,fileStem+".craft");
             if(File.Exists(path) && Hash(File.ReadAllBytes(path))!=hash) path=Path.Combine(directory,alternateStem+".craft");
-            if(File.Exists(path)) {if(Hash(File.ReadAllBytes(path))!=hash) throw new IOException("Blueprint destination contains different data.");}
+            if(File.Exists(path)) {if(Hash(File.ReadAllBytes(path))!=hash) throw new IOException(Text.OtherFileThere);}
             else
             {
                 var temporary=path+"."+Guid.NewGuid().ToString("N")+".tmp";
@@ -357,11 +360,11 @@ namespace LmpClient.Systems.Agency
             if(!Ready) return false;
             ReceivedTradeDesign view; TradeEntitlement license;
             lock(gate) {deliveries.TryGetValue(id,out view);license=entitlements.FirstOrDefault(e=>e.EntitlementId==id);}
-            if(view==null || !view.Delivered || license==null) {LatestStatus="Save the received blueprint first.";return false;}
-            if(HighLogic.LoadedSceneIsEditor && !confirmedReplace) {LatestStatus="Confirm replacing the current editor craft.";return false;}
+            if(view==null || !view.Delivered || license==null) {LatestStatus=Text.SaveReceivedFirst;return false;}
+            if(HighLogic.LoadedSceneIsEditor && !confirmedReplace) {LatestStatus=Text.ConfirmReplace;return false;}
             try
             {
-                if(Hash(File.ReadAllBytes(view.LocalPath))!=license.BlueprintHash) throw new IOException("Saved blueprint changed. Restore the received copy before loading.");
+                if(Hash(File.ReadAllBytes(view.LocalPath))!=license.BlueprintHash) throw new IOException(Text.SavedFileChanged);
                 if(HighLogic.LoadedSceneIsEditor) EditorLogic.LoadShipFromFile(view.LocalPath);
                 else EnterEditor(view.LocalPath,view.Editor);
                 return true;

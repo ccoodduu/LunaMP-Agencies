@@ -1,5 +1,6 @@
 using LmpClient.Base;
 using LmpClient.Base.Interface;
+using LmpClient.Localization;
 using LmpCommon.Message.Data.Agency;
 using LmpCommon.Message.Interface;
 using LmpCommon.Message.Types;
@@ -154,7 +155,7 @@ namespace LmpClient.Systems.Agency
                     System.PendingIncomingRequests.Add(data.Request);
             }
             LunaLog.Log($"[Agency] JoinRequestPosted by={data.Request.PlayerDisplayName}({data.Request.PlayerUniqueId}) for agency={data.Request.AgencyId}");
-            System.PendingServerMessages.Enqueue($"Join request from {data.Request.PlayerDisplayName}");
+            System.PendingServerMessages.Enqueue(string.Format(LocalizationContainer.AgencyMessageText.JoinRequest, data.Request.PlayerDisplayName));
         }
 
         private static void Handle(AgencyJoinRequestResolvedMsgData data)
@@ -169,18 +170,19 @@ namespace LmpClient.Systems.Agency
             if (data.PlayerUniqueId == MainSystem.UniqueIdentifier)
             {
                 System.PendingServerMessages.Enqueue(data.Approved
-                    ? "Your join request was approved. Reconnect to apply."
-                    : "Your join request was rejected.");
+                    ? LocalizationContainer.AgencyMessageText.JoinApproved
+                    : LocalizationContainer.AgencyMessageText.JoinRejected);
                 if (data.Approved) System.MyAgencyId = data.AgencyId;
             }
         }
 
         private static void Handle(AgencyReplyMsgData data)
         {
-            System.LatestServerReply = (data.Success ? "OK: " : "Err: ") + data.Message;
+            var reply = string.Format(data.Success ? LocalizationContainer.AgencyMessageText.Succeeded : LocalizationContainer.AgencyMessageText.Failed, data.Message);
+            System.LatestServerReply = reply;
             LmpClient.Diagnostics.PlaytestDiagnostics.Write("client.agency.reply", () => $"success={data.Success} messagePresent={!string.IsNullOrEmpty(data.Message)} agency={System.MyAgencyId}");
             if (!string.IsNullOrEmpty(data.Message))
-                System.PendingServerMessages.Enqueue((data.Success ? "OK: " : "Err: ") + data.Message);
+                System.PendingServerMessages.Enqueue(reply);
             LunaLog.Log($"[Agency] Reply success={data.Success} msg={data.Message}");
         }
     }

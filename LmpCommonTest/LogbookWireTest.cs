@@ -5,10 +5,7 @@ using LmpCommon.Message.Data.Logbook;
 using LmpCommon.Message.Interface;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
-using System.IO;
 using System.Linq;
-using System.Text.RegularExpressions;
-using System.Xml.Linq;
 
 namespace LmpCommonTest
 {
@@ -72,28 +69,5 @@ namespace LmpCommonTest
             Assert.IsTrue(received.FromStart);
             CollectionAssert.AreEqual(sent.Entries.Select(Fields).ToArray(), received.Entries.Select(Fields).ToArray());
         }
-
-        /// <summary>
-        /// A number that does not exist would throw in the game, and a missing one would hide who did it.
-        /// </summary>
-        [TestMethod]
-        public void EveryTranslationUsesTheSamePlaceholders()
-        {
-            var folder = new DirectoryInfo(AppContext.BaseDirectory);
-            while (folder != null && !Directory.Exists(Path.Combine(folder.FullName, "LmpClient", "Localization", "XML"))) folder = folder.Parent;
-            var files = Directory.GetFiles(Path.Combine(folder.FullName, "LmpClient", "Localization", "XML"), "LogbookWindowText.xml", SearchOption.AllDirectories);
-            Assert.IsTrue(files.Length >= 2);
-            var english = new MissionLogText();
-            foreach (var file in files)
-            {
-                var translated = XDocument.Parse(File.ReadAllText(file)).Root;
-                foreach (var sentence in typeof(MissionLogText).GetProperties())
-                {
-                    CollectionAssert.AreEquivalent(Placeholders((string)sentence.GetValue(english)), Placeholders(translated.Element(sentence.Name).Value), $"{file} {sentence.Name}");
-                }
-            }
-        }
-
-        private static string[] Placeholders(string sentence) => Regex.Matches(sentence, "{.*?}").Cast<Match>().Select(m => m.Value).ToArray();
     }
 }

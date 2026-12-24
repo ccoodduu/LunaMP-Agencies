@@ -1,4 +1,6 @@
 using LmpClient.Base;
+using LmpClient.Localization;
+using LmpClient.Localization.Structures;
 using LmpClient.Systems.VesselFlightPlanSys;
 using LmpCommon.Aboard;
 using System;
@@ -19,6 +21,8 @@ namespace LmpClient.Systems.Aboard
         private const float Patience = 5;
 
         private const float StickNoise = 0.01f;
+
+        private static AboardText Text => LocalizationContainer.AboardText;
 
         private class Question
         {
@@ -57,16 +61,19 @@ namespace LmpClient.Systems.Aboard
         {
             Close(playerName);
             var question = new Question { Role = role, AskedAt = Time.realtimeSinceStartup };
-            string Countdown() => $"{ControlRequest.SecondsLeft(question.AskedAt, Time.realtimeSinceStartup)} s to answer. Without an answer " +
-                                  (ControlRequest.SucceedsWithoutAnswer(question.AskedAt, _touchedAt)
-                                      ? $"{playerName} {(role == AboardRole.Pilot ? "flies" : $"is the {RoleControls.NameOf(role)}")}. Touch any key and nothing changes."
-                                      : "nothing changes, because you are flying.");
+            string Countdown()
+            {
+                var left = ControlRequest.SecondsLeft(question.AskedAt, Time.realtimeSinceStartup);
+                return ControlRequest.SucceedsWithoutAnswer(question.AskedAt, _touchedAt)
+                    ? string.Format(role == AboardRole.Pilot ? Text.WillFly : Text.WillHaveRole, playerName, left, RoleControls.NameOf(role))
+                    : string.Format(Text.NothingChanges, left);
+            }
 
             question.Dialog = PopupDialog.SpawnPopupDialog(new Vector2(0.5f, 0.7f), new Vector2(0.5f, 0.7f),
-                new MultiOptionDialog("LmpControlRequest" + playerName, $"{playerName} asks {RoleControls.WishFor(role)}.", "Co-pilot", HighLogic.UISkin,
+                new MultiOptionDialog("LmpControlRequest" + playerName, string.Format(role == AboardRole.Pilot ? Text.AsksForControls : Text.AsksForRole, playerName, RoleControls.NameOf(role)), Text.CoPilot, HighLogic.UISkin,
                     new DialogGUILabel(Countdown, true),
-                    new DialogGUIButton("Give", () => Answer(playerName, role, true, false)),
-                    new DialogGUIButton("Keep", () => Answer(playerName, role, false, false))),
+                    new DialogGUIButton(Text.Give, () => Answer(playerName, role, true, false)),
+                    new DialogGUIButton(Text.Keep, () => Answer(playerName, role, false, false))),
                 true, HighLogic.UISkin, false);
             _questions[playerName] = question;
         }
@@ -83,8 +90,8 @@ namespace LmpClient.Systems.Aboard
         {
             // Without a question the pilot took a role back, and that is told where the role ends.
             if (_askedPilot != null)
-                End(timeIsOver ? $"{_askedPilot} did not answer, but is flying."
-                    : _askedRole == AboardRole.Pilot ? "The pilot does not give you the controls." : $"The pilot does not make you the {RoleControls.NameOf(_askedRole)}.");
+                End(timeIsOver ? string.Format(Text.IsFlying, _askedPilot)
+                    : _askedRole == AboardRole.Pilot ? Text.ControlsRefused : string.Format(Text.RoleRefused, RoleControls.NameOf(_askedRole)));
         }
 
         public void Update()
@@ -100,9 +107,10 @@ namespace LmpClient.Systems.Aboard
                 else if (ControlRequest.SecondsLeft(question.Value.AskedAt, Time.realtimeSinceStartup) == 0)
                 {
                     var give = ControlRequest.SucceedsWithoutAnswer(question.Value.AskedAt, _touchedAt);
-                    LunaLog.Log($"[LMP]: No answer to {question.Key}, who asked {RoleControls.WishFor(question.Value.Role)}. Given: {give}");
+                    LunaLog.Log($"[LMP]: No answer to {question.Key}, who asked for {question.Value.Role}. Given: {give}");
                     Answer(question.Key, question.Value.Role, give, true);
-                    if (give) LunaScreenMsg.PostScreenMessage($"{question.Key} asked {RoleControls.WishFor(question.Value.Role)}, and you did not answer. It is so now.", 20f, ScreenMessageStyle.UPPER_CENTER);
+                    if (give) LunaScreenMsg.PostScreenMessage(string.Format(question.Value.Role == AboardRole.Pilot ? Text.ControlsWereGiven : Text.RoleWasGiven,
+                        question.Key, RoleControls.NameOf(question.Value.Role)), 20f, ScreenMessageStyle.UPPER_CENTER);
                 }
             }
 
@@ -112,12 +120,13 @@ namespace LmpClient.Systems.Aboard
         private void WaitForAnswer()
         {
             if (FlightGlobals.ActiveVessel == null || FlightGlobals.ActiveVessel.id != _askedVessel) End(null);
-            else if (System.IsPilot) End("You have the controls.");
+            else if (System.IsPilot) End(Text.YouHaveControls);
             else if (_askedRole != AboardRole.Pilot && System.Roles.IsOwn(_askedRole)) End(null);
-            else if (System.Pilot != null && System.Pilot != _askedPilot) End($"{System.Pilot} has the controls now.");
+            else if (System.Pilot != null && System.Pilot != _askedPilot) End(string.Format(Text.OtherHasControls, System.Pilot));
             else if (SecondsLeft > 0)
-                ShowCountdown($"You asked {_askedPilot} {RoleControls.WishFor(_askedRole)}: {SecondsLeft} s to answer.");
-            else if (Time.realtimeSinceStartup > _askedAt + ControlRequest.AnswerTime + Patience) End($"The game of {_askedPilot} does not answer.");
+                ShowCountdown(_askedRole == AboardRole.Pilot ? string.Format(Text.YouAskedForControls, _askedPilot, SecondsLeft)
+                    : string.Format(Text.YouAskedForRole, _askedPilot, RoleControls.NameOf(_askedRole), SecondsLeft));
+            else if (Time.realtimeSinceStartup > _askedAt + ControlRequest.AnswerTime + Patience) End(string.Format(Text.NoAnswer, _askedPilot));
         }
 
         private void ShowCountdown(string text)

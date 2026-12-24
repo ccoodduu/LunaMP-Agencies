@@ -4,5 +4,9 @@
     {
         public string Title { get; set; } = "Chat";
         public string Send { get; set; } = "Send";
+
+        public string Global { get; set; } = "Global";
+        public string Agency { get; set; } = "Agency";
+        public string AgencyMessage { get; set; } = "[Agency] {0}: {1}";
     }
 }

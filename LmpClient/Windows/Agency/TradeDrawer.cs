@@ -1,6 +1,8 @@
 using System;
 using System.Globalization;
 using System.Linq;
+using LmpClient.Localization;
+using LmpClient.Localization.Structures;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.SettingsSys;
 using LmpCommon.Agency;
@@ -11,6 +13,8 @@ namespace LmpClient.Windows.Agency
 {
     public partial class AgencyWindow
     {
+        private static TradeText TradeText => LocalizationContainer.TradeText;
+
         private static int tradeTab;
         private static Guid tradeBuyer, tradeVessel, tradeConfirm, tradeLoadConfirm, tradeAgency;
         private static long tradeConfirmRevision;
@@ -37,7 +41,7 @@ namespace LmpClient.Windows.Agency
                 tradeHeading = new GUIStyle(tradeText) { fontStyle = FontStyle.Bold };
                 tradeButton = new GUIStyle(GUI.skin.button) { wordWrap = true, richText = false };
             }
-            if (!TradeClient.Enabled) { GUILayout.Label("Trading is disabled on this server.", tradeText); return; }
+            if (!TradeClient.Enabled) { GUILayout.Label(TradeText.IsOff, tradeText); return; }
             if (tradeAgency != AgencySystem.Singleton.MyAgencyId || tradeSave != HighLogic.SaveFolder)
             {
                 tradeAgency = AgencySystem.Singleton.MyAgencyId;
@@ -49,8 +53,8 @@ namespace LmpClient.Windows.Agency
                 if (tradeBrowser != null) tradeBrowser.Dismiss();
                 tradeBrowser = null;
             }
-            if (!TradeClient.Ready) { GUILayout.Label("Syncing your agency's offers and purchased designs...", tradeText); return; }
-            tradeTab = GUILayout.Toolbar(tradeTab, new[] { "Offers", "New offer", "Received designs" });
+            if (!TradeClient.Ready) { GUILayout.Label(TradeText.Syncing, tradeText); return; }
+            tradeTab = GUILayout.Toolbar(tradeTab, new[] { TradeText.Offers, TradeText.NewOffer, TradeText.ReceivedDesigns });
             if (!string.IsNullOrEmpty(TradeClient.LatestStatus)) GUILayout.Label(TradeClient.LatestStatus, tradeText);
             if (!string.IsNullOrEmpty(tradeError)) GUILayout.Label(tradeError, tradeText);
             tradeScroll = GUILayout.BeginScrollView(tradeScroll);
@@ -61,13 +65,34 @@ namespace LmpClient.Windows.Agency
         }
 
         private static string TradeAgencyName(Guid id) => AgencySystem.Singleton.KnownAgencies.TryGetValue(id, out var agency) ? agency.Name : id.ToString("N").Substring(0, 8);
-        private static string Funds(double value) => value.ToString("N1", CultureInfo.CurrentCulture) + " funds";
-        private static void DrawTradeTerms(double funds, double science) => GUILayout.Label("Funds " + funds.ToString("R", CultureInfo.CurrentCulture) + "  |  Science " + science.ToString("R", CultureInfo.CurrentCulture), tradeText);
+        private static string Funds(double value) => string.Format(ToolingText.FundsAmount, value.ToString("N1", CultureInfo.CurrentCulture));
+        private static void DrawTradeTerms(double funds, double science) => GUILayout.Label(string.Format(TradeText.Terms, funds.ToString("R", CultureInfo.CurrentCulture), science.ToString("R", CultureInfo.CurrentCulture)), tradeText);
+
+        private static string NameOf(TradeOfferStatus status)
+        {
+            switch (status)
+            {
+                case TradeOfferStatus.Open: return TradeText.Open;
+                case TradeOfferStatus.Accepted: return TradeText.Accepted;
+                case TradeOfferStatus.Declined: return TradeText.Declined;
+                case TradeOfferStatus.Cancelled: return TradeText.Cancelled;
+                case TradeOfferStatus.Expired: return TradeText.Expired;
+                default: return TradeText.Invalidated;
+            }
+        }
+
+        private static string Question(TradeOffer offer)
+        {
+            var hasDesign = !string.IsNullOrEmpty(offer.DesignFingerprint);
+            if (hasDesign && offer.DesignMode == TradeDesignMode.SingleLaunch) return TradeText.ConfirmExchange + " " + string.Format(TradeText.ConfirmPrepayment, Funds(offer.PrepaidLaunchFunds));
+            if (hasDesign && offer.DesignMode == TradeDesignMode.Stock) return TradeText.ConfirmExchange + " " + string.Format(TradeText.ConfirmStock, offer.StockUnits);
+            return TradeText.ConfirmExchange;
+        }
 
         private static void DrawTradeOffers()
         {
             var offers = TradeClient.GetOffersSnapshot().OrderByDescending(o => o.Status == TradeOfferStatus.Open).ThenByDescending(o => o.Revision).ToArray();
-            if (offers.Length == 0) GUILayout.Label("No offers yet. Create an offer for another agency to exchange craft, designs, funds or science.", tradeText);
+            if (offers.Length == 0) GUILayout.Label(TradeText.NoOffers, tradeText);
             foreach (var offer in offers)
             {
                 var incoming = offer.BuyerAgencyId == tradeAgency;
@@ -75,53 +100,52 @@ namespace LmpClient.Windows.Agency
                 var counterparty = incoming ? offer.SellerAgencyId : offer.BuyerAgencyId;
                 GUILayout.BeginHorizontal();
                 if (SettingsSystem.CurrentSettings.AgencyWindowFlags) AgencyBadge.DrawFlag(counterparty, 32, 20);
-                GUILayout.Label((incoming ? "From " : "To ") + TradeAgencyName(counterparty) + " · " + offer.Status, tradeHeading);
+                GUILayout.Label(string.Format(incoming ? TradeText.From : TradeText.To, TradeAgencyName(counterparty), NameOf(offer.Status)), tradeHeading);
                 GUILayout.EndHorizontal();
-                if (offer.VesselId != Guid.Empty) GUILayout.Label("Craft: " + offer.VesselName, tradeText);
+                if (offer.VesselId != Guid.Empty) GUILayout.Label(string.Format(TradeText.Craft, offer.VesselName), tradeText);
                 if (!string.IsNullOrEmpty(offer.DesignFingerprint))
                 {
                     if (offer.DesignMode == TradeDesignMode.SingleLaunch)
                     {
-                        GUILayout.Label("One free launch of: " + offer.BlueprintName + " (" + offer.Editor + ")", tradeText);
-                        GUILayout.Label(incoming ? "The seller prepays " + Funds(offer.PrepaidLaunchFunds) + " when you accept. At launch you pay only inventory and any part cost above that prepayment (for example extra fuel). No tooling is included." :
-                            "Your agency prepays " + Funds(offer.PrepaidLaunchFunds) + " when the buyer accepts. No tooling is included.", tradeText);
+                        GUILayout.Label(string.Format(TradeText.FreeLaunchOf, offer.BlueprintName, offer.Editor), tradeText);
+                        GUILayout.Label(string.Format(incoming ? TradeText.SellerPrepays : TradeText.YouPrepay, Funds(offer.PrepaidLaunchFunds)), tradeText);
                     }
                     else if (offer.DesignMode == TradeDesignMode.Stock)
                     {
-                        GUILayout.Label("Stock: " + offer.StockUnits + " × " + offer.BlueprintName + " (prepaid parts covered, total " + Funds(offer.StockPrepaidTotal) + ")", tradeText);
-                        GUILayout.Label(incoming ? "You launch these free (you pay inventory and any extra part cost). No tooling is included." : "The units are held for this offer and come back to your stock if it is declined, withdrawn or expires. You keep your tooling.", tradeText);
+                        GUILayout.Label(string.Format(TradeText.StockOf, offer.StockUnits, offer.BlueprintName, Funds(offer.StockPrepaidTotal)), tradeText);
+                        GUILayout.Label(incoming ? TradeText.StockForYou : TradeText.StockFromYou, tradeText);
                     }
-                    else GUILayout.Label("Tooled design: " + offer.BlueprintName + " (" + offer.Editor + ")", tradeText);
+                    else GUILayout.Label(string.Format(TradeText.TooledDesign, offer.BlueprintName, offer.Editor), tradeText);
                 }
-                GUILayout.Label("Your agency gives", tradeHeading);
+                GUILayout.Label(TradeText.YouGive, tradeHeading);
                 DrawTradeTerms(incoming ? offer.BuyerFunds : offer.SellerFunds, incoming ? offer.BuyerScience : offer.SellerScience);
-                GUILayout.Label("Your agency receives" + (incoming && (offer.VesselId != Guid.Empty || !string.IsNullOrEmpty(offer.DesignFingerprint)) ? " the items above, plus" : ""), tradeHeading);
+                GUILayout.Label(incoming && (offer.VesselId != Guid.Empty || !string.IsNullOrEmpty(offer.DesignFingerprint)) ? TradeText.YouReceivePlus : TradeText.YouReceive, tradeHeading);
                 DrawTradeTerms(incoming ? offer.SellerFunds : offer.BuyerFunds, incoming ? offer.SellerScience : offer.BuyerScience);
                 if (offer.Status == TradeOfferStatus.Open)
                 {
-                    GUILayout.Label("Expires " + new DateTime(offer.ExpiresUtcTicks, DateTimeKind.Utc).ToLocalTime().ToString("g"), tradeText);
+                    GUILayout.Label(string.Format(TradeText.Expires, new DateTime(offer.ExpiresUtcTicks, DateTimeKind.Utc).ToLocalTime().ToString("g")), tradeText);
                     if (AgencySystem.Singleton.AmIOwnerOfMine())
                     {
                         if (incoming)
                         {
                             var confirming = tradeConfirm == offer.OfferId && tradeConfirmRevision == offer.Revision;
-                            if (confirming) GUILayout.Label("Confirm this exchange? The server will transfer both sides together." + (offer.DesignMode == TradeDesignMode.SingleLaunch && !string.IsNullOrEmpty(offer.DesignFingerprint) ? " The seller's prepayment of " + Funds(offer.PrepaidLaunchFunds) + " is taken at the same moment." : "") + (offer.DesignMode == TradeDesignMode.Stock && !string.IsNullOrEmpty(offer.DesignFingerprint) ? " The " + offer.StockUnits + " stock units transfer together with the currencies." : ""), tradeText);
+                            if (confirming) GUILayout.Label(Question(offer), tradeText);
                             GUILayout.BeginHorizontal();
-                            if (GUILayout.Button(confirming ? "Confirm exchange" : "Review and accept", tradeButton))
+                            if (GUILayout.Button(confirming ? TradeText.Exchange : TradeText.Review, tradeButton))
                             {
                                 if (confirming) { TradeClient.RespondOffer(offer.OfferId, offer.Revision, true); tradeConfirm = Guid.Empty; }
                                 else { tradeConfirm = offer.OfferId; tradeConfirmRevision = offer.Revision; }
                             }
-                            if (GUILayout.Button(confirming ? "Back" : "Decline", tradeButton))
+                            if (GUILayout.Button(confirming ? TradeText.Back : TradeText.Decline, tradeButton))
                             {
                                 if (confirming) tradeConfirm = Guid.Empty;
                                 else TradeClient.RespondOffer(offer.OfferId, offer.Revision, false);
                             }
                             GUILayout.EndHorizontal();
                         }
-                        else if (GUILayout.Button("Withdraw offer", tradeButton)) TradeClient.CancelOffer(offer.OfferId, offer.Revision);
+                        else if (GUILayout.Button(TradeText.Withdraw, tradeButton)) TradeClient.CancelOffer(offer.OfferId, offer.Revision);
                     }
-                    else GUILayout.Label("Your agency owner manages offers.", tradeText);
+                    else GUILayout.Label(TradeText.OwnerManages, tradeText);
                 }
                 GUILayout.EndVertical();
             }
@@ -129,36 +153,36 @@ namespace LmpClient.Windows.Agency
 
         private static void DrawNewTrade()
         {
-            if (!AgencySystem.Singleton.AmIOwnerOfMine()) { GUILayout.Label("Only your agency owner can create an offer.", tradeText); return; }
+            if (!AgencySystem.Singleton.AmIOwnerOfMine()) { GUILayout.Label(TradeText.OwnerCreates, tradeText); return; }
             if (tradeDraft != null)
             {
-                GUILayout.Label("Review offer to " + TradeAgencyName(tradeDraft.BuyerAgencyId), tradeHeading);
-                if (tradeDraft.VesselId != Guid.Empty) GUILayout.Label("Transfers ownership of " + tradeDraftVesselName + ".", tradeText);
+                GUILayout.Label(string.Format(TradeText.ReviewOfferTo, TradeAgencyName(tradeDraft.BuyerAgencyId)), tradeHeading);
+                if (tradeDraft.VesselId != Guid.Empty) GUILayout.Label(string.Format(TradeText.TransfersCraft, tradeDraftVesselName), tradeText);
                 if (tradeDraft.BlueprintData.Length > 0)
                 {
                     if (tradeDraft.DesignMode == TradeDesignMode.Stock)
-                        GUILayout.Label("Gives " + tradeDraft.StockUnits + " units of " + tradeDraft.BlueprintName + ". The units leave your stock now and come back if the offer is declined, withdrawn or expires. You keep your tooling.", tradeText);
+                        GUILayout.Label(string.Format(TradeText.GivesStock, tradeDraft.StockUnits, tradeDraft.BlueprintName), tradeText);
                     else if (tradeDraft.DesignMode == TradeDesignMode.SingleLaunch)
                     {
-                        GUILayout.Label("Includes a copy of " + tradeDraft.BlueprintName + " (" + tradeDraft.Editor + ") and one free launch. No tooling is included.", tradeText);
-                        GUILayout.Label("Your agency prepays about " + Funds(tradeDraftPrepay) + " when the buyer accepts, at your " + (tradeDraftTooled ? "tooled" : "untooled") + " rate of " + tradeDraftRate.ToString("0.##", CultureInfo.InvariantCulture) + "x. The buyer pays only inventory and any extra part cost.", tradeText);
+                        GUILayout.Label(string.Format(TradeText.GivesLaunch, tradeDraft.BlueprintName, tradeDraft.Editor), tradeText);
+                        GUILayout.Label(string.Format(tradeDraftTooled ? TradeText.PrepaysTooled : TradeText.PrepaysUntooled, Funds(tradeDraftPrepay), tradeDraftRate.ToString("0.##", CultureInfo.InvariantCulture)), tradeText);
                     }
-                    else GUILayout.Label("Includes tooling and a copy of " + tradeDraft.BlueprintName + " (" + tradeDraft.Editor + "): unlimited launches at the tooled price. You keep your own tooling.", tradeText);
+                    else GUILayout.Label(string.Format(TradeText.GivesTooling, tradeDraft.BlueprintName, tradeDraft.Editor), tradeText);
                 }
-                GUILayout.Label("Your agency gives", tradeHeading); DrawTradeTerms(tradeDraft.SellerFunds, tradeDraft.SellerScience);
-                GUILayout.Label("Your agency receives", tradeHeading); DrawTradeTerms(tradeDraft.BuyerFunds, tradeDraft.BuyerScience);
-                GUILayout.Label("Nothing transfers until the other agency's owner accepts. Balances and ownership are checked again then.", tradeText);
-                if (GUILayout.Button("Send offer", tradeButton))
+                GUILayout.Label(TradeText.YouGive, tradeHeading); DrawTradeTerms(tradeDraft.SellerFunds, tradeDraft.SellerScience);
+                GUILayout.Label(TradeText.YouReceive, tradeHeading); DrawTradeTerms(tradeDraft.BuyerFunds, tradeDraft.BuyerScience);
+                GUILayout.Label(TradeText.NothingYet, tradeText);
+                if (GUILayout.Button(TradeText.Send, tradeButton))
                 {
                     TradeClient.CreateOffer(tradeDraft, tradeDraftManifest);
                     tradeDraft = null; tradeDraftManifest = null; tradeTab = 0;
                     // The Designs tab's Sell preselection is spent; a later offer must not inherit it.
                     tradeStockFingerprint = null; tradeStockUnits = "1";
                 }
-                if (GUILayout.Button("Back to edit", tradeButton)) tradeDraft = null;
+                if (GUILayout.Button(TradeText.BackToEdit, tradeButton)) tradeDraft = null;
                 return;
             }
-            GUILayout.Label("1. Choose the receiving agency", tradeHeading);
+            GUILayout.Label(TradeText.ChooseBuyer, tradeHeading);
             tradeSearch = GUILayout.TextField(tradeSearch, 80);
             tradeBuyerScroll = GUILayout.BeginScrollView(tradeBuyerScroll, GUILayout.Height(90));
             foreach (var agency in AgencySystem.Singleton.KnownAgencies.Values.Where(a => a.Id != tradeAgency && (a.Name ?? "").IndexOf(tradeSearch, StringComparison.OrdinalIgnoreCase) >= 0).OrderBy(a => a.Name))
@@ -169,45 +193,45 @@ namespace LmpClient.Windows.Agency
                 GUILayout.EndHorizontal();
             }
             GUILayout.EndScrollView();
-            GUILayout.Label("2. Choose items to give (optional)", tradeHeading);
-            if (GUILayout.Toggle(tradeVessel == Guid.Empty, "No craft transfer", tradeButton)) tradeVessel = Guid.Empty;
+            GUILayout.Label(TradeText.ChooseItems, tradeHeading);
+            if (GUILayout.Toggle(tradeVessel == Guid.Empty, TradeText.NoCraft, tradeButton)) tradeVessel = Guid.Empty;
             tradeVesselScroll = GUILayout.BeginScrollView(tradeVesselScroll, GUILayout.Height(80));
             if (FlightGlobals.Vessels != null)
                 foreach (var vessel in FlightGlobals.Vessels.Where(v => v != null && AgencySystem.Singleton.GetVesselAgency(v.id) == tradeAgency).OrderBy(v => v.vesselName))
                     if (GUILayout.Toggle(tradeVessel == vessel.id, vessel.vesselName, tradeButton)) tradeVessel = vessel.id;
             GUILayout.EndScrollView();
-            GUILayout.Label("Design", tradeHeading);
+            GUILayout.Label(TradeText.Design, tradeHeading);
             if (!ToolingClient.Enabled)
             {
                 tradeDesignSource = 0;
-                GUILayout.Label("Selling a design needs agency tooling, which is off on this server.", tradeText);
+                GUILayout.Label(TradeText.NeedsTooling, tradeText);
             }
             else
             {
                 // Choosing another source drops the Designs tab's Sell preselection (it named a specific craft's design).
-                if (GUILayout.Toggle(tradeDesignSource == 0, "No design", tradeButton) && tradeDesignSource != 0) { tradeDesignSource = 0; tradeStockFingerprint = null; }
+                if (GUILayout.Toggle(tradeDesignSource == 0, TradeText.NoDesign, tradeButton) && tradeDesignSource != 0) { tradeDesignSource = 0; tradeStockFingerprint = null; }
                 if (HighLogic.LoadedSceneIsEditor)
                 {
-                    if (GUILayout.Toggle(tradeDesignSource == 1, "Current editor craft", tradeButton) && tradeDesignSource != 1) { tradeDesignSource = 1; tradeStockFingerprint = null; }
+                    if (GUILayout.Toggle(tradeDesignSource == 1, TradeText.EditorCraft, tradeButton) && tradeDesignSource != 1) { tradeDesignSource = 1; tradeStockFingerprint = null; }
                 }
                 else if (tradeDesignSource == 1) tradeDesignSource = 0;
-                if (GUILayout.Toggle(tradeDesignSource == 2, "Saved craft", tradeButton)) tradeDesignSource = 2;
+                if (GUILayout.Toggle(tradeDesignSource == 2, TradeText.SavedCraft, tradeButton)) tradeDesignSource = 2;
                 if (tradeDesignSource == 2)
                 {
                     GUILayout.BeginHorizontal();
-                    if (GUILayout.Button("Choose VAB craft", tradeButton)) BrowseTradeBlueprint(EditorFacility.VAB);
-                    if (GUILayout.Button("Choose SPH craft", tradeButton)) BrowseTradeBlueprint(EditorFacility.SPH);
+                    if (GUILayout.Button(TradeText.ChooseVab, tradeButton)) BrowseTradeBlueprint(EditorFacility.VAB);
+                    if (GUILayout.Button(TradeText.ChooseSph, tradeButton)) BrowseTradeBlueprint(EditorFacility.SPH);
                     GUILayout.EndHorizontal();
-                    GUILayout.Label(tradeBlueprintLabel ?? "Choose a craft from this save's library.", tradeText);
+                    GUILayout.Label(tradeBlueprintLabel ?? TradeText.ChooseFromLibrary, tradeText);
                 }
                 RefreshTradeDesignInfo();
                 if (tradeDesignSource != 0) DrawTradeDesignMode();
             }
-            GUILayout.Label("3. Set both sides of the exchange", tradeHeading);
-            GUILayout.Label("Your agency gives", tradeText); AmountInputs(ref giveFunds, ref giveScience);
-            GUILayout.Label("The other agency gives", tradeText); AmountInputs(ref receiveFunds, ref receiveScience);
+            GUILayout.Label(TradeText.SetBothSides, tradeHeading);
+            GUILayout.Label(TradeText.YouGive, tradeText); AmountInputs(ref giveFunds, ref giveScience);
+            GUILayout.Label(TradeText.TheyGive, tradeText); AmountInputs(ref receiveFunds, ref receiveScience);
             var enabled = GUI.enabled; GUI.enabled = enabled && tradeBuyer != Guid.Empty;
-            if (GUILayout.Button("Review offer", tradeButton))
+            if (GUILayout.Button(TradeText.ReviewOffer, tradeButton))
             {
                 try
                 {
@@ -216,12 +240,12 @@ namespace LmpClient.Windows.Agency
                     if (tradeDesignSource != 0)
                     {
                         draft.DesignMode = (TradeDesignMode)tradeDesignMode;
-                        if (draft.DesignMode == TradeDesignMode.ToolingAndDesign && !ToolingClient.HasTooling(draft.DesignFingerprint)) throw new InvalidOperationException("Tool this design in the editor first, or sell one free launch instead.");
+                        if (draft.DesignMode == TradeDesignMode.ToolingAndDesign && !ToolingClient.HasTooling(draft.DesignFingerprint)) throw new InvalidOperationException(TradeText.ToolFirst);
                         if (draft.DesignMode == TradeDesignMode.Stock)
                         {
-                            if (!string.IsNullOrEmpty(tradeStockFingerprint) && draft.DesignFingerprint != tradeStockFingerprint) throw new InvalidOperationException("This craft is not the design you chose to sell. Choose its saved craft file.");
+                            if (!string.IsNullOrEmpty(tradeStockFingerprint) && draft.DesignFingerprint != tradeStockFingerprint) throw new InvalidOperationException(TradeText.WrongDesign);
                             var available = StockUi.Available(draft.DesignFingerprint);
-                            if (available < 1) throw new InvalidOperationException("You hold no stock of this design. Build stock in the Designs tab first.");
+                            if (available < 1) throw new InvalidOperationException(TradeText.NoStock);
                             draft.StockUnits = StockUi.ParseUnits(tradeStockUnits, available);
                         }
                         tradeDraftPrepay = TradeClient.EstimatePrepay(manifest, out tradeDraftRate, out tradeDraftTooled);
@@ -247,7 +271,7 @@ namespace LmpClient.Windows.Agency
             tradeInfoKey = key; tradeInfoRefresh = Time.realtimeSinceStartup + 1f;
             try
             {
-                if (tradeDesignSource == 2 && string.IsNullOrEmpty(tradeBlueprintPath)) { tradeInfoManifest = null; tradeInfoError = "Choose a craft first."; return; }
+                if (tradeDesignSource == 2 && string.IsNullOrEmpty(tradeBlueprintPath)) { tradeInfoManifest = null; tradeInfoError = TradeText.ChooseCraftFirst; return; }
                 ToolingManifest manifest;
                 if (tradeDesignSource == 1) TradeClient.CaptureCurrentDesign(out manifest); else TradeClient.CaptureBlueprint(tradeBlueprintPath, out manifest);
                 tradeInfoManifest = manifest; tradeInfoError = null;
@@ -257,8 +281,8 @@ namespace LmpClient.Windows.Agency
 
         private static void DrawTradeDesignMode()
         {
-            GUILayout.Label("What the buyer gets", tradeHeading);
-            if (tradeInfoManifest == null) { GUILayout.Label(tradeInfoError ?? "Choose a craft first.", tradeText); return; }
+            GUILayout.Label(TradeText.BuyerGets, tradeHeading);
+            if (tradeInfoManifest == null) { GUILayout.Label(tradeInfoError ?? TradeText.ChooseCraftFirst, tradeText); return; }
             var tooled = ToolingClient.HasTooling(ToolingPolicy.Fingerprint(tradeInfoManifest));
             var prepay = TradeClient.EstimatePrepay(tradeInfoManifest, out var rate, out _);
             var stockAvailable = StockUi.Available(ToolingPolicy.Fingerprint(tradeInfoManifest));
@@ -270,24 +294,23 @@ namespace LmpClient.Windows.Agency
             var picked = mode;
             var enabled = GUI.enabled;
             GUI.enabled = enabled && tooled;
-            if (GUILayout.Toggle(mode == (int)TradeDesignMode.ToolingAndDesign, "Design + tooling: unlimited launches at the tooled price (you keep your tooling)", tradeButton)) picked = (int)TradeDesignMode.ToolingAndDesign;
+            if (GUILayout.Toggle(mode == (int)TradeDesignMode.ToolingAndDesign, TradeText.SellTooling, tradeButton)) picked = (int)TradeDesignMode.ToolingAndDesign;
             GUI.enabled = enabled;
-            if (!tooled) GUILayout.Label("Tool this design in the editor first to sell tooling.", tradeText);
-            if (GUILayout.Toggle(mode == (int)TradeDesignMode.SingleLaunch, "Design + one free launch (no tooling): you prepay " + Funds(prepay) + " now at your " + (tooled ? "tooled" : "untooled") + " rate (" + rate.ToString("0.##", CultureInfo.InvariantCulture) + "x)", tradeButton) && mode != (int)TradeDesignMode.SingleLaunch) picked = (int)TradeDesignMode.SingleLaunch;
+            if (!tooled) GUILayout.Label(TradeText.ToolToSell, tradeText);
+            if (GUILayout.Toggle(mode == (int)TradeDesignMode.SingleLaunch, string.Format(tooled ? TradeText.SellLaunchTooled : TradeText.SellLaunchUntooled, Funds(prepay), rate.ToString("0.##", CultureInfo.InvariantCulture)), tradeButton) && mode != (int)TradeDesignMode.SingleLaunch) picked = (int)TradeDesignMode.SingleLaunch;
             GUI.enabled = enabled && stockAvailable > 0;
-            var stockLabel = stockAvailable <= 0 ? "Sell stock: none held (no tooling; buyer launches these free)"
-                : mode == (int)TradeDesignMode.Stock ? "Sell stock: " + StockUi.ParseUnits(tradeStockUnits, stockAvailable) + " of " + stockAvailable + " units (no tooling; buyer launches these free)"
-                : "Sell stock: up to " + stockAvailable + " units (no tooling; buyer launches these free)";
+            var stockLabel = string.Format(stockAvailable <= 0 ? TradeText.SellNoStock : mode == (int)TradeDesignMode.Stock ? TradeText.SellStock : TradeText.SellStockUpTo,
+                StockUi.ParseUnits(tradeStockUnits, stockAvailable), stockAvailable);
             if (GUILayout.Toggle(mode == (int)TradeDesignMode.Stock, stockLabel, tradeButton) && mode != (int)TradeDesignMode.Stock) picked = (int)TradeDesignMode.Stock;
             GUI.enabled = enabled;
-            if (stockAvailable <= 0) GUILayout.Label("Build stock in the Designs tab first.", tradeText);
+            if (stockAvailable <= 0) GUILayout.Label(TradeText.BuildFirst, tradeText);
             else if (mode == (int)TradeDesignMode.Stock)
             {
                 GUILayout.BeginHorizontal();
-                GUILayout.Label("Units", GUILayout.Width(48));
+                GUILayout.Label(TradeText.Units, GUILayout.Width(48));
                 tradeStockUnits = GUILayout.TextField(tradeStockUnits ?? "1", 4, GUILayout.Width(56));
                 StockUi.Digits(tradeStockUnits, out tradeStockUnits);
-                GUILayout.Label("of " + stockAvailable, GUILayout.Width(60));
+                GUILayout.Label(string.Format(TradeText.OfAvailable, stockAvailable), GUILayout.Width(60));
                 GUILayout.EndHorizontal();
                 if (StockUi.LotSlotsFull) GUILayout.Label(StockUi.SlotsFullSellText, tradeText);
             }
@@ -319,48 +342,48 @@ namespace LmpClient.Windows.Agency
                         catch (Exception e) { tradeError = e.Message; }
                     }), () => { tradeBrowser = null; }, false);
             }
-            catch (Exception e) { tradeBrowser = null; tradeError = "Could not open craft library: " + e.Message; }
+            catch (Exception e) { tradeBrowser = null; tradeError = string.Format(TradeText.LibraryNotOpened, e.Message); }
         }
 
         private static void AmountInputs(ref string funds, ref string science)
         {
-            GUILayout.BeginHorizontal(); GUILayout.Label("Funds", GUILayout.Width(48)); funds = GUILayout.TextField(funds, 20);
-            GUILayout.Label("Science", GUILayout.Width(58)); science = GUILayout.TextField(science, 20); GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal(); GUILayout.Label(TradeText.Funds, GUILayout.Width(48)); funds = GUILayout.TextField(funds, 20);
+            GUILayout.Label(TradeText.Science, GUILayout.Width(58)); science = GUILayout.TextField(science, 20); GUILayout.EndHorizontal();
         }
         private static double ParseTradeAmount(string text)
         {
             if (!double.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value) || !ToolingPolicy.FiniteNonNegative(value))
-                throw new ArgumentException("Enter nonnegative funds and science using a decimal point, for example 100 or 12.5.");
+                throw new ArgumentException(TradeText.WrongAmount);
             return value;
         }
         private static void DrawReceivedTrades()
         {
             var designs = TradeClient.GetReceivedDesignsSnapshot();
-            if (designs.Count == 0) GUILayout.Label("Purchased designs and bought stock will appear here. Stock units let you launch that design free (inventory and extra part cost still apply) until they run out. Tooling plus design gives unlimited launches at the tooled price. One free launch is spent by your next launch of the exact part list, which then behaves like any untooled design. Adding or removing parts changes the design.", tradeText);
+            if (designs.Count == 0) GUILayout.Label(TradeText.NothingReceived, tradeText);
             foreach (var design in designs)
             {
                 GUILayout.BeginVertical(GUI.skin.box);
                 GUILayout.Label(design.Name, tradeHeading);
                 GUILayout.BeginHorizontal();
                 if (SettingsSystem.CurrentSettings.AgencyWindowFlags) AgencyBadge.DrawFlag(design.SellerAgencyId, 32, 20);
-                GUILayout.Label("From " + TradeAgencyName(design.SellerAgencyId) + " · " + design.Editor, tradeText);
+                GUILayout.Label(string.Format(TradeText.From, TradeAgencyName(design.SellerAgencyId), design.Editor), tradeText);
                 GUILayout.EndHorizontal();
                 if (design.Kind == TradeEntitlementKind.SingleLaunch)
-                    GUILayout.Label("One free launch: " + (design.Redeemed ? "Used" : design.Reserved ? "In progress" : "Available") + " (seller prepaid " + Funds(design.PrepaidFunds) + ")", tradeText);
+                    GUILayout.Label(string.Format(design.Redeemed ? TradeText.FreeLaunchUsed : design.Reserved ? TradeText.FreeLaunchReserved : TradeText.FreeLaunchAvailable, Funds(design.PrepaidFunds)), tradeText);
                 else if (design.Kind == TradeEntitlementKind.StockDesign)
-                    GUILayout.Label("Stock: " + StockUi.Available(design.Fingerprint) + " units available" + (design.StockUnits > StockUi.Available(design.Fingerprint) ? " (" + design.StockUnits + " held incl. offered or launching)" : ""), tradeText);
-                else if (design.VesselId == Guid.Empty && !string.IsNullOrEmpty(design.LocalPath)) GUILayout.Label("Tooling + design (unlimited)", tradeText);
+                    GUILayout.Label(string.Format(design.StockUnits > StockUi.Available(design.Fingerprint) ? TradeText.StockHeld : TradeText.StockAvailable, StockUi.Available(design.Fingerprint), design.StockUnits), tradeText);
+                else if (design.VesselId == Guid.Empty && !string.IsNullOrEmpty(design.LocalPath)) GUILayout.Label(TradeText.Unlimited, tradeText);
                 GUILayout.Label(design.DeliveryStatus, tradeText);
                 if (!string.IsNullOrEmpty(design.LocalPath))
                 {
                     var confirming = tradeLoadConfirm == design.Id;
-                    if (confirming) GUILayout.Label("Loading replaces the current editor craft. Save any changes you want to keep first.", tradeText);
-                    if (GUILayout.Button(confirming ? "Replace and load design" : "Load in editor", tradeButton))
+                    if (confirming) GUILayout.Label(TradeText.LoadingReplaces, tradeText);
+                    if (GUILayout.Button(confirming ? TradeText.ReplaceAndLoad : TradeText.LoadInEditor, tradeButton))
                     {
                         if (confirming) { TradeClient.LoadDesign(design.Id, true); tradeLoadConfirm = Guid.Empty; }
                         else tradeLoadConfirm = design.Id;
                     }
-                    if (confirming && GUILayout.Button("Cancel", tradeButton)) tradeLoadConfirm = Guid.Empty;
+                    if (confirming && GUILayout.Button(TradeText.Cancel, tradeButton)) tradeLoadConfirm = Guid.Empty;
                 }
                 GUILayout.EndVertical();
             }

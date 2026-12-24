@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using LmpClient.Localization;
 using LmpClient.Network;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
@@ -85,7 +86,7 @@ namespace LmpClient.Systems.Agency
                     if (requests.Count >= 128) requests.Clear();
                     requests[key] = DateTime.UtcNow.AddSeconds(35);
                     AgencySystem.Singleton.MessageSender.RequestDock(source.id, target.id);
-                    ScreenMessages.PostScreenMessage("Docking permission requested. Hold position while the owning agency responds.", 5f, ScreenMessageStyle.UPPER_CENTER);
+                    ScreenMessages.PostScreenMessage(LocalizationContainer.AgencyMessageText.DockRequested, 5f, ScreenMessageStyle.UPPER_CENTER);
                 }
                 return false;
             }
@@ -175,17 +176,17 @@ namespace LmpClient.Systems.Agency
         {
             if (!Replaying && ToolingClient.Enabled && VesselPublicationGuard.Pending && pending == null && !ToolingClient.HasSplitPending)
             {
-                ToolingClient.RecoveryDisconnect("Craft changed while economy topology confirmation was pending.");
+                ToolingClient.RecoveryDisconnect(LocalizationContainer.AgencyMessageText.DockEconomyChanged);
                 return false;
             }
             if (Replaying || pending == null) return true;
             if (undocking)
             {
-                ScreenMessages.PostScreenMessage("Wait until the docking is confirmed.", 5f, ScreenMessageStyle.UPPER_CENTER);
+                ScreenMessages.PostScreenMessage(LocalizationContainer.AgencyMessageText.DockWait, 5f, ScreenMessageStyle.UPPER_CENTER);
                 return false;
             }
             if (!ToolingClient.Enabled) return true;
-            Abort("Craft changed while docking confirmation was pending."); return false;
+            Abort(LocalizationContainer.AgencyMessageText.DockCraftChanged); return false;
         }
         internal static void AfterDecouple(Guid vessel, Action tellOthers)
         {
@@ -194,9 +195,9 @@ namespace LmpClient.Systems.Agency
         internal static void HandleStatus(DockConsentSnapshot status)
         {
             if (status.Status == DockConsentStatus.Granted)
-                ScreenMessages.PostScreenMessage("Docking approved. Approach again if needed before permission expires.", 5f, ScreenMessageStyle.UPPER_CENTER);
+                ScreenMessages.PostScreenMessage(LocalizationContainer.AgencyMessageText.DockApproved, 5f, ScreenMessageStyle.UPPER_CENTER);
             if (pending == null || status.OperationId != pending.OperationId) return;
-            if (status.Status == DockConsentStatus.RecoveryRequired) { Abort(status.Reason ?? "The server cannot save this docking."); return; }
+            if (status.Status == DockConsentStatus.RecoveryRequired) { Abort(status.Reason ?? LocalizationContainer.AgencyMessageText.DockNotSaved); return; }
             if (status.Status == DockConsentStatus.Rejected) { Restore(status); return; }
             if (status.Status != DockConsentStatus.Completed) return;
             var accepted = pending;
@@ -251,7 +252,7 @@ namespace LmpClient.Systems.Agency
             var other = merged == refused.Source ? refused.Target : refused.Source;
             var exist = new[] { refused.Source, refused.Target }.Where(id => id == status.SourceVesselId || id == status.TargetVesselId).ToArray();
             if (exist.Length == 2)
-                ScreenMessages.PostScreenMessage($"Docking was not possible: {status.Reason} Both vessels are separate again.", 10f, ScreenMessageStyle.UPPER_CENTER);
+                ScreenMessages.PostScreenMessage(string.Format(LocalizationContainer.AgencyMessageText.DockNotPossible, status.Reason), 10f, ScreenMessageStyle.UPPER_CENTER);
             // The two can be one on the server too, but the other one remained. So it replaces ours
             var ours = FlightGlobals.FindVessel(merged);
             if (ours && exist.Contains(other) && !exist.Contains(merged)) ours.id = other;
@@ -270,7 +271,7 @@ namespace LmpClient.Systems.Agency
         internal static void Tick()
         {
             if (pending == null) return;
-            if (DateTime.UtcNow > pending.Deadline) { Abort("Docking confirmation timed out. Reconnect to reload the authoritative craft."); return; }
+            if (DateTime.UtcNow > pending.Deadline) { Abort(LocalizationContainer.AgencyMessageText.DockTimedOut); return; }
             if (pending.PhysicalComplete && !pending.Sent && localDepth == 0) PublishMergedVessel();
         }
         internal static void Clear()

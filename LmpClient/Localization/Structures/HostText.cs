@@ -1,7 +1,8 @@
 namespace LmpClient.Localization.Structures
 {
     /// <summary>
-    /// {0} is the folder of the server, {1} the code with which it ended. NotDownloaded has the name of the zip before the folder.
+    /// {0} is the folder of the server, {1} the code with which it ended. NotDownloaded has the name of the zip before the folder,
+    /// and in ServerName it is the player.
     /// </summary>
     public class HostText
     {
@@ -36,5 +37,9 @@ namespace LmpClient.Localization.Structures
         public string Updating { get; set; } = "The server is being downloaded and installed...";
         public string NotDownloaded { get; set; } = "The new server could not be downloaded. Get {0} where you got this mod, and put the files from its folder LunaMultiplayerServer over those in {1}.";
         public string NotUpdated { get; set; } = "The server was not installed:";
+
+        public string ServerName { get; set; } = "{0}'s server";
+
+        public string NotStartedByWindows { get; set; } = "Windows does not start {0}";
     }
 }

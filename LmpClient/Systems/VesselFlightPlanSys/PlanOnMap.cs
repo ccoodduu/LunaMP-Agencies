@@ -1,3 +1,4 @@
+using LmpClient.Localization;
 using KSP.UI.Screens.Mapview;
 using LmpCommon.Maneuvers;
 using System.Collections.Generic;
@@ -22,7 +23,6 @@ namespace LmpClient.Systems.VesselFlightPlanSys
         /// </summary>
         private const float SolveAgainFor = 3f;
 
-        private const string CaptionHeader = "{0} plans a maneuver";
         private const string CaptionBurn = "{0:0.0} m/s";
 
         private readonly GameObject _object;
@@ -135,7 +135,7 @@ namespace LmpClient.Systems.VesselFlightPlanSys
                 ? (Vector3d)path.GetScaledSpacePointFromTA(path.patch.TrueAnomalyAtUT(_plan[index].Time), _plan[index].Time) : Vector3d.zero;
             mark.OnUpdateCaption += (node, caption) =>
             {
-                caption.Header = string.Format(CaptionHeader, _pilot);
+                caption.Header = string.Format(LocalizationContainer.ScreenText.PlansManeuver, _pilot);
                 caption.captionLine1 = string.Format(CaptionBurn, _plan[index].Size);
                 caption.captionLine2 = "T " + KSPUtil.PrintTime(Planetarium.GetUniversalTime() - _plan[index].Time, 3, true);
             };

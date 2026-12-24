@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using LmpCommon.Agency;
+using LmpClient.Localization;
 using LmpClient.Systems.SettingsSys;
 using UnityEngine;
 
@@ -103,8 +104,8 @@ namespace LmpClient.Systems.Agency
             AgencySystem.Singleton.KnownAgencies.TryGetValue(owner, out var agency);
             var parts = vessel.protoVessel?.protoPartSnapshots?.Count ?? vessel.parts?.Count ?? 0;
             var snapshot = new ContactSnapshot { Body = vessel.mainBody, Position = Rough(relative),
-                AgencyName = agency?.Name ?? "Unknown agency", Size = parts < 10 ? "Small" : parts < 40 ? "Medium" : "Large",
-                VesselName = vessel.vesselName ?? "Unknown craft", OrbitPoints = Array.Empty<Vector3d>() };
+                AgencyName = agency?.Name ?? LocalizationContainer.AgencyWindowText.SomeAgency, Size = parts < 10 ? LocalizationContainer.AgencyWindowText.Small : parts < 40 ? LocalizationContainer.AgencyWindowText.Medium : LocalizationContainer.AgencyWindowText.Large,
+                VesselName = vessel.vesselName ?? LocalizationContainer.AgencyWindowText.SomeCraft, OrbitPoints = Array.Empty<Vector3d>() };
             var source = vessel.orbit;
             if (vessel.LandedOrSplashed || source == null || source.referenceBody != vessel.mainBody) return snapshot;
             try

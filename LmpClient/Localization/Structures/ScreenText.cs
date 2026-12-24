@@ -25,5 +25,19 @@
         public string CannotLoadGames { get; set; } = "LMP does not allow loading savegames";
         public string KerbalNotYours { get; set; } = "Another player is using this kerbal";
         public string UnsafeToSync { get; set; } = "Cannot sync while in unstable orbit or spectating as you might crash! You can turn off this check in settings";
+
+        public string EveryKerbalInUse { get; set; } = "Every kerbal is in use. Hire one in the Astronaut Complex.";
+        public string NoKerbalFromServer { get; set; } = "The server did not answer. Try again.";
+        public string PlansManeuver { get; set; } = "{0} plans a maneuver";
+
+        public string RoverInUse { get; set; } = "Your rover is in use.";
+        public string RoverTooClose { get; set; } = "Too close to the launch pad or the runway. The others would not see a rover here.";
+        public string NoRoomForRover { get; set; } = "There is no room for a rover here.";
+        public string RoverIsMissing { get; set; } = "KSP's Prospector Rover is missing, or one of its parts.";
+        public string RoverCosts { get; set; } = "A rover costs {0:N0} funds.";
+        public string RoverOf { get; set; } = "Rover of {0}";
+        public string KerbalNotSeen { get; set; } = "The server did not accept the kerbal, so the others do not see it: {0}";
+        public string KerbalCannotBoard { get; set; } = "The server did not accept this kerbal, so it cannot go aboard. Recover it.";
+        public string ParachuteNotYours { get; set; } = "Only the player who has this craft can pack its parachute.";
     }
 }

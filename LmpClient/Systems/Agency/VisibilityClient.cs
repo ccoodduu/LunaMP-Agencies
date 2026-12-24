@@ -4,6 +4,7 @@ using System.Linq;
 using LmpCommon.Agency;
 using LmpCommon.Enums;
 using LmpCommon.Message.Data.Agency;
+using LmpClient.Localization;
 using LmpClient.Systems.SettingsSys;
 
 namespace LmpClient.Systems.Agency
@@ -64,12 +65,12 @@ namespace LmpClient.Systems.Agency
         public static Guid SetVesselShare(Guid vessel,Guid target,VisibilityOverride rule)=>Send(vessel,target,VisibilityOperation.SetCraftOverride,false,rule);
         private static Guid Send(Guid vessel,Guid target,VisibilityOperation operation,bool enabled,VisibilityOverride rule)
         {
-            if(!Enabled || !Ready){LatestStatus="Waiting for visibility settings.";return Guid.Empty;}
+            if(!Enabled || !Ready){LatestStatus=LocalizationContainer.AgencyWindowText.WaitingForSettings;return Guid.Empty;}
             var data=global::LmpClient.Network.NetworkMain.CliMsgFactory.CreateNewMessageData<AgencyVisibilityCommandMsgData>();
             data.RequestId=Guid.NewGuid();data.VesselId=vessel;data.TargetAgencyId=target;data.Operation=operation;data.Enabled=enabled;data.Rule=rule;
             lock(gate)data.ExpectedOwnershipRevision=endpoints.TryGetValue(vessel,out var endpoint)?endpoint.OwnershipRevision:0;
             global::LmpClient.Network.NetworkSender.QueueOutgoingMessage(global::LmpClient.Network.NetworkMain.CliMsgFactory.CreateNew<LmpCommon.Message.Client.AgencyCliMsg>(data));
-            LatestStatus="Saving visibility settings...";return data.RequestId;
+            LatestStatus=LocalizationContainer.AgencyWindowText.SavingVisibility;return data.RequestId;
         }
         private static Guid Owner(Guid id)=>endpoints.TryGetValue(id,out var entry)?entry.OwnerAgencyId:AgencySystem.Singleton.GetVesselAgency(id);
         public static bool CanSee(Guid id)

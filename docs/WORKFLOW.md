@@ -68,5 +68,6 @@ the PC.
 - One branch per change, merged into `main` when level 2 passes, and level 3 for client changes. Push after every commit, since a cloud machine can
   disappear.
 - Conventional commits (`feat`, `fix`, `test`, `docs`, `chore`). No links to Claude sessions in commits or pull requests.
+- What a player reads is in `LmpClient/Localization/Structures`, in English, and in `XML/Danish`. `LocalizationTest` fails when a text has no Danish.
 - No comments in code unless a specific token makes a reader ask why. Tests say what they test and why.
 - Nothing is released without a request.

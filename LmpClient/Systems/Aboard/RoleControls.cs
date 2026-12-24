@@ -1,4 +1,6 @@
 using LmpClient.Base;
+using LmpClient.Localization;
+using LmpClient.Localization.Structures;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.VesselFlightPlanSys;
@@ -29,12 +31,12 @@ namespace LmpClient.Systems.Aboard
 
         private static string Me => SettingsSystem.CurrentSettings.PlayerName;
 
-        public static string NameOf(AboardRole role) => role.ToString().ToLower();
+        private static AboardText Text => LocalizationContainer.AboardText;
 
         /// <summary>
-        /// What a player asks the pilot
+        /// In a sentence. The pilot is not a role there: a player asks for the controls.
         /// </summary>
-        public static string WishFor(AboardRole role) => role == AboardRole.Pilot ? "for the controls" : $"to be the {NameOf(role)}";
+        public static string NameOf(AboardRole role) => role == AboardRole.Engineer ? Text.Engineer : Text.Navigator;
 
         /// <summary>
         /// The player who has the role in the vessel we are aboard, or null when the pilot does it too
@@ -90,7 +92,7 @@ namespace LmpClient.Systems.Aboard
             Block(GivenAwayLock, given);
             if (VesselCommon.IsSpectating) Block(VesselLockSystem.SpectateLock, VesselLockSystem.BlockAllControls & ~own);
             if (_knowsStages != null && GameSettings.LAUNCH_STAGES.GetKeyDown(true) && IsOnlyGivenAway(ControlTypes.STAGING))
-                LunaScreenMsg.PostScreenMessage($"{engineer} is the engineer. Take the role back to drop the stages yourself.", 3f, ScreenMessageStyle.UPPER_CENTER);
+                LunaScreenMsg.PostScreenMessage(string.Format(Text.EngineerHasStages, engineer), 3f, ScreenMessageStyle.UPPER_CENTER);
         }
 
         public void Clear()
@@ -129,9 +131,8 @@ namespace LmpClient.Systems.Aboard
             if (isOwn == _own.Contains(role)) return;
             if (isOwn) _own.Add(role);
             else _own.Remove(role);
-            LunaScreenMsg.PostScreenMessage(!isOwn ? $"You are not the {NameOf(role)} any more."
-                : role == AboardRole.Engineer ? "You are the engineer: stages, action groups, gear, lights and the menus of the parts work for you."
-                : "You are the navigator: maneuvers, the target and faster time work for you.", 6f, ScreenMessageStyle.UPPER_CENTER);
+            LunaScreenMsg.PostScreenMessage(!isOwn ? string.Format(Text.RoleEnds, NameOf(role))
+                : role == AboardRole.Engineer ? Text.YouAreEngineer : Text.YouAreNavigator, 6f, ScreenMessageStyle.UPPER_CENTER);
         }
     }
 }
