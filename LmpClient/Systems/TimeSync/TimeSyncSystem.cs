@@ -1,8 +1,8 @@
 ﻿using LmpClient.Base;
-using LmpClient.Events;
 using LmpClient.Extensions;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
+using LmpClient.Systems.VesselPositionSys;
 using LmpClient.Systems.Warp;
 using LmpCommon.Time;
 using System;
@@ -69,10 +69,17 @@ namespace LmpClient.Systems.TimeSync
         /// Limit at which we won't fix the time with the GAME timescale
         /// </summary>
         private const int MaxPhysicsClockMsError = 3500;
+        /// <summary>
+        /// Right after a split KSP still has the orbit of the whole vessel for each half. Moved along that, both would be in the same place.
+        /// </summary>
+        internal const int StepsAfterSplit = 10;
 
         #endregion
 
         #region Private
+
+        /// <summary>How many steps of the physics the clock must not jump</summary>
+        internal int StepsBeforeJump { get; set; }
 
         private static bool CurrentlyWarping => WarpSystem.Singleton.CurrentSubspace == -1;
 
@@ -121,7 +128,7 @@ namespace LmpClient.Systems.TimeSync
 
             TimingManager.FixedUpdateAdd(TimingManager.TimingStage.Precalc, CheckGameTime);
 
-            SpectateEvent.onStartSpectating.Add(TimerSyncEvents.OnStartSpectating);
+            GameEvents.onVesselWasModified.Add(TimerSyncEvents.OnVesselWasModified);
         }
 
         protected override void OnDisabled()
@@ -130,7 +137,7 @@ namespace LmpClient.Systems.TimeSync
             TimingManager.FixedUpdateRemove(TimingManager.TimingStage.Precalc, UpdateUniversalTime);
             TimingManager.FixedUpdateRemove(TimingManager.TimingStage.Precalc, CheckGameTime);
 
-            SpectateEvent.onStartSpectating.Remove(TimerSyncEvents.OnStartSpectating);
+            GameEvents.onVesselWasModified.Remove(TimerSyncEvents.OnVesselWasModified);
             ServerStartTime = 0;
         }
 
@@ -148,6 +155,7 @@ namespace LmpClient.Systems.TimeSync
         {
             Profiler.BeginSample(nameof(CheckGameTime));
 
+            if (StepsBeforeJump > 0) StepsBeforeJump--;
             if (Enabled && !CurrentlyWarping && CanSyncTime && !WarpSystem.Singleton.WaitingSubspaceIdFromServer)
             {
                 var targetTime = WarpSystem.Singleton.CurrentSubspaceTime;
@@ -162,7 +170,7 @@ namespace LmpClient.Systems.TimeSync
                     //Time error is not so big so we can fix it adjusting the physics time
                     SkewClock();
                 }
-                else if (Math.Abs(currentError) > MaxPhysicsClockMsError)
+                else if (Math.Abs(currentError) > MaxPhysicsClockMsError && StepsBeforeJump == 0)
                 {
                     LunaLog.LogWarning($"[LMP] Adjusted time from: {UniversalTime} to: {targetTime} due to error: {currentError}");
                     WarpSystem.Singleton.SharedWarp.TimeWasSkipped(targetTime - UniversalTime);
@@ -190,20 +198,6 @@ namespace LmpClient.Systems.TimeSync
         #region Public methods
 
         /// <summary>
-        /// Forces a time sync against the server time
-        /// </summary>
-        public void ForceTimeSync()
-        {
-            if (Enabled && !CurrentlyWarping && CanSyncTime && !WarpSystem.Singleton.WaitingSubspaceIdFromServer)
-            {
-                var targetTime = WarpSystem.Singleton.CurrentSubspaceTime;
-                LunaLog.LogWarning($"FORCING a time sync from: {UniversalTime} to: {targetTime}. Error: {TimeUtil.SecondsToMilliseconds(CurrentErrorSec)}");
-                SetGameTime(targetTime);
-            }
-        }
-
-
-        /// <summary>
         /// Call this method to set a new time using the planetarium
         /// </summary>
         public void SetGameTime(double targetTick)
@@ -219,12 +213,18 @@ namespace LmpClient.Systems.TimeSync
                 //As we are syncing to a new game time, we must advance all the ship positions and put them in the correct orbit "epoch"
                 var vesselsToUpdate = LockSystem.LockQuery.GetAllUnloadedUpdateLocks(SettingsSystem.CurrentSettings.PlayerName)
                     .Select(l => FlightGlobals.FindVessel(l.VesselId))
-                    .Where(v => v != null);
+                    //While we watch another player, our own ship has no locks, and for a moment nobody else moves it
+                    .Union(FlightGlobals.VesselsLoaded.Where(v => !VesselPositionSystem.CurrentVesselUpdate.ContainsKey(v.id)))
+                    .Where(v => v != null).ToArray();
 
                 foreach (var vessel in vesselsToUpdate)
                 {
                     vessel.AdvanceShipPosition(targetTick);
                 }
+
+                //Beside our own vessel on rails, one that is not would fly at the full speed of its orbit for the physics
+                var own = FlightGlobals.ActiveVessel;
+                if (own && own.packed && own.situation > Vessel.Situations.FLYING) SharedWarp.PutOnRails();
             }
 
             Planetarium.SetUniversalTime(targetTick);
