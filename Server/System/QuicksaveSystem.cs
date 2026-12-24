@@ -1,3 +1,4 @@
+using LmpCommon.Locks;
 using LmpCommon.Message.Data.Quicksave;
 using LmpCommon.Message.Server;
 using LmpCommon.Quicksave;
@@ -44,6 +45,7 @@ namespace Server.System
         private static TimeSpan _lastSave = -BetweenSaves;
 
         private static readonly ConcurrentDictionary<string, PlayerPlace> PlacesToReturnTo = new ConcurrentDictionary<string, PlayerPlace>();
+        private static Guid[] _awaited = Array.Empty<Guid>();
 
         /// <summary>Everybody who has the game loaded</summary>
         public static string[] Players { get { lock (VoteLock) return Vote.Players; } }
@@ -114,6 +116,7 @@ namespace Server.System
         public static void WaitFor(IReadOnlyCollection<string> players, IReadOnlyDictionary<string, PlayerPlace> places, double time)
         {
             foreach (var player in players) PlacesToReturnTo[player] = places.TryGetValue(player, out var place) ? place : new PlayerPlace();
+            _awaited = PlacesToReturnTo.Values.Where(p => p.Scene == PlaceScene.Flight).Select(p => p.VesselId).Distinct().ToArray();
             SharedClockSystem.Hold(players, time);
         }
 
@@ -156,11 +159,22 @@ namespace Server.System
             var places = captured.ToDictionary(c => c.Key, c => c.Value.Place);
             // Who is still on the way back from the last time will be on that way again.
             foreach (var player in PlayersToBringBack)
-                if (!places.ContainsKey(player) && PlacesToReturnTo.TryGetValue(player, out var place)) places[player] = place;
+                if (!places.ContainsKey(player) && (PlacesToReturnTo.TryGetValue(player, out var place) || (place = PlaceByLocks(player)) != null)) places[player] = place;
             // Saving takes a moment. The clock has to go back to when the vessels were where they are in the save.
             var now = TimeSystem.UniversalTime;
             var taken = captured.Values.Select(c => c.Time).Where(t => Math.Abs(t - now) < RestorePointSystem.MaxSecondsOff).DefaultIfEmpty(now).Max();
             return new PointInfo { MadeBy = madeBy, UniversalTime = taken, Places = places };
+        }
+
+        /// <summary>Where a player flies whose game is too slow to answer, or null</summary>
+        private static PlayerPlace PlaceByLocks(string player)
+        {
+            var locks = LockSystem.LockQuery.GetAllPlayerLocks(player).ToArray();
+            var control = locks.FirstOrDefault(l => l.Type == LockType.Control);
+            return control == null ? null : new PlayerPlace
+            {
+                Scene = PlaceScene.Flight, VesselId = control.VesselId, Flies = true, Kerbal = locks.FirstOrDefault(l => l.Type == LockType.Avatar)?.KerbalName ?? ""
+            };
         }
 
         /// <summary>For a revert. Nobody waits for it, and nobody hears of it.</summary>
@@ -306,7 +320,7 @@ namespace Server.System
                 msgData.Info = new GoBackInfo
                 {
                     Revision = ++_revision, State = Vote.State, Id = Vote.Id, Proposer = Vote.Proposer, Missing = Vote.Missing, Notice = Vote.Notice,
-                    NoticePlayers = Vote.NoticePlayers, Point = _point?.Label ?? "", SecondsAgo = _point == null ? 0 : (DateTime.Now - _point.Time).TotalSeconds, Launch = _launch
+                    NoticePlayers = Vote.NoticePlayers, Point = _point?.Label ?? "", SecondsAgo = _point == null ? 0 : (DateTime.Now - _point.Time).TotalSeconds, Launch = _launch, Awaited = _awaited
                 };
                 if (onlyTo != null) MessageQueuer.SendToClient<QuicksaveSrvMsg>(onlyTo, msgData);
                 else MessageQueuer.SendToAllClients<QuicksaveSrvMsg>(msgData);

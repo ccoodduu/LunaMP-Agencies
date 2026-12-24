@@ -33,6 +33,8 @@ namespace LmpCommon.Quicksave
         public double SecondsAgo;
         /// <summary>The number of the launch that the point was made for, or 0</summary>
         public int Launch;
+        /// <summary>Players come back to these vessels since the last time that the server went back</summary>
+        public Guid[] Awaited = new Guid[0];
     }
 
     /// <summary>

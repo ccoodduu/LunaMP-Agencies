@@ -4,10 +4,12 @@ using LmpClient.Systems.Revert;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.TimeSync;
 using LmpClient.Systems.VesselProtoSys;
+using LmpClient.Systems.Warp;
 using LmpClient.VesselUtilities;
 using LmpCommon.Enums;
 using LmpCommon.Message.Data.Quicksave;
 using LmpCommon.Quicksave;
+using System;
 using System.Linq;
 using UnityEngine;
 
@@ -32,6 +34,9 @@ namespace LmpClient.Systems.Quicksave
         public GoBackInfo State { get; private set; }
 
         public Homecoming Homecoming { get; } = new Homecoming();
+
+        /// <summary>A player is on the way back to this vessel, and has no lock for it before getting there.</summary>
+        public bool IsAwaited(Guid vessel) => State != null && State.Awaited.Contains(vessel) && (Homecoming.UnderWay || WarpSystem.Singleton.SharedWarp.StandsStill);
 
         private static string Me => SettingsSystem.CurrentSettings.PlayerName;
 

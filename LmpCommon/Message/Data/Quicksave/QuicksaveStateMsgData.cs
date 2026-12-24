@@ -2,6 +2,7 @@ using Lidgren.Network;
 using LmpCommon.Message.Base;
 using LmpCommon.Message.Types;
 using LmpCommon.Quicksave;
+using System;
 
 namespace LmpCommon.Message.Data.Quicksave
 {
@@ -31,6 +32,8 @@ namespace LmpCommon.Message.Data.Quicksave
             lidgrenMsg.Write(Info.Launch);
             Warp.SharedClockStateMsgData.WriteNames(lidgrenMsg, Info.Missing);
             Warp.SharedClockStateMsgData.WriteNames(lidgrenMsg, Info.NoticePlayers);
+            lidgrenMsg.Write((ushort)Info.Awaited.Length);
+            foreach (var vessel in Info.Awaited) GuidUtil.Serialize(vessel, lidgrenMsg);
         }
 
         internal override void InternalDeserialize(NetIncomingMessage lidgrenMsg)
@@ -46,11 +49,13 @@ namespace LmpCommon.Message.Data.Quicksave
                 SecondsAgo = lidgrenMsg.ReadDouble(),
                 Launch = lidgrenMsg.ReadInt32(),
                 Missing = Warp.SharedClockStateMsgData.ReadNames(lidgrenMsg),
-                NoticePlayers = Warp.SharedClockStateMsgData.ReadNames(lidgrenMsg)
+                NoticePlayers = Warp.SharedClockStateMsgData.ReadNames(lidgrenMsg),
+                Awaited = new Guid[lidgrenMsg.ReadUInt16()]
             };
+            for (var i = 0; i < Info.Awaited.Length; i++) Info.Awaited[i] = GuidUtil.Deserialize(lidgrenMsg);
         }
 
-        internal override int InternalGetMessageSize() => sizeof(int) * 3 + sizeof(byte) * 2 + sizeof(double) + sizeof(ushort) * 2 +
+        internal override int InternalGetMessageSize() => sizeof(int) * 3 + sizeof(byte) * 2 + sizeof(double) + sizeof(ushort) * 3 + GuidUtil.ByteSize * Info.Awaited.Length +
             Info.Proposer.GetByteCount() + Info.Point.GetByteCount() +
             Info.Missing.GetByteCount(Info.Missing.Length) + Info.NoticePlayers.GetByteCount(Info.NoticePlayers.Length);
     }
