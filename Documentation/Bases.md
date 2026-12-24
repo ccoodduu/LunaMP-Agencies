@@ -11,7 +11,7 @@ There are five bases, each with a launch pad, a runway and a hangar:
 | Highland | In the hills across the sea, to the east |
 | Redstone | In the badlands, south of the equator |
 | Sunrise | Close to the equator, nearly on the other side of Kerbin |
-| Ice Shelf | On the ice in the north, good for polar orbits |
+| Tundra | In the far north, good for polar orbits |
 
 ## Install
 
