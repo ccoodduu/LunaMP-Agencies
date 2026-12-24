@@ -121,6 +121,21 @@ namespace ServerTest
         }
 
         /// <summary>
+        /// Two players who go for a walk at the same moment ask for the same kerbal. Only who takes over its vessel gets it from another player.
+        /// </summary>
+        [TestMethod]
+        public void TestTheFirstPlayerWhoAsksGetsTheKerbal()
+        {
+            Assert.IsTrue(LockSystem.AcquireLock(new LockDefinition(LockType.Kerbal, _player1, "Jeb"), false, out _));
+            Assert.IsFalse(LockSystem.AcquireLock(new LockDefinition(LockType.Kerbal, _player2, "Jeb"), false, out _));
+            Assert.AreEqual(_player1, LockSystem.LockQuery.GetKerbalLockOwner("Jeb"));
+            Assert.IsTrue(LockSystem.AcquireLock(new LockDefinition(LockType.Kerbal, _player2, "Bill"), false, out _));
+
+            Assert.IsTrue(LockSystem.AcquireLock(new LockDefinition(LockType.Kerbal, _player2, "Jeb"), true, out _));
+            Assert.AreEqual(_player2, LockSystem.LockQuery.GetKerbalLockOwner("Jeb"));
+        }
+
+        /// <summary>
         /// Two players must never be the same kerbal, and a player who takes another kerbal leaves the old one to others.
         /// </summary>
         [TestMethod]

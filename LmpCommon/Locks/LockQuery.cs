@@ -205,7 +205,7 @@ namespace LmpCommon.Locks
                 case LockType.Spectator:
                     return LockStore.SpectatorLocks.ContainsKey(lockDefinition.PlayerName);
                 case LockType.Kerbal:
-                    return LockStore.SpectatorLocks.ContainsKey(lockDefinition.KerbalName);
+                    return LockStore.KerbalLocks.ContainsKey(lockDefinition.KerbalName);
                 case LockType.Avatar:
                     return LockStore.AvatarLocks.ContainsKey(lockDefinition.KerbalName);
                 case LockType.Engineer:
