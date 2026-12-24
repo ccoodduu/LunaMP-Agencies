@@ -1428,10 +1428,42 @@ def hang_beside(games):
         time.sleep(3)
         for game in games:
             hang(game, f"{meters} m in front")
-    for game in games:
-        line_up(guest, target)
-        guest.send("approach", target, 0.4, 0.15)
-        hang(game, "during an approach")
+    for case, gap, speed in (("during an approach", 0.4, 0.15), ("while the ports touch", 0, 0.02)):
+        for game in games:
+            line_up(guest, target)
+            guest.send("approach", target, gap, speed)
+            time.sleep(1)
+            hang(game, case)
+
+
+def watch_beside(games):
+    """B's station is 30 m behind A's in orbit, and the clock of B is a bit off. B switches to A's station to watch it. B's own station stays
+    whole and where it is for both."""
+    pilot, watcher = games
+    to_orbit(pilot, 120)
+    to_orbit(watcher, 120)
+    rendezvous(pilot, watcher)
+    target, own = active(pilot)["id"], active(watcher)["id"]
+    before = agree(games, "both see two vessels", 20, two_vessels)
+    for off in (-0.02, 0.02, -0.3, 0.3):
+        watcher.send("ahead", target, -30)
+        time.sleep(4)
+        watcher.send("behind", off)
+        wait("B watches", 10, lambda: watcher.send("switch", target), watcher)
+        seen = {game.name: [] for game in games}
+        until = time.time() + 4
+        while time.time() < until:
+            for game in games:
+                seen[game.name] += [round(meters, 1) for meters in game.send("distances")["pairs"].values()]
+        debris = [game.send("debris") for game in games]
+        for name, meters in seen.items():
+            print(f"     the clock of B is {off * 1000:.0f} ms off: for {name} {min(meters)} to {max(meters)} m apart, debris: {debris}", flush=True)
+        after = agree(games, "both see two vessels", 20, two_vessels)
+        if after != before or any(debris) or any(abs(m - 30) > 3 for meters in seen.values() for m in meters):
+            raise AssertionError(f"{before} became {after}")
+        watcher.send("behind", 0)
+        wait("B may leave", 10, lambda: watcher.send("switch", own), watcher)
+        wait("B flies the own station", 20, lambda: all(vessels(game)[own]["control"] == f"Player{watcher.name}" for game in games))
 
 
 def claw(games, owned=False, hang=()):
@@ -7596,7 +7628,7 @@ def random_three(games, what="1-25"):
 
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, claw_slow_line, claw_and_hang, dock_slow_line,
-    hang_beside, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
+    hang_beside, watch_beside, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
     seat_and_gone, action_groups, aboard, copilot, board, split, delay, repack, walk_unpaid, gestures, rover, paid_seat, at_once,
     mun, missing_part, fairings, hidden_craft, regroup, presets, same_mods, guests, burns_up, three_meet, three_on_foot, three_warp,
     three_docking, three_aboard, three_agencies, two_against_one, shared_milestones, late_meeting, assemblies, fast, goback,
