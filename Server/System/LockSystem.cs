@@ -73,6 +73,10 @@ namespace Server.System
                 return true;
             }
 
+            // Who flies a vessel also tells where it is. A game that has just loaded it may not know yet that somebody flies it.
+            if ((lockDef.Type == LockType.Update || lockDef.Type == LockType.UnloadedUpdate) && LockQuery.ControlLockExists(lockDef.VesselId) &&
+                !LockQuery.ControlLockBelongsToPlayer(lockDef.VesselId, lockDef.PlayerName)) return false;
+
             if (force || !LockQuery.LockExists(lockDef))
             {
                 if (lockDef.Type == LockType.Control)

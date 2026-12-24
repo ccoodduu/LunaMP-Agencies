@@ -59,11 +59,11 @@ namespace LmpClient.Harmony
                 }
             }
 
-            //The physics of a vessel that was just loaded do not know its speed yet. An orbit without speed is broken, so it keeps the one it came with
-            var speedUnknown = driver.updateMode == OrbitDriver.UpdateMode.UPDATE && driver.orbit.semiMajorAxis != 0 &&
-                               driver.vessel && driver.vessel.velocityD == Vector3d.zero;
+            //As in KSP, a vessel that follows its orbit does not get a new one from its position. The speed of a vessel that was just loaded is not
+            //known yet, and the place would count as the one of the step before, so the vessel would run ahead until its next position arrives.
+            var followsOrbit = driver.updateMode == OrbitDriver.UpdateMode.UPDATE && driver.orbit.semiMajorAxis != 0;
 
-            if (!speedUnknown && driver.vessel && driver.vessel.rootPart && driver.vessel.rootPart.rb)
+            if (!followsOrbit && driver.vessel && driver.vessel.rootPart && driver.vessel.rootPart.rb)
             {
                 if (!offset)
                 {
