@@ -184,8 +184,6 @@ namespace LmpTestHarness
         public static object Sink(string[] args)
         {
             var vessel = FlightGlobals.ActiveVessel;
-            // KSP takes the way up for a fall through the ground, and the parts that touched it explode.
-            foreach (var part in vessel.parts.Where(p => p.collisionEnhancer)) part.collisionEnhancer.framesToSkip = 10;
             vessel.SetPosition(vessel.transform.position + (Vector3)vessel.upAxis * (float)Number(args[0]));
             SetVelocity(vessel, Vector3.zero);
             foreach (var parachute in vessel.FindPartModulesImplementing<ModuleParachute>())
