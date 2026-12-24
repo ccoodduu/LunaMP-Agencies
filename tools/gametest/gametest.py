@@ -3155,25 +3155,35 @@ def mun(games):
     if walked[0] < 5 or not 0.7 < walked[1] / walked[0] < 1.4 or largest[1] > 1:
         raise AssertionError("the kerbal jumps between two places")
 
-    # It comes from 3.5 km away and lands 700 m from B, where KSP keeps it on rails. Then A leaves, and it must not go on through the ground.
     def is_at(longitude, landed):
         seen = see(watcher, kerbal)
         return seen and abs(seen["lon"] - longitude) < 0.05 and (seen["situation"] == "LANDED") == landed and seen["loaded"] == (longitude < 0.5)
 
-    for longitude in (1, 0.2):
-        walker.send("mun", longitude)
-        wait(f"{watcher.name} sees it in the air", 12, lambda: is_at(longitude, landed=False), watcher)
-    stand_up(walker, kerbal, 0)
-    wait(f"{watcher.name} sees it on the ground", 30, lambda: is_at(0.2, landed=True) and see(watcher, kerbal)["packed"], watcher)
-    time.sleep(5)
-    before = see(watcher, kerbal)
+    def fall(*longitudes):
+        for longitude in longitudes:
+            walker.send("mun", longitude)
+            wait(f"{watcher.name} sees it in the air", 12, lambda: is_at(longitude, landed=False), watcher)
+        stand_up(walker, kerbal, 0)
+        wait(f"{watcher.name} sees it on the ground", 30, lambda: is_at(longitude, landed=True), watcher)
+        time.sleep(3)
+
+    fall(1, 0)  # 3.5 km away KSP takes the body of the kerbal away for B, and makes a new one when it comes back
+    with holding(walker, "EVA_forward"):
+        looks_the_same(walker, watcher, kerbal, "walks after it was far away", clip="wkC_loG_forward")
+
+    # It comes from there again and lands 700 m from B, where KSP keeps it on rails. Then A leaves, and it must not go on through the ground.
+    fall(1, 0.2)
+    before = see(watcher, kerbal), watcher.send("ground", kerbal)
     walker.send("disconnect")
     watcher.until("sees the player leave", 30, lambda s: f"Player{walker.name}" not in s["players"])
-    time.sleep(10)
+    heights = []
+    for _ in range(20):
+        time.sleep(0.5)
+        heights.append(watcher.send("ground", kerbal)["drawn"])
     after = see(watcher, kerbal)
-    moved = after and (round(meters(before, after) * scale, 2), round(after["alt"] - before["alt"], 2))
-    print(f"     moved after its player left: {moved} m")
-    if not after or max(map(abs, moved)) > 1:
+    moved = after and (round(meters(before[0], after) * scale, 2), *(round(height - before[1]["drawn"], 2) for height in (min(heights), max(heights))))
+    print(f"     on rails: {before[0]['packed']}, orbit {before[0]['orbitMode']}, then {after and after['orbitMode']}, moved {moved} m after its player left")
+    if not before[0]["packed"] or not after or max(map(abs, moved)) > 1:
         raise AssertionError("the kerbal does not stay where it was")
     join(walker)
 

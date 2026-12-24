@@ -283,6 +283,7 @@ namespace LmpTestHarness
                 ["lon"] = vessel.longitude,
                 ["alt"] = vessel.altitude,
                 ["srfSpeed"] = vessel.srfSpeed,
+                ["orbitMode"] = vessel.orbitDriver.updateMode.ToString(),
                 ["sas"] = vessel.ActionGroups[KSPActionGroup.SAS],
                 ["turns"] = vessel.angularVelocity.magnitude * Mathf.Rad2Deg,
                 ["rotation"] = new[] { vessel.srfRelRotation.x, vessel.srfRelRotation.y, vessel.srfRelRotation.z, vessel.srfRelRotation.w },
