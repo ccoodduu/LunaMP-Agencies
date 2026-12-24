@@ -7462,7 +7462,8 @@ def goes_near(game, place, north=0, east=0):
 
 def kk_missing(games):
     """B plays without Kerbal Konstructs. B sees A's rocket at a base, and leaves it alone when A is gone. A finds it as before, and also the
-    rockets that B left there on the bare ground, one while A was there and one while A was not. Needs --mods KerbalKonstructs@A."""
+    rockets that B left there on the bare ground, one while A was there and one while A was not. B can still recover them.
+    Needs --mods KerbalKonstructs@A."""
     resident, visitor = games
     if visitor.send("kksites") is not None:
         raise AssertionError("B has Kerbal Konstructs too")
@@ -7520,6 +7521,10 @@ def kk_missing(games):
     fly(resident, guest["id"])
     time.sleep(5)
     put_on_base(active(resident), "B's rocket when A came later")
+    to_space_center(resident)
+    to_tracking_station(visitor)
+    visitor.send("recover", guest["id"])
+    wait("B recovered it", 30, lambda: all(guest["id"] not in vessels(game) for game in games))
 
 
 def kk_edited(games):

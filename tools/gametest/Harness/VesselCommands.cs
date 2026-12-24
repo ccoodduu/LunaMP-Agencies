@@ -162,6 +162,23 @@ namespace LmpTestHarness
         }
 
         /// <summary>
+        /// Recovers the active vessel, or the given one with the button of the tracking station.
+        /// </summary>
+        public static object Recover(string[] args)
+        {
+            if (args.Length == 0)
+            {
+                GameEvents.OnVesselRecoveryRequested.Fire(FlightGlobals.ActiveVessel);
+                return null;
+            }
+
+            var station = UnityEngine.Object.FindObjectOfType<SpaceTracking>();
+            AccessTools.Method(typeof(SpaceTracking), "SetVessel").Invoke(station, new object[] { FlightGlobals.Vessels.First(v => v.id == new Guid(args[0])), false });
+            AccessTools.Method(typeof(SpaceTracking), "OnRecoverConfirm").Invoke(station, null);
+            return null;
+        }
+
+        /// <summary>
         /// Lifts the active vessel by the given meters and lets it sink on its parachutes, open from the start.
         /// </summary>
         public static object Sink(string[] args)
