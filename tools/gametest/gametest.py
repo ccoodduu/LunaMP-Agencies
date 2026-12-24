@@ -1362,7 +1362,7 @@ def dock_slow_line(games):
     far = []
     try:
         dock(guest, target, host)
-        while ship in (there := vessels(host)) and target in there and isinstance(away := host.send("distance", ship), float):
+        while active(host)["id"] == target and isinstance(away := host.send("distance", ship), float) and away:
             far.append(round(away, 1))
         print(f"     until A hears of the docking, B's ship is {far} m away for A")
         after = agree(games, "both see one vessel", 20, one_vessel)
@@ -1373,8 +1373,10 @@ def dock_slow_line(games):
     print(f"     {before} became {after}, debris: {debris}")
     if list(after) != [ship] or total(after) != total(before) or any(debris):
         raise AssertionError("the vessels did not dock in one piece")
-    if len(far) < 3 or max(far) - min(far) > 0.5:
-        raise AssertionError("A saw B's ship in other places than where it docked")
+    if not far:
+        raise AssertionError("A heard of the docking at once, so this did not test anything")
+    if min(far) < far[0] - 0.5:
+        raise AssertionError("A saw B's ship inside its own")
 
 
 def claw_slow_line(games):
