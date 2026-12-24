@@ -3185,9 +3185,11 @@ def mun(games):
     with holding(walker, "EVA_forward"):
         looks_the_same(walker, watcher, kerbal, "walks after it was far away", clip="wkC_loG_forward")
 
-    # It comes from there again and lands 700 m from B, where KSP keeps it on rails. Then A leaves, and it must not go on through the ground.
-    for longitude in (1, 0.2):
-        jump(longitude)
+    # It flies in from there again and lands 700 m from B, where KSP keeps it on rails. Then A leaves, and it must not go on through the ground.
+    jump(1)
+    walker.send("mun", 1)
+    wait(f"{watcher.name} knows that it flies", 10, lambda: (v := see(watcher, kerbal))["orbitMode"] == "UPDATE" and not v["loaded"], watcher)
+    jump(0.2)
     before = see(watcher, kerbal), watcher.send("ground", kerbal)
     walker.send("disconnect")
     watcher.until("sees the player leave", 30, lambda s: f"Player{walker.name}" not in s["players"])
