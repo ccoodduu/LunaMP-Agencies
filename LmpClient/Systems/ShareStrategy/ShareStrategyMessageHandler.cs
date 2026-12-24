@@ -1,4 +1,5 @@
-﻿using KSP.UI.Screens;
+﻿using HarmonyLib;
+using KSP.UI.Screens;
 using LmpClient.Base;
 using LmpClient.Base.Interface;
 using LmpClient.Extensions;
@@ -53,16 +54,22 @@ namespace LmpClient.Systems.ShareStrategy
                 var strategyIndex = StrategySystem.Instance.Strategies.FindIndex(s => s.Config.Name == strategyInfo.Name);
                 if (strategyIndex != -1)
                 {
+                    var strategy = StrategySystem.Instance.Strategies[strategyIndex];
                     if (incomingStrategyIsActive)
                     {
-                        StrategySystem.Instance.Strategies[strategyIndex].Factor = incomingStrategyFactor;
-                        StrategySystem.Instance.Strategies[strategyIndex].Activate();   //could somehow throw an exception if the player was not yet in the strategy building.
+                        //KSP's Activate() asks the administration building whether that is allowed, and it only exists for who is inside
+                        if (strategy.IsActive) strategy.Factor = incomingStrategyFactor;
+                        else strategy.Load(incomingStrategyNode);
                         LunaLog.Log($"StrategyUpdate received - strategy activated: {strategyInfo.Name}  - with factor: {incomingStrategyFactor}");
                     }
                     else
                     {
-                        StrategySystem.Instance.Strategies[strategyIndex].Factor = incomingStrategyFactor;
-                        StrategySystem.Instance.Strategies[strategyIndex].Deactivate(); //could somehow throw an exception if the player was not yet in the strategy building.
+                        strategy.Factor = incomingStrategyFactor;
+                        if (strategy.IsActive)
+                        {
+                            Traverse.Create(strategy).Field("isActive").SetValue(false);
+                            strategy.Unregister();
+                        }
                         LunaLog.Log($"StrategyUpdate received - strategy deactivated: {strategyInfo.Name}  - with factor: {incomingStrategyFactor}");
                     }
                 }

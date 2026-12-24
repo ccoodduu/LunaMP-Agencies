@@ -7,7 +7,7 @@ namespace Server.System.Scenario
     public partial class ScenarioDataUpdater
     {
         /// <summary>
-        /// Puts a strategy that a player changed into a StrategySystem scenario
+        /// Puts a strategy that a player changed into a StrategySystem scenario, or takes it out. KSP takes every one in it for active
         /// </summary>
         public static void WriteStrategy(ConfigNode scenario, StrategyInfo strategy)
         {
@@ -15,9 +15,11 @@ namespace Server.System.Scenario
             var received = ParseClientConfigNode(strategy.Data, strategy.NumBytes, "STRATEGY");
             if (strategies == null || received.IsEmpty()) return;
 
-            var known = strategies.GetNodes("STRATEGY").Select(v => v.Value).FirstOrDefault(n => n.GetValue("name")?.Value == strategy.Name);
-            if (known != null) strategies.ReplaceNode(known, received);
-            else strategies.AddNode(received);
+            var active = strategies.GetNodes("STRATEGY").Select(v => v.Value).Where(n => n.GetValue("name")?.Value != strategy.Name).ToList();
+            if (received.GetValue("isActive")?.Value != "False") active.Add(received);
+
+            strategies.RemoveNode("STRATEGY"); // all of them
+            foreach (var node in active) strategies.AddNode(node);
         }
     }
 }

@@ -45,6 +45,13 @@ public class AgencyCareerTest
             AssertBought(true, await CareerAsync(bot, token), bot.Name);
         }
 
+        // KSP takes every strategy in the list for active.
+        buyer.SendStrategy("PatentsLicensingCfg", "name = PatentsLicensingCfg\nfactor = 0.1\nisActive = True\n");
+        buyer.SendStrategy("AppreciationCampaignCfg", "name = AppreciationCampaignCfg\nfactor = 0.25\nisActive = False\n");
+        for (var i = 0; i < 2; i++) await member.WaitForAsync<ProgressSnapshot>(p => p.Kind == "strategy", token);
+        var strategies = Regex.Matches((await CareerAsync(member, token))["StrategySystem"], @"name = (\w+Cfg)").Select(m => m.Groups[1].Value);
+        Assert.AreEqual("PatentsLicensingCfg", string.Join(", ", strategies));
+
         // KSP cannot read a list of these parts with anything else in it, and takes a count of zero for a part that may be used.
         async Task<string> PartsAsync(string part, int count)
         {
