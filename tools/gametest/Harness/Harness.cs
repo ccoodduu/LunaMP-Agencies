@@ -161,6 +161,7 @@ namespace LmpTestHarness
             _verbs["marker"] = MarkerCommands.Marker;
             _verbs["markers"] = _ => MarkerCommands.State();
             _verbs["openwindow"] = OpenWindow;
+            _verbs["language"] = LanguageCommands.Run;
             _verbs["flight_report"] = MissionCommands.Report;
             _verbs["flights"] = _ => MissionCommands.Flights();
             _verbs["throttle"] = MissionCommands.Throttle;

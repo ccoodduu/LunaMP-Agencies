@@ -6079,6 +6079,166 @@ def host_updates(games):
         join(game)
 
 
+def picture(game, label, window, close=True, **choices):
+    """One window of LMP by itself in the language that is loaded, with the static fields of its class set before. Returns the texts that
+    have no room."""
+    for field, value in choices.items():
+        game.send("language", "choose", window, field, value)
+    if close:
+        game.send("openwindow", window, "true")
+    time.sleep(1)
+    name = f"{game.name}_{label}"
+    source = game.harness / f"{name}.png"
+    game.send("language", "picture", name, window, timeout=180)
+    wait(f"{game.name} picture", 180, lambda: source.exists() and source.stat().st_size > 0, game)
+    time.sleep(0.5)
+    shutil.copy2(source, game.run_dir)
+    if close:
+        game.send("openwindow", window, "false")
+    return game.send("language", "cutoff")
+
+
+def in_both_languages(game, label, window, **choices):
+    """Danish needs as much room as it takes, and only what English has no room for either may be cut off."""
+    if game.headless:
+        return
+    game.send("language", "load", "English")
+    english = picture(game, f"{label}_english", window, **choices)
+    game.send("language", "load", "Danish")
+    danish = picture(game, label, window, **choices)
+    print(f"     {label}: no room for {danish} (English: {english})", flush=True)
+    if len(danish) > len(english):
+        raise AssertionError(f"{label} has no room for {danish}")
+
+
+def languages(games):
+    """A language without the texts of this fork shows them in English, and so does one whose file is broken. LMP writes no file for them."""
+    game = games[0]
+    folder = game.install / "GameData/LunaMultiplayer/Localization"
+
+    def text(kind, name):
+        return game.send("language", "text", kind, name)
+
+    seen = {}
+    before = sorted(folder.rglob("*"))
+    broken = folder / "German/ServerListWindowText.xml"
+    kept = broken.read_bytes()
+    try:
+        for language in ("Danish", "German", "Danish", "broken German", "English"):
+            if language.startswith("broken"):
+                broken.write_text("<ServerListWindowText><Players>Spieler")
+            game.send("language", "load", language.split()[-1])
+            seen[language] = [text("StatusWindowText", "BuildTogether"), text("OptionsWindowText", "VerboseDiagnostics"), text("ServerListWindowText", "Players")]
+    finally:
+        broken.write_bytes(kept)
+        game.send("language", "load", "English")
+    print(f"     {json.dumps(seen, ensure_ascii=False)}")
+    ours = ["Build together", "Verbose diagnostics"]
+    if seen != {"Danish": ["Byg sammen", "Udførlig log til fejlsøgning", "Spillere"], "German": [*ours, "Spieler"], "broken German": [*ours, "Players"],
+                "English": [*ours, "Players"]}:
+        raise AssertionError("not the expected language")
+    if sorted(folder.rglob("*")) != before:
+        raise AssertionError(f"LMP wrote files: {set(folder.rglob('*')) ^ set(before)}")
+
+
+# The buttons and labels of a fixed width: class, name, whether it is a label, pixels
+NARROW = [("AgencyWindowText", name, 0, width) for name, width in (("Kick", 60), ("TransferOwnership", 80), ("Approve", 80), ("Reject", 80), ("Rename", 80),
+                                                                    ("RequestToJoin", 140), ("Remove", 68))] + \
+         [("AgencyWindowText", name, 1, width) for name, width in (("Amount", 60), ("Red", 50), ("Green", 50), ("Blue", 50), ("Search", 48), ("FindAgency", 88))] + \
+         [("AdminWindowText", name, 0, width) for name, width in (("MoveHere", 100), ("SetOwner", 100), ("Refresh", 70), ("Unassign", 80))] + \
+         [("AdminWindowText", name, 1, 60) for name in ("Funds", "Science", "Reputation", "TechId", "Contract")] + \
+         [("ToolingText", "Quantity", 1, 62), ("TradeText", "Units", 1, 48), ("TradeText", "Funds", 1, 48), ("TradeText", "Science", 1, 58), ("VoiceText", "Mute", 0, 70)]
+
+
+def danish(games):
+    """The windows of LMP in Danish and English, with a picture of each. Needs --screenshots B --preset sharedbase."""
+    first, second = games
+    languages(games)
+    restart_server(games, AdminPassword="test", AgencyTooling="true")
+    first.send("goal", "Add", "Land on the Mun")
+    second.send("voice", "on")
+    launch(first, "VAB/Jumping Flea.craft", "Runway")
+    first.send("marker", "own", "Launch pad", "false")
+    time.sleep(2)
+    if not second.headless:
+        second.send("language", "load", "Danish")
+        widths = {(kind, name): (round(second.send("language", "width", kind, name)[style]), room) for kind, name, style, room in NARROW}
+        print(f"     wider than their place: { {name: w for name, w in widths.items() if w[0] > w[1]} }")
+        if any(width > room for width, room in widths.values()):
+            raise AssertionError(f"no room: {widths}")
+    second.send("window", True)
+    in_both_languages(second, "status", "Status.StatusWindow", close=False)
+    for label, window, choices in (
+            ("markers", "Markers.MarkersWindow", {}), ("mission", "MissionControl.MissionControlWindow", {}), ("logbook", "Logbook.LogbookWindow", {}),
+            ("voice", "Voice.VoiceWindow", {}), ("chat", "Chat.ChatWindow", {}),
+            ("options", "Options.OptionsWindow", {"_showGeneralSettings": "true", "_showAgencyDisplaySettings": "true"}),
+            ("admin_agencies", "Admin.AdminWindow", {"_adminTab": 1}), ("admin_sites", "Admin.AdminWindow", {"_adminTab": 2}),
+            *((f"agency_{name}", "Agency.AgencyWindow", {"_tab": tab}) for tab, name in enumerate(("mine", "browse", "create", "leaderboard"))),
+            ("agency_designs", "Agency.AgencyWindow", {"_tab": 8})):
+        in_both_languages(second, label, window, **choices)
+
+    launch(second, "VAB/Jumping Flea.craft", "LaunchPad")
+    second.send("language", "say", "AboardText", "YouAreNavigator")
+    second.send("look", active(second)["id"], 30)
+    second.shot("message", whole_screen=True)
+    first.send("rate", 4)
+    wait("B is asked to warp", 10, lambda: second.send("clock")["state"] == "Proposed", second)
+    in_both_languages(second, "warp_question", "WarpTogether.WarpTogetherWindow", close=False)
+    second.send("rate", 1)
+    wait("both warp", 10, lambda: second.send("clock")["state"] == "Warping", second)
+    in_both_languages(second, "warp", "WarpTogether.WarpTogetherWindow", close=False)
+    second.send("rate", 0)
+    wait("the warp ends", 20, lambda: second.send("clock")["rate"] == 1, second)
+    save_together(first, games)
+    time.sleep(3)
+    first.send("hold", "QUICKLOAD", 1.5)
+    wait("B is asked to go back", 10, lambda: second.send("goback")["missing"] == [f"Player{second.name}"], second)
+    in_both_languages(second, "go_back", "GoBack.GoBackWindow", close=False)
+    second.send("goback", "Decline")
+
+    station_with_both((second, first))
+    in_both_languages(second, "status_pilot", "Status.StatusWindow", close=False)
+    first.send("control", "ask")
+    wait("B is asked for the controls", 10, lambda: second.send("control", "questions"), second)
+    second.shot("controls", whole_screen=True)
+
+    for game in games:
+        in_the_vab(game)
+    first.send("partnew", "mk1pod.v2")
+    second.send("partnew", "mk1pod.v2")
+    time.sleep(2)
+    click(first, "Build together", "shareopen")
+    wait("B hears of it", 10, lambda: second.send("craft")["shared"], second)
+    in_both_languages(second, "status_editor", "Status.StatusWindow", close=False)
+    in_both_languages(second, "tooling", "Agency.ToolingEditorWindow", close=False)
+    second.send("disconnect")
+    main_menu(second)
+    in_both_languages(second, "connection", "Connection.ConnectionWindow", close=False)
+    second.send("language", "choose", "Hosting.HostDrawer", "_open", "true")
+    in_both_languages(second, "host", "Connection.ConnectionWindow", close=False)
+    second.send("language", "choose", "Hosting.HostDrawer", "_open", "false")
+    second.send("update", "offer")
+    in_both_languages(second, "update", "Update.UpdateWindow")
+    second.send("language", "load", "English")
+
+
+def danish_agencies(games):
+    """The same for the windows that only matter with several agencies. Needs --screenshots B --preset bases."""
+    first, second = games
+    restart_server(games, AgencyTooling="true", AgencyCommNetPerAgency="true", AgencyCommNetOptIn="true", AgencyHideCraft="true",
+                   AgencyLaunchSitesPerAgency="true", AgencyClaimLaunchSites="true")
+    launch(first, "VAB/Jumping Flea.craft", "Runway")
+    launch(second, "VAB/Jumping Flea.craft", "LaunchPad")
+    to_space_center(second)
+    second.send("window", True)
+    window, own = "Agency.AgencyWindow", next(id for id, v in vessels(second).items() if v["control"] is None and v["type"] != "EVA")
+    for label, choices in (("mine", {"_tab": 0}), ("browse", {"_tab": 1}), ("vessels", {"_tab": 4, "_selectedVessel": own}), ("commnet", {"_tab": 5}),
+                           ("offers", {"_tab": 6}), ("offer", {"tradeTab": 1}), ("received", {"tradeTab": 2}),
+                           ("visibility", {"_tab": 7}), ("visibility_craft", {"visibilityMode": 1, "visibilityCraft": own})):
+        in_both_languages(second, f"agency_{label}", window, **choices)
+    second.send("language", "load", "English")
+
+
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, rejoin, restart, warp, bases,
     sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
@@ -6089,7 +6249,7 @@ SCENARIOS = {f.__name__: f for f in (
     spacewalk, props, unheard, onekerbal, board_and_split, steam, steam_password, steam_cold, host_without_lock, host,
     host_goes_back, build_together, build_large, own_sites, pad_in_use, maneuvers, hidden_plan, markers, mission_control,
     voice, voice_aboard, voice_agencies, host_updates, hatch, three_hatch, experiments, board_docked, board_docked_to,
-    board_refused, board_dropped, roles)}
+    board_refused, board_dropped, roles, languages, danish, danish_agencies)}
 
 
 def needed_players(name):
