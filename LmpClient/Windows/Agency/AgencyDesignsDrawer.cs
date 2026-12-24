@@ -1,3 +1,5 @@
+using LmpClient.Localization;
+using LmpClient.Localization.Structures;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.SettingsSys;
 using LmpCommon.Agency;
@@ -26,7 +28,7 @@ namespace LmpClient.Windows.Agency
         internal static bool BuildPending { get { Refresh(); return buildPending; } }
         internal static bool IsLayout => Event.current == null || Event.current.type == EventType.Layout;
         /// <summary>The player-facing line when the lot slots are full, outside the editor's Use stock toggle.</summary>
-        internal const string SlotsFullSellText = "Lot slots are full: the server may refuse a new offer. Sell a whole lot or launch stock to free a slot.";
+        internal static string SlotsFullSellText => LocalizationContainer.ToolingText.SlotsFullForSale;
 
         /// <summary>Rebuilds the cache if it is due (see the class summary). Every reader calls it; it never forces a mid-frame rebuild.</summary>
         internal static void Refresh()
@@ -94,6 +96,8 @@ namespace LmpClient.Windows.Agency
 
     public partial class AgencyWindow
     {
+        private static ToolingText ToolingText => LocalizationContainer.ToolingText;
+
         private sealed class DesignRow
         {
             internal string Fingerprint, Name, Detail, Facility;
@@ -137,7 +141,7 @@ namespace LmpClient.Windows.Agency
                 designsHeading = new GUIStyle(designsText) { fontStyle = FontStyle.Bold };
                 designsButton = new GUIStyle(GUI.skin.button) { wordWrap = true, richText = false };
             }
-            if (!ToolingClient.Enabled) { GUILayout.Label("Tooling is off on this server.", designsText); return; }
+            if (!ToolingClient.Enabled) { GUILayout.Label(ToolingText.IsOff, designsText); return; }
             if (designsAgency != AgencySystem.Singleton.MyAgencyId || designsSave != HighLogic.SaveFolder)
             {
                 designsAgency = AgencySystem.Singleton.MyAgencyId;
@@ -155,28 +159,28 @@ namespace LmpClient.Windows.Agency
                 designsDeferred.Clear();
                 foreach (var action in run) action();
             }
-            if (!ToolingClient.Ready) { GUILayout.Label("Syncing tooled designs…", designsText); return; }
+            if (!ToolingClient.Ready) { GUILayout.Label(ToolingText.Syncing, designsText); return; }
             var usesFunds = SettingsSystem.ServerSettings.GameMode == GameMode.Career;
-            if (!usesFunds) GUILayout.Label("No funds are charged in this game mode.", designsText);
+            if (!usesFunds) GUILayout.Label(ToolingText.NoFundsCharged, designsText);
 
             GUILayout.BeginHorizontal();
-            GUILayout.Label("Search", GUILayout.Width(52));
+            GUILayout.Label(ToolingText.Search, GUILayout.Width(52));
             designsSearch = GUILayout.TextField(designsSearch ?? string.Empty, 80);
-            if (GUILayout.Button(designsSortStock ? "Stock ▼" : "Name ▲", designsButton, GUILayout.Width(80))) designsSortStock = !designsSortStock;
+            if (GUILayout.Button(designsSortStock ? ToolingText.SortedByStock : ToolingText.SortedByName, designsButton, GUILayout.Width(80))) designsSortStock = !designsSortStock;
             GUILayout.EndHorizontal();
 
             RebuildDesignRows();
-            GUILayout.Label("Showing " + designsShown + " of " + designsTotal + " designs" + (designsBoughtTotal > 0 ? " · " + designsBoughtShown + " of " + designsBoughtTotal + " bought stock" : ""), designsText);
+            GUILayout.Label(string.Format(designsBoughtTotal > 0 ? ToolingText.ShowingBought : ToolingText.Showing, designsShown, designsTotal, designsBoughtShown, designsBoughtTotal), designsText);
             if (designsTotal + designsBoughtTotal == 0)
-                GUILayout.Label("No tooled designs yet. Tool a design in the editor, then build stock of it here.", designsText);
+                GUILayout.Label(ToolingText.NoDesigns, designsText);
             else if (designsShown + designsBoughtShown == 0)
-                GUILayout.Label("No designs match \"" + designsSearch + "\".", designsText);
+                GUILayout.Label(string.Format(ToolingText.NoMatch, designsSearch), designsText);
 
             designsScroll = GUILayout.BeginScrollView(designsScroll);
             var boughtHeader = false;
             foreach (var row in designsRows)
             {
-                if (row.Bought && !boughtHeader) { boughtHeader = true; GUILayout.Label("Bought stock", designsHeading); }
+                if (row.Bought && !boughtHeader) { boughtHeader = true; GUILayout.Label(ToolingText.BoughtStock, designsHeading); }
                 if (row.Bought) DrawBoughtRow(row); else DrawDesignRow(row, usesFunds);
             }
             GUILayout.EndScrollView();
@@ -219,7 +223,7 @@ namespace LmpClient.Windows.Agency
             if (design.Fingerprint != null && designsDetail.TryGetValue(design.Fingerprint, out var cached)) return cached;
             var parts = design.Manifest?.Parts ?? Array.Empty<ToolingPart>();
             var top = parts.GroupBy(p => p.Name).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase).Take(3).Select(g => g.Count() + " × " + g.Key);
-            var text = parts.Length + " parts: " + string.Join(", ", top.ToArray());
+            var text = string.Format(ToolingText.PartsOf, parts.Length, string.Join(", ", top.ToArray()));
             if (design.Fingerprint != null) designsDetail[design.Fingerprint] = text;
             return text;
         }
@@ -290,22 +294,19 @@ namespace LmpClient.Windows.Agency
                 : bought.OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(r => r.Fingerprint, StringComparer.Ordinal));
         }
 
-        private static void DrawStockLine(DesignRow row)
-        {
-            GUILayout.Label("Stock: " + row.Available + " available" + (row.Offered > 0 ? " · " + row.Offered + " offered" : ""), designsText);
-        }
+        private static string StockLine(DesignRow row) => string.Format(row.Offered > 0 ? ToolingText.StockIsOffered : ToolingText.StockIs, row.Available, row.Offered);
 
         private static void DrawDesignRow(DesignRow row, bool usesFunds)
         {
             GUILayout.BeginVertical(GUI.skin.box);
             GUILayout.Label(row.Name, designsHeading);
             GUILayout.Label(row.Detail, designsText);
-            DrawStockLine(row);
+            GUILayout.Label(StockLine(row), designsText);
 
             // Quantity and live quote.
             designsQty.TryGetValue(row.Fingerprint, out var qty);
             GUILayout.BeginHorizontal();
-            GUILayout.Label("Quantity", GUILayout.Width(62));
+            GUILayout.Label(ToolingText.Quantity, GUILayout.Width(62));
             var edited = GUILayout.TextField(qty ?? "1", 4, GUILayout.Width(56));
             StockUi.Digits(edited, out edited);
             if (edited != (qty ?? "1")) { designsQty[row.Fingerprint] = edited; designsRowsGate.Invalidate(); }
@@ -314,36 +315,36 @@ namespace LmpClient.Windows.Agency
             var quote = row.Quote;
             var canBuild = quote != null && quote.Success;
             string blocked = null;
-            if (quote == null) blocked = "Waiting for pricing…";
+            if (quote == null) blocked = ToolingText.WaitingForPrice;
             else if (!quote.Success) blocked = quote.Reason;
             else
             {
                 GUILayout.Label(usesFunds
-                        ? quote.Units + " × " + quote.PrepaidPerUnit.ToString("N1", CultureInfo.CurrentCulture) + " each = " + Funds(quote.Total) + " (" + (quote.Discount * 100).ToString("0.#", CultureInfo.CurrentCulture) + "% volume discount; a tooled launch is " + quote.TooledLaunchEach.ToString("N1", CultureInfo.CurrentCulture) + " each)"
-                        : quote.Units + " units, no funds charged in this game mode.", designsText);
+                        ? string.Format(ToolingText.Price, quote.Units, quote.PrepaidPerUnit.ToString("N1", CultureInfo.CurrentCulture), Funds(quote.Total), (quote.Discount * 100).ToString("0.#", CultureInfo.CurrentCulture), quote.TooledLaunchEach.ToString("N1", CultureInfo.CurrentCulture))
+                        : string.Format(ToolingText.FreeUnits, quote.Units), designsText);
                 if (usesFunds && designsRates.MaxDiscount > 0 && quote.Units < designsRates.FullDiscountUnits)
-                    GUILayout.Label("Build " + designsRates.FullDiscountUnits + "+ for " + (designsRates.MaxDiscount * 100).ToString("0.#", CultureInfo.CurrentCulture) + "% off", designsText);
-                if (usesFunds && ToolingClient.TryConfirmedFunds(out var funds) && funds < quote.Total) { canBuild = false; blocked = "Not enough funds."; }
-                if (row.Held + quote.Units > StockDefaults.MaxHeldUnits) { canBuild = false; blocked = "Stock limit is " + StockDefaults.MaxHeldUnits + " units per design."; }
+                    GUILayout.Label(string.Format(ToolingText.FullDiscount, designsRates.FullDiscountUnits, (designsRates.MaxDiscount * 100).ToString("0.#", CultureInfo.CurrentCulture)), designsText);
+                if (usesFunds && ToolingClient.TryConfirmedFunds(out var funds) && funds < quote.Total) { canBuild = false; blocked = ToolingText.NotEnoughFunds; }
+                if (row.Held + quote.Units > StockDefaults.MaxHeldUnits) { canBuild = false; blocked = string.Format(ToolingText.StockLimit, StockDefaults.MaxHeldUnits); }
             }
             if (!StockUi.BuildPending) designsPendingFingerprint = null;
-            else { canBuild = false; blocked = designsPendingFingerprint == row.Fingerprint ? "Building…" : "Another stock build is in progress."; }
+            else { canBuild = false; blocked = designsPendingFingerprint == row.Fingerprint ? ToolingText.Building : ToolingText.OtherBuild; }
             if (designsBuildConfirm == row.Fingerprint && (quote == null || !quote.Success || quote.Units != designsConfirmUnits || Math.Abs(quote.Total - designsConfirmTotal) > 1e-6)) designsBuildConfirm = null;
 
             var enabled = GUI.enabled;
             GUI.enabled = enabled && canBuild;
             if (designsBuildConfirm == row.Fingerprint)
             {
-                GUILayout.Label(usesFunds ? "Spend " + Funds(designsConfirmTotal) + " to build " + designsConfirmUnits + "? Stock is paid now and cannot be refunded." : "Build " + designsConfirmUnits + " units at no charge?", designsText);
+                GUILayout.Label(usesFunds ? string.Format(ToolingText.ConfirmPaidBuild, Funds(designsConfirmTotal), designsConfirmUnits) : string.Format(ToolingText.ConfirmFreeBuild, designsConfirmUnits), designsText);
                 GUILayout.BeginHorizontal();
-                if (GUILayout.Button("Confirm build", designsButton)) Defer(() => ConfirmBuild(row, quote, usesFunds));
+                if (GUILayout.Button(ToolingText.ConfirmBuild, designsButton)) Defer(() => ConfirmBuild(row, quote, usesFunds));
                 GUI.enabled = enabled;
-                if (GUILayout.Button("Cancel", designsButton)) Defer(() => designsBuildConfirm = null);
+                if (GUILayout.Button(ToolingText.Cancel, designsButton)) Defer(() => designsBuildConfirm = null);
                 GUILayout.EndHorizontal();
             }
             else
             {
-                if (GUILayout.Button("Build…", designsButton)) Defer(() => { designsBuildConfirm = row.Fingerprint; designsConfirmUnits = quote.Units; designsConfirmTotal = quote.Total; });
+                if (GUILayout.Button(ToolingText.Build, designsButton)) Defer(() => { designsBuildConfirm = row.Fingerprint; designsConfirmUnits = quote.Units; designsConfirmTotal = quote.Total; });
             }
             GUI.enabled = enabled;
             if (!string.IsNullOrEmpty(blocked) && designsBuildConfirm != row.Fingerprint) GUILayout.Label(blocked, designsText);
@@ -364,7 +365,7 @@ namespace LmpClient.Windows.Agency
                 designsPendingFingerprint = row.Fingerprint;
                 designsStatusFingerprint = row.Fingerprint; designsStatus = null; designsStatusIsLoad = false;
             }
-            catch (Exception e) { designsStatusFingerprint = row.Fingerprint; designsStatus = "Could not build: " + e.Message; designsStatusIsLoad = false; }
+            catch (Exception e) { designsStatusFingerprint = row.Fingerprint; designsStatus = string.Format(ToolingText.NotBuilt, e.Message); designsStatusIsLoad = false; }
             designsRowsGate.Invalidate();
         }
 
@@ -382,23 +383,23 @@ namespace LmpClient.Windows.Agency
             // The client owns the confirm state, so a fetch that came back after the scene or editor craft changed asks here too.
             if (ToolingClient.LoadState == DesignLoadState.NeedsConfirm && ToolingClient.LoadingFingerprint == row.Fingerprint)
             {
-                GUILayout.Label("Replace current editor craft? Unsaved changes are lost.", designsText);
+                GUILayout.Label(ToolingText.ReplaceCraft, designsText);
                 GUILayout.BeginHorizontal();
                 GUI.enabled = enabled && canLoad;
-                if (GUILayout.Button("Replace", designsButton)) Defer(() => RunLoad(row, true));
+                if (GUILayout.Button(ToolingText.Replace, designsButton)) Defer(() => RunLoad(row, true));
                 GUI.enabled = enabled;
-                if (GUILayout.Button("Cancel", designsButton)) Defer(ToolingClient.CancelLoadConfirm);
+                if (GUILayout.Button(ToolingText.Cancel, designsButton)) Defer(ToolingClient.CancelLoadConfirm);
                 GUILayout.EndHorizontal();
                 return;
             }
             GUILayout.BeginHorizontal();
             GUI.enabled = enabled && canLoad;
-            if (GUILayout.Button("Load" + (row.Facility != null ? " (" + row.Facility + ")" : ""), designsButton)) Defer(() => RunLoad(row, false));
+            if (GUILayout.Button(row.Facility != null ? string.Format(ToolingText.LoadIn, row.Facility) : ToolingText.Load, designsButton)) Defer(() => RunLoad(row, false));
             GUI.enabled = enabled;
             GUILayout.EndHorizontal();
-            if (row.Blueprint == null) GUILayout.Label("Open this craft in the editor and press Save craft to tooling (free).", designsText);
-            else if (loadBusy) { if (ToolingClient.LoadingFingerprint != row.Fingerprint) GUILayout.Label("Another design is still loading.", designsText); }
-            else if (!canLoad) GUILayout.Label("Return to the Space Center to load a design.", designsText);
+            if (row.Blueprint == null) GUILayout.Label(ToolingText.SaveCraftFirst, designsText);
+            else if (loadBusy) { if (ToolingClient.LoadingFingerprint != row.Fingerprint) GUILayout.Label(ToolingText.OtherIsLoading, designsText); }
+            else if (!canLoad) GUILayout.Label(ToolingText.GoToSpaceCenter, designsText);
         }
 
         private static void RunLoad(DesignRow row, bool confirmed)
@@ -410,7 +411,7 @@ namespace LmpClient.Windows.Agency
                 var state = ToolingClient.LoadTooledDesign(row.Fingerprint, confirmed);
                 designsStatus = state == DesignLoadState.NeedsConfirm ? null : string.IsNullOrEmpty(ToolingClient.LoadStatus) ? state.ToString() : ToolingClient.LoadStatus;
             }
-            catch (Exception e) { designsStatus = "Could not load: " + e.Message; designsStatusIsLoad = false; }
+            catch (Exception e) { designsStatus = string.Format(ToolingText.NotLoadedBecause, e.Message); designsStatusIsLoad = false; }
         }
 
         /// <summary>The row's status line. A load started from this row follows ToolingClient.LoadStatus live, so the fetch result replaces "Fetching saved craft...".</summary>
@@ -425,8 +426,8 @@ namespace LmpClient.Windows.Agency
         private static void DrawSellControls(DesignRow row)
         {
             if (!TradeClient.Enabled || row.Available <= 0) return;
-            if (!AgencySystem.Singleton.AmIOwnerOfMine()) { GUILayout.Label("Your agency owner sells stock.", designsText); return; }
-            if (GUILayout.Button("Sell…", designsButton)) Defer(() => StartSellStock(row.Fingerprint));
+            if (!AgencySystem.Singleton.AmIOwnerOfMine()) { GUILayout.Label(ToolingText.OwnerSells, designsText); return; }
+            if (GUILayout.Button(ToolingText.Sell, designsButton)) Defer(() => StartSellStock(row.Fingerprint));
             if (StockUi.LotSlotsFull) GUILayout.Label(StockUi.SlotsFullSellText, designsText);
         }
 
@@ -437,7 +438,7 @@ namespace LmpClient.Windows.Agency
             if (row.SourceAgency != Guid.Empty && SettingsSystem.CurrentSettings.AgencyWindowFlags) AgencyBadge.DrawFlag(row.SourceAgency, 32, 20);
             GUILayout.Label(row.Name, designsHeading);
             GUILayout.EndHorizontal();
-            GUILayout.Label("Stock: " + row.Available + " available" + (row.Offered > 0 ? " · " + row.Offered + " offered" : "") + (row.SourceAgency != Guid.Empty ? " · bought from " + TradeAgencyName(row.SourceAgency) : ""), designsText);
+            GUILayout.Label(row.SourceAgency == Guid.Empty ? StockLine(row) : string.Format(ToolingText.BoughtFrom, StockLine(row), TradeAgencyName(row.SourceAgency)), designsText);
             var received = row.BoughtDesign;
             if (received != null && !string.IsNullOrEmpty(received.LocalPath))
             {
@@ -445,20 +446,20 @@ namespace LmpClient.Windows.Agency
                 var canLoad = DesignLoadSceneAllowed;
                 var inEditor = HighLogic.LoadedSceneIsEditor;
                 var confirming = canLoad && inEditor && designsBoughtLoadConfirm == received.Id;
-                if (confirming) GUILayout.Label("Loading replaces the current editor craft. Save any changes you want to keep first.", designsText);
+                if (confirming) GUILayout.Label(ToolingText.LoadingReplaces, designsText);
                 var enabled = GUI.enabled;
                 GUI.enabled = enabled && canLoad;
-                if (GUILayout.Button(confirming ? "Replace and load design" : "Load in editor", designsButton))
+                if (GUILayout.Button(confirming ? ToolingText.ReplaceAndLoad : ToolingText.LoadInEditor, designsButton))
                 {
                     if (confirming || !inEditor) Defer(() => LoadBoughtDesign(row, received));
                     else Defer(() => designsBoughtLoadConfirm = received.Id);
                 }
                 GUI.enabled = enabled;
-                if (confirming && GUILayout.Button("Cancel", designsButton)) Defer(() => designsBoughtLoadConfirm = Guid.Empty);
-                if (!canLoad) GUILayout.Label("Return to the Space Center to load a design.", designsText);
-                GUILayout.Label("Turn on Use stock (or research the parts) before loading: locked parts are removed on load.", designsText);
+                if (confirming && GUILayout.Button(ToolingText.Cancel, designsButton)) Defer(() => designsBoughtLoadConfirm = Guid.Empty);
+                if (!canLoad) GUILayout.Label(ToolingText.GoToSpaceCenter, designsText);
+                GUILayout.Label(ToolingText.LockedPartsRemoved, designsText);
             }
-            else GUILayout.Label(received != null && !string.IsNullOrEmpty(received.DeliveryStatus) ? received.DeliveryStatus : "Craft file missing from your library.", designsText);
+            else GUILayout.Label(received != null && !string.IsNullOrEmpty(received.DeliveryStatus) ? received.DeliveryStatus : ToolingText.FileIsMissing, designsText);
             DrawSellControls(row);
             if (designsStatusFingerprint == row.Fingerprint && !string.IsNullOrEmpty(designsStatus)) GUILayout.Label(designsStatus, designsText);
             GUILayout.EndVertical();
@@ -469,14 +470,14 @@ namespace LmpClient.Windows.Agency
         {
             designsBoughtLoadConfirm = Guid.Empty;
             designsStatusFingerprint = row.Fingerprint; designsStatusIsLoad = false;
-            if (!DesignLoadSceneAllowed) { designsStatus = "Return to the Space Center to load a design."; return; }
+            if (!DesignLoadSceneAllowed) { designsStatus = ToolingText.GoToSpaceCenter; return; }
             try
             {
                 designsStatus = TradeClient.LoadDesign(received.Id, true)
-                    ? "Loaded " + row.Name + "."
-                    : string.IsNullOrEmpty(TradeClient.LatestStatus) ? "Could not load the design." : TradeClient.LatestStatus;
+                    ? string.Format(ToolingText.Loaded, row.Name)
+                    : string.IsNullOrEmpty(TradeClient.LatestStatus) ? ToolingText.NotLoaded : TradeClient.LatestStatus;
             }
-            catch (Exception e) { designsStatus = "Could not load: " + e.Message; }
+            catch (Exception e) { designsStatus = string.Format(ToolingText.NotLoadedBecause, e.Message); }
         }
 
         /// <summary>Opens the Trade tab's New offer page in Sell stock mode with this design preselected. The player still chooses the craft file.</summary>

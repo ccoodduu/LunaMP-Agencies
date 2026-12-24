@@ -47,6 +47,10 @@ namespace LmpClient
 {
     public class MainSystem { public static ClientState NetworkState; public static MainSystem Singleton = new MainSystem(); public bool ForceQuit; }
 }
+namespace LmpClient.Localization
+{
+    internal static class LocalizationContainer { internal static readonly LmpClient.Localization.Structures.ToolingText ToolingText = new LmpClient.Localization.Structures.ToolingText(); }
+}
 namespace LmpClient.Diagnostics
 {
     internal static class PlaytestDiagnostics { internal static void Write(string name, Func<string> details) { } }

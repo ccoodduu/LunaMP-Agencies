@@ -332,6 +332,8 @@
     <Compile Include="Localization\Structures\SharedEditorText.cs" />
     <Compile Include="Localization\Structures\AgencyWindowText.cs" />
     <Compile Include="Localization\Structures\AgencyMessageText.cs" />
+    <Compile Include="Localization\Structures\ToolingText.cs" />
+    <Compile Include="Localization\Structures\TradeText.cs" />
     <Compile Include="Localization\Structures\VoiceText.cs" />
     <Compile Include="LunaLog.cs" />
     <Compile Include="Base\MessageSystem.cs" />
@@ -822,6 +824,8 @@
     <Content Include="Localization\XML\Danish\SharedEditorText.xml" />
     <Content Include="Localization\XML\Danish\AgencyWindowText.xml" />
     <Content Include="Localization\XML\Danish\AgencyMessageText.xml" />
+    <Content Include="Localization\XML\Danish\ToolingText.xml" />
+    <Content Include="Localization\XML\Danish\TradeText.xml" />
     <Content Include="Localization\XML\Danish\VoiceText.xml" />
     <Content Include="Localization\XML\Danish\UpdateWindowText.xml" />
     <Content Include="Localization\XML\Dutch\AdminWindowText.xml" />

@@ -7,6 +7,8 @@ using System.Security.Cryptography;
 using LmpCommon.Agency;
 using LmpCommon.Enums;
 using LmpCommon.Message.Data.Agency;
+using LmpClient.Localization;
+using LmpClient.Localization.Structures;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.ShareFunds;
 using LmpClient.Systems.ShareScience;
@@ -34,6 +36,7 @@ namespace LmpClient.Systems.Agency
         internal static void MarkRecovering(Guid id) { lock (stateLock) { settling.Add(id); if (settlementDeadline == default(DateTime)) settlementDeadline = DateTime.UtcNow.AddSeconds(45); } }
         internal static bool IsRecovering(Guid id) { lock (stateLock) return Enabled && settling.Contains(id); }
         private static readonly Dictionary<Guid, LaunchBinding> bindings = new Dictionary<Guid, LaunchBinding>();
+        private static ToolingText Text => LocalizationContainer.ToolingText;
         private const string LaunchLock = "LMP_ToolingLaunch";
         internal static bool ApplyingBalance;
         public static bool Enabled => MainSystem.NetworkState >= ClientState.Handshaking && SettingsSystem.ServerSettings.AgencyTooling;
@@ -90,7 +93,7 @@ namespace LmpClient.Systems.Agency
             {
                 if (economySession == Guid.Empty)
                 {
-                    LatestStatus = "Waiting for economy session.";
+                    LatestStatus = Text.WaitingForSession;
                     Diagnostics.PlaytestDiagnostics.Write("client.economy.command-refused", () => $"operation={command.Operation} reason=no-session");
                     return Guid.Empty;
                 }
@@ -109,15 +112,15 @@ namespace LmpClient.Systems.Agency
             {
                 var manifest = CurrentManifest();
                 if (!Ready || EditorQuote == null || !EditorQuote.Success || editorQuoteHash != ToolingPolicy.ManifestHash(manifest))
-                    throw new InvalidOperationException("Craft changed or tooling is still syncing. Review the updated quote.");
-                LatestStatus = "Purchasing tooling...";
+                    throw new InvalidOperationException(Text.QuoteChanged);
+                LatestStatus = Text.Buying;
                 // The craft blueprint makes the design loadable later; a failed capture still buys the tooling, without it.
                 byte[] bytes = null; string editor = null, name = null;
                 try { if (!CaptureEditorBlueprint(out bytes, out editor, out name)) bytes = null; }
                 catch (Exception e) { bytes = null; Diagnostics.PlaytestDiagnostics.Write("client.tooling.blueprint-capture", () => "failed=" + e.Message); }
                 if (bytes != null && bytes.Length > ToolingLimits.MaxToolingBlueprintBytes)
                 {
-                    LatestStatus = "Purchasing tooling without the saved craft. " + BlueprintTooLargeText(bytes.Length);
+                    LatestStatus = string.Format(Text.BuyingWithoutCraft, BlueprintTooLargeText(bytes.Length));
                     bytes = null;
                 }
                 if (name == null) { try { name = EditorLogic.fetch?.ship?.shipName; } catch (Exception) { name = null; } }
@@ -204,7 +207,7 @@ namespace LmpClient.Systems.Agency
         public static bool SaveBlueprintPending => saveRequest != Guid.Empty;
         /// <summary>The player-facing text for a craft over the blueprint size limit.</summary>
         public static string BlueprintTooLargeText(long bytes) =>
-            "This craft is " + KiB(bytes) + " KB; saved crafts are limited to " + KiB(ToolingLimits.MaxToolingBlueprintBytes) + " KB, so it cannot be saved to tooling.";
+            string.Format(Text.CraftTooLarge, KiB(bytes), KiB(ToolingLimits.MaxToolingBlueprintBytes));
         private static long KiB(long bytes) => (bytes + 1023) / 1024;
         /// <summary>Marks the editor craft changed, so the next editor tick recomputes EditorBlueprintNeedsSave. Main thread only.</summary>
         public static void MarkEditorCraftModified() { blueprintRecheck = true; }
@@ -279,7 +282,7 @@ namespace LmpClient.Systems.Agency
         /// <summary>The price of building units of a tooled design, from the stored manifest the server also prices from.</summary>
         public static StockQuote QuoteBuild(string fingerprint, int units)
         {
-            if (!Ready) return new StockQuote { Success = false, Reason = "Syncing tooled designs...", Fingerprint = fingerprint, Units = units };
+            if (!Ready) return new StockQuote { Success = false, Reason = Text.SyncingDesigns, Fingerprint = fingerprint, Units = units };
             ToolingDesign design;
             lock (stateLock) design = (snapshot?.Designs ?? Array.Empty<ToolingDesign>()).FirstOrDefault(d => d != null && d.Fingerprint == fingerprint);
             return StockPolicy.Quote(design, units, Rates(), StockRates());
@@ -292,17 +295,17 @@ namespace LmpClient.Systems.Agency
         {
             try
             {
-                if (!Ready) throw new InvalidOperationException("Waiting for agency economy.");
-                if (buildRequest != Guid.Empty) throw new InvalidOperationException("A stock build is already in progress.");
+                if (!Ready) throw new InvalidOperationException(Text.WaitingForEconomy);
+                if (buildRequest != Guid.Empty) throw new InvalidOperationException(Text.BuildInProgress);
                 var quote = QuoteBuild(fingerprint, units);
                 if (!quote.Success) throw new InvalidOperationException(quote.Reason);
                 var charge = UsesFunds ? quote.Total : 0;
-                if (!SameCharge(expectedCharge, quote.Total) && !(!UsesFunds && expectedCharge == 0)) throw new InvalidOperationException("Price changed; review the new quote.");
-                if ((long)StockUnits(fingerprint) + units > StockDefaults.MaxHeldUnits) throw new InvalidOperationException("Stock limit is " + StockDefaults.MaxHeldUnits + " units per design.");
+                if (!SameCharge(expectedCharge, quote.Total) && !(!UsesFunds && expectedCharge == 0)) throw new InvalidOperationException(Text.PriceChanged);
+                if ((long)StockUnits(fingerprint) + units > StockDefaults.MaxHeldUnits) throw new InvalidOperationException(string.Format(Text.StockLimit, StockDefaults.MaxHeldUnits));
                 var request = Send(new EconomyCommand { Operation = EconomyOperation.BuildStock, StockFingerprint = fingerprint, StockUnits = units, ExpectedCharge = charge });
                 if (request == Guid.Empty) return Guid.Empty;
                 buildRequest = request; buildDeadline = DateTime.UtcNow.AddSeconds(BuildTimeoutSeconds);
-                LatestStatus = "Building " + units + " stock...";
+                LatestStatus = string.Format(Text.BuildingUnits, units);
                 return request;
             }
             catch (Exception e) { LatestStatus = e.Message; return Guid.Empty; }
@@ -353,12 +356,12 @@ namespace LmpClient.Systems.Agency
             {
                 var manifest = CurrentManifest();
                 var hash = ToolingPolicy.ManifestHash(manifest);
-                if (!Ready || EditorQuote == null || !EditorQuote.Success || editorQuoteHash != hash) throw new InvalidOperationException("Craft changed or tooling is still syncing. Review the updated quote.");
-                if (!EditorQuote.AlreadyTooled) throw new InvalidOperationException("Tool this design first; saving the craft is free once it is tooled.");
-                if (saveRequest != Guid.Empty) throw new InvalidOperationException("The craft is already being saved to tooling.");
-                if (!CaptureEditorBlueprint(out var bytes, out var editor, out var name)) throw new InvalidOperationException("The craft could not be captured; check that its parts match the tooled design.");
+                if (!Ready || EditorQuote == null || !EditorQuote.Success || editorQuoteHash != hash) throw new InvalidOperationException(Text.QuoteChanged);
+                if (!EditorQuote.AlreadyTooled) throw new InvalidOperationException(Text.ToolFirst);
+                if (saveRequest != Guid.Empty) throw new InvalidOperationException(Text.AlreadySaving);
+                if (!CaptureEditorBlueprint(out var bytes, out var editor, out var name)) throw new InvalidOperationException(Text.NotCaptured);
                 if (bytes.Length > ToolingLimits.MaxToolingBlueprintBytes) throw new InvalidOperationException(BlueprintTooLargeText(bytes.Length));
-                LatestStatus = "Saving craft to tooling...";
+                LatestStatus = Text.SavingToTooling;
                 var request = Send(new EconomyCommand { Operation = EconomyOperation.Tool, Manifest = manifest, ManifestHash = hash, DesignName = name, BlueprintData = bytes, BlueprintEditor = editor });
                 if (request != Guid.Empty) { blueprintCheckKey = null; saveRequest = request; saveDeadline = DateTime.UtcNow.AddSeconds(SaveTimeoutSeconds); }
                 return request;
@@ -374,20 +377,20 @@ namespace LmpClient.Systems.Agency
             if (LoadState == DesignLoadState.Fetching && loadRequest != Guid.Empty)
             {
                 if (loadFingerprint == fingerprint) return DesignLoadState.Fetching;
-                LoadStatus = "Another design is still loading."; return DesignLoadState.Refused;
+                LoadStatus = Text.OtherIsLoading; return DesignLoadState.Refused;
             }
             loadFingerprint = fingerprint;
-            if (!Ready) return SetLoad(DesignLoadState.Refused, "Waiting for agency economy.");
+            if (!Ready) return SetLoad(DesignLoadState.Refused, Text.WaitingForEconomy);
             var info = BlueprintInfo(fingerprint);
-            if (info == null) return SetLoad(DesignLoadState.Refused, "Open this craft in the editor and press Save craft to tooling (free).");
-            if (!LoadSceneAllowed()) return SetLoad(DesignLoadState.Refused, "Return to the Space Center to load a design.");
-            if (!confirmedReplace && EditorHasCraft()) return SetLoad(DesignLoadState.NeedsConfirm, "Replace current editor craft? Unsaved changes are lost.");
+            if (info == null) return SetLoad(DesignLoadState.Refused, Text.SaveCraftFirst);
+            if (!LoadSceneAllowed()) return SetLoad(DesignLoadState.Refused, Text.GoToSpaceCenter);
+            if (!confirmedReplace && EditorHasCraft()) return SetLoad(DesignLoadState.NeedsConfirm, Text.ReplaceCraft);
             byte[] cached;
             lock (stateLock) blueprintCache.TryGetValue(CacheKey(info), out cached);
             if (cached != null) return ContinueLoad(info, cached);
             var request = Send(new EconomyCommand { Operation = EconomyOperation.FetchBlueprint, StockFingerprint = fingerprint });
-            if (request == Guid.Empty) return SetLoad(DesignLoadState.Failed, "Waiting for economy session.");
-            SetLoad(DesignLoadState.Fetching, "Fetching saved craft...");
+            if (request == Guid.Empty) return SetLoad(DesignLoadState.Failed, Text.WaitingForSession);
+            SetLoad(DesignLoadState.Fetching, Text.Fetching);
             loadRequest = request; loadDeadline = DateTime.UtcNow.AddSeconds(FetchTimeoutSeconds);
             loadScene = HighLogic.LoadedScene; loadConfirmed = confirmedReplace;
             return DesignLoadState.Fetching;
@@ -411,40 +414,40 @@ namespace LmpClient.Systems.Agency
             loadRequest = Guid.Empty;
             try
             {
-                if (!result.Success) { SetLoad(DesignLoadState.Failed, result.Reason ?? "Saved craft unavailable."); return; }
+                if (!result.Success) { SetLoad(DesignLoadState.Failed, result.Reason ?? Text.NotAvailable); return; }
                 var info = BlueprintInfo(fingerprint);
                 var bytes = result.BlueprintData;
                 if (info == null || bytes == null || bytes.Length == 0 || bytes.Length > ToolingLimits.MaxToolingBlueprintBytes || (result.BlueprintEditor != "VAB" && result.BlueprintEditor != "SPH") ||
                     !string.Equals(HexHash(bytes), info.Hash, StringComparison.Ordinal) || !string.Equals(result.BlueprintHash, info.Hash, StringComparison.OrdinalIgnoreCase))
-                { SetLoad(DesignLoadState.Failed, "Saved craft failed validation."); return; }
+                { SetLoad(DesignLoadState.Failed, Text.NotValid); return; }
                 info.Editor = result.BlueprintEditor;
                 var missing = MissingBlueprintParts(bytes);
                 if (missing != null && missing.Length > 0) { SetLoad(DesignLoadState.Refused, MissingPartsText(missing)); return; }
-                if (BlueprintFingerprint(bytes) != fingerprint) { SetLoad(DesignLoadState.Failed, "Saved craft failed validation."); return; }
+                if (BlueprintFingerprint(bytes) != fingerprint) { SetLoad(DesignLoadState.Failed, Text.NotValid); return; }
                 lock (stateLock) blueprintCache[CacheKey(info)] = bytes;
                 // The fetch took a while: never replace a craft the player did not agree to replace. The bytes are cached, so confirming loads at once.
                 if (HighLogic.LoadedScene != loadScene || !loadConfirmed && EditorHasCraft())
-                { SetLoad(DesignLoadState.NeedsConfirm, "Replace current editor craft? Unsaved changes are lost."); return; }
+                { SetLoad(DesignLoadState.NeedsConfirm, Text.ReplaceCraft); return; }
                 ContinueLoad(info, bytes);
             }
-            catch (Exception e) { SetLoad(DesignLoadState.Failed, "Saved craft failed validation: " + e.Message); }
+            catch (Exception e) { SetLoad(DesignLoadState.Failed, string.Format(Text.NotValidBecause, e.Message)); }
         }
         private static string MissingPartsText(string[] missing) =>
-            "Missing parts: " + string.Join(", ", missing.Take(8)) + (missing.Length > 8 ? " and " + (missing.Length - 8) + " more" : string.Empty) + " (install the mods or re-save the craft).";
+            string.Format(missing.Length > 8 ? Text.MoreMissingParts : Text.MissingParts, string.Join(", ", missing.Take(8)), missing.Length - 8);
         private static DesignLoadState ContinueLoad(ToolingBlueprintInfo info, byte[] bytes)
         {
             try
             {
-                if (!LoadSceneAllowed()) return SetLoad(DesignLoadState.Refused, "Return to the Space Center to load a design.");
+                if (!LoadSceneAllowed()) return SetLoad(DesignLoadState.Refused, Text.GoToSpaceCenter);
                 var missing = MissingBlueprintParts(bytes);
                 if (missing != null && missing.Length > 0) return SetLoad(DesignLoadState.Refused, MissingPartsText(missing));
                 var path = WriteTooledCraftFile(info, bytes);
-                SetLoad(DesignLoadState.Loading, "Loading " + (string.IsNullOrEmpty(info.Name) ? "design" : info.Name) + "...");
+                SetLoad(DesignLoadState.Loading, string.Format(Text.LoadingCraft, string.IsNullOrEmpty(info.Name) ? Text.SomeDesign : info.Name));
                 LoadTooledCraftFile(path, info.Editor);
                 RequestQuoteRefresh();
-                return SetLoad(DesignLoadState.Loaded, "Loaded " + (string.IsNullOrEmpty(info.Name) ? "design" : info.Name) + " (" + info.Editor + ").");
+                return SetLoad(DesignLoadState.Loaded, string.Format(Text.LoadedInto, string.IsNullOrEmpty(info.Name) ? Text.SomeDesign : info.Name, info.Editor));
             }
-            catch (Exception e) { return SetLoad(DesignLoadState.Failed, "Could not load the saved craft: " + e.Message); }
+            catch (Exception e) { return SetLoad(DesignLoadState.Failed, string.Format(Text.CraftNotLoaded, e.Message)); }
         }
         /// <summary>
         /// Recomputes EditorBlueprintNeedsSave from the 500 ms editor tick, but serializes and hashes the craft only when it changed
@@ -475,7 +478,7 @@ namespace LmpClient.Systems.Agency
             if (pending != null) return false;
             try
             {
-                if (!Ready) throw new InvalidOperationException("Waiting for agency economy.");
+                if (!Ready) throw new InvalidOperationException(Text.WaitingForEconomy);
                 var manifest = ToolingManifestBuilder.FromFile(path, crew);
                 Quote(manifest, out var voucher, out var stockLot);
                 pending = new PendingLaunch { Voucher = voucher?.EntitlementId ?? Guid.Empty, Request = Guid.NewGuid(), Launch = Guid.NewGuid(), Path = path, Flag = flag, Site = site,
@@ -485,7 +488,7 @@ namespace LmpClient.Systems.Agency
                 Send(new EconomyCommand { RequestId = pending.Request, Operation = EconomyOperation.PrepareLaunch, LaunchId = pending.Launch, VoucherId = pending.Voucher,
                     StockLotId = pending.StockLot, Manifest = manifest, ManifestHash = pending.ManifestHash });
                 InputLockManager.SetControlLock(ControlTypes.EDITOR_LAUNCH, LaunchLock);
-                LatestStatus = "Reserving launch funds...";
+                LatestStatus = Text.Reserving;
             }
             catch (Exception e) { LatestStatus = e.Message; pending = null; }
             return false;
@@ -498,7 +501,7 @@ namespace LmpClient.Systems.Agency
             {
                 var key = nodes[i].GetValue("part");
                 if (string.IsNullOrEmpty(key) || !uint.TryParse(key.Substring(key.LastIndexOf('_') + 1), out var id) || result.ContainsKey(id))
-                    throw new InvalidOperationException("Craft part identifiers are invalid.");
+                    throw new InvalidOperationException(Text.InvalidPartNumbers);
                 result.Add(id, i);
             }
             return result;
@@ -585,7 +588,7 @@ namespace LmpClient.Systems.Agency
             if (MainSystem.NetworkState >= ClientState.Connected && !SettingsSystem.ServerSettings.CanRevert)
             {
                 resumeRevert = false;
-                LatestStatus = "Reverting is disabled by the server.";
+                LatestStatus = Text.RevertOff;
                 Diagnostics.PlaytestDiagnostics.Write("client.revert.denied", () => $"toLaunch={toLaunch} reason=server-policy");
                 return false;
             }
@@ -593,12 +596,12 @@ namespace LmpClient.Systems.Agency
             if (pendingRevert != Guid.Empty || !Ready || !FlightGlobals.ActiveVessel) return false;
             var paid = PaidVessel(FlightGlobals.ActiveVessel.id);
             var launches = paid?.Parts?.Select(p => p.LaunchId).Where(id => id != Guid.Empty).Distinct().ToArray();
-            if (launches == null || launches.Length != 1) { LatestStatus = "This craft has no single eligible launch to revert."; return false; }
+            if (launches == null || launches.Length != 1) { LatestStatus = Text.NothingToRevert; return false; }
             revertFacility = facility; revertToLaunch = toLaunch;
             pendingRevert = Send(new EconomyCommand { Operation = toLaunch ? EconomyOperation.RevertLaunch : EconomyOperation.Revert,
                 LaunchId = launches[0], VesselId = FlightGlobals.ActiveVessel.id });
             settlementDeadline = DateTime.UtcNow.AddSeconds(45);
-            LatestStatus = "Checking revert eligibility..."; return false;
+            LatestStatus = Text.CheckingRevert; return false;
         }
         internal static Guid Recover(EconomyCommand command) => Send(command);
         internal static void Tick()
@@ -607,7 +610,7 @@ namespace LmpClient.Systems.Agency
             // settings arrive. Keep it queued until those flags can be evaluated reliably.
             if (MainSystem.NetworkState < ClientState.SettingsSynced) return;
             TickBoarding();
-            if (splitting != null && DateTime.UtcNow > splitting.Deadline) { RecoveryDisconnect("Split confirmation timed out."); return; }
+            if (splitting != null && DateTime.UtcNow > splitting.Deadline) { RecoveryDisconnect(Text.SplitTimedOut); return; }
             while (snapshots.TryDequeue(out var state))
             {
                 if (!BalanceAuthorityEnabled || state.AgencyId != AgencySystem.Singleton.MyAgencyId || state.Revision < revision)
@@ -639,15 +642,15 @@ namespace LmpClient.Systems.Agency
             if (settlementDeadline != default(DateTime) && DateTime.UtcNow > settlementDeadline)
             {
                 settlementDeadline = default(DateTime);
-                RecoveryDisconnect("Economy settlement timed out. Reconnect to reload authoritative state.");
+                RecoveryDisconnect(Text.SettlementTimedOut);
                 return;
             }
             if (pending != null && (!Enabled || DateTime.UtcNow > pending.Deadline || !pending.Started && HighLogic.LoadedScene != pending.Scene)) CancelLaunch();
-            if (loadRequest != Guid.Empty && DateTime.UtcNow > loadDeadline) SetLoad(DesignLoadState.Failed, "The saved craft did not arrive. Try again.");
+            if (loadRequest != Guid.Empty && DateTime.UtcNow > loadDeadline) SetLoad(DesignLoadState.Failed, Text.CraftDidNotArrive);
             if (buildRequest != Guid.Empty && DateTime.UtcNow > buildDeadline)
-            { buildRequest = Guid.Empty; buildDeadline = default(DateTime); LatestStatus = "The stock build result did not arrive. Check your stock before building again."; }
+            { buildRequest = Guid.Empty; buildDeadline = default(DateTime); LatestStatus = Text.BuildNoAnswer; }
             if (saveRequest != Guid.Empty && DateTime.UtcNow > saveDeadline)
-            { saveRequest = Guid.Empty; saveDeadline = default(DateTime); LatestStatus = "Saving the craft to tooling got no answer. Try again."; }
+            { saveRequest = Guid.Empty; saveDeadline = default(DateTime); LatestStatus = Text.SaveNoAnswer; }
             if (!Enabled || !HighLogic.LoadedSceneIsEditor || DateTime.UtcNow < nextQuote) return;
             nextQuote = DateTime.UtcNow.AddMilliseconds(500);
             try
@@ -696,7 +699,7 @@ namespace LmpClient.Systems.Agency
                 lock (stateLock) { if (settling.Count == 0) settlementDeadline = default(DateTime); }
                 if (result.Success)
                 {
-                    RecoveryDisconnect("Revert completed. Reconnect to load the authoritative saved state.");
+                    RecoveryDisconnect(Text.RevertDone);
                 }
                 return;
             }
@@ -706,12 +709,12 @@ namespace LmpClient.Systems.Agency
             pending.Token = result.LaunchToken;
             if (result.Quote != null) { LastLaunchCharge = result.Quote.LaunchCost; LaunchChargeSerial++; }
             if (pending.StockLot != Guid.Empty)
-                LatestStatus = "Using 1 of " + Math.Max(1, pending.StockHeld) + " stock" + (result.Quote != null && UsesFunds ? "; you pay " + result.Quote.LaunchCost.ToString("N0") + " (inventory/extra only)." : ".");
+                LatestStatus = string.Format(result.Quote != null && UsesFunds ? Text.UsingStockForPrice : Text.UsingStock, Math.Max(1, pending.StockHeld), result.Quote?.LaunchCost.ToString("N0"));
             try
             {
                 if (HighLogic.LoadedScene != pending.Scene || HashFile(pending.Path) != pending.FileHash || CrewKey(pending.CrewManifest) != pending.Crew ||
                     ToolingPolicy.ManifestHash(ToolingManifestBuilder.FromFile(pending.Path, pending.CrewManifest)) != pending.ManifestHash || result.ExpiresUtcTicks <= DateTime.UtcNow.Ticks)
-                    throw new InvalidOperationException("Launch changed while awaiting confirmation.");
+                    throw new InvalidOperationException(Text.LaunchChanged);
                 pending.Started = true; pending.Deadline = new DateTime(result.ExpiresUtcTicks, DateTimeKind.Utc);
                 resumeLaunch = true;
                 FlightDriver.StartWithNewLaunch(pending.Path, pending.Flag, pending.Site, pending.CrewManifest);
@@ -723,11 +726,11 @@ namespace LmpClient.Systems.Agency
         {
             var cancelled = pending; pending = null; resumeLaunch = false; InputLockManager.RemoveControlLock(LaunchLock);
             if (cancelled != null && Enabled) Send(new EconomyCommand { Operation = EconomyOperation.CancelLaunch, LaunchId = cancelled.Launch, LaunchToken = cancelled.Token });
-            if (cancelled?.Started == true) RecoveryDisconnect("Launch registration failed. Reconnect to reload authoritative state.");
+            if (cancelled?.Started == true) RecoveryDisconnect(Text.LaunchNotRegistered);
         }
         internal static void RecoveryDisconnect(string reason)
         {
-            global::LmpClient.Network.NetworkConnection.Disconnect(reason ?? "Economy recovery required.");
+            global::LmpClient.Network.NetworkConnection.Disconnect(reason ?? Text.RecoveryNeeded);
             MainSystem.Singleton.ForceQuit = true;
         }
         internal static void Clear()

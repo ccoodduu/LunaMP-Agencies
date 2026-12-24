@@ -4,6 +4,7 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
 using LmpCommon.Agency;
+using LmpClient.Localization;
 using LmpClient.Systems.Agency;
 
 namespace LmpClient.Harmony
@@ -71,10 +72,10 @@ namespace LmpClient.Harmony
         {
             reason=null;
             if(!TradeClient.Enabled && !ToolingClient.HasStockResearch(manifest)) return true;
-            if(!Ready || TradeClient.Enabled && !TradeClient.Ready){reason=DiagnosticReason??"Waiting for purchased design permissions.";return false;}
-            if(!CargoAllowed(manifest)){reason="Inventory contains an unresearched or unpurchased part.";return false;}
+            if(!Ready || TradeClient.Enabled && !TradeClient.Ready){reason=DiagnosticReason??LocalizationContainer.ToolingText.WaitingForLicenses;return false;}
+            if(!CargoAllowed(manifest)){reason=LocalizationContainer.ToolingText.CargoIsLocked;return false;}
             if(manifest.Parts.All(p=>StockAllowed(p.Name)) || TradeClient.HasEntitlement(manifest)) return true;
-            reason="Locked parts require the complete purchased design. Restore its part list or research the missing parts.";return false;
+            reason=LocalizationContainer.ToolingText.PartsAreLocked;return false;
         }
         public static bool ValidateLive(ShipConstruct ship,out string reason)
         {return Validate(ToolingManifestBuilder.Build(ship,ShipConstruction.ShipManifest),out reason);}
