@@ -107,11 +107,13 @@ namespace LmpTestHarness
             var place = InFront(Facility(building), Door(building, int.Parse(args[1])), meters, out var direction);
             var vessel = FlightGlobals.ActiveVessel;
             var up = (Vector3)vessel.upAxis;
-            vessel.evaController.stumbleThreshold = float.MaxValue;
+            var eva = vessel.evaController;
+            if (eva.isRagdoll) eva.fsm.RunEvent(eva.On_recover_start);
+            eva.stumbleThreshold = float.MaxValue;
             // Some doors have a roof above them.
             if (!Physics.Raycast(place + up * 2.5f, -up, out var ground, 50, Scenery)) throw new InvalidOperationException("No ground there");
             vessel.SetRotation(Quaternion.LookRotation(Vector3.ProjectOnPlane(-direction, up), up));
-            Harness.Move(vessel.evaController, ground.point + up * 0.4f);
+            Harness.Move(eva, ground.point + up * 0.4f);
             return ground.collider.name;
         }
 
