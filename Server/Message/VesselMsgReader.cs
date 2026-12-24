@@ -90,7 +90,7 @@ namespace Server.Message
                 // reliable-ordered channel finds no pending split and is answered with a failed Split result (see AnswerSplit).
                 case VesselMessageType.Decouple:
                     if (VesselOwnershipSystem.Enabled || AgencyEconomyStore.ToolingEnabled) { var split=(VesselDecoupleMsgData)messageData; lock(AgencyVesselMap.TransactionGate) if(!VesselOwnershipSystem.CanControl(client,split.VesselId) || !AgencyVesselMap.RestoreSplit(split.VesselId,split.NewVesselId,0,split.PartFlightId,null,client.UniqueIdentifier,client.ConnectionTime.Ticks)) return; VesselOwnershipSystem.Changed(); }
-                    CouplingSystem.VesselSplit(messageData.VesselId);
+                    CouplingSystem.VesselSplit(client, messageData.VesselId, ((VesselDecoupleMsgData)messageData).NewVesselId);
                     if (!AgencyEconomyStore.ToolingEnabled) MessageQueuer.RelayMessage<VesselSrvMsg>(client, messageData);
                     break;
                 case VesselMessageType.Couple:
@@ -98,7 +98,7 @@ namespace Server.Message
                     break;
                 case VesselMessageType.Undock:
                     if (VesselOwnershipSystem.Enabled || AgencyEconomyStore.ToolingEnabled) { var split=(VesselUndockMsgData)messageData; lock(AgencyVesselMap.TransactionGate) if(!VesselOwnershipSystem.CanControl(client,split.VesselId) || !AgencyVesselMap.RestoreSplit(split.VesselId,split.NewVesselId,split.DockedInfoRootPartUId,split.PartFlightId,null,client.UniqueIdentifier,client.ConnectionTime.Ticks)) return; VesselOwnershipSystem.Changed(); }
-                    CouplingSystem.VesselSplit(messageData.VesselId);
+                    CouplingSystem.VesselSplit(client, messageData.VesselId, ((VesselUndockMsgData)messageData).NewVesselId);
                     if (!AgencyEconomyStore.ToolingEnabled) MessageQueuer.RelayMessage<VesselSrvMsg>(client, messageData);
                     break;
                 default:
@@ -195,7 +195,8 @@ namespace Server.Message
                 return;
             }
             // The pilot split it off and has not sent it yet. Who climbed in meanwhile is news for the others, but the vessel comes from the pilot.
-            if (!VesselStoreSystem.VesselExists(msgData.VesselId) && LockSystem.LockQuery.VesselBelongsToAnotherPlayer(msgData.VesselId, client.PlayerName))
+            if (!VesselStoreSystem.VesselExists(msgData.VesselId) && LockSystem.LockQuery.VesselBelongsToAnotherPlayer(msgData.VesselId, client.PlayerName) &&
+                !CouplingSystem.HasSplitOff(client, msgData.VesselId))
             {
                 MessageQueuer.RelayMessage<VesselSrvMsg>(client, msgData);
                 return;
