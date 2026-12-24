@@ -57,6 +57,9 @@ namespace LmpClient.Systems.KerbalSys
                 System.SetKerbalStatusWithoutTriggeringEvent(kerbal, newStatus);
                 System.MessageSender.SendKerbal(kerbal);
                 System.RefreshCrewDialog();
+                //A lost kerbal can come back, and then everybody may launch with it
+                if (newStatus == ProtoCrewMember.RosterStatus.Dead || newStatus == ProtoCrewMember.RosterStatus.Missing)
+                    LockSystem.Singleton.ReleaseKerbalLock(kerbal.name, 1);
             }
         }
 
