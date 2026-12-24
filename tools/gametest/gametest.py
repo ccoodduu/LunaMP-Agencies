@@ -6187,8 +6187,13 @@ def waits_at_door(watcher, visitor, kerbal, building):
 
 
 def came_out(visitor, watcher, kerbal, place, fuel):
-    """The visitor has the kerbal back where it went in, can walk with it, and the watcher sees that."""
+    """The visitor has the kerbal back where it went in, can walk with it, and the watcher sees that. All that the watcher has is there at once,
+    before the client asks the server for vessels it misses."""
     visitor.until("is on foot again", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+    if (state := watcher.send("status"))["scene"] == "FLIGHT" and state["flightReady"]:
+        there = vessels(visitor)
+        if missing := [v["name"] for key, v in vessels(watcher).items() if key not in there]:
+            raise AssertionError(f"{visitor.name} came out, and these are not there: {missing}")
     buildings_until(visitor, "nothing of the building is left", 15, lambda s: s["here"] == "None" and not s["screens"] and "LMP_KscBuilding" not in s["locks"])
     back = active(visitor)
     if back["id"] != kerbal or meters(back, place) > 0.5:
@@ -6200,6 +6205,29 @@ def came_out(visitor, watcher, kerbal, place, fuel):
     wait("the kerbal obeys again", 30, lambda: active(visitor)["control"] == f"Player{visitor.name}" and not active(visitor)["packed"], visitor)
     with holding(visitor, "EVA_forward"):
         looks_the_same(visitor, watcher, kerbal, f"{watcher.name} sees {visitor.name} walk away", clip="wkC_forward")
+
+
+def works_in(visitor, watcher, building):
+    """What a player does in one of the windows over the flight counts for all."""
+    before = visitor.send("careerofall")
+    if building == "AstronautComplex":
+        who = visitor.send("hire")
+        what, expected = f"hired {who}", {"crew": sorted(before["crew"] + [who]), "science": before["science"], "techs": before["techs"]}
+    else:
+        tech, cost = visitor.send("study")
+        what, expected = f"researched {tech} for {cost}", {"crew": before["crew"], "science": before["science"] + 1, "techs": sorted(before["techs"] + [tech])}
+    seen = {}
+
+    def as_expected():
+        seen.update({game.name: game.send("careerofall") for game in (visitor, watcher)})
+        mine = seen[visitor.name]
+        return mine == seen[watcher.name] and all(mine[key] == value for key, value in expected.items()) and (building == "Research" or mine["funds"] < before["funds"])
+
+    try:
+        wait(f"{visitor.name} has {what}, and {watcher.name} knows it", 20, as_expected)
+    except TimeoutError as error:
+        raise TimeoutError(f"{error}: before {before}, now {json.dumps(seen)}") from None
+    print(f"     {visitor.name} {what}: both have {seen[watcher.name]['funds']} funds, {seen[watcher.name]['science']} science, {len(seen[watcher.name]['crew'])} kerbals", flush=True)
 
 
 def buildings(games):
@@ -6227,6 +6255,8 @@ def buildings(games):
         is_inside(visitor, building)
         print(f"     {watcher.name} sees {waits_at_door(watcher, visitor, mine, building)['tag']['text']!r}", flush=True)
         visitor.shot(f"in_{building}", whole_screen=True)
+        if career and building in ("AstronautComplex", "Research"):
+            works_in(visitor, watcher, building)
         visitor.send("leavebuilding")
         came_out(visitor, watcher, mine, place, fuel)
 
@@ -6289,11 +6319,27 @@ def leave_buildings(games):
     both_go_in("VehicleAssembly")
     print("     both were in the same building, and each has its own kerbal again", flush=True)
 
-    place = go_in(visitor, "VehicleAssembly")
-    is_inside(visitor, "VehicleAssembly")
+    places = {game.name: go_in(game, "VehicleAssembly", door) for door, game in enumerate(games)}
+    for game in games:
+        is_inside(game, "VehicleAssembly")
     built = visitor.send("build", "VAB/Jumping Flea.craft")
+    time.sleep(1)
+    visitor.send("shareopen")
+    wait("the craft can be joined", 10, lambda: watcher.send("craft")["shared"], watcher)
+    watcher.send("sharejoin", name)
+    same_craft(games, f"{watcher.name} builds along", built)
     visitor.send("leavebuilding")
-    came_out(visitor, watcher, mine, *place)
+    said = buildings_until(watcher, f"hears that {visitor.name} goes", 15, lambda s: any(name in text for text in s["said"]))["said"]
+    print(f"     {watcher.name} reads: {said}", flush=True)
+    if not any("no longer builds" in text for text in said):
+        raise AssertionError("who walks out of the VAB does not launch")
+    watcher.send("craftnew")
+    watcher.send("leavebuilding")
+    for game, other in (games, reversed(games)):
+        came_out(game, other, kerbals[game.name], *places[game.name])
+    saved = visitor.send("saveunfinished")
+    if not saved or saved["parts"] != built or watcher.send("saveunfinished"):
+        raise AssertionError(f"when all go back, the craft of {visitor.name} is saved as {saved}")
     go_in(visitor, "VehicleAssembly")
     is_inside(visitor, "VehicleAssembly")
     wait("the craft on the drawing board is still there", 20, lambda: visitor.send("built") == built, visitor)
@@ -6311,6 +6357,8 @@ def leave_buildings(games):
     rocket = active(visitor)["id"]
     if rocket == mine:
         raise AssertionError("the launch brought the player back to the kerbal")
+    if saved := visitor.send("saveunfinished"):
+        raise AssertionError(f"a craft that was launched is saved as {saved}")
     buildings_until(watcher, "knows that the rocket stands on the pad", 20, lambda s: s["others"][name] == "None")
     wait("the kerbal stands at the door without a player", 20, lambda: see(watcher, mine) and not see(watcher, mine)["control"] and see(watcher, mine)["update"], watcher)
     visitor.send("scene", "SPACECENTER")
@@ -6374,20 +6422,30 @@ def while_in_vab(games):
     is_inside(visitor, "VehicleAssembly")
     launch(watcher, "VAB/Jumping Flea.craft", "Runway")
     new = active(watcher)["id"]
-    time.sleep(12)
+    time.sleep(6)
+    watcher.send("rebuild")  # as after a docking
+    time.sleep(6)
     visitor.send("leavebuilding")
     came_out(visitor, watcher, kerbal, *place)
-    seen = {}
 
-    def the_same():
-        seen.update({game.name: sorted(v["id"] for v in game.send("dump")["vessels"] if v["type"] != "Debris") for game in games})
-        return seen[visitor.name] == seen[watcher.name] == sorted([kerbal, new])
+    def there(game):
+        return sorted(key for key, v in vessels(game).items() if v["type"] != "Debris")
 
-    try:
-        wait("both see the same vessels", 30, the_same)
-    except TimeoutError as error:
-        raise TimeoutError(f"{error}: {seen}, not {old}, but {new} and {kerbal}") from None
-    print("     the craft that went away is gone, and the new one is there")
+    if there(visitor) != sorted([kerbal, new]):
+        raise AssertionError(f"{visitor.name} has {there(visitor)}, not {old}, but {new} and {kerbal}")
+    print("     the craft that went away is gone, and the new one is there", flush=True)
+
+    go_in(visitor, "VehicleAssembly")
+    is_inside(visitor, "VehicleAssembly")
+    watcher.send("scene", "TRACKSTATION")
+    watcher.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION" and s["sceneAge"] > 2)
+    visitor.send("leavebuilding")
+    watcher.send("terminate", new)
+    visitor.until("is on foot again", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+    time.sleep(1)
+    if there(visitor) != [kerbal]:
+        raise AssertionError(f"{visitor.name} has {there(visitor)}, but {new} went away while the flight was loading")
+    print("     what goes away while the flight is loading does not come back", flush=True)
 
 
 SCENARIOS = {f.__name__: f for f in (

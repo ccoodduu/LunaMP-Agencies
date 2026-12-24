@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using HarmonyLib;
+using KSP.UI;
 using KSP.UI.Screens;
 using LmpClient.Systems.KscWalk;
+using LmpClient.Systems.Quicksave;
 using LmpClient.Systems.Status;
 using LmpCommon.Ksc;
 using UnityEngine;
@@ -34,6 +36,7 @@ namespace LmpTestHarness
             ["others"] = StatusSystem.Singleton.PlayerStatusList.Values.ToDictionary(p => p.PlayerName, p => p.Building.ToString()),
             ["texts"] = StatusSystem.Singleton.PlayerStatusList.Values.ToDictionary(p => p.PlayerName, p => p.StatusText),
             ["prompts"] = ScreenMessages.Instance.ActiveMessages.Where(m => m.style == ScreenMessageStyle.KERBAL_EVA).Select(m => m.message).ToList(),
+            ["said"] = ScreenMessages.Instance.ActiveMessages.Where(m => m.style == ScreenMessageStyle.UPPER_CENTER).Select(m => m.message).ToList(),
             ["screens"] = Screens().Select(s => s.GetType().Name).ToList(),
             ["locks"] = InputLockManager.lockStack.Keys.ToList(),
             ["nearest"] = HighLogic.LoadedSceneIsFlight && FlightGlobals.ActiveVessel ? Nearest(FlightGlobals.ActiveVessel) : null,
@@ -80,6 +83,47 @@ namespace LmpTestHarness
         }
 
         internal static object Built() => EditorLogic.fetch.ship.parts.Count;
+
+        /// <summary>
+        /// What a game does with the craft on the drawing board when everybody goes back. Answers its file, or null when nothing is saved.
+        /// </summary>
+        internal static object SaveUnfinished()
+        {
+            var craft = KscBuildingSystem.Singleton.UnfinishedCraft;
+            var began = DateTime.UtcNow.AddSeconds(-1);
+            AccessTools.Method(typeof(Homecoming), "SaveUnfinishedCraft").Invoke(null, null);
+            var file = $"{ShipConstruction.GetShipsPathFor(HighLogic.SaveFolder, EditorFacility.VAB)}Unfinished {craft?.GetValue("ship")}.craft";
+            return craft != null && System.IO.File.GetLastWriteTimeUtc(file) > began
+                ? new Dictionary<string, object> { ["file"] = System.IO.Path.GetFileName(file), ["parts"] = ConfigNode.Load(file).GetNodes("PART").Length } : null;
+        }
+
+        /// <summary>What all players of an agency share, and a change in one of the windows changes.</summary>
+        internal static object Career() => new Dictionary<string, object>
+        {
+            ["funds"] = Math.Round(Funding.Instance.Funds), ["science"] = Math.Round(ResearchAndDevelopment.Instance.Science, 1),
+            ["crew"] = HighLogic.CurrentGame.CrewRoster.Crew.Select(k => k.name).OrderBy(n => n).ToList(),
+            ["techs"] = AssetBase.RnDTechTree.GetTreeTechs().Select(t => t.techID)
+                .Where(t => ResearchAndDevelopment.GetTechnologyState(t) == RDTech.State.Available).OrderBy(t => t).ToList(),
+        };
+
+        /// <summary>Hires the first applicant with the button in the window, and answers who it is.</summary>
+        internal static object Hire()
+        {
+            var window = Object.FindObjectOfType<AstronautComplex>();
+            var applicant = window.ScrollListApplicants.GetUilistItemAt(0);
+            var name = applicant.GetComponent<CrewListItem>().GetCrewRef().name;
+            AccessTools.Method(typeof(AstronautComplex), "HireRecruit").Invoke(window, new object[] { window.ScrollListApplicants, window.ScrollListAvailable, applicant });
+            return name;
+        }
+
+        /// <summary>Researches the cheapest technology in the window that can be researched, and gets the science for it first. Answers its name and cost.</summary>
+        internal static object Study()
+        {
+            var next = RDController.Instance.nodes.Where(n => !n.IsResearched && n.parents.All(p => p.parent.node.IsResearched)).OrderBy(n => n.tech.scienceCost).First().tech;
+            ResearchAndDevelopment.Instance.AddScience(next.scienceCost + 1, TransactionReasons.Cheating);
+            if (next.ResearchTech() != RDTech.OperationResult.Successful) throw new InvalidOperationException("KSP refused " + next.techID);
+            return new object[] { next.techID, next.scienceCost };
+        }
 
         internal static object SetLevel(string[] args)
         {

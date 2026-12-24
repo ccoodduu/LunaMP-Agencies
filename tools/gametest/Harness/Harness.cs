@@ -184,6 +184,10 @@ namespace LmpTestHarness
             _verbs["built"] = _ => BuildingCommands.Built();
             _verbs["buildinglevel"] = BuildingCommands.SetLevel;
             _verbs["demolish"] = BuildingCommands.Demolish;
+            _verbs["saveunfinished"] = _ => BuildingCommands.SaveUnfinished();
+            _verbs["careerofall"] = _ => BuildingCommands.Career();
+            _verbs["hire"] = _ => BuildingCommands.Hire();
+            _verbs["study"] = _ => BuildingCommands.Study();
             _verbs["godoor"] = BuildingCommands.GoToDoor;
             _verbs["doors"] = BuildingCommands.Doors;
             _verbs["update"] = UpdateCommands.Run;
