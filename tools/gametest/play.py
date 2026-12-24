@@ -9,6 +9,7 @@ import json
 import random
 import re
 import time
+import traceback
 from collections import Counter
 
 CRAFTS = {"flea": "VAB/Jumping Flea.craft", "station": "VAB/Space Station Core.craft", "kx": "VAB/Kerbal X.craft", "rover": "SPH/Prospector Rover.craft",
@@ -17,7 +18,8 @@ SITES = {"LaunchPad": (-0.0972, -74.5577), "Runway": (-0.0486, -74.7244)}
 STANDS = {"PRELAUNCH", "LANDED", "SPLASHED"}
 SAFE_TO_LEAVE = STANDS | {"ORBITING", "ESCAPING"}
 FAULTS_UNTIL_THE_END = 4
-EXPECTED_EXCEPTIONS = ()
+EXPECTED_EXCEPTIONS = ("XmlTypeConvertorAttribute", "LmpBrokenMod")  # in every game, and in the mod that is broken on purpose
+TOO_MANY_EXCEPTIONS = 20  # KSP throws some of its own. In every frame they are a fault, and those from LMP always
 
 kit = None  # the module gametest
 MOVES = {}
@@ -774,7 +776,7 @@ class Play:
         self.labels, self.made = {}, Counter()
         self.away, self.dead = set(), {}
         self.saved, self.launched = None, {}  # the world at the last quicksave, and before the launch of a vessel
-        self.logs, self.exceptions, self.known = {}, {}, set()
+        self.logs, self.exceptions, self.known, self.known_exceptions = {}, {}, set(), set()
         self.world, self.seen, self.views = {"vessels": {}}, {}, {}
         self.taken_sites, self.number, self.dice = [], 0, random.Random(0)
         self.memory, self.trace, self.slowest = {}, [], []
@@ -900,12 +902,14 @@ class Play:
         found += [f"{k} is in {count} places on the server" for k, count in places.items() if count > 1]
         teams = {}
         for player, view in seen.items():
-            if view and view["world"]["career"]:
-                teams.setdefault(view["agency"], []).append((player, view["world"]["career"]))
+            if view and (career := view["world"]["career"]):
+                # KSP says who reached a milestone, with or without a crew, only after the next loading screen.
+                career = {**career, "milestones": career["milestones"] and {path: state.split(",")[0] for path, state in career["milestones"].items()}}
+                teams.setdefault(view["agency"], []).append((player, career))
         for (one, mine), *others in teams.values():
             for other, theirs in others:
                 for key in ("technologies", "milestones", "contracts", "buildings"):
-                    if mine[key] != theirs[key]:
+                    if mine[key] is not None and theirs[key] is not None and mine[key] != theirs[key]:
                         found.append(f"{one} and {other} have other {key}: {compare(mine[key], theirs[key])}")
         return sorted(found)
 
@@ -947,7 +951,7 @@ class Play:
         return found
 
     def new_exceptions(self):
-        """Kinds of exceptions in the log of a game, or errors of the server, that were not there before this step."""
+        """Exceptions in the log of a game that LMP has a part in or that do not end, and errors of the server. Each kind once."""
         found = []
         for name, log in [*((game.name, game.log) for game in self.games.values()), ("server", kit.server.log)]:
             if name in self.dead or not log.exists():
@@ -959,14 +963,19 @@ class Play:
             text = text[:text.rfind(b"\n") + 1]
             self.logs[name] = start + len(text)
             text = text.decode(errors="replace")
-            blocks = re.findall(r"^\[EXC [^\]]*\] (.*\n(?:(?!\[\w{3} \d).*\n){0,3})", text, re.M) if name != "server" else \
+            blocks = re.findall(r"^\[EXC [^\]]*\] (.*\n(?:(?!\[\w{3} \d).*\n)*)", text, re.M) if name != "server" else \
                 re.findall(r"^(\[[\d:]+\]\[(?:Error|Fatal|Exception).*)$", text, re.M)
+            counts = Counter()
             for block in blocks:
-                kind = re.sub(r"[0-9a-f]{8}-[0-9a-f-]{27}|0x[0-9a-f]+|\d+", "#", block)
-                kind = f"{'server' if name == 'server' else 'game'}: " + " | ".join(line.strip() for line in kind.splitlines() if line.strip())[:400]
+                kind = re.sub(r"[0-9a-f]{8}-[0-9a-f-]{27}|0x[0-9a-f]+|(?<=<)[0-9a-f]{32}(?=>)|\d+", "#", block)
+                kind = f"{'server' if name == 'server' else 'game'}: " + " | ".join(line.strip() for line in kind.splitlines()[:5] if line.strip())[:500]
+                if any(re.search(known, block) for known in EXPECTED_EXCEPTIONS):
+                    continue
+                counts[kind] += 1
                 self.exceptions.setdefault(kind, []).append((self.number, name))
-                if len(self.exceptions[kind]) == 1 and not any(re.search(known, kind) for known in EXPECTED_EXCEPTIONS):
-                    found.append(f"a new kind of exception, {name}: {kind}")
+                if kind not in self.known_exceptions and (name == "server" or "Lmp" in block or counts[kind] == TOO_MANY_EXCEPTIONS):
+                    self.known_exceptions.add(kind)
+                    found.append(f"an exception, {name}: {kind}")
         return found
 
     # Steps
@@ -1125,7 +1134,8 @@ def run(gametest, games, what):
             try:
                 found = play.step(moves)
             except Exception as error:
-                found = [f"{'-'.join(moves)}: {type(error).__name__}: {error}"]
+                where = "" if isinstance(error, TimeoutError) else traceback.format_exc()[-800:]
+                found = [f"{'-'.join(moves)}: {type(error).__name__}: {error}", *([where] if where else [])]
                 print(f"  {play.number:3} {played[-1]}", flush=True)
                 ends = True
             else:
