@@ -5021,10 +5021,13 @@ def buildings(games):
             raise AssertionError(f"{watcher.name} took the kerbal of {visitor.name}: {see(watcher, mine)}")
         watcher.send("switch", theirs, "force")  # KSP often refuses to leave the kerbal of another player: it counts as moving
         wait(f"{watcher.name} has its own kerbal again", 10, lambda: active(watcher)["id"] == theirs and active(watcher)["control"] == f"Player{watcher.name}", watcher)
+        stood = active(watcher)
         left = time.time()
         visitor.send("leavebuilding")
         came_out(visitor, watcher, mine, place, fuel)
         print(f"     back at the door of {building} after {time.time() - left:.0f} s")
+        if meters(active(watcher), stood) > 0.5:
+            raise AssertionError(f"{watcher.name} was moved {meters(active(watcher), stood):.0f} m when {visitor.name} came out")
 
 
 def goes_on_with(game, kerbal):
