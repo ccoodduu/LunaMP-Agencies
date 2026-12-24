@@ -7827,6 +7827,10 @@ def random_three(games, what="1-25"):
     random_play(games, what)
 
 
+def compare_marker(games):
+    pass
+
+
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, claw_slow_line, dock_slow_line,
     rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
@@ -7840,6 +7844,7 @@ SCENARIOS = {f.__name__: f for f in (
     revert_to_launch, revert_beside, revert_with_tooling, doors, buildings, buildings_unpaid, leave_buildings, while_in_vab,
     stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, career_lasts, random_play, random_three, other_mods,
     speed_alone, speed_station, speed_ground, speed_three, speed_hundred, speed_voice, speed_windows, garbage, ladder_end)}
+SCENARIOS["compare"] = compare_marker
 
 
 def scenario(name):
@@ -7939,7 +7944,43 @@ def run(names, instances, mods, headless, screenshots_of, source, zips, game_mod
     return failed
 
 
+PLAIN, BEFORE = "195c6529f5f47061eff1c11b3cd41f62b85e7d97", "b6dd44a2df54219fee44e010ba3673c1b7c5ffb6"  # of the branches test/plain-speed and test/before-speed
+COMPARED = ((PLAIN, "speed_alone speed_station speed_hundred"), (BEFORE, "speed_station speed_hundred speed_voice"),
+            (None, "speed_alone speed_station speed_hundred speed_voice"), (BEFORE, "speed_station speed_hundred speed_voice"),
+            (None, "speed_station speed_hundred speed_voice"))
+MINUTES = 68  # remote.py ends a run after 90, and then nothing of it is sent
+
+
+def compare():
+    """Plain LunaMultiplayer, ours without the speed work and ours, in turns on one machine, so that the numbers fit together."""
+    target, began = REPO / "tools/gametest/runs" / datetime.now().strftime("%Y%m%d-%H%M%S-compared"), time.time()
+    target.mkdir(parents=True)
+    print("run", target, flush=True)  # the logs of the first run named are sent
+    failed = 0
+    for number, (commit, scenarios) in enumerate(COMPARED):
+        name = {PLAIN: "plain", BEFORE: "before", None: "now"}[commit]
+        if time.time() - began > MINUTES * 60:
+            print(f"no time for {name}")
+            break
+        folder = REPO.parent / f"gametest-{name}" if commit else REPO
+        if commit:
+            if not folder.exists():
+                subprocess.run(["git", "worktree", "add", "--detach", str(folder), commit], cwd=REPO, check=True)
+            subprocess.run(["git", "checkout", "-q", "--force", "--detach", commit], cwd=folder, check=True)
+            for libraries in ("KSPLibraries", "KSPRuntime", "Nuget"):
+                shutil.copytree(REPO / "External" / libraries, folder / "External" / libraries, dirs_exist_ok=True)
+        print(f"{number} {name}, {(time.time() - began) / 60:.0f} minutes", flush=True)
+        before = set((folder / "tools/gametest/runs").glob("*"))
+        failed |= subprocess.run([sys.executable, "tools/gametest/gametest.py", "run", "connect", *scenarios.split()], cwd=folder).returncode
+        for made in set((folder / "tools/gametest/runs").glob("*")) - before:
+            if (made / "speed.json").exists():
+                shutil.copy2(made / "speed.json", target / f"{number}-{name}.speed.json")
+    sys.exit(failed)
+
+
 def main():
+    if "compare" in sys.argv and "--check" not in sys.argv:
+        compare()
     parser = argparse.ArgumentParser()
     parser.add_argument("command", choices=["setup", "run"])
     parser.add_argument("scenarios", nargs="*")
