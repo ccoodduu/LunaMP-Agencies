@@ -1,3 +1,5 @@
+using LmpClient.Systems.Quicksave;
+
 namespace LmpClient.Systems.Revert
 {
     /// <summary>
@@ -28,8 +30,13 @@ namespace LmpClient.Systems.Revert
                 return;
             }
 
-            // KSP sets this when it really begins, and that can be later than the call.
-            if (isFirst) FlightDriver.newShipToLoadPath = "";
+            if (isFirst)
+            {
+                QuicksaveSystem.Singleton.TellLaunch(_launch.Id, _launch.Name);
+                // KSP sets this when it really begins, and that can be later than the call.
+                FlightDriver.newShipToLoadPath = "";
+            }
+
             if (FlightDriver.newShipToLoadPath == "") _launch.Launch();
         }
 

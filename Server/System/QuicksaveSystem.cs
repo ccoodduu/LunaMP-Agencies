@@ -27,7 +27,7 @@ namespace Server.System
         private static readonly TimeSpan BetweenSaves = TimeSpan.FromSeconds(10);
         private static readonly TimeSpan PatienceForPlaces = TimeSpan.FromSeconds(3);
         /// <summary>A launch costs funds and crew as soon as the game has loaded the flight, and the save must be before that.</summary>
-        private static readonly TimeSpan PatienceAtLaunch = TimeSpan.FromSeconds(1), LoadingAFlight = TimeSpan.FromSeconds(5);
+        private static readonly TimeSpan PatienceAtLaunch = TimeSpan.FromSeconds(1);
         /// <summary>Who comes back later than this wants to play something else.</summary>
         private static readonly TimeSpan PlacesAreGoodFor = TimeSpan.FromMinutes(10);
 
@@ -75,6 +75,7 @@ namespace Server.System
                     break;
                 case QuicksaveAction.Launch when GameplaySettings.SettingsStore.CanRevert:
                     var (launch, craft) = (request.Id, request.Craft); // The message goes back into its pool
+                    LaunchesUnderWay.Announce(player);
                     _ = Task.Run(() => SaveLaunchAsync(player, launch, craft));
                     break;
                 case QuicksaveAction.Revert when GameplaySettings.SettingsStore.CanRevert:
@@ -89,12 +90,16 @@ namespace Server.System
             }
         }
 
-        public static void Leave(ClientStructure client) => Change(() =>
+        public static void Leave(ClientStructure client)
         {
-            if (!Vote.Leave(client.PlayerName)) return false;
-            LastPlayed.Now(client.PlayerName);
-            return true;
-        });
+            LaunchesUnderWay.Forget(client.PlayerName);
+            Change(() =>
+            {
+                if (!Vote.Leave(client.PlayerName)) return false;
+                LastPlayed.Now(client.PlayerName);
+                return true;
+            });
+        }
 
         public static async Task RunAsync(CancellationToken token)
         {
@@ -142,16 +147,17 @@ namespace Server.System
         /// <summary>
         /// The server only knows where a vessel was up to some seconds ago, and not at all where the players are. So the games tell it.
         /// </summary>
-        /// <param name="launching">A player whose game is loading and may not answer</param>
+        /// <param name="launching">The player whose launch this is for. There is no time to wait for games that load a flight.</param>
         private static async Task<PointInfo> AskGamesAsync(string madeBy, TimeSpan patience, string launching = null)
         {
+            LaunchesUnderWay.Wait(launching);
             var id = Interlocked.Increment(ref _captureId);
             var captured = Captures[id] = new ConcurrentDictionary<string, (PlayerPlace Place, double Time)>();
             var message = ServerContext.ServerMessageFactory.CreateNewMessageData<QuicksaveCaptureMsgData>();
             message.Id = id;
             MessageQueuer.SendToAllClients<QuicksaveSrvMsg>(message);
             var asked = Stopwatch.StartNew();
-            string[] Missing() => Players.Where(p => p != launching && !captured.ContainsKey(p)).ToArray();
+            string[] Missing() => Players.Where(p => !captured.ContainsKey(p) && !(launching != null && LaunchesUnderWay.IsLoading(p))).ToArray();
             while (asked.Elapsed < patience && (Missing().Length > 0 || VesselDataUpdater.IsBusy)) await Task.Delay(20);
             Captures.TryRemove(id, out _);
             if (Missing().Length > 0) LunaLog.Debug($"The save does not know where {string.Join(", ", Missing())} was");
@@ -182,10 +188,11 @@ namespace Server.System
         {
             try
             {
-                var asked = Stopwatch.StartNew();
+                // After a revert the same launch comes once more, and the old point is still right.
+                if (RestorePointSystem.BeforeLaunch(player, launch) != null) return;
                 var about = await AskGamesAsync(player, PatienceAtLaunch, player);
                 about.Launch = launch;
-                RestorePointSystem.Save(RestorePoint.LaunchOf(craft, player), about: about, startIn: LoadingAFlight - asked.Elapsed);
+                RestorePointSystem.Save(RestorePoint.LaunchOf(craft, player), about: about, launching: player);
             }
             catch (Exception e)
             {

@@ -69,10 +69,10 @@ namespace Server.RestorePoints
 
         /// <summary>Saves the present. Returns null, and says why, when that is not possible.</summary>
         /// <param name="about">What the server cannot know, or null</param>
-        /// <param name="startIn">The present counts only for this long</param>
-        internal static RestorePoint Save(string reason, string name = null, RestorePoint keep = null, PointInfo about = null, TimeSpan? startIn = null)
+        /// <param name="launching">The player whose launch this is for, or null. It is no use with anything of that launch in it.</param>
+        internal static RestorePoint Save(string reason, string name = null, RestorePoint keep = null, PointInfo about = null, string launching = null)
         {
-            var asked = Stopwatch.StartNew();
+            LaunchesUnderWay.Wait(launching);
             about ??= new PointInfo { MadeBy = "server", UniversalTime = double.NaN };
             var time = about.UniversalTime;
             return Save(reason, name, keep, write =>
@@ -86,10 +86,10 @@ namespace Server.RestorePoints
                 {
                     lock (AgencyStore.BackupLock)
                     {
-                        if (asked.Elapsed > startIn) throw new TimeoutException($"the server was busy for {asked.Elapsed.TotalSeconds:F0} seconds");
                         about.UniversalTime = TimeInTheAir() ?? (double.IsNaN(time) ? TimeSystem.UniversalTime : time);
                         about.Vessels = VesselStoreSystem.CurrentVessels.Count;
                         write(about, file => file == AgencyLaunchSiteStore.MapFilePath ? launchSites : FileHandler.ReadFileIfExists(file));
+                        if (launching != null && !LaunchesUnderWay.IsBefore(launching)) throw new InvalidOperationException("it would have half a launch in it");
                     }
                 });
             });

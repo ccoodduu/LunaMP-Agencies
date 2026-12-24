@@ -110,6 +110,8 @@ namespace Server.Message
         {
             var data = (VesselRemoveMsgData)message;
             if (CouplingSystem.IsWaiting(data.VesselId)) return;
+            // A launch recovers what stands in its way.
+            LaunchesUnderWay.PieceComes(client.PlayerName);
             // Authorization is checked per id under the removal gate; every mode removes through the central service.
             VesselRemovalService.Remove(new[] { data.VesselId }, data.Reason, VesselRemovalMode.Ordinary, client, new VesselRemovalOptions
             {
@@ -154,7 +156,13 @@ namespace Server.Message
         {
             var msgData = (VesselProtoMsgData)message;
             // A throw after the split committed still answers failure: the client reconnects into the committed state.
-            try { HandleVesselProto(client, message); }
+            try
+            {
+                var isNew = !VesselStoreSystem.VesselExists(msgData.VesselId);
+                if (isNew) LaunchesUnderWay.PieceComes(client.PlayerName);
+                HandleVesselProto(client, message);
+                if (isNew) LaunchesUnderWay.VesselIsThere(client.PlayerName);
+            }
             catch (Exception e)
             {
                 // A failed send must not mask the original exception.

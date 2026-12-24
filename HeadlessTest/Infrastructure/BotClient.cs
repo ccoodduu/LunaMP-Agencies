@@ -239,7 +239,7 @@ internal sealed class BotClient : IAsyncDisposable
         d.ScienceSubject = new ScienceSubjectInfo { Id = id, Data = bytes, NumBytes = bytes.Length };
     });
     public IReadOnlyList<Guid> UnreadContracts { get { lock (_gate) { ThrowIfFaulted(); return _pending.OfType<ContractsSnapshot>().SelectMany(c => c.Contracts).ToArray(); } } }
-    public void SendFunds(double funds) => Send<ShareProgressCliMsg, ShareProgressFundsMsgData>(d => { d.Funds = funds; d.Reason = "Headless"; });
+    public void SendFunds(double funds, string reason = "Headless") => Send<ShareProgressCliMsg, ShareProgressFundsMsgData>(d => { d.Funds = funds; d.Reason = reason; });
     public void SendMilestone(string id, string text) => Send<ShareProgressCliMsg, ShareProgressAchievementsMsgData>(d =>
     {
         d.Id = id;

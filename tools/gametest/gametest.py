@@ -2483,7 +2483,7 @@ def quicksave_alone(games):
     join(other)
 
 
-def press_revert(game, games, button, answer="Accept", late=None):
+def press_revert(game, games, button, answer="Accept", late=None, meanwhile=None):
     """The player of the game presses KSP's button, and the others answer."""
     where = game.send("revert", button)
     for other in games:
@@ -2494,7 +2494,7 @@ def press_revert(game, games, button, answer="Accept", late=None):
     if answer == "Decline":
         wait(f"{game.name} hears no", 10, lambda: game.send("goback")["state"] == "Idle", game)
         return None
-    return come_back(games, late)
+    return come_back(games, late, meanwhile)
 
 
 def point_of(launch_it):
@@ -2608,6 +2608,61 @@ def revert_to_launch(games):
     if pilot.send("status")["scene"] != "EDITOR" or len(pilot.send("craft")["parts"]) != parts:
         raise AssertionError(f"A is not in the editor with the craft: {pilot.send('status')}")
     careers_are([other], "the launch never happened", funds=start["funds"], kerbals=start["kerbals"])
+
+
+def revert_beside(games):
+    """In a career with one agency, B sits in a rocket on the launch pad when A launches from it, too. A reverts to the launch and is
+    on the pad again while B's game still hangs. Nobody recovers B's rocket. Then B builds in the editor when A reverts once more: B is
+    in the rocket again, and the craft from the editor has a file of its own. Needs --preset sharedbase."""
+    pilot, other = games
+    flea = "VAB/Jumping Flea.craft"
+    folder = next((other.install / "saves").glob("*/Ships/VAB"))
+    last_launched = folder / "Auto-Saved Ship.craft"
+
+    def as_at_the_launch(what):
+        careers_are(games, what, funds=launched["funds"], kerbals=launched["kerbals"])
+        for game in games:
+            there = vessels(game)
+            if len(there) != 2 or there.get(rocket["id"], {}).get("crew") != rocket["crew"] or there[rocket["id"]]["parts"] != rocket["parts"]:
+                raise AssertionError(f"{what} B's rocket {rocket['id']} with {rocket['crew']} is not as before for {game.name}: {crew_and_parts(there)}")
+        if active(other)["id"] != rocket["id"] or active(other)["control"] != f"Player{other.name}":
+            raise AssertionError(f"{what} B does not sit in the rocket: {active(other)}")
+        if active(pilot)["id"] == rocket["id"] or active(pilot)["control"] != f"Player{pilot.name}":
+            raise AssertionError(f"{what} A does not sit in the own rocket: {active(pilot)}")
+
+    with safety_bubble(games, 100):  # the default of the server
+        launch(other, flea, "LaunchPad")
+        rocket = active(other)
+        paid = career(pilot)["funds"]
+        point_of(lambda: launch(pilot, flea, "LaunchPad"))
+        wait("the second rocket is paid", 15, lambda: career(other)["funds"] < paid, pilot)
+        launched = career(other)
+        as_at_the_launch("after the launch")
+
+        def launched_before_the_other_is_back():
+            if (state := active(pilot))["situation"] not in ("PRELAUNCH", "LANDED"):
+                raise AssertionError(f"A is not on the pad: {state}")
+            if (beside := vessels(pilot).get(rocket["id"])) is None or beside["control"]:
+                raise AssertionError(f"B's rocket is gone, or B is in it already: {beside}")
+            print("     A is on the pad again, and B is still on the way")
+
+        press_revert(pilot, games, "launch", late=other, meanwhile=launched_before_the_other_is_back)
+        as_at_the_launch("on the pad again")
+
+        to_space_center(other)
+        other.send("craftload", flea)
+        other.until("the editor", 60, lambda s: s["scene"] == "EDITOR" and s["sceneAge"] > 3)
+        wait("the craft is in the editor", 30, lambda: other.send("craft")["parts"], other)
+        other.send("craftname", "Half a rocket")
+        before = last_launched.read_bytes() if last_launched.exists() else None
+        press_revert(pilot, games, "launch")
+        as_at_the_launch("after B was in the editor")
+        offers_to_revert(other)
+        unfinished = folder / "Unfinished Half a rocket.craft"
+        if not unfinished.exists() or len(re.findall(r"(?m)^PART", unfinished.read_text("utf-8-sig"))) != rocket["parts"]:
+            raise AssertionError(f"B's unfinished craft is not saved: {[file.name for file in folder.glob('*.craft')]}")
+        if (last_launched.read_bytes() if last_launched.exists() else None) != before:
+            raise AssertionError("the last launched craft of B's editor is another one now")
 
 
 def revert_with_tooling(games):
@@ -4994,7 +5049,7 @@ SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, rejoin, restart, warp, bases,
     sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
     seat_and_gone, action_groups, aboard, copilot, board, split, goback, quicksave, quicksave_aboard, quicksave_alone,
-    revert_to_editor, revert_to_launch, revert_with_tooling, fasttime,
+    revert_to_editor, revert_to_launch, revert_beside, revert_with_tooling, fasttime,
     missing_part, fairings, hidden_craft, regroup, presets, same_mods, guests, burns_up, three_meet, three_on_foot, three_warp,
     three_docking, three_aboard, three_agencies, two_against_one, shared_milestones, late_meeting, assemblies, goals, samekerbal,
     spacewalk, props, unheard, onekerbal, board_and_split, steam, steam_password, steam_cold, host_without_lock, host,
