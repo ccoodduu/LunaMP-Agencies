@@ -55,11 +55,12 @@ namespace LmpClient.Systems.SafetyBubble
             if (vessel.isEVA)
                 return false;
 
-            if (vessel.situation > Vessel.Situations.FLYING)
-                return false;
-
             if (SettingsSystem.ServerSettings.SafetyBubbleDistance <= 0)
                 return false;
+
+            //In space KSP does not keep the latitude and longitude up to date. The news that a craft is in space can also come while it is still shown on the launch pad
+            if (vessel.situation > Vessel.Situations.FLYING)
+                return IsInSafetyBubble(vessel.vesselTransform.position, vessel.mainBody);
 
             return IsInSafetyBubble(vessel.latitude, vessel.longitude, vessel.altitude, vessel.mainBody);
         }

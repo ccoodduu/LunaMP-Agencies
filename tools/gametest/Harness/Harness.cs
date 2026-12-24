@@ -103,6 +103,7 @@ namespace LmpTestHarness
             _verbs["sitdown"] = VesselCommands.Board;
             _verbs["leaveseat"] = VesselCommands.LeaveSeat;
             _verbs["seated"] = _ => VesselCommands.Seated();
+            _verbs["situation"] = a => VesselCommands.Find(a[0]).situation = (Vessel.Situations)Enum.Parse(typeof(Vessel.Situations), a[1]);
             _verbs["type"] = a => VesselCommands.Find(a[0]).vesselType = (VesselType)Enum.Parse(typeof(VesselType), a[1]);
             _verbs["rate"] = ClockCommands.Rate;
             _verbs["warpto"] = ClockCommands.WarpTo;

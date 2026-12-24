@@ -2303,6 +2303,10 @@ def pad_in_use(games):
         if active(a)["id"] != ships[0]["id"] or active(a)["control"] != f"Player{a.name}":
             raise AssertionError(f"A did not get back into the craft: {active(a)}")
         nothing_lost("with A back in the craft")
+        a.send("situation", ships[1]["id"], "ORBITING")  # B's news to be in space can arrive before the craft leaves the pad for A
+        time.sleep(1)
+        if see(a, ships[1]["id"])["loaded"]:
+            raise AssertionError("A loaded B's craft, which stands inside A's")
         b.send("orbit", 120)
         wait("B is in orbit", 30, lambda: active(b)["situation"] == "ORBITING" and not active(b)["packed"], b)
         paid[b.name] = b.send("agency")["funds"]
