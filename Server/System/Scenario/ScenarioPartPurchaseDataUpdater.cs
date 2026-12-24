@@ -1,46 +1,49 @@
 using LmpCommon.Message.Data.ShareProgress;
 using LunaConfigNode.CfgNode;
-using Server.Log;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace Server.System.Scenario
 {
     public partial class ScenarioDataUpdater
     {
+        private const string ExperimentalParts = "ExpParts";
+
         /// <summary>
         /// Puts the number of an experimental part, that a contract lends, into a ResearchAndDevelopment scenario
         /// </summary>
         public static void WriteExperimentalPart(ConfigNode scenario, ShareProgressExperimentalPartMsgData experimentalPartMsg)
         {
-            var expPartNode = scenario.GetNode("ExpParts");
-            if (expPartNode == null && experimentalPartMsg.Count > 0)
-            {
-                scenario.AddNode(new ConfigNode("ExpParts", scenario));
-                expPartNode = scenario.GetNode("ExpParts");
-            }
+            var known = scenario.GetNode(ExperimentalParts)?.Value?.GetAllValues().Where(v => v.Key != experimentalPartMsg.PartName).ToList()
+                        ?? new List<CfgNodeValue<string, string>>();
+            if (experimentalPartMsg.Count > 0)
+                known.Add(new CfgNodeValue<string, string>(experimentalPartMsg.PartName, experimentalPartMsg.Count.ToString(CultureInfo.InvariantCulture)));
 
-            var specificExpPart = expPartNode?.Value.GetValue(experimentalPartMsg.PartName);
-            if (specificExpPart == null)
-            {
-                var newVal = new CfgNodeValue<string, string>(experimentalPartMsg.PartName,
-                    experimentalPartMsg.Count.ToString(CultureInfo.InvariantCulture));
+            WriteExperimentalParts(scenario, known);
+        }
 
-                expPartNode?.Value.CreateValue(newVal);
-            }
-            else
-            {
-                if (experimentalPartMsg.Count == 0)
-                {
-                    expPartNode?.Value.RemoveValue(experimentalPartMsg.PartName);
-                    LunaLog.Debug($"Removing experimental part: {experimentalPartMsg.PartName}");
-                }
-                else
-                    specificExpPart.Value = experimentalPartMsg.Count.ToString(CultureInfo.InvariantCulture);
-            }
+        /// <summary>
+        /// Older servers wrote a part named dummyPart when there was none, and a count of zero. KSP cannot read the first and takes the second for
+        /// a part that may be used
+        /// </summary>
+        public static void MigrateExperimentalParts(ConfigNode scenario)
+        {
+            var parts = scenario.GetNode(ExperimentalParts)?.Value?.GetAllValues();
+            if (parts != null && parts.Any(IsNoPart)) WriteExperimentalParts(scenario, parts.Where(v => !IsNoPart(v)).ToList());
+        }
 
-            if (expPartNode?.Value.GetAllValues().Count == 0)
-                expPartNode.Value.CreateValue(new CfgNodeValue<string, string>("dummyPart", "0"));
-                // Create a dummy part - LMP treats empty expPartsNode as null, which causes creating a new one
+        private static bool IsNoPart(CfgNodeValue<string, string> part) => part.Key == "dummyPart" || part.Value == "0";
+
+        /// <summary>KSP has no node when there is no such part</summary>
+        private static void WriteExperimentalParts(ConfigNode scenario, List<CfgNodeValue<string, string>> parts)
+        {
+            scenario.RemoveNode(ExperimentalParts);
+            if (parts.Count == 0) return;
+
+            var node = new ConfigNode(ExperimentalParts, scenario);
+            foreach (var part in parts) node.CreateValue(new CfgNodeValue<string, string>(part.Key, part.Value));
+            scenario.AddNode(node);
         }
     }
 }

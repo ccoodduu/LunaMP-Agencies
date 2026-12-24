@@ -45,9 +45,20 @@ public class AgencyCareerTest
             AssertBought(true, await CareerAsync(bot, token), bot.Name);
         }
 
-        buyer.SendExperimentalPart("solidBooster.v2", 0);
-        await member.WaitForAsync<ProgressSnapshot>(p => p.Kind == "experimental part", token);
-        StringAssert.DoesNotMatch((await CareerAsync(member, token))["ResearchAndDevelopment"], new Regex("solidBooster.v2"));
+        // KSP cannot read a list of these parts with anything else in it, and takes a count of zero for a part that may be used.
+        async Task<string> PartsAsync(string part, int count)
+        {
+            buyer.SendExperimentalPart(part, count);
+            await member.WaitForAsync<ProgressSnapshot>(p => p.Kind == "experimental part", token);
+            return Regex.Match((await CareerAsync(member, token))["ResearchAndDevelopment"], @"ExpParts\s*\{([^}]*)\}").Groups[1].Value.Trim();
+        }
+
+        Assert.AreEqual("solidBooster.v2 = 3", await PartsAsync("solidBooster.v2", 3));
+        StringAssert.Matches(await PartsAsync("liquidEngine", 1), new Regex(@"^solidBooster\.v2 = 3\s+liquidEngine = 1$"));
+        Assert.AreEqual("liquidEngine = 1", await PartsAsync("solidBooster.v2", 0));
+        Assert.AreEqual("", await PartsAsync("liquidEngine", 0));
+        Assert.AreEqual("", await PartsAsync("liquidEngine", 0));
+        Assert.IsFalse((await CareerAsync(member, token))["ResearchAndDevelopment"].Contains("ExpParts"));
     }
 
     [TestMethod]
@@ -85,10 +96,10 @@ public class AgencyCareerTest
         var start = (await a.ConnectAsync(server.Port, token)).Agencies.Single().Funds;
         await b.ConnectAsync(server.Port, token);
 
-        a.SendFunds(-20878, "VesselRollout");
+        a.SendFunds(-8878, "VesselRollout");
         b.SendFunds(-6894, "VesselRollout");
         a.SendFunds(4800, "Progression");
-        var total = start - 20878 - 6894 + 4800;
+        var total = start - 8878 - 6894 + 4800;
         foreach (var (bot, changes) in new[] { (a, 2), (b, 1) })
             await bot.WaitForAsync<ProgressSnapshot>(p => p.Kind == "funds" && p.Total == total && p.Counted == changes, token);
 
