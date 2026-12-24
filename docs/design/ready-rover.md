@@ -3,8 +3,12 @@
 **What the player sees.** On foot at the space center (the launch pad is less than 5 km away) LMP's status window has a button
 *Rover*. It puts KSP's own *Prospector Rover* on the ground 8 m in front of the kerbal. It has two seats, so a friend can come along
 (one of another agency has to be let in, as always).
-Every player has at most one: the button takes the old one away and brings a new one. While somebody uses the old one, the button only
-says so. When the player is back at the space center and nobody uses the rover, it goes away by itself.
+Every player has at most one: the button brings a new one and then takes the old one away. While somebody uses the old one, the button
+only says so. When the player is back at the space center and nobody uses the rover, it goes away by itself. Who goes to another agency
+leaves the rover behind and can get a new one.
+
+It never appears inside the safety bubble of the server around the launch pad and the runway. The other games do not load a craft there,
+so nobody else would see it, or who sits in it. The button then says that this is too close.
 
 *Uses* means: a kerbal sits on it, or another player controls it.
 
@@ -15,6 +19,9 @@ agency of this player, with the usual locks. The client remembers its id in the 
 It goes away by KSP's own recovery, which gives the money back (KSP keeps some percent when it stands far from the pad). So the button
 is no source of money, also when a player recovers the rover by hand. Where agencies pay for their designs (`AgencyTooling`) the
 button is off: there a craft has to go through the editor, and a free one would be a way around it.
+
+**What has to be researched.** Nothing, although its parts are not from the start of the tech tree. It is there to drive around from the
+first minute. It brings nothing that the agency could not have: nobody can take parts off it, and it goes back when it is not used.
 
 **Which messages.** None are new. The rover is sent like a launched vessel and removed like a recovered one.
 

@@ -1,6 +1,7 @@
 using HarmonyLib;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.Lock;
+using LmpClient.Systems.SafetyBubble;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.VesselProtoSys;
 using LmpClient.Utilities;
@@ -45,16 +46,17 @@ namespace LmpClient.Systems.KscWalk
         {
             if (!Available) return;
 
-            if (!TakeAwayIfUnused())
+            var old = OurRover();
+            if (old && IsUsed(old))
             {
                 Tell("Your rover is in use.");
                 return;
             }
 
             var kerbal = FlightGlobals.ActiveVessel;
-            if (!TryFindRoom(kerbal, out var place, out var direction))
+            if (!TryFindRoom(kerbal, out var place, out var direction, out var tooClose))
             {
-                Tell("There is no room for a rover here.");
+                Tell(tooClose ? "Too close to the launch pad or the runway. The others would not see a rover here." : "There is no room for a rover here.");
                 return;
             }
 
@@ -74,6 +76,8 @@ namespace LmpClient.Systems.KscWalk
                 return;
             }
 
+            // Nothing can go wrong from here on, so the player does not end up without any rover.
+            if (old) TakeAway(old);
             if (Funding.Instance) Funding.Instance.AddFunds(-price, TransactionReasons.VesselRollout);
 
             var spot = new GameObject("LMP rover").transform;
@@ -93,25 +97,35 @@ namespace LmpClient.Systems.KscWalk
             VesselProtoSystem.Singleton.MessageSender.SendVesselMessage(rover, true, "Rover at the space center");
         }
 
-        /// <summary>
-        /// Returns false when somebody uses our rover. KSP pays the price back.
-        /// </summary>
-        public static bool TakeAwayIfUnused()
+        public static void TakeAwayIfUnused()
         {
-            var rover = FlightGlobals.FindVessel(SettingsSystem.CurrentSettings.RoverVessel);
-            if (!rover) return true;
-            if (rover.GetCrewCount() > 0 || LockSystem.LockQuery.ControlLockExists(rover.id)
-                || AgencySystem.OwnershipEnabled && !AgencySystem.Singleton.CanControlVessel(rover.id)) return false;
-
-            ShipConstruction.RecoverVesselFromFlight(rover.loaded ? rover.BackupVessel() : rover.protoVessel, HighLogic.CurrentGame.flightState, true);
-            return true;
+            var rover = OurRover();
+            if (rover && !IsUsed(rover)) TakeAway(rover);
         }
 
         /// <summary>
-        /// In front of the kerbal, or else beside or behind it.
+        /// Or null. It stays with the agency when the player goes to another one.
         /// </summary>
-        private static bool TryFindRoom(Vessel kerbal, out Vector3 place, out Vector3 direction)
+        private static Vessel OurRover()
         {
+            var rover = FlightGlobals.FindVessel(SettingsSystem.CurrentSettings.RoverVessel);
+            return rover && (!AgencySystem.OwnershipEnabled || AgencySystem.Singleton.CanControlVessel(rover.id)) ? rover : null;
+        }
+
+        private static bool IsUsed(Vessel rover) => rover.GetVesselCrew().Count > 0 || LockSystem.LockQuery.ControlLockExists(rover.id);
+
+        /// <summary>
+        /// KSP pays the price back.
+        /// </summary>
+        private static void TakeAway(Vessel rover) =>
+            ShipConstruction.RecoverVesselFromFlight(rover.loaded ? rover.BackupVessel() : rover.protoVessel, HighLogic.CurrentGame.flightState, true);
+
+        /// <summary>
+        /// In front of the kerbal, or else beside or behind it. Not in the safety bubble: the other games do not load a craft there.
+        /// </summary>
+        private static bool TryFindRoom(Vessel kerbal, out Vector3 place, out Vector3 direction, out bool tooClose)
+        {
+            tooClose = false;
             var up = (Vector3)kerbal.upAxis;
             var ahead = Vector3.ProjectOnPlane(kerbal.transform.forward, up).normalized;
             foreach (var angle in new[] { 0, 90, -90, 180 })
@@ -119,11 +133,23 @@ namespace LmpClient.Systems.KscWalk
                 direction = Quaternion.AngleAxis(angle, up) * ahead;
                 if (!Physics.Raycast(kerbal.transform.position + direction * MetersAway + up * 10, -up, out var ground, 20, Scenery)) continue;
                 place = ground.point;
+                if (IsInSafetyBubble(place, up, kerbal.mainBody))
+                {
+                    tooClose = true;
+                    continue;
+                }
+
                 if (Vector3.Angle(ground.normal, up) < 15 && !Physics.CheckSphere(place + up * (FreeRadius + 0.3f), FreeRadius, Parts | Scenery | Kerbals)) return true;
             }
 
             place = direction = Vector3.zero;
             return false;
+        }
+
+        private static bool IsInSafetyBubble(Vector3 place, Vector3 up, CelestialBody body)
+        {
+            var side = Vector3.ProjectOnPlane(Vector3.right, up).normalized * FreeRadius;
+            return new[] { 0, 90, 180, 270 }.Any(angle => SafetyBubbleSystem.Singleton.IsInSafetyBubble(place + Quaternion.AngleAxis(angle, up) * side, body));
         }
 
         private static void Tell(string text) => LunaScreenMsg.PostScreenMessage(text, 5, ScreenMessageStyle.UPPER_CENTER);
