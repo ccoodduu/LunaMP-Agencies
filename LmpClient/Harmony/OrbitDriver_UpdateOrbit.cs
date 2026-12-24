@@ -59,7 +59,11 @@ namespace LmpClient.Harmony
                 }
             }
 
-            if (driver.vessel && driver.vessel.rootPart && driver.vessel.rootPart.rb)
+            //The physics of a vessel that was just loaded do not know its speed yet. An orbit without speed is broken, so it keeps the one it came with
+            var speedUnknown = driver.updateMode == OrbitDriver.UpdateMode.UPDATE && driver.orbit.semiMajorAxis != 0 &&
+                               driver.vessel && driver.vessel.velocityD == Vector3d.zero;
+
+            if (!speedUnknown && driver.vessel && driver.vessel.rootPart && driver.vessel.rootPart.rb)
             {
                 if (!offset)
                 {
