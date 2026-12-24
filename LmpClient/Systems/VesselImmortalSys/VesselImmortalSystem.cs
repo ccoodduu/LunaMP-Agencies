@@ -89,6 +89,7 @@ namespace LmpClient.Systems.VesselImmortalSys
                          LockSystem.LockQuery.UpdateLockBelongsToPlayer(vessel.id, SettingsSystem.CurrentSettings.PlayerName) ||
                          !LockSystem.LockQuery.UpdateLockExists(vessel.id);
 
+            if (isOurs && vessel.IsImmortal()) MissingBases.TakeOver(vessel);
             vessel.SetImmortal(!isOurs);
         }
 

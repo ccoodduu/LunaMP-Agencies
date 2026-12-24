@@ -10,6 +10,11 @@ namespace LmpCommon.Agency
         public const int MaxSiteIdLength = 256;
         public const int MaxAssignments = 2048;
         private static readonly string[] SpaceCenterSites = { "LaunchPad", "Runway" };
+        private static readonly string[] OtherSitesOfKsp =
+        {
+            "Cove_Launch_Site", "Crater_Launch_Site", "Desert_Airfield", "Desert_Launch_Site", "GlacierLake_Launch_Site", "Island_Airfield",
+            "MahiMahi_Launch_Site", "Woomerang_Launch_Site"
+        };
         private static readonly Regex KindOfSite = new Regex(@"[\s_-]*(launch[\s_-]?(pad|site)|(rocket|landing)[\s_-]?pad|helipad|pad|runway|airstrip|airfield)[\s_-]*\d*$",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         public static bool IsValidSiteId(string siteId)
@@ -18,7 +23,9 @@ namespace LmpCommon.Agency
             foreach (var character in siteId) if (char.IsControl(character)) return false;
             return true;
         }
-        public static bool IsSpaceCenter(string siteId) => SpaceCenterSites.Contains(siteId);
+
+        /// <summary>Whether an agency can have it for itself with own bases. The sites that come with KSP belong to everybody.</summary>
+        public static bool IsBase(string siteId) => !SpaceCenterSites.Contains(siteId) && !OtherSitesOfKsp.Contains(siteId);
 
         /// <summary>The launch pad and the runway of a base are two sites. They belong together when their names only differ in that.</summary>
         public static string BaseOf(string siteId)
@@ -35,7 +42,7 @@ namespace LmpCommon.Agency
         }
 
         /// <param name="ownBases">
-        /// The sites of the space center belong to everybody, and all others belong to bases: one that nobody owns is open to everybody.
+        /// The sites of KSP belong to everybody, and all others belong to bases: one that nobody owns is open to everybody.
         /// </param>
         /// <param name="firstLaunchClaims">
         /// A site without an owner is open to everybody. Once the LaunchPad and the Runway, the only sites every game has, are
@@ -43,7 +50,7 @@ namespace LmpCommon.Agency
         /// </param>
         public static bool CanLaunch(bool enabled, bool snapshotReady, Guid myAgency, string siteId, IReadOnlyDictionary<string, Guid> assignments, bool firstLaunchClaims = false, bool ownBases = false)
         {
-            if (!enabled || ownBases && IsSpaceCenter(siteId)) return true;
+            if (!enabled || ownBases && !IsBase(siteId)) return true;
             if (!snapshotReady || myAgency == Guid.Empty || !IsValidSiteId(siteId) || assignments == null) return false;
             if (ownBases)
             {

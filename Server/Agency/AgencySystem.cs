@@ -676,7 +676,7 @@ namespace Server.Agency
                     }
                     catch (Exception e) { LunaLog.Error($"[Agency] The craft of '{agency.Name}' could not go to '{next.Name}': {e}"); }
                 }
-                var removal = AgencyLaunchSiteStore.RemoveAgencyAndAssignments(agency.Id);
+                var removal = AgencyLaunchSiteStore.RemoveAgencyAndAssignments(agency.Id, next?.Id ?? Guid.Empty);
                 if (!removal.Success)
                 {
                     LunaLog.Warning($"[Agency] Empty solo agency {agency.Id} retained: {removal.Message}");
@@ -695,6 +695,7 @@ namespace Server.Agency
             // member happened to leave for a solo/new agency during testing.
             // Empty public agencies stick around — an admin must run /deleteagency
             // or the admin-UI Delete action to remove them.
+            if (remaining == 0) AgencyLaunchSiteStore.ReleaseClaims(agency.Id);
             AgencyStore.PersistAgency(agency);
             AgencyNetwork.BroadcastUpsert(agency);
         }

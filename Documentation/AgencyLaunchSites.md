@@ -36,13 +36,15 @@ Assignments are stored in `Universe/AgencyLaunchSites.json`. Changes are saved b
 
 ## Bases of Kerbal Konstructs
 
-`<AgencyOwnBases>true</AgencyOwnBases>` is for groups that live away from the space center. It takes the place of the two settings above: `LaunchPad` and `Runway`
-are open to everybody, and an agency without a base owns the first free one it launches from, with all its sites. The commands above
-still assign and unassign single sites. The guide for players is [Bases.md](Bases.md), the reasons are in the [design note](../docs/design/own-bases.md).
+`<AgencyOwnBases>true</AgencyOwnBases>` is for groups that live away from the space center. It takes the place of the two settings above: `LaunchPad`, `Runway`
+and the other sites of KSP and Making History are open to everybody, and an agency without a base owns the first free one it launches from, with all its
+sites. The commands above still assign and unassign single sites. The guide for players is [Bases.md](Bases.md), the reasons are in the [design note](../docs/design/own-bases.md).
 
 On a server every KK site is open and free, whatever these settings say, because KK keeps its paid opening in the save of each player. Its buttons for that are
 replaced by a notice. A site that an assignment forbids counts as closed. The other facilities of KK are unchanged, but their state is not
 shared or kept: do not store craft in its hangars.
+
+With this setting or with claims a solo player who founds an agency, or joins one that owns no site, brings the own sites along. An agency without members owns none.
 
 KK support is attached when KK is there. With a version whose methods differ, a line in `KSP.log` says so, and launches from its sites are blocked while
 assignments are on.

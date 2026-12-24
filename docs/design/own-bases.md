@@ -11,9 +11,10 @@ everybody has the pack. The server knows no list of bases, as with the [launch s
 
 ## Who owns a base
 
-`AgencyOwnBases`, off by default and in no preset. The launch pad and the runway of the space center belong to everybody. An agency without a base owns
+`AgencyOwnBases`, off by default and in no preset. The sites of KSP and Making History belong to everybody. An agency without a base owns
 the first free one it launches from, with all its sites: `Sunrise LaunchPad` and `Sunrise Runway` are one base because their names only
-differ in the kind of site. A free base is open to everybody. The server stores the claim in `AgencyLaunchSites.json`, as before.
+differ in the kind of site. A free base is open to everybody. The server stores the claim in `AgencyLaunchSites.json`, as before. A solo player takes it along into a new agency, and it ends with the
+last member.
 
 ## The five questions
 
@@ -27,12 +28,14 @@ differ in the kind of site. A free base is open to everybody. The server stores 
 - **A player without the mod** joins and plays. The ground of a base is missing in that game, so a craft on it would fall as soon as the game moves it,
   and everybody would see that. So that game leaves alone what stands on a base it does not have: no control, no update lock, and
   the craft stays on rails. The player reads why. A craft that this player left there on the bare ground is put on the base when a game with the
-  base loads it. `/requiremods` makes KK a rule.
+  base loads it, or at once when such a game is near and takes it over. `/requiremods` makes KK a rule.
 
 ## What KK changes in KSP, and we change back
 
 - It writes its own search for craft on a launch site over KSP's, and over our patch. A launch then recovered the craft of other players on the
-  pad. The same patch is on KK's search now, and a craft far from the site is never found (KSP only compares names).
+  pad, and everything of the own agency within 100 m. The same patch is on KK's search now. At a base only what stands within 30 m of the
+  starting point is in the way. At the space center the name counts, as in KSP, but not for a craft far away (KSP only compares names).
+- A recovery paid back everything at any distance, as soon as a base was nearer than the space center. Now only within 2.5 km of one.
 - Its launch sites were not in the safety bubble. Without both fixes a launch from a base where another player's craft stands fails: the player ends up
   without a craft of their own (`kk_pad_in_use` on `main` before this).
 - A base has no limits for size and mass. In a career it carries as much as the launch pad and runway of the space center.

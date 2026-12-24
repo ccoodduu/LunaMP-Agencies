@@ -38,6 +38,8 @@ namespace Server.Command.Command
         {
             var landed = (vessel.Fields.GetSingle("landed")?.Value ?? string.Empty).ToLower();
             var landedAt = (vessel.Fields.GetSingle("landedAt")?.Value ?? string.Empty).ToLower();
+            //KSC2 is a site of Kerbal Konstructs, on the other side of Kerbin
+            if (landedAt.StartsWith("ksc2") || landedAt.StartsWith("ksc 2")) return false;
             //Not in the middle of the name, as a base elsewhere has a "Sunrise Runway"
             return landed == "true" && landedAt.Contains("ksc") || landedAt.StartsWith("runway") || landedAt.StartsWith("launchpad");
         }

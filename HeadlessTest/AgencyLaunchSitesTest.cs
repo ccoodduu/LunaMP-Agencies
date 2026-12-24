@@ -140,6 +140,7 @@ public class AgencyLaunchSitesTest
         var agencyB = (await b.ConnectAsync(server.Port, token)).MyAgencyId;
 
         ServerPresetsTest.Launch(a, "LaunchPad");
+        ServerPresetsTest.Launch(a, "Desert_Airfield");
         ServerPresetsTest.Launch(a, "Mesa Runway");
         var first = await WaitMap(b, -1, "Mesa Runway", agencyA, token);
         ServerPresetsTest.Launch(b, "Runway");
@@ -152,7 +153,7 @@ public class AgencyLaunchSitesTest
         await a.WaitForAsync<KerbalRosterSnapshot>(_ => true, token);
         await a.DisconnectForReconnectAsync(token);
         CollectionAssert.AreEquivalent(new[] { ("Mesa Runway", agencyA), ("Coast LaunchPad", agencyB) },
-            (await a.ConnectAsync(server.Port, token)).LaunchSites.Select(s => (s.SiteId, s.AgencyId)).ToArray(), "One base for each agency, and the space center stays free");
+            (await a.ConnectAsync(server.Port, token)).LaunchSites.Select(s => (s.SiteId, s.AgencyId)).ToArray(), "One base for each agency, and the sites of KSP stay free");
         server.ThrowIfExited();
     }
 

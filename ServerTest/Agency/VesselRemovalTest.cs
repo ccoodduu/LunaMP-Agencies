@@ -123,6 +123,8 @@ namespace ServerTest.Agency
         [DataRow("LaunchPad", true)]
         [DataRow("Runway", true)]
         [DataRow("KSC_LaunchPad_Platform", true)]
+        [DataRow("KSC2", false)]
+        [DataRow("KSC 2 Runway", false)]
         [DataRow("Sunrise LaunchPad", false)]
         [DataRow("Sunrise Runway", false)]
         [DataRow("", false)]

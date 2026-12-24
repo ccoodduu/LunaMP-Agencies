@@ -82,6 +82,26 @@ namespace LmpCommonTest
         [DataRow("KSC2", "KSC2")]
         public void TheSitesOfABaseShareTheRestOfTheirName(string site, string its) => Assert.AreEqual(its, AgencyLaunchSitePolicy.BaseOf(site));
 
+        [DataTestMethod]
+        [DataRow("LaunchPad", false)]
+        [DataRow("Runway", false)]
+        [DataRow("Cove_Launch_Site", false)]
+        [DataRow("Crater_Launch_Site", false)]
+        [DataRow("Desert_Airfield", false)]
+        [DataRow("Desert_Launch_Site", false)]
+        [DataRow("GlacierLake_Launch_Site", false)]
+        [DataRow("Island_Airfield", false)]
+        [DataRow("MahiMahi_Launch_Site", false)]
+        [DataRow("Woomerang_Launch_Site", false)]
+        [DataRow("Desert LaunchPad", true)]
+        [DataRow("KSC2", true)]
+        public void OwnBases_TheSitesOfKspAreNobodysBase(string site, bool isBase)
+        {
+            Assert.AreEqual(isBase, AgencyLaunchSitePolicy.IsBase(site));
+            var ownedByOther = new Dictionary<string, Guid> { [site] = Guid.NewGuid() };
+            Assert.AreEqual(!isBase, AgencyLaunchSitePolicy.CanLaunch(true, true, Guid.NewGuid(), site, ownedByOther, firstLaunchClaims: true, ownBases: true));
+        }
+
         [TestMethod]
         public void OwnBases_TheSpaceCenterIsOpenAndABaseHasOneOwner()
         {

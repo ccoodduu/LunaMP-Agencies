@@ -53,7 +53,7 @@ namespace LmpClient.Windows.Agency
             GUILayout.BeginVertical(GUI.skin.box);
             GUILayout.Label(Text.Bases);
             var bases = LaunchSiteCatalog.GetSnapshot().Where(site => site.Source == LaunchSiteCatalog.FromKk).Select(site => site.Id).Concat(snapshot.Assignments.Keys)
-                .Where(id => !AgencyLaunchSitePolicy.IsSpaceCenter(id)).GroupBy(AgencyLaunchSitePolicy.BaseOf).OrderBy(b => b.Key, StringComparer.Ordinal)
+                .Where(AgencyLaunchSitePolicy.IsBase).GroupBy(AgencyLaunchSitePolicy.BaseOf).OrderBy(b => b.Key, StringComparer.Ordinal)
                 .Select(b => (Name: b.Key, Owner: AgencyLaunchSitePolicy.OwnerOfBase(b.First(), snapshot.Assignments))).ToArray();
             GUILayout.Label(bases.Length == 0
                 ? Text.NoBases
