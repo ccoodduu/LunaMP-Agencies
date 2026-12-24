@@ -2484,7 +2484,12 @@ def revert_to_editor(games):
     if pilot.send("status")["scene"] != "FLIGHT" or crew[0] not in career(other)["kerbals"] or career(other)["kerbals"][crew[0]] == "Available":
         raise AssertionError("A reverted although B refused")
 
-    expect_clock_stood_still(press_revert(pilot, games, "editor", late=other), saved)
+    pressed = time.time()
+    press_revert(pilot, games, "editor", late=other)
+    later = other.send("status")["ut"] - saved
+    print(f"     {time.time() - pressed:.0f} s later B's clock is {later:.1f} s after the launch")
+    if not 0 <= later < 10:
+        raise AssertionError("the clock did not wait until B was back")
     after, scene = pilot.send("craft"), pilot.send("status")["scene"]
     if scene != "EDITOR" or len(after["parts"]) != len(craft["parts"]) or after["name"] != craft["name"]:
         raise AssertionError(f"in {scene}, and {craft['name']} with {len(craft['parts'])} parts became {after['name']} with {len(after['parts'])}")
