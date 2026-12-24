@@ -6079,20 +6079,20 @@ def host_updates(games):
         join(game)
 
 
-def picture(game, label, window, close=True, **choices):
+def picture(game, label, window, close=True, keep=True, **choices):
     """One window of LMP by itself in the language that is loaded, with the static fields of its class set before. Returns the texts that
-    have no room."""
+    have no room. The pictures are small enough for remote.py."""
     for field, value in choices.items():
         game.send("language", "choose", window, field, value)
     if close:
         game.send("openwindow", window, "true")
     time.sleep(1)
-    name = f"{game.name}_{label}"
-    source = game.harness / f"{name}.png"
-    game.send("language", "picture", name, window, timeout=180)
+    source = game.harness / f"{game.name}_{label}.jpg"
+    game.send("language", "picture", source.stem, window, timeout=180)
     wait(f"{game.name} picture", 180, lambda: source.exists() and source.stat().st_size > 0, game)
     time.sleep(0.5)
-    shutil.copy2(source, game.run_dir)
+    if keep:
+        shutil.copy2(source, game.run_dir)
     if close:
         game.send("openwindow", window, "false")
     looked = game.send("language", "cutoff")
@@ -6106,7 +6106,7 @@ def in_both_languages(game, label, window, **choices):
     if game.headless:
         return
     game.send("language", "load", "English")
-    english = picture(game, f"{label}_english", window, **choices)
+    english = picture(game, f"{label}_english", window, keep=False, **choices)
     game.send("language", "load", "Danish")
     danish = picture(game, label, window, **choices)
     print(f"     {label}: no room for {danish} (English: {english})", flush=True)

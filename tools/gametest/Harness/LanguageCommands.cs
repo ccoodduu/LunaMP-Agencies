@@ -75,7 +75,7 @@ namespace LmpTestHarness
             image.ReadPixels(new Rect(left, bottom, image.width, image.height), 0, 0);
             image.Apply();
             UnityEngine.Rendering.OnDemandRendering.renderFrameInterval = interval;
-            File.WriteAllBytes(Path.Combine(KSPUtil.ApplicationRootPath, "harness", name + ".png"), image.EncodeToPNG());
+            File.WriteAllBytes(Path.Combine(KSPUtil.ApplicationRootPath, "harness", name + ".jpg"), image.EncodeToJPG(60));
             UnityEngine.Object.Destroy(image);
         }
 
