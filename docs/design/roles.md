@@ -14,8 +14,10 @@ The pilot can give parts of the controls to others aboard: an engineer and a nav
 
 - The status window shows the roles. The pilot has a button for each player aboard to give a role or take it back, at any time.
 - A passenger asks for a role as for the controls: the same question, 30 seconds, and the same rule when the pilot does not answer.
-- KSP's own keys, buttons and menus work for the engineer and the navigator. Who walks around with FreeIva cannot use them, as the pilot cannot.
-- Who gets the controls or leaves the vessel has no role any more. When the pilot leaves, the next one flies and the roles stay.
+- KSP's own keys, buttons and menus work for the engineer and the navigator, with the limits that they have for a pilot: KSP shows part menus
+  only from outside, and who walks around with FreeIva has to sit down first.
+- Who gets the controls has no role any more. The same goes for who leaves the vessel, also on an EVA, and for who was aboard a vessel that
+  becomes part of another one when it docks. When the pilot leaves, the next one flies and the roles stay.
 
 ## Who decides
 
@@ -26,11 +28,13 @@ what was pressed, the pilot's game does it and everybody hears of the result as 
 
 - `ControlRequest` and `ControlAnswer` get a field: pilot, engineer or navigator. The server checks an answer as today. A no to a player who has the role takes it back.
 - Two lock types per vessel, `Engineer` and `Navigator`. They reach everybody like the other locks and are free when the player leaves the
-  vessel or the server. The server refuses a player who takes one without the word of the pilot.
+  vessel or the server, or when the player's game reports again after 10 seconds of silence. The server refuses a player who takes one without the word of the pilot.
 - `Order`: from the engineer or navigator to the pilot, reliable and in order. A stage, an action group, a button or a switch in a part menu, a tank,
   an amount to pump, or a target. The server passes it on only from the player with that role, and the pilot's game checks again.
   The target also goes from the pilot to the navigator, so both see the same.
 - `FlightPlan` (see `maneuvers.md`) comes from the navigator instead of the pilot. The pilot's nodes follow it as those of a passenger did.
+  Plans go out twice a second, so whoever hands over the planning sends the newest one first.
+- The pilot's game tells every 2.5 seconds which tanks are open. The engineer's game ignores what was sent before its own switch.
 
 ## A player who joins later
 
