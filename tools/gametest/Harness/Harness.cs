@@ -359,6 +359,7 @@ namespace LmpTestHarness
             var site = args.Length > 1 ? args[1] : "LaunchPad";
             foreach (var old in ShipConstruction.FindVesselsLandedAt(HighLogic.CurrentGame.flightState, site))
                 ShipConstruction.RecoverVesselFromFlight(old, HighLogic.CurrentGame.flightState, true);
+            if (SettingsSystem.ServerSettings.AgencyTooling) craft = Upgraded(craft);
             var manifest = Crew(craft);
             if (args.Length > 2 && int.TryParse(args[2], out var crew)) AboardCommands.FillSeats(manifest, crew);
             else if (args.Length > 2) DlcCommands.Pocket(manifest, args[2]);
@@ -368,6 +369,17 @@ namespace LmpTestHarness
             if (FlightDriver.LaunchSiteName != site && !SettingsSystem.ServerSettings.AgencyTooling) throw new InvalidOperationException("The launch was refused: " +
                 string.Join(" / ", ScreenMessages.Instance.ActiveMessages.Select(m => m.message).ToArray()));
             return manifest.GetAllCrew(false).Select(c => c.name).ToList();
+        }
+
+        /// <summary>
+        /// KSP's window for a launch replaces outdated parts in the file first. The server compares the names with the price list.
+        /// </summary>
+        private static string Upgraded(string craft)
+        {
+            var upgraded = Path.Combine(KSPUtil.ApplicationRootPath, "saves", HighLogic.SaveFolder, Path.GetFileName(craft));
+            KSPUpgradePipeline.Process(ConfigNode.Load(craft), craft, SaveUpgradePipeline.LoadContext.Craft, node => node.Save(upgraded),
+                (option, node) => throw new InvalidOperationException("KSP cannot upgrade the craft"));
+            return upgraded;
         }
 
         internal static VesselCrewManifest Crew(string craft)
