@@ -3,6 +3,7 @@ using LmpClient.Events;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.TimeSync;
+using LmpClient.Systems.VesselCoupleSys;
 using LmpClient.Systems.VesselProtoSys;
 using LmpClient.Systems.Warp;
 using LmpClient.VesselUtilities;
@@ -116,6 +117,9 @@ namespace LmpClient.Systems.VesselPositionSys
         private void HandleVesselUpdates()
         {
             Profiler.BeginSample(nameof(HandleVesselUpdates));
+
+            //The first position of a merged vessel would push the vessel, which is still without the other one here, into that one
+            VesselCoupleSystem.Singleton.HandleReceivedCouplings();
 
             var now = RealTime;
             var rate = WarpSystem.Singleton.SharedWarp.PhysicsRate;
