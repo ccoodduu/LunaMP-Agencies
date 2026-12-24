@@ -1,6 +1,7 @@
 using KSP.UI.Screens;
 using LmpClient.Base;
 using LmpClient.Harmony;
+using LmpClient.Systems.TimeSync;
 using LmpClient.VesselUtilities;
 using LmpCommon.Aboard;
 using LmpCommon.Message.Data.Aboard;
@@ -21,6 +22,11 @@ namespace LmpClient.Systems.Aboard
         /// </summary>
         private readonly Dictionary<string, AboardOrderMsgData> _fields = new Dictionary<string, AboardOrderMsgData>();
         private readonly Dictionary<string, KeyValuePair<AboardOrderMsgData, double>> _pumped = new Dictionary<string, KeyValuePair<AboardOrderMsgData, double>>();
+
+        /// <summary>
+        /// The valves that this player switched, and when
+        /// </summary>
+        private readonly Dictionary<string, KeyValuePair<double, bool>> _valves = new Dictionary<string, KeyValuePair<double, bool>>();
 
         #region Engineer
 
@@ -56,7 +62,14 @@ namespace LmpClient.Systems.Aboard
             var order = Create(OrderKind.Flow, tank.part, null, tank.resourceName);
             order.Value = open.ToString();
             System.MessageSender.SendMessage(order);
+            _valves[$"{order.PartFlightId} {order.Name}"] = new KeyValuePair<double, bool>(TimeSyncSystem.UniversalTime, open);
         }
+
+        /// <summary>
+        /// The pilot tells everybody from time to time which valves are open. What was sent before the order came is old.
+        /// </summary>
+        public bool IsOpen(uint partFlightId, string resource, bool told, double toldAt) =>
+            _valves.TryGetValue($"{partFlightId} {resource}", out var switched) && toldAt < switched.Key + 1 ? switched.Value : told;
 
         public void Pump(PartResource tank, double amount, Part from)
         {
@@ -84,6 +97,7 @@ namespace LmpClient.Systems.Aboard
         {
             _fields.Clear();
             _pumped.Clear();
+            _valves.Clear();
         }
 
         private static AboardOrderMsgData Create(OrderKind kind, Part part = null, PartModule module = null, string name = null)

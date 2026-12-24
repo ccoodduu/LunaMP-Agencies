@@ -1,6 +1,7 @@
 ﻿using System;
 using LmpClient;
 using LmpClient.Extensions;
+using LmpClient.Systems.Aboard;
 using LmpClient.VesselUtilities;
 using LmpCommon.Message.Data.Vessel;
 
@@ -62,8 +63,9 @@ namespace LmpClient.Systems.VesselResourceSys
                     continue;
                 }
 
+                var isOpen = AboardSystem.Singleton.Orders.IsOpen(Resources[i].PartFlightId, Resources[i].ResourceName, Resources[i].FlowState, GameTime);
                 resourceSnapshot.amount = Resources[i].Amount;
-                resourceSnapshot.flowState = Resources[i].FlowState;
+                resourceSnapshot.flowState = isOpen;
 
                 //Using "resourceSnapshot.resourceRef" sometimes returns null so we also try to get the resource from the part...
                 if (resourceSnapshot.resourceRef == null)
@@ -76,7 +78,7 @@ namespace LmpClient.Systems.VesselResourceSys
                         if (foundResource != null)
                         {
                             foundResource.amount = Resources[i].Amount;
-                            foundResource.flowState = Resources[i].FlowState;
+                            foundResource.flowState = isOpen;
                         }
                         else
                         {
@@ -87,7 +89,7 @@ namespace LmpClient.Systems.VesselResourceSys
                 else
                 {
                     resourceSnapshot.resourceRef.amount = Resources[i].Amount;
-                    resourceSnapshot.resourceRef.flowState = Resources[i].FlowState;
+                    resourceSnapshot.resourceRef.flowState = isOpen;
                 }
             }
         }
