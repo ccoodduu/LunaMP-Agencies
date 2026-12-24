@@ -4,6 +4,10 @@ Newest first. One entry per work session.
 
 ## 2026-12-24 — backlog
 
+- The first run of all scenarios after each other at 80 and 200 ms found, besides the maneuver tool below, two faults that players can hit: after an undocking
+  the new vessel could be there twice for the other player, and while an agency had not yet answered a docking request, the magnets already pulled the
+  ships together, so that they could end up inside each other and break. Both are fixed (`undock_at_once`, `guests`: 5 of 16 runs failed before, 12 of 12
+  pass now).
 - KSP's maneuver tool stops a calculation by ending its thread, also when the calculation is over long ago and somebody else works in that thread. In all
   runs it ended three connection attempts, and it could hit the message of another player as well. LMP mends the tool now (`stolen_thread`, which forces
   the fault and fails without the fix).
