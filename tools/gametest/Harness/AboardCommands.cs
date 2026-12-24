@@ -168,7 +168,7 @@ namespace LmpTestHarness
         {
             var questions = UnityEngine.Object.FindObjectsOfType<PopupDialog>().Where(d => d.dialogToDisplay?.name.StartsWith("LmpControlRequest") == true)
                 .OrderBy(d => d.dialogToDisplay.message).ToList();
-            var question = args.Length > 2 ? questions.First(q => q.dialogToDisplay.message.StartsWith(args[2])) : questions.FirstOrDefault();
+            var question = args[0] == "press" && args.Length > 2 ? questions.First(q => q.dialogToDisplay.message.StartsWith(args[2])) : questions.FirstOrDefault();
             switch (args[0])
             {
                 case "ask": AboardSystem.Singleton.Requests.Ask(Role(args, 1)); break;
