@@ -51,6 +51,16 @@ namespace LmpClient.Windows.Status
             GUILayout.EndVertical();
         }
 
+        private static void DrawPlanningButtons()
+        {
+            GUILayout.BeginHorizontal();
+            MarkersWindow.Singleton.Display = GUILayout.Toggle(MarkersWindow.Singleton.Display,
+                new GUIContent(MarkersTexts.Button, MarkersTexts.ButtonTooltip), ToggleButtonStyle);
+            MissionControlWindow.Singleton.Display = GUILayout.Toggle(MissionControlWindow.Singleton.Display,
+                new GUIContent(MissionControlTexts.Button, MissionControlTexts.ButtonTooltip), ToggleButtonStyle);
+            GUILayout.EndHorizontal();
+        }
+
         private static void DrawSharedEditor()
         {
             if (!HighLogic.LoadedSceneIsEditor) return;
@@ -74,16 +84,6 @@ namespace LmpClient.Windows.Status
                 else if (GUILayout.Button(StatusTexts.JoinCraftBtnTxt)) editor.Join(craft);
                 GUILayout.EndHorizontal();
             }
-        }
-
-        private static void DrawPlanningButtons()
-        {
-            GUILayout.BeginHorizontal();
-            MarkersWindow.Singleton.Display = GUILayout.Toggle(MarkersWindow.Singleton.Display,
-                new GUIContent(MarkersTexts.Button, MarkersTexts.ButtonTooltip), ToggleButtonStyle);
-            MissionControlWindow.Singleton.Display = GUILayout.Toggle(MissionControlWindow.Singleton.Display,
-                new GUIContent(MissionControlTexts.Button, MissionControlTexts.ButtonTooltip), ToggleButtonStyle);
-            GUILayout.EndHorizontal();
         }
 
         private static void DrawBottomButtons()

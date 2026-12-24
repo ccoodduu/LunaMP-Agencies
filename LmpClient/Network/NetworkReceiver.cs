@@ -308,11 +308,11 @@ namespace LmpClient.Network
                 case ServerMessageType.Aboard:
                     AboardSystem.Singleton.EnqueueMessage(msg);
                     break;
-                case ServerMessageType.Editor:
-                    SharedEditorSystem.Singleton.EnqueueMessage(msg);
-                    break;
                 case ServerMessageType.Marker:
                     MarkerSystem.Singleton.EnqueueMessage(msg);
+                    break;
+                case ServerMessageType.Editor:
+                    SharedEditorSystem.Singleton.EnqueueMessage(msg);
                     break;
                 case ServerMessageType.Logbook:
                     LogbookSystem.Singleton.EnqueueMessage(msg);

@@ -17,7 +17,7 @@ namespace LmpTestHarness
         private static EditorLogic Editor => EditorLogic.fetch;
         private static SharedEditorSystem Shared => SharedEditorSystem.Singleton;
 
-        public static void Register(Dictionary<string, Func<string[], object>> verbs)
+        public static void Register(Verbs verbs)
         {
             verbs["craft"] = _ => Craft();
             verbs["craftload"] = a => { EditorDriver.StartAndLoadVessel(KSPUtil.ApplicationRootPath + "Ships/" + a[0], EditorFacility.VAB); return null; };
@@ -35,7 +35,7 @@ namespace LmpTestHarness
             verbs["partmove"] = Move;
             verbs["partstrut"] = a => { Find(a[0]).ToggleAutoStrut(); return null; };
             verbs["partfuel"] = Fuel;
-            verbs["share"] = _ => { Shared.Open(); return null; };
+            verbs["shareopen"] = _ => { Shared.Open(); return null; };
             verbs["sharejoin"] = a => { Shared.Join(Shared.Crafts.First(c => c.Players.Contains(a[0]))); return null; };
             verbs["shareleave"] = _ => { Shared.Leave(false); return null; };
         }

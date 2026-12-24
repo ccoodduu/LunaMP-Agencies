@@ -25,7 +25,7 @@ namespace LmpTestHarness
     {
         private static readonly string Dir = Path.Combine(KSPUtil.ApplicationRootPath, "harness");
         private static readonly Dictionary<KeyBinding, (int FirstFrame, float Until)> Held = new Dictionary<KeyBinding, (int, float)>();
-        private readonly Dictionary<string, Func<string[], object>> _verbs = new Dictionary<string, Func<string[], object>>();
+        private readonly Verbs _verbs = new Verbs();
         private static readonly bool OnlyScreenshots = Environment.GetEnvironmentVariable("HARNESS_ONLY_SCREENSHOTS") == "1";
         private static readonly int ShotWidth = int.Parse(Environment.GetEnvironmentVariable("HARNESS_SHOT_WIDTH") ?? "1280");
         private float _nextPoll;
@@ -127,7 +127,7 @@ namespace LmpTestHarness
             _verbs["experiment"] = _ => AboardCommands.Experiment();
             _verbs["stow"] = AboardCommands.Stow;
             _verbs["cargo"] = AboardCommands.Cargo;
-            _verbs["pilotplan"] = AboardCommands.Plan;
+            _verbs["plan"] = AboardCommands.Plan;
             _verbs["namesake"] = AboardCommands.Namesake;
             _verbs["seat"] = AboardCommands.Seat;
             _verbs["decouple"] = AboardCommands.Decouple;
@@ -140,7 +140,7 @@ namespace LmpTestHarness
             _verbs["acceptcontract"] = _ => AgencyCommands.AcceptContract();
             _verbs["paid"] = _ => MilestoneCommands.Paid();
             _verbs["milestones"] = _ => MilestoneCommands.Known();
-            _verbs["reach"] = MilestoneCommands.Report;
+            _verbs["report"] = MilestoneCommands.Report;
             _verbs["revert"] = _ => { FlightDriver.RevertToLaunch(); return null; };
             _verbs["clicksite"] = AgencyCommands.ClickLaunchSite;
             _verbs["createagency"] = AgencyCommands.Create;
@@ -152,14 +152,14 @@ namespace LmpTestHarness
             _verbs["clicked"] = _ => MouseCommands.State;
             _verbs["hiddenparts"] = _ => DlcCommands.HiddenParts();
             _verbs["refusedparts"] = _ => DlcCommands.RefusedParts();
-            _verbs["plan"] = PlanCommands.Plan;
+            _verbs["maneuver"] = PlanCommands.Plan;
             _verbs["plans"] = _ => PlanCommands.State();
             _verbs["map"] = PlanCommands.Map;
             _verbs["target"] = PlanCommands.Target;
             _verbs["marker"] = MarkerCommands.Marker;
             _verbs["markers"] = _ => MarkerCommands.State();
             _verbs["openwindow"] = OpenWindow;
-            _verbs["report"] = MissionCommands.Report;
+            _verbs["flight_report"] = MissionCommands.Report;
             _verbs["flights"] = _ => MissionCommands.Flights();
             _verbs["throttle"] = MissionCommands.Throttle;
             _verbs["drain"] = MissionCommands.Drain;

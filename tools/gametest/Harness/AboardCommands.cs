@@ -73,22 +73,25 @@ namespace LmpTestHarness
         }
 
         /// <summary>
-        /// Puts the kerbal on EVA in front of the hatch of another vessel. Boarding from far away breaks the camera of KSP.
+        /// Puts the kerbal on EVA in front of the hatch of another vessel. Boarding from far away breaks the camera of KSP. Returns the part.
         /// </summary>
         public static object ToHatch(string[] args)
         {
-            var hatch = PartToBoard(args[0]).airlock;
+            var part = PartToBoard(args);
+            var hatch = part.airlock;
             FlightGlobals.ActiveVessel.SetPosition(hatch.position + hatch.forward * 1.5f);
             FlightGlobals.ActiveVessel.SetWorldVelocity(Vector3d.zero);
-            return null;
+            return part.flightID;
         }
 
-        private static Part PartToBoard(string vessel) => FlightGlobals.Vessels.First(v => v.id == new Guid(vessel)).parts
-            .First(p => p.airlock != null && p.protoModuleCrew.Count < p.CrewCapacity);
+        /// <param name="args">The vessel, and the part when it matters. That one can have left with another vessel</param>
+        private static Part PartToBoard(string[] args) => args.Length > 1
+            ? FlightGlobals.Vessels.SelectMany(v => v.parts).First(p => p.flightID == uint.Parse(args[1]))
+            : FlightGlobals.Vessels.First(v => v.id == new Guid(args[0])).parts.First(p => p.airlock != null && p.protoModuleCrew.Count < p.CrewCapacity);
 
         public static object Board(string[] args)
         {
-            var part = PartToBoard(args[0]);
+            var part = PartToBoard(args);
             FlightGlobals.ActiveVessel.evaController.BoardPart(part);
             return part.flightID;
         }
