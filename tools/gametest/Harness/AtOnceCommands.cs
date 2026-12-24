@@ -5,6 +5,8 @@ using System.Reflection;
 using HarmonyLib;
 using LmpClient;
 using LmpClient.Systems.SettingsSys;
+using LmpClient.Systems.VesselPositionSys;
+using LmpCommon.Message.Data.Vessel;
 using UnityEngine;
 
 namespace LmpTestHarness
@@ -55,6 +57,26 @@ namespace LmpTestHarness
             var mun = FlightGlobals.Bodies.First(b => b.name == "Mun");
             FlightGlobals.fetch.SetVesselPosition(mun.flightGlobalsIndex, 0, double.Parse(args[0], System.Globalization.CultureInfo.InvariantCulture), 200, 0, 0, false);
             return null;
+        }
+
+        private static int _standStill;
+
+        /// <summary>
+        /// For so many positions this game says that its vessels stand still in space, as KSP sometimes does right after LMP loaded a vessel again.
+        /// </summary>
+        public static object StandStill(string[] args) => _standStill = int.Parse(args[0]);
+
+        [HarmonyPatch(typeof(VesselPositionMessageSender), "CreateMessageFromVessel")]
+        private static class StandingStill
+        {
+            private static void Postfix(VesselPositionMsgData __result, Vessel vessel)
+            {
+                if (_standStill <= 0 || __result == null) return;
+                _standStill--;
+                __result.Orbit[1] = 1 - 1e-16;
+                __result.Orbit[2] = vessel.orbit.pos.magnitude / 2;
+                __result.Orbit[5] = 3.14159262071702;
+            }
         }
 
         private static bool _wrongName;

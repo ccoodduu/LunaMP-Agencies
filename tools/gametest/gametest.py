@@ -3202,7 +3202,11 @@ def ride_in_a_rover(owner, friend):
     sit_down(friend, second["id"], owner)
     for game in games:
         wait(f"{game.name} sees two kerbals in the rover", 30, lambda: len(game.send("seated")) == 2, game)
+    owner.send("standstill", 100)  # B's game would hang
+    time.sleep(10)
     start = see(owner, second["id"])
+    if meters(start, see(friend, second["id"])) > 1 or f"Vessel {second['id']} has no place" in friend.log.read_text(errors="replace"):
+        raise AssertionError("B sits in a rover that is nowhere")
     with holding(owner, "WHEEL_THROTTLE_UP"):
         time.sleep(4)
     owner.send("hold", "BRAKES", 3)
