@@ -229,7 +229,7 @@ namespace Server.Message
                         }
                     }
                     if(!existing) AgencyVesselMap.RegisterNew(msgData.VesselId,client.AgencyId);
-                    if (AgencyEconomyStore.ToolingEnabled && !AgencyEconomyStore.ValidatePublishedParts(msgData.VesselId, AgencyVesselMap.PartIds(parsed))) { DropVessel(client, msgData, "Split parts do not match the published craft."); return; }
+                    if (AgencyEconomyStore.ToolingEnabled && !AgencyEconomyStore.ValidatePublishedParts(msgData.VesselId, parsed)) { DropVessel(client, msgData, "Split parts do not match the published craft."); return; }
                     // At the actual store write: a crew name leaving a stored craft may be about to board EVA.
                     if (existing) AgencyEconomyStore.RecordCrewDepartures(client, msgData.VesselId, parsed);
                     VesselStoreSystem.CurrentVessels[msgData.VesselId]=parsed;

@@ -458,6 +458,23 @@ namespace ServerTest.Agency
         }
 
         [TestMethod]
+        public void AKerbalThatWalkedOutDoesNotBecomeAnythingElse()
+        {
+            using (var fixture = new AgencyEconomyTest.Fixture())
+            {
+                Hire(fixture, "Ann Kerman");
+                var id = Guid.NewGuid();
+                Assert.IsTrue(WalkOut(fixture, id, Walker(id, 3001, "Ann Kerman"), "Ann Kerman").Success);
+                string Part() => VesselStoreSystem.CurrentVessels[id].Parts.GetAllValues().Single().Fields.GetSingle("name").Value;
+
+                SendProto(fixture.Client, id, Walker(id, 3001, "Ann Kerman", part: "Size3LargeTank"));
+                Assert.AreEqual("kerbalEVAfemale", Part());
+                SendProto(fixture.Client, id, Walker(id, 3001, "Ann Kerman", landed: false));
+                Assert.AreEqual("False", VesselStoreSystem.CurrentVessels[id].Fields.GetSingle("landed").Value, "an ordinary version is taken");
+            }
+        }
+
+        [TestMethod]
         public void NobodyGetsAnythingElseThatWay()
         {
             using (var fixture = new AgencyEconomyTest.Fixture())

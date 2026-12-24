@@ -782,6 +782,19 @@ namespace Server.Agency
             }
         }
 
+        /// <summary>
+        /// Nobody pays for a kerbal that walks out of the space center, so it must also stay a kerbal.
+        /// </summary>
+        public static bool ValidatePublishedParts(Guid id, global::Server.System.Vessel.Classes.Vessel vessel)
+        {
+            lock (AgencyVesselMap.TransactionGate)
+            {
+                if (!ValidatePublishedParts(id, AgencyVesselMap.PartIds(vessel))) return false;
+                var kerbals = _document.Vessels[id].Parts.Where(p => ToolingPolicy.IsKerbal(p.Name)).ToDictionary(p => p.FlightId, p => p.Name);
+                return vessel.Parts.GetAll().All(p => !kerbals.TryGetValue(p.Key, out var name) || p.Value.Fields.GetSingle("name")?.Value == name);
+            }
+        }
+
         private sealed class CrewDeparture { internal Guid Parent; internal string Crew, Actor; internal long Session, Expires; }
         private static readonly List<CrewDeparture> Departures = new List<CrewDeparture>();
         private const int MaxDepartures = 256, DepartureSeconds = 120;
@@ -836,7 +849,7 @@ namespace Server.Agency
         private static void RequireWalker(ClientStructure client, string crew, global::Server.System.Vessel.Classes.Vessel vessel)
         {
             var part = vessel.Parts.GetAllValues().First();
-            if (part.Fields.GetSingle("name")?.Value.StartsWith("kerbalEVA", StringComparison.Ordinal) != true || vessel.Fields.GetSingle("landed")?.Value != "True")
+            if (!ToolingPolicy.IsKerbal(part.Fields.GetSingle("name")?.Value) || vessel.Fields.GetSingle("landed")?.Value != "True")
                 throw new InvalidOperationException("Only a kerbal on the ground can leave the space center on foot.");
             if (!AgencyKerbalStore.Employs(client.AgencyId, crew)) throw new InvalidOperationException("The kerbal does not work for this agency.");
             var carried = part.Modules.GetAllValues().Select(module => module.GetNode("STOREDPARTS")?.Value).Where(stored => stored != null)
