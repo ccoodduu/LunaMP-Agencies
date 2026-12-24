@@ -70,9 +70,11 @@ namespace LmpClient.Systems.VesselUndockSys
         /// </summary>
         public void HandleReceivedUndocks()
         {
-            ReadAndHandleAllReceivedMessages();
+            ReadReceivedUndocks();
             ProcessVesselUndocks();
         }
+
+        public void ReadReceivedUndocks() => ReadAndHandleAllReceivedMessages();
 
         /// <summary>
         /// Removes a vessel from the system

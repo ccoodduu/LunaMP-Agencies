@@ -166,6 +166,13 @@ namespace LmpClient.Systems.VesselProtoSys
             VesselDecoupleSystem.Singleton.VesselDecouples.Values.Any(q => q.Any(d => d.NewVesselId == vesselId || d.VesselId == vesselId && d.GameTime <= gameTime));
 
         /// <summary>
+        /// The vessels from which this one is still to split off here.
+        /// </summary>
+        public static IEnumerable<Guid> ParentsOfWaitingSplits(Guid vesselId) =>
+            VesselUndockSystem.Singleton.VesselUndocks.Where(q => q.Value.Any(u => u.NewVesselId == vesselId)).Select(q => q.Key)
+                .Concat(VesselDecoupleSystem.Singleton.VesselDecouples.Where(q => q.Value.Any(d => d.NewVesselId == vesselId)).Select(q => q.Key));
+
+        /// <summary>
         /// Check vessels that must be loaded
         /// </summary>
         public void CheckVesselsToLoad()
@@ -189,7 +196,7 @@ namespace LmpClient.Systems.VesselProtoSys
                 foreach (var keyVal in VesselProtos)
                 {
                     if (!keyVal.Value.TryPeek(out var vesselProto)) continue;
-                    if (vesselProto.GameTime > TimeSyncSystem.UniversalTime) continue;
+                    if (vesselProto.GameTime > TimeSyncSystem.UniversalTime && !VesselCommon.IsCatchingUp(keyVal.Key)) continue;
                     VesselRemoveSystem.HandleReceivedRemovals();
                     //That can have been this vessel, and what we received of it
                     if (!VesselProtos.ContainsKey(keyVal.Key)) continue;

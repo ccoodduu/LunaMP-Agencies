@@ -20,6 +20,8 @@ namespace LmpClient.Systems.VesselRemoveSys
             if (!VesselCommon.IsSpectating && FlightGlobals.ActiveVessel && FlightGlobals.ActiveVessel.id == msgData.VesselId)
                 return;
 
+            //Otherwise a part that broke off and is gone already would appear later, and stay
+            VesselCommon.CatchUpWith(msgData.VesselId);
             System.KillVessel(msgData.VesselId, msgData.AddToKillList, "Received a vessel remove message from server");
         }
     }

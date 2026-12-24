@@ -80,22 +80,41 @@ namespace LmpClient.VesselUtilities
         }
 
         /// <summary>
-        /// The vessel that becomes ours at this moment
+        /// The vessels for which nothing waits any more at this moment
         /// </summary>
-        internal static Guid TakingOver { get; private set; }
+        private static readonly HashSet<Guid> CatchingUp = new HashSet<Guid>();
+        internal static bool IsCatchingUp(Guid vesselId) => CatchingUp.Contains(vesselId);
 
         /// <summary>
-        /// What the player before us did with a vessel may still wait for the moment that we show of it. Once the vessel is ours nobody looks at
-        /// it any more, and a kerbal who stood up would still sit there. So it happens now.
+        /// Call this before another player than until now gets a vessel. Once it is ours nobody looks at what still waits for it any more, and a
+        /// kerbal who stood up would still sit there. And the clock of another player says nothing about when it should happen.
         /// </summary>
         public static void CatchUpBeforeTakingOver(LockDefinition taken)
         {
-            if (taken.Type != LockType.Control && taken.Type != LockType.Update && taken.Type != LockType.UnloadedUpdate) return;
-            if (taken.PlayerName != SettingsSystem.CurrentSettings.PlayerName || TakingOver != Guid.Empty || !DoVesselChecks(taken.VesselId)) return;
+            if (taken.Type != LockType.Control && taken.Type != LockType.Update && taken.Type != LockType.UnloadedUpdate || !DoVesselChecks(taken.VesselId)) return;
 
-            TakingOver = taken.VesselId;
+            if (taken.PlayerName != SettingsSystem.CurrentSettings.PlayerName)
+            {
+                var owner = LockSystem.LockQuery.GetUpdateLockOwner(taken.VesselId);
+                if (taken.Type == LockType.UnloadedUpdate || owner == null || owner == taken.PlayerName) return;
+            }
+
+            CatchUpWith(taken.VesselId, true);
+        }
+
+        /// <summary>
+        /// What happened to a vessel waits for the moment that we show of it. But some messages take effect at once, for example when the vessel
+        /// is gone. Before that everything else has to happen, also the split that makes the vessel.
+        /// </summary>
+        public static void CatchUpWith(Guid vesselId, bool loadVersions = false)
+        {
+            if (!CatchingUp.Add(vesselId)) return;
             try
             {
+                VesselDecoupleSystem.Singleton.ReadReceivedDecouples();
+                VesselUndockSystem.Singleton.ReadReceivedUndocks();
+                foreach (var parent in VesselProtoSystem.ParentsOfWaitingSplits(vesselId).ToArray()) CatchUpWith(parent);
+
                 VesselUpdateSystem.Singleton.ProcessVesselUpdates();
                 VesselActionGroupSystem.Singleton.ProcessVesselActionGroups();
                 VesselPartSyncFieldSystem.Singleton.ProcessVesselPartSyncs();
@@ -105,14 +124,15 @@ namespace LmpClient.VesselUtilities
                 VesselFairingsSystem.Singleton.ProcessVesselFairings();
                 VesselDecoupleSystem.Singleton.HandleReceivedDecouples();
                 VesselUndockSystem.Singleton.HandleReceivedUndocks();
+                if (loadVersions) VesselProtoSystem.Singleton.LoadReceivedVessels(vesselId);
             }
             catch (Exception e)
             {
-                LunaLog.LogError($"[LMP]: Error applying what still waited for vessel {taken.VesselId}: {e}");
+                LunaLog.LogError($"[LMP]: Error applying what still waited for vessel {vesselId}: {e}");
             }
             finally
             {
-                TakingOver = Guid.Empty;
+                CatchingUp.Remove(vesselId);
             }
         }
 

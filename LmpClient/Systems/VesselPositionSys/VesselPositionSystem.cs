@@ -3,6 +3,7 @@ using LmpClient.Events;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.TimeSync;
+using LmpClient.Systems.VesselProtoSys;
 using LmpClient.Systems.Warp;
 using LmpClient.VesselUtilities;
 using LmpCommon.Message.Data.Vessel;
@@ -10,6 +11,7 @@ using LmpCommon.Time;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.Profiling;
 using Stopwatch = System.Diagnostics.Stopwatch;
@@ -247,10 +249,12 @@ namespace LmpClient.Systems.VesselPositionSys
         }
 
         /// <summary>
-        /// Whether something that happened to a vessel belongs to the moment that we show of it, or to one before.
+        /// Whether something that happened to a vessel belongs to the moment that we show of it, or to one before. Never before the vessel split
+        /// off here: it would find no vessel and be lost.
         /// </summary>
         public static bool IsDue(Guid vesselId, double gameTime) =>
-            vesselId == VesselCommon.TakingOver || gameTime <= (TryGetShownTime(vesselId, out var shownTime) ? shownTime : TimeSyncSystem.UniversalTime);
+            !VesselProtoSystem.ParentsOfWaitingSplits(vesselId).Any() &&
+            (VesselCommon.IsCatchingUp(vesselId) || gameTime <= (TryGetShownTime(vesselId, out var shownTime) ? shownTime : TimeSyncSystem.UniversalTime));
 
         /// <summary>
         /// Removes a vessel from the system

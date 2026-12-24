@@ -70,9 +70,11 @@ namespace LmpClient.Systems.VesselDecoupleSys
         /// </summary>
         public void HandleReceivedDecouples()
         {
-            ReadAndHandleAllReceivedMessages();
+            ReadReceivedDecouples();
             ProcessVesselDecouples();
         }
+
+        public void ReadReceivedDecouples() => ReadAndHandleAllReceivedMessages();
 
         /// <summary>
         /// Removes a vessel from the system
