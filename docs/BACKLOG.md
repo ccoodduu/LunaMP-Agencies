@@ -57,7 +57,7 @@ internet and with the full mod set wait for the PCs (after Christmas); they are 
 33. [x] Common markers and notes on the map and on planets.
 34. [x] Mission control: the data of a flight without being aboard.
 35. [x] A common list of goals and a log of the missions.
-36. [ ] Voice in the game, louder when close.
+36. [x] Voice in the game, louder when close.
 37. [x] A server that always runs: container and guide.
 38. [x] A website to run the server.
 39. [x] Discord messages when somebody is online.

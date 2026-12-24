@@ -95,6 +95,7 @@ namespace LmpCommon.Message.Data.Settings
         public double StockMaxDiscount = StockDefaults.MaxDiscount;
         public int StockFullDiscountUnits = StockDefaults.FullDiscountUnits;
         public bool SteamOnlyThroughHost;
+        public bool NoVoice;
 
         public override string ClassName { get; } = nameof(SettingsReplyMsgData);
 
@@ -184,7 +185,8 @@ namespace LmpCommon.Message.Data.Settings
             lidgrenMsg.Write(stock.MaxDiscount);
             lidgrenMsg.Write(stock.FullDiscountUnits);
             lidgrenMsg.Write(AgencyClaimLaunchSites);
-            if (SteamOnlyThroughHost) lidgrenMsg.Write(true);
+            if (SteamOnlyThroughHost || NoVoice) lidgrenMsg.Write(SteamOnlyThroughHost);
+            if (NoVoice) lidgrenMsg.Write(true);
         }
 
         internal override void InternalDeserialize(NetIncomingMessage lidgrenMsg)
@@ -277,6 +279,7 @@ namespace LmpCommon.Message.Data.Settings
             AgencyCommNetOptIn = lidgrenMsg.Position < lidgrenMsg.LengthBits && lidgrenMsg.ReadBoolean();
             AgencyClaimLaunchSites = false;
             SteamOnlyThroughHost = false;
+            NoVoice = false;
             AgencyTooling = false;
             AgencyTrade = false;
             AgencyHideCraft = false;
@@ -316,6 +319,7 @@ namespace LmpCommon.Message.Data.Settings
                                     StockMaxDiscount = stock.MaxDiscount; StockFullDiscountUnits = stock.FullDiscountUnits;
                                     AgencyClaimLaunchSites = lidgrenMsg.Position < lidgrenMsg.LengthBits && lidgrenMsg.ReadBoolean();
                                     SteamOnlyThroughHost = lidgrenMsg.Position < lidgrenMsg.LengthBits && lidgrenMsg.ReadBoolean();
+                                    NoVoice = lidgrenMsg.Position < lidgrenMsg.LengthBits && lidgrenMsg.ReadBoolean();
                                 }
                             }
                         }

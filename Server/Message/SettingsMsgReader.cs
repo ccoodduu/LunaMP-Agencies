@@ -48,6 +48,7 @@ namespace Server.Message
             msgData.AgencyLaunchSitesPerAgency = GeneralSettings.SettingsStore.AgencyLaunchSitesPerAgency;
             msgData.AgencyClaimLaunchSites = GeneralSettings.SettingsStore.AgencyClaimLaunchSites;
             msgData.SteamOnlyThroughHost = GeneralSettings.SettingsStore.SteamOnlyThroughHost;
+            msgData.NoVoice = !GeneralSettings.SettingsStore.Voice;
             msgData.AgencyVesselOwnership = GeneralSettings.SettingsStore.AgencyVesselOwnership;
             msgData.AgencyCommNetOptIn = GeneralSettings.SettingsStore.AgencyCommNetOptIn && GeneralSettings.SettingsStore.AgencyCommNetPerAgency;
             msgData.AgencyTooling = GeneralSettings.SettingsStore.AgencyTooling;
