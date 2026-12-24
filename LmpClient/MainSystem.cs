@@ -15,6 +15,7 @@ using LmpClient.Systems.Flag;
 using LmpClient.Systems.Hosting;
 using LmpClient.Systems.KerbalSys;
 using LmpClient.Systems.Label;
+using LmpClient.Systems.Markers;
 using LmpClient.Systems.Mod;
 using LmpClient.Systems.ModApi;
 using LmpClient.Systems.Network;
@@ -364,6 +365,7 @@ namespace LmpClient
 
             PlayerNameTags.Draw();
             VoiceSign.Draw();
+            MarkerLabels.Draw();
             WindowsHandler.OnGui();
         }
 
