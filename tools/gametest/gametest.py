@@ -2145,7 +2145,7 @@ def same_funds(game, other, agency_id):
 
 @in_new_universe
 def bases(games):
-    """Two agencies: each launches from an own site, is refused on the other's and pays for itself. Needs --preset bases (or rivals)."""
+    """Two agencies: each launches, and pays for itself. Needs --preset bases (or rivals)."""
     flea = "VAB/Jumping Flea.craft"
     start = {game.name: game.send("agency") for game in games}
     agency = {name: state["id"] for name, state in start.items()}
@@ -2155,11 +2155,8 @@ def bases(games):
         others_funds = other.send("agency")["funds"]
         refused = game.send("clicksite", flea, site)
         if refused:
-            raise AssertionError(f"{game.name} may not launch from the free {site}: {refused}")
+            raise AssertionError(f"{game.name} may not launch from the {site}: {refused}")
         game.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
-        for g in games:
-            wait(f"{g.name} sees that {game.name}'s agency owns the {site}", 15,
-                 lambda: g.send("agency")["sites"].get(site) == agency[game.name], g)
         wait("the server knows the funds after the launch", 15, lambda: same_funds(game, other, agency[game.name]), game)
         funds = game.send("agency")["funds"]
         print(f"     {game.name} launched from the {site}: {start[game.name]['funds']:.0f} -> {funds:.0f} funds")
@@ -2167,18 +2164,89 @@ def bases(games):
             raise AssertionError(f"{game.name}'s agency did not pay for the launch")
         if other.send("agency")["funds"] != others_funds:
             raise AssertionError(f"{other.name}'s funds changed from {others_funds} to {other.send('agency')['funds']}")
-        if game is games[0]:
-            refused_everywhere(other, flea, site)
     crews = {game.name: {v["id"]: v["crew"] for v in game.send("dump")["vessels"]} for game in games}
     print(f"     crews: {list(crews[games[0].name].values())}")
     if crews[games[0].name] != crews[games[1].name] or not all(crews[games[0].name].values()):
         raise AssertionError(f"both must see who flies the craft of the other agency: {crews}")
-    to_space_center(games[0])
-    refused_everywhere(games[0], flea, "Runway")
     offered = [set(game.send("agency")["contracts"]) for game in games]
     print(f"     offered contracts: {[len(o) for o in offered]}, kerbals: {[game.send('agency')['kerbals'] for game in games]}")
     if not all(offered) or offered[0] & offered[1]:
         raise AssertionError("each agency needs contracts of its own")
+
+
+@in_new_universe
+def own_sites(games):
+    """A server where the first to launch owns the site: each agency launches from its own one, and is refused on the other's. Needs
+    --preset bases."""
+    flea = "VAB/Jumping Flea.craft"
+    restart_server(games, AgencyLaunchSitesPerAgency="true", AgencyClaimLaunchSites="true")
+    sites = {}
+    for game, other, site in ((*games, "LaunchPad"), (*reversed(games), "Runway")):
+        refused = game.send("clicksite", flea, site)
+        if refused:
+            raise AssertionError(f"{game.name} may not launch from the free {site}: {refused}")
+        game.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+        sites[site] = game.send("agency")["id"]
+        same_sites(games, sites)
+        to_space_center(other)
+        refused_everywhere(other, flea, site)
+
+
+@in_new_universe
+def pad_in_use(games):
+    """A craft of A's agency stands on the launch pad when B launches from it, and again when B's craft stands there, too. Nobody loses a
+    craft or its crew, and nobody gets money for the other one's. Needs --preset bases (or rivals)."""
+    a, b = games
+    flea = "VAB/Jumping Flea.craft"
+    start = {game.name: game.send("agency")["funds"] for game in games}
+
+    def launch_beside(game):
+        to_space_center(game)
+        refused = game.send("clicksite", flea, "LaunchPad")
+        if refused:
+            raise AssertionError(f"{game.name} may not launch: {refused}")
+        game.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+        wait(f"{game.name} has the vessel on the ground", 60, lambda: not active(game)["packed"], game)
+        time.sleep(5)
+        return active(game)
+
+    def nothing_lost(what):
+        funds = {game.name: game.send("agency")["funds"] for game in games}
+        crews = {game.name: {i: v["crew"] for i, v in vessels(game).items()} for game in games}
+        print(f"     {what}: funds {funds}, crews {crews}")
+        if funds != paid:
+            raise AssertionError(f"{what} the funds are {funds} instead of {paid}")
+        if any(crews[game.name].get(ship["id"]) != ship["crew"] for game in games for ship in ships):
+            raise AssertionError(f"{what} a craft or its crew is gone, there were {[(s['id'], s['crew']) for s in ships]}")
+
+    with safety_bubble(games, 100):  # the default of the server
+        ships = [launch_beside(a)]
+        paid = {a.name: a.send("agency")["funds"], b.name: start[b.name]}
+        cost = start[a.name] - paid[a.name]
+        for game in (a, b):
+            to_tracking_station(game)
+        wait("B knows A's craft", 30, lambda: ships[0]["id"] in vessels(b), b)
+        ships.append(launch_beside(b))
+        paid[b.name] = start[b.name] - cost
+        nothing_lost("after B's launch")
+        if [v["id"] for v in vessels(b).values() if v["loaded"]] != [ships[1]["id"]]:
+            raise AssertionError(f"another craft than the own one is loaded on the launch pad: {crew_and_parts(vessels(b))}")
+
+        fly(a, ships[0]["id"])
+        time.sleep(5)
+        if active(a)["id"] != ships[0]["id"] or active(a)["control"] != f"Player{a.name}":
+            raise AssertionError(f"A did not get back into the craft: {active(a)}")
+        nothing_lost("with A back in the craft")
+        b.send("orbit", 120)
+        wait("B is in orbit", 30, lambda: active(b)["situation"] == "ORBITING" and not active(b)["packed"], b)
+        paid[b.name] = b.send("agency")["funds"]
+        for game in (b, a):
+            to_tracking_station(game)
+        wait("the server knows the funds", 15, lambda: same_funds(b, a, b.send("agency")["id"]), b)
+        nothing_lost("after B left the launch pad")
+        parts = [{ship["id"]: vessels(game)[ship["id"]]["parts"] for ship in ships} for game in games]
+        if parts[0] != parts[1] or parts[0] != {ship["id"]: ship["parts"] for ship in ships}:
+            raise AssertionError(f"a craft lost parts: {parts}")
 
 
 def hidden_craft(games):
@@ -2220,8 +2288,8 @@ NEW_AGENCY_FUNDS = 25000
 
 
 def launch_like_a_player(game, site, kilometers):
-    """A launch that costs funds and claims a free site. Puts the craft into orbit, which leaves the site empty and earns funds, and
-    leaves the flight. Returns the craft and its crew."""
+    """A launch that costs funds. Puts the craft into orbit, which leaves the site empty and earns funds, and leaves the flight.
+    Returns the craft and its crew."""
     to_space_center(game)
     refused = game.send("clicksite", "VAB/Jumping Flea.craft", site)
     if refused:
@@ -2239,8 +2307,7 @@ def career(game):
     """What the agency of a player owns, in the player's game. The agency of a craft is only known when agencies own their craft."""
     state = game.send("agency")
     return {"id": state["id"], "funds": round(state["funds"]), "accepted": sorted(state["accepted"]), "kerbals": state["kerbals"],
-            "craft": sorted(craft for craft, owner in state["craft"].items() if owner == state["id"]),
-            "sites": sorted(site for site, owner in state["sites"].items() if owner == state["id"])}
+            "craft": sorted(craft for craft, owner in state["craft"].items() if owner == state["id"])}
 
 
 def careers_are(games, what, **expected):
@@ -2273,7 +2340,7 @@ def regroup(games):
     start = {game.name: career(game) for game in games}
     first, first_crew = launch_like_a_player(founder, "LaunchPad", 120)
     second, second_crew = launch_like_a_player(joiner, "Runway", 140)
-    careers_are([joiner], f"{joiner.name} alone", craft=[second], sites=["Runway"])
+    careers_are([joiner], f"{joiner.name} alone", craft=[second])
 
     red = changes_agency(founder, lambda: founder.send("agencysend", "SendCreate", "Red Base"))
     own = {name: "Assigned" if name in first_crew else "Available" for name in start[founder.name]["kerbals"]}
@@ -2288,8 +2355,8 @@ def regroup(games):
     careers_are(games, "the group of two", id=red, funds=paid, craft=sorted((first, second)), kerbals=both, accepted=[contract])
     launch_like_a_player(joiner, "Runway", 160)
     third = career(joiner)
-    careers_are(games, "after a launch by who joined", id=red, accepted=[contract], sites=third["sites"], craft=third["craft"], kerbals=third["kerbals"])
-    if len(third["craft"]) != 3 or third["funds"] == paid or "Runway" not in third["sites"]:
+    careers_are(games, "after a launch by who joined", id=red, accepted=[contract], craft=third["craft"], kerbals=third["kerbals"])
+    if len(third["craft"]) != 3 or third["funds"] == paid:
         raise AssertionError(f"the launch did not count for the group: {third}")
     fly(joiner, first)
     if active(joiner)["control"] != f"Player{joiner.name}":
@@ -2297,25 +2364,29 @@ def regroup(games):
     to_space_center(joiner)
 
     solo = changes_agency(joiner, lambda: joiner.send("agencysend", "SendLeave"))
-    alone = careers_are([joiner], f"{joiner.name} alone again", id=solo, funds=NEW_AGENCY_FUNDS, craft=[], sites=[], accepted=[])
+    alone = careers_are([joiner], f"{joiner.name} alone again", id=solo, funds=NEW_AGENCY_FUNDS, craft=[], accepted=[])
     if len(alone["kerbals"]) != 4 or set(alone["kerbals"]) & set(third["kerbals"]) or solo == start[joiner.name]["id"]:
         raise AssertionError(f"not a new agency: {alone}")
     careers_are([founder], "the group without the one who left", **third)
 
     dissolved = changes_agency(founder, lambda: server.command("/deleteagency \"Red Base\" --force"))
-    left = careers_are([founder], "after the group was dissolved", id=dissolved, funds=NEW_AGENCY_FUNDS, accepted=[], sites=[])
+    left = careers_are([founder], "after the group was dissolved", id=dissolved, funds=NEW_AGENCY_FUNDS, accepted=[])
     crews = {game.name: {v["id"]: v["crew"] for v in vessels_from_station(game).values()} for game in games}
     print(f"     crews: {crews}")
     if any(sorted(crews[game.name]) != third["craft"] or not all(crews[game.name].values()) for game in games):
         raise AssertionError(f"craft or crews are gone: {crews}, {left}")
     for game, site, kilometers in ((founder, "LaunchPad", 180), (joiner, "Runway", 200)):
         craft, _ = launch_like_a_player(game, site, kilometers)
-        careers_are([game], f"{game.name} launches again", craft=[craft], sites=[site])
+        careers_are([game], f"{game.name} launches again", craft=[craft])
+
+
+def to_tracking_station(game):
+    game.send("scene", "TRACKSTATION")
+    game.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION")
 
 
 def vessels_from_station(game):
-    game.send("scene", "TRACKSTATION")
-    game.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION")
+    to_tracking_station(game)
     time.sleep(12)  # the server sends missing vessels when a client asks, every 10 s
     return vessels(game)
 
@@ -2337,11 +2408,11 @@ def presets(games):
 
     switch("bases")
     same = {key: shared[key] for key in ("id", "funds", "accepted", "kerbals")}
-    careers_are(games, "together in separate bases", craft=[first], sites=[], **same)
+    careers_are(games, "together in separate bases", craft=[first], **same)
     solo = changes_agency(other, lambda: other.send("agencysend", "SendLeave"))
     own = career(other)
     second, second_crew = launch_like_a_player(other, "Runway", 140)
-    careers_are([other], f"{other.name}'s own base", id=solo, craft=[second], sites=["Runway"], accepted=[])
+    careers_are([other], f"{other.name}'s own base", id=solo, craft=[second], accepted=[])
     careers_are([keeper], "the shared base without it", craft=[first], **same)
     if own["funds"] != NEW_AGENCY_FUNDS or set(own["kerbals"]) & set(shared["kerbals"]):
         raise AssertionError(f"not a new agency: {own}")
@@ -3686,8 +3757,8 @@ def guests(games):
     """B is docked to the station of A's agency, with crew aboard. A terminates the station. Only A's game knows it, and B's agency must hear
     that its kerbals are missing."""
     host, guest = games
-    # With trade nobody may launch parts that are not researched, and with own launch sites only one of the two could use the launch pad.
-    restart_server(games, AgencyKerbalsPerAgency="true", AgencyVesselOwnership="true", AgencyTrade="false", AgencyLaunchSitesPerAgency="false")
+    # With trade nobody may launch parts that are not researched.
+    restart_server(games, AgencyKerbalsPerAgency="true", AgencyVesselOwnership="true", AgencyTrade="false")
     to_orbit(host, 120)
     to_orbit(guest, 120)
     station, crew = active(host)["id"], active(guest)["crew"]
@@ -4200,22 +4271,11 @@ def same_sites(games, sites):
 @in_new_universe
 @players(3)
 def three_agencies(games):
-    """Each player has an agency. A and B own the two launch sites, C is a guest there, and each pays for the own launches only. Needs
-    --preset bases."""
-    a, b, c = games
-    flea = "VAB/Jumping Flea.craft"
+    """Each player has an agency, and pays for the own launches only. Needs --preset bases."""
     agency = {game.name: game.send("agency")["id"] for game in games}
     if len(set(agency.values())) != 3:
         raise AssertionError(f"the players are not in agencies of their own: {agency}")
-    ships = {launch_for_money(games, [a], a, "LaunchPad"): a}
-    same_sites(games, {"LaunchPad": agency["A"]})
-    for other in (b, c):
-        refused_everywhere(other, flea, "LaunchPad")
-    ships[launch_for_money(games, [b], b, "Runway")] = b
-    owners = {"LaunchPad": agency["A"], "Runway": agency["B"]}
-    same_sites(games, owners)
-    ships[launch_for_money(games, [c], c, "LaunchPad")] = c
-    same_sites(games, owners)
+    ships = {launch_for_money(games, [game], game, "LaunchPad"): game for game in games}
     crews = agree(games, "all see the three craft with their crews", 30, lambda v: set(ships) <= set(v) and {i: sorted(v[i]["crew"]) for i in ships})
     print(f"     crews: { {game.name: crews[ship] for ship, game in ships.items()} }")
     if not all(crews.values()):
@@ -4229,10 +4289,9 @@ def three_agencies(games):
 @in_new_universe
 @players(3)
 def two_against_one(games):
-    """A creates an agency and takes B in. The two share funds, contracts, craft and the launch site, and C has nothing to do with it.
-    Needs --preset bases."""
+    """A creates an agency and takes B in. The two share funds, contracts and craft, and C has nothing to do with it. Needs --preset
+    bases."""
     a, b, c = games
-    flea = "VAB/Jumping Flea.craft"
     a.send("createagency", "Together")
     comes_back(a)  # whoever changes the agency is sent out and loads the other career when joining again
     together = a.send("agency")["id"]
@@ -4246,13 +4305,8 @@ def two_against_one(games):
         raise AssertionError("the players are in the wrong agencies")
 
     ship = launch_for_money(games, [a, b], a, "LaunchPad")
-    same_sites(games, {"LaunchPad": together})
-    refused_everywhere(c, flea, "LaunchPad")
-    launch_for_money(games, [c], c, "Runway")
-    same_sites(games, {"LaunchPad": together, "Runway": agency["C"]})
-    to_space_center(b)
-    refused_everywhere(b, flea, "Runway")
-    launch_for_money(games, [a, b], b, "LaunchPad", first_orbit=False)
+    launch_for_money(games, [c], c, "LaunchPad")
+    launch_for_money(games, [a, b], b, "Runway", first_orbit=False)
     contracts = [set(game.send("agency")["contracts"] or []) for game in games]
     print(f"     offered contracts: {[len(o) for o in contracts]}, in common {len(contracts[0] & contracts[1])} and {len(contracts[0] & contracts[2])}")
     if not contracts[0] or contracts[0] != contracts[1] or contracts[0] & contracts[2]:
@@ -5317,12 +5371,12 @@ def host(games):
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, rejoin, restart, warp, bases,
     sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
-    seat_and_gone, action_groups, aboard, copilot, board, split, delay, repack, walk_unpaid, gestures, rover, paid_seat, at_once, mun,
-    missing_part, fairings, hidden_craft, regroup, presets, same_mods, guests, burns_up, three_meet, three_on_foot, three_warp, three_docking,
-    three_aboard, three_agencies, two_against_one, shared_milestones, late_meeting, assemblies, fast, goback, quicksave,
-    quicksave_aboard, quicksave_alone, fasttime, goals, samekerbal, spacewalk, props, unheard, onekerbal, board_and_split, steam,
-    steam_password, steam_cold, host_without_lock, host, host_goes_back, maneuvers, hidden_plan, markers, mission_control,
-    build_together, build_large)}
+    seat_and_gone, action_groups, aboard, copilot, board, split, delay, repack, walk_unpaid, gestures, rover, paid_seat, at_once,
+    mun, missing_part, fairings, hidden_craft, regroup, presets, same_mods, guests, burns_up, three_meet, three_on_foot, three_warp,
+    three_docking, three_aboard, three_agencies, two_against_one, shared_milestones, late_meeting, assemblies, fast, goback,
+    quicksave, quicksave_aboard, quicksave_alone, fasttime, goals, samekerbal, spacewalk, props, unheard, onekerbal,
+    board_and_split, steam, steam_password, steam_cold, host_without_lock, host, host_goes_back, maneuvers, hidden_plan, markers,
+    mission_control, build_together, build_large, own_sites, pad_in_use)}
 
 
 def needed_players(name):

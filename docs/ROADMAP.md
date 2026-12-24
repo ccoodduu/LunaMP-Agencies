@@ -19,7 +19,7 @@ visual mods and FreeIva installed.
 | M2 | Shared clock: one player proposes warp, the others accept, the slowest decides | Two players warp to another planet with no time difference |
 | M3 | Shared base on foot: EVA animation, jetpack, helmet, lamp, name labels, easy way to walk around the space center | Both clients show the other kerbal at the same place with the same animation |
 | M4 | Shared vessel: several players aboard, FreeIva positions, co-pilot | Two players walk around in the same station and see each other |
-| M5 | Separate bases: one agency and launch site each, presets for co-op and competition | Two groups with their own economy and site in one universe |
+| M5 | Separate bases: one agency each, presets for co-op and competition | Two groups with their own economy in one universe |
 | M6 | Release: soak run with the full mod set, client and server zips, install guide | A friend can install and join without help |
 
 ## Mod set
