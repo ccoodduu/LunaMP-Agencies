@@ -1,0 +1,78 @@
+using System;
+using System.Collections;
+using System.Linq;
+using System.Reflection;
+using HarmonyLib;
+using LmpClient;
+using LmpClient.Systems.SettingsSys;
+using UnityEngine;
+
+namespace LmpTestHarness
+{
+    /// <summary>
+    /// Two things that happen faster than a script can send commands, and other situations that a player rarely gets into.
+    /// </summary>
+    internal static class AtOnceCommands
+    {
+        /// <summary>
+        /// A part of our vessel breaks off and is destroyed a moment later.
+        /// </summary>
+        public static object LosePart(string[] args)
+        {
+            var part = FlightGlobals.ActiveVessel.parts.First(p => p.partInfo.name.StartsWith(args[0]));
+            part.decouple(0);
+            var lost = part.vessel;
+            MainSystem.Singleton.StartCoroutine(Later(3, () => lost.parts.ToList().ForEach(p => p.explode())));
+            return lost.id;
+        }
+
+        /// <summary>
+        /// Our kerbal leaves the seat and sits down again a moment later.
+        /// </summary>
+        public static object StandUpAndSitDown(string[] args)
+        {
+            var seat = FlightGlobals.VesselsLoaded.SelectMany(v => v.FindPartModulesImplementing<KerbalSeat>())
+                .First(s => s.Occupant && s.Occupant.protoModuleCrew[0].name == args[0]);
+            seat.Occupant.FindModuleImplementing<KerbalEVA>().OnDeboardSeat();
+            MainSystem.Singleton.StartCoroutine(Later(5, seat.BoardSeat));
+            return null;
+        }
+
+        private static IEnumerator Later(int frames, Action action)
+        {
+            for (var i = 0; i < frames; i++) yield return new WaitForFixedUpdate();
+            action();
+        }
+
+        /// <summary>Which kerbal takes the next walk.</summary>
+        public static object WalkAs(string[] args) => SettingsSystem.CurrentSettings.WalkingKerbal = args[0];
+
+        /// <summary>
+        /// Puts our kerbal on the Mun.
+        /// </summary>
+        public static object Mun(string[] args)
+        {
+            var mun = FlightGlobals.Bodies.First(b => b.name == "Mun");
+            FlightGlobals.fetch.SetVesselPosition(mun.flightGlobalsIndex, 0, double.Parse(args[0], System.Globalization.CultureInfo.InvariantCulture), 3, 0, 0, false, true);
+            return null;
+        }
+
+        private static bool _wrongName;
+        public static object WrongWalker(string[] args) => _wrongName = bool.Parse(args[0]);
+
+        /// <summary>
+        /// The server refuses a kerbal that says it is somebody else. By reflection for plain LunaMultiplayer.
+        /// </summary>
+        [HarmonyPatch]
+        private static class Refusal
+        {
+            private static MethodBase Method => AccessTools.Method(AccessTools.TypeByName("LmpClient.Systems.Agency.ToolingClient"), "BindWalker");
+            private static bool Prepare() => AccessTools.TypeByName("LmpClient.Systems.Agency.ToolingClient") != null && Method != null;
+            private static MethodBase TargetMethod() => Method;
+            private static void Prefix(ref string name)
+            {
+                if (_wrongName) name = "Nobody Kerman";
+            }
+        }
+    }
+}

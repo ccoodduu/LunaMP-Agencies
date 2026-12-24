@@ -120,6 +120,11 @@ namespace LmpTestHarness
             _verbs["pilot"] = a => LockSystem.LockQuery.GetControlLockOwner(new Guid(a[0]));
             _verbs["dockingfault"] = DockingFaults.Waiting;
             _verbs["freeiva"] = FreeIvaCommands.Run;
+            _verbs["losepart"] = AtOnceCommands.LosePart;
+            _verbs["standupandsitdown"] = AtOnceCommands.StandUpAndSitDown;
+            _verbs["walkas"] = AtOnceCommands.WalkAs;
+            _verbs["wrongwalker"] = AtOnceCommands.WrongWalker;
+            _verbs["mun"] = AtOnceCommands.Mun;
             _verbs["walk"] = _ => { Lmp("KscWalk.KscWalkSystem", "StartWalk"); return null; };
             _verbs["rover"] = _ => { Lmp("KscWalk.KscRover", "Bring"); return null; };
             _verbs["gestures"] = _ => AccessTools.Field(AccessTools.TypeByName("LmpClient.Systems.VesselEvaSys.Gestures"), "All").GetValue(null);

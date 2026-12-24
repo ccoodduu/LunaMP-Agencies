@@ -2115,6 +2115,17 @@ def fasttime(games):
 
     ask_for(3)
     wait("both run at 4x", 10, lambda: all(c["rate"] == 4 for c in clocks()))
+    time.sleep(1)
+    second.send("track", own[0])
+    time.sleep(6)
+    seen = second.send("tracked")
+    second.send("track")
+    sunk = [a[3] - b[3] for a, b in zip(seen, seen[1:])]
+    usual = sorted(sunk)[len(sunk) // 2]
+    jumps = sum(step > 4 * usual or step < -usual for step in sunk)
+    print(f"     at 4x B sees A's rocket sink {usual:.2f} m in a frame, and jump in {jumps} of {len(sunk)} frames")
+    if jumps > len(sunk) * 0.02:
+        raise AssertionError("A's rocket jumps while the time runs faster")
     second.send("slow", 60)
     try:
         wait("B's computer slows down both", 40, lambda: all(c["state"] == "Warping" and c["rate"] == 1 and c["slowest"] == f"Player{second.name}" for c in clocks()))
@@ -2876,8 +2887,140 @@ def walk_unpaid(games):
         refused = [line for line in server.log.read_text(errors="replace").splitlines() if "registration rejected" in line]
         if refused:
             raise AssertionError(f"the server refused: {refused}")
+
+        # A kerbal that the server refuses can still be recovered, and nobody gets money for what it carries.
+        walker = games[0]
+        walker.send("wrongwalker", True)
+        walker.send("walk")
+        walker.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+        wait("the server refuses the kerbal", 30, lambda: "registration rejected" in server.log.read_text(errors="replace"), walker)
+        time.sleep(2)
+        walker.send("wrongwalker", False)
+        walker.send("recover")
+        walker.until("space center", 60, in_space_center)
+        time.sleep(5)
+        status, funds = walker.send("status"), walker.send("agency")["funds"]
+        print(f"     refused and recovered: {status['lmp']}, funds {funds}")
+        if not in_space_center(status) or status["lmp"] != "Running" or funds != after[0]:
+            raise AssertionError(f"recovering a refused kerbal went wrong: {status}, {after[0]} became {funds}")
     finally:
         restart_server(games, AgencyTooling="false")
+
+
+def paid_seat(games):
+    """Agencies pay for their designs. A's kerbal, in a suit that KSP counts twice, sits down on a rover that A has paid. The server takes
+    every version of the rover, and A gets the price back when A recovers it with the kerbal. Needs --preset bases."""
+    driver, _ = games
+    restart_server(games, AgencyTooling="true")
+    try:
+        before = driver.send("agency")["funds"]
+        launch(driver, "SPH/Prospector Rover.craft", "Runway")
+        rover = active(driver)["id"]
+        paid = driver.send("agency")["funds"]
+        to_space_center(driver)
+        driver.send("walkas", "Valentina Kerman")
+        driver.send("walk")
+        driver.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+        kerbal = active(driver)["id"]
+        wait("the kerbal can see the rover", 60, lambda: vessels(driver).get(rover, {}).get("loaded") and not vessels(driver)[kerbal]["packed"], driver)
+        driver.send("stand", 4, 0, rover)
+        time.sleep(4)
+        driver.send("sitdown", rover)
+        driver.until("sits on the rover", 20, lambda s: active(driver)["id"] == rover)
+        time.sleep(15)  # LMP sends the rover again now and then
+        dropped = [line for line in server.log.read_text(errors="replace").splitlines() if "Dropped vessel" in line or "registration rejected" in line]
+        driver.send("recover")
+        driver.until("space center", 60, in_space_center)
+        wait("the recovered rover is gone on the server", 30, lambda: not list(server.data.rglob(f"{rover}.txt")), driver)
+        time.sleep(3)
+        status, after = driver.send("status"), driver.send("agency")["funds"]
+        print(f"     funds: {before:.0f} before, {paid:.0f} with the rover, {after:.0f} after its recovery")
+        if status["lmp"] != "Running" or dropped or not paid < after:
+            raise AssertionError(f"{status}, the server dropped {dropped}")
+    finally:
+        restart_server(games, AgencyTooling="false")
+
+
+def at_once(games):
+    """A loses a booster that is destroyed at once, and A's kerbal gets up from a seat and sits down again at once. B's clock is behind. B
+    must not keep the booster, or have the kerbal twice."""
+    pilot, watcher = games
+    launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad")
+    walk_from_space_center([watcher])
+    rocket = active(pilot)["id"]
+    parts = see(pilot, rocket)["parts"]
+    wait(f"{watcher.name} sees the rocket", 60, lambda: see(watcher, rocket) and not see(watcher, rocket)["packed"], watcher)
+    fall_far_behind(watcher, pilot, 2)
+    try:
+        for _ in range(3):  # the debris needs a moment to be gone for A, too
+            pilot.send("losepart", "basicFin")
+            time.sleep(3)
+        time.sleep(5)
+        debris = [game.send("debris") for game in games]
+        left = [see(game, rocket)["parts"] for game in games]
+        print(f"     {parts} parts became {left[0]} for {pilot.name} and {left[1]} for {watcher.name}, debris: {debris}")
+        if left != [parts - 3] * 2 or any(debris):
+            raise AssertionError("the players do not see the same")
+
+        launch(pilot, "SPH/Prospector Rover.craft", "Runway")
+        rover = active(pilot)["id"]
+        to_space_center(pilot)
+        pilot.send("walk")
+        pilot.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+        kerbal = active(pilot)["crew"][0]
+        for game in games:
+            wait(f"{game.name} sees the rover", 60, lambda: vessels(game).get(rover, {}).get("loaded"), game)
+        time.sleep(3)
+        pilot.send("stand", 4, 0, rover)
+        time.sleep(4)
+        pilot.send("sitdown", rover)
+        for _ in range(4):
+            for game in games:
+                wait(f"{game.name} sees the kerbal in the seat", 20, lambda: game.send("seated") == [kerbal], game)
+            time.sleep(1)
+            pilot.send("standupandsitdown", kerbal)
+            nobody_twice(games)
+        seated = [game.send("seated") for game in games]
+        if seated != [[kerbal]] * 2:
+            raise AssertionError(f"the kerbal does not sit for both: {seated}")
+    finally:
+        watcher.send("behind", 0)
+
+
+def mun(games):
+    """Both kerbals stand on the Mun, where every step of a walk is a small flight. B sees A walk as smoothly as at home, also when B's clock
+    is behind."""
+    walker, watcher = games
+    kerbals = {name: v["id"] for name, v in walk_from_space_center(games).items()}
+    for game, longitude in zip(games, (0, 0.002)):  # 7 m
+        wait("physics starts for the kerbal", 60, lambda: not see(game, kerbals[game.name])["packed"], game)
+        game.send("mun", longitude)
+    for game in games:
+        wait(f"{game.name} stands on the Mun", 60, lambda: (v := see(game, kerbals[game.name])) and v["body"] == "Mun" and not v["packed"]
+             and (v["eva"]["state"] or "").startswith("Idle (Grounded)"), game)
+    kerbal = kerbals[walker.name]
+    wait(f"{watcher.name} sees the kerbal", 60, lambda: see(watcher, kerbal) and see(watcher, kerbal)["loaded"] and see(watcher, kerbal)["body"] == "Mun", watcher)
+    fall_far_behind(watcher, walker, 2)
+    try:
+        for game in games:
+            game.send("track", kerbal)
+        with holding(walker, "EVA_forward"):
+            time.sleep(12)
+        done, seen = (game.send("tracked") for game in games)
+        for game in games:
+            game.send("track")
+    finally:
+        watcher.send("behind", 0)
+    scale = 200_000 / 600_000  # the Mun is smaller than Kerbin
+
+    def steps(rows):
+        spots = [(dict(lat=lat, lon=lon), alt) for _, lat, lon, alt in rows]
+        return [math.hypot(meters(a, b) * scale, high - low) for (a, low), (b, high) in zip(spots, spots[1:])]
+
+    walked, largest = [sum(steps(rows)) for rows in (done, seen)], [max(steps(rows)) for rows in (done, seen)]
+    print(f"     walked {walked[0]:.1f} m for {walker.name} and {walked[1]:.1f} m for {watcher.name}, at most {largest[0]:.2f} and {largest[1]:.2f} m in a frame")
+    if walked[0] < 5 or not 0.7 < walked[1] / walked[0] < 1.4 or largest[1] > 1:
+        raise AssertionError("the kerbal jumps between two places")
 
 
 def gestures(games):
@@ -2926,10 +3069,29 @@ def nobody_twice(games):
             raise AssertionError(f"{game.name} has a kerbal twice: {[(v['name'], v['crew']) for v in vessels(game).values()]}")
 
 
+def sit_down(game, vessel, owner):
+    """In a seat of a vessel of the other player. Another agency asks first, and tries again when it may."""
+    for _ in range(3):
+        try:
+            game.send("sitdown", vessel)
+            return
+        except RuntimeError as error:
+            asked = str(error)
+            wait(f"{owner.name} is asked to let {game.name} in after {asked}", 10, lambda: owner.send("acceptdocking"), owner)
+            time.sleep(2)
+    raise AssertionError(f"{game.name} could not sit down: {asked}")
+
+
 def rover(games):
-    """A gets a rover at the space center, drives it, and B rides along. While B sits in it A gets no other one. When nobody uses
-    it and A goes away, it is gone. With --preset sharedbase it has a price, and the agency gets that back."""
-    owner, friend = games
+    """A gets a rover at the space center, but not so close to the launch pad that B would not see it. A drives it, and B rides along.
+    While B sits in it A gets no other one, and it stays when A goes away. When B has left it, it is gone. With --preset sharedbase or
+    bases it has a price, and the agency gets that back."""
+    with safety_bubble(games, 100):
+        ride_in_a_rover(*games)
+
+
+def ride_in_a_rover(owner, friend):
+    games = owner, friend
     walkers = walk_from_space_center(games)
     kerbals, names = ({name: kerbal[what] for name, kerbal in walkers.items()} for what in ("id", "name"))
     for game in games:
@@ -2949,6 +3111,13 @@ def rover(games):
             raise AssertionError(f"not the same rover: {seen}")
         return seen[0][0]
 
+    stand_up(owner, kerbals[owner.name], 0, 60)  # it came to the space center 120 m away from the launch pad
+    owner.send("rover")
+    time.sleep(3)
+    if rovers(owner):
+        raise AssertionError(f"a rover in the safety bubble: {rovers(owner)}, {rovers(friend)}")
+    stand_up(owner, kerbals[owner.name], 0, -60)
+
     funds = [owner.send("agency")["funds"]]
     owner.send("rover")
     first = only_rover("a rover")
@@ -2964,7 +3133,7 @@ def rover(games):
     owner.until("sits in the rover", 20, lambda s: active(owner)["id"] == second["id"])
     friend.send("stand", 3, 0, second["id"])
     time.sleep(3)
-    friend.send("sitdown", second["id"])
+    sit_down(friend, second["id"], owner)
     for game in games:
         wait(f"{game.name} sees two kerbals in the rover", 30, lambda: len(game.send("seated")) == 2, game)
     start = see(owner, second["id"])
@@ -2987,10 +3156,12 @@ def rover(games):
     if only_rover("the rover in use")["id"] != second["id"]:
         raise AssertionError("A got another rover while B used the first")
 
-    friend.send("leaveseat", names[friend.name])
-    for game in games:
-        wait(f"{game.name} sees the empty rover", 30, lambda: not game.send("seated"), game)
     to_space_center(owner)
+    time.sleep(6)  # A's game looks every 2 s
+    if [v["id"] for v in rovers(friend)] != [second["id"]] or friend.send("seated") != [names[friend.name]]:
+        raise AssertionError(f"B does not sit in the rover any more: {rovers(friend)}, {friend.send('seated')}")
+    friend.send("leaveseat", names[friend.name])
+    wait(f"{friend.name} sees the empty rover, or none", 30, lambda: not friend.send("seated"), friend)
     wait("the rover is gone", 30, lambda: not rovers(friend), friend)
     funds.append(owner.send("agency")["funds"])
     print(f"     funds: {funds}")
@@ -5151,8 +5322,8 @@ def host(games):
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, rejoin, restart, warp, bases,
     sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
-    seat_and_gone, action_groups, aboard, copilot, board, split, delay, repack, walk_unpaid, gestures, rover, missing_part,
-    fairings, hidden_craft, regroup, presets, same_mods, guests, burns_up, three_meet, three_on_foot, three_warp, three_docking,
+    seat_and_gone, action_groups, aboard, copilot, board, split, delay, repack, walk_unpaid, gestures, rover, paid_seat, at_once, mun,
+    missing_part, fairings, hidden_craft, regroup, presets, same_mods, guests, burns_up, three_meet, three_on_foot, three_warp, three_docking,
     three_aboard, three_agencies, two_against_one, shared_milestones, late_meeting, assemblies, fast, goback, quicksave,
     quicksave_aboard, quicksave_alone, fasttime, goals, samekerbal, spacewalk, props, unheard, onekerbal, board_and_split, steam,
     steam_password, steam_cold, host_without_lock, host, host_goes_back, maneuvers, hidden_plan, markers, mission_control,
