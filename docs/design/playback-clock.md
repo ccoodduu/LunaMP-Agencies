@@ -3,7 +3,7 @@
 A game that does not keep up has a clock that falls up to 3.5 s behind, until LMP sets it. So the clocks of the games cannot say when
 to show a message. `LmpCommon/Time/PlaybackClock.cs` follows the messages instead.
 
-- **One clock for each player.** It belongs to the player with the update lock. All craft of a player are shown at the same moment;
+- **One clock for each player.** It belongs to the pilot of the craft, or to the player with the update lock when nobody flies it. All craft of a player are shown at the same moment;
   otherwise a kerbal stands beside the ladder of a moving rover.
 - **How late.** We stay behind the newest message for as long as the next ones may need: the interval of the craft that is sent most
   rarely, one step of the other game, and the delays of the last seconds. A craft that stands still does not count. The wait changes
@@ -15,7 +15,8 @@ to show a message. `LmpCommon/Time/PlaybackClock.cs` follows the messages instea
   off waits for that split. A new version of a craft still waits for our own clock, and for the splits that come before it.
 - **What takes effect at once.** A coupling, the removal of a craft, and a craft that goes from one player to another. Everything that
   still waits for the craft happens right before that, also the split that makes it (`VesselCommon.CatchUpWith`). Otherwise debris that is
-  gone already would appear later and stay, or a kerbal who left a seat would be there twice.
+  gone already would appear later and stay, or a kerbal who left a seat would be there twice. A coupling comes before the positions of the
+  same frame: the first one of two docked craft is that of both together, and one alone would be pushed into the other.
 - **What does not.** In space a craft is where its orbit has it at *our* time, because docking needs both craft at one time. When a
   rocket leaves the atmosphere it goes over within a second. Where there is no air, space begins 500 m above the ground: a kerbal on the
   Mun is off the ground at every step. During a warp on rails and for a player in the future nothing changes: our time decides.
