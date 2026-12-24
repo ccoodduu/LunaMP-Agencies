@@ -122,18 +122,19 @@ namespace Server.Agency
                     if (LockSystem.ReleaseLock(held)) released.Add(held);
             }
 
-            foreach (var held in released)
-            {
-                var release = ServerContext.ServerMessageFactory.CreateNewMessageData<LockReleaseMsgData>();
-                release.Lock = held; release.LockResult = true;
-                MessageQueuer.SendToAllClients<LockSrvMsg>(release);
-            }
             foreach (var id in result.Removed)
             {
                 if (initiator != null && names.ContainsKey(id)) CraftCreationAndRemovalLog.LogRemoved(id, names[id], initiator.PlayerName, reason);
                 var message = options.Original != null && result.Removed.Length == 1 ? options.Original : Build(id, reason, options.ClientKillList);
                 if (options.Target == VesselRemoveTarget.OtherClients && initiator != null) MessageQueuer.RelayMessage<VesselSrvMsg>(initiator, message);
                 else MessageQueuer.SendToAllClients<VesselSrvMsg>(message);
+            }
+            // After the removal. A game that still has the vessel would take the free locks, also of its crew.
+            foreach (var held in released)
+            {
+                var release = ServerContext.ServerMessageFactory.CreateNewMessageData<LockReleaseMsgData>();
+                release.Lock = held; release.LockResult = true;
+                MessageQueuer.SendToAllClients<LockSrvMsg>(release);
             }
             KerbalSystem.BringLostCrewHome(crew);
             if (rules)
@@ -154,7 +155,7 @@ namespace Server.Agency
         private static VesselRemoveMsgData Build(Guid id, string reason, bool killList)
         {
             var message = ServerContext.ServerMessageFactory.CreateNewMessageData<VesselRemoveMsgData>();
-            message.VesselId = id; message.AddToKillList = killList; message.Reason = reason;
+            message.VesselId = id; message.AddToKillList = killList; message.Reason = reason; message.BoardedVesselId = Guid.Empty;
             return message;
         }
 

@@ -48,9 +48,20 @@ namespace Server.System
         private static readonly ConcurrentDictionary<Guid, Coupling> Recent = new ConcurrentDictionary<Guid, Coupling>();
 
         /// <summary>
+        /// New vessels that a player split off and has not sent yet
+        /// </summary>
+        private static readonly ConcurrentDictionary<Guid, ClientStructure> SplitOff = new ConcurrentDictionary<Guid, ClientStructure>();
+
+        /// <summary>
         /// This vessel is part of another one, which has not arrived yet
         /// </summary>
         public static bool IsWaiting(Guid weak) => Open.ContainsKey(weak);
+
+        /// <summary>
+        /// This vessel became part of another one a moment ago. A game that has not heard of it can still send it, for example when a kerbal
+        /// climbed in. That game sends the merged vessel as soon as it knows.
+        /// </summary>
+        public static bool HasJustDocked(Guid weak) => Recent.ContainsKey(weak);
 
         public static void Begin(ClientStructure client, VesselCoupleMsgData data)
         {
@@ -91,11 +102,22 @@ namespace Server.System
         }
 
         /// <summary>
-        /// Something left this vessel, so it can be the docked one
+        /// Something left this vessel, so it can be the docked one. The player who tells it sends the new vessel as well.
         /// </summary>
-        public static void VesselSplit(Guid vesselId)
+        public static void VesselSplit(ClientStructure client, Guid vesselId, Guid newVesselId)
         {
+            if (!VesselStoreSystem.VesselExists(newVesselId)) SplitOff[newVesselId] = client;
             foreach (var coupling in Recent.Values.Where(c => c.Dominant == vesselId)) Recent.TryRemove(coupling.Weak, out _);
+        }
+
+        /// <summary>
+        /// This player split the vessel off, so the first version comes from here, also when somebody aboard has the controls already
+        /// </summary>
+        public static bool HasSplitOff(ClientStructure client, Guid newVesselId) => SplitOff.TryGetValue(newVesselId, out var by) && by == client;
+
+        public static void Leave(ClientStructure client)
+        {
+            foreach (var split in SplitOff.Where(s => s.Value == client)) SplitOff.TryRemove(split);
         }
 
         /// <summary>
@@ -134,6 +156,7 @@ namespace Server.System
         /// </summary>
         public static void VesselStored(Guid vesselId, Vessel.Classes.Vessel vessel)
         {
+            SplitOff.TryRemove(vesselId, out _);
             if (Open.IsEmpty) return;
             foreach (var coupling in Open.Values.Where(c => c.Weak != vesselId && AgencyVesselMap.PartIds(vessel).Contains(c.WeakPart)))
             {

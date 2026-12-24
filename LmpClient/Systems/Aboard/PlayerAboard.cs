@@ -20,8 +20,15 @@ namespace LmpClient.Systems.Aboard
         public Quaternion Rotation;
         public float ReceivedAt;
 
-        public PlayerAboard(AboardStateMsgData state)
+        /// <summary>
+        /// Came aboard through a hatch and did not sit since then, so there is no way from a seat to its place
+        /// </summary>
+        public bool CameOnFoot;
+
+        /// <param name="earlier">The report before this one, null when the player was not aboard</param>
+        public PlayerAboard(AboardStateMsgData state, PlayerAboard earlier)
         {
+            CameOnFoot = state.Posture != AboardPosture.Seated && (earlier == null || earlier.CameOnFoot);
             VesselId = state.VesselId;
             PlayerName = state.PlayerName;
             KerbalName = state.KerbalName;

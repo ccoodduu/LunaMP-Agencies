@@ -10,23 +10,33 @@ using UnityEngine;
 namespace LmpFreeIva
 {
     /// <summary>
-    /// Connects LMP with FreeIva: the others aboard see where this player walks.
+    /// Connects LMP with FreeIva: the others aboard see where this player walks, and a hatch to the outside is no cut.
     /// </summary>
     [KSPAddon(KSPAddon.Startup.Instantly, true)]
     public class LmpFreeIvaAddon : MonoBehaviour
     {
         public void Awake()
         {
-            try
+            FreeIvaWalker walker = null;
+            Connect("the others will not see you walk", () =>
             {
-                AboardSystem.Walker = new FreeIvaWalker();
+                walker = new FreeIvaWalker();
                 OthersAreTaken.Patch();
                 Hatches.Patch();
+                AboardSystem.Walker = walker;
+            });
+            if (AboardSystem.Walker != null) Connect("the view jumps when you go through a hatch", () => Passage.Patch(walker));
+        }
+
+        private static void Connect(string without, Action patch)
+        {
+            try
+            {
+                patch();
             }
             catch (Exception e)
             {
-                AboardSystem.Walker = null;
-                LunaLog.LogError($"[LMP]: This version of FreeIva is not supported, the others will not see you walk: {e}");
+                LunaLog.LogError($"[LMP]: This version of FreeIva is not supported, {without}: {e}");
             }
         }
     }

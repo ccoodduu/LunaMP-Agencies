@@ -79,7 +79,7 @@ internal sealed record DockStatusSnapshot(int Generation, Guid RequestId, Guid S
     Guid RequesterAgencyId, DockConsentStatus Status, long ExpiresUtcTicks, string Reason, Guid OperationId, Guid GrantId) : BotSnapshot(Generation);
 internal sealed record VesselProtoSnapshot(int Generation, Guid VesselId, string Text) : BotSnapshot(Generation);
 internal sealed record VesselCoupleSnapshot(int Generation, Guid VesselId, Guid CoupledVesselId) : BotSnapshot(Generation);
-internal sealed record VesselRemoveSnapshot(int Generation, Guid VesselId) : BotSnapshot(Generation);
+internal sealed record VesselRemoveSnapshot(int Generation, Guid VesselId, Guid Boarded) : BotSnapshot(Generation);
 internal sealed record VesselOwnerSnapshot(Guid VesselId, Guid OwnerAgencyId, IReadOnlyList<Guid> CoOwners, VesselDockingPolicy Policy);
 internal sealed record OwnershipMapSnapshot(int Generation, bool Ready, long Revision, IReadOnlyList<VesselOwnerSnapshot> Records) : BotSnapshot(Generation);
 internal sealed record ScenarioSnapshot(int Generation, IReadOnlyDictionary<string, string> Modules) : BotSnapshot(Generation);
@@ -296,7 +296,7 @@ internal sealed class BotClient : IAsyncDisposable
     {
         d.VesselId = vessel; d.PartFlightId = part; d.NewVesselId = newVessel; d.DockedInfoName = "Undocked"; d.DockedInfoRootPartUId = part; d.DockedInfoVesselType = 0;
     });
-    public void RemoveCoupledVessel(Guid vessel) => Send<VesselCliMsg, VesselRemoveMsgData>(d => { d.VesselId = vessel; d.AddToKillList = false; d.Reason = "Coupled/Docked"; });
+    public void RemoveCoupledVessel(Guid vessel) => Send<VesselCliMsg, VesselRemoveMsgData>(d => { d.VesselId = vessel; d.AddToKillList = false; d.Reason = "Coupled/Docked"; d.BoardedVesselId = Guid.Empty; });
     public void AcquireControl(Guid vessel, bool force = false) => Send<LockCliMsg, LockAcquireMsgData>(d =>
     {
         d.Lock = new LockDefinition(LockType.Control, Name, vessel);
@@ -331,7 +331,10 @@ internal sealed class BotClient : IAsyncDisposable
     {
         d.VesselId = vessel; d.PlayerName = player; d.Granted = granted; d.TimeIsOver = timeIsOver;
     });
-    public void RemoveVessel(Guid vessel) => Send<VesselCliMsg, VesselRemoveMsgData>(d => { d.VesselId = vessel; d.AddToKillList = true; d.Reason = "Recovered"; });
+    public void RemoveVessel(Guid vessel, Guid boarded = default) => Send<VesselCliMsg, VesselRemoveMsgData>(d =>
+    {
+        d.VesselId = vessel; d.AddToKillList = true; d.Reason = "Recovered"; d.BoardedVesselId = boarded;
+    });
     public void UploadVessel(Guid vessel, string text) => Send<VesselCliMsg, VesselProtoMsgData>(d =>
     {
         d.VesselId = vessel;
@@ -638,7 +641,7 @@ internal sealed class BotClient : IAsyncDisposable
         AgencyVesselMapSyncMsgData d => new OwnershipMapSnapshot(generation, d.OwnershipSnapshotPresent, d.OwnershipRevision, Array.AsReadOnly(d.OwnershipSnapshotPresent ? d.OwnershipRecords.Select(CopyOwnership).ToArray() : d.VesselIds.Select((id, index) => new VesselOwnerSnapshot(id, d.AgencyIds[index], Array.Empty<Guid>(), VesselDockingPolicy.Nobody)).ToArray())),
         AgencyVesselMapEntryMsgData d => new OwnershipMapSnapshot(generation, d.OwnershipSnapshotPresent, d.OwnershipRevision, Array.AsReadOnly(!d.OwnershipSnapshotPresent ? new[] { new VesselOwnerSnapshot(d.VesselId, d.AgencyId, Array.Empty<Guid>(), VesselDockingPolicy.Nobody) } : d.OwnershipRecord == null ? Array.Empty<VesselOwnerSnapshot>() : new[] { CopyOwnership(d.OwnershipRecord) })),
         VesselCoupleMsgData d => new VesselCoupleSnapshot(generation, d.VesselId, d.CoupledVesselId),
-        VesselRemoveMsgData d => new VesselRemoveSnapshot(generation, d.VesselId),
+        VesselRemoveMsgData d => new VesselRemoveSnapshot(generation, d.VesselId, d.BoardedVesselId),
         VesselProtoMsgData d => new VesselProtoSnapshot(generation, d.VesselId, Encoding.UTF8.GetString(d.Data, 0, d.NumBytes)),
         KerbalReplyMsgData d => new KerbalRosterSnapshot(generation, CopyRoster(d)),
         KerbalProtoMsgData d => new KerbalProtoSnapshot(generation, CopyKerbal(d.Kerbal)),

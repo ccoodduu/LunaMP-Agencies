@@ -16,6 +16,11 @@ namespace LmpClient.Harmony
         private static Guid kerbalVesselId = Guid.Empty;
         private static string kerbalName;
 
+        /// <summary>
+        /// KSP destroys the vessel of the kerbal while it boards. That is no loss that the others have to hear of
+        /// </summary>
+        internal static bool IsBoarding(Guid vesselId) => vesselId == kerbalVesselId;
+
         [HarmonyPrefix]
         private static void PrefixProceedAndBoard(KerbalEVA __instance)
         {
@@ -24,9 +29,17 @@ namespace LmpClient.Harmony
         }
 
         [HarmonyPostfix]
-        private static void PostfixProceedAndBoard(Part p)
+        private static void PostfixProceedAndBoard(KerbalEVA __instance, Part p)
         {
-            EvaEvent.onCrewEvaBoarded.Fire(kerbalVesselId, kerbalName, p.vessel);
+            // With paid designs another patch can refuse. The kerbal is still outside then.
+            if (__instance.part.protoModuleCrew.Count > 0) return;
+            EvaEvent.onCrewEvaBoarded.Fire(kerbalVesselId, kerbalName, p);
         }
+
+        /// <summary>
+        /// After a common quicksave the same vessel can be outside again, and die there
+        /// </summary>
+        [HarmonyFinalizer]
+        private static void FinalizerProceedAndBoard() => kerbalVesselId = Guid.Empty;
     }
 }

@@ -40,6 +40,7 @@ namespace LmpClient.Systems.Aboard
         {
             var transform = _kerbal.transform;
             var interior = part.internalModel.transform;
+            var isFirst = _interior == null;
             if (_interior != interior || transform.parent != interior)
             {
                 transform.SetParent(interior, true);
@@ -57,6 +58,11 @@ namespace LmpClient.Systems.Aboard
                 _fromRotation = transform.localRotation;
                 _toPosition = player.Position;
                 _toRotation = player.Rotation;
+                if (isFirst && player.CameOnFoot)
+                {
+                    _fromPosition = _toPosition;
+                    _fromRotation = _toRotation;
+                }
             }
 
             var progress = Mathf.Clamp01((Time.realtimeSinceStartup - _reportedAt) / _duration);

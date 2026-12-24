@@ -35,11 +35,12 @@ namespace LmpClient.Systems.VesselRemoveSys
         /// will skip future updates related to this vessel.
         /// <paramref name="reason"/> is a human-readable description (e.g. "Revert to VAB", "Terminated") that the server
         /// records in its craft create/remove audit log.
+        /// <paramref name="boardedVesselId"/> is the vessel that the kerbal of this vessel climbed into.
         /// </summary>
-        public void SendVesselRemove(Guid vesselId, bool keepVesselInRemoveList = true, string reason = null)
+        public void SendVesselRemove(Guid vesselId, bool keepVesselInRemoveList = true, string reason = null, Guid boardedVesselId = default(Guid))
         {
             if (!LmpClient.Systems.Agency.VesselPublicationGuard.RetainRemoval(vesselId, keepVesselInRemoveList, reason,
-                TimeSyncSystem.UniversalTime, out var overflow))
+                TimeSyncSystem.UniversalTime, out var overflow, boardedVesselId))
             {
                 if (overflow)
                 {

@@ -2,6 +2,7 @@ using HeadlessTest.Infrastructure;
 using LmpCommon.Enums;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -111,6 +112,111 @@ public class DockingOrderTest
         pilot.RequestVessels();
         var stored = await pilot.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == station, token);
         StringAssert.Contains(stored.Text.Replace("\r", "").Replace("\t", ""), "uid = 2001\ncrew = Bill Kerman");
+    }
+
+    /// <summary>
+    /// The kerbal climbs in before the player hears that the vessel docked, and the game sends the vessel as it knows it.
+    /// </summary>
+    [TestMethod]
+    public async Task AKerbalWhoBoardsAVesselThatJustDockedBringsNoSecondVesselAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        var token = deadline.Token;
+        await using var server = await ServerProcess.StartAsync(TestContext, token, settings => settings.GameMode = GameMode.Sandbox);
+        await using var pilot = new BotClient("Pilot", "pilot-" + Guid.NewGuid().ToString("N"));
+        await using var walker = new BotClient("Walker", "walker-" + Guid.NewGuid().ToString("N"));
+        var vessels = await LaunchAsync(server.Port, token, (pilot, 1001), (walker, 2001));
+        Guid station = vessels[0], ship = vessels[1];
+        pilot.CompleteDock(Guid.Empty, Guid.Empty, station, 1001, ship, 2001, "");
+        pilot.UploadVessel(station, Vessel(station, 1001, 2001));
+        await walker.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == station && s.Text.Contains("uid = 2001"), token);
+
+        string WithBill(string vessel) => vessel.Replace("uid = 2001\n", "uid = 2001\ncrew = Bill Kerman\n");
+        walker.UploadVessel(ship, WithBill(Vessel(ship, 2001)));
+        walker.UploadVessel(station, WithBill(Vessel(station, 1001, 2001)));
+        await pilot.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == station && s.Text.Contains("Bill Kerman"), token);
+        Assert.IsFalse(pilot.Unread.OfType<VesselProtoSnapshot>().Any(s => s.VesselId == ship), "the ship is back beside the station");
+
+        await using var late = new BotClient("Late", "late-" + Guid.NewGuid().ToString("N"));
+        await late.ConnectAsync(server.Port, token);
+        late.RequestVessels();
+        StringAssert.Contains((await late.WaitForAsync<VesselProtoSnapshot>(_ => true, token)).Text, "Bill Kerman");
+        await Task.Delay(500, token);
+        Assert.IsFalse(late.Unread.OfType<VesselProtoSnapshot>().Any(s => s.VesselId == ship));
+    }
+
+    /// <summary>
+    /// The kerbal climbs into the part that the pilot drops, and that news is faster than the new vessel. The pilot hears of it, and the
+    /// vessel is still the pilot's.
+    /// </summary>
+    [TestMethod]
+    public async Task AKerbalWhoBoardsAVesselThatJustSplitOffDoesNotBringItAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        var token = deadline.Token;
+        await using var server = await ServerProcess.StartAsync(TestContext, token, settings => settings.GameMode = GameMode.Sandbox);
+        await using var pilot = new BotClient("Pilot", "pilot-" + Guid.NewGuid().ToString("N"));
+        await using var walker = new BotClient("Walker", "walker-" + Guid.NewGuid().ToString("N"));
+        var station = (await LaunchAsync(server.Port, token, (pilot, 1001), (walker, 2001)))[0];
+
+        var cabin = Guid.NewGuid();
+        pilot.AcquireControl(cabin);
+        await walker.WaitForAsync<ControlSnapshot>(s => s.VesselId == cabin && s.Player == "Pilot", token);
+        var withBill = Vessel(cabin, 1002).Replace("uid = 1002\n", "uid = 1002\ncrew = Bill Kerman\n");
+        walker.UploadVessel(cabin, withBill);
+        await pilot.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == cabin && s.Text.Contains("Bill Kerman"), token);
+        Assert.IsFalse((await VesselsAsync(server.Port, token)).ContainsKey(cabin), "the vessel is stored as one of the walker");
+
+        pilot.UploadVessel(cabin, withBill);
+        await walker.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == cabin, token);
+        var vessels = await VesselsAsync(server.Port, token);
+        StringAssert.Contains(vessels[cabin], "Bill Kerman");
+        Assert.IsTrue(vessels.ContainsKey(station));
+    }
+
+    /// <summary>
+    /// A passenger can get the controls of the part that left before the pilot has sent it. The server keeps the version of the pilot,
+    /// so that a later player gets the part, and nobody aboard is lost when the passenger's game crashes.
+    /// </summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task ThePilotSendsTheVesselThatSplitOffAlsoWhenAPassengerFliesItAsync(bool passengerFirst)
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        var token = deadline.Token;
+        await using var server = await ServerProcess.StartAsync(TestContext, token, settings => settings.GameMode = GameMode.Sandbox);
+        await using var pilot = new BotClient("Pilot", "pilot-" + Guid.NewGuid().ToString("N"));
+        await using var walker = new BotClient("Walker", "walker-" + Guid.NewGuid().ToString("N"));
+        await pilot.ConnectAsync(server.Port, token);
+        await walker.ConnectAsync(server.Port, token);
+        Guid station = Guid.NewGuid(), cabin = Guid.NewGuid();
+        pilot.UploadVessel(station, Vessel(station, 1001, 1002));
+        await walker.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == station, token);
+        pilot.AcquireControl(station);
+        pilot.Undock(station, 1002, cabin);
+        if (passengerFirst)
+        {
+            walker.AcquireControl(cabin);
+            await pilot.WaitForAsync<ControlSnapshot>(s => s.VesselId == cabin && s.Player == "Walker", token);
+        }
+
+        pilot.UploadVessel(cabin, Vessel(cabin, 1002));
+        pilot.UploadVessel(station, Vessel(station, 1001));
+        await walker.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == cabin, token);
+        await Task.Delay(500, token);
+        CollectionAssert.AreEquivalent(new[] { station, cabin }, (await VesselsAsync(server.Port, token)).Keys);
+    }
+
+    /// <summary>What a player gets who joins now</summary>
+    private async Task<Dictionary<Guid, string>> VesselsAsync(int port, CancellationToken token)
+    {
+        await using var late = new BotClient("Late", "late-" + Guid.NewGuid().ToString("N"));
+        await late.ConnectAsync(port, token);
+        late.RequestVessels();
+        var first = await late.WaitForAsync<VesselProtoSnapshot>(_ => true, token);
+        await Task.Delay(500, token);
+        return late.Unread.OfType<VesselProtoSnapshot>().Prepend(first).GroupBy(s => s.VesselId).ToDictionary(g => g.Key, g => g.Last().Text);
     }
 
     private static string Vessel(Guid id, params uint[] parts) => AgencyVesselOwnershipTest.FixtureVessel(id, "Fixture", parts);
