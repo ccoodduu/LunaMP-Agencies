@@ -199,9 +199,11 @@ def add_dotnet_framework():
                         f"https://github.com/wine-mono/wine-mono/releases/download/{WINE_MONO}/{WINE_MONO}-x86.tar.xz"], check=True)
         if hashlib.sha256(package.read_bytes()).hexdigest() != WINE_MONO_SHA256:
             sys.exit(f"{package} is not the file that was expected")
-        shutil.rmtree(ROOT / "wine-mono.new", ignore_errors=True)
-        shutil.unpack_archive(package, ROOT / "wine-mono.new")
-        (ROOT / "wine-mono.new" / WINE_MONO).rename(ROOT / WINE_MONO)
+        unfinished = ROOT / "wine-mono.new"
+        shutil.rmtree(unfinished, ignore_errors=True)
+        shutil.unpack_archive(package, unfinished)
+        (unfinished / WINE_MONO).rename(ROOT / WINE_MONO)
+        unfinished.rmdir()
         package.unlink()
     subprocess.run(["wine", "reg", "add", r"HKCU\Software\Wine\Mono", "/v", "RuntimePath", "/d", "Z:" + str(ROOT / WINE_MONO).replace("/", "\\"), "/f"],
                    env=game_environment(), check=True, capture_output=True)

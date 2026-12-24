@@ -30,8 +30,8 @@ unzip ../LunaMultiplayer-Agencies-Server-*.zip
 sudo install -d -m 700 -o 1000 -g 1000 data
 ```
 
-All other commands are typed in this folder. The other files are the server itself, and you can leave them alone. `data` holds everything that is yours. Other users of the machine cannot read it, because your
-passwords are in it:
+All other commands are typed in this folder. `data` holds everything that is yours, and all other files are the server itself. Other users of
+the machine cannot read `data`, because your passwords are in it:
 
 | Folder in `data` | What it is |
 |---|---|
