@@ -46,10 +46,7 @@ namespace LmpClient.Systems.Lock
         private void AcquireLock(LockDefinition lockDefinition, bool force = false, bool immediate = false)
         {
             if ((lockDefinition.Type == LockType.Control || lockDefinition.Type == LockType.Update) && LmpClient.VesselUtilities.MissingBases.Holds(lockDefinition.VesselId))
-            {
-                FlightGlobals.FindVessel(lockDefinition.VesselId).GoOnRails();
                 return;
-            }
             if (lockDefinition.Type == LockType.Control && LmpClient.Systems.Agency.AgencySystem.OwnershipEnabled)
             {
                 if (!LmpClient.Systems.Agency.AgencySystem.Singleton.CanControlVessel(lockDefinition.VesselId) || LmpClient.Systems.Agency.VesselPublicationGuard.Pending) return;

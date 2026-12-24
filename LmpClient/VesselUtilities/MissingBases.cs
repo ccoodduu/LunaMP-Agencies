@@ -22,11 +22,11 @@ namespace LmpClient.VesselUtilities
         private static List<(string Name, string Body, double Latitude, double Longitude)> _installed;
 
         /// <summary>
-        /// Whether this game must leave the vessel alone. Another player who has the base can still move it.
+        /// Whether this game must leave the vessel alone. Another player who has the base can still move it, and who flies it here already may go on.
         /// </summary>
         public static bool Holds(Vessel vessel)
         {
-            if (!vessel || MovedByOther(vessel.id)) return false;
+            if (!vessel || IsMoved(vessel.id)) return false;
             var name = Under(vessel);
             if (name == null) return false;
             if (Told.Add(name)) Tell(name);
@@ -49,12 +49,8 @@ namespace LmpClient.VesselUtilities
             return name != null && !StandsOnOurGround(vessel) ? name : null;
         }
 
-        private static bool MovedByOther(Guid vesselId)
-        {
-            var me = SettingsSystem.CurrentSettings.PlayerName;
-            return LockSystem.LockQuery.ControlLockExists(vesselId) && !LockSystem.LockQuery.ControlLockBelongsToPlayer(vesselId, me) ||
-                   LockSystem.LockQuery.UpdateLockExists(vesselId) && !LockSystem.LockQuery.UpdateLockBelongsToPlayer(vesselId, me);
-        }
+        private static bool IsMoved(Guid vesselId) => LockSystem.LockQuery.ControlLockExists(vesselId) ||
+            LockSystem.LockQuery.UpdateLockExists(vesselId) && !LockSystem.LockQuery.UpdateLockBelongsToPlayer(vesselId, SettingsSystem.CurrentSettings.PlayerName);
 
         /// <summary>The files of our own bases are in every game, but they do nothing without Kerbal Konstructs.</summary>
         private static string BaseAt(Vessel vessel)
@@ -82,10 +78,11 @@ namespace LmpClient.VesselUtilities
 
         private static bool StandsOnOurGround(Vessel vessel)
         {
-            var saved = vessel.protoVessel;
-            if (saved == null || !vessel.mainBody.pqsController) return true;
-            var ground = vessel.mainBody.pqsController.GetSurfaceHeight(vessel.mainBody.GetRelSurfaceNVector(saved.latitude, saved.longitude)) - vessel.mainBody.Radius;
-            return Math.Abs(saved.altitude - saved.height - ground) < SameGround;
+            if (vessel.protoVessel == null || !vessel.mainBody.pqsController) return true;
+            var ground = vessel.mainBody.pqsController.GetSurfaceHeight(vessel.mainBody.GetRelSurfaceNVector(vessel.latitude, vessel.longitude)) - vessel.mainBody.Radius;
+            //When KSP loads a vessel that is below the ground of this game, it lifts it up to there
+            var altitude = Math.Abs(vessel.altitude - ground) < 0.01 ? vessel.protoVessel.altitude : vessel.altitude;
+            return Math.Abs(altitude - vessel.heightFromTerrain - ground) < SameGround;
         }
 
         private static double Number(string text) => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) ? number : double.NaN;
