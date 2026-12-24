@@ -48,12 +48,12 @@ namespace LmpTestHarness
         public static object WalkAs(string[] args) => SettingsSystem.CurrentSettings.WalkingKerbal = args[0];
 
         /// <summary>
-        /// Puts our kerbal on the Mun.
+        /// Puts our kerbal 200 m above the Mun, where the ground is still to be built.
         /// </summary>
         public static object Mun(string[] args)
         {
             var mun = FlightGlobals.Bodies.First(b => b.name == "Mun");
-            FlightGlobals.fetch.SetVesselPosition(mun.flightGlobalsIndex, 0, double.Parse(args[0], System.Globalization.CultureInfo.InvariantCulture), 3, 0, 0, false, true);
+            FlightGlobals.fetch.SetVesselPosition(mun.flightGlobalsIndex, 0, double.Parse(args[0], System.Globalization.CultureInfo.InvariantCulture), 200, 0, 0, false);
             return null;
         }
 

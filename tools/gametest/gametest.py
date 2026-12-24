@@ -2994,8 +2994,8 @@ def mun(games):
         wait("physics starts for the kerbal", 60, lambda: not see(game, kerbals[game.name])["packed"], game)
         game.send("mun", longitude)
     for game in games:
-        wait(f"{game.name} stands on the Mun", 60, lambda: (v := see(game, kerbals[game.name])) and v["body"] == "Mun" and not v["packed"]
-             and v["loaded"] and (v["eva"]["state"] or "").startswith("Idle (Grounded)"), game)
+        wait(f"{game.name} is at the Mun", 30, lambda: (v := see(game, kerbals[game.name])) and v["body"] == "Mun" and not v["packed"], game)
+        stand_up(game, kerbals[game.name], 0)
     kerbal = kerbals[walker.name]
     wait(f"{watcher.name} sees the kerbal", 60, lambda: see(watcher, kerbal) and see(watcher, kerbal)["loaded"] and see(watcher, kerbal)["body"] == "Mun", watcher)
     fall_far_behind(watcher, walker, 2)
