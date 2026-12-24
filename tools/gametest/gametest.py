@@ -7288,6 +7288,21 @@ def danish_agencies(games):
     second.send("language", "load", "English")
 
 
+@in_new_universe
+def random_play(games, what="1-25"):
+    """The games do ordinary things in a random order, and after every step all of them and the server must know the same world. Its name can
+    carry the seed and the number of steps, or the steps themselves: random_play-7-40. See play.py."""
+    import play
+    play.run(sys.modules[__name__], games, what)
+
+
+@in_new_universe
+@players(3)
+def random_three(games, what="1-25"):
+    """The same with three players."""
+    random_play(games, what)
+
+
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, rejoin, restart, warp, bases,
     sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
@@ -7299,16 +7314,21 @@ SCENARIOS = {f.__name__: f for f in (
     mission_control, build_together, build_large, own_sites, pad_in_use, pad_is_free_again, host_updates, voice, voice_aboard, voice_agencies, hatch,
     three_hatch, experiments, board_docked, board_docked_to, board_refused, board_dropped, roles, revert_to_editor,
     revert_to_launch, revert_beside, revert_with_tooling, doors, buildings, buildings_unpaid, leave_buildings, while_in_vab,
-    stolen_thread, languages, danish, danish_together, danish_agencies)}
+    stolen_thread, languages, danish, danish_together, danish_agencies, random_play, random_three)}
+
+
+def scenario(name):
+    """A name can carry an argument: random_play-7-40."""
+    return SCENARIOS[name.split("-", 1)[0]]
 
 
 def needed_players(name):
-    return getattr(SCENARIOS[name], "players", 2)
+    return getattr(scenario(name), "players", 2)
 
 
 def preset_mistakes(names, preset):
     """The scenarios among these that say they need another preset."""
-    needs = {name: re.search(r"Needs\s+--preset (\w+)(?: \(or (\w+)\))?", SCENARIOS[name].__doc__ or "") for name in names}
+    needs = {name: re.search(r"Needs\s+--preset (\w+)(?: \(or (\w+)\))?", scenario(name).__doc__ or "") for name in names}
     return [f"{name} needs --preset {need[1]}" for name, need in needs.items() if need and preset not in need.groups()]
 
 
@@ -7366,8 +7386,8 @@ def run(names, instances, mods, headless, screenshots_of, source, zips, game_mod
             try:
                 if name != names[0]:
                     config = config or server.config()
-                    begin_like_the_first(games, config, number > 1 and getattr(SCENARIOS[name], "in_new_universe", False))
-                SCENARIOS[name](games if name == "connect" else games[:needed_players(name)])
+                    begin_like_the_first(games, config, number > 1 and getattr(scenario(name), "in_new_universe", False))
+                scenario(name)(games if name == "connect" else games[:needed_players(name)], *name.split("-", 1)[1:])
                 print(f"PASS {name} {time.time() - started:.0f} s{health(games) if rounds > 1 else ''}", flush=True)
             except Exception as error:
                 failed = True
@@ -7415,7 +7435,7 @@ def main():
     parser.add_argument("--check", action="store_true", help="only say whether the scenarios exist and fit the preset")
     parser.add_argument("--wait-idle", type=float, default=0, metavar="HOURS", help="wait this long for the PC to be idle")
     args = parser.parse_args()
-    if unknown := set(args.scenarios) - set(SCENARIOS):
+    if unknown := {name.split("-", 1)[0] for name in args.scenarios} - set(SCENARIOS):
         sys.exit(f"There is no scenario {', '.join(sorted(unknown))}")
     instances = args.instances.split(",") if args.instances else list("ABC"[:max([2, *map(needed_players, args.scenarios)])])
     if args.command == "setup":
