@@ -1358,9 +1358,13 @@ def dock_slow_line(games):
     set_type(games, ship, "Station")
     set_type(games, target, "Lander")
     before = agree(games, "both see two vessels", 20, two_vessels)
-    host.send("latecouplings", 1)
+    host.send("latecouplings", 1.5)
+    far = []
     try:
         dock(guest, target, host)
+        while ship in (there := vessels(host)) and target in there:
+            far.append(round(host.send("distance", ship), 1))
+        print(f"     until A hears of the docking, B's ship is {far} m away for A")
         after = agree(games, "both see one vessel", 20, one_vessel)
     finally:
         host.send("latecouplings", 0)
@@ -1369,6 +1373,8 @@ def dock_slow_line(games):
     print(f"     {before} became {after}, debris: {debris}")
     if list(after) != [ship] or total(after) != total(before) or any(debris):
         raise AssertionError("the vessels did not dock in one piece")
+    if len(far) < 3 or max(far) - min(far) > 0.5:
+        raise AssertionError("A saw B's ship in other places than where it docked")
 
 
 def claw_slow_line(games):
