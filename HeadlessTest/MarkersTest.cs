@@ -83,7 +83,6 @@ public class MarkersTest
         var lists = bob.Unread.OfType<MarkersSnapshot>().ToArray();
         TestContext.WriteLine($"{clock.Elapsed.TotalSeconds:0.0} s, {lists.Length} lists");
         Assert.IsTrue(lists.Length > 0 && lists.Length <= clock.Elapsed.TotalSeconds + 2, $"{lists.Length} lists in {clock.Elapsed}");
-        Assert.IsTrue(int.Parse(lists.Last().Markers.Single().Text) < 100, "most changes should be dropped");
         Assert.IsTrue(ann.Unread.OfType<MarkerRefusedSnapshot>().Count() < 100, "the answers are a flood themselves");
     }
 

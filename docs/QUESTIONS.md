@@ -21,6 +21,10 @@ Each open question has the default we work with until it is answered. Answered o
     something up in the browser at the same time. **Default:** stays so, because the others would also hear a private call.
 18. **Revert.** The state from before a revert is kept for 2 hours (after F9 it is 7 days), because people revert often. A revert is offered until KSP is
     closed, also after a visit to the space center. **Default:** stays so.
+20. **Gestures.** KSP has no waving animation for a kerbal outside, so the greeting is a salute. A real wave needs an animation of our own.
+    **Default:** the salute.
+21. **The rover beside the kerbal** costs what it costs in the editor (about 6,900 funds), but its parts need not be researched. **Default:** stays so, so that
+    everybody can drive around from the first minute.
 
 ## Answered
 
