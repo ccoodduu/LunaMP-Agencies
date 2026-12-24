@@ -6208,26 +6208,27 @@ def came_out(visitor, watcher, kerbal, place, fuel):
 
 
 def works_in(visitor, watcher, building):
-    """What a player does in one of the windows over the flight counts for all."""
+    """What a player does in one of the windows over the flight counts for the whole agency. The money and the science for it come first."""
     before = visitor.send("careerofall")
     if building == "AstronautComplex":
-        who = visitor.send("hire")
-        what, expected = f"hired {who}", {"crew": sorted(before["crew"] + [who]), "science": before["science"], "techs": before["techs"]}
+        done = visitor.send("hire")
+        expected = {**before, "crew": sorted(before["crew"] + [done])}
     else:
-        tech, cost = visitor.send("study")
-        what, expected = f"researched {tech} for {cost}", {"crew": before["crew"], "science": before["science"] + 1, "techs": sorted(before["techs"] + [tech])}
+        done, _ = visitor.send("study")
+        expected = {**before, "science": before["science"] + 1, "techs": sorted(before["techs"] + [done])}
+    together = visitor.send("agency")["id"] == watcher.send("agency")["id"]  # otherwise each has an own career
     seen = {}
 
     def as_expected():
-        seen.update({game.name: game.send("careerofall") for game in (visitor, watcher)})
-        mine = seen[visitor.name]
-        return mine == seen[watcher.name] and all(mine[key] == value for key, value in expected.items()) and (building == "Research" or mine["funds"] < before["funds"])
+        seen.update({game.name: game.send("careerofall") for game in ((visitor, watcher) if together else (visitor,))})
+        return all(state == expected for state in seen.values())
 
     try:
-        wait(f"{visitor.name} has {what}, and {watcher.name} knows it", 20, as_expected)
+        wait(f"the career after {done}", 20, as_expected)
     except TimeoutError as error:
-        raise TimeoutError(f"{error}: before {before}, now {json.dumps(seen)}") from None
-    print(f"     {visitor.name} {what}: both have {seen[watcher.name]['funds']} funds, {seen[watcher.name]['science']} science, {len(seen[watcher.name]['crew'])} kerbals", flush=True)
+        raise TimeoutError(f"{error}: expected {expected}, seen {json.dumps(seen)}") from None
+    print(f"     {done}: {' and '.join(seen)} have {expected['funds']} funds, {expected['science']} science, {len(expected['crew'])} kerbals, "
+          f"{len(expected['techs'])} technologies", flush=True)
 
 
 def buildings(games):

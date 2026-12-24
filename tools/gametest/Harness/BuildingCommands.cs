@@ -106,13 +106,16 @@ namespace LmpTestHarness
                 .Where(t => ResearchAndDevelopment.GetTechnologyState(t) == RDTech.State.Available).OrderBy(t => t).ToList(),
         };
 
-        /// <summary>Hires the first applicant with the button in the window, and answers who it is.</summary>
+        /// <summary>Clicks the button to hire the first applicant in the window, and gets the money for it first. Answers who it is.</summary>
         internal static object Hire()
         {
             var window = Object.FindObjectOfType<AstronautComplex>();
-            var applicant = window.ScrollListApplicants.GetUilistItemAt(0);
-            var name = applicant.GetComponent<CrewListItem>().GetCrewRef().name;
-            AccessTools.Method(typeof(AstronautComplex), "HireRecruit").Invoke(window, new object[] { window.ScrollListApplicants, window.ScrollListAvailable, applicant });
+            var applicant = window.ScrollListApplicants.GetUilistItemAt(0).GetComponent<CrewListItem>();
+            var name = applicant.GetCrewRef().name;
+            var roster = HighLogic.CurrentGame.CrewRoster;
+            Funding.Instance.AddFunds(GameVariables.Instance.GetRecruitHireCost(roster.GetActiveCrewCount()), TransactionReasons.Cheating);
+            AccessTools.Method(typeof(AstronautComplex), "Vbutton").Invoke(window, new object[] { CrewListItem.ButtonTypes.V, applicant });
+            if (roster[name].type != ProtoCrewMember.KerbalType.Crew) throw new InvalidOperationException("KSP refused to hire " + name);
             return name;
         }
 
