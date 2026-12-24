@@ -47,9 +47,7 @@ namespace Server.Agency
                     {
                         var a = AgencySystem.GetAgency(data.TargetAgencyId);
                         if (a == null) return (false, "Agency not found.");
-                        AgencySystem.SetAgencyFunds(a, data.NumericArg, "admin set");
-                        AgencyScenarioUpdater.WriteFunds(a.Id, data.NumericArg);
-                        AgencyFanout.PushFundsToMembers(a, data.NumericArg, "admin cheat");
+                        AgencyCareer.ChangeFunds(a, _ => data.NumericArg, "admin set");
                         return (true, $"Funds set to {data.NumericArg} for '{a.Name}'.");
                     }
 
@@ -58,9 +56,7 @@ namespace Server.Agency
                         var a = AgencySystem.GetAgency(data.TargetAgencyId);
                         if (a == null) return (false, "Agency not found.");
                         var v = (float)data.NumericArg;
-                        AgencySystem.SetAgencyScience(a, v, "admin set");
-                        AgencyScenarioUpdater.WriteScience(a.Id, v);
-                        AgencyFanout.PushScienceToMembers(a, v);
+                        AgencyCareer.ChangeScience(a, _ => v, "admin set");
                         return (true, $"Science set to {v} for '{a.Name}'.");
                     }
 
@@ -69,9 +65,7 @@ namespace Server.Agency
                         var a = AgencySystem.GetAgency(data.TargetAgencyId);
                         if (a == null) return (false, "Agency not found.");
                         var v = (float)data.NumericArg;
-                        AgencySystem.SetAgencyReputation(a, v, "admin set");
-                        AgencyScenarioUpdater.WriteReputation(a.Id, v);
-                        AgencyFanout.PushReputationToMembers(a, v);
+                        AgencyCareer.ChangeReputation(a, _ => v, "admin set");
                         return (true, $"Reputation set to {v} for '{a.Name}'.");
                     }
 

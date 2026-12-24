@@ -1,12 +1,7 @@
-﻿using LmpCommon.Message.Data.Chat;
-using LmpCommon.Message.Data.ShareProgress;
-using LmpCommon.Message.Server;
+﻿using Server.Agency;
 using Server.Command.Command.Base;
 using Server.Command.Common;
-using Server.Context;
 using Server.Log;
-using Server.Server;
-using Server.Settings.Structures;
 using Server.System.Scenario;
 
 namespace Server.Command.Command
@@ -34,22 +29,12 @@ namespace Server.Command.Command
             }
         }
 
-        //Sets given science value
+        //Sets given science value for every agency
         private static void SetScience(float science)
         {
-            //Science update to server
             ScenarioDataUpdater.WriteScienceDataToFile(science);
-            //Science update to all other clients
-            var data = ServerContext.ServerMessageFactory.CreateNewMessageData<ShareProgressScienceMsgData>();
-            data.Science = science;
-            data.Reason = "Server Command";
-            MessageQueuer.SendToAllClients<ShareProgressSrvMsg>(data);
-            LunaLog.Debug($"Science received: {data.Science} Reason: {data.Reason}");
-            ScenarioDataUpdater.WriteScienceDataToFile(data.Science);
-            //var msgData = ServerContext.ServerMessageFactory.CreateNewMessageData<ChatMsgData>();
-            //msgData.From = GeneralSettings.SettingsStore.ConsoleIdentifier;
-            //msgData.Text = "Science was changed to " + science.ToString();
-            //MessageQueuer.SendToAllClients<ChatSrvMsg>(msgData);
+            foreach (var agency in AgencyStore.Agencies.Values) AgencyCareer.ChangeScience(agency, _ => science, "Server Command");
+            LunaLog.Debug($"Science received: {science} Reason: Server Command");
         }
 
         //Checks the given parameter

@@ -11,6 +11,8 @@ namespace LmpClient.Systems.ShareFunds
 
         private double _lastFunds;
 
+        public SharedCurrency Shared { get; } = new SharedCurrency();
+
         //This queue system is not used because we use one big queue in ShareCareerSystem for this system.
         protected override bool ShareSystemReady => true;
 
@@ -19,6 +21,7 @@ namespace LmpClient.Systems.ShareFunds
         protected override void OnEnabled()
         {
             base.OnEnabled();
+            Shared.Reset();
 
             if (!CurrentGameModeIsRelevant) return;
             GameEvents.OnFundsChanged.Add(ShareFundsEvents.FundsChanged);
@@ -45,6 +48,9 @@ namespace LmpClient.Systems.ShareFunds
             base.RestoreState();
             Funding.Instance.SetFunds(_lastFunds, TransactionReasons.None);
         }
+
+        public double Loaded(double saved) => Shared.Loaded(saved, Enabled && CurrentGameModeIsRelevant && !LmpClient.Systems.Agency.ToolingClient.BalanceAuthorityEnabled,
+            LowestAmount);
 
         public void SetFundsWithoutTriggeringEvent(double funds)
         {

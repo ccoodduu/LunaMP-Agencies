@@ -112,7 +112,7 @@ public class ServerPresetsTest
         Assert.IsFalse(kept.Foreign);
         StringAssert.Contains(kept.ConfigNodeText, "state = Assigned", "Otherwise the next launch would take the pilot out of the craft");
         CollectionAssert.IsSubsetOf(starters, OwnNames(shared), "The kerbals of every agency are in the shared roster");
-        a.SendFunds(30000);
+        a.SendFunds(4000);
         await b.WaitForAsync<AgencyUpsertSnapshot>(s => s.Agency.Id == agencyA && s.Agency.Funds == 30000, token);
 
         await RestartAsync(server, "bases", a, b, token);

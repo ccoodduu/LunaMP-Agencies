@@ -519,14 +519,8 @@ namespace Server.Agency
                 case ResourceKind.Funds:
                     {
                         if (src.Funds < amount) return Result(false, "Insufficient funds.");
-                        var srcBefore = src.Funds;
-                        var dstBefore = dst.Funds;
-                        SetAgencyFunds(src, srcBefore - amount, $"transfer->{dst.Name}");
-                        AgencyScenarioUpdater.WriteFunds(src.Id, src.Funds);
-                        AgencyFanout.PushFundsToMembers(src, src.Funds, $"transfer to {dst.Name}");
-                        SetAgencyFunds(dst, dstBefore + amount, $"transfer<-{src.Name}");
-                        AgencyScenarioUpdater.WriteFunds(dst.Id, dst.Funds);
-                        AgencyFanout.PushFundsToMembers(dst, dst.Funds, $"transfer from {src.Name}");
+                        AgencyCareer.ChangeFunds(src, before => before - amount, $"transfer to {dst.Name}");
+                        AgencyCareer.ChangeFunds(dst, before => before + amount, $"transfer from {src.Name}");
                         LunaLog.Info($"[Agency] Transfer Funds amount={amount} from='{src.Name}' to='{dst.Name}' actor={actorUniqueId}");
                         return Result(true, $"Sent {amount:N0} funds to '{dst.Name}'.");
                     }
@@ -534,14 +528,8 @@ namespace Server.Agency
                     {
                         var fAmount = (float)amount;
                         if (src.Science < fAmount) return Result(false, "Insufficient science.");
-                        var srcBefore = src.Science;
-                        var dstBefore = dst.Science;
-                        SetAgencyScience(src, srcBefore - fAmount, $"transfer->{dst.Name}");
-                        AgencyScenarioUpdater.WriteScience(src.Id, src.Science);
-                        AgencyFanout.PushScienceToMembers(src, src.Science);
-                        SetAgencyScience(dst, dstBefore + fAmount, $"transfer<-{src.Name}");
-                        AgencyScenarioUpdater.WriteScience(dst.Id, dst.Science);
-                        AgencyFanout.PushScienceToMembers(dst, dst.Science);
+                        AgencyCareer.ChangeScience(src, before => before - fAmount, $"transfer to {dst.Name}");
+                        AgencyCareer.ChangeScience(dst, before => before + fAmount, $"transfer from {src.Name}");
                         LunaLog.Info($"[Agency] Transfer Science amount={fAmount} from='{src.Name}' to='{dst.Name}' actor={actorUniqueId}");
                         return Result(true, $"Sent {fAmount:N1} science to '{dst.Name}'.");
                     }

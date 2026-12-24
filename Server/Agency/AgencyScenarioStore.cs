@@ -57,6 +57,7 @@ namespace Server.Agency
         {
             if (module == "ContractSystem") ScenarioDataUpdater.MigrateContractsScenario(node);
             if (module == "ProgressTracking") ScenarioDataUpdater.MigrateProgressTrackingScenario(node);
+            if (module == "ResearchAndDevelopment") ScenarioDataUpdater.MigrateExperimentalParts(node);
             var dict = GetOrCreateDict(agencyId);
             dict.AddOrUpdate(module, node, (_, __) => node);
         }

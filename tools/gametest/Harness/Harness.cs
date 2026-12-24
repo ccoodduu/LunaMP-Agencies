@@ -214,6 +214,8 @@ namespace LmpTestHarness
             _verbs["hire"] = _ => BuildingCommands.Hire();
             _verbs["study"] = _ => BuildingCommands.Study();
             _verbs["studyfor"] = BuildingCommands.StudyFor;
+            _verbs["openadministration"] = _ => { GameEvents.onGUIAdministrationFacilitySpawn.Fire(); return null; };
+            _verbs["openastronauts"] = _ => { GameEvents.onGUIAstronautComplexSpawn.Fire(); return null; };
             _verbs["openresearch"] = _ => { GameEvents.onGUIRnDComplexSpawn.Fire(); return null; };
             _verbs["godoor"] = BuildingCommands.GoToDoor;
             _verbs["doors"] = BuildingCommands.Doors;
@@ -224,6 +226,10 @@ namespace LmpTestHarness
 #endif
             _verbs["shot"] = Shot;
             _verbs["screen"] = Screenshot;
+            _verbs["world"] = _ => PlayCommands.World();
+            _verbs["beginstrategy"] = _ => PlayCommands.BeginStrategy();
+            _verbs["experimentalpart"] = PlayCommands.ExperimentalPart;
+            _verbs["keepcrew"] = a => { PlayCommands.CrewIsNotSentHome = bool.Parse(a[0]); return null; };
             _verbs["quit"] = _ => { Application.Quit(); return null; };
 
             // On a CPU one frame takes seconds. The game itself keeps its speed when only screenshots are drawn.
@@ -289,7 +295,7 @@ namespace LmpTestHarness
 
         /// <summary>The script asks these again and again, so the log does not tell when.</summary>
         private static readonly HashSet<string> Questions = new HashSet<string> { "dump", "status", "clock", "ports", "seated", "distance", "distances",
-            "tracked", "aboard", "agency", "ground", "logbook", "freeiva", "acceptdocking" };
+            "tracked", "aboard", "agency", "ground", "logbook", "freeiva", "acceptdocking", "world" };
 
         private static Dictionary<string, object> Status() => new Dictionary<string, object>
         {
@@ -446,6 +452,7 @@ namespace LmpTestHarness
         /// </summary>
         private static void SendCrewHome()
         {
+            if (PlayCommands.CrewIsNotSentHome) return;
             var aboard = HighLogic.CurrentGame.flightState.protoVessels.SelectMany(v => v.GetVesselCrew()).Select(c => c.name).ToList();
             foreach (var kerbal in HighLogic.CurrentGame.CrewRoster.Crew.Where(c => !aboard.Contains(c.name)))
                 kerbal.rosterStatus = ProtoCrewMember.RosterStatus.Available;
