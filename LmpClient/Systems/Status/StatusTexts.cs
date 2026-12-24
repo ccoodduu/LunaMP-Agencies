@@ -23,5 +23,9 @@
         public static string BuildingSph = "Building in SPH";
         public static string SpaceCenter = "At Space Center";
         public static string TrackStation = "At Tracking Station";
+        public static string MissionControl = "In Mission Control";
+        public static string AstronautComplex = "In the Astronaut Complex";
+        public static string Administration = "In the Administration Building";
+        public static string Research = "In Research and Development";
     }
 }

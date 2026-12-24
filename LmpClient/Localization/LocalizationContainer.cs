@@ -44,6 +44,7 @@ namespace LmpClient.Localization
         public static AboardText AboardText = new AboardText();
         public static MissionControlWindowText MissionControlWindowText = new MissionControlWindowText();
         public static MarkersWindowText MarkersWindowText = new MarkersWindowText();
+        public static BuildingsText BuildingsText = new BuildingsText();
 
         private static readonly string LocalizationFolder = CommonUtil.CombinePaths(MainSystem.KspPath, "GameData", "LunaMultiplayer", "Localization");
 
@@ -118,6 +119,7 @@ namespace LmpClient.Localization
             LoadWindowTexts(language, ref AboardText);
             LoadWindowTexts(language, ref MissionControlWindowText);
             LoadWindowTexts(language, ref MarkersWindowText);
+            LoadWindowTexts(language, ref BuildingsText);
         }
 
         /// <summary>
@@ -163,6 +165,7 @@ namespace LmpClient.Localization
                 LunaXmlSerializer.WriteToXmlFile(AboardText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(AboardText)}.xml"));
                 LunaXmlSerializer.WriteToXmlFile(MissionControlWindowText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(MissionControlWindowText)}.xml"));
                 LunaXmlSerializer.WriteToXmlFile(MarkersWindowText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(MarkersWindowText)}.xml"));
+                LunaXmlSerializer.WriteToXmlFile(BuildingsText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(BuildingsText)}.xml"));
             }
 
             LoadLanguage(currentLanguage);

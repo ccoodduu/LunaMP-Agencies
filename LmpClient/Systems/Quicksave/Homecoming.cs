@@ -1,6 +1,7 @@
 using LmpClient.Localization;
 using LmpClient.Network;
 using LmpClient.Systems.Aboard;
+using LmpClient.Systems.KscWalk;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.Revert;
 using LmpClient.Systems.SettingsSys;
@@ -242,14 +243,22 @@ namespace LmpClient.Systems.Quicksave
         /// <summary>It gets a file of its own. The one that KSP saves by itself is overwritten by the next launch.</summary>
         private static void SaveUnfinishedCraft()
         {
+            var craft = HighLogic.LoadedSceneIsEditor ? CraftInEditor() : KscBuildingSystem.Singleton.UnfinishedCraft;
+            if (craft == null) return;
+            var name = string.Format(LocalizationContainer.GoBackText.UnfinishedName, craft.GetValue("ship"));
+            var facility = HighLogic.LoadedSceneIsEditor ? EditorDriver.editorFacility : ShipConstruction.ShipType;
+            craft.Save($"{ShipConstruction.GetShipsPathFor(HighLogic.SaveFolder, facility)}{KSPUtil.SanitizeString(name, '_', true)}.craft");
+            QuicksaveSystem.Show(string.Format(LocalizationContainer.GoBackText.CraftSaved, name), 10);
+        }
+
+        private static ConfigNode CraftInEditor()
+        {
             var editor = EditorLogic.fetch;
-            if (!HighLogic.LoadedSceneIsEditor || !editor || editor.ship == null || editor.ship.parts.Count == 0) return;
+            if (!editor || editor.ship == null || editor.ship.parts.Count == 0) return null;
             // KSP takes them from the fields only when the player saves or changes a part.
             editor.ship.shipName = editor.shipNameField.text;
             editor.ship.shipDescription = editor.shipDescriptionField.text;
-            var name = string.Format(LocalizationContainer.GoBackText.UnfinishedName, editor.ship.shipName);
-            editor.ship.SaveShip().Save(ShipConstruction.GetSavePath(name));
-            QuicksaveSystem.Show(string.Format(LocalizationContainer.GoBackText.CraftSaved, name), 10);
+            return editor.ship.SaveShip();
         }
     }
 }

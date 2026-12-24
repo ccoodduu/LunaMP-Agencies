@@ -28,6 +28,7 @@ using LmpClient.Windows.Systems;
 using LmpClient.Windows.Vessels;
 using LmpClient.Windows.Voice;
 using LmpCommon;
+using LmpCommon.Ksc;
 using System;
 using System.Linq;
 using UnityEngine;
@@ -253,7 +254,7 @@ namespace LmpClient.Windows.Status
             GUILayout.Label(playerStatus.PlayerName, entry.Style);
             GUILayout.FlexibleSpace();
             DrawControlButton(playerStatus.PlayerName);
-            GUILayout.Label(playerStatus.DisplayText, _stateTextStyle);
+            GUILayout.Label(playerStatus.Building == KscBuilding.None ? playerStatus.DisplayText : LocalizationContainer.BuildingsText.In(playerStatus.Building), _stateTextStyle);
             GUILayout.EndHorizontal();
             DrawRoles(playerStatus.PlayerName);
         }

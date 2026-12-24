@@ -34,6 +34,12 @@ namespace LmpClient.Systems.VesselRemoveSys
         /// </summary>
         private readonly Dictionary<Guid, KeyValuePair<Guid, float>> _boarding = new Dictionary<Guid, KeyValuePair<Guid, float>>();
 
+        /// <summary>
+        /// The next scene begins with the vessels of the saved game, which can be older than their removal
+        /// </summary>
+        private readonly HashSet<Guid> _removedWhileLoading = new HashSet<Guid>();
+        private bool _isLoadingScene;
+
         private VesselRemoveEvents VesselRemoveEvents { get; } = new VesselRemoveEvents();
         public ConcurrentDictionary<Guid, DateTime> RemovedVessels { get; } = new ConcurrentDictionary<Guid, DateTime>();
 
@@ -50,6 +56,8 @@ namespace LmpClient.Systems.VesselRemoveSys
             GameEvents.onVesselRecovered.Add(VesselRemoveEvents.OnVesselRecovered);
             GameEvents.onVesselTerminated.Add(VesselRemoveEvents.OnVesselTerminated);
             GameEvents.onVesselWillDestroy.Add(VesselRemoveEvents.OnVesselWillDestroy);
+            GameEvents.onGameSceneLoadRequested.Add(SceneLoadBegins);
+            GameEvents.onLevelWasLoadedGUIReady.Add(SceneHasLoaded);
 
             SetupRoutine(new RoutineDefinition(2500, RoutineExecution.Update, FlushRemovedVessels));
             SetupRoutine(new RoutineDefinition(500, RoutineExecution.Update, RemoveLateBoarders));
@@ -63,6 +71,8 @@ namespace LmpClient.Systems.VesselRemoveSys
             GameEvents.onVesselRecovered.Remove(VesselRemoveEvents.OnVesselRecovered);
             GameEvents.onVesselTerminated.Remove(VesselRemoveEvents.OnVesselTerminated);
             GameEvents.onVesselWillDestroy.Remove(VesselRemoveEvents.OnVesselWillDestroy);
+            GameEvents.onGameSceneLoadRequested.Remove(SceneLoadBegins);
+            GameEvents.onLevelWasLoadedGUIReady.Remove(SceneHasLoaded);
         }
 
         #endregion
@@ -82,6 +92,8 @@ namespace LmpClient.Systems.VesselRemoveSys
         {
             RemovedVessels.Clear();
             _boarding.Clear();
+            _removedWhileLoading.Clear();
+            _isLoadingScene = false;
         }
 
         /// <summary>
@@ -163,7 +175,35 @@ namespace LmpClient.Systems.VesselRemoveSys
                 RemovedVessels.TryAdd(vesselId, LunaNetworkTime.UtcNow);
             }
 
-            KillVessel(FlightGlobals.FindVessel(vesselId), reason);
+            if (_isLoadingScene) _removedWhileLoading.Add(vesselId);
+
+            var vessel = FlightGlobals.FindVessel(vesselId);
+            //The editor has no vessels at first, only the saved game from which the next flight loads them
+            if (!vessel) HighLogic.CurrentGame?.flightState?.protoVessels?.RemoveAll(v => v != null && v.vesselID == vesselId);
+            KillVessel(vessel, reason);
+        }
+
+        /// <summary>
+        /// Call it when a definition of the vessel arrived after its removal
+        /// </summary>
+        public void IsHereAgain(Guid vesselId) => _removedWhileLoading.Remove(vesselId);
+
+        private void SceneLoadBegins(GameScenes next) => _isLoadingScene = true;
+
+        private void SceneHasLoaded(GameScenes scene)
+        {
+            _isLoadingScene = false;
+            var removed = _removedWhileLoading.ToList();
+            _removedWhileLoading.Clear();
+            foreach (var vesselId in removed)
+            {
+                var vessel = FlightGlobals.FindVessel(vesselId);
+                //As for a removal in flight: nobody loses the vessel that they are flying
+                if (vessel && vessel == FlightGlobals.ActiveVessel && !VesselCommon.IsSpectating) continue;
+
+                HighLogic.CurrentGame?.flightState?.protoVessels?.RemoveAll(v => v != null && v.vesselID == vesselId);
+                KillVessel(vessel, "It was removed while the scene was loading");
+            }
         }
 
         /// <summary>
