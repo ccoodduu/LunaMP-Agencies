@@ -39,21 +39,6 @@ namespace Lidgren.Network
 				// .NET in Wine
 				return null;
 			}
-#if !NET
-			catch (System.Threading.ThreadAbortException)
-			{
-				// Seen in KSP's Mono, although nobody ends the thread. Without this the player cannot connect
-				try
-				{
-					System.Threading.Thread.ResetAbort();
-				}
-				catch (System.Threading.ThreadStateException)
-				{
-					// Mono has forgotten the abort already
-				}
-				return null;
-			}
-#endif
 			if (nics == null || nics.Length < 1)
 				return null;
 

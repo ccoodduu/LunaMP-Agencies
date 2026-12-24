@@ -1,3 +1,4 @@
+using LmpClient.Localization;
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
@@ -150,7 +151,7 @@ namespace LmpClient.Systems.Agency
             var supported = AgencyIdentityClient.Supported;
             var identity = supported ? AgencyIdentityClient.Get(style.AgencyId) : null;
             style.Known = info != null || (identity != null && identity.Revision > 0);
-            style.Name = string.IsNullOrEmpty(info?.Name) ? "Agency" : info.Name;
+            style.Name = string.IsNullOrEmpty(info?.Name) ? LocalizationContainer.AgencyMessageText.AgencyWithoutName : info.Name;
             style.NameGuiContent.text = style.Name;
             style.TmpName = AgencyPresentationPolicy.EscapeTmp(style.Name);
 

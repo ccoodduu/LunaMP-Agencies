@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Threading;
 using HarmonyLib;
+using LmpClient.Localization;
 using LmpClient.Systems.SettingsSys;
 using LmpCommon.Enums;
 using UnityEngine;
@@ -28,18 +29,19 @@ namespace LmpClient.Systems.Agency
             if (!Enabled) return null;
             var agency = AgencySystem.Singleton;
             var snapshot = agency.LaunchSitesSnapshot;
-            if (!snapshot.Ready) return "Waiting for agency launch-site assignments.";
-            if (agency.MyAgencyId == Guid.Empty) return "You do not have an agency.";
+            if (!snapshot.Ready) return LocalizationContainer.AgencyMessageText.WaitingForSites;
+            if (agency.MyAgencyId == Guid.Empty) return LocalizationContainer.AgencyMessageText.NoAgency;
             if (!agency.IsLaunchSiteAllowed(siteId))
             {
                 if (!SettingsSystem.ServerSettings.AgencyClaimLaunchSites || siteId == null || !snapshot.Assignments.TryGetValue(siteId, out var owner))
-                    return "This launch site is not assigned to your agency.";
+                    return LocalizationContainer.AgencyMessageText.NotYourSite;
                 var mine = string.Join(", ", snapshot.Assignments.Where(site => site.Value == agency.MyAgencyId).Select(site => site.Key).ToArray());
-                return $"{siteId} belongs to {(agency.KnownAgencies.TryGetValue(owner, out var info) ? info.Name : "another agency")}. " +
-                       (mine.Length > 0 ? $"Your agency launches from {mine}." : "Choose a launch site that nobody owns yet; your first launch makes it yours.");
+                var text = LocalizationContainer.AgencyMessageText;
+                return string.Format(mine.Length > 0 ? text.OthersSite : text.OthersSiteChooseFree, siteId,
+                    agency.KnownAgencies.TryGetValue(owner, out var info) ? info.Name : text.AnotherAgency, mine);
             }
             if (KkLaunchSiteIntegration.IsKkSite(siteId) && KkLaunchSiteIntegration.State != KkIntegrationState.Ready)
-                return "Kerbal Konstructs integration is unavailable. See KSP.log.";
+                return LocalizationContainer.AgencyMessageText.KonstructsBroken;
             return null;
         }
         internal static bool Deny(string siteId)
@@ -137,7 +139,7 @@ namespace LmpClient.Systems.Agency
                 var id = ReadMember(site, "name") as string;
                 if (string.IsNullOrEmpty(id)) continue;
                 var name = ReadMember(site, "facilityDisplayName") as string ?? ReadMember(site, "launchSiteName") as string ?? id;
-                sites[id] = new LaunchSiteCatalogEntry(id, name, "Stock");
+                sites[id] = new LaunchSiteCatalogEntry(id, KSP.Localization.Localizer.Format(name), "Stock");
             }
         }
         internal static object ReadMember(object value, string name)

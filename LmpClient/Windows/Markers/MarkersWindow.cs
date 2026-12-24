@@ -1,4 +1,6 @@
 using LmpClient.Base;
+using LmpClient.Localization;
+using LmpClient.Localization.Structures;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.Markers;
 using LmpClient.Systems.PlayerColorSys;
@@ -34,6 +36,7 @@ namespace LmpClient.Windows.Markers
         private static bool _typing;
         private static bool _display;
 
+        private static MarkersWindowText Text => LocalizationContainer.MarkersWindowText;
         private static MarkerSystem Markers => MarkerSystem.Singleton;
         private static bool SeveralAgencies => AgencySystem.Singleton.KnownAgencies.Count > 1;
         private static bool HasText => _newText.Trim().Length > 0;
@@ -64,7 +67,7 @@ namespace LmpClient.Windows.Markers
 
         protected override void DrawGui()
         {
-            WindowRect = FixWindowPos(GUILayout.Window(6726 + MainSystem.WindowOffset, WindowRect, DrawContent, MarkersTexts.Title,
+            WindowRect = FixWindowPos(GUILayout.Window(6726 + MainSystem.WindowOffset, WindowRect, DrawContent, Text.Title,
                 GUILayout.MinWidth(WindowWidth), GUILayout.MinHeight(WindowHeight)));
         }
 
@@ -97,7 +100,7 @@ namespace LmpClient.Windows.Markers
             GUI.DragWindow(MoveRect);
             DrawNew();
             DrawList();
-            MarkerSystem.Shown = GUILayout.Toggle(MarkerSystem.Shown, MarkersTexts.Show);
+            MarkerSystem.Shown = GUILayout.Toggle(MarkerSystem.Shown, Text.Show);
             GUILayout.EndVertical();
             _typing = GUI.GetNameOfFocusedControl().StartsWith(TextField);
         }
@@ -105,32 +108,32 @@ namespace LmpClient.Windows.Markers
         private static void DrawNew()
         {
             GUILayout.BeginHorizontal();
-            GUILayout.Label(MarkersTexts.NewMarker, GUILayout.ExpandWidth(false));
+            GUILayout.Label(Text.NewMarker, GUILayout.ExpandWidth(false));
             GUI.SetNextControlName(TextField);
             _newText = GUILayout.TextField(_newText, MarkerList.MaxLength);
             GUILayout.EndHorizontal();
             if (AgenciesMatter)
             {
-                var only = GUILayout.Toggle(OnlyAgency, MarkersTexts.OnlyAgency);
+                var only = GUILayout.Toggle(OnlyAgency, Text.OnlyAgency);
                 if (only != OnlyAgency) _onlyAgencyChoice = only;
             }
 
             GUILayout.BeginHorizontal();
             if (_picking)
             {
-                GUILayout.Label(MarkersTexts.ClickOnMap);
-                if (GUILayout.Button(MarkersTexts.Cancel, GUILayout.ExpandWidth(false))) _picking = false;
+                GUILayout.Label(Text.ClickOnMap);
+                if (GUILayout.Button(Text.Cancel, GUILayout.ExpandWidth(false))) _picking = false;
             }
             else
             {
                 GUI.enabled = HasText && MarkerSystem.CanMarkOwnPlace;
-                if (GUILayout.Button(new GUIContent(MarkersTexts.OwnPlace, MarkersTexts.OwnPlaceTooltip)))
+                if (GUILayout.Button(new GUIContent(Text.OwnPlace, Text.OwnPlaceTooltip)))
                 {
                     Markers.MarkOwnPlace(_newText, OnlyAgency);
                     TextIsUsed();
                 }
                 GUI.enabled = HasText && MapScreen.IsOpen;
-                if (GUILayout.Button(new GUIContent(MarkersTexts.OnMap, MapScreen.IsOpen ? string.Empty : MarkersTexts.OnMapTooltip))) _picking = true;
+                if (GUILayout.Button(new GUIContent(Text.OnMap, MapScreen.IsOpen ? string.Empty : Text.OnMapTooltip))) _picking = true;
                 GUI.enabled = true;
             }
             GUILayout.EndHorizontal();
@@ -145,7 +148,7 @@ namespace LmpClient.Windows.Markers
             }
             else
             {
-                LunaScreenMsg.PostScreenMessage(MarkersTexts.NothingThere, 3f, ScreenMessageStyle.UPPER_CENTER);
+                LunaScreenMsg.PostScreenMessage(Text.NothingThere, 3f, ScreenMessageStyle.UPPER_CENTER);
             }
         }
 
@@ -158,7 +161,7 @@ namespace LmpClient.Windows.Markers
         private static void DrawList()
         {
             _scroll = GUILayout.BeginScrollView(_scroll, GUILayout.ExpandHeight(true));
-            if (Markers.Markers.Length == 0) GUILayout.Label(MarkersTexts.None, _smallStyle);
+            if (Markers.Markers.Length == 0) GUILayout.Label(Text.None, _smallStyle);
             foreach (var marker in Markers.Markers)
             {
                 GUILayout.BeginVertical(Skin.box);
@@ -177,7 +180,7 @@ namespace LmpClient.Windows.Markers
             var body = MarkerPlace.BodyOf(marker);
             var details = $"{MarkersTexts.Place(marker, body ? body.bodyDisplayName.LocalizeRemoveGender() : marker.Body)}, {MarkersTexts.SetBy(marker)}";
             if (MarkerLabels.TryGetDistance(marker, out var distance)) details += $", {MarkersTexts.Distance(distance)}";
-            return marker.AgencyId == Guid.Empty || !AgenciesMatter ? details : $"{details}. {MarkersTexts.OnlyAgency}.";
+            return marker.AgencyId == Guid.Empty || !AgenciesMatter ? details : $"{details}. {Text.OnlyAgency}.";
         }
 
         private static void DrawMarker(SharedMarker marker)
@@ -188,15 +191,15 @@ namespace LmpClient.Windows.Markers
             GUI.contentColor = before;
 
             if (HighLogic.LoadedSceneIsFlight && !marker.InSpace && FlightGlobals.ActiveVessel && FlightGlobals.ActiveVessel.mainBody.bodyName == marker.Body &&
-                GUILayout.Button(new GUIContent(Markers.IsNavigating(marker) ? MarkersTexts.StopWay : MarkersTexts.ShowWay, MarkersTexts.ShowWayTooltip), GUILayout.ExpandWidth(false)))
+                GUILayout.Button(new GUIContent(Markers.IsNavigating(marker) ? Text.StopWay : Text.ShowWay, Text.ShowWayTooltip), GUILayout.ExpandWidth(false)))
                 Markers.Navigate(marker);
-            if (GUILayout.Button(MarkersTexts.Change, GUILayout.ExpandWidth(false)))
+            if (GUILayout.Button(Text.Change, GUILayout.ExpandWidth(false)))
             {
                 _changing = marker.Id;
                 _changedText = marker.Text;
                 _changedOnlyAgency = marker.AgencyId != Guid.Empty;
             }
-            if (GUILayout.Button(MarkersTexts.Remove, GUILayout.ExpandWidth(false))) Markers.Remove(marker);
+            if (GUILayout.Button(Text.Remove, GUILayout.ExpandWidth(false))) Markers.Remove(marker);
         }
 
         private static void DrawChange(SharedMarker marker)
@@ -205,11 +208,11 @@ namespace LmpClient.Windows.Markers
             GUI.SetNextControlName(TextField + "Change");
             _changedText = GUILayout.TextField(_changedText, MarkerList.MaxLength);
             if (AgenciesMatter && marker.OwnerAgencyId == AgencySystem.Singleton.MyAgencyId)
-                _changedOnlyAgency = GUILayout.Toggle(_changedOnlyAgency, MarkersTexts.OnlyAgency);
+                _changedOnlyAgency = GUILayout.Toggle(_changedOnlyAgency, Text.OnlyAgency);
             GUILayout.EndVertical();
-            var save = GUILayout.Button(MarkersTexts.Save, GUILayout.ExpandWidth(false));
+            var save = GUILayout.Button(Text.Save, GUILayout.ExpandWidth(false));
             if (save && _changedText.Trim().Length > 0) Markers.Change(marker, _changedText, _changedOnlyAgency);
-            if (!GUILayout.Button(MarkersTexts.Cancel, GUILayout.ExpandWidth(false)) && !save) return;
+            if (!GUILayout.Button(Text.Cancel, GUILayout.ExpandWidth(false)) && !save) return;
             _changing = Guid.Empty;
             GUI.FocusControl(null);
         }

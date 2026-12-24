@@ -4,6 +4,7 @@ using LmpCommon.Aboard;
 using LmpCommon.Agency;
 using LmpCommon.Craft;
 using LmpCommon.Enums;
+using LmpCommon.Ksc;
 using LmpCommon.Maneuvers;
 using LmpCommon.Markers;
 using LmpCommon.Logbook;
@@ -118,6 +119,7 @@ internal sealed record QuicksaveSnapshot(int Generation, GoBackInfo Info) : BotS
 internal sealed record VoiceSnapshot(int Generation, string Player, ushort Number, byte[][] Frames) : BotSnapshot(Generation);
 internal sealed record CaptureSnapshot(int Generation, int Id) : BotSnapshot(Generation);
 internal sealed record PlaceSnapshot(int Generation, PlayerPlace Place) : BotSnapshot(Generation);
+internal sealed record BuildingSnapshot(int Generation, string Player, KscBuilding Building) : BotSnapshot(Generation);
 internal sealed record PlayerLeftSnapshot(int Generation, string Player) : BotSnapshot(Generation);
 
 /// <summary>Real protocol client. All retained state is copied before pooled messages are recycled.</summary>
@@ -360,10 +362,11 @@ internal sealed class BotClient : IAsyncDisposable
     public void RequestMarkers() => Send<MarkerCliMsg, MarkerRequestMsgData>(_ => { });
     public void SetMarker(SharedMarker marker) => Send<MarkerCliMsg, MarkerSetMsgData>(d => d.Marker = marker);
     public void RemoveMarker(Guid marker) => Send<MarkerCliMsg, MarkerRemoveMsgData>(d => d.MarkerId = marker);
-    public void SendStatus(string status, string vessel) => Send<PlayerStatusCliMsg, PlayerStatusSetMsgData>(d =>
+    public void SendStatus(string status, string vessel, KscBuilding building = KscBuilding.None) => Send<PlayerStatusCliMsg, PlayerStatusSetMsgData>(d =>
     {
-        d.PlayerStatus.PlayerName = Name; d.PlayerStatus.StatusText = status; d.PlayerStatus.VesselText = vessel;
+        d.PlayerStatus.PlayerName = Name; d.PlayerStatus.StatusText = status; d.PlayerStatus.VesselText = vessel; d.PlayerStatus.Building = building;
     });
+    public void RequestStatuses() => Send<PlayerStatusCliMsg, PlayerStatusRequestMsgData>(_ => { });
     public void Kick(string password, string player) => Send<AdminCliMsg, AdminKickMsgData>(d => { d.AdminPassword = password; d.PlayerName = player; d.Reason = "Headless"; });
     public void SetVoice(bool takesPart, bool onlyMyAgency = false) => Send<VoiceCliMsg, VoiceStateMsgData>(d => { d.TakesPart = takesPart; d.OnlyMyAgency = onlyMyAgency; });
     public void Speak(int number, params byte[][] frames) => Speak(number, false, frames);
@@ -627,6 +630,8 @@ internal sealed class BotClient : IAsyncDisposable
         QuicksaveCaptureMsgData d => new CaptureSnapshot(generation, d.Id),
         QuicksavePlaceMsgData d => new PlaceSnapshot(generation, d.Place),
         WarpNewSubspaceMsgData d => new NewSubspaceSnapshot(generation, d.ServerTimeDifference),
+        PlayerStatusSetMsgData d => new BuildingSnapshot(generation, d.PlayerStatus.PlayerName, d.PlayerStatus.Building),
+        PlayerStatusReplyMsgData { PlayerStatusCount: 1 } d => new BuildingSnapshot(generation, d.PlayerStatus[0].PlayerName, d.PlayerStatus[0].Building),
         PlayerConnectionLeaveMsgData d => new PlayerLeftSnapshot(generation, d.PlayerName),
         LockAcquireMsgData d when d.Lock.Type == LockType.Kerbal => new KerbalLockSnapshot(generation, d.Lock.KerbalName, d.Lock.PlayerName),
         LockAcquireMsgData d when d.Lock.Type == LockType.Control => new ControlSnapshot(generation, d.Lock.VesselId, d.Lock.PlayerName, true, string.Empty),

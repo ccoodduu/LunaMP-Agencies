@@ -1,8 +1,11 @@
+using LmpClient.Localization;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.PlayerColorSys;
+using LmpClient.Systems.Status;
 using LmpClient.Windows.Agency;
 using LmpCommon.Enums;
+using LmpCommon.Ksc;
 using UnityEngine;
 
 namespace LmpClient.Systems.Label
@@ -16,7 +19,7 @@ namespace LmpClient.Systems.Label
         private const float HeadHeight = 0.6f;
         private const float PixelsAboveHead = 10;
         private const float PixelsAboveAgencyPlate = 52;
-        private static readonly Vector2 Size = new Vector2(300, 18);
+        private static readonly Vector2 Size = new Vector2(300, 36);
 
         private static GUIStyle _text, _shadow;
 
@@ -38,11 +41,21 @@ namespace LmpClient.Systems.Label
             {
                 if (!TryGetTag(vessel, out var player, out var position)) continue;
 
+                var text = TextOf(vessel, player);
                 var place = new Rect(position.x - Size.x / 2, position.y - Size.y, Size.x, Size.y);
-                GUI.Label(new Rect(place.position + Vector2.one, Size), player, _shadow);
+                GUI.Label(new Rect(place.position + Vector2.one, Size), text, _shadow);
                 _text.normal.textColor = PlayerColorSystem.Singleton.GetPlayerColor(player);
-                GUI.Label(place, player, _text);
+                GUI.Label(place, text, _text);
             }
+        }
+
+        /// <summary>
+        /// The kerbal of a player who is in a building waits at the door.
+        /// </summary>
+        public static string TextOf(Vessel vessel, string player)
+        {
+            var building = vessel.isEVA ? StatusSystem.Singleton.GetPlayerStatus(player)?.Building ?? KscBuilding.None : KscBuilding.None;
+            return building == KscBuilding.None ? player : $"{player}\n{LocalizationContainer.BuildingsText.In(building)}";
         }
 
         public static bool AreShown()

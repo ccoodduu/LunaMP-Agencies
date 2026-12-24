@@ -108,16 +108,17 @@ namespace LmpCommon.ModFile
         /// <param name="missingPlugins">The mandatory plugins that are not installed</param>
         /// <param name="otherPlugins">The mandatory plugins that are installed as another file, and the version of that file</param>
         /// <param name="missingParts">The mandatory parts that are not installed</param>
+        /// <param name="text">In the language of the player</param>
         public static List<string> Problems(ModControlStructure needed, ICollection<DllFile> missingPlugins, IDictionary<DllFile, string> otherPlugins,
-            ICollection<MandatoryPart> missingParts)
+            ICollection<MandatoryPart> missingParts, ModProblemText text)
         {
             var mods = needed.MandatoryParts.Select(p => p.Mod ?? "").Concat(needed.MandatoryPlugins.Select(p => ModOf(p.FilePath)))
                 .Distinct(StringComparer.OrdinalIgnoreCase);
-            return mods.SelectMany(mod => ProblemsOf(mod, needed, missingPlugins, otherPlugins, missingParts)).ToList();
+            return mods.SelectMany(mod => ProblemsOf(mod, needed, missingPlugins, otherPlugins, missingParts, text)).ToList();
         }
 
         private static IEnumerable<string> ProblemsOf(string mod, ModControlStructure needed, ICollection<DllFile> missingPlugins,
-            IDictionary<DllFile, string> otherPlugins, ICollection<MandatoryPart> missingParts)
+            IDictionary<DllFile, string> otherPlugins, ICollection<MandatoryPart> missingParts, ModProblemText text)
         {
             bool IsOf(string other) => string.Equals(mod, other ?? "", StringComparison.OrdinalIgnoreCase);
             var plugins = needed.MandatoryPlugins.Where(p => IsOf(ModOf(p.FilePath))).ToList();
@@ -126,17 +127,18 @@ namespace LmpCommon.ModFile
             var noParts = parts.Where(missingParts.Contains).Select(p => p.PartName).ToList();
             if (mod != "" && noPlugins.Count == plugins.Count && noParts.Count == parts.Count)
             {
-                yield return $"{mod} is missing";
+                yield return string.Format(text.IsMissing, mod);
                 yield break;
             }
 
             var others = plugins.Where(otherPlugins.ContainsKey).ToList();
             var versions = others.Select(p => (Needed: VersionOf(p.Text), Installed: otherPlugins[p])).FirstOrDefault(v => v.Needed != null && v.Needed != v.Installed);
-            if (versions.Needed != null) yield return $"{mod}: this server has version {versions.Needed}, you have {versions.Installed}";
-            else if (others.Count > 0) yield return $"{mod}: you have another file {string.Join(", ", others.Select(p => p.FilePath).ToArray())}";
-            if (noPlugins.Count > 0) yield return $"{mod}: the file {string.Join(", ", noPlugins.Select(p => p.FilePath).ToArray())} is missing";
-            if (noParts.Count > 0)
-                yield return $"{(mod == "" ? "" : mod + ": ")}{noParts.Count} part{(noParts.Count > 1 ? "s are" : " is")} missing ({string.Join(", ", noParts.Take(3).ToArray())}{(noParts.Count > 3 ? ", ..." : "")})";
+            if (versions.Needed != null) yield return string.Format(text.OtherVersion, mod, versions.Needed, versions.Installed);
+            else if (others.Count > 0) yield return string.Format(text.OtherFile, mod, string.Join(", ", others.Select(p => p.FilePath).ToArray()));
+            if (noPlugins.Count > 0) yield return string.Format(text.FileIsMissing, mod, string.Join(", ", noPlugins.Select(p => p.FilePath).ToArray()));
+            if (noParts.Count == 0) yield break;
+            var names = string.Join(", ", noParts.Take(3).ToArray()) + (noParts.Count > 3 ? ", ..." : "");
+            yield return (mod == "" ? "" : mod + ": ") + string.Format(noParts.Count > 1 ? text.PartsAreMissing : text.PartIsMissing, noParts.Count, names);
         }
 
         public static string Describe(string plugin, string version) => $"{plugin}. {BeforeVersion}{version}";
@@ -146,5 +148,18 @@ namespace LmpCommon.ModFile
             var start = text?.IndexOf(BeforeVersion, StringComparison.Ordinal) ?? -1;
             return start < 0 ? null : text.Substring(start + BeforeVersion.Length);
         }
+    }
+
+    /// <summary>
+    /// What a player is told. {0} is the mod, or the number of parts before their names.
+    /// </summary>
+    public class ModProblemText
+    {
+        public string IsMissing { get; set; } = "{0} is missing";
+        public string OtherVersion { get; set; } = "{0}: this server has version {1}, you have {2}";
+        public string OtherFile { get; set; } = "{0}: you have another file {1}";
+        public string FileIsMissing { get; set; } = "{0}: the file {1} is missing";
+        public string PartIsMissing { get; set; } = "1 part is missing ({1})";
+        public string PartsAreMissing { get; set; } = "{0} parts are missing ({1})";
     }
 }

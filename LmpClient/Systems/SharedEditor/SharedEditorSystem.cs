@@ -1,5 +1,7 @@
 using LmpClient.Base;
 using LmpClient.Harmony;
+using LmpClient.Localization;
+using LmpClient.Localization.Structures;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Utilities;
 using LmpCommon.Craft;
@@ -51,6 +53,7 @@ namespace LmpClient.Systems.SharedEditor
         public float LastLook { get; private set; }
         public SharedCraftInfo Current => IsBuilding ? Crafts.FirstOrDefault(c => c.Id == _craftId) : null;
 
+        private static SharedEditorText Text => LocalizationContainer.SharedEditorText;
         private static string Me => SettingsSystem.CurrentSettings.PlayerName;
 
         #endregion
@@ -142,21 +145,17 @@ namespace LmpClient.Systems.SharedEditor
             CraftNumbers.AreRandom = false;
         }
 
-        private void LeaveBecause(string reason)
-        {
-            Leave(false);
-            Say($"You build alone again: {reason}.");
-        }
-
         /// <summary>New, Load, the other editor, or the root was thrown away</summary>
         private void OwnCraftBegins()
         {
             if (!IsBuilding || EditorCraft.IsLoading) return;
             Leave(false);
-            Say("You build alone again.");
+            Say(Text.Alone);
         }
 
-        private void SceneEnds(GameScenes next) => Leave(next == GameScenes.FLIGHT);
+        /// <summary>Who came on foot goes back to the kerbal at the door, and that is a flight, too.</summary>
+        private void SceneEnds(GameScenes next) =>
+            Leave(next == GameScenes.FLIGHT && FlightDriver.StartupBehaviour != FlightDriver.StartupBehaviours.RESUME_SAVED_FILE);
 
         #endregion
 
@@ -171,14 +170,14 @@ namespace LmpClient.Systems.SharedEditor
                 var before = old.FirstOrDefault(c => c.Id == craft.Id)?.Players ?? new string[0];
                 var name = CraftName(craft);
                 foreach (var player in craft.Players.Except(before).Where(p => p != Me))
-                    if (IsBuilding && craft.Id == _craftId) Say($"{player} builds with you.");
-                    else if (before.Length == 0) Say($"{player} builds {name} in the {(craft.Sph ? "SPH" : "VAB")}. You can join there from the status window.");
+                    if (IsBuilding && craft.Id == _craftId) Say(string.Format(Text.BuildsWithYou, player));
+                    else if (before.Length == 0) Say(string.Format(Text.BuildsThere, player, name, craft.Sph ? "SPH" : "VAB"));
             }
 
             if (_isJoining && Number == 0 && crafts.All(c => c.Id != _craftId))
             {
                 Stop();
-                Say("Nobody builds this craft any longer.");
+                Say(Text.NobodyBuilds);
             }
         }
 
@@ -196,16 +195,15 @@ namespace LmpClient.Systems.SharedEditor
             if (player == Me)
             {
                 Stop();
-                Say("You build alone again: the server did not accept your craft.");
+                Say(Text.AloneRefused);
                 return;
             }
 
-            Say(launched ? $"{player} launches the craft. You can go on with yours." : $"{player} no longer builds with you.");
+            Say(string.Format(launched ? Text.Launched : Text.Left, player));
             if (lostParts.Length == 0) return;
             const int most = 5;
             var titles = string.Join(", ", lostParts.Take(most).Select(EditorCraft.TitleOf));
-            Say($"{player} had parts in the hand that have no place on the craft any longer. They are gone: {titles}" +
-                (lostParts.Length > most ? $" and {lostParts.Length - most} more." : "."));
+            Say(string.Format(lostParts.Length > most ? Text.MorePartsLost : Text.PartsLost, player, titles, lostParts.Length - most));
         }
 
         #endregion
@@ -271,7 +269,7 @@ namespace LmpClient.Systems.SharedEditor
         {
             packed = CraftText.Pack(craft);
             if (packed.Length <= CraftText.MaxPacked) return true;
-            Say("This craft is too large to build it together.");
+            Say(Text.TooLarge);
             return false;
         }
 
@@ -283,22 +281,31 @@ namespace LmpClient.Systems.SharedEditor
         {
             var own = EditorCraft.Save();
             var news = _session.TakeNews(own, out var withoutPlace, out var gone);
-            if (CraftCheck.FindFault(news, EditorCraft.HasPart) is string fault)
+            if (CraftCheck.FindFault(news, _ => true) is string fault)
             {
-                LeaveBecause(fault);
+                Leave(false);
+                Say(string.Format(Text.AloneBroken, fault));
+                return;
+            }
+
+            var unknown = CraftCheck.PartsOf(news).Select(CraftCheck.PartName).Distinct().Where(name => !EditorCraft.HasPart(name)).ToArray();
+            if (unknown.Length > 0)
+            {
+                Leave(false);
+                Say(string.Format(Text.AloneMissingParts, string.Join(", ", unknown)));
                 return;
             }
 
             if (_isJoining)
             {
-                if (EditorCraft.HasParts) Say($"Your own craft is saved as {EditorCraft.SaveBeside(own)}.");
+                if (EditorCraft.HasParts) Say(string.Format(Text.OwnSaved, EditorCraft.SaveBeside(own)));
                 EditorCraft.ForgetFile();
                 _isJoining = false;
             }
 
             foreach (var id in withoutPlace)
                 if (EditorCraft.TakeOff(id, out var isInHand) is string title)
-                    Say($"{_author} was faster at the place of your {title}. It is {(isInHand ? "in your hand" : "beside the craft")}.");
+                    Say(string.Format(isInHand ? Text.WasFasterInHand : Text.WasFasterBeside, _author, title));
 
             Load(news, own, gone);
             _nextLoad = Time.realtimeSinceStartup + BetweenLoads;
@@ -320,7 +327,7 @@ namespace LmpClient.Systems.SharedEditor
                 var craft = _session.Undo(own, EditorCraft.InHand());
                 if (craft == null)
                 {
-                    Say("You have nothing to take back, or the part is still in your hand.");
+                    Say(Text.NothingToUndo);
                     return;
                 }
                 Load(craft, own, new string[0]);
@@ -349,7 +356,8 @@ namespace LmpClient.Systems.SharedEditor
             catch (Exception e)
             {
                 LunaLog.LogError($"[LMP]: Could not take over the common craft: {e}");
-                LeaveBecause("the craft of the others could not be loaded");
+                Leave(false);
+                Say(Text.AloneNotLoaded);
             }
         }
 

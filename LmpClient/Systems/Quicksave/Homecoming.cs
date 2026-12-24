@@ -1,5 +1,7 @@
+using LmpClient.Localization;
 using LmpClient.Network;
 using LmpClient.Systems.Aboard;
+using LmpClient.Systems.KscWalk;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.Revert;
 using LmpClient.Systems.SettingsSys;
@@ -49,10 +51,10 @@ namespace LmpClient.Systems.Quicksave
             {
                 switch (_step)
                 {
-                    case Step.Leaving: return "Leaving";
-                    case Step.Connecting: return "Waiting for the server";
-                    case Step.Joining: return "Joining again";
-                    default: return "Returning to your place";
+                    case Step.Leaving: return LocalizationContainer.GoBackText.Leaving;
+                    case Step.Connecting: return LocalizationContainer.GoBackText.Connecting;
+                    case Step.Joining: return LocalizationContainer.GoBackText.Joining;
+                    default: return LocalizationContainer.GoBackText.Returning;
                 }
             }
         }
@@ -116,7 +118,7 @@ namespace LmpClient.Systems.Quicksave
             if (_step == Step.None) return;
             if (Time.realtimeSinceStartup - _beganAt > SecondsForAll)
             {
-                QuicksaveSystem.Show("Could not join again by itself", 10);
+                QuicksaveSystem.Show(LocalizationContainer.GoBackText.NotJoined, 10);
                 GiveUp();
                 return;
             }
@@ -213,7 +215,7 @@ namespace LmpClient.Systems.Quicksave
             if ((!vessel || !VesselsAreThere) && InStep < SecondsForTheVessel) return false;
             if (!vessel)
             {
-                QuicksaveSystem.Show("Your vessel is not there. The log says why it did not load.", 10);
+                QuicksaveSystem.Show(LocalizationContainer.GoBackText.NoVessel, 10);
                 return true;
             }
 
@@ -241,14 +243,22 @@ namespace LmpClient.Systems.Quicksave
         /// <summary>It gets a file of its own. The one that KSP saves by itself is overwritten by the next launch.</summary>
         private static void SaveUnfinishedCraft()
         {
+            var craft = HighLogic.LoadedSceneIsEditor ? CraftInEditor() : KscBuildingSystem.Singleton.UnfinishedCraft;
+            if (craft == null) return;
+            var name = string.Format(LocalizationContainer.GoBackText.UnfinishedName, craft.GetValue("ship"));
+            var facility = HighLogic.LoadedSceneIsEditor ? EditorDriver.editorFacility : ShipConstruction.ShipType;
+            craft.Save($"{ShipConstruction.GetShipsPathFor(HighLogic.SaveFolder, facility)}{KSPUtil.SanitizeString(name, '_', true)}.craft");
+            QuicksaveSystem.Show(string.Format(LocalizationContainer.GoBackText.CraftSaved, name), 10);
+        }
+
+        private static ConfigNode CraftInEditor()
+        {
             var editor = EditorLogic.fetch;
-            if (!HighLogic.LoadedSceneIsEditor || !editor || editor.ship == null || editor.ship.parts.Count == 0) return;
+            if (!editor || editor.ship == null || editor.ship.parts.Count == 0) return null;
             // KSP takes them from the fields only when the player saves or changes a part.
             editor.ship.shipName = editor.shipNameField.text;
             editor.ship.shipDescription = editor.shipDescriptionField.text;
-            var name = $"Unfinished {editor.ship.shipName}";
-            editor.ship.SaveShip().Save(ShipConstruction.GetSavePath(name));
-            QuicksaveSystem.Show($"Your craft is saved as \"{name}\"", 10);
+            return editor.ship.SaveShip();
         }
     }
 }

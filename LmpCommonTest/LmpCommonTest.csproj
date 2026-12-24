@@ -22,6 +22,7 @@
     <ProjectReference Include="..\LmpCommon\LmpCommon.csproj" />
     <Reference Include="..\External\Dependencies\Concentus\Concentus.dll" />
     <Compile Include="..\LmpClient\Systems\Voice\OpusVoice.cs" Link="ClientLogic\OpusVoice.cs" />
+    <Compile Include="..\LmpClient\Localization\Structures\*.cs" LinkBase="Localization" />
     <Compile Include="..\tools\gametest\Harness\Tone.cs" Link="Tone.cs" />
     <Compile Include="..\LmpClient\Systems\AgenciesUpdate\MainThreadQueue.cs" Link="ClientLogic\MainThreadQueue.cs" />
     <Compile Include="..\LmpClient\Systems\Agency\ToolingClient.cs" Link="ClientLogic\ToolingClient.cs" />

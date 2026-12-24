@@ -42,6 +42,7 @@ namespace LmpTestHarness
             _verbs["disconnect"] = _ => { MainSystem.Singleton.DisconnectFromGame(); return null; };
             _verbs["scene"] = LoadScene;
             _verbs["assemblies"] = AssemblyCommands.ListWhileMaking;
+            _verbs["stopcalculations"] = _ => ThreadCommands.StopCalculations();
             _verbs["launch"] = Launch;
             _verbs["crewhome"] = _ => { SendCrewHome(); return null; };
             _verbs["lose"] = a => { HighLogic.CurrentGame.CrewRoster[a[0]].StartRespawnPeriod(); return null; };
@@ -70,7 +71,13 @@ namespace LmpTestHarness
                 .Select(m => m.GetType().FullName + " on " + m.transform.root.name + "/" + m.name).Distinct().ToList();
             _verbs["hold"] = Hold;
             _verbs["lasthold"] = _ => _lastHold;
-            _verbs["switch"] = a => FlightGlobals.SetActiveVessel(FlightGlobals.Vessels.First(v => v.id == new Guid(a[0])));
+            _verbs["switch"] = a =>
+            {
+                var vessel = FlightGlobals.Vessels.First(v => v.id == new Guid(a[0]));
+                if (a.Length == 1) return FlightGlobals.SetActiveVessel(vessel);
+                FlightGlobals.ForceSetActiveVessel(vessel);
+                return true;
+            };
             _verbs["iva"] = _ => CameraManager.Instance.SetCameraIVA();
             _verbs["nextkerbal"] = _ => AboardCommands.NextKerbal();
             _verbs["orbit"] = VesselCommands.Orbit;
@@ -132,7 +139,8 @@ namespace LmpTestHarness
             _verbs["mun"] = AtOnceCommands.Mun;
             _verbs["walk"] = _ => { Lmp("KscWalk.KscWalkSystem", "StartWalk"); return null; };
             _verbs["rover"] = _ => { Lmp("KscWalk.KscRover", "Bring"); return null; };
-            _verbs["gestures"] = _ => AccessTools.Field(AccessTools.TypeByName("LmpClient.Systems.VesselEvaSys.Gestures"), "All").GetValue(null);
+            _verbs["gestures"] = _ => ((System.Collections.IEnumerable)AccessTools.Field(AccessTools.TypeByName("LmpClient.Systems.VesselEvaSys.Gestures"), "All").GetValue(null))
+                .Cast<object>().Select(gesture => Traverse.Create(gesture).Property("Value").GetValue()).ToList();
             _verbs["gesture"] = a => { Lmp("VesselEvaSys.Gestures", "Play", a[0]); return null; };
             _verbs["window"] = a => { MainSystem.ToolbarShowGui = bool.Parse(a[0]); return null; };
             _verbs["look"] = Look;
@@ -182,6 +190,7 @@ namespace LmpTestHarness
             _verbs["marker"] = MarkerCommands.Marker;
             _verbs["markers"] = _ => MarkerCommands.State();
             _verbs["openwindow"] = OpenWindow;
+            _verbs["language"] = LanguageCommands.Run;
             _verbs["flight_report"] = MissionCommands.Report;
             _verbs["flights"] = _ => MissionCommands.Flights();
             _verbs["throttle"] = MissionCommands.Throttle;
@@ -193,6 +202,18 @@ namespace LmpTestHarness
 #if STEAM
             _verbs["steam"] = SteamCommands.Run;
             _verbs["host"] = HostCommands.Run;
+            _verbs["buildings"] = _ => BuildingCommands.State();
+            _verbs["leavebuilding"] = BuildingCommands.Leave;
+            _verbs["build"] = BuildingCommands.Build;
+            _verbs["built"] = _ => BuildingCommands.Built();
+            _verbs["buildinglevel"] = BuildingCommands.SetLevel;
+            _verbs["demolish"] = BuildingCommands.Demolish;
+            _verbs["saveunfinished"] = _ => BuildingCommands.SaveUnfinished();
+            _verbs["careerofall"] = _ => BuildingCommands.Career();
+            _verbs["hire"] = _ => BuildingCommands.Hire();
+            _verbs["study"] = _ => BuildingCommands.Study();
+            _verbs["godoor"] = BuildingCommands.GoToDoor;
+            _verbs["doors"] = BuildingCommands.Doors;
             _verbs["update"] = UpdateCommands.Run;
 #endif
 #if VOICE
@@ -351,7 +372,7 @@ namespace LmpTestHarness
             var tag = new object[] { vessel, null, null };
             if (!(Lmp("Label.PlayerNameTags", "AreShown") is true) || !(Lmp("Label.PlayerNameTags", "TryGetTag", tag) is true)) return null;
             var position = (Vector2)tag[2];
-            return new Dictionary<string, object> { ["player"] = tag[1], ["x"] = position.x, ["y"] = position.y };
+            return new Dictionary<string, object> { ["player"] = tag[1], ["x"] = position.x, ["y"] = position.y, ["text"] = Lmp("Label.PlayerNameTags", "TextOf", vessel, tag[1]) };
         }
 
         /// <summary>
@@ -487,7 +508,7 @@ namespace LmpTestHarness
             };
         }
 
-        private static void Move(KerbalEVA eva, Vector3d position)
+        internal static void Move(KerbalEVA eva, Vector3d position)
         {
             // KSP ties a kerbal that stands still to the ground, and it would jump back there.
             AccessTools.Method(typeof(KerbalEVA), "RemoveRBAnchor").Invoke(eva, null);
@@ -578,7 +599,7 @@ namespace LmpTestHarness
             var image = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
             image.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
             RenderTexture.active = active;
-            File.WriteAllBytes(Path.Combine(Dir, args[0] + ".png"), image.EncodeToPNG());
+            File.WriteAllBytes(Path.Combine(Dir, args[0] + ".jpg"), image.EncodeToJPG(80));
             Destroy(image);
             target.Release();
             return null;
@@ -589,7 +610,7 @@ namespace LmpTestHarness
         /// </summary>
         private static object Screenshot(string[] args)
         {
-            MainSystem.Singleton.StartCoroutine(TakeScreenshot(Path.Combine(Dir, args[0] + ".png")));
+            MainSystem.Singleton.StartCoroutine(TakeScreenshot(Path.Combine(Dir, args[0] + ".jpg")));
             return null;
         }
 
@@ -602,7 +623,7 @@ namespace LmpTestHarness
             yield return new WaitForEndOfFrame();
             var image = ScreenCapture.CaptureScreenshotAsTexture();
             UnityEngine.Rendering.OnDemandRendering.renderFrameInterval = interval;
-            File.WriteAllBytes(file, image.EncodeToPNG());
+            File.WriteAllBytes(file, image.EncodeToJPG(80));
             Destroy(image);
         }
 

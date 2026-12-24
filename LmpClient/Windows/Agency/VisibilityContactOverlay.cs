@@ -1,5 +1,7 @@
 using System;
 using LmpCommon.Agency;
+using LmpClient.Localization;
+using LmpClient.Localization.Structures;
 using LmpClient.Systems.Agency;
 using UnityEngine;
 
@@ -7,16 +9,17 @@ namespace LmpClient.Windows.Agency
 {
     internal static class VisibilityContactOverlay
     {
+        private static AgencyWindowText Text => LocalizationContainer.AgencyWindowText;
         private static GUIStyle label;
         internal static string Caption(ContactIdentificationTier tier, string contact, ContactSnapshot snapshot,
             double progress, bool detected, double age, double expiry, double observationSeconds)
         {
             var title = tier == ContactIdentificationTier.Anonymous ? contact :
                 tier == ContactIdentificationTier.Classified ? snapshot.AgencyName + " | " + snapshot.Size : snapshot.VesselName;
-            if (!detected) return title + "\nLast seen " + TimeText(age) + " ago | expires in " + TimeText(Math.Max(0, expiry - age));
+            if (!detected) return title + "\n" + string.Format(Text.LastSeen, TimeText(age), TimeText(Math.Max(0, expiry - age)));
             if (tier == ContactIdentificationTier.Anonymous)
-                return title + "\nIdentifying " + (int)(progress * 100) + "% | Observed " + TimeText(progress * observationSeconds) + " / " + TimeText(observationSeconds);
-            return title + "\nApproach within " + (LmpClient.Systems.SettingsSys.SettingsSystem.ServerSettings.AgencyContactIdentificationDistance / 1000).ToString("0.##") + " km to identify craft";
+                return title + "\n" + string.Format(Text.Identifying, (int)(progress * 100), TimeText(progress * observationSeconds), TimeText(observationSeconds));
+            return title + "\n" + string.Format(Text.ApproachToIdentify, (LmpClient.Systems.SettingsSys.SettingsSystem.ServerSettings.AgencyContactIdentificationDistance / 1000).ToString("0.##"));
         }
         private static string TimeText(double seconds) => ((int)Math.Max(0, seconds) / 60) + ":" + ((int)Math.Max(0, seconds) % 60).ToString("00");
         internal static void Draw()
@@ -41,7 +44,7 @@ namespace LmpClient.Windows.Agency
                             if (Project(camera, snapshot.Body.position + points[i - 1], out var a) && Project(camera, snapshot.Body.position + points[i], out var b)) DrawLine(a, b);
                     if (!Project(camera, snapshot.Body.position + snapshot.Position, out var marker)) continue;
                     GUI.DrawTexture(new Rect(marker.x - 3, marker.y - 3, 6, 6), Texture2D.whiteTexture);
-                    var text = Caption(view.Tier, "Contact " + view.ContactId.ToString("N").Substring(0, 6), snapshot, view.Progress, view.IsDetected,
+                    var text = Caption(view.Tier, string.Format(Text.Contact, view.ContactId.ToString("N").Substring(0, 6)), snapshot, view.Progress, view.IsDetected,
                         view.AgeSeconds, VisibilityContacts.ExpirySeconds, VisibilityContacts.ClassificationSeconds);
                     var width = 290f;
                     var rect = new Rect(Mathf.Clamp(marker.x + 9, 0, Math.Max(0, Screen.width - width)), Mathf.Clamp(marker.y + 5, 0, Math.Max(0, Screen.height - 48)), width, 42);

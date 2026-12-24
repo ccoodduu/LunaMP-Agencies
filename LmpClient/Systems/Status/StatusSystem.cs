@@ -2,11 +2,13 @@
 using System.Text;
 using LmpClient.Base;
 using LmpClient.Extensions;
+using LmpClient.Systems.KscWalk;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SafetyBubble;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.VesselUtilities;
 using LmpCommon;
+using LmpCommon.Ksc;
 
 namespace LmpClient.Systems.Status
 {
@@ -22,7 +24,8 @@ namespace LmpClient.Systems.Status
 
         private bool StatusIsDifferent =>
             MyPlayerStatus.VesselText != LastPlayerStatus.VesselText ||
-            MyPlayerStatus.StatusText != LastPlayerStatus.StatusText;
+            MyPlayerStatus.StatusText != LastPlayerStatus.StatusText ||
+            MyPlayerStatus.Building != LastPlayerStatus.Building;
 
         private static readonly StringBuilder StrBuilder = new StringBuilder();
 
@@ -41,6 +44,7 @@ namespace LmpClient.Systems.Status
             MyPlayerStatus.PlayerName = SettingsSystem.CurrentSettings.PlayerName;
             MyPlayerStatus.StatusText = LastPlayerStatus.StatusText = StatusTexts.Syncing;
             MyPlayerStatus.VesselText = LastPlayerStatus.VesselText = string.Empty;
+            MyPlayerStatus.Building = LastPlayerStatus.Building = KscBuilding.None;
 
             MessageSender.SendOwnStatus();
 
@@ -88,11 +92,13 @@ namespace LmpClient.Systems.Status
             {
                 MyPlayerStatus.VesselText = GetVesselText();
                 MyPlayerStatus.StatusText = GetStatusText();
+                MyPlayerStatus.Building = KscBuildingSystem.Singleton.Current;
 
                 if (StatusIsDifferent)
                 {
                     LastPlayerStatus.VesselText = MyPlayerStatus.VesselText;
                     LastPlayerStatus.StatusText = MyPlayerStatus.StatusText;
+                    LastPlayerStatus.Building = MyPlayerStatus.Building;
 
                     MessageSender.SendOwnStatus();
                 }
@@ -154,6 +160,18 @@ namespace LmpClient.Systems.Status
 
         private string GetStatusText()
         {
+            switch (KscBuildingSystem.Singleton.Current)
+            {
+                case KscBuilding.MissionControl:
+                    return StatusTexts.MissionControl;
+                case KscBuilding.AstronautComplex:
+                    return StatusTexts.AstronautComplex;
+                case KscBuilding.Administration:
+                    return StatusTexts.Administration;
+                case KscBuilding.Research:
+                    return StatusTexts.Research;
+            }
+
             switch (HighLogic.LoadedScene)
             {
                 case GameScenes.FLIGHT:

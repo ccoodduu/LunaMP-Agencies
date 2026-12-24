@@ -432,7 +432,7 @@ class Game:
             return
         name = f"{self.name}_{label}"
         self.send("screen" if whole_screen else "shot", name, timeout=180)
-        source = self.harness / f"{name}.png"
+        source = self.harness / f"{name}.jpg"  # small enough for remote.py
         wait(f"{self.name} screenshot", 180, lambda: source.exists() and source.stat().st_size > 0, self)
         time.sleep(0.5)
         shutil.copy2(source, self.run_dir)
@@ -654,8 +654,10 @@ def looks_the_same(owner, watcher, kerbal, what, **expected):
 
     def same():
         for game in (owner, watcher):
-            eva = see(game, kerbal)["eva"]
-            seen[game.name] = {look: eva[look] for look in LOOKS}
+            shown = see(game, kerbal)
+            if not shown or "eva" not in shown:  # a vessel that LMP builds again is gone for a moment
+                return False
+            seen[game.name] = {look: shown["eva"][look] for look in LOOKS}
             if (seen[game.name]["clip"] or "").startswith("idle_"):  # KSP plays one now and then; the list of movements compares them
                 seen[game.name]["clip"] = "idle"
         mine, theirs = seen[owner.name], seen[watcher.name]
@@ -664,8 +666,9 @@ def looks_the_same(owner, watcher, kerbal, what, **expected):
     try:
         wait(what, 15, same, watcher)
     except TimeoutError as error:
-        place = {name: see(owner, kerbal)[name] for name in ("lat", "lon", "alt", "situation")}
-        raise TimeoutError(f"{error}: expected {expected}, seen {json.dumps(seen)}, at {place}") from None
+        places = {game.name: [[v[key] for key in ("name", "active", "loaded", "packed", "lat", "lon", "alt", "situation", "control", "update")]
+                              for v in game.send("dump")["vessels"]] for game in (owner, watcher)}
+        raise TimeoutError(f"{error}: expected {expected}, seen {json.dumps(seen)}, vessels {json.dumps(places)}") from None
     print(f"     {what}: {seen[watcher.name]['clip']}", flush=True)
 
 
@@ -1998,6 +2001,15 @@ def assemblies(games):
             raise AssertionError("the fault did not come up, so this proves nothing")
 
 
+def stolen_thread(games):
+    """KSP's maneuver tool stops its calculation by ending a thread, long after somebody else works there: a connection attempt or a message
+    of the other player."""
+    for game in games:
+        others_ended, stopped = game.send("stopcalculations")
+        print(f"     {game.name}: ended the work of {others_ended} others, a calculation that runs {'stops' if stopped else 'goes on'}")
+        if others_ended or not stopped:
+            raise AssertionError("the maneuver tool ends the wrong thread")
+
 
 def dlc(games):
     """A has a part of a DLC. The server plays without DLCs, so A cannot use it. When the server plays with that DLC, nobody
@@ -2229,11 +2241,10 @@ def bases(games):
         if refused:
             raise AssertionError(f"{game.name} may not launch from the {site}: {refused}")
         game.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+        wait(f"{game.name}'s agency pays for the launch", 15, lambda: game.send("agency")["funds"] < start[game.name]["funds"], game)
         wait("the server knows the funds after the launch", 15, lambda: same_funds(game, other, agency[game.name]), game)
         funds = game.send("agency")["funds"]
         print(f"     {game.name} launched from the {site}: {start[game.name]['funds']:.0f} -> {funds:.0f} funds")
-        if funds >= start[game.name]["funds"]:
-            raise AssertionError(f"{game.name}'s agency did not pay for the launch")
         if other.send("agency")["funds"] != others_funds:
             raise AssertionError(f"{other.name}'s funds changed from {others_funds} to {other.send('agency')['funds']}")
     crews = {game.name: {v["id"]: v["crew"] for v in game.send("dump")["vessels"]} for game in games}
@@ -3425,7 +3436,7 @@ def gestures(games):
     owner.send("window", "true")
     time.sleep(1)
     owner.shot("onfoot", whole_screen=True)
-    all_of_them = [gesture["Value"] for gesture in owner.send("gestures")]
+    all_of_them = owner.send("gestures")
     for clip in [*all_of_them, all_of_them[0]]:
         wait("the kerbal stands still", 20, lambda: see(owner, kerbal)["eva"]["state"] == "Idle (Grounded)", owner)
         for game in games:
@@ -6664,6 +6675,575 @@ def host_updates(games):
         join(game)
 
 
+def doors(games):
+    """A kerbal gets near enough to every door that LMP knows, at every level of the buildings."""
+    game = games[0]
+    walk_from_space_center([game])
+    far = []
+    for building in ("VehicleAssembly", "SpaceplaneHangar", "TrackingStation", "MissionControl", "AstronautComplex", "Administration", "Research"):
+        before = game.send("doors", building)["level"]
+        for level in (0, 1, 2):
+            game.send("buildinglevel", building, level)
+            time.sleep(1)
+            seen = game.send("doors", building)
+            if seen["level"] != level:
+                raise AssertionError(f"{building} has the level {seen['level']} and not {level}")
+            print(f"     {building} {level + 1}: {', '.join(str(door['meters']) for door in seen['doors'])} m", flush=True)
+            far += [(building, level, door) for door in seen["doors"] if door["meters"] > 4 or abs(door["height"]) > 4]
+        game.send("buildinglevel", building, before)
+    if far:
+        raise AssertionError(f"a kerbal cannot reach {json.dumps(far)}")
+
+
+def buildings_until(game, what, timeout, condition):
+    """Waits until the game shows the expected state of the buildings, and says what it shows when that does not happen."""
+    seen = {}
+
+    def as_expected():
+        seen.update(game.send("buildings"))
+        return condition(seen)
+
+    try:
+        wait(f"{game.name}: {what}", timeout, as_expected, game)
+    except TimeoutError as error:
+        raise TimeoutError(f"{error}: {json.dumps(seen)}") from None
+    return seen
+
+
+def go_to_door(game, building, door=0, meters=2):
+    """Like stand_up: after the drop to the ground some kerbals fall over, and then they try again."""
+    wait(f"physics starts for {game.name}", 60, lambda: not active(game)["packed"], game)
+    states = []
+
+    def stands():
+        if len(states) % 12 == 0:
+            game.send("godoor", building, door, meters)
+            time.sleep(0.5)
+        states.append(active(game)["eva"]["state"] or "")
+        return states[-1].startswith("Idle (Grounded)")
+
+    try:
+        wait(f"{game.name} stands at the door of {building}", 40, stands, game)
+    except TimeoutError as error:
+        raise TimeoutError(f"{error}, states: {list(dict.fromkeys(states))}") from None
+
+
+def go_in(game, building, door=0):
+    """Stands before a door, reads the prompt and presses the key. Answers where the kerbal was and how much EVA fuel it had."""
+    go_to_door(game, building, door)
+    # KSP may still show one of its own from the moment before. It must not stay, because it is for the same key.
+    buildings_until(game, f"the prompt at the door of {building}", 20, lambda s: len(s["prompts"]) == 1 and "Enter" in s["prompts"][0])
+    before = active(game), game.send("buildings")["fuel"]
+    game.send("hold", "EVA_Use", 0.1)
+    return before
+
+
+def no_entry(game, building):
+    """What a door says that does not open. KSP may offer to climb the steps there."""
+    refusals = lambda s: [prompt for prompt in s["prompts"] if prompt.startswith("No entry")]
+    return refusals(buildings_until(game, f"the prompt at {building}", 30, refusals))[0]
+
+
+SCENES = {"VehicleAssembly": "EDITOR", "SpaceplaneHangar": "EDITOR", "TrackingStation": "TRACKSTATION"}
+OPENS_WINDOW = ("MissionControl", "AstronautComplex", "Administration", "Research")
+
+
+def is_inside(game, building):
+    if building in SCENES:
+        game.until(f"is in {building}", 60, lambda s: s["scene"] == SCENES[building] and s["sceneAge"] > 1)
+        buildings_until(game, f"can use {building}", 15, lambda s: s["here"] == building and "LMP_KscBuilding" not in s["locks"])
+    else:
+        buildings_until(game, f"{building} opens", 15, lambda s: s["screens"] and s["here"] == building)
+
+
+def waits_at_door(watcher, visitor, kerbal, building):
+    """The watcher sees the kerbal of the visitor standing at the door, and reads where the player is."""
+    name = f"Player{visitor.name}"
+    buildings_until(watcher, f"knows where {visitor.name} is", 15, lambda s: s["others"].get(name) == building)
+    seen = []
+    own = active(watcher)["id"]
+    watcher.send("look", kerbal, 6)  # a name behind the camera is not drawn
+
+    def waits():
+        seen[:] = [see(watcher, kerbal)]
+        return seen[0] and seen[0]["loaded"] and seen[0]["control"] == seen[0]["update"] == name and seen[0]["eva"]["clip"].startswith("idle") \
+            and (seen[0]["tag"] or {}).get("text", "").startswith(f"{name}\nIn ")
+
+    try:
+        wait(f"{watcher.name} sees the kerbal wait at the door", 20, waits, watcher)
+    except TimeoutError as error:
+        raise TimeoutError(f"{error}: {json.dumps(seen)}") from None
+    watcher.shot(f"before_{building}", whole_screen=True)
+    watcher.send("look", own, 10)
+    return seen[0]
+
+
+def came_out(visitor, watcher, kerbal, place, fuel):
+    """The visitor has the kerbal back where it went in, can walk with it, and the watcher sees that. All that the watcher has is there at once,
+    before the client asks the server for vessels it misses."""
+    visitor.until("is on foot again", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+    if (state := watcher.send("status"))["scene"] == "FLIGHT" and state["flightReady"]:
+        there = vessels(visitor)
+        if missing := [v["name"] for key, v in vessels(watcher).items() if key not in there]:
+            raise AssertionError(f"{visitor.name} came out, and these are not there: {missing}")
+    buildings_until(visitor, "nothing of the building is left", 15, lambda s: s["here"] == "None" and not s["screens"] and "LMP_KscBuilding" not in s["locks"])
+    back = active(visitor)
+    if back["id"] != kerbal or meters(back, place) > 0.5:
+        raise AssertionError(f"{visitor.name} was {place} and is {back}")
+    left = visitor.send("buildings")["fuel"]
+    if abs(left - fuel) > 0.001:
+        raise AssertionError(f"the kerbal has {left} EVA fuel left of {fuel}")
+    buildings_until(watcher, f"knows that {visitor.name} came out", 15, lambda s: s["others"][f"Player{visitor.name}"] == "None")
+    wait("the kerbal obeys again", 30, lambda: active(visitor)["control"] == f"Player{visitor.name}" and not active(visitor)["packed"], visitor)
+    with holding(visitor, "EVA_forward"):
+        looks_the_same(visitor, watcher, kerbal, f"{watcher.name} sees {visitor.name} walk away", clip="wkC_forward")
+
+
+def works_in(visitor, watcher, building):
+    """What a player does in one of the windows over the flight counts for the whole agency. The money and the science for it come first."""
+    before = visitor.send("careerofall")
+    if building == "AstronautComplex":
+        done = visitor.send("hire")
+        expected = {**before, "crew": sorted(before["crew"] + [done])}
+    else:
+        done, _ = visitor.send("study")
+        expected = {**before, "science": before["science"] + 1, "techs": sorted(before["techs"] + [done])}
+    together = visitor.send("agency")["id"] == watcher.send("agency")["id"]  # otherwise each has an own career
+    seen = {}
+
+    def as_expected():
+        seen.update({game.name: game.send("careerofall") for game in ((visitor, watcher) if together else (visitor,))})
+        return all(state == expected for state in seen.values())
+
+    try:
+        wait(f"the career after {done}", 20, as_expected)
+    except TimeoutError as error:
+        raise TimeoutError(f"{error}: expected {expected}, seen {json.dumps(seen)}") from None
+    print(f"     {done}: {' and '.join(seen)} have {expected['funds']} funds, {expected['science']} science, {len(expected['crew'])} kerbals, "
+          f"{len(expected['techs'])} technologies", flush=True)
+
+
+def buildings(games, works=True):
+    """A kerbal on foot enters every building at the space center and comes out at the same door. The other player sees it wait there and
+    reads who is in which building, also after joining later. In a career all buildings are open, in a sandbox game only four."""
+    visitor, watcher = games
+    career = "<GameMode>Career<" in server.config()["GeneralSettings.xml"].decode(errors="replace")
+    kerbals = {name: kerbal["id"] for name, kerbal in walk_from_space_center(games).items()}
+    mine, theirs = kerbals[visitor.name], kerbals[watcher.name]
+    for game, other in ((visitor, theirs), (watcher, mine)):
+        wait(f"{game.name} sees the other kerbal", 60, lambda: see(game, other) and see(game, other)["loaded"], game)
+
+    for building in OPENS_WINDOW:
+        go_to_door(watcher, building, meters=7)
+        if not career and building != "AstronautComplex":
+            go_to_door(visitor, building)
+            closed = no_entry(visitor, building)
+            visitor.send("hold", "EVA_Use", 0.1)
+            time.sleep(2)
+            if "closed" not in closed or visitor.send("buildings")["here"] != "None":
+                raise AssertionError(f"{building} is not closed: {closed}, {visitor.send('buildings')}")
+            print(f"     {closed}")
+            continue
+        place, fuel = go_in(visitor, building)
+        is_inside(visitor, building)
+        print(f"     {watcher.name} sees {waits_at_door(watcher, visitor, mine, building)['tag']['text']!r}", flush=True)
+        visitor.shot(f"in_{building}", whole_screen=True)
+        if works and career and building in ("AstronautComplex", "Research"):
+            works_in(visitor, watcher, building)
+        visitor.send("leavebuilding")
+        came_out(visitor, watcher, mine, place, fuel)
+
+    for building in SCENES:
+        go_to_door(watcher, building, meters=7)
+        place, fuel = go_in(visitor, building)
+        is_inside(visitor, building)
+        print(f"     {watcher.name} sees {waits_at_door(watcher, visitor, mine, building)['tag']['text']!r}", flush=True)
+        if building == "VehicleAssembly":
+            far = []  # nothing comes from the VAB, and the kerbal must not go anywhere. Its speed says nothing: LMP sets the place again and again
+            for _ in range(40):
+                time.sleep(1)
+                waiting = see(watcher, mine)
+                far.append(meters(waiting, place) if waiting["loaded"] else 9999)
+            print(f"     for 40 s at most {max(far):.2f} m from its place")
+            if max(far) > 0.1:
+                raise AssertionError(f"the kerbal does not wait at the door: {far}")
+        watcher.send("switch", mine)
+        time.sleep(2)
+        if not watcher.send("status")["spectating"] or see(watcher, mine)["control"] != f"Player{visitor.name}":
+            raise AssertionError(f"{watcher.name} took the kerbal of {visitor.name}: {see(watcher, mine)}")
+        watcher.send("switch", theirs, "force")  # KSP often refuses to leave the kerbal of another player: it counts as moving
+        wait(f"{watcher.name} has its own kerbal again", 10, lambda: active(watcher)["id"] == theirs and active(watcher)["control"] == f"Player{watcher.name}", watcher)
+        stood = active(watcher)
+        left = time.time()
+        visitor.send("leavebuilding")
+        came_out(visitor, watcher, mine, place, fuel)
+        print(f"     back at the door of {building} after {time.time() - left:.0f} s")
+        if meters(active(watcher), stood) > 0.5:
+            raise AssertionError(f"{watcher.name} was moved {meters(active(watcher), stood):.0f} m when {visitor.name} came out")
+
+
+def buildings_unpaid(games):
+    """The same where agencies pay for their designs. Going in and coming out costs nothing, and the server refuses no kerbal. Needs --preset bases."""
+    restart_server(games, AgencyTooling="true")
+    try:
+        before = [game.send("agency")["funds"] for game in games]
+        buildings(games, works=False)
+        after = [game.send("agency")["funds"] for game in games]
+        print(f"     funds: {before} before, {after} after")
+        if any(late < early for early, late in zip(before, after)):  # KSP pays for its first records, which a walk sets too
+            raise AssertionError("going into a building must not cost anything")
+        if refused := [line for line in server.log.read_text(errors="replace").splitlines() if "registration rejected" in line]:
+            raise AssertionError(f"the server refused: {refused}")
+    finally:
+        restart_server(games, AgencyTooling="false")
+
+
+def goes_on_with(game, kerbal):
+    """The next walk is with the kerbal that still stands outside."""
+    again = walk_from_space_center([game])[game.name]
+    if again["id"] != kerbal:
+        raise AssertionError(f"{game.name} walks with another kerbal than {kerbal}: {again}")
+
+
+def leave_buildings(games):
+    """The other ways out of a building: with a craft, by losing the connection, and with both players in the same one. A player who joins
+    meanwhile sees the kerbal at the door. Nobody gets into a building that is destroyed."""
+    visitor, watcher = games
+    name = f"Player{visitor.name}"
+    kerbals = {game: kerbal["id"] for game, kerbal in walk_from_space_center(games).items()}
+    mine, theirs = kerbals[visitor.name], kerbals[watcher.name]
+
+    def both_go_in(building):
+        places = {game.name: go_in(game, building, door) for door, game in enumerate(games)}
+        for game in games:
+            is_inside(game, building)
+        for game, other in (games, reversed(games)):
+            buildings_until(game, "knows where the other is", 15, lambda s: s["others"][f"Player{other.name}"] == building)
+        for game in games:
+            game.send("leavebuilding")
+        for game, other in (games, reversed(games)):
+            came_out(game, other, kerbals[game.name], *places[game.name])
+
+    both_go_in("AstronautComplex")
+    both_go_in("VehicleAssembly")
+    print("     both were in the same building, and each has its own kerbal again", flush=True)
+
+    places = {game.name: go_in(game, "VehicleAssembly", door) for door, game in enumerate(games)}
+    for game in games:
+        is_inside(game, "VehicleAssembly")
+    built = visitor.send("build", "VAB/Jumping Flea.craft")
+    if "<GameMode>Sandbox<" in server.config()["GeneralSettings.xml"].decode(errors="replace") or visitor.send("agency")["id"] == watcher.send("agency")["id"]:
+        time.sleep(1)
+        visitor.send("shareopen")
+        wait("the craft can be joined", 10, lambda: watcher.send("craft")["shared"], watcher)
+        watcher.send("sharejoin", name)
+        same_craft(games, f"{watcher.name} builds along", built)
+        visitor.send("leavebuilding")
+        said = buildings_until(watcher, f"hears that {visitor.name} goes", 15, lambda s: any(name in text for text in s["said"]))["said"]
+        print(f"     {watcher.name} reads: {said}", flush=True)
+        if not any("no longer builds" in text for text in said):
+            raise AssertionError("who walks out of the VAB does not launch")
+        watcher.send("craftnew")
+    else:
+        visitor.send("leavebuilding")
+    watcher.send("leavebuilding")
+    for game, other in (games, reversed(games)):
+        came_out(game, other, kerbals[game.name], *places[game.name])
+    saved = visitor.send("saveunfinished")
+    if not saved or saved["parts"] != built or watcher.send("saveunfinished"):
+        raise AssertionError(f"when all go back, the craft of {visitor.name} is saved as {saved}")
+    go_in(visitor, "VehicleAssembly")
+    is_inside(visitor, "VehicleAssembly")
+    wait("the craft on the drawing board is still there", 20, lambda: visitor.send("built") == built, visitor)
+    print(f"     a craft of {built} parts stayed in the VAB while its builder was outside", flush=True)
+
+    watcher.send("disconnect")
+    join(watcher)
+    goes_on_with(watcher, theirs)
+    go_to_door(watcher, "VehicleAssembly", meters=9)
+    waits_at_door(watcher, visitor, mine, "VehicleAssembly")
+    print(f"     {watcher.name} joined later and sees the kerbal at the door", flush=True)
+
+    visitor.send("launch", "VAB/Jumping Flea.craft", "LaunchPad")
+    visitor.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+    rocket = active(visitor)["id"]
+    if rocket == mine:
+        raise AssertionError("the launch brought the player back to the kerbal")
+    if saved := visitor.send("saveunfinished"):
+        raise AssertionError(f"a craft that was launched is saved as {saved}")
+    buildings_until(watcher, "knows that the rocket stands on the pad", 20, lambda s: s["others"][name] == "None")
+    wait("the kerbal stands at the door without a player", 20, lambda: see(watcher, mine) and not see(watcher, mine)["control"] and see(watcher, mine)["update"], watcher)
+    visitor.send("scene", "SPACECENTER")
+    visitor.until("the overview", 60, in_space_center)
+    time.sleep(3)
+    if visitor.send("status")["scene"] != "SPACECENTER":
+        raise AssertionError(f"after a flight the player does not stay in the overview: {visitor.send('status')}")
+    goes_on_with(visitor, mine)
+    print("     after a launch the kerbal stood at the door until the next walk", flush=True)
+
+    for building in ("SpaceplaneHangar", "AstronautComplex"):
+        go_in(visitor, building)
+        is_inside(visitor, building)
+        visitor.send("disconnect")
+        main_menu(visitor)
+        left = visitor.send("buildings")
+        if left["screens"] or left["here"] != "None" or "LMP_KscBuilding" in left["locks"]:
+            raise AssertionError(f"something of {building} is left in the main menu: {left}")
+        buildings_until(watcher, "knows that the other player is gone", 30, lambda s: name not in s["others"])
+        wait("the kerbal still stands there", 20, lambda: see(watcher, mine) and not see(watcher, mine)["control"], watcher)
+        join(visitor)
+        goes_on_with(visitor, mine)
+        wait(f"{visitor.name} has the kerbal", 30, lambda: active(visitor)["control"] == name and not active(visitor)["packed"], visitor)
+    print("     who loses the connection inside goes on with the same kerbal", flush=True)
+
+    def becomes(state):
+        for game in games:
+            wait(f"{game.name} sees the building as {state}", 60, lambda: game.send("demolish", "AstronautComplex", "look") == state, game)
+
+    visitor.send("demolish", "AstronautComplex", "destroy")
+    becomes("ruin")  # nobody can stand on rubble that still falls, and KSP does not repair it
+    try:
+        for game in games:
+            go_to_door(game, "AstronautComplex", meters=3)
+            text = no_entry(game, "AstronautComplex")
+            game.send("hold", "EVA_Use", 0.1)
+            time.sleep(2)
+            if "destroyed" not in text or game.send("buildings")["here"] != "None":
+                raise AssertionError(f"{game.name} enters a ruin: {text}, {game.send('buildings')}")
+            print(f"     {game.name}: {text}", flush=True)
+            go_to_door(game, "VehicleAssembly", meters=7)  # the next one comes to the same place, and would be pushed aside
+    finally:
+        visitor.send("demolish", "AstronautComplex", "repair")
+    becomes("whole")
+
+
+def while_in_vab(games):
+    """What the others do while a player is in the VAB is there when that player comes out: a craft that is gone, a new one, and a kerbal
+    that walked on. The first change comes at once, before the client asks the server for vessels it misses."""
+    visitor, watcher = games
+    launch(watcher, "VAB/Jumping Flea.craft", "LaunchPad")
+    old = active(watcher)["id"]
+    kerbal = walk_from_space_center([visitor])[visitor.name]["id"]
+    wait(f"{visitor.name} knows the craft", 30, lambda: old in vessels(visitor), visitor)
+    watcher.send("scene", "TRACKSTATION")
+    watcher.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION" and s["sceneAge"] > 2)
+
+    place = go_in(visitor, "VehicleAssembly")
+    visitor.until("the VAB opens", 60, lambda s: s["scene"] == "EDITOR")
+    watcher.send("terminate", old)
+    is_inside(visitor, "VehicleAssembly")
+    launch(watcher, "VAB/Jumping Flea.craft", "Runway")
+    new = active(watcher)["id"]
+    time.sleep(6)
+    watcher.send("rebuild")  # as after a docking
+    time.sleep(6)
+    visitor.send("leavebuilding")
+    came_out(visitor, watcher, kerbal, *place)
+
+    def there(game):
+        return sorted(key for key, v in vessels(game).items() if v["type"] != "Debris")
+
+    if there(visitor) != sorted([kerbal, new]):
+        raise AssertionError(f"{visitor.name} has {there(visitor)}, not {old}, but {new} and {kerbal}")
+    print("     the craft that went away is gone, and the new one is there", flush=True)
+
+    go_in(visitor, "VehicleAssembly")
+    is_inside(visitor, "VehicleAssembly")
+    visitor.send("leavebuilding", new)  # and the news that it is gone comes in the same moment
+    visitor.until("is on foot again", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+    time.sleep(1)
+    if there(visitor) != [kerbal]:
+        raise AssertionError(f"{visitor.name} has {there(visitor)}, but {new} went away while the flight was loading")
+    print("     what goes away while the flight is loading does not come back", flush=True)
+
+
+def picture(game, label, window, close=True, keep=True, **choices):
+    """One window of LMP by itself in the language that is loaded, with the static fields of its class set before. Returns the texts that
+    have no room."""
+    for field, value in choices.items():
+        game.send("language", "choose", window, field, value)
+    if close:
+        game.send("openwindow", window, "true")
+    time.sleep(1)
+    source = game.harness / f"{game.name}_{label}.jpg"
+    game.send("language", "picture", source.stem, window, timeout=180)
+    wait(f"{game.name} picture", 180, lambda: source.exists() and source.stat().st_size > 0, game)
+    time.sleep(0.5)
+    if keep:
+        shutil.copy2(source, game.run_dir)
+    if close:
+        game.send("openwindow", window, "false")
+    looked = game.send("language", "cutoff")
+    if looked["texts"] < 3:
+        raise AssertionError(f"looked only at {looked['texts']} texts of {window}")
+    return looked["cutOff"]
+
+
+def in_both_languages(game, label, window, hurry=False, **choices):
+    """Only what English has no room for either may be cut off in Danish. A question that ends after 30 s is only looked at in Danish."""
+    if game.headless:
+        return
+    game.send("language", "load", "English")
+    english = [] if hurry else picture(game, f"{label}_english", window, keep=False, **choices)
+    game.send("language", "load", "Danish")
+    danish = picture(game, label, window, **choices)
+    print(f"     {label}: no room for {danish} (English: {english})", flush=True)
+    if len(danish) > len(english):
+        raise AssertionError(f"{label} has no room for {danish}")
+
+
+def languages(games):
+    """A language without the texts of this fork shows them in English, and so does one whose file is broken. LMP writes no file for them."""
+    game = games[0]
+    folder = game.install / "GameData/LunaMultiplayer/Localization"
+
+    def text(kind, name):
+        return game.send("language", "text", kind, name)
+
+    seen = {}
+    before = sorted(folder.rglob("*"))
+    broken = folder / "German/ServerListWindowText.xml"
+    kept = broken.read_bytes()
+    try:
+        for language in ("Danish", "German", "Danish", "broken German", "English"):
+            if language.startswith("broken"):
+                broken.write_text("<ServerListWindowText><Players>Spieler")
+            game.send("language", "load", language.split()[-1])
+            seen[language] = [text("StatusWindowText", "BuildTogether"), text("OptionsWindowText", "VerboseDiagnostics"), text("ServerListWindowText", "Players")]
+    finally:
+        broken.write_bytes(kept)
+        game.send("language", "load", "English")
+    print(f"     {json.dumps(seen, ensure_ascii=False)}")
+    ours = ["Build together", "Verbose diagnostics"]
+    if seen != {"Danish": ["Byg sammen", "Udførlig log til fejlsøgning", "Spillere"], "German": [*ours, "Spieleranzahl"], "broken German": [*ours, "Players"],
+                "English": [*ours, "Players"]}:
+        raise AssertionError("not the expected language")
+    if sorted(folder.rglob("*")) != before:
+        raise AssertionError(f"LMP wrote files: {set(folder.rglob('*')) ^ set(before)}")
+
+
+# The buttons and labels of a fixed width: class, name, whether it is a label, pixels
+NARROW = [("AgencyWindowText", name, 0, width) for name, width in (("Kick", 60), ("TransferOwnership", 80), ("Approve", 80), ("Reject", 80), ("Rename", 80),
+                                                                    ("RequestToJoin", 140), ("Remove", 68))] + \
+         [("AgencyWindowText", name, 1, width) for name, width in (("Amount", 60), ("Red", 50), ("Green", 50), ("Blue", 50), ("Search", 48), ("FindAgency", 88))] + \
+         [("AdminWindowText", name, 0, width) for name, width in (("MoveHere", 100), ("SetOwner", 100), ("Refresh", 70), ("Unassign", 80))] + \
+         [("AdminWindowText", name, 1, 60) for name in ("Funds", "Science", "Reputation", "TechId", "Contract")] + \
+         [("ToolingText", "Quantity", 1, 62), ("TradeText", "Units", 1, 48), ("TradeText", "Funds", 1, 48), ("TradeText", "Science", 1, 58), ("VoiceText", "Mute", 0, 70)]
+
+
+def danish(games):
+    """The windows of LMP at the space center in Danish and English, with a picture of each. Needs --screenshots B --preset sharedbase."""
+    first, second = games
+    languages(games)
+    restart_server(games, AdminPassword="test", AgencyTooling="true")
+    first.send("goal", "Add", "Land on the Mun")
+    second.send("voice", "on")
+    launch(first, "VAB/Jumping Flea.craft", "Runway")
+    first.send("marker", "own", "Launch pad", "false")
+    time.sleep(2)
+    if not second.headless:
+        second.send("language", "load", "Danish")
+        widths = {(kind, name): (round(second.send("language", "width", kind, name)[style]), room) for kind, name, style, room in NARROW}
+        print(f"     wider than their place: { {name: w for name, w in widths.items() if w[0] > w[1]} }")
+        if any(width > room for width, room in widths.values()):
+            raise AssertionError(f"no room: {widths}")
+    second.send("window", True)
+    in_both_languages(second, "status", "Status.StatusWindow", close=False)
+    for label, window, choices in (
+            ("markers", "Markers.MarkersWindow", {}), ("mission", "MissionControl.MissionControlWindow", {}), ("logbook", "Logbook.LogbookWindow", {}),
+            ("voice", "Voice.VoiceWindow", {}), ("chat", "Chat.ChatWindow", {}),
+            ("options", "Options.OptionsWindow", {"_showGeneralSettings": "true"}),
+            ("options_agency", "Options.OptionsWindow", {"_showGeneralSettings": "false", "_showAgencyDisplaySettings": "true"}),
+            ("admin_agencies", "Admin.AdminWindow", {"_adminTab": 1}), ("admin_sites", "Admin.AdminWindow", {"_adminTab": 2}),
+            *((f"agency_{name}", "Agency.AgencyWindow", {"_tab": tab}) for tab, name in enumerate(("mine", "browse", "create", "leaderboard"))),
+            ("agency_designs", "Agency.AgencyWindow", {"_tab": 8})):
+        in_both_languages(second, label, window, **choices)
+    second.send("language", "load", "English")
+
+
+def danish_together(games):
+    """The same for what the players do together: on foot, warp, going back, in the VAB and aboard, and for the main menu. Needs
+    --screenshots B --preset sharedbase."""
+    first, second = games
+    restart_server(games, AgencyTooling="true")
+    if not second.headless:
+        second.send("language", "font")
+    second.send("window", True)
+    second.send("walk")
+    second.until("walks around", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+    in_both_languages(second, "status_on_foot", "Status.StatusWindow", close=False)
+    launch(first, "VAB/Jumping Flea.craft", "Runway")
+    launch(second, "VAB/Jumping Flea.craft", "LaunchPad")
+    second.send("language", "load", "Danish")
+    second.send("language", "say", "AboardText", "YouAreNavigator")
+    second.send("look", active(second)["id"], 30)
+    second.shot("message", whole_screen=True)
+
+    def ask_to_warp():
+        first.send("rate", 4)
+        wait("B is asked to warp", 10, lambda: second.send("clock")["state"] == "Proposed", second)
+
+    ask_to_warp()
+    in_both_languages(second, "warp_question", "WarpTogether.WarpTogetherWindow", hurry=True, close=False)
+    if second.send("clock")["state"] != "Proposed":  # the picture took too long
+        ask_to_warp()
+    second.send("rate", 1)
+    wait("both warp", 10, lambda: second.send("clock")["state"] == "Warping", second)
+    in_both_languages(second, "warp", "WarpTogether.WarpTogetherWindow", close=False)
+    second.send("rate", 0)
+    wait("the warp ends", 20, lambda: second.send("clock")["rate"] == 1, second)
+    save_together(first, games)
+    time.sleep(3)
+    first.send("hold", "QUICKLOAD", 1.5)
+    wait("B is asked to go back", 10, lambda: second.send("goback")["missing"] == [f"Player{second.name}"], second)
+    in_both_languages(second, "go_back", "GoBack.GoBackWindow", hurry=True, close=False)
+    if second.send("goback")["missing"]:
+        second.send("goback", "Decline")
+
+    for game in games:
+        in_the_vab(game)
+    first.send("partnew", "mk1pod.v2")
+    second.send("partnew", "mk1pod.v2")
+    time.sleep(2)
+    click(first, "Build together", "shareopen")
+    wait("B hears of it", 10, lambda: second.send("craft")["shared"], second)
+    in_both_languages(second, "status_editor", "Status.StatusWindow", close=False)
+    in_both_languages(second, "tooling", "Agency.ToolingEditorWindow", close=False)
+
+    restart_server(games, AgencyTooling="false")  # the station would have to be paid
+    station_with_both((second, first), crew=2)
+    in_both_languages(second, "status_pilot", "Status.StatusWindow", close=False)
+    first.send("control", "ask")
+    wait("B is asked for the controls", 10, lambda: second.send("control", "questions"), second)
+    second.shot("controls", whole_screen=True)
+    second.send("disconnect")
+    main_menu(second)
+    in_both_languages(second, "connection", "Connection.ConnectionWindow", close=False)
+    second.send("language", "choose", "Hosting.HostDrawer", "_open", "true")
+    in_both_languages(second, "host", "Connection.ConnectionWindow", close=False)
+    second.send("language", "choose", "Hosting.HostDrawer", "_open", "false")
+    second.send("update", "offer")
+    in_both_languages(second, "update", "Update.UpdateWindow")
+    second.send("language", "load", "English")
+
+
+def danish_agencies(games):
+    """The same for the windows that only matter with several agencies. Needs --screenshots B --preset bases."""
+    first, second = games
+    restart_server(games, AgencyTooling="true", AgencyCommNetPerAgency="true", AgencyCommNetOptIn="true", AgencyHideCraft="true",
+                   AgencyLaunchSitesPerAgency="true", AgencyClaimLaunchSites="true")
+    launch(first, "VAB/Jumping Flea.craft", "Runway")
+    launch(second, "VAB/Jumping Flea.craft", "LaunchPad")
+    window, own = "Agency.AgencyWindow", active(second)["id"]
+    to_space_center(second)
+    second.send("window", True)
+    for label, choices in (("mine", {"_tab": 0}), ("browse", {"_tab": 1}), ("vessels", {"_tab": 4, "_selectedVessel": own}), ("commnet", {"_tab": 5}),
+                           ("offers", {"_tab": 6}), ("offer", {"tradeTab": 1}), ("received", {"tradeTab": 2}),
+                           ("visibility", {"_tab": 7}), ("visibility_craft", {"visibilityMode": 1, "visibilityCraft": own})):
+        in_both_languages(second, f"agency_{label}", window, **choices)
+    second.send("language", "load", "English")
+
+
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, rejoin, restart, warp, bases,
     sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
@@ -6674,7 +7254,8 @@ SCENARIOS = {f.__name__: f for f in (
     board_and_split, steam, steam_password, steam_cold, host_without_lock, host, host_goes_back, maneuvers, hidden_plan, markers,
     mission_control, build_together, build_large, own_sites, pad_in_use, host_updates, voice, voice_aboard, voice_agencies, hatch,
     three_hatch, experiments, board_docked, board_docked_to, board_refused, board_dropped, roles, revert_to_editor,
-    revert_to_launch, revert_beside, revert_with_tooling)}
+    revert_to_launch, revert_beside, revert_with_tooling, doors, buildings, buildings_unpaid, leave_buildings, while_in_vab,
+    stolen_thread, languages, danish, danish_together, danish_agencies)}
 
 
 def needed_players(name):

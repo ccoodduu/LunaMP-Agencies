@@ -1,4 +1,5 @@
 using HarmonyLib;
+using LmpClient.Localization;
 using LmpClient.Systems.Aboard;
 
 // ReSharper disable All
@@ -19,7 +20,7 @@ namespace LmpClient.Harmony
             var own = AboardSystem.Singleton.OwnBody;
             if (own == null) return true;
 
-            LunaScreenMsg.PostScreenMessage($"{kerbal.crewMemberName} is another player.", 3f, ScreenMessageStyle.UPPER_CENTER);
+            LunaScreenMsg.PostScreenMessage(string.Format(LocalizationContainer.AboardText.OtherPlayer, kerbal.crewMemberName), 3f, ScreenMessageStyle.UPPER_CENTER);
             __result = false;
             // KSP leaves the cabin when it is asked for the kerbal it already shows.
             if (__instance.currentCameraMode == CameraManager.CameraMode.IVA && __instance.IVACameraActiveKerbal == own) return false;

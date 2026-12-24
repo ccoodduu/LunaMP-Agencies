@@ -1,5 +1,6 @@
 ﻿using LmpClient.Base;
 using LmpClient.Base.Interface;
+using LmpClient.Localization;
 using LmpClient.Network;
 using LmpClient.Systems.TimeSync;
 using LmpCommon.Message.Client;
@@ -44,7 +45,7 @@ namespace LmpClient.Systems.VesselRemoveSys
             {
                 if (overflow)
                 {
-                    LmpClient.Systems.Agency.ToolingClient.RecoveryDisconnect("Too many pending vessel removals.");
+                    LmpClient.Systems.Agency.ToolingClient.RecoveryDisconnect(LocalizationContainer.AgencyMessageText.TooManyRemovals);
                     return;
                 }
                 Diagnostics.PlaytestDiagnostics.Write("client.vessel.remove-blocked", () => $"vessel={vesselId} permanent={keepVesselInRemoveList} reason={reason}");

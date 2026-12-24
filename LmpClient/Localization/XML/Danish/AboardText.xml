@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-16"?>
+
+<AboardText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <CoPilot>Co-pilot</CoPilot>
+  <AsksForControls>{0} beder om styringen.</AsksForControls>
+  <AsksForRole>{0} beder om at blive {1}.</AsksForRole>
+  <WillFly>{1} s til at svare. Uden svar flyver {0}. Tryk på en tast, så sker der ikke noget.</WillFly>
+  <WillHaveRole>{1} s til at svare. Uden svar bliver {0} {2}. Tryk på en tast, så sker der ikke noget.</WillHaveRole>
+  <NothingChanges>{0} s til at svare. Uden svar sker der ikke noget, fordi du flyver.</NothingChanges>
+  <Give>Giv</Give>
+  <Keep>Behold</Keep>
+  <ControlsWereGiven>{0} bad om styringen, og du svarede ikke. {0} har den nu.</ControlsWereGiven>
+  <RoleWasGiven>{0} bad om at blive {1}, og du svarede ikke. Det er {0} nu.</RoleWasGiven>
+  <YouAskedForControls>Du bad {0} om styringen: {1} s til at svare.</YouAskedForControls>
+  <YouAskedForRole>Du bad {0} om at blive {1}: {2} s til at svare.</YouAskedForRole>
+  <IsFlying>{0} svarede ikke, men flyver.</IsFlying>
+  <ControlsRefused>Piloten giver dig ikke styringen.</ControlsRefused>
+  <RoleRefused>Piloten gør dig ikke til {0}.</RoleRefused>
+  <YouHaveControls>Du har styringen.</YouHaveControls>
+  <OtherHasControls>{0} har styringen nu.</OtherHasControls>
+  <NoAnswer>Spillet hos {0} svarer ikke.</NoAnswer>
+  <Engineer>ingeniør</Engineer>
+  <Navigator>navigatør</Navigator>
+  <YouAreEngineer>Du er ingeniør: trin, action groups, landingsstel, lys og menuerne på delene virker for dig.</YouAreEngineer>
+  <YouAreNavigator>Du er navigatør: manøvrer, mål og hurtigere tid virker for dig.</YouAreNavigator>
+  <RoleEnds>Du er ikke {0} længere.</RoleEnds>
+  <EngineerHasStages>{0} er ingeniør. Tag rollen tilbage for selv at koble trin fra.</EngineerHasStages>
+  <YouSawOtherStages>Intet blev koblet fra, fordi {0} har andre trin. Du ser dem nu, så tryk igen.</YouSawOtherStages>
+  <EngineerSeesOtherStages>{0} ser andre trin, så intet blev koblet fra.</EngineerSeesOtherStages>
+  <NextStage>{0}: næste trin</NextStage>
+  <OtherPlayer>{0} er en anden spiller.</OtherPlayer>
+  <CannotBe>Du kan ikke være {0}.</CannotBe>
+  <PilotSendsOutside>Kun piloten kan sende {0} udenfor.</PilotSendsOutside>
+  <PilotSendsToPart>Kun piloten kan sende {0} til en anden del.</PilotSendsToPart>
+  <PartLeft>{0} er i den del, der koblede fra. Du følger med, når den er {1} m væk.</PartLeft>
+</AboardText>

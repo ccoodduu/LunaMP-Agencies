@@ -25,6 +25,10 @@ Each open question has the default we work with until it is answered. Answered o
     **Default:** the salute.
 21. **The rover beside the kerbal** costs what it costs in the editor (about 6,900 funds), but its parts need not be researched. **Default:** stays so, so that
     everybody can drive around from the first minute.
+22. **Inside a building** the kerbal waits visibly at the door. After a launch from the VAB it stays there until the next *Walk around*, and cannot be crew.
+    **Default:** stays so.
+23. **Danish words.** An agency is an "agentur"; funds, science, throttle, warp, quicksave and voice stay English, as KSP has no Danish. The Danish that
+    came with LMP is poor in places and was left alone. **Default:** stays so.
 
 ## Answered
 

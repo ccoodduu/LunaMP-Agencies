@@ -469,7 +469,7 @@ namespace LmpCommonTest
         [DataRow(0, 5, "Ask the host for the client zip of agencies.5")]
         public void OnlyTheReleaseThatTheServerWantsIsOffered(int latest, int server, string says)
         {
-            var whyNot = AgenciesUpdateDecision.WhyNotLatest(latest, server);
+            var whyNot = AgenciesUpdateDecision.WhyNotLatest(latest, server, new LatestReleaseText());
             if (says == null) Assert.IsNull(whyNot);
             else StringAssert.Contains(whyNot, says);
         }

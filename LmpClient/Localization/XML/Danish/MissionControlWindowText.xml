@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-16"?>
+
+<MissionControlWindowText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <Button>Missionskontrol</Button>
+  <ButtonTooltip>Følg de andres flyvninger</ButtonTooltip>
+  <Title>Missionskontrol</Title>
+  <NobodyFlies>ingen flyver det</NobodyFlies>
+  <AlsoUnmanned>Også fartøjer, som ingen flyver</AlsoUnmanned>
+  <NoFlights>Ingen flyver lige nu.</NoFlights>
+  <ShowOnMap>Vis på kortet</ShowOnMap>
+  <MissionTime>Missionstid</MissionTime>
+  <Stage>Trin</Stage>
+  <Altitude>Højde</Altitude>
+  <AboveGround>Over jorden</AboveGround>
+  <OrbitalSpeed>Fart i orbit</OrbitalSpeed>
+  <SurfaceSpeed>Fart over jorden</SurfaceSpeed>
+  <Throttle>Throttle</Throttle>
+  <Apoapsis>Apoapsis</Apoapsis>
+  <Periapsis>Periapsis</Periapsis>
+  <NextManeuver>Næste manøvre</NextManeuver>
+  <Crew>Besætning</Crew>
+  <NoCrew>ingen om bord</NoCrew>
+  <Pilot>fløjet af {0}</Pilot>
+  <In>om {0}</In>
+  <Ago>for {0} siden</Ago>
+  <MillionKm>{0:N2} mio. km</MillionKm>
+</MissionControlWindowText>

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using LmpClient.Localization;
 using LmpClient.Network;
 using LmpClient.Systems.TimeSync;
 using LmpClient.Systems.VesselLockSys;
@@ -73,7 +74,7 @@ namespace LmpClient.Systems.Agency
                     return $"operation={operation} stage={stage} frame={UnityEngine.Time.frameCount} partDie={partDie} error={e.GetType().Name}:{e.Message} stack=" +
                            (methods == null ? "unavailable" : string.Join(">", methods.Take(24).Select(m => m.Name)));
                 });
-                RecoveryDisconnect("Cannot confirm split: " + e.Message);
+                RecoveryDisconnect(string.Format(LocalizationContainer.AgencyMessageText.SplitFailed, e.Message));
             }
         }
         private static string SplitVesselDetails(Vessel vessel) => !vessel ? "missing" :
@@ -134,7 +135,7 @@ namespace LmpClient.Systems.Agency
             {
                 splitting = splitQueue.Dequeue();
                 if (!VesselPublicationGuard.AdvanceSplit(accepted.Operation, splitting.Operation, splitting.Parent, splitting.Child))
-                { RecoveryDisconnect("Split publication session changed."); return true; }
+                { RecoveryDisconnect(LocalizationContainer.AgencyMessageText.SplitSessionChanged); return true; }
                 SendSplit();
             }
             else

@@ -4,6 +4,18 @@ Newest first. One entry per work session.
 
 ## 2026-12-24 — backlog
 
+- KSP's maneuver tool stops a calculation by ending its thread, also when the calculation is over long ago and somebody else works in that thread. In all
+  runs it ended three connection attempts, and it could hit the message of another player as well. LMP mends the tool now (`stolen_thread`, which forces
+  the fault and fails without the fix).
+- Everything that this fork added is in Danish as well, through LMP's localization: LMP's options have the language. A test fails when a text has no
+  Danish. English remain the words that the server sends (refusals, names of restore points), KSP's own words, and what plain LMP never translated.
+  Other languages show our texts in English. Pictures of all windows were looked at once; on real Windows check that the windows for warping and
+  going back have text, which Wine cannot show.
+- A kerbal on foot enters the buildings of the space center ([design](design/buildings.md)): F at the door of any of the seven, KSP's own screen opens, and
+  the kerbal waits at the door where the others see it, with "In the VAB" under the name. `buildings`, `leave_buildings`, `while_in_vab`, `doors` and
+  `buildings_unpaid` pass, also in career and at 80 ms. A review found seven faults, all fixed. Three of them were older and general: a standing kerbal
+  could be thrown far away when KSP moved its origin, craft of others were missing or outdated after leaving the editor, and a craft removed while a
+  scene loads came back as a ghost.
 - On foot at the space center: gestures that everybody sees, a rover beside the kerbal with one button ([design](design/ready-rover.md)), and *Walk around*
   also where agencies pay for their designs ([design](design/walk-where-agencies-pay.md)). `gestures`, `rover`, `walk_unpaid` and `paid_seat` pass. A
   parachute that was packed again opens a second time for the others (`repack`).
@@ -19,7 +31,6 @@ Newest first. One entry per work session.
   navigator (maneuvers, target, faster time). KSP's own keys and menus work for them, and without roles everything is as before. `roles` passes, also at
   80 ms with FreeIva. A review found ten faults, all fixed; the worst switched the pilot's SAS off, or left the pilot without stages when the engineer's
   game hung. Not proven: the buttons with a mouse, three players with both roles, roles across a docking.
-- In Mono a stray thread abort while connecting could end the attempt (seen twice in all runs). It is ignored now.
 - With FreeIva a player walks from a spacewalk through a hatch into the vessel without a cut, also when another player flies it (`hatch`, `three_hatch`,
   `board_*`, also at 80 ms, [design](design/shared-vessel.md)). Experiments that a kerbal carries stay, and a refused boarding loses nobody. Fixed on the
   way: a vessel that was just loaded ran ahead in orbit, another game could take over a kerbal and then ignore its player, and a part that splits off
