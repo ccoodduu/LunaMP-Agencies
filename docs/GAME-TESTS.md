@@ -44,3 +44,5 @@ it has passed, and note the result in STATUS.md.
 19. **Voice and Windows.** Unplug the headset and plug it in again while playing: voice comes back within 5 s, and no other microphone is used meanwhile. Alt-tab
     while talking: the others hear nothing, and the sign says so. Forbid the microphone in Windows' privacy settings: the window says it. Talk for some
     minutes in a large game with mods: no jerks every few seconds.
+20. **From a spacewalk through a hatch with FreeIva.** Climb to a hatch, open it and go in, while the other player flies the vessel. No black screen, no
+    jump, the other one sees the kerbal come in; and out again.

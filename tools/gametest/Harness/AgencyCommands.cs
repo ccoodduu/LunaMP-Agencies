@@ -5,6 +5,7 @@ using System.Linq;
 using Contracts;
 using HarmonyLib;
 using KSP.UI.Screens;
+using LmpClient.Systems.SettingsSys;
 
 namespace LmpTestHarness
 {
@@ -140,7 +141,8 @@ namespace LmpTestHarness
             if (facility.launchSiteName != args[1]) throw new InvalidOperationException("The dialog would launch from " + facility.launchSiteName);
             FlightDriver.LaunchSiteName = null;
             AccessTools.Method(typeof(LaunchSiteFacility), "shipSelected").Invoke(facility, new object[] { craft, HighLogic.CurrentGame.flagURL, Harness.Crew(craft) });
-            if (FlightDriver.LaunchSiteName != args[1]) throw new InvalidOperationException("KSP's checks before the launch stopped it" + Questions());
+            // With paid designs the server is asked first, and the launch goes on after its answer.
+            if (!SettingsSystem.ServerSettings.AgencyTooling && FlightDriver.LaunchSiteName != args[1]) throw new InvalidOperationException("KSP's checks before the launch stopped it" + Questions());
             return null;
         }
 

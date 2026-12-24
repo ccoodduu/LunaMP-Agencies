@@ -19,7 +19,7 @@ namespace LmpClient.Systems.Agency
         private static bool blocked;
         private sealed class RetainedRemoval
         {
-            internal Guid Vessel;
+            internal Guid Vessel, Boarded;
             internal bool Permanent, InFlight;
             internal string Reason;
             internal double GameTime;
@@ -30,7 +30,7 @@ namespace LmpClient.Systems.Agency
 
         // Keep destruction notifications until the send gate accepts them. A later split can
         // invalidate an ordinary message between queueing it and the network thread sending it.
-        internal static bool RetainRemoval(Guid vessel, bool permanent, string reason, double gameTime, out bool overflow)
+        internal static bool RetainRemoval(Guid vessel, bool permanent, string reason, double gameTime, out bool overflow, Guid boarded = default(Guid))
         {
             lock (gate)
             {
@@ -43,7 +43,7 @@ namespace LmpClient.Systems.Agency
                     return true;
                 }
                 if (removals.Count >= MaxRetainedRemovals) { overflow = true; return false; }
-                removals.Add(vessel, new RetainedRemoval { Vessel = vessel, Permanent = permanent, Reason = reason, GameTime = gameTime });
+                removals.Add(vessel, new RetainedRemoval { Vessel = vessel, Permanent = permanent, Reason = reason, GameTime = gameTime, Boarded = boarded });
                 return true;
             }
         }
@@ -58,7 +58,7 @@ namespace LmpClient.Systems.Agency
                     var message = create();
                     var data = (VesselRemoveMsgData)message.Data;
                     data.VesselId = removal.Vessel; data.AddToKillList = removal.Permanent;
-                    data.Reason = removal.Reason; data.GameTime = removal.GameTime;
+                    data.Reason = removal.Reason; data.GameTime = removal.GameTime; data.BoardedVesselId = removal.Boarded;
                     removal.InFlight = true;
                     removalMessages.Add(message, removal);
                     try { enqueue(message, epoch); }

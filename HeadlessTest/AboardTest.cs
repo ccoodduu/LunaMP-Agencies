@@ -173,6 +173,13 @@ public class AboardTest
         late.RequestVessels();
         var received = await late.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == station, token);
         Assert.IsTrue(received.Text.Contains("Bob Kerman") && !received.Text.Contains("Bill Kerman"), received.Text);
+
+        // Back inside. The pilot keeps the kerbal outside until the station arrives with it, so it has to hear of the station first.
+        passenger.RemoveVessel(outside, station);
+        passenger.UploadVessel(station, Vessel(station, 1001, "Station", "Bill Kerman", "Bob Kerman"));
+        Assert.AreEqual(station, (await pilot.WaitForAsync<VesselRemoveSnapshot>(s => s.VesselId == outside, token)).Boarded);
+        received = await pilot.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == station, token);
+        Assert.IsTrue(received.Text.Contains("Bill Kerman"), received.Text);
     }
 
     [TestMethod]

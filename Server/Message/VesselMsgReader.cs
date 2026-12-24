@@ -90,7 +90,7 @@ namespace Server.Message
                 // reliable-ordered channel finds no pending split and is answered with a failed Split result (see AnswerSplit).
                 case VesselMessageType.Decouple:
                     if (VesselOwnershipSystem.Enabled || AgencyEconomyStore.ToolingEnabled) { var split=(VesselDecoupleMsgData)messageData; lock(AgencyVesselMap.TransactionGate) if(!VesselOwnershipSystem.CanControl(client,split.VesselId) || !AgencyVesselMap.RestoreSplit(split.VesselId,split.NewVesselId,0,split.PartFlightId,null,client.UniqueIdentifier,client.ConnectionTime.Ticks)) return; VesselOwnershipSystem.Changed(); }
-                    CouplingSystem.VesselSplit(messageData.VesselId);
+                    CouplingSystem.VesselSplit(client, messageData.VesselId, ((VesselDecoupleMsgData)messageData).NewVesselId);
                     if (!AgencyEconomyStore.ToolingEnabled) MessageQueuer.RelayMessage<VesselSrvMsg>(client, messageData);
                     break;
                 case VesselMessageType.Couple:
@@ -98,7 +98,7 @@ namespace Server.Message
                     break;
                 case VesselMessageType.Undock:
                     if (VesselOwnershipSystem.Enabled || AgencyEconomyStore.ToolingEnabled) { var split=(VesselUndockMsgData)messageData; lock(AgencyVesselMap.TransactionGate) if(!VesselOwnershipSystem.CanControl(client,split.VesselId) || !AgencyVesselMap.RestoreSplit(split.VesselId,split.NewVesselId,split.DockedInfoRootPartUId,split.PartFlightId,null,client.UniqueIdentifier,client.ConnectionTime.Ticks)) return; VesselOwnershipSystem.Changed(); }
-                    CouplingSystem.VesselSplit(messageData.VesselId);
+                    CouplingSystem.VesselSplit(client, messageData.VesselId, ((VesselUndockMsgData)messageData).NewVesselId);
                     if (!AgencyEconomyStore.ToolingEnabled) MessageQueuer.RelayMessage<VesselSrvMsg>(client, messageData);
                     break;
                 default:
@@ -186,12 +186,19 @@ namespace Server.Message
             }
 
             // The sender has not heard of the docking yet. The parts come with the other vessel.
-            if (CouplingSystem.IsWaiting(msgData.VesselId)) return;
+            if (CouplingSystem.IsWaiting(msgData.VesselId) || CouplingSystem.HasJustDocked(msgData.VesselId)) return;
 
             var vesselText = Encoding.UTF8.GetString(msgData.Data, 0, msgData.NumBytes);
             if (BringsNothing(client, msgData.VesselId, vesselText))
             {
                 LunaLog.Debug($"Ignored a copy of vessel {msgData.VesselId} from {client.PlayerName}. It belongs to another player.");
+                return;
+            }
+            // The pilot split it off and has not sent it yet. Who climbed in meanwhile is news for the others, but the vessel comes from the pilot.
+            if (!VesselStoreSystem.VesselExists(msgData.VesselId) && LockSystem.LockQuery.VesselBelongsToAnotherPlayer(msgData.VesselId, client.PlayerName) &&
+                !CouplingSystem.HasSplitOff(client, msgData.VesselId))
+            {
+                MessageQueuer.RelayMessage<VesselSrvMsg>(client, msgData);
                 return;
             }
             if (CouplingSystem.RefuseWithoutDocked(client, msgData.VesselId, vesselText)) return;
@@ -422,7 +429,7 @@ namespace Server.Message
                 CraftCreationAndRemovalLog.LogRemoved(msgData.CoupledVesselId, removedName, client.PlayerName, "Coupled/Docked");
                 MessageQueuer.RelayMessage<VesselSrvMsg>(client,msgData);
                 var merged=ServerContext.ServerMessageFactory.CreateNewMessageData<VesselProtoMsgData>(); merged.VesselId=msgData.VesselId; merged.ForceReload=true;merged.Data=msgData.MergedVesselData;merged.NumBytes=merged.Data.Length;merged.Reason="Authoritative coupled vessel";MessageQueuer.RelayMessage<VesselSrvMsg>(client,merged);
-                var removed=ServerContext.ServerMessageFactory.CreateNewMessageData<VesselRemoveMsgData>(); removed.VesselId=msgData.CoupledVesselId;removed.Reason="Coupled/Docked";MessageQueuer.SendToAllClients<VesselSrvMsg>(removed);
+                var removed=ServerContext.ServerMessageFactory.CreateNewMessageData<VesselRemoveMsgData>(); removed.VesselId=msgData.CoupledVesselId;removed.Reason="Coupled/Docked";removed.BoardedVesselId=Guid.Empty;MessageQueuer.SendToAllClients<VesselSrvMsg>(removed);
                 return;
             }
             LunaLog.Debug($"Coupling message received! Dominant vessel: {msgData.VesselId}");
