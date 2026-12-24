@@ -49,7 +49,8 @@ namespace LmpClient.Systems.ShareFunds
             Funding.Instance.SetFunds(_lastFunds, TransactionReasons.None);
         }
 
-        public double Loaded(double saved) => Shared.Loaded(saved, Enabled && CurrentGameModeIsRelevant && !LmpClient.Systems.Agency.ToolingClient.BalanceAuthorityEnabled);
+        public double Loaded(double saved) => Shared.Loaded(saved, Enabled && CurrentGameModeIsRelevant && !LmpClient.Systems.Agency.ToolingClient.BalanceAuthorityEnabled,
+            LowestAmount);
 
         public void SetFundsWithoutTriggeringEvent(double funds)
         {

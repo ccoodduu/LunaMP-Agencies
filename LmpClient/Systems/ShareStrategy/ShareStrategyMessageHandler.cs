@@ -48,31 +48,37 @@ namespace LmpClient.Systems.ShareStrategy
             ShareScienceSystem.Singleton.StartIgnoringEvents();
             ShareReputationSystem.Singleton.StartIgnoringEvents();
 
-            var strategyIndex = StrategySystem.Instance.Strategies.FindIndex(s => s.Config.Name == strategyInfo.Name);
-            if (strategyIndex != -1)
+            try
             {
-                if (incomingStrategyIsActive)
+                var strategyIndex = StrategySystem.Instance.Strategies.FindIndex(s => s.Config.Name == strategyInfo.Name);
+                if (strategyIndex != -1)
                 {
-                    StrategySystem.Instance.Strategies[strategyIndex].Factor = incomingStrategyFactor;
-                    StrategySystem.Instance.Strategies[strategyIndex].Activate();   //could somehow throw an exception if the player was not yet in the strategy building.
-                    LunaLog.Log($"StrategyUpdate received - strategy activated: {strategyInfo.Name}  - with factor: {incomingStrategyFactor}");
+                    if (incomingStrategyIsActive)
+                    {
+                        StrategySystem.Instance.Strategies[strategyIndex].Factor = incomingStrategyFactor;
+                        StrategySystem.Instance.Strategies[strategyIndex].Activate();   //could somehow throw an exception if the player was not yet in the strategy building.
+                        LunaLog.Log($"StrategyUpdate received - strategy activated: {strategyInfo.Name}  - with factor: {incomingStrategyFactor}");
+                    }
+                    else
+                    {
+                        StrategySystem.Instance.Strategies[strategyIndex].Factor = incomingStrategyFactor;
+                        StrategySystem.Instance.Strategies[strategyIndex].Deactivate(); //could somehow throw an exception if the player was not yet in the strategy building.
+                        LunaLog.Log($"StrategyUpdate received - strategy deactivated: {strategyInfo.Name}  - with factor: {incomingStrategyFactor}");
+                    }
                 }
-                else
-                {
-                    StrategySystem.Instance.Strategies[strategyIndex].Factor = incomingStrategyFactor;
-                    StrategySystem.Instance.Strategies[strategyIndex].Deactivate(); //could somehow throw an exception if the player was not yet in the strategy building.
-                    LunaLog.Log($"StrategyUpdate received - strategy deactivated: {strategyInfo.Name}  - with factor: {incomingStrategyFactor}");
-                }
+
+                if (Administration.Instance) Administration.Instance.RedrawPanels();
+            }
+            finally
+            {
+                //Listen to the events again. Restore funds, science and reputation in case the contract action changed some of that.
+                ShareFundsSystem.Singleton.StopIgnoringEvents(true);
+                ShareScienceSystem.Singleton.StopIgnoringEvents(true);
+                ShareReputationSystem.Singleton.StopIgnoringEvents(true);
+                System.StopIgnoringEvents();
             }
 
-            if (Administration.Instance) Administration.Instance.RedrawPanels();
-
-            //Listen to the events again. Restore funds, science and reputation in case the contract action changed some of that.
-            ShareFundsSystem.Singleton.StopIgnoringEvents(true);
-            ShareScienceSystem.Singleton.StopIgnoringEvents(true);
-            ShareReputationSystem.Singleton.StopIgnoringEvents(true);
             GameEvents.Contract.onContractsListChanged.Fire();
-            System.StopIgnoringEvents();
         }
 
         /// <summary>

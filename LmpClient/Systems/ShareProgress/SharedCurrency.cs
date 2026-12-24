@@ -1,4 +1,5 @@
 using LmpCommon.Agency;
+using System;
 
 namespace LmpClient.Systems.ShareProgress
 {
@@ -16,7 +17,9 @@ namespace LmpClient.Systems.ShareProgress
         /// <summary>
         /// KSP has read the value from the saved game. Answers which one it should have
         /// </summary>
-        public double Loaded(double saved, bool isShared) => _shown = isShared && _agency.IsKnown ? _agency.Value : saved;
+        /// <param name="lowest">What KSP allows. Below it the next change would count from there</param>
+        public double Loaded(double saved, bool isShared, double lowest) =>
+            _shown = isShared && _agency.IsKnown ? Math.Max(lowest, _agency.Value) : saved;
 
         /// <summary>
         /// Call it for every new value, also for those that are not sent. Answers how much came in addition

@@ -18,6 +18,9 @@ namespace LmpClient.Systems.ShareProgress
 
         protected abstract GameMode RelevantGameModes { get; }
 
+        /// <summary>Of funds or science</summary>
+        protected static double LowestAmount => HighLogic.CurrentGame.Parameters.CustomParams<GameParameters.AdvancedParams>().AllowNegativeCurrency ? double.MinValue : 0;
+
         protected bool CurrentGameModeIsRelevant => (SettingsSystem.ServerSettings.GameMode & RelevantGameModes) != 0;
 
         protected override void OnEnabled()

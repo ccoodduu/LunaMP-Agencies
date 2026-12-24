@@ -49,7 +49,8 @@ namespace LmpClient.Systems.ShareReputation
             Reputation.Instance.SetReputation(_lastReputation, TransactionReasons.None);
         }
 
-        public float Loaded(float saved) => (float)Shared.Loaded(saved, Enabled && CurrentGameModeIsRelevant);
+        public float Loaded(float saved) => (float)Shared.Loaded(saved, Enabled && CurrentGameModeIsRelevant,
+            -Reputation.RepRange);
 
         public void SetReputationWithoutTriggeringEvent(float reputation)
         {

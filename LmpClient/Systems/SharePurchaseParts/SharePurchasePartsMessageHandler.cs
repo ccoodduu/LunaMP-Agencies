@@ -71,7 +71,8 @@ namespace LmpClient.Systems.SharePurchaseParts
             //Refresh the part list in case we are in the VAB/SPH
             if (EditorPartList.Instance) EditorPartList.Instance.Refresh();
 
-            ShareFundsSystem.Singleton.StopIgnoringEvents();
+            //KSP has taken the price again, which the other player has paid
+            ShareFundsSystem.Singleton.StopIgnoringEvents(true);
             System.StopIgnoringEvents();
             LunaLog.Log($"Part purchase received tech: {techId} part: {partName}");
         }

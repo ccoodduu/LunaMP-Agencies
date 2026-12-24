@@ -48,7 +48,8 @@ namespace LmpClient.Systems.ShareScience
             ResearchAndDevelopment.Instance.SetScience(_lastScience, TransactionReasons.None);
         }
 
-        public float Loaded(float saved) => (float)Shared.Loaded(saved, Enabled && CurrentGameModeIsRelevant && !LmpClient.Systems.Agency.ToolingClient.BalanceAuthorityEnabled);
+        public float Loaded(float saved) => (float)Shared.Loaded(saved, Enabled && CurrentGameModeIsRelevant && !LmpClient.Systems.Agency.ToolingClient.BalanceAuthorityEnabled,
+            LowestAmount);
 
         public void SetScienceWithoutTriggeringEvent(float science)
         {
