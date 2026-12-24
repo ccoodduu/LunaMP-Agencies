@@ -388,6 +388,7 @@ namespace LmpTestHarness
         /// </summary>
         private static object LoadScene(string[] args)
         {
+            Held.Clear(); // KSP takes a kerbal aboard when the key is let go, and would do so with the next one
             if (HighLogic.LoadedSceneIsFlight) AccessTools.Method(typeof(FlightGlobals), "ClearpersistentIdDictionaries").Invoke(null, null);
             if (HighLogic.LoadedSceneIsFlight || HighLogic.LoadedScene == GameScenes.SPACECENTER || HighLogic.LoadedScene == GameScenes.TRACKSTATION)
             {
