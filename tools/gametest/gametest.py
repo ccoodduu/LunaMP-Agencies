@@ -2165,6 +2165,7 @@ def pad_in_use(games):
     start = {game.name: game.send("agency")["funds"] for game in games}
 
     def launch_beside(game):
+        to_space_center(game)
         refused = game.send("clicksite", flea, "LaunchPad")
         if refused:
             raise AssertionError(f"{game.name} may not launch: {refused}")
@@ -2186,7 +2187,8 @@ def pad_in_use(games):
         ships = [launch_beside(a)]
         paid = {a.name: a.send("agency")["funds"], b.name: start[b.name]}
         cost = start[a.name] - paid[a.name]
-        to_space_center(a)
+        for game in (a, b):
+            to_tracking_station(game)
         wait("B knows A's craft", 30, lambda: ships[0]["id"] in vessels(b), b)
         ships.append(launch_beside(b))
         paid[b.name] = start[b.name] - cost
@@ -2202,8 +2204,8 @@ def pad_in_use(games):
         b.send("orbit", 120)
         wait("B is in orbit", 30, lambda: active(b)["situation"] == "ORBITING" and not active(b)["packed"], b)
         paid[b.name] = b.send("agency")["funds"]
-        to_space_center(b)
-        to_space_center(a)
+        for game in (b, a):
+            to_tracking_station(game)
         wait("the server knows the funds", 15, lambda: same_funds(b, a, b.send("agency")["id"]), b)
         nothing_lost("after B left the launch pad")
         parts = [{ship["id"]: vessels(game)[ship["id"]]["parts"] for ship in ships} for game in games]
@@ -2342,9 +2344,13 @@ def regroup(games):
         careers_are([game], f"{game.name} launches again", craft=[craft])
 
 
-def vessels_from_station(game):
+def to_tracking_station(game):
     game.send("scene", "TRACKSTATION")
     game.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION")
+
+
+def vessels_from_station(game):
+    to_tracking_station(game)
     time.sleep(12)  # the server sends missing vessels when a client asks, every 10 s
     return vessels(game)
 
