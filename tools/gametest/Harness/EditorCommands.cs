@@ -1,5 +1,6 @@
 using HarmonyLib;
 using KSP.UI.Screens;
+using LmpClient.Systems.Agency;
 using LmpClient.Systems.SharedEditor;
 using System;
 using System.Collections.Generic;
@@ -27,7 +28,8 @@ namespace LmpTestHarness
             verbs["craftundo"] = _ => { AccessTools.Method(typeof(EditorLogic), "RestoreState").Invoke(Editor, new object[] { -1 }); return null; };
             verbs["craftfails"] = _ => { _nextLoadFails = true; return null; };
             verbs["partroot"] = NewRoot;
-            verbs["craftlaunch"] = _ => { Editor.launchVessel(); return null; };
+            verbs["craftlaunch"] = _ => Launch();
+            verbs["partslocked"] = a => a.Where(p => !IsInPartList(p)).ToList();
             verbs["partnew"] = NewPart;
             verbs["partput"] = Put;
             verbs["partpick"] = Pick;
@@ -40,11 +42,21 @@ namespace LmpTestHarness
             verbs["shareleave"] = _ => { Shared.Leave(false); return null; };
         }
 
-        /// <summary>KSP saves when a player clicks a building. Without that the next flight would begin with the funds of the last save.</summary>
+        private static bool IsInPartList(string part) => ResearchAndDevelopment.PartModelPurchased(PartLoader.getPartInfoByName(part));
+
+        /// <summary>KSP asks or refuses with a dialog.</summary>
+        private static object Launch()
+        {
+            Editor.launchVessel();
+            var refusal = UnityEngine.Object.FindObjectsOfType<PopupDialog>().Select(d => d.dialogToDisplay).FirstOrDefault(d => d?.name == "TestWarning");
+            if (refusal != null) throw new InvalidOperationException($"KSP does not launch: {refusal.title}: {refusal.message}");
+            return null;
+        }
+
+        /// <summary>Opens a craft from the overview, as the button for a bought design does.</summary>
         private static object Load(string[] args)
         {
-            GamePersistence.SaveGame("persistent", HighLogic.SaveFolder, SaveMode.OVERWRITE);
-            EditorDriver.StartAndLoadVessel(KSPUtil.ApplicationRootPath + "Ships/" + args[0], EditorFacility.VAB);
+            AccessTools.Method(typeof(TradeClient), "EnterEditor").Invoke(null, new object[] { KSPUtil.ApplicationRootPath + "Ships/" + args[0], "VAB" });
             return null;
         }
 
@@ -102,6 +114,7 @@ namespace LmpTestHarness
         /// <summary>A part from the list, in the hand. The first one becomes the root.</summary>
         private static object NewPart(string[] args)
         {
+            if (!IsInPartList(args[0])) throw new InvalidOperationException($"{args[0]} is not in the part list, because its technology is not researched");
             var isRoot = Editor.ship.parts.Count == 0;
             Editor.SpawnPart(PartLoader.getPartInfoByName(args[0]));
             return Id(isRoot ? EditorLogic.RootPart : EditorLogic.SelectedPart);

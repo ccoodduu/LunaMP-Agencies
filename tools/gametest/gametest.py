@@ -921,6 +921,8 @@ def walk_from_space_center(games):
     for game in games:
         game.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
         kerbals[game.name] = next(v for v in game.send("dump")["vessels"] if v["active"])
+    if len({kerbal["name"] for kerbal in kerbals.values()}) < len(kerbals):
+        raise AssertionError(f"two players walk with the same kerbal: {[(name, kerbal['name'], kerbal['id']) for name, kerbal in kerbals.items()]}")
     return kerbals
 
 
@@ -3544,7 +3546,7 @@ def ride_in_a_rover(owner, friend):
         raise AssertionError("B sits in a rover that is nowhere")
     with holding(owner, "WHEEL_THROTTLE_UP"):
         time.sleep(4)
-    owner.send("hold", "BRAKES", 3)
+    owner.send("park")  # it would roll down the slope while the games are compared
     time.sleep(3)
     ends = [see(game, second["id"]) for game in games]
     print(f"     drove {meters(start, ends[0]):.1f} m, {meters(*ends):.2f} m apart")
@@ -5548,6 +5550,30 @@ def markers(games):
     until("all markers are gone", lambda a, b: not a and not b)
 
 
+def pad_is_free_again(games):
+    """B's craft goes away from the launch pad while A is in the overview. Then A opens a bought design there and launches it. The craft that
+    is gone must not come back with the editor: KSP would recover it for A and launch only after somebody has closed the report."""
+    builder, other = games
+    flea = "VAB/Jumping Flea.craft"
+    launch(other, flea, "LaunchPad")
+    old = active(other)["id"]
+    builder.send("scene", "TRACKSTATION")
+    builder.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION" and s["sceneAge"] > 2)
+    wait(f"{builder.name} knows the craft", 30, lambda: old in vessels(builder), builder)
+    to_space_center(builder)
+    other.send("scene", "TRACKSTATION")
+    other.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION" and s["sceneAge"] > 2)
+    other.send("terminate", old)
+    time.sleep(3)  # the news reaches A in the overview, after the last save
+    builder.send("craftload", flea)
+    builder.until("the editor", 60, lambda s: s["scene"] == "EDITOR" and s["sceneAge"] > 3)
+    wait("the craft is in the editor", 30, lambda: builder.send("craft")["parts"], builder)
+    builder.send("craftlaunch")
+    builder.until("flight", 60, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+    if old in vessels(builder):
+        raise AssertionError(f"{builder.name} has a craft that is gone")
+
+
 def mission_control(games):
     """B stays on the ground and follows A's flight, first from the space center, then from the tracking station: the numbers in B's window are
     those of A's own vessel, which is not loaded in B's game."""
@@ -5667,22 +5693,39 @@ def click(game, button, verb, *args):
         raise AssertionError(f"{game.name} cannot click on {button}")
 
 
+def research_for(player, others, *parts):
+    """The player researches what the parts need, in the window of the overview. The others of the agency can use the parts, too."""
+    if "<GameMode>Sandbox<" in server.config()["GeneralSettings.xml"].decode(errors="replace"):
+        return
+    player.send("openresearch")
+    buildings_until(player, "R&D opens", 15, lambda s: s["here"] == "Research" and s["screens"])
+    time.sleep(1)
+    done = player.send("studyfor", *parts)
+    player.send("leavebuilding")
+    buildings_until(player, "R&D is closed", 15, lambda s: s["here"] == "None" and not s["screens"])
+    for game in (player, *others):
+        wait(f"{game.name} can use the parts", 20, lambda: not game.send("partslocked", *parts), game)
+    print(f"     {player.name} researched {done}, and all can use {', '.join(parts)}", flush=True)
+
+
 def build_together(games):
     """A and B build one craft in the VAB. Each sees the parts of the other, also when both place one at the same moment. Parts in the hand
     of a player who goes come back, undo takes back own changes only, and the craft that B had before is still there. When A adds a part
-    that B's game does not have, B keeps the craft without it."""
+    that B's game does not have, B keeps the craft without it. In a career B first researches the parts, while A is in the VAB. A can take
+    and launch them. Agencies of their own do not build together, so a career needs one agency, as with --preset sharedbase."""
     first, second = games
     names = [f"Player{game.name}" for game in games]
-    for game in games:
-        in_the_vab(game)
+    in_the_vab(first)
+    research_for(second, [first], "mk1pod.v2", "fuelTankSmall", "liquidEngine2.v2", "basicFin", "batteryPack", "fuelTankSmallFlat")
+    in_the_vab(second)
 
     pod = first.send("partnew", "mk1pod.v2")
     first.send("craftname", "Common")
     tank = first.send("partnew", "fuelTankSmall")
     first.send("partput", pod, "bottom", "top")
-    probe = second.send("partnew", "probeCoreCube")
+    without_crew = second.send("partnew", "fuelTankSmall")
     second.send("partnew", "liquidEngine2.v2")
-    second.send("partput", probe, "bottom", "top")
+    second.send("partput", without_crew, "bottom", "top")
     own = f"Own {time.time():.0f}"
     second.send("craftname", own)
     time.sleep(1)
@@ -7669,7 +7712,7 @@ SCENARIOS = {f.__name__: f for f in (
     three_docking, three_aboard, three_agencies, two_against_one, shared_milestones, late_meeting, assemblies, fast, goback,
     quicksave, quicksave_aboard, quicksave_alone, fasttime, goals, samekerbal, spacewalk, props, unheard, onekerbal,
     board_and_split, steam, steam_password, steam_cold, host_without_lock, host, host_goes_back, maneuvers, hidden_plan, markers,
-    mission_control, build_together, build_large, own_sites, pad_in_use, host_updates, voice, voice_aboard, voice_agencies, hatch,
+    mission_control, build_together, build_large, own_sites, pad_in_use, pad_is_free_again, host_updates, voice, voice_aboard, voice_agencies, hatch,
     three_hatch, experiments, board_docked, board_docked_to, board_refused, board_dropped, roles, revert_to_editor,
     revert_to_launch, revert_beside, revert_with_tooling, doors, buildings, buildings_unpaid, leave_buildings, while_in_vab,
     stolen_thread, languages, danish, danish_together, danish_agencies,
