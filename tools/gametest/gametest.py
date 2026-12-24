@@ -1994,6 +1994,15 @@ def assemblies(games):
             raise AssertionError("the fault did not come up, so this proves nothing")
 
 
+def stolen_thread(games):
+    """KSP's maneuver tool stops its calculation by ending a thread, long after somebody else works there: a connection attempt or a message
+    of the other player."""
+    for game in games:
+        others_ended, stopped = game.send("stopcalculations")
+        print(f"     {game.name}: ended the work of {others_ended} others, a calculation that runs {'stops' if stopped else 'goes on'}")
+        if others_ended or not stopped:
+            raise AssertionError("the maneuver tool ends the wrong thread")
+
 
 def dlc(games):
     """A has a part of a DLC. The server plays without DLCs, so A cannot use it. When the server plays with that DLC, nobody
@@ -7029,7 +7038,8 @@ SCENARIOS = {f.__name__: f for f in (
     board_and_split, steam, steam_password, steam_cold, host_without_lock, host, host_goes_back, maneuvers, hidden_plan, markers,
     mission_control, build_together, build_large, own_sites, pad_in_use, host_updates, voice, voice_aboard, voice_agencies, hatch,
     three_hatch, experiments, board_docked, board_docked_to, board_refused, board_dropped, roles, revert_to_editor,
-    revert_to_launch, revert_beside, revert_with_tooling, doors, buildings, buildings_unpaid, leave_buildings, while_in_vab)}
+    revert_to_launch, revert_beside, revert_with_tooling, doors, buildings, buildings_unpaid, leave_buildings, while_in_vab,
+    stolen_thread)}
 
 
 def needed_players(name):
