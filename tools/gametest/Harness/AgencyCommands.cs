@@ -71,6 +71,16 @@ namespace LmpTestHarness
             return requests.Count;
         }
 
+        /// <summary>
+        /// Lets the players of another agency use our vessel, as its owner can in the window of the agencies.
+        /// </summary>
+        public static object AddCoOwner(string[] args)
+        {
+            Agencies.Property("MessageSender").Method("SendOwnershipCommand", LmpCommon.Agency.VesselOwnershipOperation.AddCoOwner, new Guid(args[0]), new Guid(args[1]),
+                LmpCommon.Agency.VesselDockingPolicy.Nobody).GetValue();
+            return null;
+        }
+
         public static object Create(string[] args)
         {
             Agencies.Property("MessageSender").Method("SendCreate", args[0]).GetValue();

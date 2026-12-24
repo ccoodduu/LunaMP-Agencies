@@ -21,17 +21,21 @@ Each open question has the default we work with until it is answered. Answered o
     something up in the browser at the same time. **Default:** stays so, because the others would also hear a private call.
 18. **Revert.** The state from before a revert is kept for 2 hours (after F9 it is 7 days), because people revert often. A revert is offered until KSP is
     closed, also after a visit to the space center. **Default:** stays so.
-19. **A base of its own for each group, away from the space center?** It needs Kerbal Konstructs on every PC that is to use such a base.
-    **Default:** yes, as an option (entry 20); the normal launch pad and runway stay open to all.
+20. **Gestures.** KSP has no waving animation for a kerbal outside, so the greeting is a salute. A real wave needs an animation of our own.
+    **Default:** the salute.
+21. **The rover beside the kerbal** costs what it costs in the editor (about 6,900 funds), but its parts need not be researched. **Default:** stays so, so that
+    everybody can drive around from the first minute.
 
 ## Answered
 
+- 2026-12-24: **a base of its own for each group, away from the space center**, with Kerbal Konstructs: yes (entry 20). The normal launch pad and runway stay
+  open to all.
 - 2026-12-23: **career** is the mode that matters most. Science and sandbox keep working.
 - 2026-12-23: **no mods with new parts** for now, so entry 40 of the backlog is dropped until somebody asks for one.
 - 2026-12-23: **robotic parts** will most likely not be used at the start. Entry 23 waits, and both DLC settings stay `false`.
 - 2026-12-23: **launch pad and runway are not divided** between groups: everybody uses both. What matters is flying the same mission together, aboard
   one vessel with FreeIva. So the presets no longer give each group one of the two (entry 44). We first read this as a no to bases elsewhere with
-  Kerbal Konstructs, too, but the answer does not say that: see question 19.
+  Kerbal Konstructs, too, but it was not meant that way.
 - 2026-12-23: **revert** is wanted when everybody agrees (entry 43).
 - 2026-12-23: faster time in the atmosphere (2x to 4x) is on the list the user agreed to. It works like a warp: everybody must accept
   (`docs/design/shared-clock.md`).

@@ -158,6 +158,21 @@ namespace LmpClient.Systems.VesselProtoSys
             => scene == GameScenes.SPACECENTER || scene == GameScenes.EDITOR;
 
         /// <summary>
+        /// Whether a split that made this vessel, or took parts of it before the given time, is still to come here. It waits for the moment
+        /// that we show of the vessel, and the others for our clock.
+        /// </summary>
+        public static bool SplitIsWaiting(Guid vesselId, double gameTime) =>
+            VesselUndockSystem.Singleton.VesselUndocks.Values.Any(q => q.Any(u => u.NewVesselId == vesselId || u.VesselId == vesselId && u.GameTime <= gameTime)) ||
+            VesselDecoupleSystem.Singleton.VesselDecouples.Values.Any(q => q.Any(d => d.NewVesselId == vesselId || d.VesselId == vesselId && d.GameTime <= gameTime));
+
+        /// <summary>
+        /// The vessels from which this one is still to split off here.
+        /// </summary>
+        public static IEnumerable<Guid> ParentsOfWaitingSplits(Guid vesselId) =>
+            VesselUndockSystem.Singleton.VesselUndocks.Where(q => q.Value.Any(u => u.NewVesselId == vesselId)).Select(q => q.Key)
+                .Concat(VesselDecoupleSystem.Singleton.VesselDecouples.Where(q => q.Value.Any(d => d.NewVesselId == vesselId)).Select(q => q.Key));
+
+        /// <summary>
         /// First a vessel that has to be built again: what split off from it would be there twice. Then new ones: a kerbal that went outside
         /// would be nowhere between its vessel without it and the kerbal.
         /// </summary>
@@ -188,7 +203,7 @@ namespace LmpClient.Systems.VesselProtoSys
                 foreach (var keyVal in VesselProtos.Where(v => !v.Value.IsEmpty).OrderBy(v => Turn(v.Key, v.Value)))
                 {
                     if (!keyVal.Value.TryPeek(out var vesselProto)) continue;
-                    if (vesselProto.GameTime > TimeSyncSystem.UniversalTime) continue;
+                    if (vesselProto.GameTime > TimeSyncSystem.UniversalTime && !VesselCommon.IsCatchingUp(keyVal.Key)) continue;
                     VesselRemoveSystem.HandleReceivedRemovals();
                     //That can have been this vessel, and what we received of it
                     if (!VesselProtos.ContainsKey(keyVal.Key)) continue;
@@ -215,6 +230,8 @@ namespace LmpClient.Systems.VesselProtoSys
                         VesselDecoupleSystem.Singleton.HandleReceivedDecouples();
                         existingVessel = FlightGlobals.FindVessel(vesselProto.VesselId);
                     }
+                    if (SplitIsWaiting(vesselProto.VesselId, vesselProto.GameTime)) continue;
+
                     var willUseProtoSwap = protoSwapEligible && existingVessel != null && !vesselProto.ForceReload;
 
                     if (!willUseProtoSwap && expensiveReloadsRemaining <= 0)

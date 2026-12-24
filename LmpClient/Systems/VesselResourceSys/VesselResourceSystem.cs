@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Concurrent;
 using LmpClient.Base;
-using LmpClient.Systems.TimeSync;
+using LmpClient.Systems.VesselPositionSys;
 using LmpClient.VesselUtilities;
 
 namespace LmpClient.Systems.VesselResourceSys
@@ -37,13 +37,13 @@ namespace LmpClient.Systems.VesselResourceSys
 
         #region Update routines
 
-        private void ProcessVesselResources()
+        internal void ProcessVesselResources()
         {
             if (HighLogic.LoadedScene < GameScenes.SPACECENTER) return;
 
             foreach (var keyVal in VesselResources)
             {
-                while (keyVal.Value.TryPeek(out var update) && update.GameTime <= TimeSyncSystem.UniversalTime)
+                while (keyVal.Value.TryPeek(out var update) && VesselPositionSystem.IsDue(keyVal.Key, update.GameTime))
                 {
                     keyVal.Value.TryDequeue(out update);
                     update.ProcessVesselResource();

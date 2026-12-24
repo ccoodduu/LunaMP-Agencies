@@ -18,7 +18,7 @@ internet and with the full mod set wait for the PCs (after Christmas); they are 
 6. [x] A connection that ends within 0.5 s of using a claw or seat can lose the smaller vessel.
 7. [x] Undocking within 0.1 s of a crew transfer leaves the passenger a vessel that accelerates by itself.
 8. [x] Ports dock again when the passenger flies on before the two are 1 m apart.
-9. [ ] A parachute on another player's rocket that was packed again does not open a second time there.
+9. [x] A parachute on another player's rocket that was packed again does not open a second time there.
 10. [x] The claw: grabbing and releasing another player's vessel.
 11. [x] `AgencyVisibility.ClearHiddenSelection` goes to the space center without saving and may show vessels that are gone.
 12. [x] A crash (exit code 9) while a flight loads, seen twice.
@@ -33,9 +33,9 @@ internet and with the full mod set wait for the PCs (after Christmas); they are 
 18. [x] The host can require the same mods and versions with one command.
 19. [x] Updating in the game from releases of this repository. Ready; the first release is up to the user ([RELEASE.md](RELEASE.md)).
 20. [ ] A base of its own for each group, away from the space center, with Kerbal Konstructs. Optional: without the mod everybody uses the launch
-    pad and the runway. Dropped by mistake on 2026-12-23, back on the list on 2026-12-24.
+    pad and the runway. Asked for by the user on 2026-12-24.
 21. [x] Switching groups and presets in a universe with progress, in the game.
-22. [ ] "Walk around" on servers where agencies pay for their designs.
+22. [x] "Walk around" on servers where agencies pay for their designs.
 23. [ ] Later: robotic parts move the same for everybody. They will not be used at the start, and it needs a PC with Breaking Ground.
 24. [ ] The new windows and messages in Danish, through LMP's localization.
 41. [x] Joining a friend through Steam: *Join game* in the friend list, invitations, a list of friends in the connection window, and a
@@ -52,8 +52,8 @@ internet and with the full mod set wait for the PCs (after Christmas); they are 
 27. [x] From EVA through a hatch into the vessel without a cut.
 28. [x] Two players build one craft in the VAB or SPH. Left out for now: seeing the part that somebody holds, redo, undoing the other's work.
 29. [ ] Buildings at the space center that a kerbal can enter.
-30. [ ] Vehicles that stand ready at the space center.
-31. [ ] Waving and other gestures.
+30. [x] Vehicles that stand ready at the space center.
+31. [x] Waving and other gestures.
 32. [x] The maneuver nodes of others on the map.
 33. [x] Common markers and notes on the map and on planets.
 34. [x] Mission control: the data of a flight without being aboard.

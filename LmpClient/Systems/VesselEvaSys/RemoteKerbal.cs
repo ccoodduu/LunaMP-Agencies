@@ -17,10 +17,14 @@ namespace LmpClient.Systems.VesselEvaSys
         private Animation _animation;
         private EvaLook? _shown;
 
+        /// <summary>
+        /// Not when it still belongs to a kerbal that is gone: a vessel far away loses its <see cref="KerbalEVA"/>, but not this, and gets a new
+        /// one when it comes back.
+        /// </summary>
         public static bool Shows(KerbalEVA kerbal)
         {
             var remote = kerbal.GetComponent<RemoteKerbal>();
-            return remote && remote.enabled;
+            return remote && remote.enabled && remote._kerbal == kerbal;
         }
 
         /// <summary>

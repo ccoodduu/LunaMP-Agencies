@@ -404,6 +404,7 @@
     <Compile Include="Systems\CraftLibrary\CraftQuarantine.cs" />
     <Compile Include="Systems\KscScene\KscSceneEvents.cs" />
     <Compile Include="Systems\KscScene\KscSceneSystem.cs" />
+    <Compile Include="Systems\KscWalk\KscRover.cs" />
     <Compile Include="Systems\KscWalk\KscWalkSystem.cs" />
     <Compile Include="Systems\Steam\ISteamLink.cs" />
     <Compile Include="Systems\Steam\KspSteamLink.cs" />
@@ -543,6 +544,7 @@
     <Compile Include="Systems\VesselActionGroupSys\VesselActionGroupMessageSender.cs" />
     <Compile Include="Systems\VesselActionGroupSys\VesselActionGroupQueue.cs" />
     <Compile Include="Systems\VesselActionGroupSys\VesselActionGroupSystem.cs" />
+    <Compile Include="Systems\VesselEvaSys\Gestures.cs" />
     <Compile Include="Systems\VesselEvaSys\KerbalInternals.cs" />
     <Compile Include="Systems\VesselEvaSys\OwnKerbal.cs" />
     <Compile Include="Systems\VesselEvaSys\RemoteKerbal.cs" />

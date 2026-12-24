@@ -30,7 +30,10 @@ namespace LmpClient.Systems.Agency
         internal static bool IsResumingLaunch => resumeLaunch;
         private static DateTime settlementDeadline;
         private static readonly HashSet<Guid> settling = new HashSet<Guid>();
-        internal static void MarkRecovering(Guid id) { lock (stateLock) { settling.Add(id); if (settlementDeadline == default(DateTime)) settlementDeadline = DateTime.UtcNow.AddSeconds(45); } }
+        /// <summary>Kerbals on EVA that the server did not accept. It does not know them, so it cannot settle their recovery or boarding.</summary>
+        private static readonly HashSet<Guid> refusedKerbals = new HashSet<Guid>();
+        internal static bool IsRefused(Guid id) { lock (stateLock) return refusedKerbals.Contains(id); }
+        internal static void MarkRecovering(Guid id) { lock (stateLock) { if (refusedKerbals.Contains(id)) return; settling.Add(id); if (settlementDeadline == default(DateTime)) settlementDeadline = DateTime.UtcNow.AddSeconds(45); } }
         internal static bool IsRecovering(Guid id) { lock (stateLock) return Enabled && settling.Contains(id); }
         private static readonly Dictionary<Guid, LaunchBinding> bindings = new Dictionary<Guid, LaunchBinding>();
         private const string LaunchLock = "LMP_ToolingLaunch";
@@ -557,6 +560,15 @@ namespace LmpClient.Systems.Agency
             if (string.IsNullOrEmpty(crew)) return;
             lock (stateLock) evaParents[data.to.flightID] = Tuple.Create(data.from.vessel.id, crew);
         }
+        /// <summary>The server did not accept a kerbal on EVA, with the reason.</summary>
+        internal static Action<string> KerbalRefused;
+        /// <summary>
+        /// Tells the server that nobody paid for this kerbal, because it walks out of the space center.
+        /// </summary>
+        internal static void BindWalker(ProtoVessel kerbal, string name)
+        {
+            lock (stateLock) evaParents[kerbal.protoPartSnapshots[0].flightID] = Tuple.Create(Guid.Empty, name);
+        }
         internal static bool BeforeRollout() => !Enabled;
         internal static float AffordableCost(ShipConstruct ship)
         {
@@ -579,7 +591,7 @@ namespace LmpClient.Systems.Agency
         {
             lock (stateLock) return snapshot?.Vessels?.FirstOrDefault(v => v.VesselId == id);
         }
-        internal static Guid Recover(EconomyCommand command) => Send(command);
+        internal static Guid Recover(EconomyCommand command) => IsRefused(command.VesselId) ? Guid.Empty : Send(command);
         internal static void Tick()
         {
             // The server sends the initial economy snapshot during handshake, before feature
@@ -662,6 +674,13 @@ namespace LmpClient.Systems.Agency
                 lock (stateLock) { settling.Remove(result.VesselId); if (settling.Count == 0) settlementDeadline = default(DateTime); }
             }
             if (result.RecoveryRequired) { RecoveryDisconnect(result.Reason); return; }
+            // Only the answer for a kerbal on EVA has the vessel as its request. A flag or an asteroid is refused too, but nobody asked for it.
+            if (result.Operation == EconomyOperation.RegisterLaunch && result.VesselId != Guid.Empty && result.RequestId == result.VesselId)
+            {
+                bool news;
+                lock (stateLock) news = result.Success ? refusedKerbals.Remove(result.VesselId) : refusedKerbals.Add(result.VesselId);
+                if (news && !result.Success) KerbalRefused?.Invoke(result.Reason);
+            }
             // Empty ids are never a match: a RegisterEva result carries neither a launch nor a request of this client.
             if (pending != null && result.LaunchId != Guid.Empty && result.Operation == EconomyOperation.RegisterLaunch && result.LaunchId == pending.Launch)
             {
@@ -702,7 +721,7 @@ namespace LmpClient.Systems.Agency
         internal static void Clear()
         {
             LmpClient.Harmony.AgencyCostDisplay.Clear();
-            lock (stateLock) { snapshot = null; revision = -1; nextSequence = 0; economySession = Guid.Empty; bindings.Clear(); settling.Clear(); evaParents.Clear(); }
+            lock (stateLock) { snapshot = null; revision = -1; nextSequence = 0; economySession = Guid.Empty; bindings.Clear(); settling.Clear(); refusedKerbals.Clear(); evaParents.Clear(); }
             while (snapshots.TryDequeue(out _)) { } while (results.TryDequeue(out _)) { }
             settlementDeadline = default(DateTime);
             boarding = null; InputLockManager.RemoveControlLock(BoardingLock);

@@ -4,6 +4,13 @@ Newest first. One entry per work session.
 
 ## 2026-12-24 — backlog
 
+- On foot at the space center: gestures that everybody sees, a rover beside the kerbal with one button ([design](design/ready-rover.md)), and *Walk around*
+  also where agencies pay for their designs ([design](design/walk-where-agencies-pay.md)). `gestures`, `rover`, `walk_unpaid` and `paid_seat` pass. A
+  parachute that was packed again opens a second time for the others (`repack`).
+- Everything of one player is shown at the same moment now ([design](design/playback-clock.md)): fast rockets, their debris and who sits on them no longer
+  jump or drift apart. `fast`, `mun`, `at_once`, `fasttime` and `evamoves` pass, also at 80 and 200 ms; another player's kerbal moves 0.23 s later without
+  delay, 0.34 s at 80 ms and 0.47 s at 200 ms. Two reviews found nineteen faults, all fixed. Two causes for a kerbal that stands frozen for the others are
+  gone; the one case we saw could not be repeated, so watch for it. Rest: in 1 of 8 boardings the other game takes the locks of the kerbal for 0.1 s.
 - *Revert to launch* and *Revert to VAB/SPH* work for everybody together ([design](design/restore-points.md)): KSP's own buttons ask the others like
   F9, and the server brings all back to a save from just before the launch, with funds, contracts, milestones and kerbals. `revert_to_launch`,
   `revert_to_editor`, `revert_beside` and `shared_milestones` pass, also at 80 ms. A review found seven faults, all fixed; the worst recovered the rocket

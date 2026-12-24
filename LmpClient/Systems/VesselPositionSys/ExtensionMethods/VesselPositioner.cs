@@ -40,6 +40,11 @@ namespace LmpClient.Systems.VesselPositionSys.ExtensionMethods
             //This call will update the orbit PARAMETERS (ecc, sma, inc, etc) based on the vectors you pass as parameters
             //Bear in mind that this method will NOT reposition the vessel!!
             vessel.orbit.UpdateFromStateVectors(lerpedPos, lerpedVel, lerpedBody, TimeSyncSystem.UniversalTime);
+
+            //Right after LMP loaded a vessel again its player's game says that it stands still in space. That is an eccentricity of nearly 1, and
+            //when KSP rounds it up the vessel is nowhere. For a player who sits in it the game would hang. With a bit of speed KSP is right
+            if (!(System.Math.Abs(vessel.orbit.eccentricity - 1) > 1e-9))
+                vessel.orbit.UpdateFromStateVectors(lerpedPos, lerpedVel + Vector3d.one, lerpedBody, TimeSyncSystem.UniversalTime);
         }
 
         private static void ApplyInterpolationsToVessel(Vessel vessel, VesselPositionUpdate update, VesselPositionUpdate target, CelestialBody lerpedBody, float percentage)
@@ -57,12 +62,31 @@ namespace LmpClient.Systems.VesselPositionSys.ExtensionMethods
             vessel.altitude = LunaMath.Lerp(update.LatLonAlt[2], target.LatLonAlt[2], percentage);
 
             var rotation = (Quaternion)lerpedBody.rotation * currentSurfaceRelRotation;
-            var position = vessel.situation <= Vessel.Situations.FLYING ?
-                lerpedBody.GetWorldSurfacePosition(vessel.latitude, vessel.longitude, vessel.altitude) :
-                vessel.orbit.getPositionAtUT(TimeSyncSystem.UniversalTime) - rotation * vessel.localCoM; //The orbit is that of the center of mass
-
-            SetVesselPositionAndRotation(vessel, position, rotation);
+            SetVesselPositionAndRotation(vessel, GetPosition(vessel, update, lerpedBody, rotation), rotation);
         }
+
+        /// <summary>
+        /// In the air a vessel is where its owner said it was at the moment that we show, and in space where its orbit has it at our time. When
+        /// our clock is behind these are kilometers apart, so the change takes a second. KSP does not know the situation of a vessel that just
+        /// split off, so it would come flying from there.
+        /// </summary>
+        private static Vector3d GetPosition(Vessel vessel, VesselPositionUpdate update, CelestialBody body, Quaternion rotation)
+        {
+            var inSpace = !vessel.Landed && !vessel.Splashed && (body.atmosphere ? vessel.altitude > body.atmosphereDepth : IsFarAboveGround(vessel));
+            var goal = inSpace ? 1 : 0;
+            update.OrbitShare = float.IsNaN(update.OrbitShare) ? goal : Mathf.MoveTowards(update.OrbitShare, goal, Time.fixedDeltaTime);
+
+            var toldPosition = update.OrbitShare < 1 ? body.GetWorldSurfacePosition(vessel.latitude, vessel.longitude, vessel.altitude) : Vector3d.zero;
+            if (update.OrbitShare <= 0) return toldPosition;
+
+            var orbitPosition = vessel.orbit.getPositionAtUT(TimeSyncSystem.UniversalTime) - rotation * vessel.localCoM; //The orbit is that of the center of mass
+            return update.OrbitShare >= 1 ? orbitPosition : Vector3d.Lerp(toldPosition, orbitPosition, Mathf.SmoothStep(0, 1, update.OrbitShare));
+        }
+
+        /// <summary>
+        /// Where there is no air, a kerbal is off the ground at every step. KSP says -1 when it finds no ground below.
+        /// </summary>
+        private static bool IsFarAboveGround(Vessel vessel) => vessel.heightFromTerrain < 0 || vessel.heightFromTerrain > 500;
 
         /// <summary>
         /// Here we set the position and the rotation of every part at once, this is much more optimized than calling SetRotation and SetPosition

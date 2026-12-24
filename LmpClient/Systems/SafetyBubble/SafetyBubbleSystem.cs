@@ -79,6 +79,26 @@ namespace LmpClient.Systems.SafetyBubble
         }
 
         /// <summary>
+        /// Returns whether a vessel at this place would be in a starting safety bubble or not.
+        /// </summary>
+        public bool IsInSafetyBubble(Vector3d position, CelestialBody body)
+        {
+            if (!SpawnPoints.ContainsKey(body.name))
+                return false;
+
+            foreach (var spawnPoint in SpawnPoints[body.name])
+            {
+                var distance = Vector3d.Distance(position, spawnPoint.Position);
+                if (distance < SettingsSystem.ServerSettings.SafetyBubbleDistance)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
         /// Removes the visual representation of the safety bubble
         /// </summary>
         public void DestroySafetyBubble(float waitSeconds)
@@ -219,23 +239,6 @@ namespace LmpClient.Systems.SafetyBubble
                 return false;
 
             return IsInSafetyBubble(body.GetWorldSurfacePosition(lat, lon, alt), body);
-        }
-
-        private bool IsInSafetyBubble(Vector3d position, CelestialBody body)
-        {
-            if (!SpawnPoints.ContainsKey(body.name))
-                return false;
-
-            foreach (var spawnPoint in SpawnPoints[body.name])
-            {
-                var distance = Vector3d.Distance(position, spawnPoint.Position);
-                if (distance < SettingsSystem.ServerSettings.SafetyBubbleDistance)
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
 
         #endregion

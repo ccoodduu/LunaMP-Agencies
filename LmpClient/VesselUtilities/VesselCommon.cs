@@ -1,6 +1,7 @@
 ﻿using LmpClient.Network;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
+using LmpClient.Systems.VesselActionGroupSys;
 using LmpClient.Systems.VesselCoupleSys;
 using LmpClient.Systems.VesselDecoupleSys;
 using LmpClient.Systems.VesselEvaSys;
@@ -15,7 +16,9 @@ using LmpClient.Systems.VesselProtoSys;
 using LmpClient.Systems.VesselRemoveSys;
 using LmpClient.Systems.VesselResourceSys;
 using LmpClient.Systems.VesselUndockSys;
+using LmpClient.Systems.VesselUpdateSys;
 using LmpClient.Systems.Warp;
+using LmpCommon.Locks;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -77,6 +80,61 @@ namespace LmpClient.VesselUtilities
         }
 
         /// <summary>
+        /// The vessels for which nothing waits any more at this moment
+        /// </summary>
+        private static readonly HashSet<Guid> CatchingUp = new HashSet<Guid>();
+        internal static bool IsCatchingUp(Guid vesselId) => CatchingUp.Contains(vesselId);
+
+        /// <summary>
+        /// Call this before another player than until now gets a vessel. Once it is ours nobody looks at what still waits for it any more, and a
+        /// kerbal who stood up would still sit there. And the clock of another player says nothing about when it should happen.
+        /// </summary>
+        public static void CatchUpBeforeTakingOver(LockDefinition taken)
+        {
+            if (taken.Type != LockType.Control && taken.Type != LockType.Update && taken.Type != LockType.UnloadedUpdate || !DoVesselChecks(taken.VesselId)) return;
+
+            var owner = LockSystem.LockQuery.GetPositionSender(taken.VesselId);
+            if (taken.Type == LockType.UnloadedUpdate && owner != null) return; //The owner keeps the vessel
+            if (taken.PlayerName != SettingsSystem.CurrentSettings.PlayerName && (owner == null || owner == taken.PlayerName)) return;
+
+            CatchUpWith(taken.VesselId, true);
+        }
+
+        /// <summary>
+        /// What happened to a vessel waits for the moment that we show of it. But some messages take effect at once, for example when the vessel
+        /// is gone. Before that everything else has to happen, also the split that makes the vessel.
+        /// </summary>
+        public static void CatchUpWith(Guid vesselId, bool loadVersions = false)
+        {
+            if (!CatchingUp.Add(vesselId)) return;
+            try
+            {
+                VesselDecoupleSystem.Singleton.ReadReceivedDecouples();
+                VesselUndockSystem.Singleton.ReadReceivedUndocks();
+                foreach (var parent in VesselProtoSystem.ParentsOfWaitingSplits(vesselId).ToArray()) CatchUpWith(parent);
+
+                VesselUpdateSystem.Singleton.ProcessVesselUpdates();
+                VesselActionGroupSystem.Singleton.ProcessVesselActionGroups();
+                VesselPartSyncFieldSystem.Singleton.ProcessVesselPartSyncs();
+                VesselPartSyncUiFieldSystem.Singleton.ProcessVesselPartUiFieldsSyncs();
+                VesselPartSyncCallSystem.Singleton.ProcessVesselPartSyncCalls();
+                VesselResourceSystem.Singleton.ProcessVesselResources();
+                VesselFairingsSystem.Singleton.ProcessVesselFairings();
+                VesselDecoupleSystem.Singleton.HandleReceivedDecouples();
+                VesselUndockSystem.Singleton.HandleReceivedUndocks();
+                if (loadVersions) VesselProtoSystem.Singleton.LoadReceivedVessels(vesselId);
+            }
+            catch (Exception e)
+            {
+                LunaLog.LogError($"[LMP]: Error applying what still waited for vessel {vesselId}: {e}");
+            }
+            finally
+            {
+                CatchingUp.Remove(vesselId);
+            }
+        }
+
+        /// <summary>
         /// Check if there are other player controlled vessels nearby
         /// </summary>
         /// <returns></returns>
@@ -120,19 +178,8 @@ namespace LmpClient.VesselUtilities
             if (VesselRemoveSystem.Singleton.VesselWillBeKilled(vesselId))
                 return false;
 
-            //Ignore vessel updates for our own controlled vessel
-            if (LockSystem.LockQuery.ControlLockBelongsToPlayer(vesselId, SettingsSystem.CurrentSettings.PlayerName))
-                return false;
-
-            //Ignore vessel updates for our own updated vessels
-            if (LockSystem.LockQuery.UpdateLockBelongsToPlayer(vesselId, SettingsSystem.CurrentSettings.PlayerName))
-                return false;
-
-            //Ignore vessel updates for our own updated vessels
-            if (LockSystem.LockQuery.UnloadedUpdateLockBelongsToPlayer(vesselId, SettingsSystem.CurrentSettings.PlayerName))
-                return false;
-
-            return true;
+            //Ignore updates for the vessels that we control or update
+            return !LockSystem.LockQuery.PlayerUpdatesVessel(vesselId, SettingsSystem.CurrentSettings.PlayerName);
         }
 
         /// <summary>
