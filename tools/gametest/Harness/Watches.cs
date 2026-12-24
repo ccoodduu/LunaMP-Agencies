@@ -32,6 +32,21 @@ namespace LmpTestHarness
         }
 
         /// <summary>
+        /// KSP lets a part explode after this, and does not say what it hit.
+        /// </summary>
+        [HarmonyPatch(typeof(Part), "HandleCollision")]
+        private static class Crash
+        {
+            private static void Prefix(Part __instance, Collision c)
+            {
+                if (!c.rigidbody || !__instance.rb || c.relativeVelocity.magnitude < __instance.crashTolerance) return;
+                var other = c.rigidbody.GetComponent<Part>();
+                Debug.Log($"[Harness]: {__instance.partInfo.name} of {__instance.vessel.id} hits {(other ? $"{other.partInfo.name} of {other.vessel.id}" : c.collider.name)} " +
+                    $"with {c.relativeVelocity.magnitude} m/s and breaks at {__instance.crashTolerance}. Velocities {__instance.rb.velocity} and {c.rigidbody.velocity}");
+            }
+        }
+
+        /// <summary>
         /// A vessel without a place counts as one that has left its planet, and breaks when its physics start.
         /// </summary>
         [HarmonyPatch(typeof(OrbitDriver), "updateFromParameters", typeof(bool))]

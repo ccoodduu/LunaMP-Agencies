@@ -244,6 +244,7 @@ namespace LmpTestHarness
             }
             catch (IOException) { return; }
 
+            if (!Questions.Contains(words[1])) Debug.Log("[Harness]: does " + string.Join(" ", words.Skip(1).ToArray()));
             var reply = new Dictionary<string, object>();
             try
             {
@@ -260,6 +261,10 @@ namespace LmpTestHarness
             File.WriteAllText(target + ".tmp", JsonConvert.SerializeObject(reply));
             File.Move(target + ".tmp", target);
         }
+
+        /// <summary>The script asks these again and again, so the log does not tell when.</summary>
+        private static readonly HashSet<string> Questions = new HashSet<string> { "dump", "status", "clock", "ports", "seated", "distance", "distances",
+            "tracked", "aboard", "agency", "ground", "logbook", "freeiva", "acceptdocking" };
 
         private static Dictionary<string, object> Status() => new Dictionary<string, object>
         {
