@@ -1,6 +1,7 @@
 using LmpClient.Base;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
+using LmpClient.Systems.VesselFlightPlanSys;
 using LmpClient.Systems.VesselLockSys;
 using LmpClient.VesselUtilities;
 using LmpCommon.Aboard;
@@ -48,7 +49,11 @@ namespace LmpClient.Systems.Aboard
         /// </summary>
         public void TakeBack(AboardRole role)
         {
-            if (IsOwn(role)) LockSystem.Singleton.ReleaseRoleLock(AboardRoles.LockOf(role), FlightGlobals.ActiveVessel.id);
+            if (IsOwn(role))
+            {
+                VesselFlightPlanSystem.Singleton.SendOwnPlans();
+                LockSystem.Singleton.ReleaseRoleLock(AboardRoles.LockOf(role), FlightGlobals.ActiveVessel.id);
+            }
             else if (System.IsPilot && PlayerWith(role) is string player) System.MessageSender.SendControlAnswer(FlightGlobals.ActiveVessel.id, player, role, false, false);
         }
 

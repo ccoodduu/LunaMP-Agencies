@@ -1,4 +1,5 @@
 using LmpClient.Base;
+using LmpClient.Systems.VesselFlightPlanSys;
 using LmpCommon.Aboard;
 using System;
 using System.Collections.Generic;
@@ -73,7 +74,9 @@ namespace LmpClient.Systems.Aboard
         public void Answer(string playerName, AboardRole role, bool give, bool timeIsOver)
         {
             Close(playerName);
-            if (System.IsPilot) System.MessageSender.SendControlAnswer(FlightGlobals.ActiveVessel.id, playerName, role, give, timeIsOver);
+            if (!System.IsPilot) return;
+            if (give) VesselFlightPlanSystem.Singleton.SendOwnPlans();
+            System.MessageSender.SendControlAnswer(FlightGlobals.ActiveVessel.id, playerName, role, give, timeIsOver);
         }
 
         public void WasRefused(bool timeIsOver)

@@ -70,9 +70,11 @@ namespace LmpClient.Systems.VesselFlightPlanSys
 
         internal void Received(Guid vesselId, PlannedManeuver[] plan)
         {
+            // The plan of the one who planned until now can come after the news that this player does it.
+            var takesOver = !_sent.ContainsKey(vesselId);
             _received[vesselId] = plan;
             _sent.Remove(vesselId);
-            Correct(vesselId);
+            Correct(vesselId, takesOver);
         }
 
         /// <summary>
@@ -86,7 +88,10 @@ namespace LmpClient.Systems.VesselFlightPlanSys
 
         private void SceneStarts(GameScenes scene) => _sceneEnds = false;
 
-        private void SendOwnPlans()
+        /// <summary>
+        /// Also call it before somebody else gets to plan. That player would go on with an old plan.
+        /// </summary>
+        public void SendOwnPlans()
         {
             if (_sceneEnds || !HighLogic.LoadedSceneIsFlight || !FlightGlobals.ready || !FlightGlobals.ActiveVessel) return;
 
@@ -116,9 +121,9 @@ namespace LmpClient.Systems.VesselFlightPlanSys
             foreach (var vesselId in _received.Keys.ToList()) Correct(vesselId);
         }
 
-        private void Correct(Guid vesselId)
+        private void Correct(Guid vesselId, bool takesOver = false)
         {
-            if (_sceneEnds || HighLogic.LoadedScene < GameScenes.SPACECENTER || RoleControls.IsPlanner(vesselId)) return;
+            if (_sceneEnds || HighLogic.LoadedScene < GameScenes.SPACECENTER || RoleControls.IsPlanner(vesselId) && !takesOver) return;
 
             var vessel = FlightGlobals.FindVessel(vesselId);
             if (vessel) VesselPlan.Set(vessel, _received[vesselId]);
