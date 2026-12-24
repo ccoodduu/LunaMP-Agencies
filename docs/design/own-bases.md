@@ -26,7 +26,8 @@ differ in the kind of site. A free base is open to everybody. The server stores 
   last and which bases were paid for, and the last writer won. On a server every base is open and costs nothing.
 - **A player without the mod** joins and plays. The ground of a base is missing in that game, so a craft on it would fall as soon as the game moves it,
   and everybody would see that. So that game leaves alone what stands on a base it does not have: no control, no update lock, and
-  the craft stays on rails. The player reads why. `/requiremods` makes KK a rule.
+  the craft stays on rails. The player reads why. A craft that this player left there on the bare ground is put on the base when a game with the
+  base loads it. `/requiremods` makes KK a rule.
 
 ## What KK changes in KSP, and we change back
 
@@ -35,3 +36,10 @@ differ in the kind of site. A free base is open to everybody. The server stores 
 - Its launch sites were not in the safety bubble, so two craft on one launch pad ended up inside each other.
 - A base has no limits for size and mass. In a career it carries as much as the launch pad and runway of the space center.
 - Its buildings do not break, as nobody could repair them there.
+- KSP took a craft on the runway of a base for one at the space center. The next launch from there would have recovered it, and `/nukeksc` removed it.
+
+## Not covered
+
+- A base that somebody changes in KK's editor is saved in the files of that player only. Passing files on between the games is more than this needs; the
+  guide says to copy them. A craft that stood on the changed base comes down in one piece on the base of the others (`kk_edited`).
+- KK's hangars, shops and staff. Their state is in KK's scenario, which is not shared.
