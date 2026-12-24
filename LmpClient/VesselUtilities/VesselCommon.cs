@@ -160,19 +160,8 @@ namespace LmpClient.VesselUtilities
             if (VesselRemoveSystem.Singleton.VesselWillBeKilled(vesselId))
                 return false;
 
-            //Ignore vessel updates for our own controlled vessel
-            if (LockSystem.LockQuery.ControlLockBelongsToPlayer(vesselId, SettingsSystem.CurrentSettings.PlayerName))
-                return false;
-
-            //Ignore vessel updates for our own updated vessels
-            if (LockSystem.LockQuery.UpdateLockBelongsToPlayer(vesselId, SettingsSystem.CurrentSettings.PlayerName))
-                return false;
-
-            //Ignore vessel updates for our own updated vessels
-            if (LockSystem.LockQuery.UnloadedUpdateLockBelongsToPlayer(vesselId, SettingsSystem.CurrentSettings.PlayerName))
-                return false;
-
-            return true;
+            //Ignore updates for the vessels that we control or update
+            return !LockSystem.LockQuery.PlayerUpdatesVessel(vesselId, SettingsSystem.CurrentSettings.PlayerName);
         }
 
         /// <summary>

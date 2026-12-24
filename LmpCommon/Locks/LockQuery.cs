@@ -121,6 +121,14 @@ namespace LmpCommon.Locks
         }
 
         /// <summary>
+        /// Whether the vessel moves in the game of this player, so what others send of it does not count there. The lock for unloaded vessels
+        /// only says so while nobody has the update lock: two players can get one of them each when a vessel is new.
+        /// </summary>
+        public bool PlayerUpdatesVessel(Guid vesselId, string playerName) =>
+            ControlLockBelongsToPlayer(vesselId, playerName) || UpdateLockBelongsToPlayer(vesselId, playerName) ||
+            UnloadedUpdateLockBelongsToPlayer(vesselId, playerName) && !UpdateLockExists(vesselId);
+
+        /// <summary>
         /// Get all the locks of a player
         /// </summary>
         public IEnumerable<LockDefinition> GetAllPlayerLocks(string playerName)
