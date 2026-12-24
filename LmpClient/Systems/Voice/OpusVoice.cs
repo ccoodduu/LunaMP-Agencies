@@ -1,3 +1,4 @@
+using Concentus;
 using Concentus.Enums;
 using Concentus.Structs;
 using LmpCommon.Voice;
@@ -27,9 +28,21 @@ namespace LmpClient.Systems.Voice
 
         private readonly byte[] _bytes = new byte[VoiceFormat.MaxFrameBytes];
 
+        static OpusVoiceEncoder() => OpusArrays.Lend();
+
         public byte[] Encode(float[] samples)
         {
-            var length = _encoder.Encode(new ReadOnlySpan<float>(samples), samples.Length, new Span<byte>(_bytes), _bytes.Length);
+            int length;
+            ScratchArrays.Begin();
+            try
+            {
+                length = _encoder.Encode(new ReadOnlySpan<float>(samples), samples.Length, new Span<byte>(_bytes), _bytes.Length);
+            }
+            finally
+            {
+                ScratchArrays.End();
+            }
+
             var frame = new byte[length];
             Array.Copy(_bytes, frame, length);
             return frame;
@@ -40,8 +53,11 @@ namespace LmpClient.Systems.Voice
     {
         private readonly OpusDecoder _decoder = new OpusDecoder(VoiceFormat.SampleRate, 1);
 
+        static OpusVoiceDecoder() => OpusArrays.Lend();
+
         public bool Decode(byte[] frame, float[] samples)
         {
+            ScratchArrays.Begin();
             try
             {
                 return _decoder.Decode(new ReadOnlySpan<byte>(frame), new Span<float>(samples), samples.Length, false) == samples.Length;
@@ -51,6 +67,26 @@ namespace LmpClient.Systems.Voice
                 // Another player sent something that is not from this codec, and it can fail anywhere in there.
                 return false;
             }
+            finally
+            {
+                ScratchArrays.End();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Concentus needs 70 KB of arrays to encode a frame, 50 times a second. The changed one that we have asks here for them, see tools/concentus.
+    /// </summary>
+    internal static class OpusArrays
+    {
+        public static void Lend()
+        {
+            Scratch.Byte = ScratchArrays.New<byte>;
+            Scratch.SByte = ScratchArrays.New<sbyte>;
+            Scratch.Int16 = ScratchArrays.New<short>;
+            Scratch.Int32 = ScratchArrays.New<int>;
+            Scratch.Int64 = ScratchArrays.New<long>;
+            Scratch.Single = ScratchArrays.New<float>;
         }
     }
 #pragma warning restore CS0618
