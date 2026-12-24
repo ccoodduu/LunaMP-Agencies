@@ -29,13 +29,13 @@ namespace Server.Agency
             foreach (var client in Members(agency)) SendFunds(client, funds, reason ?? "agency-sync");
         }
 
-        public static void PushScienceToMembers(Agency agency, float science, string reason = "agency-sync")
+        public static void PushScienceToMembers(Agency agency, float science, string reason)
         {
             if (agency == null || !ModeHasScience) return;
             foreach (var client in Members(agency)) SendScience(client, science, reason);
         }
 
-        public static void PushReputationToMembers(Agency agency, float reputation, string reason = "agency-sync")
+        public static void PushReputationToMembers(Agency agency, float reputation, string reason)
         {
             if (agency == null || !ModeHasFundsAndReputation) return;
             foreach (var client in Members(agency)) SendReputation(client, reputation, reason);

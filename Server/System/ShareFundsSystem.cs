@@ -2,8 +2,6 @@
 using Server.Agency;
 using Server.Client;
 using Server.Log;
-using Server.Settings.Structures;
-using System;
 
 namespace Server.System
 {
@@ -21,11 +19,6 @@ namespace Server.System
                 return;
             }
 
-            client.FundsChanges++;
-            var total = agency.Funds + data.Change;
-            if (!GameplaySettings.SettingsStore.AllowNegativeCurrency) total = Math.Max(0, total);
-            LunaLog.Info($"[Agency] FundsUpdate agency='{agency.Name}' player={client.PlayerName} before={agency.Funds} after={total} reason={data.Reason}");
-
             // Leaderboard: only positive deltas count toward lifetime earned.
             // Spending money on parts / contracts shouldn't reduce the
             // historical total, but receiving rewards / transfers / recoveries
@@ -35,15 +28,14 @@ namespace Server.System
                 lock (agency.Lock) agency.LifetimeFundsEarned += data.Change;
             }
 
-            // Persist to this agency's Funding scenario, not the global one.
-            AgencyScenarioUpdater.WriteFunds(agency.Id, total);
-
-            // Reflect the headline value on the Agency entity so admin UI
-            // and join-time sync stay accurate without re-reading scenarios.
-            AgencySystem.SetAgencyFunds(agency, total, data.Reason ?? "funds-update");
-
-            // The sender hears it too: another member may have changed the total at the same time.
-            AgencyFanout.PushFundsToMembers(agency, total, data.Reason);
+            // The sender hears the total too: another member may have changed it at the same time.
+            AgencyCareer.ChangeFunds(agency, before =>
+            {
+                client.FundsChanges++;
+                var total = AgencyCareer.PossibleFunds(before + data.Change);
+                LunaLog.Info($"[Agency] FundsUpdate agency='{agency.Name}' player={client.PlayerName} before={before} after={total} reason={data.Reason}");
+                return total;
+            }, data.Reason ?? "funds-update");
             if (isLaunch) LaunchesUnderWay.PriceIsPaid(client.PlayerName);
         }
     }

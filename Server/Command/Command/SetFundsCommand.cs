@@ -33,12 +33,7 @@ namespace Server.Command.Command
         private static void SetFunds(double funds)
         {
             ScenarioDataUpdater.WriteFundsDataToFile(funds);
-            foreach (var agency in AgencyStore.Agencies.Values)
-            {
-                AgencySystem.SetAgencyFunds(agency, funds, "Server Command");
-                AgencyScenarioUpdater.WriteFunds(agency.Id, funds);
-                AgencyFanout.PushFundsToMembers(agency, funds, "Server Command");
-            }
+            foreach (var agency in AgencyStore.Agencies.Values) AgencyCareer.ChangeFunds(agency, _ => funds, "Server Command");
             LunaLog.Debug($"Funds received: {funds} Reason: Server Command");
         }
 

@@ -29,5 +29,8 @@ right value there when KSP has read it. Otherwise the price of a rocket would be
 
 Nothing new. `/setfunds` and `/setscience` change every agency now, because a game no longer accepts a total that its agency does not have.
 
-What two members reach within the time of a ping is still paid to both ([milestones](agency-milestones.md)). Before, one of the two payments was often lost
-again by accident.
+## What stays
+
+What two members do within the time of a ping counts twice, because each game is right when it does it: a milestone is paid to both
+([milestones](agency-milestones.md)), and two members who research the same technology or upgrade the same building both pay. Before, one of the two
+changes was often lost again by accident.

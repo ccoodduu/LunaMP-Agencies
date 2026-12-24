@@ -2,8 +2,6 @@
 using Server.Agency;
 using Server.Client;
 using Server.Log;
-using Server.Settings.Structures;
-using System;
 
 namespace Server.System
 {
@@ -19,11 +17,6 @@ namespace Server.System
                 return;
             }
 
-            client.ScienceChanges++;
-            var total = agency.Science + data.Change;
-            if (!GameplaySettings.SettingsStore.AllowNegativeCurrency) total = Math.Max(0, total);
-            LunaLog.Info($"[Agency] ScienceUpdate agency='{agency.Name}' player={client.PlayerName} before={agency.Science} after={total} reason={data.Reason}");
-
             // Leaderboard: only positive deltas count toward lifetime
             // generated. Spending science on tech nodes shouldn't reduce
             // the cumulative produced figure.
@@ -32,10 +25,13 @@ namespace Server.System
                 lock (agency.Lock) agency.LifetimeScienceGenerated += data.Change;
             }
 
-            AgencyScenarioUpdater.WriteScience(agency.Id, total);
-            AgencySystem.SetAgencyScience(agency, total, data.Reason ?? "science-update");
-
-            AgencyFanout.PushScienceToMembers(agency, total, data.Reason);
+            AgencyCareer.ChangeScience(agency, before =>
+            {
+                client.ScienceChanges++;
+                var total = (float)AgencyCareer.PossibleFunds(before + data.Change);
+                LunaLog.Info($"[Agency] ScienceUpdate agency='{agency.Name}' player={client.PlayerName} before={before} after={total} reason={data.Reason}");
+                return total;
+            }, data.Reason ?? "science-update");
         }
     }
 }

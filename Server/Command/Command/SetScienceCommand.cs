@@ -33,12 +33,7 @@ namespace Server.Command.Command
         private static void SetScience(float science)
         {
             ScenarioDataUpdater.WriteScienceDataToFile(science);
-            foreach (var agency in AgencyStore.Agencies.Values)
-            {
-                AgencySystem.SetAgencyScience(agency, science, "Server Command");
-                AgencyScenarioUpdater.WriteScience(agency.Id, science);
-                AgencyFanout.PushScienceToMembers(agency, science, "Server Command");
-            }
+            foreach (var agency in AgencyStore.Agencies.Values) AgencyCareer.ChangeScience(agency, _ => science, "Server Command");
             LunaLog.Debug($"Science received: {science} Reason: Server Command");
         }
 
