@@ -1392,7 +1392,17 @@ def claw_slow_line(games):
         games[1].send("latecouplings", 0)
 
 
-def claw(games, owned=False):
+def claw_clock_jump(games):
+    """As claw_agencies, and the clock of the pilot is set forward by 3.6 s right after the claw lets go, as on a computer that is too slow."""
+    restart_server(games, AgencyVesselOwnership="true")
+    try:
+        claw(games, owned=True, jump=True)
+    finally:
+        for game in games:
+            game.send("behind", 0)
+
+
+def claw(games, owned=False, jump=False):
     """A grabs B's vessel with a claw and lets it go again. A's vessel is the one that remains, then B's, and at last nobody controls
     B's vessel. The claw holds the cabin or a docking port."""
     grabber, other = games
@@ -1441,6 +1451,8 @@ def claw(games, owned=False):
         time.sleep(3)
 
         flies.send("release")
+        if jump:
+            flies.send("behind", -3.6)
         # KSP does not know the port of a grabbed part as docked, and the others must not either.
         for game in games:
             ports_are(game, {"Ready"})
@@ -7336,7 +7348,7 @@ def danish_agencies(games):
 
 
 SCENARIOS = {f.__name__: f for f in (
-    connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, claw_slow_line, dock_slow_line,
+    connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, claw_slow_line, claw_clock_jump, dock_slow_line,
     rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
     seat_and_gone, action_groups, aboard, copilot, board, split, delay, repack, walk_unpaid, gestures, rover, paid_seat, at_once,
     mun, missing_part, fairings, hidden_craft, regroup, presets, same_mods, guests, burns_up, three_meet, three_on_foot, three_warp,
