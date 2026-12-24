@@ -7384,6 +7384,35 @@ def launch_together(games):
             game.send("keepcrew", False)
 
 
+def news_of_crew(games):
+    """A launches, and B's game is just loading the space center when A's crew leaves. B knows it afterwards, too, and that they are back after
+    A recovered them. KSP reads all kerbals from the save at the end of loading, so B's game showed them at home, and B could launch them again."""
+    a, b = games
+    flea, late = "VAB/Jumping Flea.craft", []
+    launch(b, flea, "Runway")
+    rocket = active(b)["id"]
+    for pause in (0.7, 1.4, 2.1, 2.8):
+        to_space_center(a)
+        if b.send("status")["scene"] != "FLIGHT":
+            fly(b, rocket)
+        a.send("launch", flea, "LaunchPad")
+        time.sleep(pause)
+        b.send("scene", "SPACECENTER")
+        b.until("space center", 60, in_space_center)
+        a.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+        time.sleep(5)
+        kerbal, = active(a)["crew"]
+        states = [server.kerbals()[kerbal]] + [game.send("agency")["kerbals"][kerbal] for game in games]
+        print(f"     B left {pause} s after A's click: {kerbal} is {states}", flush=True)
+        if set(states) != {"Assigned"}:
+            late.append((pause, kerbal, states))
+        a.send("recover")
+        a.until("space center", 60, in_space_center)
+        wait(f"{kerbal} is at home for all", 20, lambda: {server.kerbals()[kerbal], *(game.send("agency")["kerbals"][kerbal] for game in games)} == {"Available"})
+    if late:
+        raise AssertionError(f"B's game does not know where the crew is: {late}")
+
+
 @in_new_universe
 def career_lasts(games):
     """In one shared career A upgrades all buildings and begins a strategy, B researches something and gives back the part of a contract, and B's
@@ -7487,7 +7516,7 @@ SCENARIOS = {f.__name__: f for f in (
     mission_control, build_together, build_large, own_sites, pad_in_use, pad_is_free_again, host_updates, voice, voice_aboard, voice_agencies, hatch,
     three_hatch, experiments, board_docked, board_docked_to, board_refused, board_dropped, roles, revert_to_editor,
     revert_to_launch, revert_beside, revert_with_tooling, doors, buildings, buildings_unpaid, leave_buildings, while_in_vab,
-    stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, career_lasts, random_play, random_three)}
+    stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, career_lasts, random_play, random_three)}
 
 
 def scenario(name):
