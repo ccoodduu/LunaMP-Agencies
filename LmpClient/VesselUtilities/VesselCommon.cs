@@ -93,11 +93,9 @@ namespace LmpClient.VesselUtilities
         {
             if (taken.Type != LockType.Control && taken.Type != LockType.Update && taken.Type != LockType.UnloadedUpdate || !DoVesselChecks(taken.VesselId)) return;
 
-            if (taken.PlayerName != SettingsSystem.CurrentSettings.PlayerName)
-            {
-                var owner = LockSystem.LockQuery.GetUpdateLockOwner(taken.VesselId);
-                if (taken.Type == LockType.UnloadedUpdate || owner == null || owner == taken.PlayerName) return;
-            }
+            var owner = LockSystem.LockQuery.GetUpdateLockOwner(taken.VesselId);
+            if (taken.Type == LockType.UnloadedUpdate && owner != null) return; //The owner keeps the vessel
+            if (taken.PlayerName != SettingsSystem.CurrentSettings.PlayerName && (owner == null || owner == taken.PlayerName)) return;
 
             CatchUpWith(taken.VesselId, true);
         }
