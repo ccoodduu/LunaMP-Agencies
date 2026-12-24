@@ -51,6 +51,8 @@ namespace LmpCommon.Eva
         /// </summary>
         public bool ShouldSend(in EvaLook look, DateTime now, double gameTime)
         {
+            // The clock of our game was set back. The others would wait for that time.
+            if (gameTime < GameTime) GameTime = gameTime;
             if (_hasSent && now - _sentAt < ShortestInterval) return false;
 
             if (!_hasSent || !look.Equals(_sent))

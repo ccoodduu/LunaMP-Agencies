@@ -128,5 +128,18 @@ namespace LmpCommonTest
             CollectionAssert.AreEqual(new[] { 0.1, 0.3, 1, 4, 7 }, sent, string.Join(" ", sent));
             Assert.AreEqual(1000.15, tracker.GameTime, 0.0001, "a repeat says when the pose began");
         }
+
+        /// <summary>
+        /// After a quicksave or a warp that went too far the clock goes back. A repeat with the time from before would come from the future.
+        /// </summary>
+        [TestMethod]
+        public void ARepeatIsNeverFromTheFuture()
+        {
+            var tracker = new EvaPoseTracker();
+            var idle = new EvaLook { Pose = EvaPose.Idle, Speed = EvaLook.NormalSpeed };
+            Assert.IsTrue(tracker.ShouldSend(idle, Start, 1000));
+            Assert.IsTrue(tracker.ShouldSend(idle, Start.AddSeconds(0.2), 900));
+            Assert.AreEqual(900, tracker.GameTime);
+        }
     }
 }

@@ -50,6 +50,8 @@ namespace LmpClient.Systems.VesselEvaSys
         {
             if (!_upcoming.TryGetValue(vesselId, out var queue))
                 _upcoming[vesselId] = queue = new Queue<KeyValuePair<double, EvaLook>>();
+            //The clock of the owner was set back, or somebody else is the owner now. What waits for a later time would hold up everything after it
+            if (queue.Count > 0 && queue.Peek().Key > gameTime) queue.Clear();
             queue.Enqueue(new KeyValuePair<double, EvaLook>(gameTime, look));
         }
 
