@@ -1,4 +1,21 @@
 <?xml version="1.0" encoding="utf-16"?>
 
 <StatusWindowText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <Agency>Agentur</Agency>
+  <AgencyTooltip>Åbn vinduet med dit agentur</AgencyTooltip>
+  <Walk>Gå en tur</Walk>
+  <GiveControls>Giv styringen</GiveControls>
+  <AskForControls>Bed om styringen</AskForControls>
+  <Engineer>Ingeniør</Engineer>
+  <EngineerTooltip>Har trin, action groups, landingsstel, lys og menuerne på delene</EngineerTooltip>
+  <Navigator>Navigatør</Navigator>
+  <NavigatorTooltip>Har manøvrerne og kan vælge mål og bede om hurtigere tid</NavigatorTooltip>
+  <BuildTogether>Byg sammen</BuildTogether>
+  <BuildAlone>Byg alene</BuildAlone>
+  <JoinCraft>Byg med</JoinCraft>
+  <JoiningCraft>Henter fartøjet...</JoiningCraft>
+  <InSph>i SPH</InSph>
+  <InVab>i VAB</InVab>
+  <HoldsOnePart>holder 1 del</HoldsOnePart>
+  <HoldsParts>holder {0} dele</HoldsParts>
 </StatusWindowText>

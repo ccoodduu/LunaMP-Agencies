@@ -25,5 +25,9 @@
         public string CannotLoadGames { get; set; } = "LMP does not allow loading savegames";
         public string KerbalNotYours { get; set; } = "Another player is using this kerbal";
         public string UnsafeToSync { get; set; } = "Cannot sync while in unstable orbit or spectating as you might crash! You can turn off this check in settings";
+
+        public string EveryKerbalInUse { get; set; } = "Every kerbal is in use. Hire one in the Astronaut Complex.";
+        public string NoKerbalFromServer { get; set; } = "The server did not answer. Try again.";
+        public string PlansManeuver { get; set; } = "{0} plans a maneuver";
     }
 }

@@ -1,4 +1,6 @@
-﻿using LmpClient.Systems.SharedEditor;
+﻿using LmpClient.Localization;
+using LmpClient.Localization.Structures;
+using LmpClient.Systems.SharedEditor;
 using LmpClient.Systems.TimeSync;
 using LmpClient.Systems.Warp;
 using LmpCommon.Message.Data.Editor;
@@ -16,22 +18,6 @@ namespace LmpClient.Windows.Status
         public const string DebugBtnTxt = "Debug";
         public const string SystemsBtnTxt = "Systems";
         public const string VesselsBtnTxt = "Vessels";
-        public const string WalkBtnTxt = "Walk around";
-
-        public const string GiveControlsBtnTxt = "Give the controls";
-        public const string AskForControlsBtnTxt = "Ask for the controls";
-        public const string EngineerBtnTxt = "Engineer";
-        public const string EngineerTooltip = "Has the stages, the action groups, gear and lights, and the menus of the parts";
-        public const string NavigatorBtnTxt = "Navigator";
-        public const string NavigatorTooltip = "Has the maneuvers, and can choose the target and ask for faster time";
-
-        public const string BuildTogetherBtnTxt = "Build together";
-        public const string BuildAloneBtnTxt = "Build alone";
-        public const string JoinCraftBtnTxt = "Join";
-        public const string JoiningCraftTxt = "Joining...";
-        public const string InSphTxt = "in the SPH";
-        public const string InVabTxt = "in the VAB";
-
         public const string WarpingLabelTxt = "WARPING";
         public const string Debug1BtnTxt = "D1";
         public const string Debug2BtnTxt = "D2";
@@ -46,6 +32,8 @@ namespace LmpClient.Windows.Status
         private const string NegativeDeltaTimePrefix = " (-";
         private const string PositiveDeltaTimePrefix = " (+";
         private const string CloseDeltaTime = ")";
+
+        private static StatusWindowText Text => LocalizationContainer.StatusWindowText;
 
         private static readonly StringBuilder StringBuilder = new StringBuilder();
 
@@ -79,7 +67,7 @@ namespace LmpClient.Windows.Status
             {
                 if (i > 0) text.Append(", ");
                 text.Append(c.Players[i]);
-                if (c.Held[i] > 0) text.Append(" (holds ").Append(c.Held[i]).Append(c.Held[i] == 1 ? " part)" : " parts)");
+                if (c.Held[i] > 0) text.Append(" (").Append(c.Held[i] == 1 ? Text.HoldsOnePart : string.Format(Text.HoldsParts, c.Held[i])).Append(')');
             }
             return text.ToString();
         });

@@ -1,4 +1,5 @@
 using LmpClient.Base;
+using LmpClient.Localization;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.KerbalSys;
 using LmpClient.Systems.Lock;
@@ -70,7 +71,7 @@ namespace LmpClient.Systems.KscWalk
                 .OrderByDescending(k => k == SettingsSystem.CurrentSettings.WalkingKerbal).FirstOrDefault();
             if (_kerbal == null)
             {
-                LunaScreenMsg.PostScreenMessage("Every kerbal is in use. Hire one in the Astronaut Complex.", 5, ScreenMessageStyle.UPPER_CENTER);
+                LunaScreenMsg.PostScreenMessage(LocalizationContainer.ScreenText.EveryKerbalInUse, 5, ScreenMessageStyle.UPPER_CENTER);
                 return;
             }
 
@@ -108,7 +109,7 @@ namespace LmpClient.Systems.KscWalk
             else if (Time.realtimeSinceStartup - _askedAt > SecondsToGetKerbal)
             {
                 GiveUp();
-                LunaScreenMsg.PostScreenMessage("The server did not answer. Try again.", 5, ScreenMessageStyle.UPPER_CENTER);
+                LunaScreenMsg.PostScreenMessage(LocalizationContainer.ScreenText.NoKerbalFromServer, 5, ScreenMessageStyle.UPPER_CENTER);
             }
         }
 
