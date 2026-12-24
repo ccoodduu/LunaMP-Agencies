@@ -51,6 +51,8 @@ namespace LmpClient.Systems.KscWalk
         private string _waitingKerbal;
         /// <summary>KSP forgets it in a flight, but not in the overview.</summary>
         private ConfigNode _unfinishedCraft;
+        /// <summary>What was on the drawing board when the player left the editor without launching it.</summary>
+        private ConfigNode _leftInEditor;
         private bool _cameOut;
         private int _leftWindowInFrame;
 
@@ -82,6 +84,11 @@ namespace LmpClient.Systems.KscWalk
             }
         }
 
+        /// <summary>
+        /// A craft that was not launched and that the editor will show again, or null. It is in no file.
+        /// </summary>
+        public ConfigNode UnfinishedCraft => _leftInEditor != null && _leftInEditor == ShipConstruction.ShipConfig && _leftInEditor.HasNode("PART") ? _leftInEditor : null;
+
         protected override void OnEnabled()
         {
             base.OnEnabled();
@@ -103,6 +110,7 @@ namespace LmpClient.Systems.KscWalk
         {
             base.OnDisabled();
             LeavingScene(GameScenes.MAINMENU);
+            AsksToEnter = false;
             GameEvents.onGUIMissionControlSpawn.Remove(EnteredMissionControl);
             GameEvents.onGUIAstronautComplexSpawn.Remove(EnteredAstronautComplex);
             GameEvents.onGUIAdministrationFacilitySpawn.Remove(EnteredAdministration);
@@ -190,8 +198,9 @@ namespace LmpClient.Systems.KscWalk
         /// <summary>KSP shows its own prompts for a kerbal like this, and only for the moment.</summary>
         private static void Prompt(string text) => ScreenMessages.PostScreenMessage(text, 0.1f, ScreenMessageStyle.KERBAL_EVA);
 
-        /// <summary>At a ladder KSP uses the same key.</summary>
+        /// <summary>At a ladder and while the kerbal builds, KSP uses the same key.</summary>
         private static bool CanGoIn(KerbalEVA kerbal) => kerbal.Ready && kerbal.vessel.Landed && !kerbal.vessel.packed && !kerbal.isRagdoll && !kerbal.OnALadder &&
+            !kerbal.InConstructionMode && !kerbal.PartPlacementMode &&
             !MapView.MapIsEnabled && InputLockManager.IsUnlocked(ControlTypes.EVA_INPUT) && KerbalInternals.LaddersInReach(kerbal).Count == 0;
 
         private void GoIn(KerbalEVA kerbal)
@@ -342,6 +351,8 @@ namespace LmpClient.Systems.KscWalk
         private void LeavingScene(GameScenes next)
         {
             StopEntering();
+            if (HighLogic.LoadedSceneIsEditor)
+                _leftInEditor = next == GameScenes.FLIGHT && FlightDriver.StartupBehaviour != FlightDriver.StartupBehaviours.RESUME_SAVED_FILE ? null : ShipConstruction.ShipConfig;
             if (HighLogic.LoadedSceneIsFlight) KscBuildingScreens.Close(_window);
             _window = KscBuilding.None;
             _cameOut = false;
