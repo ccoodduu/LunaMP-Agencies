@@ -2914,7 +2914,7 @@ def paid_seat(games):
     restart_server(games, AgencyTooling="true")
     try:
         before = driver.send("agency")["funds"]
-        launch(driver, "SPH/Prospector Rover.craft", "Runway")
+        launch(driver, "SPH/Prospector Rover.craft", "LaunchPad")
         rover = active(driver)["id"]
         paid = driver.send("agency")["funds"]
         to_space_center(driver)
@@ -2962,17 +2962,16 @@ def at_once(games):
         if left != [parts - 3] * 2 or any(debris):
             raise AssertionError("the players do not see the same")
 
-        launch(pilot, "SPH/Prospector Rover.craft", "Runway")
-        rover = active(pilot)["id"]
         to_space_center(pilot)
         pilot.send("walk")
         pilot.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
         kerbal = active(pilot)["crew"][0]
+        stand_up(pilot, active(pilot)["id"], 0)
+        pilot.send("rover")  # KSP takes a jump of a kerbal over a long way for a crash, so the rover has to come here
         for game in games:
-            wait(f"{game.name} sees the rover", 60, lambda: vessels(game).get(rover, {}).get("loaded"), game)
-        time.sleep(3)
-        pilot.send("stand", 4, 0, rover)
-        time.sleep(4)
+            wait(f"{game.name} sees the rover", 60, lambda: [v for v in vessels(game).values() if v["type"] == "Rover" and v["loaded"] and not v["packed"]], game)
+        rover = next(v["id"] for v in vessels(pilot).values() if v["type"] == "Rover")
+        time.sleep(5)
         pilot.send("sitdown", rover)
         for more in (3, 2, 1, 0):
             for game in games:  # the new version of the rover waits for B's clock
