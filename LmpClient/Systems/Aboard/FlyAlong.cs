@@ -7,6 +7,7 @@ using LmpClient.Systems.Lock;
 using LmpClient.Systems.Quicksave;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.Status;
+using LmpClient.Systems.VesselProtoSys;
 using LmpClient.Systems.VesselRemoveSys;
 using LmpClient.VesselUtilities;
 using LmpCommon.Aboard;
@@ -60,6 +61,13 @@ namespace LmpClient.Systems.Aboard
         /// </summary>
         private Guid _aboard;
 
+        /// <summary>
+        /// Who flew the vessel while this player was a passenger, and since when this player flies it
+        /// </summary>
+        private string _pilotBefore;
+        private Guid _vesselBefore;
+        private float? _fliesSince;
+
         private ConfigNode _craft;
         private EditorFacility _facility;
 
@@ -100,6 +108,8 @@ namespace LmpClient.Systems.Aboard
 
         public void Cancel()
         {
+            // The pilot's game may have given away a seat meanwhile.
+            if (_asked != null) System.MessageSender.SendRide(RideKind.GetOut, _vessel, _asked);
             _asked = null;
             _waitsFor = null;
         }
@@ -135,7 +145,14 @@ namespace LmpClient.Systems.Aboard
 
             Cancel();
             FindFlights();
-            if (Begin(player) && _waitsFor != null) System.MessageSender.SendRide(RideKind.Coming, vesselId, player);
+            if (vesselId != Guid.Empty || _flights.TryGetValue(player, out var vessel) && vessel != Guid.Empty)
+            {
+                Begin(player);
+                return;
+            }
+
+            WaitForLaunch(player);
+            System.MessageSender.SendRide(RideKind.Coming, vesselId, player);
         }
 
         public void WasAnswered(string player, Guid vesselId, RideKind kind, string kerbal, RideRefusal refusal)
@@ -193,6 +210,30 @@ namespace LmpClient.Systems.Aboard
             }
 
             if (_pilot != null && _thereSince != null) Arrive();
+            NoticeThatPilotLeft();
+        }
+
+        /// <summary>
+        /// The next one aboard flies, and could miss that. Who is given the controls reads it anyway.
+        /// </summary>
+        private void NoticeThatPilotLeft()
+        {
+            var vessel = HighLogic.LoadedSceneIsFlight && FlightGlobals.ActiveVessel ? FlightGlobals.ActiveVessel.id : Guid.Empty;
+            if (IsPassenger || vessel != _vesselBefore)
+            {
+                _pilotBefore = IsPassenger ? System.Pilot ?? _pilotBefore : null;
+                _vesselBefore = vessel;
+                _fliesSince = null;
+            }
+            else if (_pilotBefore != null && System.IsPilot)
+            {
+                // The news that the pilot is no longer aboard can come after the controls.
+                _fliesSince = _fliesSince ?? Time.realtimeSinceStartup;
+                if (Time.realtimeSinceStartup < _fliesSince + Patience && System.Others.ContainsKey(_pilotBefore)) return;
+
+                if (!System.Others.ContainsKey(_pilotBefore)) Tell(string.Format(Text.YouFly, _pilotBefore));
+                _pilotBefore = null;
+            }
         }
 
         private void FindFlights()
@@ -210,7 +251,8 @@ namespace LmpClient.Systems.Aboard
         private static bool CanCarry(Guid vesselId)
         {
             var vessel = FlightGlobals.FindVessel(vesselId);
-            return vessel ? !vessel.isEVA && VisibilityClient.CanSee(vessel) : Saved(vesselId) is ProtoVessel saved && saved.vesselType != VesselType.EVA;
+            return vessel ? !vessel.isEVA && VisibilityClient.CanSee(vessel)
+                : VesselProtoSystem.Singleton.VesselsUnableToLoad.Contains(vesselId) || Saved(vesselId) is ProtoVessel saved && saved.vesselType != VesselType.EVA;
         }
 
         /// <summary>
@@ -221,25 +263,29 @@ namespace LmpClient.Systems.Aboard
         private static bool CanLeave => HighLogic.LoadedSceneIsGame && Time.timeSinceLevelLoad > SecondsToSettle && (!HighLogic.LoadedSceneIsFlight || VesselCommon.IsSpectating ||
                                         FlightGlobals.ready && FlightGlobals.ActiveVessel && FlightGlobals.ClearToSave(false) == ClearToSaveStatus.CLEAR);
 
-        /// <summary>
-        /// False when the player does neither fly nor build any more
-        /// </summary>
-        private bool Begin(string player)
+        private void WaitForLaunch(string player)
         {
+            _waitsFor = player;
+            Tell(string.Format(Text.WaitsForLaunch, player));
+        }
+
+        private void Begin(string player)
+        {
+            _waitsFor = null;
             if (!_flights.TryGetValue(player, out var vessel))
             {
                 Tell(string.Format(Text.NotFlying, player));
-                return false;
             }
-
-            if (vessel == Guid.Empty)
+            else if (vessel == Guid.Empty)
             {
-                _waitsFor = player;
-                Tell(string.Format(Text.WaitsForLaunch, player));
+                WaitForLaunch(player);
+            }
+            else if (VesselProtoSystem.Singleton.VesselsUnableToLoad.Contains(vessel))
+            {
+                Tell(string.Format(Text.VesselMissing, player));
             }
             else if (IsTogetherWith(player))
             {
-                _waitsFor = null;
                 _asked = player;
                 _vessel = vessel;
                 _answerAt = Time.realtimeSinceStartup + Patience;
@@ -250,8 +296,6 @@ namespace LmpClient.Systems.Aboard
             {
                 Go(player, vessel, null, string.Format(Text.YouWatch, player));
             }
-
-            return true;
         }
 
         private void Go(string player, Guid vesselId, string kerbal, string arrival)
@@ -292,7 +336,11 @@ namespace LmpClient.Systems.Aboard
             _aboard = vesselId;
         }
 
-        public void FlightReady() => _thereSince = Time.realtimeSinceStartup;
+        public void FlightReady()
+        {
+            _thereSince = Time.realtimeSinceStartup;
+            if (!FlightGlobals.ActiveVessel || FlightGlobals.ActiveVessel.id != _aboard) _pilot = null;
+        }
 
         /// <summary>
         /// The vessel can have left before the kerbal sat down, and the pilot can be gone.
@@ -304,6 +352,7 @@ namespace LmpClient.Systems.Aboard
 
             Tell(!IsPassenger ? string.Format(Text.YouFly, _pilot) : isWho ? _arrival : Text.WatchHasLeft);
             _pilot = null;
+            _pilotBefore = null;
         }
 
         /// <summary>
@@ -334,10 +383,12 @@ namespace LmpClient.Systems.Aboard
 
         public void Clear()
         {
-            Cancel();
+            _asked = null;
+            _waitsFor = null;
             CloseInvitation();
             _flights.Clear();
             _pilot = null;
+            _pilotBefore = null;
             _aboard = Guid.Empty;
             _craft = null;
         }

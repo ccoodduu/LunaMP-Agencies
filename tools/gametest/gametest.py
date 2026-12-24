@@ -7263,9 +7263,9 @@ def fly_along_home(games):
 
 
 def come_aboard(games):
-    """A builds a rocket and invites B, who says no, and then yes: B is aboard as soon as the rocket stands on the pad. A decides who comes along when A
-    wants to be asked. When A leaves meanwhile, B stays, or flies if B was already on the way."""
-    pilot, friend = games
+    """B builds a rocket and invites A, who says no, and then yes: A is aboard as soon as the rocket stands on the pad. B decides who comes along when B
+    wants to be asked. When B leaves meanwhile, A stays, or flies if A was already on the way."""
+    friend, pilot = games
     name = {game: f"Player{game.name}" for game in games}
     with safety_bubble(games, 100):
         to_space_center(friend)
@@ -7325,8 +7325,8 @@ def come_aboard(games):
         friend.until("loads the flight", 30, lambda s: s["scene"] != "SPACECENTER")
         pilot.send("scene", "SPACECENTER")
         friend.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
-        wait("B flies the ship that A left", 20, lambda: active(friend)["id"] == ship and active(friend)["control"] == name[friend], friend)
-        print(f"     {friend.name} flies: {friend.send('rides')['said']}", flush=True)
+        wait(f"{friend.name} flies the ship that {pilot.name} left", 20, lambda: active(friend)["id"] == ship and active(friend)["control"] == name[friend], friend)
+        reads(friend, "You fly now")
 
 
 @players(3)
