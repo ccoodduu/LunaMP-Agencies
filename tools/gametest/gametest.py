@@ -4160,6 +4160,46 @@ def hatch(games):
         raise AssertionError("; ".join(mistakes))
 
 
+def ladder_end(games):
+    """A kerbal can board where its ladder ends, too. KSP only offers it in the middle of a ladder, and with ReStock a kerbal that comes out of the
+    hatch of the Mk2 lander can is often at the end at once: then the key to board did nothing. Says how KSP alone behaves, without a server."""
+    walker = games[0]
+
+    def boards():
+        rocket = active(walker)["id"]
+        kerbal = walker.send("eva")
+        wait("the kerbal holds on to the ladder", 30, lambda: "Ladder" in (see(walker, kerbal)["eva"]["state"] or ""), walker)
+        time.sleep(1)
+        end = walker.send("ladderend")
+        if "End Reached" not in end["state"] or not end["hatch"]:
+            raise AssertionError(f"the kerbal is not at the end of a ladder with the hatch in reach: {end}")
+        walker.send("hold", "EVA_Board", 0.1)
+        try:
+            wait("the kerbal is aboard", 5, lambda: active(walker)["id"] == rocket and kerbal not in vessels(walker), walker)
+        except TimeoutError:
+            return False
+        return True
+
+    launch(walker, "VAB/Jumping Flea.craft", "LaunchPad")
+    connected = boards()
+    walker.send("disconnect")
+    main_menu(walker)
+    walker.send("localgame")
+    walker.until("the space center of KSP itself", 60, lambda s: s["scene"] == "SPACECENTER" and s["sceneAge"] > 3)
+    walker.send("launch", "VAB/Jumping Flea.craft", "LaunchPad")
+    walker.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+    wait("the vessel is on the ground", 60, lambda: not active(walker)["packed"], walker)
+    time.sleep(2)
+    alone = boards()
+    walker.send("scene", "MAINMENU")
+    walker.until("main menu", 60, lambda s: s["scene"] == "MAINMENU")
+    time.sleep(3)
+    join(walker)
+    print(f"     the kerbal boards at the end of the ladder: {connected}, without a server: {alone}")
+    if not connected or not alone:
+        raise AssertionError("the key to board does nothing at the end of a ladder")
+
+
 @players(3)
 def three_hatch(games):
     """As hatch, and a third player aboard, who does not fly either, sees the same. The experiment that B brings is still there when the third
@@ -7799,7 +7839,7 @@ SCENARIOS = {f.__name__: f for f in (
     three_hatch, experiments, board_docked, board_docked_to, board_refused, board_dropped, roles, revert_to_editor,
     revert_to_launch, revert_beside, revert_with_tooling, doors, buildings, buildings_unpaid, leave_buildings, while_in_vab,
     stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, career_lasts, random_play, random_three, other_mods,
-    speed_alone, speed_station, speed_ground, speed_three, speed_hundred, speed_voice, speed_windows, garbage)}
+    speed_alone, speed_station, speed_ground, speed_three, speed_hundred, speed_voice, speed_windows, garbage, ladder_end)}
 
 
 def scenario(name):
