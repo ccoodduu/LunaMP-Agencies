@@ -1,9 +1,6 @@
-using System.Collections;
 using System.Collections.Generic;
 using HarmonyLib;
-using LmpClient;
 using LmpClient.Systems.ShareAchievements;
-using UnityEngine;
 
 namespace LmpTestHarness
 {
@@ -37,24 +34,6 @@ namespace LmpTestHarness
                     : node.IsComplete ? "record" : $"record, next step at {Traverse.Create(node).Field("rewardThreshold").GetValue()}";
                 known[path + node.Id] = $"{(node.IsComplete ? "complete" : "reached")}, {more}";
                 Add(known, path + node.Id + "/", node.Subtree);
-            }
-        }
-
-        /// <summary>
-        /// Tells the other members ten times a second about one milestone, for the given seconds.
-        /// </summary>
-        public static object Report(string[] args)
-        {
-            MainSystem.Singleton.StartCoroutine(Report(args[0], int.Parse(args[1]) * 10));
-            return null;
-        }
-
-        private static IEnumerator Report(string id, int times)
-        {
-            for (var i = 0; i < times; i++)
-            {
-                if (ProgressTracking.Instance) ShareAchievementsSystem.Singleton.MessageSender.SendAchievementsMessage(ProgressTracking.Instance.FindNode(id));
-                yield return new WaitForSecondsRealtime(0.1f);
             }
         }
 

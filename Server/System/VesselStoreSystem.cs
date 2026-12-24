@@ -95,11 +95,10 @@ namespace Server.System
             {
                 if (global::Server.Agency.AgencyEconomyStore.Enabled && !global::Server.Agency.AgencyEconomyStore.Ready) return;
                 if ((global::Server.Agency.VesselOwnershipSystem.Enabled || global::Server.Agency.AgencyEconomyStore.Enabled) && !global::Server.Agency.AgencyVesselMap.Ready) return;
-                var vesselsInCfgNode = CurrentVessels.ToArray().Where(p=>!(global::Server.Agency.VesselOwnershipSystem.Enabled || global::Server.Agency.AgencyEconomyStore.Enabled) || !global::Server.Agency.AgencyVesselMap.IsAbsorbed(p.Key));
-                foreach (var vessel in vesselsInCfgNode)
-                {
-                    FileHandler.WriteToFile(Path.Combine(VesselsPath, $"{vessel.Key}{VesselFileFormat}"), vessel.Value.ToString());
-                }
+                var vesselsInCfgNode = CurrentVessels.ToArray().Where(p=>!(global::Server.Agency.VesselOwnershipSystem.Enabled || global::Server.Agency.AgencyEconomyStore.Enabled) || !global::Server.Agency.AgencyVesselMap.IsAbsorbed(p.Key)).ToArray();
+                // Nobody can change a vessel meanwhile, so this should be short. Most of the time goes into making the text. The caller holds the
+                // TransactionGate, so nothing in here may need it.
+                vesselsInCfgNode.AsParallel().ForAll(vessel => FileHandler.WriteToFile(Path.Combine(VesselsPath, $"{vessel.Key}{VesselFileFormat}"), vessel.Value.ToString()));
             }
         }
 

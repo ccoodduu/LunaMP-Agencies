@@ -12,6 +12,8 @@ namespace Server.System
         public static void FundsReceived(ClientStructure client, ShareProgressFundsMsgData data)
         {
             if (AgencyEconomyStore.Enabled) { AgencyEconomyStore.SendTo(client); return; }
+            var isLaunch = data.Reason == "VesselRollout";
+            if (isLaunch) LaunchesUnderWay.PieceComes(client.PlayerName);
             var agency = AgencySystem.GetAgency(client.AgencyId);
             if (agency == null)
             {
@@ -40,6 +42,7 @@ namespace Server.System
 
             // Relay to other members of the same agency only.
             MessageQueuer.RelayMessageToAgency<ShareProgressSrvMsg>(client, agency.Id, data);
+            if (isLaunch) LaunchesUnderWay.PriceIsPaid(client.PlayerName);
         }
     }
 }

@@ -169,7 +169,6 @@
     <Compile Include="Events\PartModuleEvent.cs" />
     <Compile Include="Events\RailEvent.cs" />
     <Compile Include="Events\RemoveEvent.cs" />
-    <Compile Include="Events\RevertEvent.cs" />
     <Compile Include="Events\SpectateEvent.cs" />
     <Compile Include="Events\StrategyEvent.cs" />
     <Compile Include="Events\TrackingEvent.cs" />
@@ -209,7 +208,6 @@
     <Compile Include="Harmony\ContractSystem_OnLoad.cs" />
     <Compile Include="Harmony\FlightDriver_SetStartupNewVessel.cs" />
     <Compile Include="Harmony\FlightDriver_Start.cs" />
-    <Compile Include="Harmony\FlightResultsDialog_SetupGUI.cs" />
     <Compile Include="Harmony\CollisionEnhancer_FixedUpdate.cs" />
     <Compile Include="Harmony\OrbitDriver_TrackRigidbody.cs" />
     <Compile Include="Harmony\OrbitDriver_UpdateFromParameters.cs" />
@@ -247,16 +245,12 @@
     <Compile Include="Harmony\DebugToolbar_WindowCheats.cs" />
     <Compile Include="Harmony\DestructibleBuilding_OnCollisionEnter.cs" />
     <Compile Include="Harmony\FlightDriver_SetPause.cs" />
-    <Compile Include="Harmony\FlightDriver_RevertToPrelaunch.cs" />
-    <Compile Include="Harmony\FlightDriver_ReturnToEditor.cs" />
-    <Compile Include="Harmony\FlightDriver_RevertToLaunch.cs" />
+    <Compile Include="Harmony\RevertPatches.cs" />
     <Compile Include="Harmony\ProgressNode_DeedsOfOthers.cs" />
     <Compile Include="Harmony\ProtoVessel_AddCrew.cs" />
     <Compile Include="Harmony\Vessel_GoOnRails.cs" />
     <Compile Include="Harmony\Vessel_GetDominantVessel.cs" />
     <Compile Include="Harmony\Vessel_GoOffRails.cs" />
-    <Compile Include="Harmony\PauseMenu_DrawRevertOptions.cs" />
-    <Compile Include="Localization\Structures\RevertDialogText.cs" />
     <Compile Include="Localization\Structures\ServerListFiltersText.cs" />
     <Compile Include="Localization\Structures\LogbookWindowText.cs" />
     <Compile Include="Harmony\KerbalEVA_OnDeboardSeat.cs" />
@@ -374,7 +368,8 @@
     <Compile Include="Systems\Label\LabelEvents.cs" />
     <Compile Include="Systems\Label\LabelSystem.cs" />
     <Compile Include="Systems\Label\PlayerNameTags.cs" />
-    <Compile Include="Systems\Revert\RevertEvents.cs" />
+    <Compile Include="Systems\Revert\RememberedLaunch.cs" />
+    <Compile Include="Systems\Revert\OwnRevert.cs" />
     <Compile Include="Systems\Revert\RevertSystem.cs" />
     <Compile Include="Systems\SafetyBubble\SpawnPointLocation.cs" />
     <Compile Include="Systems\SafetyBubble\SafetyBubbleEvents.cs" />
@@ -799,7 +794,6 @@
     <Content Include="Localization\XML\Danish\LogbookWindowText.xml" />
     <Content Include="Localization\XML\Danish\ModWindowText.xml" />
     <Content Include="Localization\XML\Danish\OptionsWindowText.xml" />
-    <Content Include="Localization\XML\Danish\RevertDialogText.xml" />
     <Content Include="Localization\XML\Danish\ScreenshotWindowText.xml" />
     <Content Include="Localization\XML\Danish\ScreenText.xml" />
     <Content Include="Localization\XML\Danish\ServerListWindowText.xml" />
@@ -819,7 +813,6 @@
     <Content Include="Localization\XML\Dutch\InstallDialogText.xml" />
     <Content Include="Localization\XML\Dutch\ModWindowText.xml" />
     <Content Include="Localization\XML\Dutch\OptionsWindowText.xml" />
-    <Content Include="Localization\XML\Dutch\RevertDialogText.xml" />
     <Content Include="Localization\XML\Dutch\ScreenshotWindowText.xml" />
     <Content Include="Localization\XML\Dutch\ScreenText.xml" />
     <Content Include="Localization\XML\Dutch\ServerListWindowText.xml" />
@@ -837,7 +830,6 @@
     <Content Include="Localization\XML\English\LogbookWindowText.xml" />
     <Content Include="Localization\XML\English\ModWindowText.xml" />
     <Content Include="Localization\XML\English\OptionsWindowText.xml" />
-    <Content Include="Localization\XML\English\RevertDialogText.xml" />
     <Content Include="Localization\XML\English\ScreenshotWindowText.xml" />
     <Content Include="Localization\XML\English\ScreenText.xml" />
     <Content Include="Localization\XML\English\ServerListWindowText.xml" />
@@ -857,7 +849,6 @@
     <Content Include="Localization\XML\French\InstallDialogText.xml" />
     <Content Include="Localization\XML\French\ModWindowText.xml" />
     <Content Include="Localization\XML\French\OptionsWindowText.xml" />
-    <Content Include="Localization\XML\French\RevertDialogText.xml" />
     <Content Include="Localization\XML\French\ScreenshotWindowText.xml" />
     <Content Include="Localization\XML\French\ScreenText.xml" />
     <Content Include="Localization\XML\French\ServerListWindowText.xml" />
@@ -874,7 +865,6 @@
     <Content Include="Localization\XML\German\InstallDialogText.xml" />
     <Content Include="Localization\XML\German\ModWindowText.xml" />
     <Content Include="Localization\XML\German\OptionsWindowText.xml" />
-    <Content Include="Localization\XML\German\RevertDialogText.xml" />
     <Content Include="Localization\XML\German\ScreenshotWindowText.xml" />
     <Content Include="Localization\XML\German\ScreenText.xml" />
     <Content Include="Localization\XML\German\ServerListWindowText.xml" />
@@ -891,7 +881,6 @@
     <Content Include="Localization\XML\Italian\InstallDialogText.xml" />
     <Content Include="Localization\XML\Italian\ModWindowText.xml" />
     <Content Include="Localization\XML\Italian\OptionsWindowText.xml" />
-    <Content Include="Localization\XML\Italian\RevertDialogText.xml" />
     <Content Include="Localization\XML\Italian\ScreenshotWindowText.xml" />
     <Content Include="Localization\XML\Italian\ScreenText.xml" />
     <Content Include="Localization\XML\Italian\ServerListWindowText.xml" />
@@ -908,7 +897,6 @@
     <Content Include="Localization\XML\Japanese\InstallDialogText.xml" />
     <Content Include="Localization\XML\Japanese\ModWindowText.xml" />
     <Content Include="Localization\XML\Japanese\OptionsWindowText.xml" />
-    <Content Include="Localization\XML\Japanese\RevertDialogText.xml" />
     <Content Include="Localization\XML\Japanese\ScreenshotWindowText.xml" />
     <Content Include="Localization\XML\Japanese\ScreenText.xml" />
     <Content Include="Localization\XML\Japanese\ServerListWindowText.xml" />
@@ -925,7 +913,6 @@
     <Content Include="Localization\XML\Polish\InstallDialogText.xml" />
     <Content Include="Localization\XML\Polish\ModWindowText.xml" />
     <Content Include="Localization\XML\Polish\OptionsWindowText.xml" />
-    <Content Include="Localization\XML\Polish\RevertDialogText.xml" />
     <Content Include="Localization\XML\Polish\ScreenshotWindowText.xml" />
     <Content Include="Localization\XML\Polish\ScreenText.xml" />
     <Content Include="Localization\XML\Polish\ServerListWindowText.xml" />
@@ -942,7 +929,6 @@
     <Content Include="Localization\XML\Russian\InstallDialogText.xml" />
     <Content Include="Localization\XML\Russian\ModWindowText.xml" />
     <Content Include="Localization\XML\Russian\OptionsWindowText.xml" />
-    <Content Include="Localization\XML\Russian\RevertDialogText.xml" />
     <Content Include="Localization\XML\Russian\ScreenshotWindowText.xml" />
     <Content Include="Localization\XML\Russian\ScreenText.xml" />
     <Content Include="Localization\XML\Russian\ServerListWindowText.xml" />
@@ -959,7 +945,6 @@
     <Content Include="Localization\XML\Simplified Chinese\InstallDialogText.xml" />
     <Content Include="Localization\XML\Simplified Chinese\ModWindowText.xml" />
     <Content Include="Localization\XML\Simplified Chinese\OptionsWindowText.xml" />
-    <Content Include="Localization\XML\Simplified Chinese\RevertDialogText.xml" />
     <Content Include="Localization\XML\Simplified Chinese\ScreenshotWindowText.xml" />
     <Content Include="Localization\XML\Simplified Chinese\ScreenText.xml" />
     <Content Include="Localization\XML\Simplified Chinese\ServerListWindowText.xml" />
@@ -976,7 +961,6 @@
     <Content Include="Localization\XML\Spanish\InstallDialogText.xml" />
     <Content Include="Localization\XML\Spanish\ModWindowText.xml" />
     <Content Include="Localization\XML\Spanish\OptionsWindowText.xml" />
-    <Content Include="Localization\XML\Spanish\RevertDialogText.xml" />
     <Content Include="Localization\XML\Spanish\ScreenshotWindowText.xml" />
     <Content Include="Localization\XML\Spanish\ScreenText.xml" />
     <Content Include="Localization\XML\Spanish\ServerListWindowText.xml" />
@@ -993,7 +977,6 @@
     <Content Include="Localization\XML\Swedish\InstallDialogText.xml" />
     <Content Include="Localization\XML\Swedish\ModWindowText.xml" />
     <Content Include="Localization\XML\Swedish\OptionsWindowText.xml" />
-    <Content Include="Localization\XML\Swedish\RevertDialogText.xml" />
     <Content Include="Localization\XML\Swedish\ScreenshotWindowText.xml" />
     <Content Include="Localization\XML\Swedish\ScreenText.xml" />
     <Content Include="Localization\XML\Swedish\ServerListWindowText.xml" />
