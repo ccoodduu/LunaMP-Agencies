@@ -16,10 +16,10 @@ list, or *Join* beside the name in LMP's window. While playing, *Invite friends*
 server, because your connection may go through their game. *Settings* > *General settings* says who may join through yours: friends,
 only those you invited, or nobody. Whoever joins through you can find out your internet address, and you theirs.
 
-To talk with each other in the game, press *Voice* in LMP's window and tick *Talk with the others*. From then on the microphone is open, and a line at the left
-edge of the screen says so. The others only hear you while you hold the key, right Ctrl unless you choose another. While another program is in front, for example a browser, nobody
-hears you, also with the open microphone. Kerbals close to each other hear
-each other from where they stand, everybody else is on the radio. What you say goes through the server of the host, and nobody records it.
+To talk with each other in the game, press *Voice* in LMP's window and tick *Talk with the others*. From then on the microphone is open, and
+a line at the left edge of the screen says so. The others only hear you while you hold the key, right Ctrl unless you choose another. While
+another program is in front, for example a browser, nobody hears you, also with the open microphone. Kerbals close to each other hear each
+other from where they stand, everybody else is on the radio. What you say goes through the server of the host, and nobody records it.
 
 Your own savegames are not touched. The shared game is in `saves/LunaMultiplayer`.
 

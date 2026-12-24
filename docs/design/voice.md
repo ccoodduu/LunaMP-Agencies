@@ -45,7 +45,9 @@ game a guest came through, could listen with a changed program.
 ## Cost
 
 Encoding a frame takes about 1 ms beside the main loop. Concentus makes 66 to 84 KB of garbage for each frame that a player says, up to 4 MB per second, and 11 KB
-for each frame that a player hears. Not fixed, because it would mean changing Concentus.
+for each frame that a player hears. In the game (two players in a small plane, no graphics) the one who talks had 4 garbage collections in 24 s instead of
+none, and the longest frames took 20 to 49 ms instead of 13 to 22; the average stayed at 9 ms. The one who hears noticed nothing. Not fixed, because it
+would mean changing Concentus. A collection takes longer in a large game, so look there first when the game jerks while somebody talks.
 
 ## Proof
 
