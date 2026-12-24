@@ -132,6 +132,7 @@ namespace LmpTestHarness
             _verbs["standupandsitdown"] = AtOnceCommands.StandUpAndSitDown;
             _verbs["walkas"] = AtOnceCommands.WalkAs;
             _verbs["standstill"] = AtOnceCommands.StandStill;
+            _verbs["park"] = _ => { FlightGlobals.ActiveVessel.ActionGroups.SetGroup(KSPActionGroup.Brakes, true); return null; };
             _verbs["wrongwalker"] = AtOnceCommands.WrongWalker;
             _verbs["mun"] = AtOnceCommands.Mun;
             _verbs["walk"] = _ => { Lmp("KscWalk.KscWalkSystem", "StartWalk"); return null; };

@@ -3519,7 +3519,7 @@ def ride_in_a_rover(owner, friend):
         raise AssertionError("B sits in a rover that is nowhere")
     with holding(owner, "WHEEL_THROTTLE_UP"):
         time.sleep(4)
-    owner.send("hold", "BRAKES", 3)
+    owner.send("park")  # it would roll down the slope while the games are compared
     time.sleep(3)
     ends = [see(game, second["id"]) for game in games]
     print(f"     drove {meters(start, ends[0]):.1f} m, {meters(*ends):.2f} m apart")
