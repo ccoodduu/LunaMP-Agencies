@@ -4992,6 +4992,17 @@ def voice(games):
             raise AssertionError("sent while the game is in the background")
         speaker.send("voice", "focus", True)
 
+        in_the_vab(speaker)
+        speaker.send("voice", "key", "V")
+        speaker.send("voice", "type", True)
+        time.sleep(1)
+        if silence_between(speaker, listener, f"{speaker.name} writes the letter of the key into the name of a craft"):
+            raise AssertionError("a letter in a text counts as the key to talk")
+        speaker.send("voice", "type", False)
+        time.sleep(1)
+        expect_voice("the same letter when the name is finished", hear(speaker, listener), speaker, 0.4, True)
+        speaker.send("voice", "key", "RightControl")
+
         kerbals = {name: v["id"] for name, v in walk_from_space_center(games).items()}
         for game, other in (games, games[::-1]):
             wait(f"{game.name} sees {other.name}'s kerbal", 60, lambda: see(game, kerbals[other.name]) and see(game, kerbals[other.name])["loaded"], game)
@@ -5058,6 +5069,7 @@ def voice(games):
             game.send("voice", "secret", False)
             game.send("voice", "focus", True)
             game.send("voice", "microphone")
+            game.send("voice", "key", "RightControl")
             game.send("voice", "loudness", 1)
             game.send("voice", "volume", f"Player{other.name}", 1, False)
         voice_off(games)

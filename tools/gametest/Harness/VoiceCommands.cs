@@ -90,6 +90,14 @@ namespace LmpTestHarness
                 case "microphone":
                     settings.VoiceMicrophone = args.Length > 1 ? args[1] : "";
                     return null;
+                case "key":
+                    settings.VoiceKey = args[1];
+                    return null;
+                case "type": // in the name of the craft
+                    var field = EditorLogic.fetch.shipNameField;
+                    if (bool.Parse(args[1])) field.ActivateInputField();
+                    else field.DeactivateInputField(); // It stays selected, as after Enter.
+                    return null;
                 case "secret":
                     _secretUntil = bool.Parse(args[1]) ? float.MaxValue : 0;
                     return null;
