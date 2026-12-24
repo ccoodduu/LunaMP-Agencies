@@ -30,7 +30,8 @@ namespace LmpCommonTest
             WaitTimeoutSeconds = 600,
             Relaunch = @"D:\SteamLibrary\steamapps\common\Kerbal Space Program\KSP_x64.exe",
             RelaunchArgs = "-popupwindow \"-force-glcore\"",
-            RelaunchDir = @"D:\SteamLibrary\steamapps\common\Kerbal Space Program"
+            RelaunchDir = @"D:\SteamLibrary\steamapps\common\Kerbal Space Program",
+            Folder = "LunaMultiplayerServer"
         };
 
         private static HelperOptions Minimal() => new HelperOptions
@@ -54,6 +55,7 @@ namespace LmpCommonTest
             Assert.AreEqual(e.Relaunch, a.Relaunch);
             Assert.AreEqual(e.RelaunchArgs, a.RelaunchArgs);
             Assert.AreEqual(e.RelaunchDir, a.RelaunchDir);
+            Assert.AreEqual(e.Folder, a.Folder);
         }
 
         // ---- Reference command line splitting ----

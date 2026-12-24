@@ -3,6 +3,7 @@ using LmpClient.Localization;
 using LmpClient.Localization.Structures;
 using LmpClient.Network;
 using LmpClient.Systems.SettingsSys;
+using LmpCommon.Agency;
 using LmpCommon.Enums;
 using LmpCommon.Hosting;
 using System;
@@ -69,6 +70,10 @@ namespace LmpClient.Systems.Hosting
         public bool HasProgram { get; private set; }
         public bool IsChosenFolder { get; private set; }
 
+        /// <summary>The build of the server in the folder. It refuses a game of another build.</summary>
+        public int ServerBuild { get; private set; }
+        public bool IsUpdating { get; private set; }
+
         /// <summary>Nobody has played there yet, so the host can choose a preset and a password.</summary>
         public bool IsNew { get; private set; }
 
@@ -100,7 +105,7 @@ namespace LmpClient.Systems.Hosting
         /// <param name="password">For a new universe</param>
         public void Start(string preset, string password)
         {
-            if (State != HostState.NoServer || !HasProgram) return;
+            if (State != HostState.NoServer || !HasProgram || ServerBuild != AgenciesBuild.Number || IsUpdating) return;
 
             Failure = new List<string>();
             _startedAt = DateTime.UtcNow;
@@ -120,6 +125,28 @@ namespace LmpClient.Systems.Hosting
                 LunaLog.LogError($"[LMP]: The server does not start: {e}");
                 Forget(Text.NotStarted, e.Message);
             }
+        }
+
+        /// <summary>
+        /// Gets the server that belongs to this game. Never an older one, because it may not understand the universe any more. Without a server it
+        /// goes beside GameData, because in the other folder can be anything.
+        /// </summary>
+        public void UpdateServer()
+        {
+            if (State != HostState.NoServer || ServerBuild >= AgenciesBuild.Number || IsUpdating) return;
+
+            Failure = new List<string>();
+            IsUpdating = true;
+            var folder = HasProgram ? Folder : new ServerFolder(Path.Combine(Game, FolderName));
+            LunaLog.Log($"[LMP]: Updating the server in {folder.Location} from agencies.{ServerBuild}");
+            MainSystem.Singleton.StartCoroutine(HostUpdate.Run(folder, (problem, isDownloaded) =>
+            {
+                IsUpdating = false;
+                if (problem == null) return;
+                LunaLog.LogError($"[LMP]: The server is not updated: {problem}");
+                var zip = AgenciesBuild.AssetName(AgenciesBuild.HostAssetPrefix, AgenciesBuild.Tag);
+                Failure = new List<string> { isDownloaded ? Text.NotUpdated : string.Format(Text.NotDownloaded, zip, folder.Location), problem };
+            }));
         }
 
         private static string ServerName()
@@ -155,12 +182,13 @@ namespace LmpClient.Systems.Hosting
 
         private void Look()
         {
-            if (!Available || HighLogic.LoadedScene < GameScenes.MAINMENU || State == HostState.NoServer && HighLogic.LoadedScene != GameScenes.MAINMENU) return;
+            if (!Available || IsUpdating || HighLogic.LoadedScene < GameScenes.MAINMENU || State == HostState.NoServer && HighLogic.LoadedScene != GameScenes.MAINMENU) return;
             try
             {
                 if (State == HostState.NoServer) FindFolder();
                 HasProgram = Folder.HasProgram;
                 IsNew = Folder.IsNew;
+                ServerBuild = HasProgram ? Folder.Build : 0;
                 Server = Folder.Find();
                 Follow();
             }
