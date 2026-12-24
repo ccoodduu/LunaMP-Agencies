@@ -4,24 +4,28 @@ Each open question has the default we work with until it is answered. Answered o
 
 ## Open (2026-12-22)
 
-4. **Game mode?** **Default:** career. Science and sandbox must work too.
 5. **Who hosts?** **Default:** the server runs on the user's PC.
-6. **Revert?** The common quicksave (F5, and F9 when everybody accepts) replaces KSP's own. KSP's *revert* is a different thing. **Default:**
-   disabled while others are online. Today nobody can revert on Easy, Normal or Moderate, whatever `CanRevert` says: the server only
-   sends that setting with the difficulty Custom.
 7. **Where do updates come from?** LMP offers the latest release of duzos/LunaMP-Agencies in the game, which would not fit our
    server any more. **Default:** it looks at this repository instead, and our builds count from 100, so a server can tell
    the two apart. There is no release here until one is requested.
-9. **More launch sites for separate bases?** Without DLC there are only the launch pad and the runway, both at the space center.
-   Kerbal Konstructs (free, everybody needs it) adds others; the fork has code for it that nobody has tried in the game.
-   **Default:** two bases share the space center, one with the pad and one with the runway.
 12. **F9 after somebody else has played?** When a player has played since the quicksave and is not in the game now, only the host can go back.
     **Default:** that also counts for a player who left right after the quicksave.
 13. **How long does the server keep the state from before going back?** **Default:** 7 days, so that a player who was away can still ask for it.
 14. **Discord says "is online" again** for everybody after the server restarts or goes back. **Default:** stays so.
+15. **Building together closes an open part menu** and takes the offset or rotate tool off the part whenever a change of the other player
+    arrives. Does that get in the way? **Default:** stays so.
+16. **Markers and plans.** Everybody who sees a marker may change its text or remove it, and only the pilot plans the maneuvers of a vessel.
+    A plan is drawn for the others only while somebody flies the vessel. **Default:** stays so.
 
 ## Answered
 
+- 2026-12-23: **career** is the mode that matters most. Science and sandbox keep working.
+- 2026-12-23: **no mods with new parts** for now, so entry 40 of the backlog is dropped until somebody asks for one.
+- 2026-12-23: **robotic parts** will most likely not be used at the start. Entry 23 waits, and both DLC settings stay `false`.
+- 2026-12-23: **launch pad and runway are not divided** between groups: everybody uses both. What matters is flying the same mission together, aboard
+  one vessel with FreeIva. So Kerbal Konstructs (entry 20) is dropped for now, and the presets no longer give each group a site of its own
+  (entry 44).
+- 2026-12-23: **revert** is wanted when everybody agrees (entry 43).
 - 2026-12-23: faster time in the atmosphere (2x to 4x) is on the list the user agreed to. It works like a warp: everybody must accept
   (`docs/design/shared-clock.md`).
 - 2026-12-23: who may join through Steam is a setting. We make it two: each player chooses friends (default), only those they invite, or nobody,

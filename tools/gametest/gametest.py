@@ -4292,6 +4292,526 @@ def fast(games):
         raise AssertionError("; ".join(faults))
 
 
+def same_plan(one, other):
+    """KSP rounds the time of a maneuver when it saves it."""
+    return one is not None and other is not None and len(one) == len(other) and all(
+        abs(a - b) < 0.02 for x, y in zip(one, other) for a, b in zip(x, y))
+
+
+def same_paths(one, other):
+    return len(one) == len(other) and all(a["body"] == b["body"] and abs(a["inclination"] - b["inclination"]) < 0.1 and all(
+        abs(a[height] - b[height]) < 1000 for height in ("periapsis", "apoapsis")) for a, b in zip(one, other))
+
+
+def maneuvers(games):
+    """A plans maneuvers. B sees them on the map in A's color, and aboard A's vessel as nodes of the vessel, also after taking the
+    controls. The plan is still there when both have left."""
+    pilot, other = games
+    launch(other, "VAB/Jumping Flea.craft", "Runway")
+    to_orbit(pilot, 300)
+    ship = active(pilot)["id"]
+    seen = {}
+
+    def until(what, condition):
+        def met():
+            seen.update({game.name: {k: v for k, v in game.send("plans").items() if k != "saved"} | {"saved": plan_of(game)} for game in games})
+            return condition(seen[pilot.name], seen[other.name])
+
+        def plan_of(game):
+            return game.send("plans")["saved"].get(ship)
+
+        try:
+            wait(what, 15, met)
+        except TimeoutError as error:
+            raise TimeoutError(f"{error}: {json.dumps(seen)}") from None
+        print(f"     {what}: {[[round(v, 1) for v in node[1:]] for node in seen[other.name]['saved'] or []]}", flush=True)
+
+    def on_map(mine, theirs):
+        drawn = theirs["map"].get(ship)
+        return (drawn and same_plan(mine["nodes"], theirs["saved"]) and same_paths(mine["paths"], drawn["paths"])
+                and all(abs(a - b) < 0.01 for a, b in zip(mine["color"], drawn["color"])))
+
+    def real_nodes(mine, theirs):
+        return mine["nodes"] and same_plan(mine["nodes"], theirs["nodes"]) and same_paths(mine["paths"], theirs["paths"])
+
+    wait(f"{other.name} knows the vessel", 30, lambda: ship in vessels(other), other)
+    other.send("map", "true", 900)
+    pilot.send("maneuver", "add", 600, 0, 0, 200)
+    until("B sees the plan on the map", on_map)
+    print(f"     {seen[other.name]['map'][ship]}")
+    if not any(caption.startswith(f"True <b>Player{pilot.name} plans a maneuver</b>\n200.0 m/s\n") for caption in seen[other.name]["map"][ship]["captions"]):
+        raise AssertionError("the node does not say what it is")
+    pilot.send("maneuver", "add", 2400, 0, 30, 100)
+    other.shot("maneuvers", whole_screen=True)
+    pilot.send("maneuver", "drag", 5)
+    time.sleep(6)
+    until("B sees the end of dragging a node for 5 s", lambda mine, theirs: len(mine["nodes"]) == 2 and on_map(mine, theirs))
+    counts = seen[pilot.name]["plansSent"], seen[pilot.name]["vesselsSent"]
+    print(f"     messages during the 5 s: {counts[0]} plans, {counts[1]} whole vessels")
+    if not 3 <= counts[0] <= 12 or counts[1]:
+        raise AssertionError("too many or too few messages")
+
+    to_space_center(other)  # with the open map
+    time.sleep(3)
+    fly(other, ship)
+    other.until("aboard", 30, lambda s: s["spectating"])
+    until("aboard, B has the nodes", real_nodes)
+    if seen[other.name]["mayEdit"] or not seen[pilot.name]["mayEdit"]:
+        raise AssertionError("only the pilot may change the nodes")
+    pilot.send("maneuver", "change", 0, 321)
+    until("B sees A change a node", lambda mine, theirs: real_nodes(mine, theirs) and mine["nodes"][0][3] == 321)
+    pilot.send("control", "give", f"Player{other.name}")
+    wait("B flies", 15, lambda: not other.send("status")["spectating"] and pilot.send("status")["spectating"])
+    time.sleep(3)
+    until("B still has the nodes", lambda mine, theirs: real_nodes(mine, theirs) and mine["nodes"][0][3] == 321)
+    other.send("maneuver", "change", 1, -55)
+    until("A sees B change a node", lambda mine, theirs: real_nodes(mine, theirs) and theirs["nodes"][1][3] == -55)
+    plan = seen[other.name]["nodes"]
+
+    to_space_center(other)
+    pilot.until("flies again", 15, lambda s: not s["spectating"])
+    until("A still has the nodes", lambda mine, theirs: same_plan(mine["nodes"], plan) and same_plan(theirs["saved"], plan))
+    to_space_center(pilot)
+    time.sleep(2)
+    other.send("disconnect")
+    join(other)
+    fly(other, ship)
+    until("B finds the plan after joining again", lambda mine, theirs: same_plan(theirs["nodes"], plan) and same_plan(mine["saved"], plan))
+    other.send("maneuver", "clear")
+    until("A sees that the plan is gone", lambda mine, theirs: mine["saved"] == [] == theirs["nodes"])
+
+    # KSP removes a node of the past at once from a craft that stands on the ground on rails.
+    launch(other, "VAB/Jumping Flea.craft", "Runway")
+    launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad")
+    ship = active(pilot)["id"]
+    pilot.send("maneuver", "add", -60, 0, 0, 100)
+    until("B knows the old plan of a landed craft", lambda mine, theirs: mine["nodes"] and same_plan(mine["nodes"], theirs["saved"]))
+    plan = seen[pilot.name]["nodes"]
+    other.send("target", ship)
+    time.sleep(3)
+    target = other.send("plans")["target"]
+    print(f"     B has it as a target: {target}")
+    if target != "solver, IDLE":
+        raise AssertionError("this is not the craft on rails that the test is about")
+    other.send("target", "none")
+    until("B still knows the plan afterwards", lambda mine, theirs: same_plan(theirs["saved"], plan))
+
+
+def hidden_plan(games):
+    """A rival's craft is hidden, and so is the maneuver that its pilot plans, until the agency shares its craft. Needs --preset rivals."""
+    pilot, rival = games
+    agency = rival.send("agency")["id"]
+    if agency == pilot.send("agency")["id"]:
+        raise AssertionError("the players are in the same agency")
+    launch(rival, "VAB/Jumping Flea.craft", "Runway")
+    launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad")
+    pilot.send("orbit", 300)
+    wait("the craft is in orbit", 30, lambda: active(pilot)["situation"] == "ORBITING" and not active(pilot)["packed"], pilot)
+    ship = active(pilot)["id"]
+    pilot.send("share", agency, "false")
+    rival.send("map", "true")
+    rival.send("openwindow", "MissionControl.MissionControlWindow", "true")
+    pilot.send("maneuver", "save", 600, 200)
+    wait("the rival's game has the plan", 15, lambda: rival.send("plans")["saved"].get(ship), rival)
+
+    def drawn():
+        return list(rival.send("plans")["map"])
+
+    for shared in (False, True, False):
+        pilot.send("share", agency, str(shared).lower())
+        wait(f"the rival {'sees' if shared else 'does not see'} the craft", 15, lambda: vessels(rival)[ship]["visible"] == shared, rival)
+        time.sleep(2)
+        followed = [flight for flight, _ in rival.send("flights")]
+        print(f"     shared {shared}: the map shows the plans of {len(drawn())} craft, mission control lists {len(followed)} flights", flush=True)
+        if drawn() != [ship] * shared or (ship in followed) != shared:
+            raise AssertionError(f"the map of the rival shows the plans of {drawn()}, and mission control the flights {followed}")
+    rival.send("openwindow", "MissionControl.MissionControlWindow", "false")
+
+
+def markers(games):
+    """Both players mark places on the ground, on the map and in space, change and remove them, and see the same. One is only for the own
+    agency. All of them survive a restart of the server."""
+    first, second = games
+    for game, site in ((second, "Runway"), (first, "LaunchPad")):
+        launch(game, "VAB/Jumping Flea.craft", site)
+    away = meters(active(first), active(second))
+
+    def book(game):
+        return game.send("markers")
+
+    def until(what, condition):
+        seen = {}
+
+        def met():
+            seen.update({game.name: book(game) for game in games})
+            return condition(seen[first.name], seen[second.name])
+        try:
+            wait(what, 15, met)
+        except TimeoutError as error:
+            raise TimeoutError(f"{error}: {json.dumps(seen)}") from None
+        print(f"     {what}: {sorted(seen[first.name])} and {sorted(seen[second.name])}", flush=True)
+        return seen
+
+    first.send("marker", "own", "Launch pad", "false")
+    first.send("marker", "own", "Secret", "true")
+    seen = until("B sees the marker for all, and not that of A's agency", lambda a, b: set(a) == {"Launch pad", "Secret"} and set(b) == {"Launch pad"})
+    pad = seen[second.name]["Launch pad"]
+    print(f"     for B it is {pad['distance']:.0f} m away, the vessels are {away:.0f} m apart")
+    if pad["player"] != f"Player{first.name}" or abs(pad["distance"] - away) > 20:
+        raise AssertionError(f"the marker is not where A is: {pad}")
+    second.send("marker", "look", "Launch pad")
+    time.sleep(1)
+    label = book(second)["Launch pad"]
+    print(f"     in flight: {label['label']!r} at {label['labelAt']}")
+    if not (label["label"] or "").startswith("Launch pad\n") or not all(0 < at < 1 for at in label["labelAt"]):
+        raise AssertionError("the marker is not on the screen of B")
+    second.send("marker", "navigate", "Launch pad")
+    if not book(second)["Launch pad"]["navigating"]:
+        raise AssertionError("the navball does not show the way")
+    second.send("openwindow", "Markers.MarkersWindow", "true")
+    second.shot("markers", whole_screen=True)
+
+    second.send("marker", "change", "Launch pad", "Start here", "false")
+    seen = until("A sees the new text", lambda a, b: "Start here" in a and "Start here" in b and "Launch pad" not in a)
+    if (seen[first.name]["Start here"]["player"], seen[first.name]["Start here"]["changedBy"]) != (f"Player{first.name}", f"Player{second.name}") or not seen[second.name]["Start here"]["navigating"]:
+        raise AssertionError(f"the change took the player or the navigation from the marker: {seen}")
+
+    second.send("map", "true", 900)
+    time.sleep(1)
+    place = second.send("marker", "ground", "Land here", 10)
+    seen = until("A sees where B clicked on the map", lambda a, b: "Land here" in a)
+    found = seen[first.name]["Land here"]
+    print(f"     clicked at {place}, marked at {[found['lat'], found['lon']]}, {found['alt']:.0f} m high")
+    if abs(found["lat"] - place[0]) > 0.5 or abs(found["lon"] - place[1]) > 0.5 or found["inSpace"]:
+        raise AssertionError("not the place of the click")
+    time.sleep(1)
+    on_map = book(second)
+    print(f"     on the map: {on_map['Land here']['caption']!r}, waypoints {[round(m['waypointOffBy']) for m in on_map.values()]} m from their places")
+    if not all(part in on_map["Land here"]["caption"] for part in ("Land here", f"set by Player{second.name}", " away")):
+        raise AssertionError("the map does not say what the marker is")
+    if max(m["waypointOffBy"] for m in on_map.values()) > 100:  # the map is drawn with single precision
+        raise AssertionError("a waypoint is not where the marker is")
+
+    second.send("orbit", 400)
+    wait("B is in orbit", 30, lambda: active(second)["situation"] == "ORBITING", second)
+    time.sleep(3)
+    altitude = second.send("marker", "orbit", "Meet here", 700)
+    seen = until("A sees the marker on B's orbit", lambda a, b: "Meet here" in a)
+    before = seen[second.name]["Meet here"]
+    second.shot("markermap", whole_screen=True)
+    time.sleep(20)
+    after = book(second)["Meet here"]
+    print(f"     {before['alt']:.0f} m high, {before['orbitOffBy']:.0f} m from the orbit, {after['orbitOffBy']:.0f} m after 20 s, "
+          f"{after['lon'] - before['lon']:.2f} degrees over the ground")
+    if not before["inSpace"] or abs(before["alt"] - altitude) > 5000 or before["orbitOffBy"] > 30000 or abs(after["orbitOffBy"] - before["orbitOffBy"]) > 500:
+        raise AssertionError(f"the marker does not stay on the orbit: {before}, {after}")
+
+    first.send("marker", "remove", "Land here")
+    until("the removed marker is gone for both", lambda a, b: "Land here" not in a and "Land here" not in b)
+    second.send("openwindow", "Markers.MarkersWindow", "false")
+    restart_server(games)
+    first.send("scene", "TRACKSTATION")
+    first.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION")
+    until("both have them after a restart", lambda a, b: set(a) == {"Start here", "Secret", "Meet here"} and set(b) == {"Start here", "Meet here"})
+    # KSP fades a waypoint in, and an invisible one has no caption.
+    until("they are on the map of the tracking station", lambda a, b: a["Meet here"]["caption"])
+    for text in ("Start here", "Secret", "Meet here"):
+        first.send("marker", "remove", text)
+    until("all markers are gone", lambda a, b: not a and not b)
+
+
+def mission_control(games):
+    """B stays on the ground and follows A's flight, first from the space center, then from the tracking station: the numbers in B's window are
+    those of A's own vessel, which is not loaded in B's game."""
+    pilot, ground = games
+    ground.send("openwindow", "MissionControl.MissionControlWindow", "true")
+    launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad")
+    rocket = active(pilot)["id"]
+    wait("the rocket is in the list", 30, lambda: ground.send("flights") == [[rocket, f"Player{pilot.name}"]], ground)
+    on_pad = ground.send("flight_report", rocket)["report"]
+    pilot.send("ignite")
+    path = []
+    for _ in range(12):
+        time.sleep(1)
+        report = ground.send("flight_report", rocket)["report"]
+        path.append((round(report["Altitude"]), round(report["Speed"]), report["Throttle"], report["Situation"]))
+        if len(path) == 5:
+            ground.shot("missionlaunch", whole_screen=True)
+    print(f"     {on_pad['Situation']}, then {path}")
+    if max(p[0] for p in path) < on_pad["Altitude"] + 300 or max(p[1] for p in path) < 50 or path[2][2] != 1:
+        raise AssertionError("mission control does not see the launch")
+
+    to_orbit(pilot, 300)
+    ship = active(pilot)["id"]
+    wait("the station is in the list", 30, lambda: ground.send("flights") == [[ship, f"Player{pilot.name}"]], ground)
+    pilot.send("maneuver", "add", 900, 0, 0, 200)
+    pilot.send("throttle", 0.5)
+    pilot.send("drain", "MonoPropellant", 0.25)
+    exact = ("Name", "Pilot", "Situation", "Stage", "Crew", "Throttle")
+    close = {"Altitude": 200, "Speed": 1, "Apoapsis": 500, "Periapsis": 500, "MissionTime": 3}
+
+    def same():
+        seen.update({game.name: game.send("flight_report", ship) for game in games})
+        mine, theirs = (seen[game.name]["report"] for game in games)
+        differ = [name for name in exact if mine[name] != theirs[name]]
+        differ += [name for name, limit in close.items() if None in (mine[name], theirs[name]) or abs(mine[name] - theirs[name]) > limit]
+        nodes = [report["NextManeuver"] or {} for report in (mine, theirs)]
+        if not nodes[0] or any(abs(nodes[0][part] - nodes[1].get(part, 0)) > 0.02 for part in ("Time", "Prograde")):
+            differ.append("NextManeuver")
+        amounts = [{r["Name"]: (r["Amount"], r["Capacity"]) for r in report["Resources"]} for report in (mine, theirs)]
+        if set(amounts[0]) != set(amounts[1]) or any(abs(amounts[0][n][i] - amounts[1][n][i]) > 0.02 * amounts[0][n][1] for n in amounts[0] for i in (0, 1)):
+            differ.append("Resources")
+        seen["differ"] = differ
+        return not differ
+
+    for scene in ("SPACECENTER", "TRACKSTATION"):
+        seen = {}
+        if scene == "TRACKSTATION":
+            pilot.send("throttle", 0.25)
+            pilot.send("maneuver", "change", 0, 250)
+            ground.send("scene", scene)
+            ground.until("tracking station", 60, lambda s: s["scene"] == scene)
+        try:
+            wait(f"both see the same numbers, {scene}", 20, same)
+        except TimeoutError as error:
+            raise TimeoutError(f"{error}: {json.dumps(seen)}") from None
+        there = seen[ground.name]
+        report = there["report"]
+        print(f"     {there['scene']}, loaded {there['loaded']}: { {k: v for k, v in report.items() if k != 'Resources'} }, "
+              f"{[(r['Name'], round(r['Amount']), round(r['Capacity'])) for r in report['Resources']]}")
+        if there["loaded"] or there["scene"] != scene or not report["Resources"] or not report["Crew"]:
+            raise AssertionError("this proves nothing")
+        ground.shot(f"mission{scene.lower()}", whole_screen=True)
+
+    to_space_center(pilot)
+    wait("nobody flies, so the list is empty", 20, lambda: ground.send("flights") == [], ground)
+    ground.send("openwindow", "MissionControl.MissionControlWindow", "false")
+
+
+def in_the_vab(game):
+    to_space_center(game)
+    game.send("editor")
+    game.until("editor", 90, lambda s: s["scene"] == "EDITOR")
+    wait("the editor is ready", 30, lambda: game.send("craft")["state"] == "st_podSelect", game)
+    time.sleep(2)
+
+
+def same_craft(games, what, expected=None, timeout=20):
+    """Waits until all have the same craft, with the expected number of parts, and nobody has a change that the others do not know."""
+    seen = []
+
+    def differences():
+        seen[:] = [game.send("craft") for game in games]
+        first, *others = seen
+        yield from (f"{len(first['parts'])} parts" for _ in range(1) if expected not in (None, len(first["parts"])))
+        for other in others:
+            yield from (f"{key}: {first[key]} / {other[key]}" for key in ("number", "name", "root") if first[key] != other[key])
+            yield from (f"only one has {part}" for part in first["parts"].keys() ^ other["parts"].keys())
+            for part in first["parts"].keys() & other["parts"].keys():
+                one, two = first["parts"][part], other["parts"][part]
+                yield from (f"{part} {key}: {one[key]} / {two[key]}" for key in ("parent", "nodes", "strut", "stage", "fuel") if one[key] != two[key])
+                if max(abs(a - b) for a, b in zip(one["position"], two["position"])) > 0.01:
+                    yield f"{part} is at {one['position']} / {two['position']}"
+
+    started = time.time()
+    try:
+        wait(what, timeout, lambda: not list(differences()))
+    except TimeoutError as error:
+        raise TimeoutError(f"{error}: {list(differences())[:8]}") from None
+    print(f"     {what}: {len(seen[0]['parts'])} parts, number {seen[0]['number']}, after {time.time() - started:.1f} s")
+    return seen[0]
+
+
+def click(game, button, verb, *args):
+    """Clicks on a button in the status window of LMP with the mouse. A game without graphics has no window and uses the verb."""
+    game.send("window", True)
+    game.send("click", button)
+    states = []
+
+    def clicked():
+        states.append(game.send("clicked"))
+        return any(end in states[-1] for end in ("clicked at", "not drawn", "no window"))
+    wait(f"{game.name} clicks on {button}", 180, clicked, game)
+    print(f"     {game.name} clicks on {button}: {states[-1]}")
+    if states[-1] == "no window":
+        game.send(verb, *args)
+    elif "clicked at" not in states[-1]:
+        raise AssertionError(f"{game.name} cannot click on {button}")
+
+
+def build_together(games):
+    """A and B build one craft in the VAB. Each sees the parts of the other, also when both place one at the same moment. Parts in the hand
+    of a player who goes come back, undo takes back own changes only, and the craft that B had before is still there. When A adds a part
+    that B's game does not have, B keeps the craft without it."""
+    first, second = games
+    names = [f"Player{game.name}" for game in games]
+    for game in games:
+        in_the_vab(game)
+
+    pod = first.send("partnew", "mk1pod.v2")
+    first.send("craftname", "Common")
+    tank = first.send("partnew", "fuelTankSmall")
+    first.send("partput", pod, "bottom", "top")
+    probe = second.send("partnew", "probeCoreCube")
+    second.send("partnew", "liquidEngine2.v2")
+    second.send("partput", probe, "bottom", "top")
+    own = f"Own {time.time():.0f}"
+    second.send("craftname", own)
+    time.sleep(1)
+    click(first, "Build together", "shareopen")
+    wait("B hears of it", 10, lambda: [c["players"] for c in second.send("craft")["shared"]] == [[names[0]]], second)
+    second.send("window", True)
+    second.shot("a craft to join", whole_screen=True)
+
+    blocked = second.install / "saves/LunaMultiplayer/Ships/VAB" / f"{own} (own).craft"
+    blocked.mkdir(parents=True)
+    click(second, "Join", "sharejoin", names[0])
+    wait("B stays out, because the own craft cannot be saved", 10, lambda: not second.send("craft")["building"], second)
+    kept = second.send("craft")
+    if len(kept["parts"]) != 2 or kept["name"] != own:
+        raise AssertionError(f"B lost the own craft: {kept}")
+    blocked.rmdir()
+    click(second, "Join", "sharejoin", names[0])
+    same_craft(games, "B has joined", 2)
+    joined = second.send("craft")
+    print(f"     B: crew {joined['crew']}, files {joined['files']}")
+    if not joined["crew"] or f"{own} (own)" not in joined["files"]:
+        raise AssertionError("the pod has no crew, or the craft that B had before is lost")
+
+    engine = second.send("partnew", "liquidEngine2.v2")
+    second.send("partput", tank, "bottom", "top")
+    same_craft(games, "B added an engine", 3)
+    first.send("partnew", "basicFin")
+    first.send("partput", tank, 0, 0)
+    before = same_craft(games, "A added a fin", 4)
+    time.sleep(12)
+    if same_craft(games, "nothing happens", 4)["number"] != before["number"]:
+        raise AssertionError("the games send each other changes that nobody made")
+
+    for game, angle in zip(games, (90, 180)):
+        game.send("partnew", "batteryPack")
+        game.send("partput", tank, angle, 0.2)
+    same_craft(games, "both added a battery at the same moment", 6)
+
+    for game in games:
+        game.send("partnew", "fuelTankSmallFlat")
+        game.send("partput", engine, "bottom", "top")
+    same_craft(games, "both put a tank on the same node", 7)
+    hands = [game.send("craft")["hand"] for game in games]
+    print(f"     in the hand: {hands}")
+    if sum(hand is not None for hand in hands) != 1:
+        raise AssertionError("the slower player has not got the part back")
+    slower, faster = sorted(games, key=lambda game: game.send("craft")["hand"] is None)
+    slower.send("partdelete")
+    time.sleep(2)
+
+    first.send("partmove", tank, 0, -0.5, 0)
+    second.send("partstrut", engine)
+    second.send("partfuel", tank, 0.25)
+    moved = same_craft(games, "A moved the tank while B changed two parts", 7)
+    if moved["parts"][engine]["strut"] == "Off" or moved["parts"][tank]["fuel"][0] > 90:
+        raise AssertionError("a setting of a part got lost")
+
+    slower.send("craftundo")
+    time.sleep(1)
+    same_craft(games, "one player took back the last own change")
+    print(f"     {slower.name} took it back, {faster.name} has the state "
+          f"{[(p, v['strut'], v['fuel'], v['position']) for p, v in faster.send('craft')['parts'].items() if p in (tank, engine)]}")
+
+    whole = same_craft(games, "before B picks up the engine", 7)
+    second.send("partpick", engine)
+    same_craft(games, "B has the engine in the hand", 5)
+    held = first.send("craft")["shared"][0]
+    print(f"     A reads: {held}")
+    if held["held"][held["players"].index(names[1])] != 2:
+        raise AssertionError("A does not know that B holds two parts")
+    second.send("disconnect")
+    wait("the parts of B are back", 15, lambda: first.send("craft")["parts"].keys() == whole["parts"].keys(), first)
+    main_menu(second)
+    join(second)
+    in_the_vab(second)
+    second.send("sharejoin", names[0])
+    back = same_craft(games, "B is there again", 7)
+    if back["parts"][engine]["position"] != whole["parts"][engine]["position"]:
+        raise AssertionError("the engine came back at another place")
+
+    second.send("partpick", engine)
+    same_craft(games, "B took the engine off", 5)
+    second.send("partput", tank, "bottom", "top")
+    same_craft(games, "B put the engine back", 7)
+
+    first.send("partroot", tank)
+    if same_craft(games, "A chose the tank as the root", 7)["root"] != tank:
+        raise AssertionError("the root is still the pod")
+    second.send("partroot", pod)
+    same_craft(games, "B chose the pod again", 7)
+
+    second.send("craftfails")
+    fin = first.send("partnew", "basicFin")
+    first.send("partput", tank, 300, 0)
+    wait("B does not take part any longer", 10, lambda: not second.send("craft")["building"], second)
+    alone = second.send("craft")
+    print(f"     B could not load the craft and has {len(alone['parts'])} parts, {alone['beside']} beside it")
+    if len(alone["parts"]) != 7 or alone["beside"] or alone["root"] != pod:
+        raise AssertionError("B has not got the own craft back")
+    second.send("sharejoin", names[0])
+    same_craft(games, "B is there again, after the failed load", 8)
+    first.send("partpick", fin)
+    first.send("partdelete")
+    same_craft(games, "A took the fin away", 7)
+
+    foreign = first.send("partnew", DLC_PART)
+    first.send("partput", tank, 45, 0)
+    wait("B does not take part any longer", 10, lambda: not second.send("craft")["building"], second)
+    alone = second.send("craft")
+    print(f"     a part that B does not have: B builds alone with {len(alone['parts'])} parts, together are {alone['shared'][0]['players']}")
+    if len(alone["parts"]) != 7:
+        raise AssertionError("B lost the craft")
+    first.send("partpick", foreign)
+    first.send("partdelete")
+    time.sleep(2)
+    second.send("sharejoin", names[0])
+    same_craft(games, "B is there again, after A took that part away", 7)
+    second.shot("same craft", whole_screen=True)
+
+    first.send("craftlaunch")
+    first.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+    crew = {k for v in first.send("dump")["vessels"] for k in v["crew"]}
+    alone = second.send("craft")
+    print(f"     A flies with {crew}; B has {len(alone['parts'])} parts and {alone['crew']}")
+    if len(alone["parts"]) != 7 or not alone["building"] or crew & set(alone["crew"]):
+        raise AssertionError("B lost the craft, or would launch the same kerbal")
+    second.send("craftnew")
+    wait("nobody builds together any longer", 10, lambda: not second.send("craft")["building"] and not second.send("craft")["shared"], second)
+
+
+def build_large(games):
+    """How long it takes until a change of a craft with 126 parts is there."""
+    first, second = games
+    in_the_vab(second)
+    to_space_center(first)
+    first.send("craftload", "VAB/Dynawing.craft")
+    first.until("editor", 90, lambda s: s["scene"] == "EDITOR")
+    wait("the craft is there", 60, lambda: len(first.send("craft")["parts"] or ()) == 126, first)
+    time.sleep(3)
+    first.send("shareopen")
+    wait("B hears of it", 20, lambda: second.send("craft")["shared"], second)
+    second.send("sharejoin", f"Player{first.name}")
+    large = same_craft(games, "B has joined", 126, 60)
+    for round in range(5):
+        for number, game in enumerate(games):
+            game.send("partnew", "batteryPack")
+            game.send("partput", large["root"], 40 * round + 20 * number, 0.1 * round)
+            same_craft(games, f"{game.name} added a part", 127 + 2 * round + number, 60)
+            print(f"     {game.name} looked for changes in {game.send('craft')['look']} ms")
+    number = first.send("craft")["number"]
+    time.sleep(15)
+    if same_craft(games, "nothing happens")["number"] != number:
+        raise AssertionError("the games send each other changes that nobody made")
+    for game in games:
+        print(f"     {game.name}: " + ", ".join(re.findall(r"common craft in (\d+ ms)", (game.log).read_text(errors="replace"))))
+
+
 STEAM_ID = {"A": 76561198000000001, "B": 76561198000000002}
 
 
@@ -4635,7 +5155,8 @@ SCENARIOS = {f.__name__: f for f in (
     fairings, hidden_craft, regroup, presets, same_mods, guests, burns_up, three_meet, three_on_foot, three_warp, three_docking,
     three_aboard, three_agencies, two_against_one, shared_milestones, late_meeting, assemblies, fast, goback, quicksave,
     quicksave_aboard, quicksave_alone, fasttime, goals, samekerbal, spacewalk, props, unheard, onekerbal, board_and_split, steam,
-    steam_password, steam_cold, host_without_lock, host, host_goes_back)}
+    steam_password, steam_cold, host_without_lock, host, host_goes_back, maneuvers, hidden_plan, markers, mission_control,
+    build_together, build_large)}
 
 
 def needed_players(name):

@@ -2,11 +2,15 @@ using Lidgren.Network;
 using LmpCommon;
 using LmpCommon.Aboard;
 using LmpCommon.Agency;
+using LmpCommon.Craft;
 using LmpCommon.Enums;
+using LmpCommon.Maneuvers;
+using LmpCommon.Markers;
 using LmpCommon.Logbook;
 using LmpCommon.Message;
 using LmpCommon.Message.Client;
 using LmpCommon.Message.Base;
+using LmpCommon.Message.Data.Editor;
 using LmpCommon.Message.Data.Aboard;
 using LmpCommon.Message.Data.Admin;
 using LmpCommon.Message.Data.Agency;
@@ -14,6 +18,7 @@ using LmpCommon.Message.Data.Chat;
 using LmpCommon.Message.Data.Handshake;
 using LmpCommon.Message.Data.Kerbal;
 using LmpCommon.Message.Data.Lock;
+using LmpCommon.Message.Data.Marker;
 using LmpCommon.Message.Data.Logbook;
 using LmpCommon.Message.Data.Quicksave;
 using LmpCommon.Quicksave;
@@ -82,9 +87,15 @@ internal sealed record ContractLockSnapshot(int Generation, string Player, bool 
 internal sealed record ContractsSnapshot(int Generation, IReadOnlyList<Guid> Contracts) : BotSnapshot(Generation);
 internal sealed record ProgressSnapshot(int Generation, string Kind) : BotSnapshot(Generation);
 internal sealed record MilestoneSnapshot(int Generation, string Id, string ConfigNodeText) : BotSnapshot(Generation);
+internal sealed record SharedCraftsSnapshot(int Generation, IReadOnlyList<SharedCraftInfo> Crafts) : BotSnapshot(Generation);
+internal sealed record SharedCraftSnapshot(int Generation, Guid Id, int Number, string Author, string Text) : BotSnapshot(Generation);
+internal sealed record BuilderLeftSnapshot(int Generation, string Player, bool Launched, IReadOnlyList<string> LostParts) : BotSnapshot(Generation);
 internal sealed record LocksSnapshot(int Generation, IReadOnlyList<string> Locks) : BotSnapshot(Generation);
 internal sealed record AvatarSnapshot(int Generation, string Kerbal, string Player, bool Taken) : BotSnapshot(Generation);
 internal sealed record AboardSnapshot(int Generation, Guid VesselId, string Player, string Kerbal, float X) : BotSnapshot(Generation);
+internal sealed record FlightPlanSnapshot(int Generation, Guid VesselId, IReadOnlyList<PlannedManeuver> Maneuvers) : BotSnapshot(Generation);
+internal sealed record MarkerRefusedSnapshot(int Generation, MarkerRefusal Reason) : BotSnapshot(Generation);
+internal sealed record MarkersSnapshot(int Generation, IReadOnlyList<SharedMarker> Markers) : BotSnapshot(Generation);
 internal sealed record MemorySnapshot(int Generation, string Players) : BotSnapshot(Generation);
 internal sealed record PropSnapshot(int Generation, Guid VesselId, string Player, uint Part, PropState State) : BotSnapshot(Generation);
 internal sealed record HatchSnapshot(int Generation, Guid VesselId, uint Part, bool Open) : BotSnapshot(Generation);
@@ -236,6 +247,29 @@ internal sealed class BotClient : IAsyncDisposable
         d.NumBytes = d.Data.Length;
         d.Details = null;
     });
+    public void OpenCraft(Guid craft, string text, bool sph = false) => Send<EditorCliMsg, EditorOpenMsgData>(d =>
+    {
+        Fill(d, craft, 0, text);
+        d.Sph = sph;
+    });
+    public void ChangeCraft(Guid craft, int number, string text, params string[] inHand) => Send<EditorCliMsg, EditorCraftMsgData>(d => Fill(d, craft, number, text, inHand));
+    public void HoldParts(Guid craft, params string[] inHand) => Send<EditorCliMsg, EditorHandMsgData>(d =>
+    {
+        d.CraftId = craft;
+        d.InHand = inHand;
+    });
+    public void JoinCraft(Guid craft) => Send<EditorCliMsg, EditorJoinMsgData>(d => d.CraftId = craft);
+    public void LeaveCraft(bool launched) => Send<EditorCliMsg, EditorLeaveMsgData>(d => d.Launched = launched);
+    public void RequestCrafts() => Send<EditorCliMsg, EditorListMsgData>(_ => { });
+    private void Fill(EditorCraftMsgData d, Guid craft, int number, string text, params string[] inHand)
+    {
+        d.CraftId = craft;
+        d.PlayerName = Name;
+        d.Number = number;
+        d.InHand = inHand;
+        d.Data = CraftText.Pack(text);
+        d.NumBytes = d.Data.Length;
+    }
     public void AcquireContractLock() => Send<LockCliMsg, LockAcquireMsgData>(d => { d.Lock = new LockDefinition(LockType.Contract, Name); d.Force = false; });
     public void LeaveAgency() => Send<AgencyCliMsg, AgencyLeaveMsgData>(_ => { });
     public void RequestSettings() => Send<SettingsCliMsg, SettingsRequestMsgData>(_ => { });
@@ -306,6 +340,10 @@ internal sealed class BotClient : IAsyncDisposable
         d.EconomyLaunchId = d.EconomyLaunchToken = d.EconomyParentVesselId = d.EconomySplitOperationId = d.TradeEntitlementId = Guid.Empty;
         d.EconomyManifestIndices = Array.Empty<int>(); d.EconomySplitParentData = Array.Empty<byte>(); d.EconomyEvaCrew = null; d.EconomyCargo = null;
     });
+    public void SendPlan(Guid vessel, params PlannedManeuver[] maneuvers) => Send<VesselCliMsg, VesselFlightPlanMsgData>(d => { d.VesselId = vessel; d.Maneuvers = maneuvers; });
+    public void RequestMarkers() => Send<MarkerCliMsg, MarkerRequestMsgData>(_ => { });
+    public void SetMarker(SharedMarker marker) => Send<MarkerCliMsg, MarkerSetMsgData>(d => d.Marker = marker);
+    public void RemoveMarker(Guid marker) => Send<MarkerCliMsg, MarkerRemoveMsgData>(d => d.MarkerId = marker);
     public void SendStatus(string status, string vessel) => Send<PlayerStatusCliMsg, PlayerStatusSetMsgData>(d =>
     {
         d.PlayerStatus.PlayerName = Name; d.PlayerStatus.StatusText = status; d.PlayerStatus.VesselText = vessel;
@@ -553,6 +591,9 @@ internal sealed class BotClient : IAsyncDisposable
         SettingsReplyMsgData d => new SettingsSnapshot(generation, d.AgencyHideCraft, d.AgencyCommNetPerAgency && d.AgencyCommNetOptIn, d.AgencyLaunchSitesPerAgency && d.AgencyClaimLaunchSites),
         ShareProgressContractsMsgData d => new ContractsSnapshot(generation, d.Contracts.Take(d.ContractCount).Select(c => c.ContractGuid).ToArray()),
         ShareProgressAchievementsMsgData d => new MilestoneSnapshot(generation, d.Id, Encoding.UTF8.GetString(d.Data, 0, d.NumBytes)),
+        EditorCraftMsgData d => new SharedCraftSnapshot(generation, d.CraftId, d.Number, d.PlayerName, CraftText.Unpack(d.Data, d.NumBytes)),
+        EditorListMsgData d => new SharedCraftsSnapshot(generation, d.Crafts),
+        EditorLeaveMsgData d => new BuilderLeftSnapshot(generation, d.PlayerName, d.Launched, d.LostParts),
         ShareProgressFundsMsgData _ => new ProgressSnapshot(generation, "funds"),
         ShareProgressScienceMsgData _ => new ProgressSnapshot(generation, "science"),
         ShareProgressReputationMsgData _ => new ProgressSnapshot(generation, "reputation"),
@@ -576,6 +617,9 @@ internal sealed class BotClient : IAsyncDisposable
         LockReleaseMsgData d when d.Lock.Type == LockType.Avatar => new AvatarSnapshot(generation, d.Lock.KerbalName, d.Lock.PlayerName, false),
         LockListReplyMsgData d => new LocksSnapshot(generation, Array.AsReadOnly(d.Locks.Take(d.LocksCount).Select(l => l.ToString()).ToArray())),
         AboardStateMsgData d => new AboardSnapshot(generation, d.VesselId, d.PlayerName, d.KerbalName, d.Position[0]),
+        VesselFlightPlanMsgData d => new FlightPlanSnapshot(generation, d.VesselId, Array.AsReadOnly(d.Maneuvers)),
+        MarkerRefusedMsgData d => new MarkerRefusedSnapshot(generation, d.Reason),
+        MarkerListMsgData d => new MarkersSnapshot(generation, Array.AsReadOnly(d.Markers)),
         AboardMemoryMsgData d => new MemorySnapshot(generation, string.Join(", ", d.Kerbals.Zip(d.Players, (kerbal, player) => $"{kerbal} was {player}"))),
         AboardPropMsgData d => new PropSnapshot(generation, d.VesselId, d.PlayerName, d.PartFlightId, d.State),
         AboardHatchMsgData d => new HatchSnapshot(generation, d.VesselId, d.PartFlightId, d.Open),

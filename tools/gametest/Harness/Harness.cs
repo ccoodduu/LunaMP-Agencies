@@ -25,7 +25,7 @@ namespace LmpTestHarness
     {
         private static readonly string Dir = Path.Combine(KSPUtil.ApplicationRootPath, "harness");
         private static readonly Dictionary<KeyBinding, (int FirstFrame, float Until)> Held = new Dictionary<KeyBinding, (int, float)>();
-        private readonly Dictionary<string, Func<string[], object>> _verbs = new Dictionary<string, Func<string[], object>>();
+        private readonly Verbs _verbs = new Verbs();
         private static readonly bool OnlyScreenshots = Environment.GetEnvironmentVariable("HARNESS_ONLY_SCREENSHOTS") == "1";
         private static readonly int ShotWidth = int.Parse(Environment.GetEnvironmentVariable("HARNESS_SHOT_WIDTH") ?? "1280");
         private float _nextPoll;
@@ -149,8 +149,22 @@ namespace LmpTestHarness
             _verbs["joinagency"] = AgencyCommands.Join;
             _verbs["acceptjoin"] = _ => AgencyCommands.AcceptJoin();
             _verbs["editor"] = _ => DlcCommands.Editor();
+            EditorCommands.Register(_verbs);
+            _verbs["click"] = a => MouseCommands.Click(this, string.Join(" ", a));
+            _verbs["clicked"] = _ => MouseCommands.State;
             _verbs["hiddenparts"] = _ => DlcCommands.HiddenParts();
             _verbs["refusedparts"] = _ => DlcCommands.RefusedParts();
+            _verbs["maneuver"] = PlanCommands.Plan;
+            _verbs["plans"] = _ => PlanCommands.State();
+            _verbs["map"] = PlanCommands.Map;
+            _verbs["target"] = PlanCommands.Target;
+            _verbs["marker"] = MarkerCommands.Marker;
+            _verbs["markers"] = _ => MarkerCommands.State();
+            _verbs["openwindow"] = OpenWindow;
+            _verbs["flight_report"] = MissionCommands.Report;
+            _verbs["flights"] = _ => MissionCommands.Flights();
+            _verbs["throttle"] = MissionCommands.Throttle;
+            _verbs["drain"] = MissionCommands.Drain;
             _verbs["logbook"] = _ => LogbookCommands.State();
             _verbs["goal"] = LogbookCommands.Goal;
             _verbs["logbookwindow"] = LogbookCommands.Window;
@@ -537,6 +551,16 @@ namespace LmpTestHarness
         }
 
         /// <summary>
+        /// Opens or closes one of LMP's windows, named without "LmpClient.Windows".
+        /// </summary>
+        private static object OpenWindow(string[] args)
+        {
+            var window = AccessTools.TypeByName("LmpClient.Windows." + args[0]);
+            AccessTools.Property(window, "Display").SetValue(AccessTools.Property(window, "Singleton").GetValue(null, null), bool.Parse(args[1]), null);
+            return null;
+        }
+
+        /// <summary>
         /// Points the camera at a vessel from the given distance.
         /// </summary>
         private static object Look(string[] args)
@@ -588,6 +612,20 @@ namespace LmpTestHarness
             {
                 if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null && !OnlyScreenshots) return true;
                 __result = new object[0].GetEnumerator();
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// The same for the pictures that KSP draws of a saved craft and of the part in the hand
+        /// </summary>
+        [HarmonyPatch(typeof(ShipConstruction), "RenderCamera")]
+        private static class NoPicturesWithoutGraphics
+        {
+            private static bool Prefix(int width, int height, ref Texture2D __result)
+            {
+                if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null) return true;
+                __result = new Texture2D(width, height, TextureFormat.ARGB32, false);
                 return false;
             }
         }

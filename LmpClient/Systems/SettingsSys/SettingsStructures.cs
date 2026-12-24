@@ -83,6 +83,7 @@ namespace LmpClient.Systems.SettingsSys
         public bool AgencySiteFlags { get; set; } = true;
         /// <summary>Show agency flags and colours in chat and the player list.</summary>
         public bool AgencyChatPlayerList { get; set; } = true;
+        public bool ShowMarkers { get; set; } = true;
         /// <summary>Show agency flags in the agency window (leaderboards, trade offers, bought designs).</summary>
         public bool AgencyWindowFlags { get; set; } = true;
 

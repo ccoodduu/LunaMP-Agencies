@@ -35,6 +35,7 @@ namespace LmpCommon.Message.Client
             [(ushort)VesselMessageType.Couple] = typeof(VesselCoupleMsgData),
             [(ushort)VesselMessageType.Undock] = typeof(VesselUndockMsgData),
             [(ushort)VesselMessageType.Eva] = typeof(VesselEvaMsgData),
+            [(ushort)VesselMessageType.FlightPlan] = typeof(VesselFlightPlanMsgData),
         };
 
         public override ClientMessageType MessageType => ClientMessageType.Vessel;
