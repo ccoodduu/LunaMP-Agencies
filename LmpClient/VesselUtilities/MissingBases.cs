@@ -88,12 +88,10 @@ namespace LmpClient.VesselUtilities
         {
             if (vessel.protoVessel == null || !vessel.mainBody.pqsController) return true;
             var ground = GroundHere(vessel);
-            var altitude = IsLifted(vessel, ground) ? vessel.protoVessel.altitude : vessel.altitude;
+            //When KSP loads a vessel that is below the ground of this game, it lifts the middle of it up to there
+            var altitude = Math.Abs(vessel.altitude - ground) < 0.01 ? vessel.protoVessel.altitude : vessel.altitude;
             return Math.Abs(altitude - vessel.heightFromTerrain - ground) < SameGround;
         }
-
-        /// <summary>When KSP loads a vessel that is below the ground of this game, it lifts the middle of it up to there</summary>
-        private static bool IsLifted(Vessel vessel, double ground) => Math.Abs(vessel.altitude - ground) < 0.01;
 
         private static double GroundHere(Vessel vessel) =>
             SurfaceHeight(vessel.mainBody.pqsController, vessel.mainBody.GetRelSurfaceNVector(vessel.latitude, vessel.longitude), true) - vessel.mainBody.Radius;
@@ -107,9 +105,10 @@ namespace LmpClient.VesselUtilities
             if (!KkLaunchSiteIntegration.IsInstalled || !vessel.loaded || vessel.situation != Vessel.Situations.LANDED || !vessel.mainBody.pqsController || IsMovedByOther(vessel.id)) return;
 
             const int scenery = 1 << 15;
-            var up = vessel.upAxis;
-            var isAbove = Physics.Raycast(vessel.vesselTransform.position, -(Vector3)up, out var below, 100, scenery) && below.distance - vessel.heightFromTerrain > SameGround;
-            if (!isAbove && !IsLifted(vessel, GroundHere(vessel))) return;
+            var position = vessel.vesselTransform.position;
+            var stoodOn = FlightGlobals.getAltitudeAtPos((Vector3d)position, vessel.mainBody) - vessel.heightFromTerrain;
+            var isAbove = Physics.Raycast(position, -(Vector3)vessel.upAxis, out var below, 100, scenery) && below.distance - vessel.heightFromTerrain > SameGround;
+            if (!isAbove && stoodOn > GroundHere(vessel) - 0.3) return;
 
             vessel.PQSminLevel = 0;
             vessel.skipGroundPositioning = false;
