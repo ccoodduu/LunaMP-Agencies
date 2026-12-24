@@ -5360,9 +5360,10 @@ def maneuvers(games):
     other.send("map", "true", 900)
     pilot.send("maneuver", "add", 600, 0, 0, 200)
     until("B sees the plan on the map", on_map)
+    # KSP makes the icon of the node a few frames after the line.
+    until("the node says what it is", lambda mine, theirs: any(
+        caption.startswith(f"True <b>Player{pilot.name} plans a maneuver</b>\n200.0 m/s\n") for caption in theirs["map"][ship]["captions"]))
     print(f"     {seen[other.name]['map'][ship]}")
-    if not any(caption.startswith(f"True <b>Player{pilot.name} plans a maneuver</b>\n200.0 m/s\n") for caption in seen[other.name]["map"][ship]["captions"]):
-        raise AssertionError("the node does not say what it is")
     pilot.send("maneuver", "add", 2400, 0, 30, 100)
     other.shot("maneuvers", whole_screen=True)
     pilot.send("maneuver", "drag", 5)
