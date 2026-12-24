@@ -27,6 +27,7 @@ import subprocess
 import sys
 import threading
 import time
+import uuid
 import zipfile
 from datetime import datetime
 from pathlib import Path
@@ -7300,6 +7301,153 @@ def other_mods(games):
     (game.run_dir / "patches.json").write_text(json.dumps(shared, indent=1))
 
 
+def cpu_times(process):
+    """Nanoseconds that each thread of a program has worked. Linux only."""
+    return {task.name: int((task / "schedstat").read_text().split()[0]) for task in Path(f"/proc/{process.pid}/task").iterdir()}
+
+
+def speed_of(games, what, seconds=20, detail=False):
+    """What a frame costs each of the players, all measured at the same time. Everything also goes to speed.json."""
+    for game in games:
+        game.send("speed", "detail", detail)
+    time.sleep(3)
+    for game in games:
+        game.send("speed", "start")
+    programs = {**{game.name: game.process for game in games}, "server": server.process}
+    before, started = {name: cpu_times(process) for name, process in programs.items()}, time.time()
+    time.sleep(seconds)
+    after, took = {name: cpu_times(process) for name, process in programs.items()}, time.time() - started
+    busy = {name: sorted((after[name][task] - before[name].get(task, 0) for task in after[name]), reverse=True) for name in programs}
+    seen = {game.name: game.send("speed", "stop") for game in games}
+    for name, cost in seen.items():
+        print(f"     {what}, {name}: {cost['mean']:.2f} ms per frame (median {cost['median']:.2f}, 1 % above {cost['slowest']:.1f}, longest {cost['longest']:.0f}), "
+              f"{cost['frames'] / cost['seconds']:.0f} frames and {cost['steps'] / cost['seconds']:.0f} steps per second, main thread {busy[name][0] / took / 1e7:.0f} %, "
+              f"garbage {cost['garbage'] / 1024:.1f} KB per frame ({cost['collections']} collections), sends {cost['sent'] / 1024:.1f} and receives "
+              f"{cost['received'] / 1024:.1f} KB/s", flush=True)
+        if detail:
+            print("       " + "\n       ".join(f"{us:8.1f} us {calls:6.2f} calls {bytes:8.0f} B, longest {longest:7.0f} us  {method}"
+                                               for method, (calls, us, longest, bytes) in list(cost["costs"].items())[:25]), flush=True)
+    server_memory = re.search(r"VmRSS:\s+(\d+)", Path(f"/proc/{server.process.pid}/status").read_text())
+    print(f"     {what}, server: {sum(busy['server']) / took / 1e7:.1f} % of a processor, {int(server_memory[1]) // 1024} MB", flush=True)
+    with (games[0].run_dir / "speed.json").open("a") as file:
+        file.write(json.dumps({"what": what, "detail": detail, "server": sum(busy["server"]) / took, "games": seen,
+                               "main": {game.name: busy[game.name][0] / took for game in games}}) + "\n")
+    for game in games:
+        if detail:
+            game.send("speed", "detail", False)
+    return seen
+
+
+SPEED_CRAFT = "VAB/Kerbal X.craft"  # 73 parts
+
+
+def speed_alone(games):
+    """What LMP costs somebody who flies alone, while B is at the space center: connected and in a game of KSP itself, in turns."""
+    game = games[0]
+    for _ in range(2):
+        to_orbit(game, 120, SPEED_CRAFT)
+        speed_of([game], "alone, connected")
+        game.send("disconnect")
+        main_menu(game)
+        game.send("localgame")
+        game.until("the space center of KSP itself", 60, lambda s: s["scene"] == "SPACECENTER" and s["sceneAge"] > 3)
+        game.send("launch", SPEED_CRAFT, "LaunchPad")
+        game.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+        wait("the vessel is on the ground", 60, lambda: not active(game)["packed"], game)
+        time.sleep(2)
+        game.send("orbit", 120)
+        wait("in orbit", 30, lambda: active(game)["situation"] == "ORBITING" and not active(game)["packed"], game)
+        speed_of([game], "alone, not connected")
+        game.send("scene", "MAINMENU")
+        game.until("main menu", 60, lambda s: s["scene"] == "MAINMENU")
+        time.sleep(3)
+        join(game)
+    to_orbit(game, 120, SPEED_CRAFT)
+    speed_of([game], "alone, connected", detail=True)
+
+
+def speed_station(games):
+    """A large vessel and a second player with a rocket beside it, 200 parts together."""
+    to_orbit(games[0], 120, "VAB/Dynawing.craft")
+    to_orbit(games[1], 120, SPEED_CRAFT)
+    speed_of(games, "each alone")
+    rendezvous(*games)
+    print(f"     parts: { {v['name']: v['parts'] for v in vessels(games[0]).values()} }")
+    speed_of(games, "together")
+    speed_of(games, "together again")
+    speed_of(games, "together", detail=True)
+
+
+def speed_ground(games):
+    """The same at the launch site, where the ground and the wheels work, too."""
+    launch(games[0], "VAB/Dynawing.craft", "LaunchPad")
+    launch(games[1], SPEED_CRAFT, "Runway")
+    speed_of(games, "on the ground")
+    speed_of(games, "on the ground", detail=True)
+
+
+@players(3)
+def speed_three(games):
+    """Three rockets close together in orbit."""
+    host = games[0]
+    for game in games:
+        to_orbit(game, 120, SPEED_CRAFT)
+    ships = {game.name: active(game)["id"] for game in games}
+    for guest, away in zip(games[1:], (60, -60)):
+        wait(f"{guest.name} knows A's vessel", 30, lambda: ships[host.name] in vessels(guest), guest)
+        guest.send("rendezvous", ships[host.name], away)
+    for game in games:
+        wait(f"{game.name} loads all three", 60, lambda: all(see(game, v) and see(game, v)["loaded"] and not see(game, v)["packed"] for v in ships.values()), game)
+    speed_of(games, "three together")
+    speed_of(games, "three together", detail=True)
+
+
+def many_vessels(count):
+    """Copies a vessel in the files of the server to other orbits. Only while the server is stopped."""
+    folder = server.data / "Universe/Vessels"
+    text = next(folder.glob("*.txt")).read_text()
+    for number in range(1, count):
+        name = str(uuid.uuid4())
+        copy = re.sub(r"(?m)^(\s*)pid = .*$", rf"\1pid = {name.replace('-', '')}", text, count=1)
+        copy = re.sub(r"(?m)^(\s*)persistentId = (\d+)$", lambda m: f"{m[1]}persistentId = {(int(m[2]) + number * 7919) % (1 << 32)}", copy)
+        copy = re.sub(r"(?m)^(\s*)SMA = .*$", rf"\1SMA = {750_000 + 10_000 * number}", copy, count=1)
+        copy = re.sub(r"(?m)^(\s*)crew = .*\n", "", copy)
+        (folder / f"{name}.txt").write_text(copy)
+
+
+def speed_hundred(games):
+    """A hundred vessels in the universe that nobody flies, and a player who flies alone."""
+    to_orbit(games[0], 120, SPEED_CRAFT)
+    speed_of(games, "one vessel")
+    server.quit()
+    many_vessels(100)
+    server.start()
+    for game in games:
+        main_menu(game)
+        join(game)
+    to_orbit(games[0], 120, SPEED_CRAFT)
+    wait("A knows them all", 60, lambda: len(vessels(games[0])) > 100, games[0])
+    speed_of(games, "a hundred vessels")
+    speed_of(games, "a hundred vessels", detail=True)
+
+
+def speed_voice(games):
+    """Two rockets close together, silent and while A talks."""
+    for game in games:
+        to_orbit(game, 120, SPEED_CRAFT)
+    rendezvous(*games)
+    speed_of(games, "voice off")
+    try:
+        voice_on(games)
+        speed_of(games, "voice on, silent")
+        games[0].send("voice", "talk", True)
+        speed_of(games, "A talks")
+        speed_of(games, "A talks", detail=True)
+    finally:
+        games[0].send("voice", "talk", False)
+        voice_off(games)
+
+
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, rejoin, restart, warp, bases,
     sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
@@ -7311,7 +7459,8 @@ SCENARIOS = {f.__name__: f for f in (
     mission_control, build_together, build_large, own_sites, pad_in_use, pad_is_free_again, host_updates, voice, voice_aboard, voice_agencies, hatch,
     three_hatch, experiments, board_docked, board_docked_to, board_refused, board_dropped, roles, revert_to_editor,
     revert_to_launch, revert_beside, revert_with_tooling, doors, buildings, buildings_unpaid, leave_buildings, while_in_vab,
-    stolen_thread, languages, danish, danish_together, danish_agencies, other_mods)}
+    stolen_thread, languages, danish, danish_together, danish_agencies, other_mods, speed_alone, speed_station,
+    speed_ground, speed_three, speed_hundred, speed_voice)}
 
 
 def needed_players(name):
