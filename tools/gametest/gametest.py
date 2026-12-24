@@ -1261,10 +1261,17 @@ def undock_at_once(games):
             transfer(host, games, seats)
         else:
             host.send(busy_with)
+        guest.send("latesplits", 1)  # the new vessel must wait for the undocking, or it is there twice
         host.send("undock")
         apart = agree(games, "both see two vessels", 30, two_vessels)
         if total(apart) != total(before):
             raise AssertionError(f"{before} became {apart}")
+        time.sleep(1.5)
+        guest.send("latesplits", 0)
+        for game in games:
+            loaded = [v["id"] for v in game.send("dump")["vessels"]]
+            if len(loaded) != 2:
+                raise AssertionError(f"{game.name} has {len(loaded)} vessels: {loaded}")
         own, = set(apart) - {station}
         host.send("retreat", own, 30)
         wait("the passenger follows the own vessel and controls it", 30,
@@ -5188,11 +5195,38 @@ def shared_milestones(games):
         raise AssertionError("\n       ".join(["", *faults]))
 
 
+def turn_the_planet(games):
+    """Turns the planet by 90 to 270 degrees in the world of each game. Near the ground KSP turns the sky instead, so that only happens in
+    space, and the angle is what the scenarios before left."""
+    def off(angle):
+        return abs(angle % 360 - 180)
+
+    planets = {game: game.send("planet") for game in games}
+    wrong = {game: angle for game, (angle, _) in planets.items() if off(angle) > 80}
+    if not wrong:
+        return
+    for game in wrong:
+        to_orbit(game, 3000)
+    wrong = {game: game.send("planet")[0] for game in wrong}
+    turn = min(range(360), key=lambda more: max(off(angle + more) for angle in wrong.values()))
+    asker, *others = sorted(games, key=lambda game: game not in wrong)
+    asker.send("warpto", asker.send("clock")["ut"] + turn / 360 * planets[asker][1])
+    for other in others:
+        wait(f"{other.name} is asked for the warp", 5, lambda: other.send("clock")["state"] == "Proposed", other)
+        other.send("rate", 1)
+    wait("the planet has turned", 120, lambda: all(g.send("clock")["notice"] == "Arrived" and g.send("clock")["index"] == 0 for g in games))
+    for game in wrong:
+        to_space_center(game)
+    now = {game.name: round(game.send("planet")[0] % 360) for game in games}
+    print(f"     the planet was turned by {({game.name: round(angle % 360) for game, (angle, _) in planets.items()})} degrees, now {now}")
+
+
 def fast(games):
     """A's rocket flies level at 300 m/s, drops its booster on the way back, and then flies at 100 m/s with A's kerbal on the ladder. B is
     on foot at the space center, with a clock that is more than 2 s behind. B sees everything move as far in every frame as it should, and
     what belongs together stay together."""
     pilot, watcher = games
+    turn_the_planet(games)
     launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad")
     walk_from_space_center([watcher])
     rocket = active(pilot)["id"]

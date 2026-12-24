@@ -60,6 +60,7 @@ namespace LmpTestHarness
             _verbs["stumble"] = _ => { var eva = FlightGlobals.ActiveVessel.evaController; eva.fsm.RunEvent(eva.On_stumble); return null; };
             _verbs["track"] = MotionRecorder.Track;
             _verbs["tracked"] = _ => MotionRecorder.Tracked();
+            _verbs["planet"] = _ => new[] { FlightGlobals.GetHomeBody().directRotAngle, FlightGlobals.GetHomeBody().rotationPeriod };
             _verbs["cruise"] = MotionRecorder.Cruise;
             _verbs["freeze"] = MotionRecorder.Freeze;
             _verbs["record"] = _ => { EvaRecorder.Clear(); return null; };
@@ -125,6 +126,7 @@ namespace LmpTestHarness
             _verbs["losepart"] = AtOnceCommands.LosePart;
             _verbs["standupandsitdown"] = AtOnceCommands.StandUpAndSitDown;
             _verbs["walkas"] = AtOnceCommands.WalkAs;
+            _verbs["latesplits"] = AtOnceCommands.LateSplits;
             _verbs["standstill"] = AtOnceCommands.StandStill;
             _verbs["wrongwalker"] = AtOnceCommands.WrongWalker;
             _verbs["mun"] = AtOnceCommands.Mun;
