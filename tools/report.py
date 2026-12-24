@@ -19,10 +19,11 @@ from pathlib import Path
 LARGEST_FILE = 64 << 20  # a part comes from another computer and could be made to fill the disk
 PAUSE = 5  # a game writes a line every second, so it stood still when there is none for longer
 HALF_DAY = timedelta(hours=12)
+BEFORE = ", session before"
 LINE = re.compile(r"\[(?:(LOG|WRN|ERR|EXC|ASR) )?(\d\d)[:.](\d\d)[:.](\d\d)(?:\.(\d{3}))?\](?:\[(\w+)\]:)? ?(.*)")
 TIME = re.compile(r"(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}) ([+-])(\d\d):(\d\d)")
 CONNECTION = re.compile(r"New client Connection|handshake|[Dd]isconnect|Connection end|Connected to|Connecting to|connection timeout|Connection lost|"
-                        r"timed? ?out|Online Players|Server is shutting down|All systems up|did not end properly", re.I)
+                        r"timed? ?out|Server is shutting down|All systems up|did not end properly", re.I)
 NOISE = re.compile(r"\[HEARTBEAT\]|\[LMP-DIAG\]")
 
 Entry = collections.namedtuple("Entry", "time source kind text")
@@ -67,9 +68,11 @@ class Part:
     def value(self, name):
         return next((line[len(name) + 2:] for line in self.about if line.startswith(name + ": ")), "")
 
-    def entries(self, file, until):
-        """The lines of a log in the time of the server. A line without a time belongs to the one before. The log has no dates, so they are counted
-        back from the moment when it ended."""
+    def entries(self, file):
+        """The lines of a log in the time of the server. A line without a time belongs to the one before. They have no dates. The copy of KSP's log says
+        in its first line when it began, and the one of the server ended when the report was made. From there each line is near the next."""
+        began = re.match(r"LMP's copy of KSP.log\. ([\d-]+ [\d:]+) ([+-]\d\d:\d\d)", self.text(file))
+        near = (parse_time(f"{began[1]}.000 {began[2]}")[0] if began else self.made) + self.zone
         found = []
         for line in self.text(file).splitlines():
             match = LINE.match(line)
@@ -78,28 +81,20 @@ class Part:
                 found.append([clock, match[1] or match[6] or "", match[7]])
             elif found:
                 found[-1][2] += "\n" + line
-        day = until + self.zone
+        source = self.name + (BEFORE if file.startswith("last-") else "")
         entries = []
-        for clock, kind, text in reversed(found):
-            time = day.replace(hour=0, minute=0, second=0, microsecond=0) + clock
-            if time - day > HALF_DAY:
-                time -= timedelta(days=1)
-            day = time
-            entries.append(Entry(time - self.zone + timedelta(seconds=self.ahead), self.name, kind, text))
-        return entries[::-1]
-
-
-def session_before(part):
-    """The log of the session before ended when somebody started the game again, or earlier."""
-    began = re.search(r"[\d-]+ [\d:]+ [+-]\d\d:\d\d", part.text("KSP.log").split("\n", 1)[0])
-    return parse_time(began[0].replace(" +", ".000 +").replace(" -", ".000 -"))[0] if began else part.made
+        for clock, kind, text in found if began else reversed(found):
+            time = near.replace(hour=0, minute=0, second=0, microsecond=0) + clock
+            time += timedelta(days=(near - time > HALF_DAY) - (time - near > HALF_DAY))
+            near = time
+            entries.append(Entry(time - self.zone + timedelta(seconds=self.ahead), source, kind, text))
+        return entries if began else entries[::-1]
 
 
 def pauses(entries):
     """Where a game wrote nothing, not even its heartbeat"""
-    beats = [e for e in entries if e.source != "server"]
-    started = next((e.time for e in beats if "[HEARTBEAT]" in e.text), None)
-    for before, after in itertools.pairwise(beats):
+    started = next((e.time for e in entries if "[HEARTBEAT]" in e.text), None)
+    for before, after in itertools.pairwise(entries):
         seconds = (after.time - before.time).total_seconds()
         if started and before.time >= started and seconds > PAUSE:
             yield before.time, seconds
@@ -149,14 +144,14 @@ def overview(cover, parts, timeline):
         yield "\n--- plugins that differ"
         for plugin, found in mods:
             yield f"  {plugin}: " + "; ".join(f"{name} {what[:40]}" for name, what in found.items())
-    for part in parts:
-        entries = [e for e in timeline if e.source == part.name]
+    for source in sorted({e.source for e in timeline}):
+        entries = [e for e in timeline if e.source == source]
         if found := faults(entries):
-            yield f"\n--- exceptions and errors of {part.name}, the same ones together"
+            yield f"\n--- exceptions and errors of {source}, the same ones together"
             for first, last, count in found:
                 yield f"  {clock(first.time)}{f' to {clock(last)}, {count} times' if count > 1 else ''}  {shorten(first.text, 4)}"
         if found := list(pauses(entries)):
-            yield f"\n--- {part.name} stood still"
+            yield f"\n--- {source} stood still"
             yield from (f"  {clock(time)}  for {seconds:.0f} s" for time, seconds in found)
     yield "\n--- connections"
     for entry in timeline:
@@ -182,11 +177,8 @@ def open_report(path):
     for part in parts:
         if not part.made:
             continue
-        logs = [("server.log", part.made)] if part.is_server else [("KSP.log", part.made)]
-        if "last-KSP.log" in part.files:
-            logs.append(("last-KSP.log", session_before(part)))
-        for log, until in logs:
-            timeline += part.entries(log, until)
+        for log in ("server.log", "KSP.log", "last-KSP.log"):
+            timeline += part.entries(log)
     return files.get("report.txt", b"").decode("utf-8", "replace"), parts, sorted(timeline, key=lambda e: e.time)
 
 

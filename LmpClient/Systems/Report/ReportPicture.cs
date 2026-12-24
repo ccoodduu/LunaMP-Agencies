@@ -1,3 +1,4 @@
+using LmpClient.Windows.Chat;
 using System;
 using System.Collections;
 using UnityEngine;
@@ -22,7 +23,15 @@ namespace LmpClient.Systems.Report
                 yield break;
             }
 
+            // Somebody may not want the chat in reports. New messages are also shown for some seconds in the upper left corner.
+            var chat = ChatWindow.Singleton.Display;
+            var messages = ScreenMessages.Instance == null || ScreenMessages.Instance.upperLeft == null ? null : ScreenMessages.Instance.upperLeft.gameObject;
+            ChatWindow.Singleton.Display = false;
+            if (messages != null) messages.SetActive(false);
+            yield return null;
             yield return new WaitForEndOfFrame();
+            ChatWindow.Singleton.Display = chat;
+            if (messages != null) messages.SetActive(true);
             byte[] picture = null;
             try
             {

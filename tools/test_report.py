@@ -24,7 +24,7 @@ ANNA = {
     "about.txt": "part of: the game of Anna\ntime: 2026-12-27 00:58:50.000 +01:00\nbuild: v1, x\nclock of the server is ahead by: 90.000 s\n",
     "KSP.log": "LMP's copy of KSP.log. 2026-12-27 00:58:00 +01:00\n[LOG 00:58:29.000] [LMP][HEARTBEAT] tick\n[EXC 00:58:33.500] NullReferenceException: 7\n\tC.D ()\n"
                "[EXC 00:58:34.500] NullReferenceException: 8\n\tC.D ()\n[LOG 00:58:49.000] [LMP]: The game goes on\n",
-    "last-KSP.log": "[LOG 00:10:00.000] the last words\n",
+    "last-KSP.log": "LMP's copy of KSP.log. 2026-12-25 23:59:59 +01:00\n[LOG 23:59:50.000] Log initiated\n[LOG 00:10:00.000] the last words\n",
     "mods.txt": "ReStock\nX/x.dll, version 1.0, abc\nY/y.dll, version 2.0, abc\n"}
 BOB = {
     "about.txt": "part of: the game of Bob\ntime: 2026-12-27 00:00:20.000 +00:00\nbuild: v1, x\nTHE GAME HANGS: it did not answer\n",
@@ -42,10 +42,10 @@ class ReportTest(unittest.TestCase):
     def test_all_logs_are_in_the_time_of_the_server(self):
         _, _, timeline = report.open_report(self.path)
         self.assertEqual([
-            ("26 23:11:30", "game Anna"), ("26 23:59:58", "server"), ("26 23:59:59", "game Anna"), ("27 00:00:03", "game Bob"), ("27 00:00:03", "game Anna"),
+            ("25 23:01:20", "game Anna, session before"), ("25 23:11:30", "game Anna, session before"), ("26 23:59:58", "server"), ("26 23:59:59", "game Anna"), ("27 00:00:03", "game Bob"), ("27 00:00:03", "game Anna"),
             ("27 00:00:04", "game Anna"), ("27 00:00:05", "server"), ("27 00:00:09", "server"), ("27 00:00:19", "game Anna")],
             [(f"{e.time:%d %H:%M:%S}", e.source) for e in timeline])
-        self.assertEqual("Something\n   at A.B()", timeline[6].text)
+        self.assertEqual("Something\n   at A.B()", timeline[7].text)
 
     def test_the_overview_says_what_went_wrong(self):
         text = "\n".join(report.overview(*report.open_report(self.path)))

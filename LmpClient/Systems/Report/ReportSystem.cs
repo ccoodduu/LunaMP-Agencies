@@ -345,20 +345,18 @@ namespace LmpClient.Systems.Report
 
         private void Write(string text, ReportInbox inbox)
         {
+            // From here on it is only for this thread, and the window does not have to wait for the disk.
+            lock (_lock) _inbox = null;
             Directory.CreateDirectory(Folder);
             var path = CommonUtil.CombinePaths(Folder, ReportFile.Name(DateTime.Now));
-            lock (_lock)
+            using (var zip = GameReportPart.NewZip())
             {
-                using (var zip = GameReportPart.NewZip())
-                {
-                    foreach (var file in ReportFile.Bind(inbox, Me, text)) zip.AddEntry(file.Key, file.Value);
-                    zip.Save(path);
-                }
-
-                Missing = inbox.Owners.Where(o => inbox.StateOf(o) != ReportPartState.Complete)
-                    .Select(o => string.Format(WhyMissing(inbox.StateOf(o)), o == ReportInbox.Server ? Text.Server : o)).ToArray();
+                foreach (var file in ReportFile.Bind(inbox, Me, text)) zip.AddEntry(file.Key, file.Value);
+                zip.Save(path);
             }
 
+            Missing = inbox.Owners.Where(o => inbox.StateOf(o) != ReportPartState.Complete)
+                .Select(o => string.Format(WhyMissing(inbox.StateOf(o)), o == ReportInbox.Server ? Text.Server : o)).ToArray();
             File = path;
             LunaLog.Log($"[LMP]: The report is ready: {path}, {new FileInfo(path).Length >> 10} KB. Missing: {string.Join(" ", Missing)}");
             Finish(ReportStep.Ready, "");

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 
 namespace LmpCommon.Report
@@ -110,7 +111,12 @@ namespace LmpCommon.Report
         public byte[] PartOf(string owner)
         {
             var part = _parts[owner];
-            return part.State == ReportPartState.Complete ? part.Pieces.SelectMany(p => p).ToArray() : null;
+            if (part.State != ReportPartState.Complete) return null;
+            using (var whole = new MemoryStream())
+            {
+                foreach (var piece in part.Pieces) whole.Write(piece, 0, piece.Length);
+                return whole.ToArray();
+            }
         }
     }
 }
