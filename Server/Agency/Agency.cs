@@ -16,6 +16,8 @@ namespace Server.Agency
     public class Agency
     {
         public readonly object Lock = new object();
+        /// <summary>See <see cref="AgencyCareer"/>. Take it before all other locks</summary>
+        public readonly object CareerLock = new object();
 
         public Guid Id;
         public string Name = string.Empty;

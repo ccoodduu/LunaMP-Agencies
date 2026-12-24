@@ -11,6 +11,8 @@ namespace LmpClient.Systems.ShareReputation
 
         private float _lastReputation;
 
+        public SharedCurrency Shared { get; } = new SharedCurrency();
+
         //This queue system is not used because we use one big queue in ShareCareerSystem for this system.
         protected override bool ShareSystemReady => true;
 
@@ -19,6 +21,7 @@ namespace LmpClient.Systems.ShareReputation
         protected override void OnEnabled()
         {
             base.OnEnabled();
+            Shared.Reset();
 
             if (!CurrentGameModeIsRelevant) return;
             GameEvents.OnReputationChanged.Add(ShareReputationEvents.ReputationChanged);
@@ -45,6 +48,9 @@ namespace LmpClient.Systems.ShareReputation
             base.RestoreState();
             Reputation.Instance.SetReputation(_lastReputation, TransactionReasons.None);
         }
+
+        public float Loaded(float saved) => (float)Shared.Loaded(saved, Enabled && CurrentGameModeIsRelevant,
+            -Reputation.RepRange);
 
         public void SetReputationWithoutTriggeringEvent(float reputation)
         {

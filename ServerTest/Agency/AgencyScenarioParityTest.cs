@@ -153,6 +153,22 @@ namespace ServerTest.Agency
             Assert.AreEqual("12000", Milestone(agency, "RecordsAltitude").GetValue("record").Value);
         }
 
+        /// <summary>
+        /// KSP stops reading at a part that it does not know, and a count of zero makes a part free.
+        /// </summary>
+        [TestMethod]
+        public void ExperimentalPartsOfAnOlderServerAreCleanedUp()
+        {
+            void Load(string parts) => AgencyScenarioStore.AddOrUpdate(agency, "ResearchAndDevelopment",
+                new ConfigNode("name = ResearchAndDevelopment\nsci = 5\nExpParts\n{\n" + parts + "}\n") { Name = "ResearchAndDevelopment" });
+
+            Load("dummyPart = 0\n");
+            Assert.IsFalse(AgencyScenarioStore.GetOrNull(agency, "ResearchAndDevelopment").ToString().Contains("ExpParts"));
+            Load("dummyPart = 0\nliquidEngine = 2\nsolidBooster.v2 = 0\n");
+            var left = AgencyScenarioStore.GetOrNull(agency, "ResearchAndDevelopment").GetNode("ExpParts").Value.GetAllValues().Single();
+            Assert.AreEqual(("liquidEngine", "2"), (left.Key, left.Value));
+        }
+
         private static void Report(Guid agency, string id, string text)
         {
             var milestone = (ShareProgressAchievementsMsgData)Activator.CreateInstance(typeof(ShareProgressAchievementsMsgData), true);

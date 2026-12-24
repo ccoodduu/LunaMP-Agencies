@@ -51,7 +51,7 @@ public class RevertTest
         var before = await anna.UniversalTimeAsync(token);
         anna.SendKerbal("Jeb Kerman", Kerbal("Assigned"));
         anna.UploadVessel(vessel, AgencyVesselOwnershipTest.FixtureVessel(vessel, "Kerbal X", 1001));
-        anna.SendFunds(funds - 5000, "VesselRollout");
+        anna.SendFunds(-5000, "VesselRollout");
         await bob.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == vessel, token);
         await bob.WaitForAsync<KerbalProtoSnapshot>(s => s.Kerbal.ConfigNodeText.Contains("Assigned"), token);
 
@@ -133,7 +133,7 @@ public class RevertTest
         Assert.AreEqual(0, Points(server, "launch of Third").Length, "Jeb is gone, and there is no vessel");
         anna.UploadVessel(vessel, AgencyVesselOwnershipTest.FixtureVessel(vessel, "Kerbal X", 1001));
         await bob.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == vessel, token);
-        anna.SendFunds(funds - 5000, "VesselRollout");
+        anna.SendFunds(-5000, "VesselRollout");
         var third = await PointAsync("launch of Third by Bob");
         Assert.IsTrue(IsIn(third, "Jeb Kerman", "state = Assigned") && IsIn(third, "Funding", $"funds = {funds - 5000}") && IsIn(third, vessel.ToString(), "name = Kerbal X"));
 
@@ -146,7 +146,7 @@ public class RevertTest
         vessel = Guid.NewGuid();
         await Task.Delay(1000, token);
         anna.UploadVessel(vessel, AgencyVesselOwnershipTest.FixtureVessel(vessel, "Kerbal Y", 2001));
-        anna.SendFunds(funds - 6000, "VesselRollout");
+        anna.SendFunds(-1000, "VesselRollout");
         var quicksave = await PointAsync("quicksave by Bob");
         Assert.IsTrue(IsIn(quicksave, "Bob Kerman", "state = Assigned") && IsIn(quicksave, "Funding", $"funds = {funds - 6000}") && IsIn(quicksave, vessel.ToString(), "name = Kerbal Y"));
 

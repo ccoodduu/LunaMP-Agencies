@@ -6,10 +6,12 @@ namespace LmpClient.Systems.ShareReputation
     {
         public void ReputationChanged(float reputation, TransactionReasons reason)
         {
-            if (System.IgnoreEvents) return;
+            var change = (float)System.Shared.ChangedTo(reputation);
+            if (System.IgnoreEvents || change == 0) return;
 
             LunaLog.Log($"Reputation changed to: {reputation} reason: {reason}");
-            System.MessageSender.SendReputationMsg(reputation, reason.ToString());
+            System.Shared.Sent(change);
+            System.MessageSender.SendReputationMsg(reputation, change, reason.ToString());
         }
     }
 }

@@ -22,17 +22,18 @@ namespace LmpClient.Systems.ShareFunds
             {
                 LmpClient.Diagnostics.PlaytestDiagnostics.Write("client.funds.queued", () => $"funds={data.Funds}", traffic: true);
                 var funds = data.Funds; //create a copy of the funds value so it will not change in the future.
+                var counted = data.Counted;
                 LunaLog.Log($"Queue FundsUpdate with: {funds}");
                 ShareCareerSystem.Singleton.QueueAction(() =>
                 {
-                    FundsUpdate(funds);
+                    FundsUpdate(funds, counted);
                 });
             }
         }
 
-        private static void FundsUpdate(double funds)
+        private static void FundsUpdate(double funds, int counted)
         {
-            System.SetFundsWithoutTriggeringEvent(funds);
+            System.SetFundsWithoutTriggeringEvent(System.Shared.Answered(funds, counted));
             LunaLog.Log($"FundsUpdate received - funds changed to: {funds}");
         }
     }

@@ -60,6 +60,11 @@ namespace Server.Client
         public Guid AgencyId { get; set; } = Guid.Empty;
 
         /// <summary>
+        /// How many changes of the funds, science and reputation of the agency came from this player, see docs/design/shared-funds.md.
+        /// </summary>
+        public int FundsChanges, ScienceChanges, ReputationChanges;
+
+        /// <summary>
         /// The player turned voice on, so what the others say is sent there.
         /// </summary>
         public bool HasVoice { get; set; }

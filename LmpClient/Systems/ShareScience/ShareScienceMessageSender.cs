@@ -14,11 +14,13 @@ namespace LmpClient.Systems.ShareScience
             TaskFactory.StartNew(() => NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<ShareProgressCliMsg>(msg)));
         }
 
-        public void SendScienceMessage(float science, string reason)
+        public void SendScienceMessage(float science, float change, string reason)
         {
             var msgData = NetworkMain.CliMsgFactory.CreateNewMessageData<ShareProgressScienceMsgData>();
             msgData.Science = science;
             msgData.Reason = reason;
+            msgData.Change = change;
+            msgData.Counted = 0;
             System.MessageSender.SendMessage(msgData);
             LunaLog.Log($"Science changed to: {science} with reason: {reason}");
         }

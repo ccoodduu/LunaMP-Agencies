@@ -87,7 +87,7 @@ internal sealed record ScenarioSnapshot(int Generation, IReadOnlyDictionary<stri
 internal sealed record SettingsSnapshot(int Generation, bool HideCraft, bool RelaysNeedAgreement, bool ClaimLaunchSites, bool CanRevert, GameDifficulty Difficulty) : BotSnapshot(Generation);
 internal sealed record ContractLockSnapshot(int Generation, string Player, bool Held) : BotSnapshot(Generation);
 internal sealed record ContractsSnapshot(int Generation, IReadOnlyList<Guid> Contracts) : BotSnapshot(Generation);
-internal sealed record ProgressSnapshot(int Generation, string Kind) : BotSnapshot(Generation);
+internal sealed record ProgressSnapshot(int Generation, string Kind, double Total = 0, int Counted = 0) : BotSnapshot(Generation);
 internal sealed record MilestoneSnapshot(int Generation, string Id, string ConfigNodeText) : BotSnapshot(Generation);
 internal sealed record SharedCraftsSnapshot(int Generation, IReadOnlyList<SharedCraftInfo> Crafts) : BotSnapshot(Generation);
 internal sealed record SharedCraftSnapshot(int Generation, Guid Id, int Number, string Author, string Text) : BotSnapshot(Generation);
@@ -247,7 +247,7 @@ internal sealed class BotClient : IAsyncDisposable
         d.ScienceSubject = new ScienceSubjectInfo { Id = id, Data = bytes, NumBytes = bytes.Length };
     });
     public IReadOnlyList<Guid> UnreadContracts { get { lock (_gate) { ThrowIfFaulted(); return _pending.OfType<ContractsSnapshot>().SelectMany(c => c.Contracts).ToArray(); } } }
-    public void SendFunds(double funds, string reason = "Headless") => Send<ShareProgressCliMsg, ShareProgressFundsMsgData>(d => { d.Funds = funds; d.Reason = reason; });
+    public void SendFunds(double change, string reason = "Headless") => Send<ShareProgressCliMsg, ShareProgressFundsMsgData>(d => { d.Change = change; d.Reason = reason; });
     public void SendMilestone(string id, string text) => Send<ShareProgressCliMsg, ShareProgressAchievementsMsgData>(d =>
     {
         d.Id = id;
@@ -255,6 +255,13 @@ internal sealed class BotClient : IAsyncDisposable
         d.NumBytes = d.Data.Length;
         d.Details = null;
     });
+    public void UpgradeBuilding(string id, int level, float part) => Send<ShareProgressCliMsg, ShareProgressFacilityUpgradeMsgData>(d => { d.FacilityId = id; d.Level = level; d.NormLevel = part; });
+    public void SendStrategy(string name, string text) => Send<ShareProgressCliMsg, ShareProgressStrategyMsgData>(d =>
+    {
+        var bytes = Encoding.UTF8.GetBytes(text);
+        d.Strategy = new StrategyInfo { Name = name, Data = bytes, NumBytes = bytes.Length };
+    });
+    public void SendExperimentalPart(string part, int count) => Send<ShareProgressCliMsg, ShareProgressExperimentalPartMsgData>(d => { d.PartName = part; d.Count = count; });
     public void OpenCraft(Guid craft, string text, bool sph = false) => Send<EditorCliMsg, EditorOpenMsgData>(d =>
     {
         Fill(d, craft, 0, text);
@@ -618,9 +625,12 @@ internal sealed class BotClient : IAsyncDisposable
         EditorCraftMsgData d => new SharedCraftSnapshot(generation, d.CraftId, d.Number, d.PlayerName, CraftText.Unpack(d.Data, d.NumBytes)),
         EditorListMsgData d => new SharedCraftsSnapshot(generation, d.Crafts),
         EditorLeaveMsgData d => new BuilderLeftSnapshot(generation, d.PlayerName, d.Launched, d.LostParts),
-        ShareProgressFundsMsgData _ => new ProgressSnapshot(generation, "funds"),
+        ShareProgressFundsMsgData d => new ProgressSnapshot(generation, "funds", d.Funds, d.Counted),
         ShareProgressScienceMsgData _ => new ProgressSnapshot(generation, "science"),
         ShareProgressReputationMsgData _ => new ProgressSnapshot(generation, "reputation"),
+        ShareProgressFacilityUpgradeMsgData _ => new ProgressSnapshot(generation, "building"),
+        ShareProgressStrategyMsgData _ => new ProgressSnapshot(generation, "strategy"),
+        ShareProgressExperimentalPartMsgData _ => new ProgressSnapshot(generation, "experimental part"),
         AdminReplyMsgData d => new AdminReplySnapshot(generation, d.Response),
         VoiceSoundMsgData d => new VoiceSnapshot(generation, d.PlayerName, d.Number, d.Frames),
         LogbookGoalsMsgData d => new GoalsSnapshot(generation, d.Goals),

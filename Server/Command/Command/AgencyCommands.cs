@@ -249,9 +249,7 @@ namespace Server.Command.Command
                 LunaLog.Error("Usage: /setagencyfunds <name|id> <value>");
                 return false;
             }
-            AgencySystem.SetAgencyFunds(agency, funds, "console");
-            AgencyScenarioUpdater.WriteFunds(agency.Id, funds);
-            AgencyFanout.PushFundsToMembers(agency, funds, "console-set");
+            AgencyCareer.ChangeFunds(agency, _ => funds, "console");
             LunaLog.Normal($"setagencyfunds '{agency.Name}' = {funds}");
             return true;
         }
@@ -268,9 +266,7 @@ namespace Server.Command.Command
                 LunaLog.Error("Usage: /setagencyscience <name|id> <value>");
                 return false;
             }
-            AgencySystem.SetAgencyScience(agency, sci, "console");
-            AgencyScenarioUpdater.WriteScience(agency.Id, sci);
-            AgencyFanout.PushScienceToMembers(agency, sci);
+            AgencyCareer.ChangeScience(agency, _ => sci, "console");
             LunaLog.Normal($"setagencyscience '{agency.Name}' = {sci}");
             return true;
         }
@@ -287,9 +283,7 @@ namespace Server.Command.Command
                 LunaLog.Error("Usage: /setagencyrep <name|id> <value>");
                 return false;
             }
-            AgencySystem.SetAgencyReputation(agency, rep, "console");
-            AgencyScenarioUpdater.WriteReputation(agency.Id, rep);
-            AgencyFanout.PushReputationToMembers(agency, rep);
+            AgencyCareer.ChangeReputation(agency, _ => rep, "console");
             LunaLog.Normal($"setagencyrep '{agency.Name}' = {rep}");
             return true;
         }
