@@ -51,7 +51,7 @@ namespace LmpClient.VesselUtilities
         {
             if (!vessel || vessel.situation != Vessel.Situations.LANDED && vessel.situation != Vessel.Situations.PRELAUNCH) return null;
 
-            var name = BaseAt(vessel) ?? UnknownSite(vessel);
+            var name = (KkLaunchSiteIntegration.IsInstalled ? null : BaseNear(vessel)) ?? UnknownSite(vessel);
             return name != null && !StandsOnOurGround(vessel) ? name : null;
         }
 
@@ -61,9 +61,8 @@ namespace LmpClient.VesselUtilities
             !LockSystem.LockQuery.UpdateLockBelongsToPlayer(vesselId, SettingsSystem.CurrentSettings.PlayerName);
 
         /// <summary>The files of our own bases are in every game, but they do nothing without Kerbal Konstructs.</summary>
-        private static string BaseAt(Vessel vessel)
+        private static string BaseNear(Vessel vessel)
         {
-            if (KkLaunchSiteIntegration.IsInstalled) return null;
             if (_installed == null)
             {
                 _installed = GameDatabase.Instance.GetConfigNodes("KK_GroupCenter")
@@ -102,7 +101,8 @@ namespace LmpClient.VesselUtilities
         /// </summary>
         public static void PutOnBase(Vessel vessel)
         {
-            if (!KkLaunchSiteIntegration.IsInstalled || !vessel.loaded || vessel.situation != Vessel.Situations.LANDED || !vessel.mainBody.pqsController || IsMovedByOther(vessel.id)) return;
+            if (!KkLaunchSiteIntegration.IsInstalled || !vessel.loaded || vessel.situation != Vessel.Situations.LANDED || !vessel.mainBody.pqsController ||
+                IsMovedByOther(vessel.id) || BaseNear(vessel) == null) return;
 
             const int scenery = 1 << 15;
             var position = vessel.vesselTransform.position;

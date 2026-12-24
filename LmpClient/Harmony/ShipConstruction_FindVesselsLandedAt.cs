@@ -35,7 +35,7 @@ namespace LmpClient.Harmony
         private static bool IsElsewhere(ProtoVessel vessel, string site)
         {
             var facility = PSystemSetup.Instance ? PSystemSetup.Instance.GetSpaceCenterFacility(site) : null;
-            var point = facility?.GetSpawnPoint(site);
+            var point = facility != null && facility.IsLaunchFacility() ? facility.GetSpawnPoint(site) : null;
             if (point == null || !facility.hostBody || vessel.orbitSnapShot == null) return false;
             return vessel.orbitSnapShot.ReferenceBodyIndex != facility.hostBody.flightGlobalsIndex ||
                    Vector3d.Distance(facility.hostBody.GetWorldSurfacePosition(point.latitude, point.longitude, point.altitude),
