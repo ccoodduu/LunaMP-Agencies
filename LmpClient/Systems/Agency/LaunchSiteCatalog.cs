@@ -139,7 +139,7 @@ namespace LmpClient.Systems.Agency
                 var id = ReadMember(site, "name") as string;
                 if (string.IsNullOrEmpty(id)) continue;
                 var name = ReadMember(site, "facilityDisplayName") as string ?? ReadMember(site, "launchSiteName") as string ?? id;
-                sites[id] = new LaunchSiteCatalogEntry(id, name, "Stock");
+                sites[id] = new LaunchSiteCatalogEntry(id, KSP.Localization.Localizer.Format(name), "Stock");
             }
         }
         internal static object ReadMember(object value, string name)
