@@ -14,6 +14,8 @@ Each open question has the default we work with until it is answered. Answered o
 14. **Discord says "is online" again** for everybody after the server restarts or goes back. **Default:** stays so.
 15. **Building together closes an open part menu** and takes the offset or rotate tool off the part whenever a change of the other player
     arrives. Does that get in the way? **Default:** stays so.
+16. **Markers and plans.** Everybody who sees a marker may change its text or remove it, and only the pilot plans the maneuvers of a vessel.
+    A plan is drawn for the others only while somebody flies the vessel. **Default:** stays so.
 
 ## Answered
 

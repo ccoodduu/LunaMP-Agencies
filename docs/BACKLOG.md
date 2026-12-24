@@ -53,9 +53,9 @@ internet and with the full mod set wait for the PCs (after Christmas); they are 
 29. [ ] Buildings at the space center that a kerbal can enter.
 30. [ ] Vehicles that stand ready at the space center.
 31. [ ] Waving and other gestures.
-32. [ ] The maneuver nodes of others on the map.
-33. [ ] Common markers and notes on the map and on planets.
-34. [ ] Mission control: the data of a flight without being aboard.
+32. [x] The maneuver nodes of others on the map.
+33. [x] Common markers and notes on the map and on planets.
+34. [x] Mission control: the data of a flight without being aboard.
 35. [x] A common list of goals and a log of the missions.
 36. [ ] Voice in the game, louder when close.
 37. [x] A server that always runs: container and guide.

@@ -96,6 +96,7 @@ namespace Server.System.Vessel
                     if (Stored.TryGetValue(vesselId, out var stored) && stored > order) return;
                     Stored[vesselId] = order;
 
+                    KeepFlightPlan(vesselId, vessel);
                     VesselStoreSystem.CurrentVessels.AddOrUpdate(vesselId, vessel, (key, existingVal) => vessel);
                     CouplingSystem.VesselStored(vesselId, vessel);
                     KeepCrewOutside(vesselId, vessel);

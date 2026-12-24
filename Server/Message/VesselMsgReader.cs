@@ -1,5 +1,6 @@
 using Server.Agency;
 using LmpCommon.Agency;
+using LmpCommon.Maneuvers;
 using Server.Diagnostics;
 using ByteSizeLib;
 using LmpCommon.Message.Data.Vessel;
@@ -69,6 +70,12 @@ namespace Server.Message
                     break;
                 case VesselMessageType.PartSyncCall:
                 case VesselMessageType.Eva:
+                    MessageQueuer.RelayMessage<VesselSrvMsg>(client, messageData);
+                    break;
+                case VesselMessageType.FlightPlan:
+                    var plan = (VesselFlightPlanMsgData)messageData;
+                    if (!PlannedManeuver.IsValid(plan.Maneuvers) || !VesselOwnershipSystem.CanControl(client, plan.VesselId)) break;
+                    VesselDataUpdater.WriteFlightPlanDataToFile(plan);
                     MessageQueuer.RelayMessage<VesselSrvMsg>(client, messageData);
                     break;
                 case VesselMessageType.ActionGroup:
@@ -238,6 +245,7 @@ namespace Server.Message
                     if (AgencyEconomyStore.ToolingEnabled && !AgencyEconomyStore.ValidatePublishedParts(msgData.VesselId, AgencyVesselMap.PartIds(parsed))) { DropVessel(client, msgData, "Split parts do not match the published craft."); return; }
                     // At the actual store write: a crew name leaving a stored craft may be about to board EVA.
                     if (existing) AgencyEconomyStore.RecordCrewDepartures(client, msgData.VesselId, parsed);
+                    VesselDataUpdater.KeepFlightPlan(msgData.VesselId, parsed);
                     VesselStoreSystem.CurrentVessels[msgData.VesselId]=parsed;
                     CouplingSystem.VesselStored(msgData.VesselId, parsed);
                     VesselDataUpdater.KeepCrewOutside(msgData.VesselId, parsed);
