@@ -7288,6 +7288,184 @@ def danish_agencies(games):
     second.send("language", "load", "English")
 
 
+SECRETS = {"[LMP]: Connecting to 84.23.7.11 port 8800": "84.23.7.11", r"Load C:\Users\Anna Hansen\KSP\x.png": "Anna Hansen",
+           "Login with password=hunter22": "hunter22", "POST https://discord.com/api/webhooks/1/abcDEF": "abcDEF",
+           "Joining 76561198012345678": "76561198012345678"}
+
+
+def reports_of(folder):
+    return set(folder.glob("report *.zip"))
+
+
+def report_state(game, what, timeout, condition):
+    wait(f"{game.name}: {what}", timeout, lambda: condition(game.send("report", "state")), game)
+    return game.send("report", "state")
+
+
+def read_report(path, run_dir, label):
+    """The cover of a report, its parts by name and what tools/report.py says about it"""
+    sys.path.insert(0, str(REPO / "tools"))
+    import report
+    shutil.copy2(path, run_dir / f"{label}.zip")
+    cover, parts, timeline = report.open_report(path)
+    overview = "\n".join(report.overview(cover, parts, timeline))
+    (run_dir / f"{label}.txt").write_text(overview)
+    print(f"     {label}: {path.stat().st_size >> 10} KB, " + ", ".join(f"{p.name} {len(p.files)} files" for p in parts), flush=True)
+    return cover, {p.name: p for p in parts}, timeline, overview
+
+
+def expect_no_secrets(games, parts):
+    """Also not the names by which the server knows the players"""
+    for part in parts.values():
+        for name in part.files:
+            found = [secret for secret in [*SECRETS.values(), *(f"gametest-Player{g.name}" for g in games)] if secret in part.text(name)]
+            if found and not name.endswith(".jpg"):
+                raise AssertionError(f"{name} of {part.name} contains {found}")
+
+
+def make_report(asker, text, timeout=120):
+    before = reports_of(asker.install / "LunaMultiplayer-reports")
+    asker.send("report", "press")
+    report_state(asker, "the window asks what went wrong", 10, lambda s: s["window"] and s["step"] == "Asking")
+    asker.send("report", "make", text)
+    state = report_state(asker, "the report is ready or refused", timeout, lambda s: s["step"] != "Collecting")
+    new = reports_of(asker.install / "LunaMultiplayer-reports") - before
+    return state, new.pop() if new else None
+
+
+def report(games):
+    """A presses F8 and gets one file with the logs of both games and of the server from this moment, without secrets, in the right order. A second report
+    at once is refused. Who switched the sharing off adds nothing. With hidden craft the logs of the others stay on the server. The games go on
+    meanwhile."""
+    asker, other = games
+    launch(asker, "VAB/Jumping Flea.craft", "LaunchPad")
+    for game in games:
+        for text in SECRETS:
+            game.send("report", "say", text)
+    marks = [(asker, "first mark"), (other, "second mark"), (asker, "third mark")]
+    for game, mark in marks:
+        game.send("report", "say", mark)
+        time.sleep(1)
+    server.command("/say fourth mark", "Broadcasting fourth mark")
+    other.send("report", "fail", "the planted fault")
+    other.send("report", "draw", "true")
+    other.send("report", "state")
+    started = time.time()
+    state, path = make_report(asker, "The rocket is gone")
+    frames = state["longestFrame"], other.send("report", "state")["longestFrame"]
+    print(f"     ready after {time.time() - started:.1f} s, longest frame {frames[0]:.2f} s and {frames[1]:.2f} s", flush=True)
+    if state["step"] != "Ready" or state["missing"]:
+        raise AssertionError(state)
+    cover, parts, timeline, overview = read_report(path, asker.run_dir, "report")
+    names = {g: f"game Player{g.name}" for g in games}
+    if set(parts) != {"server", *names.values()} or "what went wrong: The rocket is gone" not in cover:
+        raise AssertionError(cover)
+    expect_no_secrets(games, parts)
+    for game in games:
+        part = parts[names[game]]
+        for hidden in ("password=<hidden>", "<Steam id 1>", r"C:\Users\<user>\KSP", "<secret address>", "Connecting to <address 1> port"):
+            if hidden not in part.text("KSP.log"):
+                raise AssertionError(f"no {hidden} in {part.name}")
+        if not {"about.txt", "mods.txt", "settings.txt", "vessels.log"} <= set(part.files):
+            raise AssertionError(f"{part.name} has {sorted(part.files)}")
+    expected = {"scene": "FLIGHT", "vessel": "Jumping Flea", "connection": "Running"}
+    if any(text not in parts[names[asker]].value(name) for name, text in expected.items()) or "SPACECENTER" not in parts[names[other]].value("scene"):
+        raise AssertionError(f"the state is wrong: {parts[names[asker]].about}")
+    order = [next((i for i, e in enumerate(timeline) if mark in e.text), None) for mark in ("first mark", "second mark", "third mark", "Broadcasting fourth mark", "the planted fault")]
+    if None in order or order != sorted(order):
+        raise AssertionError(f"the marks are at {order} on the time line")
+    if "InvalidOperationException: the planted fault" not in overview:
+        raise AssertionError("the overview does not show the exception")
+    if not other.headless and len(parts[names[other]].files.get("picture.jpg", b"")) < 20_000:
+        raise AssertionError("no picture of the other screen")
+    other.send("report", "draw", "false")
+
+    state, path = make_report(asker, "again")
+    if state["step"] != "Asking" or path or not (seconds := re.search(r"in (\d+) s", state["notice"])):
+        raise AssertionError(f"a second report at once: {state}")
+    time.sleep(int(seconds[1]) + 1)
+    other.send("report", "share", "false")
+    asker.send("report", "close")
+    state, path = make_report(asker, "without the other")
+    other.send("report", "share", "true")
+    _, parts, _, _ = read_report(path, asker.run_dir, "report_declined")
+    if set(parts) != {"server", names[asker]} or state["missing"] != [f"Player{other.name} does not share the log."]:
+        raise AssertionError(state)
+
+    asker.send("report", "close")
+    restart_server(games, AgencyHideCraft="true")
+    state, path = make_report(asker, "Where is it?")
+    _, parts, _, _ = read_report(path, asker.run_dir, "report_hidden_own")
+    if set(parts) != {names[asker]} or not state["fileOnServer"]:
+        raise AssertionError(f"the parts of the others are hidden: {sorted(parts)}, {state}")
+    cover, parts, _, _ = read_report(server.data / "Reports" / state["fileOnServer"], asker.run_dir, "report_hidden_server")
+    if set(parts) != {"server", *names.values()} or "what went wrong: Where is it?" not in cover:
+        raise AssertionError(cover)
+    expect_no_secrets(games, parts)
+    asker.send("report", "close")
+
+
+def report_without_the_other(games):
+    """The other game hangs: it still sends its log, and the report says that it hangs. Then it is killed: the report is there without it and says so. When
+    KSP starts again it offers a report of that session, which is made as soon as the player is back, with what the log had until the end. After a
+    proper end there is no such offer. The player who asks only holds F8 down, without any window."""
+    asker, other = games
+    folder = asker.install / "LunaMultiplayer-reports"
+    asker_part, other_part = (f"game Player{g.name}" for g in games)
+    other.send("report", "say", "just before it hangs")
+    other.send("hang", 40)
+    time.sleep(6)
+    before = reports_of(folder)
+    asker.send("report", "hold")
+    wait("the report is ready", 60, lambda: reports_of(folder) - before, asker)
+    time.sleep(1)
+    state = asker.send("report", "state")
+    if state["window"] or not any("The report is ready" in said for said in state["said"]):
+        raise AssertionError(f"without the window: {state}")
+    _, parts, _, _ = read_report((reports_of(folder) - before).pop(), asker.run_dir, "report_hangs")
+    part = parts[other_part]
+    if "THE GAME HANGS" not in "\n".join(part.about) or float(part.value("last frame").split()[0]) < 6 or "just before it hangs" not in part.text("KSP.log"):
+        raise AssertionError(f"the part of a game that hangs: {part.about}")
+    other.until("goes on", 60, lambda s: s["lmp"] in ("Running", "Disconnected"))
+    if other.send("status")["lmp"] == "Disconnected":
+        main_menu(other)
+        join(other)
+
+    time.sleep(60)
+    other.send("report", "say", "the last words")
+    time.sleep(1)
+    asker.send("report", "press")
+    report_state(asker, "the window is open", 10, lambda s: s["window"])
+    other.process.kill()
+    other.process.wait()
+    before = reports_of(folder)
+    asker.send("report", "make", "It is gone")
+    state = report_state(asker, "the report is ready", 120, lambda s: s["step"] == "Ready")
+    _, parts, _, _ = read_report((reports_of(folder) - before).pop(), asker.run_dir, "report_gone")
+    if set(parts) != {"server", asker_part} or not state["missing"][0].startswith(f"Player{other.name}"):
+        raise AssertionError(state)
+    print(f"     {state['missing'][0]}", flush=True)
+    asker.send("report", "close")
+
+    start_again(other)
+    report_state(other, "offers a report of the session before", 30, lambda s: s["window"] and s["step"] == "AfterCrash")
+    before = reports_of(other.install / "LunaMultiplayer-reports")
+    other.send("report", "whenback", "It crashed")
+    join(other)
+    state = report_state(other, "makes the report when it is back", 120, lambda s: s["step"] == "Ready")
+    _, parts, _, overview = read_report((reports_of(other.install / "LunaMultiplayer-reports") - before).pop(), asker.run_dir, "report_after_crash")
+    if set(parts) != {"server", asker_part, other_part} or "the last words" not in parts[other_part].text("last-KSP.log"):
+        raise AssertionError("the end of the crashed session is missing")
+    if "did not end properly" not in overview:
+        raise AssertionError("the overview does not say that the game crashed")
+    quit_game(other)
+    start_again(other)
+    time.sleep(3)
+    if (state := other.send("report", "state"))["window"]:
+        raise AssertionError(f"takes a proper end for a crash: {state}")
+    join(other)
+
+
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, rejoin, restart, warp, bases,
     sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
@@ -7299,7 +7477,7 @@ SCENARIOS = {f.__name__: f for f in (
     mission_control, build_together, build_large, own_sites, pad_in_use, pad_is_free_again, host_updates, voice, voice_aboard, voice_agencies, hatch,
     three_hatch, experiments, board_docked, board_docked_to, board_refused, board_dropped, roles, revert_to_editor,
     revert_to_launch, revert_beside, revert_with_tooling, doors, buildings, buildings_unpaid, leave_buildings, while_in_vab,
-    stolen_thread, languages, danish, danish_together, danish_agencies)}
+    stolen_thread, languages, danish, danish_together, danish_agencies, report, report_without_the_other)}
 
 
 def needed_players(name):

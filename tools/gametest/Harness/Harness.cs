@@ -218,6 +218,7 @@ namespace LmpTestHarness
             _verbs["godoor"] = BuildingCommands.GoToDoor;
             _verbs["doors"] = BuildingCommands.Doors;
             _verbs["update"] = UpdateCommands.Run;
+            _verbs["report"] = ReportCommands.Run;
 #endif
 #if VOICE
             _verbs["voice"] = VoiceCommands.Run;
@@ -255,6 +256,7 @@ namespace LmpTestHarness
 #if STEAM
             SteamCommands.StartFromEnvironment();
             HostCommands.Watch();
+            ReportCommands.Watch();
 #endif
             if (Time.unscaledTime < _nextPoll) return;
             _nextPoll = Time.unscaledTime + 0.1f;
@@ -650,12 +652,13 @@ namespace LmpTestHarness
             return null;
         }
 
+        internal static void HoldKey(KeyBinding key, float seconds) => Held[key] = (Time.frameCount + 1, Time.unscaledTime + seconds);
+
         private static object Hold(string[] args)
         {
             var field = typeof(GameSettings).GetField(args[0], BindingFlags.Public | BindingFlags.Static)
                         ?? throw new ArgumentException("No key binding named " + args[0]);
-            Held[(KeyBinding)field.GetValue(null)] =
-                (Time.frameCount + 1, Time.unscaledTime + float.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture));
+            HoldKey((KeyBinding)field.GetValue(null), float.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture));
             _lastHold = new Dictionary<string, object> { ["pitch"] = 0f, ["angle"] = 0f, ["locks"] = "" };
             return null;
         }
