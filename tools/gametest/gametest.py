@@ -2913,6 +2913,8 @@ def paid_seat(games):
     driver, _ = games
     restart_server(games, AgencyTooling="true")
     try:
+        driver.send("researchall")
+        time.sleep(3)
         before = driver.send("agency")["funds"]
         launch(driver, "SPH/Prospector Rover.craft", "LaunchPad")
         rover = active(driver)["id"]
