@@ -150,11 +150,17 @@ namespace LmpTestHarness
 
         /// <summary>
         /// With an argument as if the vessel had hit the ground: KSP reports that before the part explodes, and then ends the flight with its window.
+        /// It shows that after a minute, or as soon as the player clicks, here after three seconds.
         /// </summary>
         public static object Crash(string[] args)
         {
             var root = FlightGlobals.ActiveVessel.rootPart;
-            if (args.Length > 0) GameEvents.onCrash.Fire(new EventReport(FlightEvents.CRASH, root, root.partInfo.title, "Surface"));
+            if (args.Length > 0)
+            {
+                FlightLogger.fetch.endFlightWait = 3;
+                GameEvents.onCrash.Fire(new EventReport(FlightEvents.CRASH, root, root.partInfo.title, "Surface"));
+            }
+
             foreach (var part in FlightGlobals.ActiveVessel.parts.ToArray()) part.explode();
             return null;
         }
