@@ -4926,6 +4926,12 @@ def go_in(game, building, door=0):
     return before
 
 
+def no_entry(game, building):
+    """What a door says that does not open. KSP may offer to climb the steps there."""
+    refusals = lambda s: [prompt for prompt in s["prompts"] if prompt.startswith("No entry")]
+    return refusals(buildings_until(game, f"the prompt at {building}", 30, refusals))[0]
+
+
 SCENES = {"VehicleAssembly": "EDITOR", "SpaceplaneHangar": "EDITOR", "TrackingStation": "TRACKSTATION"}
 OPENS_WINDOW = ("MissionControl", "AstronautComplex", "Administration", "Research")
 
@@ -4990,12 +4996,12 @@ def buildings(games):
         go_to_door(watcher, building, meters=7)
         if not career and building != "AstronautComplex":
             go_to_door(visitor, building)
-            closed = buildings_until(visitor, f"the prompt at {building}", 20, lambda s: s["prompts"])["prompts"]
+            closed = no_entry(visitor, building)
             visitor.send("hold", "EVA_Use", 0.1)
             time.sleep(2)
-            if "closed" not in closed[0] or visitor.send("buildings")["here"] != "None":
+            if "closed" not in closed or visitor.send("buildings")["here"] != "None":
                 raise AssertionError(f"{building} is not closed: {closed}, {visitor.send('buildings')}")
-            print(f"     {closed[0]}")
+            print(f"     {closed}")
             continue
         place, fuel = go_in(visitor, building)
         is_inside(visitor, building)
@@ -5110,7 +5116,7 @@ def leave_buildings(games):
     visitor.send("demolish", "AstronautComplex", "destroy")
     for game in games:
         go_to_door(game, "AstronautComplex", meters=3.5)
-        text = buildings_until(game, "the prompt at the ruin", 30, lambda s: s["prompts"])["prompts"][0]
+        text = no_entry(game, "AstronautComplex")
         game.send("hold", "EVA_Use", 0.1)
         time.sleep(2)
         if "destroyed" not in text or game.send("buildings")["here"] != "None":
