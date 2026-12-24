@@ -40,6 +40,11 @@ namespace LmpClient.Systems.VesselPositionSys.ExtensionMethods
             //This call will update the orbit PARAMETERS (ecc, sma, inc, etc) based on the vectors you pass as parameters
             //Bear in mind that this method will NOT reposition the vessel!!
             vessel.orbit.UpdateFromStateVectors(lerpedPos, lerpedVel, lerpedBody, TimeSyncSystem.UniversalTime);
+
+            //Right after LMP loaded a vessel again its player's game says that it stands still in space. KSP cannot always turn that into an orbit,
+            //and then the vessel is nowhere. For a player who sits in it the game would hang. With a bit of speed KSP always can
+            if (vessel.orbit.semiMajorAxis == 0 || double.IsNaN(vessel.orbit.semiMajorAxis) || double.IsInfinity(vessel.orbit.semiMajorAxis))
+                vessel.orbit.UpdateFromStateVectors(lerpedPos, lerpedVel + Vector3d.one, lerpedBody, TimeSyncSystem.UniversalTime);
         }
 
         private static void ApplyInterpolationsToVessel(Vessel vessel, VesselPositionUpdate update, VesselPositionUpdate target, CelestialBody lerpedBody, float percentage)
