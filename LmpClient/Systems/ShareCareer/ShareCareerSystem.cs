@@ -1,7 +1,6 @@
 ﻿using Contracts;
 using LmpClient.Base;
 using LmpClient.Systems.SettingsSys;
-using LmpClient.Systems.ShareFunds;
 using LmpCommon.Enums;
 using System;
 using System.Collections.Generic;
@@ -23,7 +22,7 @@ namespace LmpClient.Systems.ShareCareer
         //Dependencies to run the queue
         protected bool ShareSystemReady => ContractSystem.Instance != null && Funding.Instance != null &&
                                            ResearchAndDevelopment.Instance != null && Reputation.Instance != null &&
-                                           Time.timeSinceLevelLoad > 1f && !ShareFundsSystem.Singleton.Reverting && HighLogic.LoadedScene >= GameScenes.SPACECENTER && HighLogic.LoadedScene <= GameScenes.TRACKSTATION;
+                                           Time.timeSinceLevelLoad > 1f && HighLogic.LoadedScene >= GameScenes.SPACECENTER && HighLogic.LoadedScene <= GameScenes.TRACKSTATION;
 
         protected override void OnEnabled()
         {

@@ -109,15 +109,11 @@
   <CraftNotLoaded>Det gemte fartøj kunne ikke hentes: {0}</CraftNotLoaded>
   <Reserving>Sætter penge af til opsendelsen...</Reserving>
   <InvalidPartNumbers>Delenes numre i fartøjet er forkerte.</InvalidPartNumbers>
-  <RevertOff>Revert er slået fra på serveren.</RevertOff>
-  <NothingToRevert>Fartøjet kommer ikke fra én bestemt opsendelse, så det kan ikke reverte.</NothingToRevert>
-  <CheckingRevert>Ser efter, om du kan reverte...</CheckingRevert>
   <SplitTimedOut>Serveren bekræftede ikke i tide, at fartøjet blev delt.</SplitTimedOut>
   <SettlementTimedOut>Serveren svarede ikke i tide om økonomien. Forbind igen for at hente alt fra serveren.</SettlementTimedOut>
   <CraftDidNotArrive>Det gemte fartøj kom ikke. Prøv igen.</CraftDidNotArrive>
   <BuildNoAnswer>Serveren svarede ikke på byggeriet. Se efter på lageret, før du bygger igen.</BuildNoAnswer>
   <SaveNoAnswer>Serveren svarede ikke, da fartøjet skulle gemmes. Prøv igen.</SaveNoAnswer>
-  <RevertDone>Revert er færdig. Forbind igen for at hente spillet fra serveren.</RevertDone>
   <UsingStock>Bruger 1 af {0} på lager.</UsingStock>
   <UsingStockForPrice>Bruger 1 af {0} på lager. Du betaler {1} (kun inventory og ekstra).</UsingStockForPrice>
   <LaunchChanged>Opsendelsen blev ændret, før serveren havde bekræftet den.</LaunchChanged>

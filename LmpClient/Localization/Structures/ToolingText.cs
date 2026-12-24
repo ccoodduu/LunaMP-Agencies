@@ -115,15 +115,11 @@ namespace LmpClient.Localization.Structures
         public string CraftNotLoaded { get; set; } = "Could not load the saved craft: {0}";
         public string Reserving { get; set; } = "Reserving launch funds...";
         public string InvalidPartNumbers { get; set; } = "Craft part identifiers are invalid.";
-        public string RevertOff { get; set; } = "Reverting is disabled by the server.";
-        public string NothingToRevert { get; set; } = "This craft has no single eligible launch to revert.";
-        public string CheckingRevert { get; set; } = "Checking revert eligibility...";
         public string SplitTimedOut { get; set; } = "Split confirmation timed out.";
         public string SettlementTimedOut { get; set; } = "Economy settlement timed out. Reconnect to reload authoritative state.";
         public string CraftDidNotArrive { get; set; } = "The saved craft did not arrive. Try again.";
         public string BuildNoAnswer { get; set; } = "The stock build result did not arrive. Check your stock before building again.";
         public string SaveNoAnswer { get; set; } = "Saving the craft to tooling got no answer. Try again.";
-        public string RevertDone { get; set; } = "Revert completed. Reconnect to load the authoritative saved state.";
         public string UsingStock { get; set; } = "Using 1 of {0} stock.";
         public string UsingStockForPrice { get; set; } = "Using 1 of {0} stock; you pay {1} (inventory/extra only).";
         public string LaunchChanged { get; set; } = "Launch changed while awaiting confirmation.";

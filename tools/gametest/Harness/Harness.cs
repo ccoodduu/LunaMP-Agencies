@@ -74,7 +74,7 @@ namespace LmpTestHarness
             _verbs["undock"] = VesselCommands.Undock;
             _verbs["retreat"] = VesselCommands.Retreat;
             _verbs["sink"] = VesselCommands.Sink;
-            _verbs["crash"] = _ => VesselCommands.Crash();
+            _verbs["crash"] = VesselCommands.Crash;
             _verbs["distance"] = VesselCommands.Distance;
             _verbs["distances"] = _ => VesselCommands.Distances();
             _verbs["ports"] = _ => VesselCommands.Ports();
@@ -141,8 +141,9 @@ namespace LmpTestHarness
             _verbs["acceptcontract"] = _ => AgencyCommands.AcceptContract();
             _verbs["paid"] = _ => MilestoneCommands.Paid();
             _verbs["milestones"] = _ => MilestoneCommands.Known();
-            _verbs["report"] = MilestoneCommands.Report;
-            _verbs["revert"] = _ => { FlightDriver.RevertToLaunch(); return null; };
+            _verbs["revert"] = RevertCommands.Press;
+            _verbs["forgeteditor"] = _ => RevertCommands.ForgetEditor();
+            _verbs["reverts"] = _ => RevertCommands.Offered();
             _verbs["clicksite"] = AgencyCommands.ClickLaunchSite;
             _verbs["createagency"] = AgencyCommands.Create;
             _verbs["joinagency"] = AgencyCommands.Join;
@@ -352,7 +353,8 @@ namespace LmpTestHarness
             else if (args.Length > 2) DlcCommands.Pocket(manifest, args[2]);
             FlightDriver.LaunchSiteName = null;
             FlightDriver.StartWithNewLaunch(craft, HighLogic.CurrentGame.flagURL, site, manifest);
-            if (FlightDriver.LaunchSiteName != site) throw new InvalidOperationException("The launch was refused: " +
+            // With this economy KSP launches a moment later, when the server has confirmed the price.
+            if (FlightDriver.LaunchSiteName != site && !SettingsSystem.ServerSettings.AgencyTooling) throw new InvalidOperationException("The launch was refused: " +
                 string.Join(" / ", ScreenMessages.Instance.ActiveMessages.Select(m => m.message).ToArray()));
             return manifest.GetAllCrew(false).Select(c => c.name).ToList();
         }

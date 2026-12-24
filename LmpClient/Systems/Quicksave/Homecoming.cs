@@ -2,6 +2,7 @@ using LmpClient.Localization;
 using LmpClient.Network;
 using LmpClient.Systems.Aboard;
 using LmpClient.Systems.Lock;
+using LmpClient.Systems.Revert;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.VesselProtoSys;
 using LmpClient.Systems.Warp;
@@ -35,9 +36,13 @@ namespace LmpClient.Systems.Quicksave
         private float _triedAt;
         private bool _left;
         private PlayerPlace _place;
+        private OwnRevert _revert;
         private volatile bool _farewell;
 
         public bool UnderWay => _step != Step.None;
+        /// <summary>Where this player is going, or null</summary>
+        public PlayerPlace Destination => _step == Step.Travelling && _revert == null ? _place : null;
+        public bool IsReverting => UnderWay && _revert != null;
 
         public string Status
         {
@@ -61,12 +66,14 @@ namespace LmpClient.Systems.Quicksave
             if (reason != null && reason.StartsWith(GoBackInfo.Farewell)) _farewell = true;
         }
 
-        public void Begin()
+        /// <param name="revert">What this player does in the earlier universe instead of returning to a place, or null</param>
+        public void Begin(OwnRevert revert)
         {
             // Who has almost arrived must leave once more when the server goes back again.
             if (_step != Step.None && _step != Step.Travelling) return;
             _beganAt = Time.realtimeSinceStartup;
             _place = null;
+            _revert = revert;
             GoTo(Step.Leaving);
             SaveUnfinishedCraft();
         }
@@ -88,9 +95,14 @@ namespace LmpClient.Systems.Quicksave
         public void ReturnTo(PlayerPlace place)
         {
             // Also for a player who joined by hand, for example after the game had crashed
-            if (_step == Step.None) _beganAt = Time.realtimeSinceStartup;
+            if (_step == Step.None)
+            {
+                _beganAt = Time.realtimeSinceStartup;
+                _revert = null;
+            }
+
             _place = place;
-            LunaLog.Log($"[LMP]: Returning to {place}");
+            LunaLog.Log($"[LMP]: Returning to {(_revert == null ? place.ToString() : "the launch")}");
             GoTo(Step.Travelling);
         }
 
@@ -99,7 +111,7 @@ namespace LmpClient.Systems.Quicksave
             if (_farewell)
             {
                 _farewell = false;
-                Begin();
+                Begin(null);
             }
 
             if (_step == Step.None) return;
@@ -161,6 +173,7 @@ namespace LmpClient.Systems.Quicksave
         private bool Travel()
         {
             if (!HighLogic.LoadedSceneIsGame || Time.timeSinceLevelLoad < SecondsToSettle) return false;
+            if (_revert != null) return LaunchOrEdit();
             switch (_place.Scene)
             {
                 case PlaceScene.TrackingStation when HighLogic.LoadedScene == GameScenes.SPACECENTER:
@@ -177,11 +190,28 @@ namespace LmpClient.Systems.Quicksave
         }
 
         /// <summary>The vessels arrive one by one after the space center has loaded.</summary>
+        private static bool VesselsAreThere => VesselProtoSystem.Singleton.VesselProtos.All(q => q.Value.IsEmpty);
+
+        private bool LaunchOrEdit()
+        {
+            if (_revert.IsDone) return true;
+            if (InStep > SecondsForTheScene)
+            {
+                QuicksaveSystem.Show("KSP does not start the launch again. Your craft is in the editor as the last launched one.", 10);
+                return true;
+            }
+
+            if (HighLogic.LoadedScene != GameScenes.SPACECENTER || !VesselsAreThere && InStep < SecondsForTheVessel || Time.realtimeSinceStartup - _triedAt < SecondsBetweenTries) return false;
+            _triedAt = Time.realtimeSinceStartup;
+            SaveGame();
+            _revert.Begin();
+            return false;
+        }
+
         private bool FlyVessel()
         {
             var vessel = FlightGlobals.Vessels.FirstOrDefault(v => v && v.id == _place.VesselId);
-            var complete = VesselProtoSystem.Singleton.VesselProtos.All(q => q.Value.IsEmpty);
-            if ((!vessel || !complete) && InStep < SecondsForTheVessel) return false;
+            if ((!vessel || !VesselsAreThere) && InStep < SecondsForTheVessel) return false;
             if (!vessel)
             {
                 QuicksaveSystem.Show(LocalizationContainer.GoBackText.NoVessel, 10);
@@ -209,11 +239,17 @@ namespace LmpClient.Systems.Quicksave
             WarpSystem.Singleton.SharedWarp.Back();
         }
 
+        /// <summary>It gets a file of its own. The one that KSP saves by itself is overwritten by the next launch.</summary>
         private static void SaveUnfinishedCraft()
         {
-            if (!HighLogic.LoadedSceneIsEditor || !EditorLogic.fetch || EditorLogic.fetch.ship == null || EditorLogic.fetch.ship.parts.Count == 0) return;
-            EditorLogic.fetch.ship.SaveShip().Save(ShipConstruction.GetSavePath(EditorLogic.autoShipName));
-            QuicksaveSystem.Show(string.Format(LocalizationContainer.GoBackText.CraftSaved, EditorLogic.autoShipName), 10);
+            var editor = EditorLogic.fetch;
+            if (!HighLogic.LoadedSceneIsEditor || !editor || editor.ship == null || editor.ship.parts.Count == 0) return;
+            // KSP takes them from the fields only when the player saves or changes a part.
+            editor.ship.shipName = editor.shipNameField.text;
+            editor.ship.shipDescription = editor.shipDescriptionField.text;
+            var name = string.Format(LocalizationContainer.GoBackText.UnfinishedName, editor.ship.shipName);
+            editor.ship.SaveShip().Save(ShipConstruction.GetSavePath(name));
+            QuicksaveSystem.Show(string.Format(LocalizationContainer.GoBackText.CraftSaved, name), 10);
         }
     }
 }

@@ -60,7 +60,7 @@ namespace LmpClient.Windows.GoBack
         {
             var me = SettingsSystem.CurrentSettings.PlayerName;
             var isMine = state.Proposer == me;
-            GUILayout.Label(string.Format(isMine ? Text.YouWant : Text.Wants, state.Proposer, Ago(state.SecondsAgo), state.Point.Trim('(', ')')));
+            GUILayout.Label(string.Format(Question(state, isMine), state.Proposer, Ago(state.SecondsAgo), state.Point.Trim('(', ')')));
             var others = state.Missing.Where(p => p != me).ToArray();
             if (others.Length > 0) GUILayout.Label(string.Format(Text.WaitingFor, string.Join(", ", others)));
             GUILayout.BeginHorizontal();
@@ -74,6 +74,12 @@ namespace LmpClient.Windows.GoBack
                 System.Decline();
             }
             GUILayout.EndHorizontal();
+        }
+
+        private static string Question(GoBackInfo state, bool isMine)
+        {
+            if (state.Launch != 0) return isMine ? Text.YouWantRevert : Text.WantsRevertTo;
+            return isMine ? Text.YouWant : Text.Wants;
         }
 
         private static string Ago(double seconds) => seconds < 90 ? string.Format(Text.Seconds, Math.Round(seconds)) : string.Format(Text.Minutes, Math.Round(seconds / 60));

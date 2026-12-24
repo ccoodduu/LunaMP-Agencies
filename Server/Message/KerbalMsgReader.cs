@@ -21,6 +21,7 @@ namespace Server.Message
                     message.Recycle();
                     break;
                 case KerbalMessageType.Proto:
+                    LaunchesUnderWay.PieceComes(client.PlayerName);
                     KerbalSystem.HandleKerbalProto(client, (KerbalProtoMsgData)data);
                     break;
                 case KerbalMessageType.Remove:

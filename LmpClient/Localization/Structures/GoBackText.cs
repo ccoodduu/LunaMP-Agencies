@@ -6,8 +6,10 @@ namespace LmpClient.Localization.Structures
     public class GoBackText
     {
         public string Title { get; set; } = "Go back";
-        public string YouWant { get; set; } = "You want to go back {1}, to {2}. Everything since then is lost for everybody.";
-        public string Wants { get; set; } = "{0} wants to go back {1}, to {2}. Everything since then is lost for everybody.";
+        public string YouWant { get; set; } = "You want to go back {1}, to the {2}. Everything since then is lost for everybody.";
+        public string Wants { get; set; } = "{0} wants to go back {1}, to the {2}. Everything since then is lost for everybody.";
+        public string YouWantRevert { get; set; } = "You want to go back {1}, to before the {2}. Everything since then is lost for everybody.";
+        public string WantsRevertTo { get; set; } = "{0} wants to go back {1}, to before the {2}. Everything since then is lost for everybody.";
         public string Seconds { get; set; } = "{0} seconds";
         public string Minutes { get; set; } = "{0} minutes";
         public string WaitingFor { get; set; } = "Waiting for {0}";
@@ -26,10 +28,12 @@ namespace LmpClient.Localization.Structures
         public string GoOn { get; set; } = "Go on without them";
         public string NotJoined { get; set; } = "Could not join again by itself";
         public string NoVessel { get; set; } = "Your vessel is not there. The log says why it did not load.";
-        public string CraftSaved { get; set; } = "Your craft is saved as {0}";
+        public string CraftSaved { get; set; } = "Your craft is saved as \"{0}\"";
+        public string UnfinishedName { get; set; } = "Unfinished {0}";
 
         public string HoldKey { get; set; } = "Hold {0} to go back to the last quicksave";
         public string WantsLast { get; set; } = "{0} wants to go back to the last quicksave";
+        public string WantsRevert { get; set; } = "{0} wants to revert a launch";
         public string YouSaved { get; set; } = "You saved the game for everybody. Hold {1} to come back here.";
         public string Saved { get; set; } = "{0} saved the game for everybody. Hold {1} to come back here.";
         public string NotSaved { get; set; } = "The server could not save the game";
@@ -38,7 +42,9 @@ namespace LmpClient.Localization.Structures
         public string Declined { get; set; } = "{0} does not want to go back";
         public string NoAnswer { get; set; } = "Nobody goes back: no answer from {0}";
         public string Withdrawn { get; set; } = "{0} does not want to go back any more";
-        public string SomebodyAway { get; set; } = "Only the host can go back now. Not here, but played since the quicksave: {0}";
+        public string SomebodyAway { get; set; } = "Only the host can go back now. Not here, but played since then: {0}";
+        public string NoLaunch { get; set; } = "The server has no save from before this launch. Its window may say why.";
+        public string OtherQuestion { get; set; } = "Not now. The window has another question.";
         public string NotPossible { get; set; } = "The server cannot go back. Its window says why.";
     }
 }

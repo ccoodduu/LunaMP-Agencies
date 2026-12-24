@@ -2,8 +2,10 @@
 
 <GoBackText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
   <Title>Gå tilbage</Title>
-  <YouWant>Du vil gå {1} tilbage, til {2}. Alt siden da går tabt for alle.</YouWant>
-  <Wants>{0} vil gå {1} tilbage, til {2}. Alt siden da går tabt for alle.</Wants>
+  <YouWant>Du vil gå {1} tilbage, til "{2}". Alt siden da går tabt for alle.</YouWant>
+  <Wants>{0} vil gå {1} tilbage, til "{2}". Alt siden da går tabt for alle.</Wants>
+  <YouWantRevert>Du vil gå {1} tilbage, til før "{2}". Alt siden da går tabt for alle.</YouWantRevert>
+  <WantsRevertTo>{0} vil gå {1} tilbage, til før "{2}". Alt siden da går tabt for alle.</WantsRevertTo>
   <Seconds>{0} sekunder</Seconds>
   <Minutes>{0} minutter</Minutes>
   <WaitingFor>Venter på {0}</WaitingFor>
@@ -21,9 +23,11 @@
   <GoOn>Fortsæt uden dem</GoOn>
   <NotJoined>Spillet kunne ikke joine igen af sig selv</NotJoined>
   <NoVessel>Dit fartøj er der ikke. Loggen siger, hvorfor det ikke kunne hentes.</NoVessel>
-  <CraftSaved>Dit fartøj er gemt som {0}</CraftSaved>
+  <CraftSaved>Dit fartøj er gemt som "{0}"</CraftSaved>
+  <UnfinishedName>Ufærdig {0}</UnfinishedName>
   <HoldKey>Hold {0} nede for at gå tilbage til sidste quicksave</HoldKey>
   <WantsLast>{0} vil gå tilbage til sidste quicksave</WantsLast>
+  <WantsRevert>{0} vil reverte en opsendelse</WantsRevert>
   <YouSaved>Du gemte spillet for alle. Hold {1} nede for at komme tilbage hertil.</YouSaved>
   <Saved>{0} gemte spillet for alle. Hold {1} nede for at komme tilbage hertil.</Saved>
   <NotSaved>Serveren kunne ikke gemme spillet</NotSaved>
@@ -32,6 +36,8 @@
   <Declined>{0} vil ikke gå tilbage</Declined>
   <NoAnswer>Ingen går tilbage: intet svar fra {0}</NoAnswer>
   <Withdrawn>{0} vil ikke gå tilbage alligevel</Withdrawn>
-  <SomebodyAway>Kun værten kan gå tilbage nu. Har spillet siden sidste quicksave, men er her ikke: {0}</SomebodyAway>
+  <SomebodyAway>Kun værten kan gå tilbage nu. Har spillet siden da, men er her ikke: {0}</SomebodyAway>
+  <NoLaunch>Serveren har ikke gemt spillet før denne opsendelse. Dens vindue siger måske hvorfor.</NoLaunch>
+  <OtherQuestion>Ikke nu. Vinduet har et andet spørgsmål.</OtherQuestion>
   <NotPossible>Serveren kan ikke gå tilbage. Dens vindue siger hvorfor.</NotPossible>
 </GoBackText>

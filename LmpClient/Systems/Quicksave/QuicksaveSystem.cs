@@ -2,13 +2,16 @@ using LmpClient.Base;
 using LmpClient.Localization;
 using LmpClient.Localization.Structures;
 using LmpClient.Systems.Aboard;
+using LmpClient.Systems.Revert;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.TimeSync;
 using LmpClient.Systems.VesselProtoSys;
+using LmpClient.Systems.Warp;
 using LmpClient.VesselUtilities;
 using LmpCommon.Enums;
 using LmpCommon.Message.Data.Quicksave;
 using LmpCommon.Quicksave;
+using System;
 using System.Linq;
 using UnityEngine;
 
@@ -36,6 +39,9 @@ namespace LmpClient.Systems.Quicksave
 
         private static GoBackText Text => LocalizationContainer.GoBackText;
 
+        /// <summary>A player is on the way back to this vessel, and has no lock for it before getting there.</summary>
+        public bool IsAwaited(Guid vessel) => State != null && State.Awaited.Contains(vessel) && (Homecoming.UnderWay || WarpSystem.Singleton.SharedWarp.StandsStill);
+
         private static string Me => SettingsSystem.CurrentSettings.PlayerName;
 
         public QuicksaveSystem()
@@ -48,6 +54,11 @@ namespace LmpClient.Systems.Quicksave
         public void Save() => MessageSender.SendRequest(QuicksaveAction.Save);
 
         public void Propose() => MessageSender.SendRequest(QuicksaveAction.Propose);
+
+        /// <summary>The server saves for a revert, and the launch does not wait for it.</summary>
+        public void TellLaunch(int launch, string craft) => MessageSender.SendRequest(QuicksaveAction.Launch, launch, craft);
+
+        public void ProposeRevert(int launch) => MessageSender.SendRequest(QuicksaveAction.Revert, launch);
 
         public void Accept() => MessageSender.SendRequest(QuicksaveAction.Accept, State.Id);
 
@@ -94,14 +105,15 @@ namespace LmpClient.Systems.Quicksave
         public void Capture(int id)
         {
             var place = CurrentPlace();
-            if (place.Scene == PlaceScene.Flight && !VesselCommon.IsSpectating)
+            if (HighLogic.LoadedSceneIsFlight && FlightGlobals.ready && FlightGlobals.ActiveVessel && !VesselCommon.IsSpectating)
                 foreach (var vessel in VesselCommon.GetSecondaryVessels().Concat(new[] { FlightGlobals.ActiveVessel }).ToArray())
                     VesselProtoSystem.Singleton.MessageSender.SendVesselAtOnce(vessel, "Quicksave");
             MessageSender.SendPlace(id, TimeSyncSystem.UniversalTime, place);
         }
 
-        private static PlayerPlace CurrentPlace()
+        private PlayerPlace CurrentPlace()
         {
+            if (Homecoming.Destination != null) return Homecoming.Destination;
             if (HighLogic.LoadedScene == GameScenes.TRACKSTATION) return new PlayerPlace { Scene = PlaceScene.TrackingStation };
             if (!HighLogic.LoadedSceneIsFlight || !FlightGlobals.ready || !FlightGlobals.ActiveVessel) return new PlayerPlace();
             return new PlayerPlace
@@ -119,14 +131,14 @@ namespace LmpClient.Systems.Quicksave
             var before = State;
             State = state;
             if (before == null) return;
-            if (state.State == GoBackState.GoingBack) Homecoming.Begin();
+            if (state.State == GoBackState.GoingBack) Homecoming.Begin(RevertSystem.Singleton.MyRevert(state));
             else Homecoming.StayedHere();
             Announce(state, state.State == GoBackState.Proposed && (before.State != state.State || before.Id != state.Id));
         }
 
         private static void Announce(GoBackInfo state, bool isNewProposal)
         {
-            if (isNewProposal && state.Proposer != Me) Show(string.Format(Text.WantsLast, state.Proposer), 10);
+            if (isNewProposal && state.Proposer != Me) Show(string.Format(state.Launch == 0 ? Text.WantsLast : Text.WantsRevert, state.Proposer), 10);
             var players = string.Join(", ", state.NoticePlayers);
             switch (state.Notice)
             {
@@ -153,6 +165,12 @@ namespace LmpClient.Systems.Quicksave
                     break;
                 case QuicksaveNotice.SomebodyAway:
                     Show(string.Format(Text.SomebodyAway, players), 8);
+                    break;
+                case QuicksaveNotice.NoLaunch:
+                    Show(Text.NoLaunch, 8);
+                    break;
+                case QuicksaveNotice.OtherQuestion:
+                    Show(Text.OtherQuestion, 5);
                     break;
                 case QuicksaveNotice.NotPossible:
                     Show(Text.NotPossible, 5);

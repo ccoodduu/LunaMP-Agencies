@@ -8,7 +8,6 @@ using LmpCommon.Message.Interface;
 // Test-only environment for the linked, unmodified production ToolingClient.
 // Gameplay entry points deliberately throw; these tests exercise synchronization only.
 public class TestUnityObject { public static implicit operator bool(TestUnityObject value) => value != null; }
-public enum EditorFacility { VAB }
 public enum GameScenes { SPACECENTER, EDITOR, FLIGHT }
 public enum ControlTypes { EDITOR_LAUNCH }
 public class Funding : TestUnityObject { public static Funding Instance; }
@@ -39,7 +38,6 @@ public class ConfigNode
 public class EditorLogic { public static EditorLogic fetch; public ShipConstruct ship; }
 public static class ShipConstruction { public static VesselCrewManifest ShipManifest; }
 public static class HighLogic { public static GameScenes LoadedScene; public static bool LoadedSceneIsEditor; }
-public static class FlightGlobals { public static Vessel ActiveVessel; }
 public static class FlightDriver { public static void StartWithNewLaunch(string path, string flag, string site, VesselCrewManifest crew) => throw new NotSupportedException(); }
 public static class InputLockManager { public static void SetControlLock(ControlTypes type, string name) { } public static void RemoveControlLock(string name) { } }
 public static class GameEvents { public class FromToAction<TFrom,TTo> { public TFrom from; public TTo to; } }
@@ -70,7 +68,6 @@ namespace LmpClient.Systems.SettingsSys
     internal sealed class TestSettings
     {
         internal bool AgencyTooling, AgencyTrade;
-        internal bool CanRevert = true;
         internal GameMode GameMode = GameMode.Career;
         internal double ToolingCostMultiplier = ToolingDefaults.ToolingCost, TooledLaunchMultiplier = ToolingDefaults.TooledLaunch, UntooledLaunchMultiplier = ToolingDefaults.UntooledLaunch, ToolingCombineMultiplier = ToolingDefaults.Combine;
         internal double StockMaxDiscount = StockDefaults.MaxDiscount;
