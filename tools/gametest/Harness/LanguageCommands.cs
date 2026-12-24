@@ -19,6 +19,7 @@ namespace LmpTestHarness
     {
         private static readonly HashSet<string> CutOff = new HashSet<string>();
         private static bool _looks;
+        private static int _texts;
 
         public static object Run(string[] args)
         {
@@ -43,7 +44,7 @@ namespace LmpTestHarness
                     MainSystem.Singleton.StartCoroutine(TakePicture(args[1], args[2]));
                     return null;
                 case "cutoff":
-                    return CutOff.OrderBy(t => t).ToList();
+                    return new Dictionary<string, object> { ["texts"] = _texts, ["cutOff"] = CutOff.OrderBy(t => t).ToList() };
                 default:
                     throw new ArgumentException(args[0]);
             }
@@ -58,6 +59,7 @@ namespace LmpTestHarness
         private static IEnumerator TakePicture(string name, string window)
         {
             CutOff.Clear();
+            _texts = 0;
             var interval = UnityEngine.Rendering.OnDemandRendering.renderFrameInterval;
             UnityEngine.Rendering.OnDemandRendering.renderFrameInterval = 1;
             yield return null;
@@ -88,6 +90,7 @@ namespace LmpTestHarness
             private static void Prefix(GUIStyle __instance, Rect position, GUIContent content)
             {
                 if (!_looks || string.IsNullOrEmpty(content.text) || content.image) return;
+                _texts++;
                 var fits = __instance.wordWrap ? __instance.CalcHeight(content, position.width) <= position.height + 1 : __instance.CalcSize(content).x <= position.width + 1;
                 if (!fits) CutOff.Add(content.text);
             }

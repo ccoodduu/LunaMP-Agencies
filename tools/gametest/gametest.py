@@ -6095,7 +6095,10 @@ def picture(game, label, window, close=True, **choices):
     shutil.copy2(source, game.run_dir)
     if close:
         game.send("openwindow", window, "false")
-    return game.send("language", "cutoff")
+    looked = game.send("language", "cutoff")
+    if looked["texts"] < 3:
+        raise AssertionError(f"looked only at {looked['texts']} texts of {window}")
+    return looked["cutOff"]
 
 
 def in_both_languages(game, label, window, **choices):
@@ -6171,7 +6174,8 @@ def danish(games):
     for label, window, choices in (
             ("markers", "Markers.MarkersWindow", {}), ("mission", "MissionControl.MissionControlWindow", {}), ("logbook", "Logbook.LogbookWindow", {}),
             ("voice", "Voice.VoiceWindow", {}), ("chat", "Chat.ChatWindow", {}),
-            ("options", "Options.OptionsWindow", {"_showGeneralSettings": "true", "_showAgencyDisplaySettings": "true"}),
+            ("options", "Options.OptionsWindow", {"_showGeneralSettings": "true"}),
+            ("options_agency", "Options.OptionsWindow", {"_showGeneralSettings": "false", "_showAgencyDisplaySettings": "true"}),
             ("admin_agencies", "Admin.AdminWindow", {"_adminTab": 1}), ("admin_sites", "Admin.AdminWindow", {"_adminTab": 2}),
             *((f"agency_{name}", "Agency.AgencyWindow", {"_tab": tab}) for tab, name in enumerate(("mine", "browse", "create", "leaderboard"))),
             ("agency_designs", "Agency.AgencyWindow", {"_tab": 8})):
@@ -6196,7 +6200,7 @@ def danish(games):
     in_both_languages(second, "go_back", "GoBack.GoBackWindow", close=False)
     second.send("goback", "Decline")
 
-    station_with_both((second, first))
+    station_with_both((second, first), crew=2)
     in_both_languages(second, "status_pilot", "Status.StatusWindow", close=False)
     first.send("control", "ask")
     wait("B is asked for the controls", 10, lambda: second.send("control", "questions"), second)

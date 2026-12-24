@@ -176,7 +176,7 @@
   <NoFirsts>Ingen bedrifter endnu.</NoFirsts>
   <SortBy>Sådan står det til. Sorter efter:</SortBy>
   <Timeline>Tidslinje med alle bedrifter</Timeline>
-  <RankYou>{0}. {1} (dig)</RankYou>
+  <RankYou>{0}. {1} (dit)</RankYou>
   <Balances>Funds: {0:N0}   Science: {1:N1}   Fartøjer: {2}</Balances>
   <FirstsDetails>Bedrifter: {0} - vis dem</FirstsDetails>
   <Awarded>Givet: {0}</Awarded>
