@@ -7342,6 +7342,9 @@ def report(games):
     other.send("language", "load", "English")
     launch(asker, "VAB/Jumping Flea.craft", "LaunchPad")
     for game in games:
+        game.send("report", "fill", 7)
+    for game in games:
+        wait(f"the log of {game.name} is full", 60, lambda: any("[Filled]: done" in f.read_text(errors="replace") for f in (game.install / "Logs/LMP").glob("session*.log")), game)
         for text in SECRETS:
             game.send("report", "say", text)
     marks = [(asker, "first mark"), (other, "second mark"), (asker, "third mark")]
@@ -7369,6 +7372,8 @@ def report(games):
         for hidden in ("password=<hidden>", "Joining <Steam id 1>", r"C:\Users\<user>\KSP", "<secret address>", "Connecting to <address 1> port"):
             if hidden not in part.text("KSP.log"):
                 raise AssertionError(f"no {hidden} in {part.name}")
+        if not 5 << 20 < len(part.files["KSP.log"]) < 7 << 20 or "Log Initiated" not in part.text("KSP.log")[:500]:
+            raise AssertionError(f"the log of {part.name} has {len(part.files['KSP.log'])} bytes")
         if not {"about.txt", "mods.txt", "settings.txt", "vessels.log"} <= set(part.files):
             raise AssertionError(f"{part.name} has {sorted(part.files)}")
     expected = {"scene": "FLIGHT", "vessel": "Jumping Flea", "connection": "Running"}

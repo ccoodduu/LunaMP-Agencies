@@ -3,6 +3,7 @@ using LmpClient.Systems.SettingsSys;
 using LmpClient.Windows.Report;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -17,6 +18,27 @@ namespace LmpTestHarness
 
         public static void Watch() => _longestFrame = Mathf.Max(_longestFrame, Time.unscaledDeltaTime);
 
+        /// <summary>
+        /// So many megabytes of different lines, as after a long evening
+        /// </summary>
+        private static void Fill(int megabytes)
+        {
+            var random = new System.Random(1);
+            for (var written = 0; written < megabytes << 20;)
+            {
+                for (var i = 0; i < 5000; i++)
+                {
+                    var line = $"[Filled]: vessel {random.Next()} of C:\\Users\\Anna Hansen\\{random.Next()} at {random.NextDouble()}, {random.NextDouble()}";
+                    GameLog.Session.Write("LOG", line, "");
+                    written += line.Length + 20;
+                }
+
+                GameLog.Session.Flush(System.TimeSpan.FromSeconds(10));
+            }
+
+            Debug.Log("[Filled]: done");
+        }
+
         public static object Run(string[] args)
         {
             var system = ReportSystem.Singleton;
@@ -30,6 +52,7 @@ namespace LmpTestHarness
                 case "close": ReportWindow.Singleton.Display = false; break;
                 case "share": SettingsSystem.CurrentSettings.ShareReports = bool.Parse(text); break;
                 case "say": Debug.Log(text); break;
+                case "fill": new Thread(() => Fill(int.Parse(text))) { IsBackground = true }.Start(); break;
                 case "fail": Debug.LogException(new System.InvalidOperationException(text)); break;
                 case "draw": OnDemandRendering.renderFrameInterval = bool.Parse(text) ? 1 : int.MaxValue; break;
             }

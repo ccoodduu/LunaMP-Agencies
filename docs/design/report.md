@@ -39,9 +39,10 @@ LMP writes a copy of KSP's log to `Logs/LMP/session*.log`, beside the main loop,
 | Stored | Server, to the asker | The file on the server, where craft are hidden |
 | Chat | Game, when it connects and when the choice changes | Whether chat may be in reports |
 
-A game sends 80 KB/s from a thread of its own, so 1 MB takes 13 s. It answers without the main loop: a game that hangs still sends its log, and says for how
-long it has been standing still. The receiver waits until all parts are there, at most 30 s for the next piece of a player and 3 minutes in all. Then the zip
-is written with what came, and says whose part is missing and why. It holds the parts as they came: no game or server unpacks what another one sent.
+A game sends 80 KB/s from a thread of its own, so 1 MB takes 13 s. It answers without the main loop: a game that hangs still sends its log after 10 s, and
+says for how long it has been standing still. The receiver waits until all parts are there, at most 30 s for the next piece of a player and 3 minutes in all.
+Then the zip is written with what came, and says whose part is missing and why. It holds the parts as they came: no game or server unpacks what another one
+sent.
 
 ## Clocks
 
