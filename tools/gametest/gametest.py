@@ -4549,8 +4549,21 @@ def buildings_until(game, what, timeout, condition):
 
 
 def go_to_door(game, building, door=0, meters=2):
+    """Like stand_up: after the drop to the ground some kerbals fall over, and then they try again."""
     wait(f"physics starts for {game.name}", 60, lambda: not active(game)["packed"], game)
-    game.send("godoor", building, door, meters)
+    states = []
+
+    def stands():
+        if len(states) % 12 == 0:
+            game.send("godoor", building, door, meters)
+            time.sleep(0.5)
+        states.append(active(game)["eva"]["state"] or "")
+        return states[-1].startswith("Idle (Grounded)")
+
+    try:
+        wait(f"{game.name} stands at the door of {building}", 40, stands, game)
+    except TimeoutError as error:
+        raise TimeoutError(f"{error}, states: {list(dict.fromkeys(states))}") from None
 
 
 def go_in(game, building, door=0):
