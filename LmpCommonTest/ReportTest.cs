@@ -1,0 +1,277 @@
+using LmpCommon.Report;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+
+namespace LmpCommonTest
+{
+    /// <summary>
+    /// What leaves a computer in a report, and what must not
+    /// </summary>
+    [TestClass]
+    public class ReportTest
+    {
+        [DataTestMethod]
+        [DataRow(@"[LOG 20:01:02.345] Load(Texture): C:\Users\Anna Hansen\AppData\x.png", @"[LOG 20:01:02.345] Load(Texture): C:\Users\<user>\AppData\x.png")]
+        [DataRow(@"cannot write C:\Users\Anna: access denied", @"cannot write C:\Users\<user>: access denied")]
+        [DataRow(@"C:/Users/Anna/KSP/KSP.log and C:\\users\\Anna\\x", @"C:/Users/<user>/KSP/KSP.log and C:\\users\\<user>\\x")]
+        [DataRow("[16:07:28][LMP]: Server Data Directory: /home/anna/server", "[16:07:28][LMP]: Server Data Directory: /home/<user>/server")]
+        [DataRow(@"D:\KSP\KSP_x64.exe, run by Anna Hansen.", @"D:\KSP\KSP_x64.exe, run by <user>.")]
+        [DataRow("[LMP]: Connecting to 84.23.7.11 port 8800", "[LMP]: Connecting to <address 1> port 8800")]
+        [DataRow("New client Connection from ::ffff:84.23.7.11:59791", "New client Connection from ::ffff:<address 1>:59791")]
+        [DataRow("[LMP]: Connected to [2001:db8:0:1::5]:8800", "[LMP]: Connected to [<address 1>]:8800")]
+        [DataRow("Detected NAT addresses: 192.168.1.20, fe80::1c2d:3e4f%12", "Detected NAT addresses: <address 1>, <address 2>")]
+        [DataRow("Joining 76561198012345678 in lobby 109775241234567890", "Joining <Steam id 1> in lobby <Steam id 2>")]
+        [DataRow("Client Anna (3f2a9c0d1e4b5a69788796a5b4c3d2e1f0a9b8c7) handshake successful", "Client Anna (<player id 1>) handshake successful")]
+        [DataRow("Command: AdminPassword=kerbal and more", "Command: AdminPassword=<hidden> and more")]
+        [DataRow("{\"password\": \"two words\", \"name\": \"x\"}", "{\"password\": <hidden>, \"name\": \"x\"}")]
+        [DataRow("<Password>two words</Password><Port>8800</Port>", "<Password><hidden></Password><Port>8800</Port>")]
+        [DataRow("Nat introduction success. Token: 1234-abcd", "Nat introduction success. Token: <hidden>")]
+        [DataRow("Authorization: Bearer abc.def", "Authorization: <hidden>")]
+        [DataRow("POST https://discord.com/api/webhooks/123/abc-DEF failed", "POST <secret address> failed")]
+        [DataRow("GET https://example.com/x?a=1&api_key=abc 401", "GET <secret address> 401")]
+        [DataRow("https://anna:abc@example.com/x", "https://<hidden>@example.com/x")]
+        [DataRow("Mail to anna.hansen@example.com please", "Mail to <e-mail> please")]
+        public void PrivateThingsAreTakenOut(string line, string expected) => Assert.AreEqual(expected, new ReportCleaner().Clean(line));
+
+        /// <summary>
+        /// Without these a log is worth little.
+        /// </summary>
+        [DataTestMethod]
+        [DataRow("[LMP]: Connected to 127.0.0.1:8931")]
+        [DataRow("Starting 'gametest' on Address 0.0.0.0 Port 8800... ")]
+        [DataRow("Listening on [::]:8800 and [::1]:8800")]
+        [DataRow("Kerbal Space Program - 1.12.5.3190 (WindowsPlayer x64) en-us")]
+        [DataRow("0Harmony v2.2.1.0 / v2.2.1.0")]
+        [DataRow("LmpTestHarness v1.0.0.0 / v1.0.0+d170c40f6d82715b0e9a8abb7341ac4d7f01398f")]
+        [DataRow("redirect: LmpClient, Version=0.30.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089 => System.Xml, Version=4.0.0.0")]
+        [DataRow("  FreeIva    0.2.20.2    0.2.20.2    0.2    7ea03bd7f1ef24897f4e2524283145b1788b5414cacd21ed5d0a3c70fbe79c94")]
+        [DataRow("[LOG 00:01:53.970] [Firefly] 1.0.6.0")]
+        [DataRow("Could not load System.Xml.Linq.dll mtoken: 0x0a00011d")]
+        [DataRow("Harmony id=LunaMultiplayer, version: 2.2.2.0")]
+        [DataRow("TypeLoadException: Could not resolve type with token 01000076 (from typeref)")]
+        [DataRow("[LOG 16:07:36.730] ActionCanvas MASK: 3458764513820540928")]
+        [DataRow("[LMP]: Vessel 0b719b64-05a0-4b73-aab7-0ccf99c6bbc4 at 16:08:29")]
+        [DataRow("Config(@PART[*]:NEEDS[!Waterfall]) LunaMultiplayer/Patches/x/@PART[*]:NEEDS[!Waterfall]")]
+        [DataRow("[Agency] Connect player=Anna agency=Shared Base")]
+        public void WhatHelpsStays(string line) => Assert.AreEqual(line, new ReportCleaner().Clean(line));
+
+        [TestMethod]
+        public void KnownNamesAreTakenOutAsWordsAndTheSameAddressKeepsItsNumber()
+        {
+            var cleaner = new ReportCleaner();
+            cleaner.Hide("ANNAS-PC", "<computer>");
+            cleaner.Hide("anna.example.net", "<server>");
+            cleaner.Hide("gametest-PlayerA", "<id of Anna>");
+            cleaner.Hide("AB", "<nothing>");
+            Assert.AreEqual(@"\\<computer>\share, <server>:8800", cleaner.Clean(@"\\Annas-PC\share, anna.example.net:8800"));
+            Assert.AreEqual("actor=<id of Anna> gametest-PlayerAB AB", cleaner.Clean("actor=gametest-PlayerA gametest-PlayerAB AB"));
+            Assert.AreEqual("<address 1> <address 2> <address 1>", cleaner.Clean("10.0.0.7 10.0.0.8 10.0.0.7"));
+            Assert.AreEqual("from <address 2>", cleaner.Clean("from 10.0.0.8"));
+        }
+
+        /// <summary>
+        /// "Jebediah &lt;hidden&gt;" would tell everybody that the password is Kerman.
+        /// </summary>
+        [TestMethod]
+        public void APasswordThatIsAWordIsNotGivenAwayByTakingItOut()
+        {
+            var cleaner = new ReportCleaner();
+            cleaner.HidePassword("Kerman");
+            cleaner.HidePassword("xK9!pqz");
+            Assert.AreEqual("Jebediah Kerman says <hidden>", cleaner.Clean("Jebediah Kerman says xK9!pqz"));
+        }
+
+        [DataTestMethod]
+        [DataRow("[16:08:29][Chat]: [Shared Base] Anna: my secret plan", "[16:08:29][Chat]: <left out>")]
+        [DataRow("[16:08:29][LMP]: Command input: hello all", "[16:08:29][LMP]: Command input: <left out>")]
+        [DataRow("[16:08:29][LMP]: Command input: /say hello", "[16:08:29][LMP]: Command input: <left out>")]
+        [DataRow("[16:08:29][LMP]: Broadcasting hello", "[16:08:29][LMP]: Broadcasting <left out>")]
+        [DataRow("[16:08:29][LMP]: Command input: /listpoints", "[16:08:29][LMP]: Command input: /listpoints")]
+        [DataRow("[16:08:29][LMP]: Client Anna joined [Chat]: x", "[16:08:29][LMP]: Client Anna joined [Chat]: x")]
+        public void ChatIsLeftOutOnlyWhenSomebodyWantsThat(string line, string withoutChat)
+        {
+            Assert.AreEqual(line, new ReportCleaner().Clean(line));
+            Assert.AreEqual(withoutChat, new ReportCleaner { LeaveOutChat = true }.Clean(line));
+        }
+
+        private class SomeSettings
+        {
+            public string ServerName { get; set; } = "Our server";
+            public string Password { get; set; } = "abc";
+            public string AddedNextYear { get; set; } = "https://secret";
+            public string Empty { get; set; } = "";
+            public bool Voice { get; set; } = true;
+            public float Rate { get; set; } = 1.5f;
+            public DayOfWeek Day { get; set; } = DayOfWeek.Monday;
+            public List<string> Servers { get; set; } = new List<string> { "84.1.2.3" };
+        }
+
+        [TestMethod]
+        public void ATextInTheSettingsIsOnlyShownWhenItIsKnownToBeHarmless()
+        {
+            CollectionAssert.AreEqual(new[]
+            {
+                "AddedNextYear: (a text that is not shown here)", "Day: Monday", "Empty: (empty)", "Password: (a text that is not shown here)", "Rate: 1.5",
+                "ServerName: Our server", "Servers: (1 entries)", "Voice: true"
+            }, SettingsText.Describe(new SomeSettings(), "ServerName").ToArray());
+        }
+
+        private static byte[] Bytes(int count) => Enumerable.Range(0, count).Select(i => (byte)(i * 7)).ToArray();
+
+        [TestMethod]
+        public void PartsArriveInPiecesAndWhoSendsNoneIsNotWaitedForForEver()
+        {
+            var inbox = new ReportInbox(new[] { "Anna", "Bob", "Carl", "Dora", ReportInbox.Server }, 100);
+            var part = Bytes(ReportRules.PieceBytes * 2 + 1);
+            var pieces = ReportInbox.Split(part).ToArray();
+            Assert.AreEqual(3, pieces.Length);
+            Assert.AreEqual(3, ReportInbox.PiecesOf(part));
+
+            Assert.IsTrue(inbox.Take("Anna", 0, 3, pieces[0], 101));
+            Assert.AreEqual(1 / 3.0, inbox.Progress("Anna"), 0.001);
+            Assert.IsNull(inbox.PartOf("Anna"));
+            Assert.IsTrue(inbox.Take("Anna", 1, 3, pieces[1], 102));
+            Assert.IsTrue(inbox.Take("Anna", 2, 3, pieces[2], 103));
+            CollectionAssert.AreEqual(part, inbox.PartOf("Anna"));
+            Assert.IsFalse(inbox.Take("Anna", 0, 3, pieces[0], 104), "it is complete");
+            Assert.IsFalse(inbox.Take("Eve", 0, 1, pieces[0], 104), "nobody asked her");
+
+            Assert.IsTrue(inbox.End("Bob", ReportPartState.Declined));
+            Assert.IsTrue(inbox.Take("Carl", 0, 2, pieces[0], 110));
+            Assert.IsTrue(inbox.Take(ReportInbox.Server, 0, 1, pieces[0], 110));
+            Assert.IsFalse(inbox.IsOver(129));
+            Assert.IsFalse(inbox.IsOver(131), "Carl sent something 21 s ago");
+            Assert.AreEqual(ReportPartState.Silent, inbox.StateOf("Dora"));
+            Assert.AreEqual(ReportPartState.Coming, inbox.StateOf("Carl"));
+            inbox.End("Carl", ReportPartState.Gone);
+            Assert.IsTrue(inbox.IsOver(132));
+            Assert.AreEqual(ReportPartState.Gone, inbox.StateOf("Carl"));
+            Assert.AreEqual(ReportPartState.Declined, inbox.StateOf("Bob"));
+        }
+
+        [TestMethod]
+        public void NobodyCanSendWithoutEnd()
+        {
+            var most = ReportRules.PartBytes / ReportRules.PieceBytes;
+            ReportInbox Inbox() => new ReportInbox(new[] { "Eve" }, 0);
+            void IsRefused(ReportInbox inbox, int number, int count, byte[] piece)
+            {
+                Assert.IsFalse(inbox.Take("Eve", number, count, piece, 1));
+                Assert.AreEqual(ReportPartState.Silent, inbox.StateOf("Eve"));
+            }
+
+            IsRefused(Inbox(), 0, most + 1, Bytes(10));
+            IsRefused(Inbox(), 0, 1, Bytes(ReportRules.PieceBytes + 1));
+            IsRefused(Inbox(), 0, 1, Bytes(0));
+            IsRefused(Inbox(), 1, 2, Bytes(10));
+            IsRefused(Inbox(), 0, 0, Bytes(10));
+            IsRefused(Inbox(), -1, 1, Bytes(10));
+            var changesItsMind = Inbox();
+            Assert.IsTrue(changesItsMind.Take("Eve", 0, 2, Bytes(10), 1));
+            IsRefused(changesItsMind, 1, 3, Bytes(10));
+
+            var slow = Inbox();
+            for (var i = 0; i < 9; i++) Assert.IsTrue(slow.Take("Eve", i, most, Bytes(10), i * 20) && !slow.IsOver(i * 20));
+            Assert.IsTrue(slow.IsOver(ReportRules.MostSeconds + 1), "one piece in 20 s does not hold a report open");
+        }
+
+        private string _folder;
+
+        [TestInitialize]
+        public void MakeFolder() => _folder = Directory.CreateTempSubdirectory("lmp-report-").FullName;
+
+        [TestCleanup]
+        public void RemoveFolder() => Directory.Delete(_folder, true);
+
+        private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+
+        private string[] CopyToNextStart(string name)
+        {
+            var next = Path.Combine(_folder, name);
+            Directory.CreateDirectory(next);
+            foreach (var file in Directory.GetFiles(Path.Combine(_folder, "game"))) File.Copy(file, Path.Combine(next, Path.GetFileName(file)));
+            return Directory.GetFiles(next);
+        }
+
+        /// <summary>
+        /// The game is ended by force: what the log had until then is still there after the next start, which begins a new one.
+        /// </summary>
+        [TestMethod]
+        public void TheLogOfACrashedSessionIsKept()
+        {
+            var crashed = new SessionLog(Path.Combine(_folder, "game"));
+            crashed.Start(new[] { "Kerbal Space Program - 1.12.5.3190" });
+            Assert.IsFalse(crashed.LastEndedBadly, "there was none");
+            Assert.IsNull(crashed.LastBegan);
+            crashed.Write("LOG", "flying", "");
+            crashed.Write("EXC", "NullReferenceException: x", "A.B ()\nC.D ()\n");
+            crashed.Flush(Patience);
+            CopyToNextStart("next");
+
+            var next = new SessionLog(Path.Combine(_folder, "next"));
+            next.Start(Array.Empty<string>());
+            Assert.IsTrue(next.LastEndedBadly);
+            Assert.IsTrue(Math.Abs((DateTimeOffset.Now - next.LastBegan.Value).TotalSeconds) < 30);
+            var last = next.Read(true, ReportRules.LogBytes).ToArray();
+            Assert.AreEqual("Kerbal Space Program - 1.12.5.3190", last[1]);
+            StringAssert.Matches(last[2], new System.Text.RegularExpressions.Regex(@"^\[LOG \d\d:\d\d:\d\d\.\d\d\d\] flying$"));
+            StringAssert.EndsWith(last[3], "] NullReferenceException: x");
+            CollectionAssert.AreEqual(new[] { "\tA.B ()", "\tC.D ()" }, last.Skip(4).ToArray());
+            Assert.AreEqual(1, next.Read(false, ReportRules.LogBytes).Count(), "only its title");
+        }
+
+        [TestMethod]
+        public void ASessionThatEndedWellIsNoCrash()
+        {
+            var game = new SessionLog(Path.Combine(_folder, "game"));
+            game.Start(Array.Empty<string>());
+            game.EndsWell();
+            CopyToNextStart("next");
+            var next = new SessionLog(Path.Combine(_folder, "next"));
+            next.Start(Array.Empty<string>());
+            Assert.IsFalse(next.LastEndedBadly);
+            Assert.IsNotNull(next.LastBegan);
+        }
+
+        /// <summary>
+        /// A mod that writes the same error in every frame for a whole evening
+        /// </summary>
+        [TestMethod]
+        public void TheLogNeverFillsTheDiskAndKeepsItsBeginningAndItsEnd()
+        {
+            const int lines = 40000;
+            var folder = Path.Combine(_folder, "game");
+            var game = new SessionLog(folder, 10000, 50000);
+            game.Start(new[] { "the beginning" });
+            for (var i = 0; i < lines; i++) game.Write("ERR", $"error number {i}", "");
+            game.Flush(Patience);
+
+            Assert.IsTrue(new DirectoryInfo(folder).GetFiles().Sum(f => f.Length) < 10000 + 2 * 50000 + 20000);
+            var log = game.Read(false, 60000).ToArray();
+            Assert.AreEqual("the beginning", log[1]);
+            StringAssert.EndsWith(log[2], "error number 0");
+            StringAssert.EndsWith(log[^1], $"error number {lines - 1}");
+            var numbers = log.Where(l => l.Contains("error number")).Select(l => int.Parse(l.Substring(l.LastIndexOf(' ')))).ToArray();
+            Assert.AreEqual(1, numbers.Zip(numbers.Skip(1)).Count(pair => pair.Second != pair.First + 1), "one gap, between the beginning and the end");
+            Assert.IsTrue(numbers.Length > 1000 && log.Sum(l => l.Length + 1) < 10000 + 60000 + 1000);
+        }
+
+        [TestMethod]
+        public void TheEndOfALogThatIsBeingWritten()
+        {
+            var path = Path.Combine(_folder, "x.log");
+            using var writer = new StreamWriter(new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read));
+            for (var i = 0; i < 1000; i++) writer.WriteLine($"line {i}");
+            writer.Flush();
+            var end = LogEnd.Read(path, 100).ToArray();
+            StringAssert.Contains(end[0], "left out here");
+            Assert.AreEqual("line 999", end[^1]);
+            Assert.IsTrue(end.Skip(1).All(l => l.StartsWith("line 9")) && end.Length > 5);
+            Assert.AreEqual(1000, LogEnd.Read(path, 1 << 20).Count());
+            Assert.AreEqual(0, LogEnd.Read(path + "x", 100).Count());
+        }
+    }
+}
