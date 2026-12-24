@@ -61,7 +61,13 @@ namespace LmpTestHarness
                 .Select(m => m.GetType().FullName + " on " + m.transform.root.name + "/" + m.name).Distinct().ToList();
             _verbs["hold"] = Hold;
             _verbs["lasthold"] = _ => _lastHold;
-            _verbs["switch"] = a => FlightGlobals.SetActiveVessel(FlightGlobals.Vessels.First(v => v.id == new Guid(a[0])));
+            _verbs["switch"] = a =>
+            {
+                var vessel = FlightGlobals.Vessels.First(v => v.id == new Guid(a[0]));
+                if (a.Length == 1) return FlightGlobals.SetActiveVessel(vessel);
+                FlightGlobals.ForceSetActiveVessel(vessel);
+                return true;
+            };
             _verbs["iva"] = _ => CameraManager.Instance.SetCameraIVA();
             _verbs["nextkerbal"] = _ => AboardCommands.NextKerbal();
             _verbs["orbit"] = VesselCommands.Orbit;

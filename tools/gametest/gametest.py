@@ -4656,7 +4656,7 @@ def buildings(games):
         time.sleep(2)
         if not watcher.send("status")["spectating"] or see(watcher, mine)["control"] != f"Player{visitor.name}":
             raise AssertionError(f"{watcher.name} took the kerbal of {visitor.name}: {see(watcher, mine)}")
-        watcher.send("switch", theirs)
+        watcher.send("switch", theirs, "force")  # KSP often refuses to leave the kerbal of another player: it counts as moving
         wait(f"{watcher.name} has its own kerbal again", 10, lambda: active(watcher)["id"] == theirs and active(watcher)["control"] == f"Player{watcher.name}", watcher)
         left = time.time()
         visitor.send("leavebuilding")
