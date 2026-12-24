@@ -21,7 +21,7 @@ is no source of money, also when a player recovers the rover by hand. Where agen
 button is off: there a craft has to go through the editor, and a free one would be a way around it.
 
 **What has to be researched.** Nothing, although its parts are not from the start of the tech tree. It is there to drive around from the
-first minute. It brings nothing that the agency could not have: nobody can take parts off it, and it goes back when it is not used.
+first minute. An engineer can take parts off it in KSP's construction mode. That is accepted, because the agency has paid for them.
 
 **Which messages.** None are new. The rover is sent like a launched vessel and removed like a recovered one.
 
