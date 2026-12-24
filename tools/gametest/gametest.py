@@ -2682,8 +2682,9 @@ def revert_beside(games):
     in the rocket again, and the craft from the editor has a file of its own. Needs --preset sharedbase."""
     pilot, other = games
     flea = "VAB/Jumping Flea.craft"
-    folder = next((other.install / "saves").glob("*/Ships/VAB"))
-    last_launched = folder / "Auto-Saved Ship.craft"
+    folder = other.install / "saves/LunaMultiplayer/Ships/VAB"
+    last_launched, unfinished = folder / "Auto-Saved Ship.craft", folder / "Unfinished Half a rocket.craft"
+    unfinished.unlink(missing_ok=True)
 
     def as_at_the_launch(what):
         careers_are(games, what, funds=launched["funds"], kerbals=launched["kerbals"])
@@ -2724,7 +2725,6 @@ def revert_beside(games):
     press_revert(pilot, games, "launch")
     as_at_the_launch("after B was in the editor")
     offers_to_revert(other)
-    unfinished = folder / "Unfinished Half a rocket.craft"
     if not unfinished.exists() or len(re.findall(r"(?m)^PART", unfinished.read_text("utf-8-sig"))) != rocket["parts"]:
         raise AssertionError(f"B's unfinished craft is not saved: {[file.name for file in folder.glob('*.craft')]}")
     if (last_launched.read_bytes() if last_launched.exists() else None) != before:
