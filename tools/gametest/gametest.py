@@ -255,6 +255,7 @@ def deploy(name, mods, source, zips):
         "</SettingStructure>")
 
 
+LOCKED = "VAB/Ion-Powered Space Probe.craft"
 DLC_PART, MOD_PART = "lmpTestDlcPart", "lmpTestModPart"
 
 
@@ -3445,6 +3446,9 @@ def nobody_twice(games):
     for game in games:
         crews = [name for vessel in vessels(game).values() for name in vessel["crew"]]
         if len(crews) != len(set(crews)):
+            print(f"     {game.name}: {game.send('crewwatch')}, seated {game.send('seated')}", flush=True)
+            time.sleep(12)
+            print(f"     {game.name} 12 s later: {game.send('crewwatch')}, {[(v['name'], v['crew']) for v in vessels(game).values()]}", flush=True)
             raise AssertionError(f"{game.name} has a kerbal twice: {[(v['name'], v['crew']) for v in vessels(game).values()]}")
 
 
@@ -3526,7 +3530,16 @@ def ride_in_a_rover(owner, friend):
     if meters(start, ends[0]) < 3 or meters(*ends) > 1:
         raise AssertionError("the rover did not drive, or the games disagree")
 
+    def trace(what, seconds):
+        began = time.time()
+        while time.time() - began < seconds:
+            a, b = (see(game, second["id"]) for game in games)
+            print(f"       {what} {time.time() - began:4.1f} s: A {meters(start, a):6.2f} m {a['srfSpeed']:5.2f} m/s, B {meters(start, b):6.2f} m {b['srfSpeed']:5.2f} m/s, {meters(a, b):5.2f} m apart, control {a['control']}/{b['control']}", flush=True)
+            time.sleep(0.4)
+
+    trace("A drives", 2)
     owner.send("leaveseat", names[owner.name])
+    trace("A left", 25)
     for game in games:
         wait(f"{game.name} sees one kerbal in the rover", 30, lambda: game.send("seated") == [names[friend.name]], game)
     nobody_twice(games)
@@ -7036,8 +7049,20 @@ def while_in_vab(games):
     print("     what goes away while the flight is loading does not come back", flush=True)
 
 
+def locked_launch(games):
+    game = games[0]
+    to_space_center(game)
+    game.send("craftload", LOCKED)
+    game.until("the editor", 60, lambda s: s["scene"] == "EDITOR" and s["sceneAge"] > 3)
+    wait("the craft is in the editor", 30, lambda: game.send("craft")["parts"], game)
+    try:
+        game.send("craftlaunch")
+    except RuntimeError as error:
+        print("     ", error)
+
+
 SCENARIOS = {f.__name__: f for f in (
-    connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, rejoin, restart, warp, bases,
+    connect, locked_launch, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, rejoin, restart, warp, bases,
     sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
     seat_and_gone, action_groups, aboard, copilot, board, split, delay, repack, walk_unpaid, gestures, rover, paid_seat, at_once,
     mun, missing_part, fairings, hidden_craft, regroup, presets, same_mods, guests, burns_up, three_meet, three_on_foot, three_warp,
