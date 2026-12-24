@@ -7,8 +7,6 @@ namespace LmpClient.Systems.VesselPositionSys.ExtensionMethods
 {
     public static class VesselPositioner
     {
-        private const double SecondsWithoutNews = 3;
-
         public static void SetVesselPosition(this Vessel vessel, VesselPositionUpdate update, VesselPositionUpdate target, float percentage)
         {
             if (vessel == null || update == null || target == null) return;
@@ -30,12 +28,6 @@ namespace LmpClient.Systems.VesselPositionSys.ExtensionMethods
 
         private static void ApplyOrbitInterpolation(Vessel vessel, VesselPositionUpdate update, VesselPositionUpdate target, CelestialBody lerpedBody, float percentage)
         {
-            if (target.Landed && percentage >= 1 && TimeSyncSystem.UniversalTime - target.GameTimeStamp > SecondsWithoutNews)
-            {
-                StandOnTheGround(vessel, target, lerpedBody);
-                return;
-            }
-
             var currentPos = update.KspOrbit.getRelativePositionAtUT(TimeSyncSystem.UniversalTime);
             var targetPos = target.KspOrbit.getRelativePositionAtUT(TimeSyncSystem.UniversalTime);
 
@@ -48,16 +40,6 @@ namespace LmpClient.Systems.VesselPositionSys.ExtensionMethods
             //This call will update the orbit PARAMETERS (ecc, sma, inc, etc) based on the vectors you pass as parameters
             //Bear in mind that this method will NOT reposition the vessel!!
             vessel.orbit.UpdateFromStateVectors(lerpedPos, lerpedVel, lerpedBody, TimeSyncSystem.UniversalTime);
-        }
-
-        /// <summary>
-        /// Who is in the VAB sends nothing about the kerbal at its door. The last orbit of something on the ground falls into the planet, and
-        /// after 20 seconds KSP would find the vessel too far away to show it.
-        /// </summary>
-        private static void StandOnTheGround(Vessel vessel, VesselPositionUpdate target, CelestialBody body)
-        {
-            var position = body.GetRelSurfacePosition(target.LatLonAlt[0], target.LatLonAlt[1], target.LatLonAlt[2]);
-            vessel.orbit.UpdateFromStateVectors(position.xzy, body.getRFrmVel(position + body.position).xzy, body, TimeSyncSystem.UniversalTime);
         }
 
         private static void ApplyInterpolationsToVessel(Vessel vessel, VesselPositionUpdate update, VesselPositionUpdate target, CelestialBody lerpedBody, float percentage)
