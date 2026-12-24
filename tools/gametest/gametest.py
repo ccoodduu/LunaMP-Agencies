@@ -5982,15 +5982,18 @@ def leave_buildings(games):
 
     visitor.send("demolish", "AstronautComplex", "destroy")
     becomes("ruin")  # nobody can stand on rubble that still falls, and KSP does not repair it
-    for game in games:
-        go_to_door(game, "AstronautComplex", meters=3)
-        text = no_entry(game, "AstronautComplex")
-        game.send("hold", "EVA_Use", 0.1)
-        time.sleep(2)
-        if "destroyed" not in text or game.send("buildings")["here"] != "None":
-            raise AssertionError(f"{game.name} enters a ruin: {text}, {game.send('buildings')}")
-        print(f"     {game.name}: {text}", flush=True)
-    visitor.send("demolish", "AstronautComplex", "repair")
+    try:
+        for game in games:
+            go_to_door(game, "AstronautComplex", meters=3)
+            text = no_entry(game, "AstronautComplex")
+            game.send("hold", "EVA_Use", 0.1)
+            time.sleep(2)
+            if "destroyed" not in text or game.send("buildings")["here"] != "None":
+                raise AssertionError(f"{game.name} enters a ruin: {text}, {game.send('buildings')}")
+            print(f"     {game.name}: {text}", flush=True)
+            go_to_door(game, "VehicleAssembly", meters=7)  # the next one comes to the same place, and would be pushed aside
+    finally:
+        visitor.send("demolish", "AstronautComplex", "repair")
     becomes("whole")
 
 
