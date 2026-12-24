@@ -24,12 +24,14 @@ Each open question has the default we work with until it is answered. Answered o
 
 ## Answered
 
+- 2026-12-24: **a base of its own for each group, away from the space center**, with Kerbal Konstructs: yes (entry 20). The normal launch pad and runway stay
+  open to all.
 - 2026-12-23: **career** is the mode that matters most. Science and sandbox keep working.
 - 2026-12-23: **no mods with new parts** for now, so entry 40 of the backlog is dropped until somebody asks for one.
 - 2026-12-23: **robotic parts** will most likely not be used at the start. Entry 23 waits, and both DLC settings stay `false`.
 - 2026-12-23: **launch pad and runway are not divided** between groups: everybody uses both. What matters is flying the same mission together, aboard
-  one vessel with FreeIva. So Kerbal Konstructs (entry 20) is dropped for now, and the presets no longer give each group a site of its own
-  (entry 44).
+  one vessel with FreeIva. So the presets no longer give each group one of the two (entry 44). We first read this as a no to bases elsewhere with
+  Kerbal Konstructs, too, but it was not meant that way.
 - 2026-12-23: **revert** is wanted when everybody agrees (entry 43).
 - 2026-12-23: faster time in the atmosphere (2x to 4x) is on the list the user agreed to. It works like a warp: everybody must accept
   (`docs/design/shared-clock.md`).
