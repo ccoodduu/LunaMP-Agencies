@@ -5504,6 +5504,30 @@ def markers(games):
     until("all markers are gone", lambda a, b: not a and not b)
 
 
+def pad_is_free_again(games):
+    """B's craft goes away from the launch pad while A is in the overview. Then A opens a bought design there and launches it. The craft that
+    is gone must not come back with the editor: KSP would recover it for A and launch only after somebody has closed the report."""
+    builder, other = games
+    flea = "VAB/Jumping Flea.craft"
+    launch(other, flea, "LaunchPad")
+    old = active(other)["id"]
+    wait(f"{builder.name} knows the craft", 30, lambda: old in vessels(builder), builder)
+    builder.send("scene", "TRACKSTATION")  # KSP saves on the way
+    builder.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION" and s["sceneAge"] > 2)
+    to_space_center(builder)
+    other.send("scene", "TRACKSTATION")
+    other.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION" and s["sceneAge"] > 2)
+    other.send("terminate", old)
+    wait(f"the craft is gone for {builder.name}", 30, lambda: old not in vessels(builder), builder)
+    builder.send("craftload", flea)
+    builder.until("the editor", 60, lambda s: s["scene"] == "EDITOR" and s["sceneAge"] > 3)
+    wait("the craft is in the editor", 30, lambda: builder.send("craft")["parts"], builder)
+    builder.send("craftlaunch")
+    builder.until("flight", 60, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+    if old in vessels(builder):
+        raise AssertionError(f"{builder.name} has a craft that is gone")
+
+
 def mission_control(games):
     """B stays on the ground and follows A's flight, first from the space center, then from the tracking station: the numbers in B's window are
     those of A's own vessel, which is not loaded in B's game."""
@@ -7044,7 +7068,7 @@ SCENARIOS = {f.__name__: f for f in (
     three_docking, three_aboard, three_agencies, two_against_one, shared_milestones, late_meeting, assemblies, fast, goback,
     quicksave, quicksave_aboard, quicksave_alone, fasttime, goals, samekerbal, spacewalk, props, unheard, onekerbal,
     board_and_split, steam, steam_password, steam_cold, host_without_lock, host, host_goes_back, maneuvers, hidden_plan, markers,
-    mission_control, build_together, build_large, own_sites, pad_in_use, host_updates, voice, voice_aboard, voice_agencies, hatch,
+    mission_control, build_together, build_large, own_sites, pad_in_use, pad_is_free_again, host_updates, voice, voice_aboard, voice_agencies, hatch,
     three_hatch, experiments, board_docked, board_docked_to, board_refused, board_dropped, roles, revert_to_editor,
     revert_to_launch, revert_beside, revert_with_tooling, doors, buildings, buildings_unpaid, leave_buildings, while_in_vab)}
 

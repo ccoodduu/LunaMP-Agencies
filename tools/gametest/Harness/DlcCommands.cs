@@ -10,6 +10,7 @@ namespace LmpTestHarness
     {
         public static object Editor()
         {
+            GamePersistence.SaveGame("persistent", HighLogic.SaveFolder, SaveMode.OVERWRITE); // as KSP does when a player clicks the VAB
             EditorDriver.StartupBehaviour = EditorDriver.StartupBehaviours.START_CLEAN;
             EditorDriver.StartEditor(EditorFacility.VAB);
             return null;

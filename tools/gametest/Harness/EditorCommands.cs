@@ -1,5 +1,6 @@
 using HarmonyLib;
 using KSP.UI.Screens;
+using LmpClient.Systems.Agency;
 using LmpClient.Systems.SharedEditor;
 using System;
 using System.Collections.Generic;
@@ -52,11 +53,10 @@ namespace LmpTestHarness
             return null;
         }
 
-        /// <summary>KSP saves when a player clicks a building. Without that the next flight would begin with the funds of the last save.</summary>
+        /// <summary>Opens a craft from the overview, as the button for a bought design does.</summary>
         private static object Load(string[] args)
         {
-            GamePersistence.SaveGame("persistent", HighLogic.SaveFolder, SaveMode.OVERWRITE);
-            EditorDriver.StartAndLoadVessel(KSPUtil.ApplicationRootPath + "Ships/" + args[0], EditorFacility.VAB);
+            AccessTools.Method(typeof(TradeClient), "EnterEditor").Invoke(null, new object[] { KSPUtil.ApplicationRootPath + "Ships/" + args[0], "VAB" });
             return null;
         }
 
