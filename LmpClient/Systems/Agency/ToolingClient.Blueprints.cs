@@ -96,7 +96,7 @@ namespace LmpClient.Systems.Agency
         private static void LoadTooledCraftFile(string path, string editor)
         {
             if (HighLogic.LoadedSceneIsEditor) EditorLogic.LoadShipFromFile(path);
-            else if (HighLogic.LoadedScene == GameScenes.SPACECENTER) EditorDriver.StartAndLoadVessel(path, editor == "SPH" ? EditorFacility.SPH : EditorFacility.VAB);
+            else if (HighLogic.LoadedScene == GameScenes.SPACECENTER) TradeClient.EnterEditor(path, editor);
             else throw new InvalidOperationException("Return to the Space Center to load a design.");
         }
 

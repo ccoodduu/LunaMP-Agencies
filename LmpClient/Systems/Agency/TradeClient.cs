@@ -363,11 +363,21 @@ namespace LmpClient.Systems.Agency
             {
                 if(Hash(File.ReadAllBytes(view.LocalPath))!=license.BlueprintHash) throw new IOException("Saved blueprint changed. Restore the received copy before loading.");
                 if(HighLogic.LoadedSceneIsEditor) EditorLogic.LoadShipFromFile(view.LocalPath);
-                else EditorDriver.StartAndLoadVessel(view.LocalPath,view.Editor=="SPH"?EditorFacility.SPH:EditorFacility.VAB);
+                else EnterEditor(view.LocalPath,view.Editor);
                 return true;
             }
             catch(Exception e) {LatestStatus=e.Message;return false;}
         }
+        /// <summary>
+        /// The editor begins with the saved game. KSP saves when a player clicks a building; without that, craft that are gone since the last
+        /// save would be back, and the next launch would recover them from the launch pad and pay for them.
+        /// </summary>
+        internal static void EnterEditor(string path, string editor)
+        {
+            GamePersistence.SaveGame("persistent", HighLogic.SaveFolder, SaveMode.OVERWRITE);
+            EditorDriver.StartAndLoadVessel(path, editor == "SPH" ? EditorFacility.SPH : EditorFacility.VAB);
+        }
+
         internal static Guid PrepareLaunch(ToolingManifest manifest)
         {
             var fingerprint=ToolingPolicy.Fingerprint(manifest);
