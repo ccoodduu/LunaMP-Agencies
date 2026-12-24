@@ -1,4 +1,5 @@
 using LmpClient.Base;
+using LmpClient.Localization;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
@@ -294,7 +295,7 @@ namespace LmpClient.Systems.Aboard
             _kerbalLeftAt = null;
             if (!LockSystem.LockQuery.ControlLockExists(other.id) && Gap(vessel, other) < SafeGap)
             {
-                LunaScreenMsg.PostScreenMessage($"{own} is in the part that left. You follow when it is {SafeGap} m away.", 1f, ScreenMessageStyle.UPPER_CENTER);
+                LunaScreenMsg.PostScreenMessage(string.Format(LocalizationContainer.AboardText.PartLeft, own, SafeGap), 1f, ScreenMessageStyle.UPPER_CENTER);
                 return true;
             }
 
@@ -315,11 +316,12 @@ namespace LmpClient.Systems.Aboard
         /// <summary>
         /// The pilot may send anybody who is not another player, a passenger only the own kerbal.
         /// </summary>
-        private bool MaySend(ProtoCrewMember kerbal, string where)
+        /// <param name="onlyPilot">What a passenger reads</param>
+        private bool MaySend(ProtoCrewMember kerbal, string onlyPilot)
         {
             if (VesselCommon.IsSpectating ? kerbal.name == OwnKerbal : IsFree(kerbal.name)) return true;
 
-            LunaScreenMsg.PostScreenMessage(IsFree(kerbal.name) ? $"Only the pilot can send {kerbal.name} {where}." : $"{kerbal.name} is another player.",
+            LunaScreenMsg.PostScreenMessage(string.Format(IsFree(kerbal.name) ? onlyPilot : LocalizationContainer.AboardText.OtherPlayer, kerbal.name),
                 3f, ScreenMessageStyle.UPPER_CENTER);
             return false;
         }
@@ -329,7 +331,7 @@ namespace LmpClient.Systems.Aboard
         /// </summary>
         private void AttemptEva(ProtoCrewMember kerbal, Part part, Transform airlock)
         {
-            if (MaySend(kerbal, "outside")) LetGoOfProp();
+            if (MaySend(kerbal, LocalizationContainer.AboardText.PilotSendsOutside)) LetGoOfProp();
             else FlightEVA.fetch.overrideEVA = true;
         }
 
@@ -338,7 +340,7 @@ namespace LmpClient.Systems.Aboard
         /// </summary>
         private void AttemptTransfer(ProtoCrewMember kerbal, Part part, CrewHatchController hatch)
         {
-            if (!MaySend(kerbal, "to another part")) hatch.overrideTransfer = true;
+            if (!MaySend(kerbal, LocalizationContainer.AboardText.PilotSendsToPart)) hatch.overrideTransfer = true;
         }
 
         private void ReportPlace()

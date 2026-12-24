@@ -1,4 +1,6 @@
 using LmpClient.Base;
+using LmpClient.Localization;
+using LmpClient.Localization.Structures;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.PlayerColorSys;
@@ -36,6 +38,8 @@ namespace LmpClient.Windows.MissionControl
         private const float RowGap = 12;
         private const float RefreshInterval = 0.5f;
         private const string LockName = "LMP_MissionControlLock";
+
+        private static MissionControlWindowText Text => LocalizationContainer.MissionControlWindowText;
 
         private static readonly Color BarBackground = new Color(0, 0, 0, 0.5f);
 
@@ -85,7 +89,7 @@ namespace LmpClient.Windows.MissionControl
 
         protected override void DrawGui()
         {
-            WindowRect = FixWindowPos(GUILayout.Window(6727 + MainSystem.WindowOffset, WindowRect, DrawContent, MissionControlTexts.Title,
+            WindowRect = FixWindowPos(GUILayout.Window(6727 + MainSystem.WindowOffset, WindowRect, DrawContent, Text.Title,
                 GUILayout.MinWidth(WindowWidth), GUILayout.MinHeight(WindowHeight)));
         }
 
@@ -125,14 +129,14 @@ namespace LmpClient.Windows.MissionControl
         private static void DrawFlights()
         {
             _listScroll = GUILayout.BeginScrollView(_listScroll, GUILayout.Height(ListHeight));
-            if (Flights.Count == 0) GUILayout.Label(MissionControlTexts.NoFlights, _nameStyle);
+            if (Flights.Count == 0) GUILayout.Label(Text.NoFlights, _nameStyle);
             foreach (var flight in Flights)
             {
                 var row = GUILayoutUtility.GetRect(0, RowHeight, GUILayout.ExpandWidth(true));
                 var choose = GUI.Toggle(row, flight.Id == Chosen, string.Empty, Skin.button) && flight.Id != Chosen;
                 row.xMin += RowPadding;
                 DrawInRow(ref row, flight.Name, Color.white);
-                DrawInRow(ref row, flight.Pilot == null ? MissionControlTexts.NobodyFlies : MissionControlTexts.Pilot(flight.Pilot),
+                DrawInRow(ref row, flight.Pilot == null ? Text.NobodyFlies : MissionControlTexts.Pilot(flight.Pilot),
                     PlayerColorSystem.Singleton.GetPlayerTextColor(flight.Pilot));
                 DrawInRow(ref row, flight.Details, Color.white);
                 if (choose)
@@ -143,9 +147,9 @@ namespace LmpClient.Windows.MissionControl
             }
             GUILayout.EndScrollView();
             GUILayout.BeginHorizontal();
-            _alsoUnmanned = GUILayout.Toggle(_alsoUnmanned, MissionControlTexts.AlsoUnmanned);
+            _alsoUnmanned = GUILayout.Toggle(_alsoUnmanned, Text.AlsoUnmanned);
             GUILayout.FlexibleSpace();
-            if (MapScreen.IsOpen && _report != null && GUILayout.Button(MissionControlTexts.ShowOnMap)) ShowOnMap();
+            if (MapScreen.IsOpen && _report != null && GUILayout.Button(Text.ShowOnMap)) ShowOnMap();
             GUILayout.EndHorizontal();
         }
 
@@ -170,18 +174,18 @@ namespace LmpClient.Windows.MissionControl
             GUILayout.Label(report.Situation, _valueStyle);
             GUILayout.EndHorizontal();
 
-            Row(MissionControlTexts.MissionTime, MissionControlTexts.Time(report.MissionTime), MissionControlTexts.Stage, report.Stage.ToString());
-            if (report.AboveGround == null || report.IsOrbitalSpeed) Row(MissionControlTexts.Altitude, MissionControlTexts.Length(report.Altitude));
-            else Row(MissionControlTexts.Altitude, MissionControlTexts.Length(report.Altitude), MissionControlTexts.AboveGround, MissionControlTexts.Length(report.AboveGround.Value));
-            Row(report.IsOrbitalSpeed ? MissionControlTexts.OrbitalSpeed : MissionControlTexts.SurfaceSpeed, MissionControlTexts.Speed(report.Speed));
-            Row(MissionControlTexts.Apoapsis, End(report.Apoapsis, report.TimeToApoapsis));
-            Row(MissionControlTexts.Periapsis, End(report.Periapsis, report.TimeToPeriapsis));
-            Row(MissionControlTexts.NextManeuver, report.NextManeuver == null ? MissionControlTexts.Unknown : MissionControlTexts.Speed(report.NextManeuver.Value.Size) + ", " +
+            Row(Text.MissionTime, MissionControlTexts.Time(report.MissionTime), Text.Stage, report.Stage.ToString());
+            if (report.AboveGround == null || report.IsOrbitalSpeed) Row(Text.Altitude, MissionControlTexts.Length(report.Altitude));
+            else Row(Text.Altitude, MissionControlTexts.Length(report.Altitude), Text.AboveGround, MissionControlTexts.Length(report.AboveGround.Value));
+            Row(report.IsOrbitalSpeed ? Text.OrbitalSpeed : Text.SurfaceSpeed, MissionControlTexts.Speed(report.Speed));
+            Row(Text.Apoapsis, End(report.Apoapsis, report.TimeToApoapsis));
+            Row(Text.Periapsis, End(report.Periapsis, report.TimeToPeriapsis));
+            Row(Text.NextManeuver, report.NextManeuver == null ? MissionControlTexts.Unknown : MissionControlTexts.Speed(report.NextManeuver.Value.Size) + ", " +
                 MissionControlTexts.In(report.NextManeuver.Value.Time - Planetarium.GetUniversalTime()));
-            Row(MissionControlTexts.Crew, report.Crew.Count == 0 ? MissionControlTexts.NoCrew : string.Join(", ", report.Crew));
+            Row(Text.Crew, report.Crew.Count == 0 ? Text.NoCrew : string.Join(", ", report.Crew));
 
-            if (report.Throttle == null) Row(MissionControlTexts.Throttle, MissionControlTexts.Unknown);
-            else Bar(MissionControlTexts.Throttle, report.Throttle.Value, MissionControlTexts.Percent(report.Throttle.Value), XKCDColors.KSPBadassGreen);
+            if (report.Throttle == null) Row(Text.Throttle, MissionControlTexts.Unknown);
+            else Bar(Text.Throttle, report.Throttle.Value, MissionControlTexts.Percent(report.Throttle.Value), XKCDColors.KSPBadassGreen);
             foreach (var resource in report.Resources)
                 Bar(resource.Name, resource.Amount / resource.Capacity, MissionControlTexts.Amount(resource.Amount, resource.Capacity), XKCDColors.KSPUnnamedCyan);
         }

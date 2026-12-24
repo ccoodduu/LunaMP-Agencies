@@ -56,7 +56,7 @@ namespace LmpClient.Systems.Agency
         /// <summary>Part names in the blueprint (including stored inventory parts) that this install does not have (PartLoader). Empty when everything can load.</summary>
         private static string[] MissingBlueprintParts(byte[] bytes)
         {
-            var root = ConfigNode.Parse(Encoding.UTF8.GetString(bytes)) ?? throw new InvalidOperationException("Saved craft is unreadable.");
+            var root = ConfigNode.Parse(Encoding.UTF8.GetString(bytes)) ?? throw new InvalidOperationException(Text.NotReadable);
             var missing = new SortedSet<string>(StringComparer.Ordinal);
             var stack = new Stack<ConfigNode>();
             stack.Push(root);
@@ -85,7 +85,7 @@ namespace LmpClient.Systems.Agency
         {
             var fingerprint8 = info.Fingerprint.Substring(0, Math.Min(8, info.Fingerprint.Length));
             var hash8 = info.Hash.Substring(0, Math.Min(8, info.Hash.Length));
-            return TradeClient.WriteCraftFile(info.Editor, "Tooled-" + TradeClient.CraftFileName(info.Name, "Tooled craft") + "-" + fingerprint8,
+            return TradeClient.WriteCraftFile(info.Editor, "Tooled-" + TradeClient.CraftFileName(info.Name, Text.CraftFileName) + "-" + fingerprint8,
                 "Tooled-" + fingerprint8 + "-" + hash8, bytes, info.Hash);
         }
 
@@ -97,7 +97,7 @@ namespace LmpClient.Systems.Agency
         {
             if (HighLogic.LoadedSceneIsEditor) EditorLogic.LoadShipFromFile(path);
             else if (HighLogic.LoadedScene == GameScenes.SPACECENTER) EditorDriver.StartAndLoadVessel(path, editor == "SPH" ? EditorFacility.SPH : EditorFacility.VAB);
-            else throw new InvalidOperationException("Return to the Space Center to load a design.");
+            else throw new InvalidOperationException(Text.GoToSpaceCenter);
         }
 
         // ---- Local craft names: the save's own Ships/VAB and Ships/SPH crafts, matched to tooled designs by fingerprint ----

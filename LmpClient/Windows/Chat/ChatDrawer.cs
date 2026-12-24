@@ -27,7 +27,7 @@ namespace LmpClient.Windows.Chat
             GUILayout.EndVertical();
         }
 
-        private static readonly string[] _channelLabels = { "Global", "Agency" };
+        private static readonly string[] _channelLabels = new string[2];
 
         private static void DrawChannelBar()
         {
@@ -35,6 +35,8 @@ namespace LmpClient.Windows.Chat
             // control instead of two GUILayout.Toggle widgets that overlap
             // when the chat window is narrow.
             var idx = _channel == ChatChannel.Agency ? 1 : 0;
+            _channelLabels[0] = LocalizationContainer.ChatWindowText.Global;
+            _channelLabels[1] = LocalizationContainer.ChatWindowText.Agency;
             idx = GUILayout.Toolbar(idx, _channelLabels);
             _channel = idx == 1 ? ChatChannel.Agency : ChatChannel.Global;
         }

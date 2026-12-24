@@ -1,4 +1,5 @@
 using LmpClient.Base;
+using LmpClient.Localization;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.KerbalSys;
 using LmpClient.Systems.Lock;
@@ -36,7 +37,7 @@ namespace LmpClient.Systems.KscWalk
             SetupRoutine(new RoutineDefinition(0, RoutineExecution.Update, StartWhenKerbalIsOurs));
             SetupRoutine(new RoutineDefinition(2000, RoutineExecution.Update, TakeRoverAway));
             GameEvents.onFlightReady.Add(SendWalkingKerbal);
-            ToolingClient.KerbalRefused = reason => LunaScreenMsg.PostScreenMessage($"The server did not accept the kerbal, so the others do not see it: {reason}", 15, ScreenMessageStyle.UPPER_CENTER);
+            ToolingClient.KerbalRefused = reason => LunaScreenMsg.PostScreenMessage(string.Format(LocalizationContainer.ScreenText.KerbalNotSeen, reason), 15, ScreenMessageStyle.UPPER_CENTER);
         }
 
         protected override void OnDisabled()
@@ -72,7 +73,7 @@ namespace LmpClient.Systems.KscWalk
                 .OrderByDescending(k => k == SettingsSystem.CurrentSettings.WalkingKerbal).FirstOrDefault();
             if (_kerbal == null)
             {
-                LunaScreenMsg.PostScreenMessage("Every kerbal is in use. Hire one in the Astronaut Complex.", 5, ScreenMessageStyle.UPPER_CENTER);
+                LunaScreenMsg.PostScreenMessage(LocalizationContainer.ScreenText.EveryKerbalInUse, 5, ScreenMessageStyle.UPPER_CENTER);
                 return;
             }
 
@@ -110,7 +111,7 @@ namespace LmpClient.Systems.KscWalk
             else if (Time.realtimeSinceStartup - _askedAt > SecondsToGetKerbal)
             {
                 GiveUp();
-                LunaScreenMsg.PostScreenMessage("The server did not answer. Try again.", 5, ScreenMessageStyle.UPPER_CENTER);
+                LunaScreenMsg.PostScreenMessage(LocalizationContainer.ScreenText.NoKerbalFromServer, 5, ScreenMessageStyle.UPPER_CENTER);
             }
         }
 

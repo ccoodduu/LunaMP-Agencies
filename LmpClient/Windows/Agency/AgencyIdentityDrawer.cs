@@ -68,7 +68,7 @@ namespace LmpClient.Windows.Agency
             { identityEditing = false; identityDraftAgency = Guid.Empty; return; }
             if (identityDraftAgency != agency.Id || !ReferenceEquals(identityDraftGame, HighLogic.CurrentGame))
             { LoadIdentityDraft(agency.Id); identityEditing = false; }
-            if (GUILayout.Button(identityEditing ? "Close agency appearance" : "Customize agency flag and colour"))
+            if (GUILayout.Button(identityEditing ? Text.CloseAppearance : Text.CustomizeAppearance))
                 identityEditing = !identityEditing;
             if (!identityEditing) return;
             var latest = AgencyIdentityClient.Get(agency.Id);
@@ -78,35 +78,35 @@ namespace LmpClient.Windows.Agency
                 // Preserve any draft edits made after Save while accepting the acknowledged revision.
                 identityDraftRevision = latest.Revision;
                 identitySubmitted = null;
-                identityStatus = "Agency appearance saved.";
+                identityStatus = Text.AppearanceSaved;
             }
             if (latest.Revision != identityDraftRevision)
             {
-                GUILayout.Label("Agency appearance changed. Reload before saving again.");
-                if (GUILayout.Button("Reload saved appearance")) LoadIdentityDraft(agency.Id);
+                GUILayout.Label(Text.AppearanceChanged);
+                if (GUILayout.Button(Text.ReloadAppearance)) LoadIdentityDraft(agency.Id);
             }
-            GUILayout.Label("Flag: " + identityFlag);
-            if (GUILayout.Button(identityFlags ? "Close flag choices" : "Choose flag")) identityFlags = !identityFlags;
+            GUILayout.Label(string.Format(Text.FlagIs, identityFlag));
+            if (GUILayout.Button(identityFlags ? Text.CloseFlags : Text.ChooseFlag)) identityFlags = !identityFlags;
             if (identityFlags) DrawIdentityFlagChoices();
-            identityHasColour = GUILayout.Toggle(identityHasColour, "Use an agency colour");
+            identityHasColour = GUILayout.Toggle(identityHasColour, Text.UseColour);
             if (identityHasColour)
             {
-                identityColour.r = IdentitySlider("Red", identityColour.r);
-                identityColour.g = IdentitySlider("Green", identityColour.g);
-                identityColour.b = IdentitySlider("Blue", identityColour.b);
+                identityColour.r = IdentitySlider(Text.Red, identityColour.r);
+                identityColour.g = IdentitySlider(Text.Green, identityColour.g);
+                identityColour.b = IdentitySlider(Text.Blue, identityColour.b);
                 var previous = GUI.color;
                 try { GUI.color = identityColour; GUILayout.Label(Texture2D.whiteTexture, GUILayout.Width(64), GUILayout.Height(16)); }
                 finally { GUI.color = previous; }
-                if (GUILayout.Button("Random colour")) identityColour = PlayerColorSystem.GenerateRandomColor();
+                if (GUILayout.Button(Text.RandomColour)) identityColour = PlayerColorSystem.GenerateRandomColor();
             }
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Reset to defaults"))
+            if (GUILayout.Button(Text.ResetAppearance))
             { identityHasColour = false; identityFlag = AgencyIdentityDefaults.DefaultFlagUrl; }
             var enabled = GUI.enabled;
             try
             {
                 GUI.enabled = enabled && latest.Revision == identityDraftRevision && pendingFlagUrl == null;
-                if (GUILayout.Button("Save agency appearance")) SaveIdentity(agency.Id);
+                if (GUILayout.Button(Text.SaveAppearance)) SaveIdentity(agency.Id);
             }
             finally { GUI.enabled = enabled; }
             GUILayout.EndHorizontal();
@@ -166,7 +166,7 @@ namespace LmpClient.Windows.Agency
             else if (Time.realtimeSinceStartup - pendingFlagSince > FlagUploadTimeout)
             {
                 pendingFlagUrl = null;
-                identityStatus = "Upload failed. The server did not accept the flag; choose another flag.";
+                identityStatus = Text.UploadFailed;
             }
         }
 
@@ -195,9 +195,9 @@ namespace LmpClient.Windows.Agency
             if (Event.current == null || Event.current.type == EventType.Layout || flagAppliedQuery == null) RefreshFlagChoices();
             var flags = flagFiltered;
             GUILayout.BeginHorizontal();
-            GUILayout.Label("Search", GUILayout.Width(50));
+            GUILayout.Label(Text.Search, GUILayout.Width(50));
             identityFlagQuery = GUILayout.TextField(identityFlagQuery ?? string.Empty, 64);
-            GUILayout.Label(flags.Length + " flags", GUILayout.Width(70));
+            GUILayout.Label(string.Format(Text.FlagCount, flags.Length), GUILayout.Width(70));
             GUILayout.EndHorizontal();
             var pages = Math.Max(1, (flags.Length + FlagPageSize - 1) / FlagPageSize);
             identityFlagPage = Math.Max(0, Math.Min(identityFlagPage, pages - 1));
@@ -211,11 +211,11 @@ namespace LmpClient.Windows.Agency
                 GUILayout.EndHorizontal();
             }
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Previous")) identityFlagPage = Math.Max(0, identityFlagPage - 1);
+            if (GUILayout.Button(Text.Previous)) identityFlagPage = Math.Max(0, identityFlagPage - 1);
             GUILayout.Label((identityFlagPage + 1) + " / " + pages);
-            if (GUILayout.Button("Next")) identityFlagPage = Math.Min(pages - 1, identityFlagPage + 1);
+            if (GUILayout.Button(Text.Next)) identityFlagPage = Math.Min(pages - 1, identityFlagPage + 1);
             GUILayout.EndHorizontal();
-            GUILayout.Label("Only PNG flags of 1 MB or less can be shared; new ones upload when you save.");
+            GUILayout.Label(Text.OnlySmallFlags);
         }
         private static void SaveIdentity(Guid id)
         {
@@ -228,9 +228,9 @@ namespace LmpClient.Windows.Agency
                     // Installed locally but not yet on the server: upload once, then finish the save when the server echoes it.
                     if (pendingFlagUrl == identityFlag) return;
                     if (!FlagSystem.IsShareableLocalFlag(identityFlag) || !FlagSystem.Singleton.TrySendFlag(identityFlag))
-                    { identityStatus = "This flag can't be shared (only PNG flags of 1 MB or less)."; return; }
+                    { identityStatus = Text.FlagCannotBeShared; return; }
                     pendingFlagUrl = identityFlag; pendingFlagSince = Time.realtimeSinceStartup;
-                    identityStatus = "Uploading flag to the server; the appearance saves automatically.";
+                    identityStatus = Text.UploadingFlag;
                     return;
                 }
                 hash = flag.ShaSum.Replace("-", string.Empty);
@@ -245,7 +245,7 @@ namespace LmpClient.Windows.Agency
             identitySubmitted = new AgencyIdentityInfo { AgencyId = id, Revision = identityDraftRevision,
                 HasColour = identityHasColour, Red = colour.r, Green = colour.g, Blue = colour.b, FlagUrl = identityFlag };
             AgencySystem.Singleton.MessageSender.SendMessage(data);
-            identityStatus = "Appearance request sent; the server reply appears above.";
+            identityStatus = Text.AppearanceSent;
         }
     }
 }

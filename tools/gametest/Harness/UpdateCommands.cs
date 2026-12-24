@@ -33,6 +33,9 @@ namespace LmpTestHarness
                     break;
                 case "check": MainSystem.Singleton.StartCoroutine(AgenciesUpdateClient.CheckOnBoot()); break;
                 case "game": AgenciesUpdateClient.StartDownload(UpdateWindow.Info); break;
+                case "offer": // so that the window has something to show
+                    UpdateWindow.Show(new AgenciesReleaseInfo { Build = AgenciesBuild.Number + 1, Changelog = "Something new" }, null);
+                    break;
                 case "server": HostSystem.Singleton.UpdateServer(); break;
             }
 

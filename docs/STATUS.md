@@ -4,6 +4,10 @@ Newest first. One entry per work session.
 
 ## 2026-12-24 — backlog
 
+- Everything that this fork added is in Danish as well, through LMP's localization: LMP's options have the language. A test fails when a text has no
+  Danish. English remain the words that the server sends (refusals, names of restore points), KSP's own words, and what plain LMP never translated.
+  Other languages show our texts in English. Pictures of all windows were looked at once; on real Windows check that the windows for warping and
+  going back have text, which Wine cannot show.
 - A kerbal on foot enters the buildings of the space center ([design](design/buildings.md)): F at the door of any of the seven, KSP's own screen opens, and
   the kerbal waits at the door where the others see it, with "In the VAB" under the name. `buildings`, `leave_buildings`, `while_in_vab`, `doors` and
   `buildings_unpaid` pass, also in career and at 80 ms. A review found seven faults, all fixed. Three of them were older and general: a standing kerbal

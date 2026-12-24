@@ -151,7 +151,7 @@ namespace LmpClient.Systems.Hosting
 
         private static string ServerName()
         {
-            var name = SettingsSystem.CurrentSettings.PlayerName + "'s server";
+            var name = string.Format(Text.ServerName, SettingsSystem.CurrentSettings.PlayerName);
             return name.Length <= 30 ? name : name.Substring(0, 30);
         }
 

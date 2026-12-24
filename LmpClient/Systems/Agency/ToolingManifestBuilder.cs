@@ -1,3 +1,4 @@
+using LmpClient.Localization;
 using System;
 using System.Collections.Generic;
 using LmpCommon.Agency;
@@ -8,13 +9,13 @@ namespace LmpClient.Systems.Agency
     {
         public static ToolingManifest Build(ShipConstruct ship, VesselCrewManifest crew)
         {
-            if (ship == null || ship.parts == null) throw new InvalidOperationException("No craft is loaded.");
+            if (ship == null || ship.parts == null) throw new InvalidOperationException(LocalizationContainer.ToolingText.NoCraft);
             var parts = new List<ToolingPart>();
             var cargo = new List<ToolingCargo>();
             for (var index = 0; index < ship.parts.Count; index++)
             {
                 var part = ship.parts[index];
-                if (!part || part.partInfo == null) throw new InvalidOperationException("A craft part is unavailable.");
+                if (!part || part.partInfo == null) throw new InvalidOperationException(LocalizationContainer.ToolingText.PartNotAvailable);
                 var cost = (double)part.partInfo.cost + part.GetModuleCosts(part.partInfo.cost);
                 foreach (var resource in part.Resources)
                     cost += resource.info.unitCost * (resource.amount - resource.maxAmount);
@@ -39,7 +40,7 @@ namespace LmpClient.Systems.Agency
         public static ToolingManifest FromFile(string path, VesselCrewManifest crew) => FromConfig(ConfigNode.Load(path), crew);
         public static ToolingManifest FromConfig(ConfigNode craft, VesselCrewManifest crew)
         {
-            if (craft == null) throw new InvalidOperationException("Craft file is unavailable.");
+            if (craft == null) throw new InvalidOperationException(LocalizationContainer.ToolingText.NoCraftFile);
             var parts = new List<ToolingPart>();
             var cargo = new List<ToolingCargo>();
             var nodes = craft.GetNodes("PART");
@@ -47,7 +48,7 @@ namespace LmpClient.Systems.Agency
             {
                 var node = nodes[index];
                 var name = PartName(node);
-                var info = PartLoader.getPartInfoByName(name) ?? throw new InvalidOperationException("Missing part: " + name);
+                var info = PartLoader.getPartInfoByName(name) ?? throw new InvalidOperationException(string.Format(LocalizationContainer.ToolingText.PartIsMissing, name));
                 ShipConstruction.GetPartCostsAndMass(node, info, out var dry, out var fuel, out _, out _);
                 var cost = (double)dry + fuel;
                 foreach (var module in node.GetNodes("MODULE"))
@@ -60,7 +61,7 @@ namespace LmpClient.Systems.Agency
                         var storedNode = stored.GetNode("PART");
                         if (storedNode == null) continue;
                         var storedName = PartName(storedNode);
-                        var storedInfo = PartLoader.getPartInfoByName(storedName) ?? throw new InvalidOperationException("Missing cargo: " + storedName);
+                        var storedInfo = PartLoader.getPartInfoByName(storedName) ?? throw new InvalidOperationException(string.Format(LocalizationContainer.ToolingText.CargoIsMissing, storedName));
                         ShipConstruction.GetPartCostsAndMass(storedNode, storedInfo, out var cargoDry, out var cargoFuel, out _, out _);
                         int quantity = 1; stored.TryGetValue("quantity", ref quantity); quantity = Math.Max(1, quantity);
                         var cargoCost = Math.Max(0, (double)cargoDry + cargoFuel);
@@ -87,7 +88,7 @@ namespace LmpClient.Systems.Agency
             var canonical = node.GetValue("name");
             if (!string.IsNullOrEmpty(canonical)) return canonical;
             var name = node.GetValue("part");
-            if (string.IsNullOrEmpty(name)) throw new InvalidOperationException("Part has no name.");
+            if (string.IsNullOrEmpty(name)) throw new InvalidOperationException(LocalizationContainer.ToolingText.PartWithoutName);
             var split = name.LastIndexOf('_');
             if (split > 0 && uint.TryParse(name.Substring(split + 1), out _)) name = name.Substring(0, split);
             return name;

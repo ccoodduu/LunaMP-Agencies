@@ -1,4 +1,5 @@
 using HarmonyLib;
+using LmpClient.Localization;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
@@ -41,10 +42,8 @@ namespace LmpClient.VesselUtilities
 
         public static bool Holds(Guid vesselId) => Holds(FlightGlobals.FindVessel(vesselId));
 
-        public static void Tell(string name) => LunaScreenMsg.PostScreenMessage(KkLaunchSiteIntegration.State == KkIntegrationState.Ready
-            ? $"The base {name} is missing in your game. You see the craft that stand there, but you cannot fly them."
-            : $"The base {name} needs the mod Kerbal Konstructs, which is missing in your game. You see the craft that stand there, but you cannot fly them.",
-            10f, ScreenMessageStyle.UPPER_CENTER);
+        public static void Tell(string name) => LunaScreenMsg.PostScreenMessage(string.Format(KkLaunchSiteIntegration.IsInstalled
+            ? LocalizationContainer.ScreenText.BaseIsMissing : LocalizationContainer.ScreenText.BaseNeedsMod, name), 10f, ScreenMessageStyle.UPPER_CENTER);
 
         /// <summary>The name of the missing base on whose ground a vessel stands, or null.</summary>
         public static string Under(Vessel vessel)

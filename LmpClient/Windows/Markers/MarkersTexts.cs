@@ -1,3 +1,5 @@
+using LmpClient.Localization;
+using LmpClient.Localization.Structures;
 using LmpCommon.Markers;
 using System;
 
@@ -8,48 +10,29 @@ namespace LmpClient.Windows.Markers
     /// </summary>
     public static class MarkersTexts
     {
-        public const string Button = "Markers";
-        public const string ButtonTooltip = "Places that the players mark for each other";
-        public const string Title = "Markers";
-        public const string NewMarker = "New marker:";
-        public const string OnlyAgency = "Only for my agency";
-        public const string OwnPlace = "Where I am";
-        public const string OwnPlaceTooltip = "Marks the place of the vessel or kerbal you control";
-        public const string OnMap = "Choose on the map";
-        public const string OnMapTooltip = "Open the map first";
-        public const string ClickOnMap = "Click on a planet or an orbit.";
-        public const string NothingThere = "There is no planet and no orbit at this place.";
-        public const string None = "There are no markers yet. Write a text above and choose a place.";
-        public const string ShowWay = "Navigate";
-        public const string StopWay = "Stop";
-        public const string ShowWayTooltip = "Shows the way on the navball";
-        public const string Change = "Change";
-        public const string Remove = "Remove";
-        public const string Save = "Save";
-        public const string Cancel = "Cancel";
-        public const string Show = "Show markers on the map and in flight";
+        private static MarkersWindowText Text => LocalizationContainer.MarkersWindowText;
 
         public static string Refused(MarkerRefusal reason)
         {
             switch (reason)
             {
-                case MarkerRefusal.NoText: return "The marker needs a text.";
-                case MarkerRefusal.TooMany: return $"You have set {MarkerList.MaxPerPlayer} markers already. Remove one first.";
-                case MarkerRefusal.ServerIsFull: return "The players have too many markers together. Remove one first.";
-                case MarkerRefusal.Gone: return "Somebody has removed this marker.";
-                case MarkerRefusal.TooFast: return "Too many changes at once. Wait a few seconds.";
-                default: return "The server refused this marker.";
+                case MarkerRefusal.NoText: return Text.NoText;
+                case MarkerRefusal.TooMany: return string.Format(Text.TooMany, MarkerList.MaxPerPlayer);
+                case MarkerRefusal.ServerIsFull: return Text.ServerIsFull;
+                case MarkerRefusal.Gone: return Text.Gone;
+                case MarkerRefusal.TooFast: return Text.TooFast;
+                default: return Text.Refused;
             }
         }
 
         public static string SetBy(SharedMarker marker) =>
-            marker.ChangedBy.Length == 0 ? $"set by {marker.Player}" : $"set by {marker.Player}, text by {marker.ChangedBy}";
+            string.Format(marker.ChangedBy.Length == 0 ? Text.SetBy : Text.SetAndChangedBy, marker.Player, marker.ChangedBy);
 
-        public static string Distance(double meters) => $"{Length(meters)} away";
+        public static string Distance(double meters) => string.Format(Text.Distance, Length(meters));
 
         public static string Place(SharedMarker marker, string body) => marker.InSpace
-            ? $"{body}, {Length(marker.Altitude)} above the sea, in space"
-            : $"{body}, {Angle(marker.Latitude, "N", "S")} {Angle(marker.Longitude, "E", "W")}";
+            ? string.Format(Text.InSpace, body, Length(marker.Altitude))
+            : $"{body}, {Angle(marker.Latitude, Text.North, Text.South)} {Angle(marker.Longitude, Text.East, Text.West)}";
 
         private static string Angle(double degrees, string positive, string negative) => $"{Math.Abs(degrees):0.00}° {(degrees < 0 ? negative : positive)}";
 
@@ -57,7 +40,7 @@ namespace LmpClient.Windows.Markers
         {
             if (meters < 1000) return $"{meters:0} m";
             if (meters < 100000) return $"{meters / 1000:0.0} km";
-            return meters < 1e9 ? $"{meters / 1000:N0} km" : $"{meters / 1e9:N1} million km";
+            return meters < 1e9 ? $"{meters / 1000:N0} km" : string.Format(Text.MillionKm, meters / 1e9);
         }
     }
 }

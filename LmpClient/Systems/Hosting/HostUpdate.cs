@@ -1,4 +1,5 @@
 using LmpAgenciesUpdater;
+using LmpClient.Localization;
 using LmpClient.Systems.AgenciesUpdate;
 using LmpCommon.Agency;
 using LmpCommon.Hosting;
@@ -24,7 +25,7 @@ namespace LmpClient.Systems.Hosting
         {
             var name = AgenciesBuild.AssetName(AgenciesBuild.HostAssetPrefix, AgenciesBuild.Tag);
             var package = new ReleasePackage(AgenciesUpdatePaths.StagingDir(Root, AgenciesBuild.Number), name);
-            var problem = "The installer ended without a result.";
+            var problem = LocalizationContainer.UpdateWindowText.NoResult;
             var isDownloaded = false;
             try
             {

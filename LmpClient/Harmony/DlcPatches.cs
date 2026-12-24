@@ -1,6 +1,7 @@
 using Expansions;
 using HarmonyLib;
 using KSP.UI.Screens;
+using LmpClient.Localization;
 using LmpClient.Systems.Mod;
 using LmpCommon.Dlc;
 
@@ -45,7 +46,7 @@ namespace LmpClient.Harmony
             __instance.ExcludeFilters.AddFilter(new EditorPartListFilter<AvailablePart>("LmpServerDlcs", part => !ServerDlcs.IsExcluded(part)));
             var hidden = ServerDlcs.Installed & ServerDlcs.Excluded;
             if (hidden != KspDlc.None)
-                LunaScreenMsg.PostScreenMessage($"This server plays without {DlcRules.Titles(hidden)}, so those parts are hidden", 10f, ScreenMessageStyle.UPPER_CENTER);
+                LunaScreenMsg.PostScreenMessage(string.Format(LocalizationContainer.ModWindowText.DlcIsHidden, DlcRules.Titles(hidden, LocalizationContainer.ModWindowText.And)), 10f, ScreenMessageStyle.UPPER_CENTER);
         }
     }
 }

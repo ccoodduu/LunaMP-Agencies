@@ -1,4 +1,5 @@
 using HarmonyLib;
+using LmpClient.Localization;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SafetyBubble;
@@ -49,14 +50,14 @@ namespace LmpClient.Systems.KscWalk
             var old = OurRover();
             if (old && IsUsed(old))
             {
-                Tell("Your rover is in use.");
+                Tell(LocalizationContainer.ScreenText.RoverInUse);
                 return;
             }
 
             var kerbal = FlightGlobals.ActiveVessel;
             if (!TryFindRoom(kerbal, out var place, out var direction, out var tooClose))
             {
-                Tell(tooClose ? "Too close to the launch pad or the runway. The others would not see a rover here." : "There is no room for a rover here.");
+                Tell(tooClose ? LocalizationContainer.ScreenText.RoverTooClose : LocalizationContainer.ScreenText.NoRoomForRover);
                 return;
             }
 
@@ -64,7 +65,7 @@ namespace LmpClient.Systems.KscWalk
             var file = ConfigNode.Load(KSPUtil.ApplicationRootPath + Craft);
             if (file == null || !ship.LoadShip(file))
             {
-                Tell("KSP's Prospector Rover is missing, or one of its parts.");
+                Tell(LocalizationContainer.ScreenText.RoverIsMissing);
                 return;
             }
 
@@ -72,7 +73,7 @@ namespace LmpClient.Systems.KscWalk
             if (Funding.Instance && !Funding.CanAfford(price))
             {
                 foreach (var part in ship.parts) Object.Destroy(part.gameObject);
-                Tell($"A rover costs {price:N0} funds.");
+                Tell(string.Format(LocalizationContainer.ScreenText.RoverCosts, price));
                 return;
             }
 
@@ -87,7 +88,7 @@ namespace LmpClient.Systems.KscWalk
             Object.Destroy(spot.gameObject);
 
             var rover = Assemble(ship, "", "", HighLogic.CurrentGame.flagURL, HighLogic.CurrentGame, new VesselCrewManifest(), true, false, true, false, null, false, false);
-            rover.vesselName = $"Rover of {SettingsSystem.CurrentSettings.PlayerName}";
+            rover.vesselName = string.Format(LocalizationContainer.ScreenText.RoverOf, SettingsSystem.CurrentSettings.PlayerName);
             rover.vesselType = VesselType.Rover;
             SettingsSystem.CurrentSettings.RoverVessel = rover.id;
             SettingsSystem.SaveSettings();

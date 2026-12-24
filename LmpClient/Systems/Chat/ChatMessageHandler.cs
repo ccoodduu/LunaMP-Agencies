@@ -1,5 +1,6 @@
 ﻿using LmpClient.Base;
 using LmpClient.Base.Interface;
+using LmpClient.Localization;
 using LmpCommon.Message.Data.Chat;
 using LmpCommon.Message.Interface;
 using LmpCommon.Message.Types;
@@ -19,11 +20,11 @@ namespace LmpClient.Systems.Chat
             // Tag agency messages inline so the operator can tell scope apart
             // even without a separate tab. Global stays identical to the
             // pre-agency behavior for backwards-compatibility.
-            var prefix = msgData.Channel == ChatChannel.Agency ? "[Agency] " : string.Empty;
+            var format = msgData.Channel == ChatChannel.Agency ? LocalizationContainer.ChatWindowText.AgencyMessage : "{0}: {1}";
             System.NewChatMessages.Enqueue(new Tuple<string, string, string>(
                 msgData.From,
                 msgData.Text,
-                $"{prefix}{msgData.From}: {msgData.Text}"));
+                string.Format(format, msgData.From, msgData.Text)));
         }
     }
 }

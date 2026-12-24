@@ -2,6 +2,7 @@ using HarmonyLib;
 using KSP.Localization;
 using KSP.UI;
 using LmpClient.Extensions;
+using LmpClient.Localization;
 using LmpCommon.Craft;
 using System;
 using System.Collections.Generic;
@@ -206,8 +207,9 @@ namespace LmpClient.Systems.SharedEditor
         public static string SaveBeside(string craft)
         {
             var node = CraftNode.Parse(craft);
-            var name = $"{Editor.shipNameField.text} (own)";
-            for (var number = 2; File.Exists(ShipConstruction.GetSavePath(name)); number++) name = $"{Editor.shipNameField.text} (own {number})";
+            var text = LocalizationContainer.SharedEditorText;
+            var name = string.Format(text.OwnName, Editor.shipNameField.text);
+            for (var number = 2; File.Exists(ShipConstruction.GetSavePath(name)); number++) name = string.Format(text.OwnNameWithNumber, Editor.shipNameField.text, number);
             node.Values[node.Values.FindIndex(v => v.Key == "ship")] = new KeyValuePair<string, string>("ship", name);
             var path = ShipConstruction.GetSavePath(name);
             Directory.CreateDirectory(Path.GetDirectoryName(path) ?? throw new InvalidOperationException(path));

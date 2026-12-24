@@ -1,3 +1,4 @@
+using LmpClient.Localization;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -131,7 +132,7 @@ namespace LmpClient.Systems.Agency
         {
             if (!Active) return true;
             if (Sites().Any(site => AgencySystem.Singleton.IsLaunchSiteAllowed(SiteId(site)) && (bool)validity.Invoke(null, new[] { site }))) return true;
-            ScreenMessages.PostScreenMessage("Your agency has no available launch sites for this editor.", 5f, ScreenMessageStyle.UPPER_CENTER);
+            ScreenMessages.PostScreenMessage(LocalizationContainer.AgencyMessageText.NoSiteForEditor, 5f, ScreenMessageStyle.UPPER_CENTER);
             return false;
         }
         private static void SavePrefix(out IDisposable __state) => __state = KkCareerSaveScope.Enter();
@@ -163,7 +164,7 @@ namespace LmpClient.Systems.Agency
         {
             if (!Connected) return GUILayout.Button(label, options);
             var enabled = GUI.enabled;
-            try { GUI.enabled = false; GUILayout.Button(Active ? "Agency assignments control access" : "Every base is open on this server", options); return false; }
+            try { GUI.enabled = false; GUILayout.Button(Active ? LocalizationContainer.AgencyMessageText.SitesAreAssigned : LocalizationContainer.AgencyMessageText.EveryBaseIsOpen, options); return false; }
             finally { GUI.enabled = enabled; }
         }
         private static void BeforeRegistration(EditorFacility __0)

@@ -49,12 +49,18 @@ namespace LmpCommon.Agency
         /// Why the latest release (0 = not found) does not help a player whom a newer server refuses, or null when it is the one that the
         /// server wants.
         /// </summary>
-        public static string WhyNotLatest(int latest, int server)
+        public static string WhyNotLatest(int latest, int server, LatestReleaseText text)
         {
             if (latest == server) return null;
-            if (latest == 0) return $"The latest release could not be looked up. Ask the host for the client zip of agencies.{server}.";
-            if (latest < server) return $"agencies.{server} is not released yet. Ask the host for its client zip.";
-            return $"The latest release is agencies.{latest}, so the server has to be updated too.";
+            return string.Format(latest == 0 ? text.ReleaseNotFound : latest < server ? text.NotReleased : text.ReleaseIsNewer, server, latest);
         }
+    }
+
+    /// <summary>{0} is the build of the server, {1} the latest release.</summary>
+    public class LatestReleaseText
+    {
+        public string ReleaseNotFound { get; set; } = "The latest release could not be looked up. Ask the host for the client zip of agencies.{0}.";
+        public string NotReleased { get; set; } = "agencies.{0} is not released yet. Ask the host for its client zip.";
+        public string ReleaseIsNewer { get; set; } = "The latest release is agencies.{1}, so the server has to be updated too.";
     }
 }

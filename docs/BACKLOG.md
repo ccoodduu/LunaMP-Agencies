@@ -37,7 +37,7 @@ internet and with the full mod set wait for the PCs (after Christmas); they are 
 21. [x] Switching groups and presets in a universe with progress, in the game.
 22. [x] "Walk around" on servers where agencies pay for their designs.
 23. [ ] Later: robotic parts move the same for everybody. They will not be used at the start, and it needs a PC with Breaking Ground.
-24. [ ] The new windows and messages in Danish, through LMP's localization.
+24. [x] The new windows and messages in Danish, through LMP's localization.
 41. [x] Joining a friend through Steam: *Join game* in the friend list, invitations, a list of friends in the connection window, and a
     connection without open ports ([design](design/steam.md)). Asked for by the user on 2026-12-23, so it goes before 26 to 40.
 42. [x] Starting and stopping the server from the game, so that the host needs no second program. Goes with 41.

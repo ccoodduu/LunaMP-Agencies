@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using LmpClient.Localization;
 using LmpClient.VesselUtilities;
 using LmpClient.Systems.VesselLockSys;
 using LmpCommon.Agency;
@@ -25,7 +26,7 @@ namespace LmpClient.Systems.Agency
             if (!Enabled || DockingCoordinator.Replaying) return true;
             if (eva && eva.vessel && IsRefused(eva.vessel.id))
             {
-                LunaScreenMsg.PostScreenMessage("The server did not accept this kerbal, so it cannot go aboard. Recover it.", 5f, ScreenMessageStyle.UPPER_CENTER);
+                LunaScreenMsg.PostScreenMessage(LocalizationContainer.ScreenText.KerbalCannotBoard, 5f, ScreenMessageStyle.UPPER_CENTER);
                 return false;
             }
             if (!Ready || boarding != null || !eva || !target || !target.vessel || !eva.vessel ||
@@ -43,13 +44,13 @@ namespace LmpClient.Systems.Agency
         internal static void EndBoarding(bool entered, Exception error)
         {
             if (!entered || boarding == null) return;
-            if (error != null) { RecoveryDisconnect("Boarding interrupted; reload authoritative craft."); return; }
+            if (error != null) { RecoveryDisconnect(LocalizationContainer.AgencyMessageText.BoardingInterrupted); return; }
             boarding.Finished = true;
         }
         private static void TickBoarding()
         {
             if (boarding == null) return;
-            if (DateTime.UtcNow > boarding.Deadline) { RecoveryDisconnect("Boarding confirmation timed out."); return; }
+            if (DateTime.UtcNow > boarding.Deadline) { RecoveryDisconnect(LocalizationContainer.AgencyMessageText.BoardingTimedOut); return; }
             if (!boarding.Finished || boarding.Sent) return;
             try
             {

@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-16"?>
+
+<ToolingText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <WindowTitle>Agenturets design</WindowTitle>
+  <CheckingAllowance>Ser efter, om designet er købt...</CheckingAllowance>
+  <LaunchBroken>Opsendelsen kan ikke styres: {0}</LaunchBroken>
+  <NoFundsCharged>Intet koster funds i denne spiltype.</NoFundsCharged>
+  <WaitingForPricing>Venter på agenturets priser…</WaitingForPricing>
+  <LaunchCosts>Opsendelse  {0}</LaunchCosts>
+  <VoucherApplies>Du bruger en gratis opsendelse fra {0}: du betaler {1} (kun inventory og ekstra).</VoucherApplies>
+  <StockApplies>Du bruger 1 af {0} på lager (bygget af jer): du betaler {1} (kun inventory og ekstra).</StockApplies>
+  <BoughtStockApplies>Du bruger 1 af {0} på lager (købt af {2}): du betaler {1} (kun inventory og ekstra).</BoughtStockApplies>
+  <ShowDetails>Vis detaljer om tooling</ShowDetails>
+  <UseVoucher>Brug den gratis opsendelse</UseVoucher>
+  <VoucherKept>Du beholder den gratis opsendelse. Denne her koster normal pris.</VoucherKept>
+  <UseStock>Brug lageret</UseStock>
+  <StockKept>Lageret bliver ikke brugt. Opsendelsen koster normal pris.</StockKept>
+  <SlotsFullForUse>Lageret har ikke plads til flere partier, så kun et parti med 1 stk. kan bruges. Send noget op, eller sælg noget.</SlotsFullForUse>
+  <IsTooled>Dit agentur har tooling til præcis dette design.</IsTooled>
+  <IsNotTooled>Du har ikke tooling til designet. Sådan som det er, koster en opsendelse {0} delenes pris (science-dele og inventory er stadig 1x). Du kan også købe tooling én gang.</IsNotTooled>
+  <ScienceParts>Science-dele · fuld pris  {0}</ScienceParts>
+  <Inventory>Inventory · fuld pris  {0}</Inventory>
+  <ToolCosts>Tooling til designet  {0}</ToolCosts>
+  <LaunchAfterTooling>Opsendelse med tooling  {0}</LaunchAfterTooling>
+  <ToolingMeans>Tooling gør de næste opsendelser med præcis de samme dele billigere. Du må gerne flytte rundt på delene, men andre dele kræver ny tooling.</ToolingMeans>
+  <NoReuse>Prisen er uden genbrug (fartøjet er for stort til at sammenligne med dine designs).</NoReuse>
+  <Reuses>{0} × en gruppe dele, du allerede har</Reuses>
+  <ReusesForFee>{0} × en gruppe dele, du allerede har · at samle dem koster {1}</ReusesForFee>
+  <BuyTooling>Køb tooling…</BuyTooling>
+  <ConfirmSpend>Vil du bruge {0} af agenturets penge?</ConfirmSpend>
+  <ConfirmFree>Vil du give agenturet denne tooling? Det er gratis.</ConfirmFree>
+  <Confirm>Ja</Confirm>
+  <Cancel>Annuller</Cancel>
+  <SaveCraft>Gem fartøjet med din tooling (gratis)</SaveCraft>
+  <SavingCraft>Gemmer fartøjet med din tooling…</SavingCraft>
+  <SaveCraftMeans>Gemmer fartøjet sammen med din tooling, så du kan hente det i fanen Designs.</SaveCraftMeans>
+  <ServerConfirmsPrices>Serveren bekræfter prisen før opsendelsen.</ServerConfirmsPrices>
+  <Collapse>Gør mindre</Collapse>
+  <FundsAmount>{0} funds</FundsAmount>
+  <SlotsFullForSale>Lageret har ikke plads til flere partier, så serveren afviser måske et nyt tilbud. Sælg et helt parti, eller send noget op.</SlotsFullForSale>
+  <IsOff>Tooling er slået fra på denne server.</IsOff>
+  <Syncing>Henter dine designs…</Syncing>
+  <Search>Søg</Search>
+  <SortedByStock>Lager ▼</SortedByStock>
+  <SortedByName>Navn ▲</SortedByName>
+  <Showing>Viser {0} af {1} designs</Showing>
+  <ShowingBought>Viser {0} af {1} designs · {2} af {3} købte</ShowingBought>
+  <NoDesigns>Ingen designs med tooling endnu. Køb tooling til et design i VAB eller SPH, og byg så til lager her.</NoDesigns>
+  <NoMatch>Ingen designs passer til "{0}".</NoMatch>
+  <BoughtStock>Købt lager</BoughtStock>
+  <PartsOf>{0} dele: {1}</PartsOf>
+  <StockIs>Lager: {0} klar</StockIs>
+  <StockIsOffered>Lager: {0} klar · {1} sat til salg</StockIsOffered>
+  <BoughtFrom>{0} · købt af {1}</BoughtFrom>
+  <Quantity>Antal</Quantity>
+  <WaitingForPrice>Venter på prisen…</WaitingForPrice>
+  <Price>{0} × {1} pr. stk. = {2} ({3} % mængderabat; en opsendelse med tooling koster {4} pr. stk.)</Price>
+  <FreeUnits>{0} stk., og intet koster funds i denne spiltype.</FreeUnits>
+  <FullDiscount>Byg mindst {0} og få {1} % rabat</FullDiscount>
+  <NotEnoughFunds>Ikke nok funds.</NotEnoughFunds>
+  <StockLimit>Der kan højst være {0} stk. på lager af hvert design.</StockLimit>
+  <Building>Bygger…</Building>
+  <OtherBuild>Noget andet er ved at blive bygget til lager.</OtherBuild>
+  <ConfirmPaidBuild>Vil du bruge {0} på at bygge {1}? Du betaler nu og kan ikke få pengene igen.</ConfirmPaidBuild>
+  <ConfirmFreeBuild>Vil du bygge {0} stk. gratis?</ConfirmFreeBuild>
+  <ConfirmBuild>Ja, byg</ConfirmBuild>
+  <Build>Byg…</Build>
+  <NotBuilt>Kunne ikke bygge: {0}</NotBuilt>
+  <ReplaceCraft>Vil du erstatte fartøjet, du bygger på? Det, du ikke har gemt, går tabt.</ReplaceCraft>
+  <Replace>Erstat</Replace>
+  <Load>Hent</Load>
+  <LoadIn>Hent ({0})</LoadIn>
+  <SaveCraftFirst>Åbn fartøjet i VAB eller SPH, og tryk på "Gem fartøjet med din tooling (gratis)".</SaveCraftFirst>
+  <OtherIsLoading>Et andet design er ved at blive hentet.</OtherIsLoading>
+  <GoToSpaceCenter>Gå til Space Center for at hente et design.</GoToSpaceCenter>
+  <NotLoadedBecause>Kunne ikke hente det: {0}</NotLoadedBecause>
+  <OwnerSells>Kun ejeren af agenturet kan sælge fra lageret.</OwnerSells>
+  <Sell>Sælg…</Sell>
+  <LoadingReplaces>Det erstatter fartøjet, du bygger på. Gem først det, du vil beholde.</LoadingReplaces>
+  <ReplaceAndLoad>Erstat, og hent designet</ReplaceAndLoad>
+  <LoadInEditor>Hent i VAB/SPH</LoadInEditor>
+  <LockedPartsRemoved>Slå "Brug lageret" til (eller lås delene op), før du henter det. Ellers forsvinder de låste dele.</LockedPartsRemoved>
+  <FileIsMissing>Filen med fartøjet er ikke blandt dine fartøjer.</FileIsMissing>
+  <Loaded>{0} er hentet.</Loaded>
+  <NotLoaded>Designet kunne ikke hentes.</NotLoaded>
+  <WaitingForSession>Venter på serveren.</WaitingForSession>
+  <QuoteChanged>Fartøjet er ændret, eller tooling er ikke hentet endnu. Se den nye pris igennem.</QuoteChanged>
+  <Buying>Køber tooling...</Buying>
+  <BuyingWithoutCraft>Køber tooling uden at gemme fartøjet. {0}</BuyingWithoutCraft>
+  <CraftTooLarge>Fartøjet fylder {0} KB, og grænsen er {1} KB, så det kan ikke gemmes med din tooling.</CraftTooLarge>
+  <SyncingDesigns>Henter dine designs...</SyncingDesigns>
+  <WaitingForEconomy>Venter på agenturets økonomi.</WaitingForEconomy>
+  <BuildInProgress>Der bliver allerede bygget til lager.</BuildInProgress>
+  <PriceChanged>Prisen er ændret. Se den nye pris igennem.</PriceChanged>
+  <BuildingUnits>Bygger {0} til lager...</BuildingUnits>
+  <ToolFirst>Køb først tooling til designet. Så er det gratis at gemme fartøjet.</ToolFirst>
+  <AlreadySaving>Fartøjet er allerede ved at blive gemt.</AlreadySaving>
+  <NotCaptured>Fartøjet kunne ikke gemmes. Se efter, om delene er de samme som i designet.</NotCaptured>
+  <SavingToTooling>Gemmer fartøjet med din tooling...</SavingToTooling>
+  <Fetching>Henter det gemte fartøj...</Fetching>
+  <NotAvailable>Det gemte fartøj er der ikke.</NotAvailable>
+  <NotValid>Der er fejl i det gemte fartøj.</NotValid>
+  <NotValidBecause>Der er fejl i det gemte fartøj: {0}</NotValidBecause>
+  <MissingParts>Der mangler dele: {0} (installer deres mods, eller gem fartøjet igen).</MissingParts>
+  <MoreMissingParts>Der mangler dele: {0} og {1} mere (installer deres mods, eller gem fartøjet igen).</MoreMissingParts>
+  <LoadingCraft>Henter {0}...</LoadingCraft>
+  <SomeDesign>designet</SomeDesign>
+  <LoadedInto>{0} er hentet ({1}).</LoadedInto>
+  <CraftNotLoaded>Det gemte fartøj kunne ikke hentes: {0}</CraftNotLoaded>
+  <Reserving>Sætter penge af til opsendelsen...</Reserving>
+  <InvalidPartNumbers>Delenes numre i fartøjet er forkerte.</InvalidPartNumbers>
+  <SplitTimedOut>Serveren bekræftede ikke i tide, at fartøjet blev delt.</SplitTimedOut>
+  <SettlementTimedOut>Serveren svarede ikke i tide om økonomien. Forbind igen for at hente alt fra serveren.</SettlementTimedOut>
+  <CraftDidNotArrive>Det gemte fartøj kom ikke. Prøv igen.</CraftDidNotArrive>
+  <BuildNoAnswer>Serveren svarede ikke på byggeriet. Se efter på lageret, før du bygger igen.</BuildNoAnswer>
+  <SaveNoAnswer>Serveren svarede ikke, da fartøjet skulle gemmes. Prøv igen.</SaveNoAnswer>
+  <UsingStock>Bruger 1 af {0} på lager.</UsingStock>
+  <UsingStockForPrice>Bruger 1 af {0} på lager. Du betaler {1} (kun inventory og ekstra).</UsingStockForPrice>
+  <LaunchChanged>Opsendelsen blev ændret, før serveren havde bekræftet den.</LaunchChanged>
+  <LaunchNotRegistered>Serveren fik ikke opsendelsen med. Forbind igen for at hente alt fra serveren.</LaunchNotRegistered>
+  <RecoveryNeeded>Økonomien skal genoprettes.</RecoveryNeeded>
+  <NotReadable>Det gemte fartøj kan ikke læses.</NotReadable>
+  <CraftFileName>Fartøj med tooling</CraftFileName>
+  <NoCraft>Der er ikke noget fartøj.</NoCraft>
+  <PartNotAvailable>En del i fartøjet er der ikke.</PartNotAvailable>
+  <NoCraftFile>Filen med fartøjet er der ikke.</NoCraftFile>
+  <PartIsMissing>Der mangler en del: {0}</PartIsMissing>
+  <CargoIsMissing>Der mangler last: {0}</CargoIsMissing>
+  <PartWithoutName>En del har ikke noget navn.</PartWithoutName>
+  <WaitingForLicenses>Venter på de designs, du har købt.</WaitingForLicenses>
+  <CargoIsLocked>Der er en del i inventory, som du ikke har låst op eller købt.</CargoIsLocked>
+  <PartsAreLocked>Låste dele kræver hele det købte design. Sæt delene tilbage, eller lås dem op.</PartsAreLocked>
+</ToolingText>

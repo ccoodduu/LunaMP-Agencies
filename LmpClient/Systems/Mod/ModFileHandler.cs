@@ -1,4 +1,5 @@
 ﻿using LmpClient.Base;
+using LmpClient.Localization;
 using LmpClient.Utilities;
 using LmpClient.Windows.Mod;
 using LmpCommon.ModFile;
@@ -45,10 +46,11 @@ namespace LmpClient.Systems.Mod
 
         private static IEnumerable<string> FindProblems(ModControlStructure modInfo)
         {
-            var missing = System.MissingExpansions.Select(expansion => $"{expansion} is missing");
-            var unwanted = System.ForbiddenFilesFound.Select(f => f.FilePath).Concat(System.NonListedFilesFound).Select(file => $"{file} is not allowed");
+            var text = LocalizationContainer.ModWindowText;
+            var missing = System.MissingExpansions.Select(expansion => string.Format(text.IsMissing, expansion));
+            var unwanted = System.ForbiddenFilesFound.Select(f => f.FilePath).Concat(System.NonListedFilesFound).Select(file => string.Format(text.IsNotAllowed, file));
             var different = System.MandatoryFilesDifferentSha.ToDictionary(file => file, file => System.GetInstalledVersion(file.FilePath));
-            return missing.Concat(ModRequirements.Problems(modInfo, System.MandatoryFilesNotFound, different, System.MandatoryPartsNotFound)).Concat(unwanted);
+            return missing.Concat(ModRequirements.Problems(modInfo, System.MandatoryFilesNotFound, different, System.MandatoryPartsNotFound, text)).Concat(unwanted);
         }
 
         private static void SaveCurrentModConfigurationFile()

@@ -3,14 +3,14 @@
 <BuildingsText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
   <Enter>[{1}]: Gå ind i {0}</Enter>
   <Inside>I {0}</Inside>
-  <Destroyed>Ingen adgang: {0} er ødelagt. Du kan reparere i oversigten over rumcentret.</Destroyed>
-  <Closed>Ingen adgang: {0} er lukket i denne slags spil.</Closed>
+  <Destroyed>Ingen adgang: {0} er ødelagt. Du kan reparere bygningen i Space Center.</Destroyed>
+  <Closed>Ingen adgang: {0} er lukket i denne spiltype.</Closed>
   <NoKerbal>Din kerbal står ikke længere ved døren.</NoKerbal>
   <VehicleAssembly>VAB</VehicleAssembly>
-  <SpaceplaneHangar>rumflyhangaren</SpaceplaneHangar>
-  <TrackingStation>sporingsstationen</TrackingStation>
-  <MissionControl>kontrolcenteret</MissionControl>
-  <AstronautComplex>astronautkomplekset</AstronautComplex>
-  <Administration>administrationsbygningen</Administration>
-  <Research>forskningsafdelingen</Research>
+  <SpaceplaneHangar>Spaceplane Hangar</SpaceplaneHangar>
+  <TrackingStation>Tracking Station</TrackingStation>
+  <MissionControl>Mission Control</MissionControl>
+  <AstronautComplex>Astronaut Complex</AstronautComplex>
+  <Administration>Administration Building</Administration>
+  <Research>Research and Development</Research>
 </BuildingsText>
