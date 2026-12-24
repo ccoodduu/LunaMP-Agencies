@@ -132,6 +132,7 @@ namespace LmpTestHarness
             _verbs["paid"] = _ => MilestoneCommands.Paid();
             _verbs["milestones"] = _ => MilestoneCommands.Known();
             _verbs["revert"] = RevertCommands.Press;
+            _verbs["forgeteditor"] = _ => RevertCommands.ForgetEditor();
             _verbs["reverts"] = _ => RevertCommands.Offered();
             _verbs["clicksite"] = AgencyCommands.ClickLaunchSite;
             _verbs["createagency"] = AgencyCommands.Create;

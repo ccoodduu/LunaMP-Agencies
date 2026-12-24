@@ -2505,10 +2505,12 @@ def revert_to_editor(games):
 
 
 def revert_to_launch(games):
-    """Nobody has opened the editor yet. In a career with one agency, B orbits when A launches. A flies away and reverts to the launch, and B accepts. A is on the pad again
+    """In a career with one agency, B orbits when A launches. A flies away and reverts to the launch, and B accepts. A is on the pad again
     with the same craft and crew, paid once, and B is where it was at the launch. A does it a second time, and at last goes to the
-    VAB from the pad. Needs --preset sharedbase."""
+    VAB from the pad. Nobody has been in the editor before. Needs --preset sharedbase."""
     pilot, other = games
+    for game in games:
+        game.send("forgeteditor")
     to_orbit(other, 120)
     orbiter, start = active(other)["id"], career(other)
     point, saved = point_of(lambda: launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad"))

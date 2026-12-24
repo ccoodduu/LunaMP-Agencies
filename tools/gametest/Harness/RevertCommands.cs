@@ -27,6 +27,13 @@ namespace LmpTestHarness
             ["results"] = (bool)Results,
         };
 
+        /// <summary>As in a game that has just started: KSP has no name for the file of the last launch before the editor was open once.</summary>
+        public static object ForgetEditor()
+        {
+            AccessTools.Field(typeof(EditorLogic), "autoshipname").SetValue(null, null);
+            return null;
+        }
+
         /// <summary>Presses "launch" or "editor": in the window after a crash when that is open, else as the pause menu does.</summary>
         public static object Press(string[] args)
         {
