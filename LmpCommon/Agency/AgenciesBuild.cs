@@ -2,8 +2,8 @@ namespace LmpCommon.Agency
 {
     /// <summary>
     /// The fork build this binary belongs to. Bump <see cref="Number"/> for every release; everything else is derived from it.
-    /// Scripts/Package-AgenciesRelease.ps1 reads <see cref="Number"/> and <see cref="UpstreamVersion"/> from this file by regex,
-    /// so keep each of them as a single-line const declaration.
+    /// Scripts/package.sh and Scripts/Package-AgenciesRelease.ps1 read <see cref="Number"/> and <see cref="UpstreamVersion"/> from this
+    /// file by regex, so keep each of them as a single-line const declaration. How to release: docs/RELEASE.md.
     /// </summary>
     public static class AgenciesBuild
     {
@@ -22,8 +22,12 @@ namespace LmpCommon.Agency
 
         public const string ClientAssetPrefix = "LunaMultiplayer-Agencies-Client-";
         public const string ServerAssetPrefix = "LunaMultiplayer-Agencies-Server-";
+        public const string HostAssetPrefix = "LunaMultiplayer-Agencies-Host-";
         public const string SumsAsset = "SHA256SUMS.txt";
 
         public static string AssetName(string prefix, string tag) => prefix + tag + ".zip";
+
+        /// <summary>Where a file of this build's own release is.</summary>
+        public static string OwnAssetUrl(string name) => DownloadPrefix + Tag + "/" + name;
     }
 }

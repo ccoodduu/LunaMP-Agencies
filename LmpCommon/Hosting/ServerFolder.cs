@@ -43,6 +43,22 @@ namespace LmpCommon.Hosting
         public string ProgramPath => Path.Combine(Location, Program);
         public bool HasProgram => File.Exists(ProgramPath);
 
+        /// <summary>The build of the server, see AgenciesBuild. 0 when its zip did not say it yet.</summary>
+        public int Build
+        {
+            get
+            {
+                try
+                {
+                    return int.TryParse(File.ReadAllText(Path.Combine(Location, "Updater", "build.txt")).Trim(), out var build) ? build : 0;
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    return 0;
+                }
+            }
+        }
+
         private string LockPath => Path.Combine(_running, "lock");
         private string StatePath => Path.Combine(_running, "server.txt");
         private string ConfigPath => Path.Combine(Location, "Config");

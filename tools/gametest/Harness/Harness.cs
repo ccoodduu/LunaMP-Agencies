@@ -175,6 +175,7 @@ namespace LmpTestHarness
             _verbs["demolish"] = BuildingCommands.Demolish;
             _verbs["godoor"] = BuildingCommands.GoToDoor;
             _verbs["doors"] = BuildingCommands.Doors;
+            _verbs["update"] = UpdateCommands.Run;
 #endif
             _verbs["shot"] = Shot;
             _verbs["screen"] = Screenshot;

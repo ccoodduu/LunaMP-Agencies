@@ -36,3 +36,5 @@ it has passed, and note the result in STATUS.md.
 16. **Planning on the map.** One player drags a maneuver with the mouse; the other sees the dotted line move in that player's color, and the node says how
     big the burn is. Set a marker with *Choose on the map* on Kerbin, on the Mun and on an orbit; the other finds it with *Navigate*. While the text of
     a marker is typed, no key reaches the vessel. The window *Mission control* is readable, and the frame rate stays with the map open.
+17. **An update on real Windows.** After the first release: the game offers it, *Update on exit* installs it, and the virus scanner is content. *Host a
+    game* offers to update the server beside the game, and the universe is still there.
