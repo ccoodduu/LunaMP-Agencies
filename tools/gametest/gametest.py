@@ -2536,6 +2536,12 @@ def revert_to_launch(games):
     careers_are([other], "the launch never happened", funds=start["funds"], kerbals=start["kerbals"])
 
 
+def revert_with_tooling(games):
+    """The same with the optional economy of an agency, where the server confirms the price before KSP launches. Needs --preset sharedbase."""
+    restart_server(games, AgencyTooling="true", UntooledLaunchMultiplier="1")
+    revert_to_launch(games)
+
+
 def quicksave_aboard(games):
     """Both are aboard one station and B, who does not fly, saves. After going back B's game is faster and has the controls for a moment.
     When A is there too, A flies again, and each player is the same kerbal as before."""
@@ -4635,10 +4641,11 @@ SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, rejoin, restart, warp,
     bases, sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind,
     dock_refused, seat, seat_and_gone, action_groups, aboard, copilot, board, split, goback, quicksave, quicksave_aboard,
-    quicksave_alone, revert_to_editor, revert_to_launch, fasttime, missing_part, fairings, hidden_craft, regroup, presets,
-    same_mods, guests, burns_up, three_meet, three_on_foot, three_warp, three_docking, three_aboard, three_agencies,
-    two_against_one, shared_milestones, late_meeting, assemblies, goals, samekerbal, spacewalk, props, unheard, onekerbal,
-    board_and_split, steam, steam_password, steam_cold, host_without_lock, host, host_goes_back, build_together, build_large)}
+    quicksave_alone, revert_to_editor, revert_to_launch, revert_with_tooling, fasttime, missing_part, fairings, hidden_craft,
+    regroup, presets, same_mods, guests, burns_up, three_meet, three_on_foot, three_warp, three_docking, three_aboard,
+    three_agencies, two_against_one, shared_milestones, late_meeting, assemblies, goals, samekerbal, spacewalk, props, unheard,
+    onekerbal, board_and_split, steam, steam_password, steam_cold, host_without_lock, host, host_goes_back, build_together,
+    build_large)}
 
 
 def needed_players(name):
