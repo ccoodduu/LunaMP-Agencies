@@ -7,4 +7,62 @@
   <BanText>Vil du virkelig bandlyse denne spiller?</BanText>
   <KickText>vil du virkelig smide denne spiller ud?</KickText>
   <Reason>Begrundelse:</Reason>
+  <Players>Spillere</Players>
+  <Agencies>Agenturer</Agencies>
+  <LaunchSites>Opsendelsessteder</LaunchSites>
+  <AgenciesHere>Agenturer på serveren:</AgenciesHere>
+  <SoloAgency>{0}  [{1} medlemmer, solo]</SoloAgency>
+  <PublicAgency>{0}  [{1} medlemmer, åbent]</PublicAgency>
+  <SelectAgency>Vælg et agentur ovenfor for at se det eller snyde.</SelectAgency>
+  <Selected>Valgt: {0}</Selected>
+  <Balances>Funds={0:N0}  Sci={1:N1}  Rep={2:N1}  Tech={3}</Balances>
+  <Delete>Slet (tving)</Delete>
+  <Rename>Omdøb</Rename>
+  <MoveTo>Flyt spillere til {0}, eller vælg ejeren:</MoveTo>
+  <MemberOf>  {0}  (fra "{1}")</MemberOf>
+  <OwnerOf>  {0}  (fra "{1}")  [ejer]</OwnerOf>
+  <MoveHere>Flyt hertil</MoveHere>
+  <SetOwner>Gør til ejer</SetOwner>
+  <Cheats>=== Snyd ===</Cheats>
+  <Funds>Funds</Funds>
+  <SetFunds>Sæt funds</SetFunds>
+  <Science>Science</Science>
+  <SetScience>Sæt science</SetScience>
+  <Reputation>Rep</Reputation>
+  <SetReputation>Sæt rep</SetReputation>
+  <TechId>Tech-id</TechId>
+  <UnlockTech>Lås op</UnlockTech>
+  <Contract>Kontrakt</Contract>
+  <Complete>Fuldfør</Complete>
+  <Cancel>Annuller</Cancel>
+  <Assignments>Hvem har hvilke opsendelsessteder</Assignments>
+  <FirstComes>Ét agentur pr. sted. Et agentur uden sted får det første ledige, som det sender noget op fra.</FirstComes>
+  <OnlyAssigned>Ét agentur pr. sted. Agenturer uden sted kan ikke sende noget op, heller ikke fra KSC.</OnlyAssigned>
+  <NotEnforced>Reglen er slået fra. Du kan fordele stederne her, men alle kan stadig bruge dem alle.</NotEnforced>
+  <WaitingForSites>Venter på serveren. Den skal måske opdateres, før den kan fordele stederne.</WaitingForSites>
+  <KonstructsBroken>Kerbal Konstructs virker ikke her: {0}</KonstructsBroken>
+  <ChooseAgency>1. Vælg et agentur</ChooseAgency>
+  <OneSite>{0} sted</OneSite>
+  <SiteCount>{0} steder</SiteCount>
+  <NoAgencies>Ingen agenturer endnu.</NoAgencies>
+  <AssignSites>2. Giv det opsendelsessteder</AssignSites>
+  <Search>Søg</Search>
+  <Refresh>Opdater</Refresh>
+  <SelectFirst>Vælg først et agentur.</SelectFirst>
+  <AssigningTo>Du vælger for {0}</AssigningTo>
+  <EnterPassword>Skriv administratorens password ovenfor for at ændre noget.</EnterPassword>
+  <NotLoaded>Findes ikke i dit spil</NotLoaded>
+  <Unassigned>Ledigt</Unassigned>
+  <AssignedTo>Tilhører {0}</AssignedTo>
+  <Assign>Giv til det valgte</Assign>
+  <Move>Flyt til det valgte</Move>
+  <Unassign>Fratag</Unassign>
+  <NoMatch>Ingen steder passer. Tryk på "Opdater", når Space Center er hentet.</NoMatch>
+  <ListMeans>Listen viser stederne i dit spil. Ændringer ses, når serveren har bekræftet dem.</ListMeans>
+  <LastReply>Serverens sidste svar: {0}</LastReply>
+  <ConfirmRemoval>Vil du tage stedet fra {0}?</ConfirmRemoval>
+  <ConfirmMoving>Vil du flytte stedet fra {0} til {1}?</ConfirmMoving>
+  <LeavesNone>Så har den nuværende ejer ingen steder.</LeavesNone>
+  <ConfirmUnassign>Ja, fratag</ConfirmUnassign>
+  <ConfirmMove>Ja, flyt</ConfirmMove>
 </AdminWindowText>

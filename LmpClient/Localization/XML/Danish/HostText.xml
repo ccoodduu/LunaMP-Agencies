@@ -34,4 +34,5 @@
   <NotDownloaded>Den nye server kunne ikke hentes. Hent {0} samme sted, som du hentede modden, og læg filerne fra mappen LunaMultiplayerServer i den oven i filerne i {1}.</NotDownloaded>
   <NotUpdated>Serveren blev ikke installeret:</NotUpdated>
   <ServerName>{0}s server</ServerName>
+  <NotStartedByWindows>Windows starter ikke {0}</NotStartedByWindows>
 </HostText>

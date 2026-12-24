@@ -39,5 +39,7 @@ namespace LmpClient.Localization.Structures
         public string NotUpdated { get; set; } = "The server was not installed:";
 
         public string ServerName { get; set; } = "{0}'s server";
+
+        public string NotStartedByWindows { get; set; } = "Windows does not start {0}";
     }
 }
