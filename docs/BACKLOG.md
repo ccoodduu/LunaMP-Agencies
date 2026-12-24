@@ -33,7 +33,7 @@ internet and with the full mod set wait for the PCs (after Christmas); they are 
 18. [x] The host can require the same mods and versions with one command.
 19. [x] Updating in the game from releases of this repository. Ready; the first release is up to the user ([RELEASE.md](RELEASE.md)).
 20. [ ] A base of its own for each group, away from the space center, with Kerbal Konstructs. Optional: without the mod everybody uses the launch
-    pad and the runway. Dropped by mistake on 2026-12-23, back on the list on 2026-12-24.
+    pad and the runway. Asked for by the user on 2026-12-24.
 21. [x] Switching groups and presets in a universe with progress, in the game.
 22. [ ] "Walk around" on servers where agencies pay for their designs.
 23. [ ] Later: robotic parts move the same for everybody. They will not be used at the start, and it needs a PC with Breaking Ground.
