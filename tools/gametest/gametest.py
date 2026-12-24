@@ -6737,6 +6737,9 @@ def danish(games):
             ("agency_designs", "Agency.AgencyWindow", {"_tab": 8})):
         in_both_languages(second, label, window, **choices)
 
+    second.send("walk")
+    second.until("walks around", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+    in_both_languages(second, "status_on_foot", "Status.StatusWindow", close=False)
     launch(second, "VAB/Jumping Flea.craft", "LaunchPad")
     second.send("language", "say", "AboardText", "YouAreNavigator")
     second.send("look", active(second)["id"], 30)
