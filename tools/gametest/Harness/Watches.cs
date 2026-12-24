@@ -56,10 +56,11 @@ namespace LmpTestHarness
             var gap = near.Own.nodeTransform.position - port.position;
             var speed = near.Own.part.rb.velocity - near.Other.part.rb.velocity;
             var ahead = Vector3.Dot(gap, port.forward);
+            var shift = 0f;
             Steps.Enqueue($"{Time.fixedTime:F2}: gap {ahead * 1000:F0} mm, beside {(gap - ahead * port.forward).magnitude * 1000:F0} mm, " +
                 $"tilt {Vector3.Angle(near.Own.nodeTransform.forward, -port.forward):F1}, speed {Vector3.Dot(speed, port.forward):F2} m/s, across " +
                 $"{Vector3.ProjectOnPlane(speed, port.forward).magnitude:F2}, other's place {port.position.x:F3} {port.position.y:F3} {port.position.z:F3} " +
-                $"speed {near.Other.part.rb.velocity.x:F2} {near.Other.part.rb.velocity.y:F2} {near.Other.part.rb.velocity.z:F2}, {near.Own.fsm.currentStateName}");
+                $"speed {near.Other.part.rb.velocity.x:F2} {near.Other.part.rb.velocity.y:F2} {near.Other.part.rb.velocity.z:F2}, {near.Own.fsm.currentStateName}, center of mass {shift * 1000:F0} mm from ours");
             if (Steps.Count > 100) Steps.Dequeue();
         }
 

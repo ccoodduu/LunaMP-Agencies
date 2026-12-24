@@ -43,6 +43,7 @@ namespace LmpTestHarness
             _verbs["scene"] = LoadScene;
             _verbs["assemblies"] = AssemblyCommands.ListWhileMaking;
             _verbs["speed"] = SpeedCommands.Run;
+            _verbs["partspeed"] = SpeedCommands.SpeedOfParts;
             _verbs["localgame"] = _ => SpeedCommands.StartLocalGame();
             _verbs["patches"] = _ => PatchCommands.Shared();
             _verbs["patchowners"] = _ => PatchCommands.Owners();
@@ -61,6 +62,7 @@ namespace LmpTestHarness
             _verbs["packforeign"] = VesselCommands.PackForeign;
             _verbs["skills"] = args => HighLogic.CurrentGame.Parameters.CustomParams<GameParameters.AdvancedParams>().EnableKerbalExperience = bool.Parse(args[0]);
             _verbs["sea"] = _ => Sea();
+            _verbs["ladderend"] = _ => LadderEnd();
             _verbs["stumble"] = _ => { var eva = FlightGlobals.ActiveVessel.evaController; eva.fsm.RunEvent(eva.On_stumble); return null; };
             _verbs["track"] = MotionRecorder.Track;
             _verbs["tracked"] = _ => MotionRecorder.Tracked();
@@ -118,6 +120,7 @@ namespace LmpTestHarness
             _verbs["pilot"] = a => LockSystem.LockQuery.GetControlLockOwner(new Guid(a[0]));
             _verbs["deaf"] = SlowNews.Deaf;
             _verbs["researchall"] = _ => { ResearchAndDevelopment.Instance.CheatTechnology(); return null; };
+            _verbs["latecouplings"] = SlowNews.SlowCouplings;
             _verbs["park"] = _ => { FlightGlobals.ActiveVessel.ActionGroups.SetGroup(KSPActionGroup.Brakes, true); return null; };
             _verbs["walk"] = _ => { Lmp("KscWalk.KscWalkSystem", "StartWalk"); return null; };
             _verbs["rover"] = _ => { Lmp("KscWalk.KscRover", "Bring"); return null; };
@@ -129,6 +132,8 @@ namespace LmpTestHarness
             _verbs["openwindow"] = OpenWindow;
             _verbs["explode"] = _ => { foreach (var part in FlightGlobals.ActiveVessel.parts.ToList()) part.explode(); return null; };
 #if STEAM
+            _verbs["openadministration"] = _ => { GameEvents.onGUIAdministrationFacilitySpawn.Fire(); return null; };
+            _verbs["openastronauts"] = _ => { GameEvents.onGUIAstronautComplexSpawn.Fire(); return null; };
             _verbs["openresearch"] = _ => { GameEvents.onGUIRnDComplexSpawn.Fire(); return null; };
 #endif
 #if VOICE
@@ -197,7 +202,7 @@ namespace LmpTestHarness
 
         /// <summary>The script asks these again and again, so the log does not tell when.</summary>
         private static readonly HashSet<string> Questions = new HashSet<string> { "dump", "status", "clock", "ports", "seated", "distance", "distances",
-            "tracked", "aboard", "agency", "ground", "logbook", "freeiva", "acceptdocking" };
+            "tracked", "aboard", "agency", "ground", "logbook", "freeiva", "acceptdocking", "world" };
 
         private static Dictionary<string, object> Status() => new Dictionary<string, object>
         {
@@ -290,6 +295,7 @@ namespace LmpTestHarness
         /// </summary>
         private static object LoadScene(string[] args)
         {
+            Held.Clear(); // KSP takes a kerbal aboard when the key is let go, and would do so with the next one
             if (HighLogic.LoadedSceneIsFlight) AccessTools.Method(typeof(FlightGlobals), "ClearpersistentIdDictionaries").Invoke(null, null);
             if (HighLogic.LoadedSceneIsFlight || HighLogic.LoadedScene == GameScenes.SPACECENTER || HighLogic.LoadedScene == GameScenes.TRACKSTATION)
             {
@@ -324,7 +330,7 @@ namespace LmpTestHarness
             FlightDriver.LaunchSiteName = null;
             FlightDriver.StartWithNewLaunch(craft, HighLogic.CurrentGame.flagURL, site, manifest);
             // With this economy KSP launches a moment later, when the server has confirmed the price.
-            if (FlightDriver.LaunchSiteName != site && !false) throw new InvalidOperationException("The launch was refused: " +
+            if (FlightDriver.LaunchSiteName != site && true) throw new InvalidOperationException("The launch was refused: " +
                 string.Join(" / ", ScreenMessages.Instance.ActiveMessages.Select(m => m.message).ToArray()));
             return manifest.GetAllCrew(false).Select(c => c.name).ToList();
         }
@@ -543,6 +549,16 @@ namespace LmpTestHarness
             var window = AccessTools.TypeByName("LmpClient.Windows." + args[0]);
             AccessTools.Property(window, "Display").SetValue(AccessTools.Property(window, "Singleton").GetValue(null, null), bool.Parse(args[1]), null);
             return null;
+        }
+
+        /// <summary>
+        /// What KSP does when the ladder of a kerbal goes on only in one direction. With the short ladders of ReStock that is so right at the hatch.
+        /// </summary>
+        private static object LadderEnd()
+        {
+            var eva = FlightGlobals.ActiveVessel.evaController;
+            eva.fsm.RunEvent(eva.On_ladderEndReached);
+            return new Dictionary<string, object> { ["state"] = eva.fsm.currentStateName, ["hatch"] = (Part)AccessTools.Field(typeof(KerbalEVA), "currentAirlockPart").GetValue(eva) != null };
         }
 
         /// <summary>

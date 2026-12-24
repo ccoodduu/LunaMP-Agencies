@@ -53,6 +53,7 @@ namespace LmpTestHarness
         private static bool _measures, _countsPackets;
         private static readonly List<double> Frames = new List<double>();
         private static readonly List<double[]> PhaseTimes = new List<double[]>();
+        private static readonly List<double[]> Bursts = new List<double[]>();
         private static readonly Stopwatch Whole = new Stopwatch();
         private static long _sent, _received;
 
@@ -65,6 +66,7 @@ namespace LmpTestHarness
                     Costs.ForEach(cost => cost.Calls = cost.Ticks = cost.Longest = cost.Bytes = 0);
                     Frames.Clear();
                     PhaseTimes.Clear();
+                    Bursts.Clear();
                     _garbage = _steps = 0;
                     _depth = 0;
                     _memory = -1;
@@ -78,13 +80,33 @@ namespace LmpTestHarness
                 case "stop":
                     _measures = false;
                     return Result();
+                case "draw": // so many frames, on a machine that otherwise only draws pictures
+                    MainSystem.Singleton.StartCoroutine(Draw(int.Parse(args[1])));
+                    return null;
+                case "draws":
+                    return UnityEngine.Rendering.OnDemandRendering.renderFrameInterval == 1;
                 case "detail":
-                    if (bool.Parse(args[1])) AddTimers();
+                    if (args[1] == "ksp") AddTimers(FrameMethodsOfKsp());
+                    else if (bool.Parse(args[1])) AddTimers(MethodsOfLmp());
                     else new HarmonyLib.Harmony(TimerId).UnpatchAll(TimerId);
                     return Costs.Count;
                 default:
                     throw new ArgumentException(args[0]);
             }
+        }
+
+        /// <summary>
+        /// How much the speed that LMP gave the parts of a vessel differs at most from the one that KSP calculates for each.
+        /// </summary>
+        public static object SpeedOfParts(string[] args)
+        {
+            var vessel = FlightGlobals.Vessels.First(v => v.id == new Guid(args[0]));
+            return vessel.parts.Select(part =>
+            {
+                var given = part.vel;
+                part.ResumeVelocity();
+                return new[] { (part.vel - given).magnitude, given.magnitude };
+            }).OrderByDescending(difference => difference[0]).First();
         }
 
         /// <summary>A sandbox of KSP itself, without a server, to compare with.</summary>
@@ -99,13 +121,21 @@ namespace LmpTestHarness
             return null;
         }
 
+        private static IEnumerator Draw(int frames)
+        {
+            var interval = UnityEngine.Rendering.OnDemandRendering.renderFrameInterval;
+            UnityEngine.Rendering.OnDemandRendering.renderFrameInterval = 1;
+            for (var i = 0; i < frames; i++) yield return new UnityEngine.WaitForEndOfFrame();
+            UnityEngine.Rendering.OnDemandRendering.renderFrameInterval = interval;
+        }
+
         /// <summary>Lidgren is built without its own statistics.</summary>
         private static void CountPackets()
         {
             if (_countsPackets) return;
             _countsPackets = true;
             var harmony = new HarmonyLib.Harmony("LmpTestHarness.Packets");
-            harmony.Patch(AccessTools.Method(typeof(NetPeer), "ActuallySendPacket"), new HarmonyMethod(typeof(SpeedCommands), nameof(Sent)));
+            harmony.Patch(AccessTools.Method(typeof(NetPeer), "SendPacket"), new HarmonyMethod(typeof(SpeedCommands), nameof(Sent)));
             harmony.Patch(AccessTools.Method(typeof(Socket), nameof(Socket.ReceiveFrom), new[] { typeof(byte[]), typeof(int), typeof(int), typeof(SocketFlags),
                 typeof(EndPoint).MakeByRefType() }), postfix: new HarmonyMethod(typeof(SpeedCommands), nameof(Received)));
         }
@@ -130,6 +160,7 @@ namespace LmpTestHarness
                 ["longest"] = At(1),
                 ["phases"] = _phases.Select((name, i) => new { name, ms = PhaseTimes.Select(p => p[i]).DefaultIfEmpty(0).Average() }).ToDictionary(p => p.name, p => p.ms),
                 ["garbage"] = Frames.Count == 0 ? 0 : _garbage / (double)Frames.Count,
+                ["bursts"] = Bursts,
                 ["collections"] = GC.CollectionCount(0) - _collections,
                 ["sent"] = _sent / seconds,
                 ["received"] = _received / seconds,
@@ -181,6 +212,7 @@ namespace LmpTestHarness
                     PhaseTimes.Add(times);
                     Frames.Add(times.Where((_, i) => _phases[i] != Wait).Sum());
                     if (memory > _memory) _garbage += memory - _memory;
+                    if (memory - _memory > 500_000) Bursts.Add(new[] { Whole.Elapsed.TotalSeconds, (memory - _memory) / 1024d });
                 }
                 _memory = GC.GetTotalMemory(false);
             }
@@ -188,9 +220,25 @@ namespace LmpTestHarness
             _depth = 0;
         }
 
-        private static void AddTimers()
+        /// <summary>Everything that KSP and the mods do in a frame, to find out what makes the garbage.</summary>
+        private static IEnumerable<MethodBase> FrameMethodsOfKsp()
         {
-            const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+            var names = new HashSet<string> { "Update", "FixedUpdate", "LateUpdate", "OnGUI", "OnUpdate", "OnFixedUpdate", "OnLateUpdate", "UpdateNetwork", "UpdateOccluders", "UpdateShortestPaths",
+                "OnNetworkPreUpdate", "OnNetworkPostUpdate", "UpdateComm", "UpdateCaches", "UpdateOrbit", "ProcessLabel", "OnUpdateIcon", "OnUpdateCaption", "Rebuild" };
+            return AppDomain.CurrentDomain.GetAssemblies().Where(a => a.GetName().Name != "LmpTestHarness" && a.GetName().Name != "mscorlib" && !a.IsDynamic).SelectMany(a =>
+                {
+                    try { return a.GetTypes(); }
+                    catch (ReflectionTypeLoadException) { return Type.EmptyTypes; }
+                })
+                .Where(t => t.IsClass && !t.ContainsGenericParameters && (typeof(UnityEngine.MonoBehaviour).IsAssignableFrom(t) || t.Namespace == "CommNet"))
+                .SelectMany(t => t.GetMethods(All | BindingFlags.DeclaredOnly)).Where(m => names.Contains(m.Name));
+        }
+
+        private const BindingFlags All = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+
+        private static List<MethodBase> MethodsOfLmp()
+        {
+            const BindingFlags all = All;
             var lmp = typeof(MainSystem).Assembly;
             var methods = new List<MethodBase>();
 
@@ -199,9 +247,10 @@ namespace LmpTestHarness
                     methods.AddRange(((List<RoutineDefinition>)Traverse.Create(system).Property(list).GetValue()).Select(r =>
                         ((Action)AccessTools.PropertyGetter(typeof(RoutineDefinition), "Method").Invoke(r, null)).Method));
             foreach (var window in (IEnumerable)AccessTools.Field(typeof(WindowsHandler), "Windows").GetValue(null))
-                methods.AddRange(new[] { "Update", "OnGui" }.Select(name => AccessTools.DeclaredMethod(window.GetType(), name)));
+                methods.AddRange(new[] { "Update", "DrawGui", "DrawWindowContent" }.Select(name => AccessTools.DeclaredMethod(window.GetType(), name)));
             foreach (var type in new[] { typeof(SystemsHandler), typeof(WindowsHandler), typeof(MainSystem) })
                 methods.AddRange(new[] { "Update", "FixedUpdate", "LateUpdate", "OnGui", "OnGUI" }.Select(name => type.GetMethod(name, all | BindingFlags.DeclaredOnly)));
+            methods.AddRange(new[] { "PlayerNameTags", "VoiceSign", "MarkerLabels" }.Select(name => lmp.GetTypes().FirstOrDefault(t => t.Name == name)?.GetMethods(all).FirstOrDefault(m => m.Name == "Draw" && m.GetParameters().Length == 0)));
             foreach (var name in new[] { "VesselFlightStateSys.VesselFlightStateSystem:SendFlightState", "VesselPositionSys.VesselPositionSystem:HandleVesselUpdates",
                          "VesselPositionSys.VesselPositionSystem:SendVesselPositionUpdates", "TimeSync.TimeSyncSystem:UpdateUniversalTime", "TimeSync.TimeSyncSystem:CheckGameTime" })
                 methods.Add(lmp.GetType("LmpClient.Systems." + name.Split(':')[0])?.GetMethod(name.Split(':')[1], all));
@@ -212,7 +261,11 @@ namespace LmpTestHarness
             methods.AddRange(HarmonyLib.Harmony.GetAllPatchedMethods().Select(HarmonyLib.Harmony.GetPatchInfo).Where(info => info != null)
                 .SelectMany(info => info.Prefixes.Concat(info.Postfixes).Concat(info.Finalizers)).Where(patch => patch.PatchMethod.DeclaringType?.Assembly == lmp)
                 .Select(patch => (MethodBase)patch.PatchMethod));
+            return methods;
+        }
 
+        private static void AddTimers(IEnumerable<MethodBase> methods)
+        {
             var harmony = new HarmonyLib.Harmony(TimerId);
             var timer = new HarmonyMethod(typeof(SpeedCommands), nameof(Timed));
             foreach (var method in methods.Where(m => m != null && !m.IsAbstract && m.GetMethodBody() != null && !m.ContainsGenericParameters && m.DeclaringType?.IsGenericType != true).Distinct())

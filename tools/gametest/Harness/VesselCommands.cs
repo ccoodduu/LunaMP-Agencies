@@ -18,7 +18,23 @@ namespace LmpTestHarness
         {
             var body = Planetarium.fetch.Home;
             FlightGlobals.fetch.SetShipOrbit(FlightGlobals.Bodies.IndexOf(body), 0, body.Radius + Number(args[0]) * 1000, 0, 0, 0, 0, 0);
+            LmpClient.MainSystem.Singleton.StartCoroutine(LeaveTheGround(FlightGlobals.ActiveVessel));
             return null;
+        }
+
+        /// <summary>
+        /// With ReStock a rocket stands on its engines. In the first step after the jump they still touch the pad, and as long as KSP keeps the rocket on
+        /// rails it does not look again, so the rocket counts as landed in space.
+        /// </summary>
+        private static IEnumerator LeaveTheGround(Vessel vessel)
+        {
+            while (vessel && vessel.packed)
+            {
+                foreach (var part in vessel.parts) part.GroundContact = part.PermanentGroundContact = false;
+                vessel.GroundContacts.Clear();
+                vessel.Landed = false;
+                yield return new WaitForFixedUpdate();
+            }
         }
 
         /// <summary>
