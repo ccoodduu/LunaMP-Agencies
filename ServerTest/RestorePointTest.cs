@@ -120,6 +120,15 @@ namespace ServerTest
         }
 
         [TestMethod]
+        public void TheAgeOfAPointStartsAgainAfterGoingBack()
+        {
+            var (earlier, origin, made) = (Point(Now.AddMinutes(-60), RestorePoint.Start), Point(Now.AddMinutes(-40), RestorePoint.Start), Point(Now.AddMinutes(-2), RestorePoint.Start));
+            double Minutes(RestorePoint point, RestorePoint from) => point.Age(Now, from, TimeSpan.FromMinutes(5)).TotalMinutes;
+            Assert.AreEqual((60d, 40d), (Minutes(earlier, null), Minutes(origin, null)));
+            Assert.AreEqual((25d, 5d, 2d), (Minutes(earlier, origin), Minutes(origin, origin), Minutes(made, origin)), "the 35 minutes after the second point never happened");
+        }
+
+        [TestMethod]
         public void WhatWasThereBeforeRevertingStaysForTwoHours()
         {
             var left = Enumerable.Range(0, 10).Select(i => Point(Now.AddMinutes(-20 * i - 5), RestorePoint.BeforeReverting)).ToArray();

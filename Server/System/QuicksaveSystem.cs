@@ -320,7 +320,7 @@ namespace Server.System
                 msgData.Info = new GoBackInfo
                 {
                     Revision = ++_revision, State = Vote.State, Id = Vote.Id, Proposer = Vote.Proposer, Missing = Vote.Missing, Notice = Vote.Notice,
-                    NoticePlayers = Vote.NoticePlayers, Point = _point?.Label ?? "", SecondsAgo = _point == null ? 0 : (DateTime.Now - _point.Time).TotalSeconds, Launch = _launch, Awaited = _awaited
+                    NoticePlayers = Vote.NoticePlayers, Point = _point?.Label ?? "", SecondsAgo = _point == null ? 0 : RestorePointSystem.Age(_point).TotalSeconds, Launch = _launch, Awaited = _awaited
                 };
                 if (onlyTo != null) MessageQueuer.SendToClient<QuicksaveSrvMsg>(onlyTo, msgData);
                 else MessageQueuer.SendToAllClients<QuicksaveSrvMsg>(msgData);

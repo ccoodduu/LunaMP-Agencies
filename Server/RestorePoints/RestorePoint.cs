@@ -36,6 +36,11 @@ namespace Server.RestorePoints
         public string Player => IsQuicksave || IsLaunch ? Reason.Substring(Reason.LastIndexOf(' ') + 1) : null;
         public string Label => Name ?? $"({Reason})";
 
+        /// <summary>How long the universe has gone on since this point. The time of an older one says nothing after going back.</summary>
+        /// <param name="origin">The point that the server went back to when it started, or null</param>
+        public TimeSpan Age(DateTime now, RestorePoint origin, TimeSpan sinceStart) =>
+            origin == null || Time > origin.Time ? now - Time : origin.Time - Time + sinceStart;
+
         private RestorePoint(string file, DateTime time, string reason, string name)
         {
             File = file;

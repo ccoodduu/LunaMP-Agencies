@@ -189,6 +189,9 @@ namespace Server.RestorePoints
 
         public static int LaunchNumber(RestorePoint point) => UniverseArchive.ReadInfo(Path.Combine(Folder, point.File))?.Launch ?? 0;
 
+        /// <summary>How long the universe has gone on since this point</summary>
+        public static TimeSpan Age(RestorePoint point) => point.Age(DateTime.Now, _origin, SinceStart.Elapsed);
+
         /// <summary>Whose work would be lost by going back to this point</summary>
         public static string[] PlayedSince(RestorePoint point) => LastPlayed.Since(UniverseArchive.ReadText(Path.Combine(Folder, point.File), LastPlayed.FileName));
 
@@ -270,7 +273,8 @@ namespace Server.RestorePoints
                 var problem = UniverseArchive.Problem(zip);
                 if (problem != null) throw new InvalidDataException(problem);
                 UniverseSwap.Run(universe, folder => UniverseArchive.Unpack(zip, folder));
-                IsAtPoint = true;
+                _origin = RestorePoint.FromFile(Path.GetFileName(zip), File.GetLastWriteTime(zip));
+                SinceStart.Start();
                 _players = order.Skip(1).Where(p => p != "").ToArray();
             }
             catch (Exception e)
@@ -300,7 +304,9 @@ namespace Server.RestorePoints
         }
 
         /// <summary>This start went back.</summary>
-        public static bool IsAtPoint { get; private set; }
+        public static bool IsAtPoint => _origin != null;
+        private static RestorePoint _origin;
+        private static readonly Stopwatch SinceStart = new Stopwatch();
         private static string[] _players = Array.Empty<string>();
 
         /// <summary>A point of what this start finds. None when it is what a point has already.</summary>
