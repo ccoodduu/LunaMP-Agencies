@@ -2430,10 +2430,10 @@ def sharedbase(games):
         funds = after[0]
 
 
-def station_with_both(games):
+def station_with_both(games, craft=STATION, crew=4):
     """A brings a station with four kerbals to orbit, B flies to it from the tracking station. Waits until each has a kerbal."""
     pilot, passenger = games
-    launch(pilot, STATION, "LaunchPad", 4)
+    launch(pilot, craft, "LaunchPad", crew)
     pilot.send("orbit", 120)
     wait("the station is in orbit", 30, lambda: active(pilot)["situation"] == "ORBITING" and not active(pilot)["packed"], pilot)
     station = active(pilot)["id"]
@@ -2451,7 +2451,7 @@ def station_with_both(games):
 
     wait("each player has a kerbal and knows the other's", 20, each_has_a_kerbal)
     wait("every kerbal sits in a seat in both games", 10, lambda: all(
-        [c["inSeat"] for c in g.send("aboard")["crew"].values()] == [True] * 4 for g in games))
+        [c["inSeat"] for c in g.send("aboard")["crew"].values()] == [True] * crew for g in games))
     return station
 
 
@@ -4885,8 +4885,19 @@ def expect_voice(what, heard, speaker, loud, thin, tolerance=0.05):
         raise AssertionError(f"{what}: expected loudness {loud:.2f}, {'radio' if thin else 'natural'}: {heard}")
     if heard["sound"] < 2.5 * 50 or lost > 0.15:
         raise AssertionError(f"{what}: much is missing: {heard}")
+    if heard["secret"]:
+        raise AssertionError(f"{what}: {heard['secret'] / 50:.1f} s of what nobody may hear: {heard}")
     if heard["speakers"] != [f"Player{speaker.name}"]:
         raise AssertionError(f"{what}: the game says that {heard['speakers']} speak")
+
+
+def expect_side(what, heard, place, tolerance=1.15):
+    """The voice comes from where the other kerbal is on the screen. Returns the side when it is clearly at one."""
+    pan = 0.8 * place["right"] / max(place["distance"], 1)
+    expected = math.sqrt((1 - pan) / (1 + pan))
+    if not expected / tolerance < heard["left"] / heard["right"] < expected * tolerance:
+        raise AssertionError(f"{what}: from the wrong side, left must be {expected:.2f} of right: {heard}")
+    return "right" if pan > 0.4 else "left" if pan < -0.4 else "middle"
 
 
 def loudness_at(meters):
@@ -4935,12 +4946,18 @@ def voice(games):
         voice_on(games)
         expect_voice("in the space center", hear(speaker, listener), speaker, 0.4, True)
         speaker.send("voice", "talk", True)
-        for language, options in (("English", ()), ("Danish", ("open",))):
+        listener.send("voice", "focus", False)
+        for language, options, microphone in (("English", (), ()), ("Danish", ("open",), ("Headset",))):
             listener.send("voice", "on", *options)
+            listener.send("voice", "microphone", *microphone)
             listener.send("voice", "window", True, language)
             time.sleep(1)
             listener.shot(f"voice_{language}", whole_screen=True)
         speaker.send("voice", "talk", False)
+        if listener.send("voice", "state")["problem"] != "Missing":
+            raise AssertionError(f"another microphone took the place of the chosen one: {listener.send('voice', 'state')}")
+        listener.send("voice", "microphone")
+        listener.send("voice", "focus", True)
         listener.send("voice", "window", False, "English")
         listener.send("voice", "on")
         time.sleep(1)
@@ -4955,11 +4972,28 @@ def voice(games):
             raise AssertionError(f"a muted player is heard: {muted}")
         listener.send("voice", "volume", f"Player{speaker.name}", 1, False)
 
+        speaker.send("voice", "secret", True)
+        secret = hear(speaker, listener)
+        speaker.send("voice", "secret", False)
+        listener.send("voice", "listen")
+        speaker.send("voice", "freeze")
+        time.sleep(2)
+        speaker.send("voice", "talk", False)
+        time.sleep(1)
+        frozen = listener.send("voice", "heard")
+        print(f"     the test notices a secret: {secret['secret'] / 50:.1f} s; {frozen['secret'] / 50:.1f} s of it after a game stood still, {frozen['sound'] / 50:.1f} s with the key")
+        if secret["secret"] < 100 or frozen["secret"] or frozen["sound"] < 75:
+            raise AssertionError(f"what was said before the key: {secret}, {frozen}")
+        speaker.send("voice", "focus", False)
+        if silence_between(speaker, listener, f"{speaker.name} holds the key in the background"):
+            raise AssertionError("sent while the game is in the background")
+        speaker.send("voice", "focus", True)
+
         kerbals = {name: v["id"] for name, v in walk_from_space_center(games).items()}
         for game, other in (games, games[::-1]):
             wait(f"{game.name} sees {other.name}'s kerbal", 60, lambda: see(game, kerbals[other.name]) and see(game, kerbals[other.name])["loaded"], game)
             stand_up(game, kerbals[game.name], 0)
-        sides = 0
+        sides = set()
         for north, east in ((1.5, 0), (0, 4), (0, -4), (4, 0), (-4, 0), (12, 0), (24, 0), (60, 0), (31, 0), (28, 0), (32, 0)):
             speaker.send("stand", north, east, kerbals[listener.name])
             time.sleep(4)
@@ -4968,12 +5002,8 @@ def voice(games):
             what = f"on foot, {place['distance']:.1f} m away, {place['right']:.1f} m to the right"
             heard = hear(speaker, listener)
             expect_voice(what, heard, speaker, 0.4 if radio else loudness_at(place["distance"]), radio)
-            pan = 0 if radio else 0.8 * place["right"] / max(place["distance"], 1)
-            sides += abs(pan) > 0.5
-            expected = math.sqrt((1 - pan) / (1 + pan))
-            if not expected / 1.15 < heard["left"] / heard["right"] < expected * 1.15:
-                raise AssertionError(f"{what}: from the wrong side, left must be {expected:.2f} of right: {heard}")
-        if sides < 2:
+            sides.add(expect_side(what, heard, {"distance": 1, "right": 0} if radio else place))
+        if not {"left", "right"} <= sides:
             raise AssertionError("the speaker was never at the side, so this does not show the direction")
 
         voice_on(games, "open")
@@ -4990,7 +5020,17 @@ def voice(games):
         print(f"     open microphone: speaks {state[0]['sends']}, the other sees {state[1]['speakers']}; afterwards {quiet[0]['sends']}, {quiet[1]['speakers']}")
         if not state[0]["sends"] or state[1]["speakers"] != [f"Player{speaker.name}"] or quiet[0]["sends"] or quiet[1]["speakers"]:
             raise AssertionError(f"the open microphone: {state}, {quiet}")
+        speaker.send("voice", "focus", False)
         speaker.send("voice", "loudness", 1)
+        if silence_between(speaker, listener, f"{speaker.name} speaks into the open microphone in the background"):
+            raise AssertionError("an open microphone sends in the background")
+        listener.send("voice", "listen")
+        speaker.send("voice", "focus", True)
+        time.sleep(2)
+        back = listener.send("voice", "heard")
+        print(f"     back in the game: {back['sound'] / 50:.1f} s of sound, {back['secret'] / 50:.1f} s of what was said in the background")
+        if back["sound"] < 50 or back["secret"]:
+            raise AssertionError(f"after the background: {back}")
 
         voice_on(games)
         voice_off([listener])
@@ -5012,37 +5052,92 @@ def voice(games):
             raise AssertionError("sent although the server does not allow it")
     finally:
         for game, other in (games, games[::-1]):
+            game.send("voice", "secret", False)
+            game.send("voice", "focus", True)
+            game.send("voice", "microphone")
             game.send("voice", "loudness", 1)
             game.send("voice", "volume", f"Player{other.name}", 1, False)
         voice_off(games)
 
 
+def look_inside(game):
+    """Looks through the eyes of the own kerbal."""
+    game.send("iva")
+
+    def through_own_eyes():
+        aboard = game.send("aboard")
+        return aboard["camera"] is not None and aboard["camera"] == aboard["own"]
+
+    wait(f"{game.name} looks inside", 15, through_own_eyes, game)
+    time.sleep(1)
+
+
+def frame_times(games, speaker, seconds=8):
+    """How long the frames take while nobody talks and while one does, in turns, because everything else changes too."""
+    seen = {}
+    for talks in (False, True) * 3:
+        speaker.send("voice", "talk", talks)
+        time.sleep(1)
+        for game in games:
+            game.send("voice", "frames")
+        time.sleep(seconds)
+        for game in games:
+            seen.setdefault((game.name, talks), []).append(game.send("voice", "frames"))
+    speaker.send("voice", "talk", False)
+    for (name, talks), parts in sorted(seen.items()):
+        print(f"     {name}, {'the one who talks' if name == speaker.name else 'the one who hears'}, {speaker.name} {'talks ' if talks else 'silent'}: "
+              f"{sum(p['mean'] for p in parts) / len(parts):.1f} ms per frame, 1 % above {', '.join(format(p['slowest'], '.0f') for p in parts)} ms, "
+              f"longest {', '.join(format(p['longest'], '.0f') for p in parts)} ms, {sum(p['collections'] for p in parts)} garbage collections in "
+              f"{seconds * len(parts)} s", flush=True)
+
+
 def voice_aboard(games):
-    """Two players in one station hear each other as if standing there, also through what Unity plays when this machine can play sound. With a
-    sound server (PULSE_SERVER) whose microphone hears the tone of Tone.cs, the last lines show the way through Unity's microphone."""
+    """Two players in two parts of a plane, 5 m apart, hear each other from where the other one is on the screen, outside and in IVA. Also through
+    what Unity plays, when this machine can play sound. With a sound server (PULSE_SERVER) whose microphone hears the tone of Tone.cs, the
+    last lines show the way through Unity's microphone. Prints what a talk costs in frame time."""
     pilot, passenger = games
-    station_with_both(games)
+    station_with_both(games, "SPH/Velociteze.craft", 3)
     try:
-        for option in ([], ["unity"]):
-            voice_on(games, *option)
-            for speaker, listener in (games, games[::-1]):
-                place = listener.send("voice", "where", f"Player{speaker.name}")
-                heard = hear(speaker, listener)
-                calls = listener.send("voice", "state")["unityCalls"]
-                if option and not calls:
-                    print("     Unity plays no sound on this machine")
-                    break
-                expect_voice(f"aboard{' through Unity' if option else ''}, {place['distance']:.1f} m away", heard, speaker,
-                             loudness_at(place["distance"]), False, tolerance=0.15)
-            voice_off(games)
-        voice_on([passenger], "unity")
+        voice_on(games)
+        for speaker, listener in (games, games[::-1]):
+            for inside in (False, True):
+                if inside:
+                    look_inside(listener)
+                sides = set()
+                for degrees in (-60, 0, 60) if inside else (0, 90, 180, 270):
+                    listener.send("voice", "turn", degrees)
+                    time.sleep(1)
+                    place = listener.send("voice", "where", f"Player{speaker.name}")
+                    what = f"{listener.name} {'inside' if inside else 'outside'}, {speaker.name} {place['distance']:.1f} m away, {place['right']:.1f} m to the right"
+                    heard = hear(speaker, listener)
+                    # The kerbals are not in the middle of their parts.
+                    expect_voice(what, heard, speaker, loudness_at(place["distance"]), False, tolerance=0.1)
+                    sides.add(expect_side(what, heard, place, tolerance=1.4))
+                if not {"left", "right"} <= sides:
+                    raise AssertionError(f"{speaker.name} was never at both sides, so this does not show the direction: {sides}")
+        frame_times(games, pilot)
+
+        voice_off(games)
+        voice_on(games, "unity")
+        place = passenger.send("voice", "where", f"Player{pilot.name}")
+        heard = hear(pilot, passenger)
+        if passenger.send("voice", "state")["unityCalls"]:
+            expect_voice(f"through Unity, {place['distance']:.1f} m away", heard, pilot, loudness_at(place["distance"]), False, tolerance=0.1)
+        else:
+            print("     Unity plays no sound on this machine")
+        voice_off([pilot])
         print(f"     microphones that Unity finds here: {pilot.send('voice', 'real')}")
         time.sleep(3)
         heard, state = hear(pilot, passenger), pilot.send("voice", "state")
         print(f"     through Unity's microphone: {state}, {heard}")
-        if not state["on"]:
-            raise AssertionError("voice does not work without a microphone")
+        pilot.send("voice", "microphone", "Headset")
+        time.sleep(1)
+        chosen = pilot.send("voice", "state")
+        print(f"     another microphone is chosen, which is not there: open {chosen['microphone']}, {chosen['problem']}")
+        if not state["on"] or not chosen["on"] or chosen["microphone"] or chosen["problem"] != "Missing":
+            raise AssertionError(f"voice without the chosen microphone: {state}, {chosen}")
     finally:
+        pilot.send("voice", "microphone")
         voice_off(games)
 
 

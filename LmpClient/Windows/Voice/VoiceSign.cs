@@ -53,6 +53,7 @@ namespace LmpClient.Windows.Voice
         {
             var text = LocalizationContainer.VoiceText;
             if (voice.IsSending) return text.YouSpeak;
+            if (!voice.HasFocus()) return text.InBackground;
             if (SettingsSystem.CurrentSettings.VoiceMode != VoiceMode.HoldKey) return text.MicrophoneOpen;
             if (_holdToTalk == null || _key != VoiceSystem.Key || _pattern != text.HoldToTalk)
             {

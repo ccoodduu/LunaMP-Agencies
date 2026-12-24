@@ -31,6 +31,11 @@ namespace LmpCommon.Message.Data.Voice
         public bool SpeechBegins;
 
         /// <summary>
+        /// Also in <see cref="VoiceStateMsgData"/>, but that one can arrive after the first words
+        /// </summary>
+        public bool OnlyMyAgency;
+
+        /// <summary>
         /// None when the message is broken
         /// </summary>
         public byte[][] Frames = new byte[0][];
@@ -44,6 +49,7 @@ namespace LmpCommon.Message.Data.Voice
             lidgrenMsg.Write(PlayerName);
             lidgrenMsg.Write(Number);
             lidgrenMsg.Write(SpeechBegins);
+            lidgrenMsg.Write(OnlyMyAgency);
             lidgrenMsg.WritePadBits();
             lidgrenMsg.Write((byte)Frames.Length);
             foreach (var frame in Frames)
@@ -58,6 +64,7 @@ namespace LmpCommon.Message.Data.Voice
             PlayerName = lidgrenMsg.ReadString();
             Number = lidgrenMsg.ReadUInt16();
             SpeechBegins = lidgrenMsg.ReadBoolean();
+            OnlyMyAgency = lidgrenMsg.ReadBoolean();
             lidgrenMsg.SkipPadBits();
             Frames = ReadFrames(lidgrenMsg);
         }

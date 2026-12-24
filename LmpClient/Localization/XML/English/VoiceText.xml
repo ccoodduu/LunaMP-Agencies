@@ -6,6 +6,8 @@
   <TakePart>Talk with the others</TakePart>
   <NotAllowed>The host turned voice off for this server.</NotAllowed>
   <NoMicrophone>There is no microphone. You can only listen.</NoMicrophone>
+  <NotPluggedIn>{0} is not plugged in. Until it is back nobody hears you, or choose another one.</NotPluggedIn>
+  <SilentMicrophone>The microphone gives no sound. Look in the settings of Windows, under privacy, whether apps may use it.</SilentMicrophone>
   <HoldKey>Hold a key</HoldKey>
   <OpenMicrophone>Open microphone</OpenMicrophone>
   <Key>Key to hold: {0}</Key>
@@ -22,4 +24,5 @@
   <MicrophoneOpen>Microphone open</MicrophoneOpen>
   <HoldToTalk>Microphone open, hold {0} to talk</HoldToTalk>
   <YouSpeak>The others hear you</YouSpeak>
+  <InBackground>Microphone open, but nobody hears you while the game is in the background</InBackground>
 </VoiceText>

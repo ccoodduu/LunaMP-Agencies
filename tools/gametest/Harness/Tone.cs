@@ -10,6 +10,11 @@ namespace LmpTestHarness
         public const double LowHz = 150;
         public const double HighHz = 1000;
 
+        /// <summary>
+        /// What nobody may hear. In 20 ms all three have whole waves, so they do not disturb each other.
+        /// </summary>
+        public const double SecretHz = 500;
+
         private readonly int _rate;
         private readonly double _amplitude;
         private long _count;
@@ -20,12 +25,13 @@ namespace LmpTestHarness
             _amplitude = amplitude;
         }
 
-        public void Fill(float[] samples)
+        public void Fill(float[] samples, bool secret = false)
         {
             for (var i = 0; i < samples.Length; i++)
             {
                 var time = (double)_count++ / _rate;
-                samples[i] = (float)(_amplitude * (Math.Sin(2 * Math.PI * LowHz * time) + Math.Sin(2 * Math.PI * HighHz * time)));
+                samples[i] = (float)(_amplitude * (secret ? Math.Sin(2 * Math.PI * SecretHz * time)
+                    : Math.Sin(2 * Math.PI * LowHz * time) + Math.Sin(2 * Math.PI * HighHz * time)));
             }
         }
 

@@ -36,10 +36,10 @@ public class VoiceTest
     /// <summary>
     /// Who hears a message of this speaker
     /// </summary>
-    private static async Task<string> WhoHearsAsync(BotClient speaker, IEnumerable<BotClient> all, CancellationToken token)
+    private static async Task<string> WhoHearsAsync(BotClient speaker, IEnumerable<BotClient> all, CancellationToken token, bool onlyMyAgency = false)
     {
         var number = ++_number;
-        speaker.Speak(number, Frame(1), Frame(2));
+        speaker.Speak(number, onlyMyAgency, Frame(1), Frame(2));
         await Task.Delay(OnTheWay, token);
         var heard = all.SelectMany(bot => bot.Unread.OfType<VoiceSnapshot>().Where(v => v.Number == number).Select(v => (Bot: bot, Voice: v))).ToList();
         foreach (var (_, voice) in heard)
@@ -81,15 +81,16 @@ public class VoiceTest
             Assert.AreEqual("Anna Bob", await WhoHearsAsync(carl, bots, token));
             Assert.AreEqual("", await WhoHearsAsync(dora, bots, token), "who does not take part cannot speak either");
 
+            Assert.AreEqual("Bob", await WhoHearsAsync(anna, bots, token, onlyMyAgency: true), "her first words can arrive before her new choice");
             anna.SetVoice(true, onlyMyAgency: true);
             await Task.Delay(OnTheWay, token);
-            Assert.AreEqual("Bob", await WhoHearsAsync(anna, bots, token));
+            Assert.AreEqual("Bob", await WhoHearsAsync(anna, bots, token, onlyMyAgency: true));
             Assert.AreEqual("Bob", await WhoHearsAsync(carl, bots, token));
             Assert.AreEqual("Anna Carl", await WhoHearsAsync(bob, bots, token));
 
             bob.SetVoice(false);
             await Task.Delay(OnTheWay, token);
-            Assert.AreEqual("", await WhoHearsAsync(anna, bots, token));
+            Assert.AreEqual("", await WhoHearsAsync(anna, bots, token, onlyMyAgency: true));
             Assert.AreEqual("", await WhoHearsAsync(bob, bots, token));
         }
         finally

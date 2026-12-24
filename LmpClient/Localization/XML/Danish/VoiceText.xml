@@ -6,6 +6,8 @@
   <TakePart>Tal med de andre</TakePart>
   <NotAllowed>Værten har slået stemmer fra på denne server.</NotAllowed>
   <NoMicrophone>Der er ingen mikrofon. Du kan kun lytte.</NoMicrophone>
+  <NotPluggedIn>{0} er ikke sat til. Indtil den er tilbage, hører ingen dig, eller vælg en anden.</NotPluggedIn>
+  <SilentMicrophone>Der kommer ingen lyd fra mikrofonen. Se i indstillingerne i Windows, under beskyttelse af personlige oplysninger, om apps må bruge den.</SilentMicrophone>
   <HoldKey>Hold en tast</HoldKey>
   <OpenMicrophone>Åben mikrofon</OpenMicrophone>
   <Key>Tast at holde nede: {0}</Key>
@@ -22,4 +24,5 @@
   <MicrophoneOpen>Mikrofonen er åben</MicrophoneOpen>
   <HoldToTalk>Mikrofonen er åben, hold {0} for at tale</HoldToTalk>
   <YouSpeak>De andre hører dig</YouSpeak>
+  <InBackground>Mikrofonen er åben, men ingen hører dig, mens spillet er i baggrunden</InBackground>
 </VoiceText>

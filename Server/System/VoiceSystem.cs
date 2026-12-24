@@ -27,11 +27,14 @@ namespace Server.System
             if (!client.VoiceAllowance.TryTake(sound.Bytes, ServerContext.ServerClock.Elapsed.TotalSeconds)) return;
 
             sound.PlayerName = client.PlayerName;
-            foreach (var listener in ListenersOf(client, ServerContext.Clients.Values)) MessageQueuer.SendToClient<VoiceSrvMsg>(listener, sound);
+            foreach (var listener in ListenersOf(client, sound.OnlyMyAgency)) MessageQueuer.SendToClient<VoiceSrvMsg>(listener, sound);
         }
 
-        public static IEnumerable<ClientStructure> ListenersOf(ClientStructure speaker, IEnumerable<ClientStructure> clients) =>
-            clients.Where(c => c != speaker && c.Authenticated && c.HasVoice &&
-                               (c.AgencyId == speaker.AgencyId || !c.VoiceOnlyInAgency && !speaker.VoiceOnlyInAgency));
+        /// <summary>
+        /// Everybody else hears the speaker, unless one of the two wants only the own agency
+        /// </summary>
+        private static IEnumerable<ClientStructure> ListenersOf(ClientStructure speaker, bool onlyInAgency) =>
+            ServerContext.Clients.Values.Where(c => c != speaker && c.Authenticated && c.HasVoice &&
+                                                    (c.AgencyId == speaker.AgencyId || !c.VoiceOnlyInAgency && !onlyInAgency));
     }
 }

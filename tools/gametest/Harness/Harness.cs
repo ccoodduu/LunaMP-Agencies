@@ -179,6 +179,9 @@ namespace LmpTestHarness
         {
             EvaRecorder.Record();
             ClockCommands.HangIfAsked();
+#if VOICE
+            VoiceCommands.CountFrame();
+#endif
 #if STEAM
             SteamCommands.StartFromEnvironment();
             HostCommands.Watch();

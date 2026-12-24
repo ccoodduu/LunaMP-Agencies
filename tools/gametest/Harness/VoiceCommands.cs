@@ -32,6 +32,15 @@ namespace LmpTestHarness
         private static readonly object Lock = new object();
         private static readonly List<Piece> Heard = new List<Piece>();
         private static bool _holdsKey;
+        private static bool _hasFocus = true;
+
+        /// <summary>
+        /// What the microphone heard before this moment is a secret, and sounds different
+        /// </summary>
+        private static float _secretUntil;
+
+        private static readonly List<float> Frames = new List<float>();
+        private static int _collections;
         private static DateTime? _began;
         private static int _sent, _received, _states, _unityCalls;
         private static double _encoding, _decoding;
@@ -40,7 +49,7 @@ namespace LmpTestHarness
         private struct Piece
         {
             public DateTime Time;
-            public double Left, Right, Low;
+            public double Left, Right, Low, Secret;
         }
 
         private static VoiceSystem Voice => VoiceSystem.Singleton;
@@ -54,6 +63,7 @@ namespace LmpTestHarness
                     Voice.Microphone = Mouth;
                     Voice.Speakers = args.Contains("unity") ? (ISpeakers)new UnitySpeakers() : Ears;
                     Voice.IsKeyHeld = _ => _holdsKey;
+                    Voice.HasFocus = () => _hasFocus;
                     settings.VoiceMode = args.Contains("open") ? VoiceMode.OpenMicrophone : VoiceMode.HoldKey;
                     settings.Voice = true;
                     return null;
@@ -66,9 +76,28 @@ namespace LmpTestHarness
                     settings.Voice = true;
                     return Voice.Microphone.Names;
                 case "talk":
-                    _holdsKey = bool.Parse(args[1]);
-                    _began = _holdsKey ? DateTime.UtcNow : (DateTime?)null;
+                    HoldKey(bool.Parse(args[1]));
                     return null;
+                case "freeze": // The key is pressed at the end of it.
+                    Thread.Sleep(800);
+                    HoldKey(true);
+                    Thread.Sleep(100);
+                    return null;
+                case "focus":
+                    _hasFocus = bool.Parse(args[1]);
+                    _secretUntil = _hasFocus ? Time.realtimeSinceStartup : float.MaxValue;
+                    return null;
+                case "microphone":
+                    settings.VoiceMicrophone = args.Length > 1 ? args[1] : "";
+                    return null;
+                case "secret":
+                    _secretUntil = bool.Parse(args[1]) ? float.MaxValue : 0;
+                    return null;
+                case "turn":
+                    Turn(float.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture));
+                    return null;
+                case "frames":
+                    return FramesSinceLastTime();
                 case "loudness":
                     Mouth.Loudness = float.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture);
                     return null;
@@ -96,6 +125,46 @@ namespace LmpTestHarness
             }
         }
 
+        private static void HoldKey(bool hold)
+        {
+            _holdsKey = hold;
+            _began = hold ? DateTime.UtcNow : (DateTime?)null;
+            if (hold && _secretUntil < float.MaxValue) _secretUntil = Time.realtimeSinceStartup;
+        }
+
+        /// <summary>
+        /// The camera outside, or the head of the kerbal inside, in degrees to the right of where it began
+        /// </summary>
+        private static void Turn(float degrees)
+        {
+            if (IsInside) AccessTools.Field(typeof(InternalCamera), "currentRot").SetValue(InternalCamera.Instance, degrees);
+            else FlightCamera.CamHdg = degrees * Mathf.Deg2Rad;
+        }
+
+        private static bool IsInside => CameraManager.Instance != null && CameraManager.Instance.currentCameraMode == CameraManager.CameraMode.IVA;
+
+        internal static void CountFrame()
+        {
+            if (Frames.Count < 100000) Frames.Add(Time.unscaledDeltaTime * 1000);
+        }
+
+        private static object FramesSinceLastTime()
+        {
+            var frames = Frames.Skip(1).OrderBy(f => f).ToList();
+            var collections = GC.CollectionCount(0);
+            var result = new Dictionary<string, object>
+            {
+                ["frames"] = frames.Count,
+                ["mean"] = frames.Count == 0 ? 0 : frames.Average(),
+                ["slowest"] = frames.Count == 0 ? 0 : frames[(int)(frames.Count * 0.99)],
+                ["longest"] = frames.LastOrDefault(),
+                ["collections"] = collections - _collections,
+            };
+            Frames.Clear();
+            _collections = collections;
+            return result;
+        }
+
         private static object State() => new Dictionary<string, object>
         {
             ["allowed"] = VoiceSystem.IsAllowed,
@@ -103,6 +172,8 @@ namespace LmpTestHarness
             ["microphone"] = Voice.MicrophoneIsOpen,
             ["sends"] = Voice.IsSending,
             ["decibels"] = Voice.Decibels,
+            ["problem"] = Voice.Problem.ToString(),
+            ["unityHasFocus"] = Application.isFocused,
             ["speakers"] = Voice.WhoSpeaks.ToList(),
             ["speakersOpen"] = Ears.IsOpen || GameObject.Find("LMP voice") != null,
             ["sent"] = _sent,
@@ -125,6 +196,12 @@ namespace LmpTestHarness
             var there = vessel.isEVA
                 ? FlightGlobals.VesselsLoaded.First(v => v.isEVA && LockSystem.LockQuery.GetControlLockOwner(v.id) == player).transform.position
                 : PlaceOf(AboardSystem.Singleton.Others[player].KerbalName);
+            if (IsInside)
+            {
+                var place = InternalCamera.Instance.transform.InverseTransformPoint(InternalSpace.WorldToInternal(there));
+                return new Dictionary<string, object> { ["distance"] = place.magnitude, ["right"] = place.x };
+            }
+
             var here = vessel.isEVA ? vessel.transform.position : PlaceOf(AboardSystem.Singleton.OwnKerbal);
             var camera = FlightCamera.fetch.mainCamera.transform;
             return new Dictionary<string, object>
@@ -152,6 +229,7 @@ namespace LmpTestHarness
                     ["left"] = Middle(p => p.Left),
                     ["right"] = Middle(p => p.Right),
                     ["low"] = Middle(p => p.Low),
+                    ["secret"] = Heard.Count(p => p.Secret > 0.2 && p.Secret > p.Left),
                     ["first"] = sound.Count == 0 ? (long?)null : sound[0].Time.Ticks / TimeSpan.TicksPerMillisecond,
                 };
             }
@@ -166,6 +244,7 @@ namespace LmpTestHarness
                 Left = Tone.AmplitudeOf(Tone.HighHz, data, 0, channels, rate) / Amplitude,
                 Right = Tone.AmplitudeOf(Tone.HighHz, data, right, channels, rate) / Amplitude,
                 Low = Tone.AmplitudeOf(Tone.LowHz, data, 0, channels, rate) / Amplitude,
+                Secret = Tone.AmplitudeOf(Tone.SecretHz, data, 0, channels, rate) / Amplitude,
             };
             lock (Lock)
             {
@@ -183,11 +262,14 @@ namespace LmpTestHarness
             public string[] Names => new[] { "Tone" };
             public bool IsOpen { get; private set; }
             public int Rate => VoiceFormat.SampleRate;
+            public int Position => (int)(Time.realtimeSinceStartup % 1 * Rate);
 
-            public bool Open(string name)
+            public MicrophoneAnswer Open(string name)
             {
+                if (name != "" && !Names.Contains(name)) return MicrophoneAnswer.Missing;
                 Skip();
-                return IsOpen = true;
+                IsOpen = true;
+                return MicrophoneAnswer.Opened;
             }
 
             public void Close() => IsOpen = false;
@@ -200,8 +282,8 @@ namespace LmpTestHarness
                 if (Time.realtimeSinceStartup < _heardUntil + length) return false;
                 // The same as the clip of a second that the real one records into
                 if (Time.realtimeSinceStartup > _heardUntil + 1) _heardUntil = Time.realtimeSinceStartup - 1;
+                _tone.Fill(buffer, _heardUntil < _secretUntil);
                 _heardUntil += length;
-                _tone.Fill(buffer);
                 for (var i = 0; i < buffer.Length; i++) buffer[i] *= Loudness;
                 return true;
             }

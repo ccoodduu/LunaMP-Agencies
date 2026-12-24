@@ -63,7 +63,12 @@ namespace Server.Client
         /// The player turned voice on, so what the others say is sent there.
         /// </summary>
         public bool HasVoice { get; set; }
+
+        /// <summary>
+        /// The player hears nobody else. Who hears the player is in each message.
+        /// </summary>
         public bool VoiceOnlyInAgency { get; set; }
+
         public VoiceAllowance VoiceAllowance { get; } = new VoiceAllowance();
 
         public DateTime ConnectionTime { get; } = DateTime.UtcNow;

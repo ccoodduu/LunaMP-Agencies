@@ -407,7 +407,7 @@
     <Compile Include="Systems\Steam\KspSteamLink.cs" />
     <Compile Include="Systems\Steam\SteamSystem.cs" />
     <Compile Include="Windows\Steam\SteamDrawer.cs" />
-    <Compile Include="Systems\Voice\IMicrophone.cs" />
+    <Compile Include="Systems\Voice\ISpeakers.cs" />
     <Compile Include="Systems\Voice\OpusVoice.cs" />
     <Compile Include="Systems\Voice\RecorderThread.cs" />
     <Compile Include="Systems\Voice\UnityMicrophone.cs" />

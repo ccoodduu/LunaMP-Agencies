@@ -435,11 +435,12 @@ namespace LmpCommonTest
             sound.PlayerName = "Ann";
             sound.Number = 65535;
             sound.SpeechBegins = true;
+            sound.OnlyMyAgency = true;
             sound.Frames = new[] { new byte[] { 1, 2, 3 }, Enumerable.Range(0, VoiceFormat.MaxFrameBytes).Select(i => (byte)i).ToArray() };
             var arrived = Resend(sound, out var bytes);
             Assert.AreEqual("Ann", arrived.PlayerName);
             Assert.AreEqual(65535, arrived.Number);
-            Assert.IsTrue(arrived.SpeechBegins);
+            Assert.IsTrue(arrived.SpeechBegins && arrived.OnlyMyAgency);
             CollectionAssert.AreEqual(sound.Frames[0], arrived.Frames[0]);
             CollectionAssert.AreEqual(sound.Frames[1], arrived.Frames[1]);
             Assert.IsTrue(bytes + 4 <= factory.CreateNew<VoiceCliMsg>(sound).GetMessageSize(), "Lidgren has to make the message larger");

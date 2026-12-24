@@ -109,18 +109,18 @@ namespace LmpClient.Windows.Voice
                 _microphones = System.Microphone.Names;
             }
 
-            if (_microphones.Length == 0)
-            {
-                GUILayout.Label(Text.NoMicrophone, _text);
-                return;
-            }
+            var chosen = Settings.VoiceMicrophone;
+            if (chosen != "" && !_microphones.Contains(chosen)) GUILayout.Label(string.Format(Text.NotPluggedIn, chosen), _text);
+            else if (_microphones.Length == 0) GUILayout.Label(Text.NoMicrophone, _text);
+            else if (System.Problem == MicrophoneProblem.Silent) GUILayout.Label(Text.SilentMicrophone, _text);
+            if (chosen == "" && _microphones.Length == 0) return;
 
             GUILayout.BeginHorizontal();
             GUILayout.Label(Text.Microphone, GUILayout.ExpandWidth(false));
-            if (GUILayout.Button(_microphones.Contains(Settings.VoiceMicrophone) ? Settings.VoiceMicrophone : Text.PreferredMicrophone))
+            if (GUILayout.Button(chosen != "" ? chosen : Text.PreferredMicrophone))
             {
-                var next = Array.IndexOf(_microphones, Settings.VoiceMicrophone) + 1;
-                Set(Settings.VoiceMicrophone, next < _microphones.Length ? _microphones[next] : "", v => Settings.VoiceMicrophone = v);
+                var next = Array.IndexOf(_microphones, chosen) + 1;
+                Set(chosen, next < _microphones.Length ? _microphones[next] : "", v => Settings.VoiceMicrophone = v);
             }
 
             GUILayout.EndHorizontal();

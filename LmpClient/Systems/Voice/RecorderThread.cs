@@ -8,24 +8,29 @@ namespace LmpClient.Systems.Voice
     /// <summary>
     /// Encodes beside the game's main loop, where it would cost a millisecond or two of a frame.
     /// </summary>
-    internal class RecorderThread
+    internal class RecorderThread : IRecorder
     {
         private readonly BlockingCollection<Piece> _pieces = new BlockingCollection<Piece>();
         private readonly ConcurrentQueue<float[]> _free = new ConcurrentQueue<float[]>();
         private readonly VoiceRecorder _recorder;
         private readonly int _rate;
+        private bool _onlyMyAgency;
 
         private struct Piece
         {
             /// <summary>Null when the player let go of the key</summary>
             public float[] Samples;
             public float? Threshold;
+            public bool OnlyMyAgency;
         }
 
-        public RecorderThread(VoiceRecorder.Send send, int rate)
+        public delegate void Send(ushort number, bool speechBegins, bool onlyMyAgency, byte[][] frames);
+
+        public RecorderThread(Send send, int rate)
         {
             _rate = rate;
-            _recorder = new VoiceRecorder(new OpusVoiceEncoder(), send, (ushort)new Random().Next(ushort.MaxValue));
+            _recorder = new VoiceRecorder(new OpusVoiceEncoder(), (number, begins, frames) => send(number, begins, _onlyMyAgency, frames),
+                (ushort)new Random().Next(ushort.MaxValue));
             new Thread(Run) { IsBackground = true, Name = "LMP voice" }.Start();
         }
 
@@ -35,14 +40,12 @@ namespace LmpClient.Systems.Voice
 
         public bool HasFailed { get; private set; }
 
-        /// <summary>
-        /// 10 ms, to fill and give to <see cref="Add"/>
-        /// </summary>
         public float[] NewPiece() => _free.TryDequeue(out var samples) ? samples : new float[_rate / 100];
 
         public void Discard(float[] samples) => _free.Enqueue(samples);
 
-        public void Add(float[] samples, float? threshold) => _pieces.Add(new Piece { Samples = samples, Threshold = threshold });
+        public void Add(float[] samples, float? threshold, bool onlyMyAgency) =>
+            _pieces.Add(new Piece { Samples = samples, Threshold = threshold, OnlyMyAgency = onlyMyAgency });
 
         public void EndSpeech() => _pieces.Add(new Piece());
 
@@ -60,6 +63,7 @@ namespace LmpClient.Systems.Voice
                         continue;
                     }
 
+                    _onlyMyAgency = piece.OnlyMyAgency;
                     _recorder.Add(piece.Samples, piece.Samples.Length, _rate, piece.Threshold);
                     _free.Enqueue(piece.Samples);
                 }

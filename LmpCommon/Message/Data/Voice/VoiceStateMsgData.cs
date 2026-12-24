@@ -15,7 +15,7 @@ namespace LmpCommon.Message.Data.Voice
         public bool TakesPart;
 
         /// <summary>
-        /// Nobody else hears the player, and the player hears nobody else
+        /// The player hears nobody else. Whether nobody else hears the player is in each <see cref="VoiceSoundMsgData"/>.
         /// </summary>
         public bool OnlyMyAgency;
 

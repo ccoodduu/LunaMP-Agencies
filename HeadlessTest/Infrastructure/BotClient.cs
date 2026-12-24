@@ -353,7 +353,9 @@ internal sealed class BotClient : IAsyncDisposable
     });
     public void Kick(string password, string player) => Send<AdminCliMsg, AdminKickMsgData>(d => { d.AdminPassword = password; d.PlayerName = player; d.Reason = "Headless"; });
     public void SetVoice(bool takesPart, bool onlyMyAgency = false) => Send<VoiceCliMsg, VoiceStateMsgData>(d => { d.TakesPart = takesPart; d.OnlyMyAgency = onlyMyAgency; });
-    public void Speak(int number, params byte[][] frames) => Send<VoiceCliMsg, VoiceSoundMsgData>(d => { d.PlayerName = "Somebody else"; d.Number = (ushort)number; d.Frames = frames; });
+    public void Speak(int number, params byte[][] frames) => Speak(number, false, frames);
+    public void Speak(int number, bool onlyMyAgency, params byte[][] frames) => Send<VoiceCliMsg, VoiceSoundMsgData>(d =>
+    { d.PlayerName = "Somebody else"; d.Number = (ushort)number; d.OnlyMyAgency = onlyMyAgency; d.Frames = frames; });
     public void RequestLogbook() => Send<LogbookCliMsg, LogbookRequestMsgData>(_ => { });
     public void ChangeGoal(GoalAction action, Guid goal, string text = "") => Send<LogbookCliMsg, LogbookGoalChangeMsgData>(d => { d.Action = action; d.GoalId = goal; d.Text = text; });
     public void SendSituation(Guid vessel, string name, string situation, string body) => Send<VesselCliMsg, VesselUpdateMsgData>(d =>

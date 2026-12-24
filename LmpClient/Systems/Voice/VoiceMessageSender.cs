@@ -22,12 +22,13 @@ namespace LmpClient.Systems.Voice
             SendMessage(state);
         }
 
-        public void SendSound(ushort number, bool speechBegins, byte[][] frames)
+        public void SendSound(ushort number, bool speechBegins, bool onlyMyAgency, byte[][] frames)
         {
             var sound = NetworkMain.CliMsgFactory.CreateNewMessageData<VoiceSoundMsgData>();
             sound.PlayerName = string.Empty;
             sound.Number = number;
             sound.SpeechBegins = speechBegins;
+            sound.OnlyMyAgency = onlyMyAgency;
             sound.Frames = frames;
             SendMessage(sound);
         }
