@@ -5235,6 +5235,14 @@ def turn_the_planet(games):
     print(f"     the planet was turned by {({game.name: round(angle % 360) for game, (angle, _) in planets.items()})} degrees, now {now}")
 
 
+def parts_as_fast_as_ksp_says(game, vessel, tolerance=0.05):
+    """LMP calculates the speed of all parts of another player's vessel at once, KSP does it for each part."""
+    wrong, speed = game.send("partspeed", vessel)
+    print(f"     {game.name}: the parts of the other vessel move with {speed:.2f} m/s, at most {wrong:.4f} m/s from what KSP says", flush=True)
+    if wrong > tolerance:
+        raise AssertionError("the parts of another player's vessel have a wrong speed")
+
+
 def fast(games):
     """A's rocket flies level at 300 m/s, drops its booster on the way back, and then flies at 100 m/s with A's kerbal on the ladder. B is
     on foot at the space center, with a clock that is more than 2 s behind. B sees everything move as far in every frame as it should, and
@@ -5248,6 +5256,7 @@ def fast(games):
     fall_far_behind(watcher, pilot, 2)
     pilot.send("ignite")
     wait("the rocket is high enough", 60, lambda: see(pilot, rocket)["alt"] > 1000, pilot)
+    parts_as_fast_as_ksp_says(watcher, rocket, 1)
     faults = []
 
     def measure(what, speed, *vessel_ids):
@@ -7336,9 +7345,10 @@ def speed_of(games, what, seconds=20, detail=False):
     busy = {name: sorted((after[name][task] - before[name].get(task, 0) for task in after[name]), reverse=True) for name in programs}
     seen = {game.name: game.send("speed", "stop") for game in games}
     for name, cost in seen.items():
+        burst = "".join(f", {kilobytes:.0f} KB at once after {at:.0f} s" for at, kilobytes in cost["bursts"][:5])
         print(f"     {what}, {name}: {cost['mean']:.2f} ms per frame (median {cost['median']:.2f}, 1 % above {cost['slowest']:.1f}, longest {cost['longest']:.0f}), "
               f"{cost['frames'] / cost['seconds']:.0f} frames and {cost['steps'] / cost['seconds']:.0f} steps per second, main thread {busy[name][0] / took / 1e7:.0f} %, "
-              f"garbage {cost['garbage'] / 1024:.1f} KB per frame ({cost['collections']} collections), sends {cost['sent'] / 1024:.1f} and receives "
+              f"garbage {cost['garbage'] / 1024:.1f} KB per frame ({cost['collections']} collections{burst}), sends {cost['sent'] / 1024:.1f} and receives "
               f"{cost['received'] / 1024:.1f} KB/s", flush=True)
         if detail:
             print("       " + "\n       ".join(f"{us:8.1f} us {calls:6.2f} calls {bytes:8.0f} B, longest {longest:7.0f} us  {method}"
@@ -7389,6 +7399,8 @@ def speed_station(games):
     speed_of(games, "each alone")
     rendezvous(*games)
     print(f"     parts: { {v['name']: v['parts'] for v in vessels(games[0]).values()} }")
+    for game, other in (games, games[::-1]):
+        parts_as_fast_as_ksp_says(game, active(other)["id"])
     speed_of(games, "together")
     speed_of(games, "together again")
     speed_of(games, "together", detail=True)
@@ -7429,6 +7441,30 @@ def many_vessels(count):
         copy = re.sub(r"(?m)^(\s*)SMA = .*$", rf"\1SMA = {750_000 + 10_000 * number}", copy, count=1)
         copy = re.sub(r"(?m)^(\s*)crew = .*\n", "", copy)
         (folder / f"{name}.txt").write_text(copy)
+
+
+def speed_windows(games):
+    """What it costs to draw LMP's windows in a flight, which only a game that draws can tell. Needs --screenshots B."""
+    first, second = games
+    to_orbit(first, 120, SPEED_CRAFT)
+    to_orbit(second, 120, SPEED_CRAFT)
+    rendezvous(first, second)
+    second.send("window", True)
+    windows = ("MissionControl.MissionControlWindow", "Markers.MarkersWindow", "Logbook.LogbookWindow", "Chat.ChatWindow", "Agency.AgencyWindow", "Voice.VoiceWindow")
+    for opened in ((), windows):
+        for window in opened:
+            second.send("openwindow", window, True)
+        second.send("speed", "detail", True)
+        time.sleep(2)
+        second.send("speed", "start")
+        second.send("speed", "draw", 8)
+        time.sleep(1)
+        wait("eight frames are drawn", 300, lambda: not second.send("speed", "draws", timeout=120), second)
+        cost = second.send("speed", "stop", timeout=600)
+        second.send("speed", "detail", False)
+        print(f"     {len(opened) + 1} windows are open:\n       " + "\n       ".join(
+            f"{us / calls:8.1f} us a call, {calls * cost['frames']:5.0f} calls, {bytes / calls:7.0f} B  {method}"
+            for method, (calls, us, longest, bytes) in sorted(cost["costs"].items(), key=lambda c: -c[1][1] / c[1][0]) if re.search("Draw|OnGU?I|OnGui", method)), flush=True)
 
 
 def speed_hundred(games):
@@ -7476,7 +7512,7 @@ SCENARIOS = {f.__name__: f for f in (
     three_hatch, experiments, board_docked, board_docked_to, board_refused, board_dropped, roles, revert_to_editor,
     revert_to_launch, revert_beside, revert_with_tooling, doors, buildings, buildings_unpaid, leave_buildings, while_in_vab,
     stolen_thread, languages, danish, danish_together, danish_agencies, other_mods, speed_alone, speed_station,
-    speed_ground, speed_three, speed_hundred, speed_voice)}
+    speed_ground, speed_three, speed_hundred, speed_voice, speed_windows)}
 
 
 def needed_players(name):

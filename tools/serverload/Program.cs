@@ -58,7 +58,7 @@ internal static class Program
         }
         finally
         {
-            server.Kill();
+            server.Kill(true);
             server.WaitForExit();
             Directory.Delete(data, true);
         }
@@ -102,17 +102,26 @@ internal static class Program
         }
     }
 
+    /// <summary>The server runs below a process that watches it.</summary>
+    private static List<Process> Processes(Process server)
+    {
+        var found = new List<int> { server.Id };
+        for (var i = 0; i < found.Count; i++)
+            foreach (var task in Directory.GetDirectories($"/proc/{found[i]}/task"))
+                found.AddRange(File.ReadAllText(Path.Combine(task, "children")).Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse));
+        return found.Select(Process.GetProcessById).ToList();
+    }
+
     private static async Task<double> Work(Process server, TimeSpan time)
     {
-        server.Refresh();
-        var (before, watch) = (server.TotalProcessorTime, Stopwatch.StartNew());
+        TimeSpan Worked() => TimeSpan.FromTicks(Processes(server).Sum(p => p.TotalProcessorTime.Ticks));
+        var (before, watch) = (Worked(), Stopwatch.StartNew());
         await Task.Delay(time);
-        server.Refresh();
-        return (server.TotalProcessorTime - before) / watch.Elapsed;
+        return (Worked() - before) / watch.Elapsed;
     }
 
     private static void Show(Process server, string when, double work) =>
-        Console.WriteLine($"{when}: {work:P1} of a processor, {server.WorkingSet64 >> 20} MB, {server.Threads.Count} threads");
+        Console.WriteLine($"{when}: {work:P1} of a processor, {Processes(server).Sum(p => p.WorkingSet64) >> 20} MB, {Processes(server).Sum(p => p.Threads.Count)} threads");
 
     private static int FreePort()
     {

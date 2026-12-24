@@ -43,6 +43,7 @@ namespace LmpTestHarness
             _verbs["scene"] = LoadScene;
             _verbs["assemblies"] = AssemblyCommands.ListWhileMaking;
             _verbs["speed"] = SpeedCommands.Run;
+            _verbs["partspeed"] = SpeedCommands.SpeedOfParts;
             _verbs["localgame"] = _ => SpeedCommands.StartLocalGame();
             _verbs["patches"] = _ => PatchCommands.Shared();
             _verbs["patchowners"] = _ => PatchCommands.Owners();
