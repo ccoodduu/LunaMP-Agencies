@@ -7329,6 +7329,32 @@ def come_aboard(games):
         reads(friend, "You fly now")
 
 
+def build_and_fly(games):
+    """Both build one rocket together, and B wants to come along: B is aboard when A launches it, and the rocket is still on B's drawing board afterwards."""
+    pilot, friend = games
+    with safety_bubble(games, 100):
+        for game in games:
+            in_the_vab(game)
+        built = pilot.send("build", SHIP)
+        time.sleep(1)
+        pilot.send("shareopen")
+        wait("the craft can be joined", 10, lambda: friend.send("craft")["shared"], friend)
+        friend.send("sharejoin", f"Player{pilot.name}")
+        same_craft(games, f"{friend.name} builds along", built)
+        rides_until(friend, "can come along at the launch", 10, lambda s: f"Player{pilot.name}" in s["flights"])
+        friend.send("flyalong", "join", f"Player{pilot.name}")
+        friend.send("flyalong", "press", "Go")
+        reads(friend, "You come aboard as soon as")
+        pilot.send("launch", SHIP, "LaunchPad", 1)
+        pilot.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+        arrives_aboard(friend, active(pilot)["id"])
+        everybody_aboard(games, active(pilot)["id"], 2)
+        leaves_ship(friend)
+        friend.send("editor", "cached")
+        friend.until("editor", 90, lambda s: s["scene"] == "EDITOR")
+        wait("the rocket is on the drawing board", 20, lambda: friend.send("built") == built, friend)
+
+
 def fly_along_apart(games):
     """Two agencies: B can watch the flight of A as from the tracking station, but is no kerbal, gets no invitation, and changes nothing aboard. Needs
     --preset bases."""
@@ -7575,7 +7601,7 @@ SCENARIOS = {f.__name__: f for f in (
     mission_control, build_together, build_large, own_sites, pad_in_use, pad_is_free_again, host_updates, voice, voice_aboard, voice_agencies, hatch,
     three_hatch, experiments, board_docked, board_docked_to, board_refused, board_dropped, roles, revert_to_editor,
     revert_to_launch, revert_beside, revert_with_tooling, doors, buildings, buildings_unpaid, leave_buildings, while_in_vab,
-    stolen_thread, languages, danish, danish_together, danish_agencies, fly_along, fly_along_home, come_aboard, three_fly_along, fly_along_apart)}
+    stolen_thread, languages, danish, danish_together, danish_agencies, fly_along, fly_along_home, come_aboard, three_fly_along, fly_along_apart, build_and_fly)}
 
 
 def needed_players(name):
