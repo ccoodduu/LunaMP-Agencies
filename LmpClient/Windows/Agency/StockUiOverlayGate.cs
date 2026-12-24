@@ -1,4 +1,5 @@
 using KSP.UI;
+using LmpClient.Base;
 using LmpClient.Systems.KscWalk;
 using LmpCommon.Ksc;
 
@@ -11,7 +12,8 @@ namespace LmpClient.Windows.Agency
     internal static class StockUiOverlayGate
     {
         private const ulong KscUi = (ulong)ControlTypes.KSC_UI;
-        private const ulong WindowHoverLock = (ulong)ControlTypes.ALLBUTCAMERAS;
+        private const ulong WindowHoverLock = (ulong)WindowLock.Hovering;
+        private const ulong WindowTypingLock = (ulong)WindowLock.Typing;
 
         /// <summary>True when the overlays must not draw this frame.</summary>
         internal static bool Covered()
@@ -33,7 +35,7 @@ namespace LmpClient.Windows.Agency
         {
             if ((InputLockManager.lockMask & KscUi) == 0) return false;
             foreach (var pair in InputLockManager.lockStack)
-                if ((pair.Value & KscUi) != 0 && pair.Value != WindowHoverLock) return true;
+                if ((pair.Value & KscUi) != 0 && pair.Value != WindowHoverLock && pair.Value != WindowTypingLock) return true;
             return false;
         }
     }

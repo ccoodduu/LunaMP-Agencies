@@ -15,7 +15,7 @@ namespace Server.System.Vessel.Classes
         public MixedCollection<string, string> ActionGroups;
 
         public readonly ConfigNode Discovery;
-        public readonly ConfigNode FlightPlan;
+        public ConfigNode FlightPlan;
         public readonly ConfigNode Target;
         public readonly ConfigNode Waypoint;
         public readonly ConfigNode CtrlState;

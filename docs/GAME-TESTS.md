@@ -33,3 +33,6 @@ it has passed, and note the result in STATUS.md.
 14. **Things in the hand with FreeIva.** One player holds something, the other sees it move with the hand and where it is put down.
 15. **Building one craft together.** Two players in the VAB, one also in the SPH later: both place, move and remove parts, with symmetry, and one
     undoes. Nothing vanishes, and the frame rate stays playable with a large rocket.
+16. **Planning on the map.** One player drags a maneuver with the mouse; the other sees the dotted line move in that player's color, and the node says how
+    big the burn is. Set a marker with *Choose on the map* on Kerbin, on the Mun and on an orbit; the other finds it with *Navigate*. While the text of
+    a marker is typed, no key reaches the vessel. The window *Mission control* is readable, and the frame rate stays with the map open.

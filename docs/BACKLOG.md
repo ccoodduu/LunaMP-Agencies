@@ -42,7 +42,7 @@ internet and with the full mod set wait for the PCs (after Christmas); they are 
 42. [x] Starting and stopping the server from the game, so that the host needs no second program. Goes with 41.
 43. [ ] Revert with everybody's consent: *Revert to launch* and *Revert to VAB* ask the others, like F9, and bring all back to the moment before
     the launch.
-44. [ ] The presets `bases` and `rivals` no longer give each group a launch site of its own; the setting stays for who wants it.
+44. [x] The presets `bases` and `rivals` no longer give each group a launch site of its own; the setting stays for who wants it.
 
 ## Could
 
@@ -53,9 +53,9 @@ internet and with the full mod set wait for the PCs (after Christmas); they are 
 29. [ ] Buildings at the space center that a kerbal can enter.
 30. [ ] Vehicles that stand ready at the space center.
 31. [ ] Waving and other gestures.
-32. [ ] The maneuver nodes of others on the map.
-33. [ ] Common markers and notes on the map and on planets.
-34. [ ] Mission control: the data of a flight without being aboard.
+32. [x] The maneuver nodes of others on the map.
+33. [x] Common markers and notes on the map and on planets.
+34. [x] Mission control: the data of a flight without being aboard.
 35. [x] A common list of goals and a log of the missions.
 36. [ ] Voice in the game, louder when close.
 37. [x] A server that always runs: container and guide.

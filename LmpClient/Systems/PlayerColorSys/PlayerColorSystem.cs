@@ -3,6 +3,7 @@ using LmpClient.Events;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
+using LmpCommon.Agency;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -103,6 +104,16 @@ namespace LmpClient.Systems.PlayerColorSys
                 return SettingsSystem.CurrentSettings.PlayerColor;
 
             return PlayerColors.ContainsKey(playerName) ? PlayerColors[playerName] : DefaultColor;
+        }
+
+        /// <summary>
+        /// The color of the player for a text on a dark background. A dark blue is only good for a line.
+        /// </summary>
+        public Color GetPlayerTextColor(string playerName)
+        {
+            Color32 color = GetPlayerColor(playerName);
+            var (red, green, blue) = AgencyPresentationPolicy.ReadableTextColour(color.r, color.g, color.b);
+            return new Color32(red, green, blue, 255);
         }
 
         #endregion

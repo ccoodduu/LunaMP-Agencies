@@ -40,7 +40,7 @@ server list; `RegisterWithMasterServer` in `Config/MasterServerSettings.xml` cha
 2. Choose how you play and run the server there once with that preset, for example `dotnet Server.dll --preset sharedbase`
    (more in `Presets.md` in the server zip). It writes its settings to `Config` and starts an empty universe. Stop it with Ctrl+C.
    - `sharedbase`: one career that everybody shares.
-   - `bases`: friendly neighbours, each group with its own funds, kerbals and launch site.
+   - `bases`: friendly neighbours, each group with its own funds, contracts and kerbals.
    - `rivals`: as `bases`, but craft are hidden until detected and relays need an agreement.
 3. In `Config/GeneralSettings.xml` set a server name and a password, and in `Config/WarpSettings.xml` the warp mode:
    `Shared` (one time for everybody, a warp needs everybody's consent) or `Subspace` (everybody warps alone).
