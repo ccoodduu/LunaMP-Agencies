@@ -51,3 +51,7 @@ it has passed, and note the result in STATUS.md.
     pilot takes the role back.
 22. **Revert together.** One player crashes and presses *Revert to launch* in KSP's menu: the other sees who asks and how many minutes back, and accepts. Both are
     back, the rocket stands on the pad again, and funds and kerbals are as before. Then the same with *Revert to VAB*: the craft is open in the editor.
+23. **Gestures and the rover.** On foot, press the gesture buttons in the status window: the other sees the same movement. Press *Rover*: it stands beside the kerbal;
+    both sit down and drive around the space center. The other one's rover moves smoothly, and its wheels touch the ground.
+24. **Fast flight side by side.** Two rockets climb together, one drops its boosters: nothing jumps, and the boosters fall where they do for the pilot. Watch for a
+    kerbal that stands frozen while its player walks, and note what happened just before.
