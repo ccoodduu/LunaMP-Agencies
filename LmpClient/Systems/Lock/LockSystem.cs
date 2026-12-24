@@ -2,6 +2,7 @@
 using LmpClient.Events;
 using LmpClient.Harmony;
 using LmpClient.Network;
+using LmpClient.Systems.KscWalk;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Utilities;
 using LmpClient.VesselUtilities;
@@ -261,7 +262,8 @@ namespace LmpClient.Systems.Lock
         {
             foreach (var lockToRelease in LockQuery.GetAllPlayerLocks(SettingsSystem.CurrentSettings.PlayerName))
             {
-                if (lockTypes.Contains(lockToRelease.Type) && !(lockToRelease.VesselId != Guid.Empty && KerbalEVA_proceedAndBoard.IsBoarding(lockToRelease.VesselId)))
+                if (lockTypes.Contains(lockToRelease.Type) && !KscBuildingSystem.Singleton.Keeps(lockToRelease) &&
+                    !(lockToRelease.VesselId != Guid.Empty && KerbalEVA_proceedAndBoard.IsBoarding(lockToRelease.VesselId)))
                     ReleaseLock(lockToRelease);
             }
         }

@@ -156,7 +156,9 @@ namespace LmpClient.Systems.SharedEditor
             Say("You build alone again.");
         }
 
-        private void SceneEnds(GameScenes next) => Leave(next == GameScenes.FLIGHT);
+        /// <summary>Who came on foot goes back to the kerbal at the door, and that is a flight, too.</summary>
+        private void SceneEnds(GameScenes next) =>
+            Leave(next == GameScenes.FLIGHT && FlightDriver.StartupBehaviour != FlightDriver.StartupBehaviours.RESUME_SAVED_FILE);
 
         #endregion
 

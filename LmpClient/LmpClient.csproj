@@ -208,6 +208,8 @@
     <Compile Include="Harmony\ContractSystem_OnLoad.cs" />
     <Compile Include="Harmony\FlightDriver_SetStartupNewVessel.cs" />
     <Compile Include="Harmony\FlightDriver_Start.cs" />
+    <Compile Include="Harmony\HighLogic_LoadScene.cs" />
+    <Compile Include="Harmony\FloatingOrigin_SetOffset.cs" />
     <Compile Include="Harmony\CollisionEnhancer_FixedUpdate.cs" />
     <Compile Include="Harmony\OrbitDriver_TrackRigidbody.cs" />
     <Compile Include="Harmony\OrbitDriver_UpdateFromParameters.cs" />
@@ -236,6 +238,7 @@
     <Compile Include="Harmony\SpaceTracking_StopTrackingObject.cs" />
     <Compile Include="Harmony\SpaceTracking_StartTrackingObject.cs" />
     <Compile Include="Harmony\KerbalEVA_proceedAndBoard.cs" />
+    <Compile Include="Harmony\KerbalEVA_FindClamberSrf.cs" />
     <Compile Include="Harmony\KerbalEVA_RemoteKerbal.cs" />
     <Compile Include="Harmony\TourismContract_ClearKerbalsHard.cs" />
     <Compile Include="Harmony\TourismContract_ClearKerbalsSoft.cs" />
@@ -322,6 +325,7 @@
     <Compile Include="Localization\Structures\SteamText.cs" />
     <Compile Include="Localization\Structures\HostText.cs" />
     <Compile Include="Localization\Structures\VoiceText.cs" />
+    <Compile Include="Localization\Structures\BuildingsText.cs" />
     <Compile Include="LunaLog.cs" />
     <Compile Include="Base\MessageSystem.cs" />
     <Compile Include="Harmony\CameraManager_SetCameraIVA.cs" />
@@ -404,6 +408,8 @@
     <Compile Include="Systems\CraftLibrary\CraftQuarantine.cs" />
     <Compile Include="Systems\KscScene\KscSceneEvents.cs" />
     <Compile Include="Systems\KscScene\KscSceneSystem.cs" />
+    <Compile Include="Systems\KscWalk\KscBuildingScreens.cs" />
+    <Compile Include="Systems\KscWalk\KscBuildingSystem.cs" />
     <Compile Include="Systems\KscWalk\KscRover.cs" />
     <Compile Include="Systems\KscWalk\KscWalkSystem.cs" />
     <Compile Include="Systems\Steam\ISteamLink.cs" />
@@ -807,6 +813,7 @@
     <Content Include="Localization\XML\Danish\SteamText.xml" />
     <Content Include="Localization\XML\Danish\HostText.xml" />
     <Content Include="Localization\XML\Danish\VoiceText.xml" />
+    <Content Include="Localization\XML\Danish\BuildingsText.xml" />
     <Content Include="Localization\XML\Danish\UpdateWindowText.xml" />
     <Content Include="Localization\XML\Dutch\AdminWindowText.xml" />
     <Content Include="Localization\XML\Dutch\BannedPartsResourcesWindowText.xml" />
@@ -843,6 +850,7 @@
     <Content Include="Localization\XML\English\SteamText.xml" />
     <Content Include="Localization\XML\English\HostText.xml" />
     <Content Include="Localization\XML\English\VoiceText.xml" />
+    <Content Include="Localization\XML\English\BuildingsText.xml" />
     <Content Include="Localization\XML\English\UpdateWindowText.xml" />
     <Content Include="Localization\XML\French\AdminWindowText.xml" />
     <Content Include="Localization\XML\French\BannedPartsResourcesWindowText.xml" />

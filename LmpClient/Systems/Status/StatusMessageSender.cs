@@ -26,6 +26,7 @@ namespace LmpClient.Systems.Status
             msgData.PlayerStatus.PlayerName = SettingsSystem.CurrentSettings.PlayerName;
             msgData.PlayerStatus.StatusText = System.MyPlayerStatus.StatusText;
             msgData.PlayerStatus.VesselText = System.MyPlayerStatus.VesselText;
+            msgData.PlayerStatus.Building = System.MyPlayerStatus.Building;
 
             SendMessage(msgData);
         }

@@ -25,7 +25,7 @@ namespace LmpClient.Systems.Status
                     break;
                 case PlayerStatusMessageType.Set:
                     var msgStatusData = (PlayerStatusSetMsgData)msgData;
-                    AddNewPlayerStatus(msgStatusData.PlayerStatus.PlayerName, msgStatusData.PlayerStatus.VesselText, msgStatusData.PlayerStatus.StatusText);
+                    AddNewPlayerStatus(msgStatusData.PlayerStatus);
                     break;
                 default:
                     throw new ArgumentOutOfRangeException();
@@ -38,28 +38,18 @@ namespace LmpClient.Systems.Status
 
             for (var i = 0; i < msg.PlayerStatusCount; i++)
             {
-                AddNewPlayerStatus(msg.PlayerStatus[i].PlayerName, msg.PlayerStatus[i].VesselText, msg.PlayerStatus[i].StatusText);
+                AddNewPlayerStatus(msg.PlayerStatus[i]);
             }
 
             MainSystem.NetworkState = ClientState.PlayersSynced;
         }
 
-        private static void AddNewPlayerStatus(string playerName, string vesselText, string statusText)
+        private static void AddNewPlayerStatus(PlayerStatusInfo info)
         {
-            if (System.PlayerStatusList.ContainsKey(playerName))
-            {
-                System.PlayerStatusList[playerName].VesselText = vesselText;
-                System.PlayerStatusList[playerName].StatusText = statusText;
-            }
-            else
-            {
-                System.PlayerStatusList.TryAdd(playerName, new PlayerStatus
-                {
-                    PlayerName = playerName,
-                    VesselText = vesselText,
-                    StatusText = statusText
-                });
-            }
+            var status = System.PlayerStatusList.GetOrAdd(info.PlayerName, name => new PlayerStatus { PlayerName = name });
+            status.VesselText = info.VesselText;
+            status.StatusText = info.StatusText;
+            status.Building = info.Building;
         }
     }
 }

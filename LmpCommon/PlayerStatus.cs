@@ -1,8 +1,13 @@
-﻿namespace LmpCommon
+﻿using LmpCommon.Ksc;
+
+namespace LmpCommon
 {
     public class PlayerStatus
     {
         public string PlayerName { get; set; }
+
+        /// <summary>The building at the space center that the player is in.</summary>
+        public KscBuilding Building { get; set; }
 
         private string _statusText;
         public string StatusText

@@ -4,6 +4,11 @@ Newest first. One entry per work session.
 
 ## 2026-12-24 — backlog
 
+- A kerbal on foot enters the buildings of the space center ([design](design/buildings.md)): F at the door of any of the seven, KSP's own screen opens, and
+  the kerbal waits at the door where the others see it, with "In the VAB" under the name. `buildings`, `leave_buildings`, `while_in_vab`, `doors` and
+  `buildings_unpaid` pass, also in career and at 80 ms. A review found seven faults, all fixed. Three of them were older and general: a standing kerbal
+  could be thrown far away when KSP moved its origin, craft of others were missing or outdated after leaving the editor, and a craft removed while a
+  scene loads came back as a ghost.
 - On foot at the space center: gestures that everybody sees, a rover beside the kerbal with one button ([design](design/ready-rover.md)), and *Walk around*
   also where agencies pay for their designs ([design](design/walk-where-agencies-pay.md)). `gestures`, `rover`, `walk_unpaid` and `paid_seat` pass. A
   parachute that was packed again opens a second time for the others (`repack`).

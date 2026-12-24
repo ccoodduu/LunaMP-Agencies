@@ -55,3 +55,5 @@ it has passed, and note the result in STATUS.md.
     both sit down and drive around the space center. The other one's rover moves smoothly, and its wheels touch the ground.
 24. **Fast flight side by side.** Two rockets climb together, one drops its boosters: nothing jumps, and the boosters fall where they do for the pilot. Watch for a
     kerbal that stands frozen while its player walks, and note what happened just before.
+25. **Into the buildings.** On foot, walk to the door of the VAB, mission control and the tracking station and press F: the kerbal turns to the door, the screen
+    opens, and the way back leads to the same kerbal. The other one sees it wait there. Accept a contract and research something from inside.

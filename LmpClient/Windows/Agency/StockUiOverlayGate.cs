@@ -1,5 +1,7 @@
 using KSP.UI;
 using LmpClient.Base;
+using LmpClient.Systems.KscWalk;
+using LmpCommon.Ksc;
 
 namespace LmpClient.Windows.Agency
 {
@@ -19,6 +21,7 @@ namespace LmpClient.Windows.Agency
             var ui = UIMasterController.Instance;
             if (ui != null && !ui.IsUIShowing) return true; // F2
             if (PauseMenu.exists && PauseMenu.isOpen) return true;
+            if (HighLogic.LoadedSceneIsFlight) return KscBuildingSystem.Singleton.Current != KscBuilding.None;
             return HighLogic.LoadedScene == GameScenes.SPACECENTER && KscFacilityOpen();
         }
 

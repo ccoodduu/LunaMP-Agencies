@@ -710,6 +710,7 @@ namespace LmpClient.VesselUtilities
             if (HighLogic.CurrentGame?.flightState == null)
                 return VesselLoadOutcome.Failed;
 
+            VesselRemoveSystem.Singleton.IsHereAgain(vesselProto.vesselID);
             VesselRemoveSystem.Singleton.KerbalsAreAboard(vesselProto);
             var isSeenOutside = CrewSeats.KeepOutside(vesselProto);
 
@@ -833,6 +834,11 @@ namespace LmpClient.VesselUtilities
                 LunaLog.Log($"[LMP]: Protovessel {vesselProto.vesselID} has an invalid orbit");
                 return VesselLoadOutcome.Failed;
             }
+
+            // KSP does not renew this list in the editor, and the next flight begins with the vessels in it.
+            var savedVessels = HighLogic.CurrentGame.flightState.protoVessels;
+            savedVessels.RemoveAll(v => v == null || v.vesselID == vesselProto.vesselID);
+            savedVessels.Add(vesselProto);
 
             // KSP would do that a frame later. The kerbal would be nowhere in between.
             if (isSeenOutside) vesselProto.vesselRef.Load();

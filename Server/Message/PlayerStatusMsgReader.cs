@@ -28,6 +28,7 @@ namespace Server.Message
 
                     client.PlayerStatus.VesselText = data.PlayerStatus.VesselText;
                     client.PlayerStatus.StatusText = data.PlayerStatus.StatusText;
+                    client.PlayerStatus.Building = data.PlayerStatus.Building;
                     MessageQueuer.RelayMessage<PlayerStatusSrvMsg>(client, data);
                     break;
             }
@@ -39,7 +40,8 @@ namespace Server.Message
             {
                 PlayerName = c.PlayerName,
                 StatusText = c.PlayerStatus.StatusText,
-                VesselText = c.PlayerStatus.VesselText
+                VesselText = c.PlayerStatus.VesselText,
+                Building = c.PlayerStatus.Building
             }).ToArray();
 
             var msgData = ServerContext.ServerMessageFactory.CreateNewMessageData<PlayerStatusReplyMsgData>();
