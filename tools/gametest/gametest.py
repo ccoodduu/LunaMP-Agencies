@@ -3883,14 +3883,16 @@ def boards_while_docking(games, ship_type):
     wait("the walker is outside", 30, lambda: active(walker)["type"] == "EVA" and not active(walker)["packed"], walker)
     wait("the pilot sees the kerbal outside", 20, lambda: kerbal not in vessels(pilot)[ship]["crew"], pilot)
     walker.send("deaf", 120)
-    dock(pilot, ship)
-    if ship not in vessels(walker) or kerbal in vessels(walker)[ship]["crew"]:
-        raise AssertionError("B's game heard of the docking too early")
-    walker.send("tohatch", ship)
-    time.sleep(1)
-    walker.send("board", ship)
-    time.sleep(1)
-    walker.send("deaf", 0)
+    try:
+        dock(pilot, ship)
+        if ship not in vessels(walker) or kerbal in vessels(walker)[ship]["crew"]:
+            raise AssertionError("B's game heard of the docking too early")
+        walker.send("tohatch", ship)
+        time.sleep(1)
+        walker.send("board", ship)
+        time.sleep(1)
+    finally:
+        walker.send("deaf", 0)
     after = agree(games, "both see one vessel with everybody aboard", 30, lambda v: one_vessel(v) if total(crew_and_parts(v)) == total(before) else None)
     print(f"     {before} became {after}")
     merged, = [k for k, v in vessels(pilot).items() if v["type"] != "Debris"]
