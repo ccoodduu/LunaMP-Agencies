@@ -6920,15 +6920,18 @@ def kk_career(games):
             raise AssertionError(f"the rocket is at {active(player)} instead of {place}")
         paid = player.send("agency")["funds"]
         time.sleep(3)
+        whole = active(player)["parts"]
         if away:
             goes_near(player, place, north=away)
+        broken = whole - active(player)["parts"]
         player.send("recover")
         player.until("space center", 60, in_space_center)
         time.sleep(5)
         after = {game.name: game.send("agency")["funds"] for game in games}
-        print(f"     funds: {before:.0f} at first, {paid:.0f} after the launch, {after[player.name]:.0f} after the recovery {away} m away{' with milestones' * milestones}")
+        print(f"     funds: {before:.0f} at first, {paid:.0f} after the launch, {after[player.name]:.0f} after the recovery {away} m away, "
+              f"{broken} fins of 25 broke{', with milestones' * milestones}")
         earned = after[player.name] - before
-        if paid >= before or earned < -1 or earned > 1 and not milestones or after[other.name] != start[other.name]:
+        if paid >= before or earned < -1 - 25 * broken or earned > 1 and not milestones or after[other.name] != start[other.name]:
             raise AssertionError(f"wrong funds: {before}, {paid}, {after}")
 
     launched_and_recovered(0)
