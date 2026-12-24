@@ -5,6 +5,10 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.dotnet:$PATH"
 
+# Checkouts on the same machine wait for each other: the tests with a real server run into their time limits on a busy one.
+exec 9> "${TMPDIR:-/tmp}/lmp-agencies-check.lock"
+command -v flock > /dev/null && flock 9
+
 projects=(LmpCommonTest ServerTest LmpMasterServerTest)
 [ "${1:-}" = "--fast" ] || projects+=(HeadlessTest)
 logs="$PWD/TestResults/check"
@@ -13,7 +17,7 @@ frameworks="$PWD/External/Nuget/Microsoft.NETFramework.ReferenceAssemblies.net47
 
 run() {
     local name=$1; shift
-    if "$@" > "$logs/$name.log" 2>&1; then
+    if "$@" > "$logs/$name.log" 2>&1 9>&-; then # what dotnet leaves running must not keep the lock
         echo "ok    $name  $(grep -aoiE '(Passed|Skipped): +[0-9]+' "$logs/$name.log" | xargs)"
     else
         echo "FAIL  $name  ($logs/$name.log)"
