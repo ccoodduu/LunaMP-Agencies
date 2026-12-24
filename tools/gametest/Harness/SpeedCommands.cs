@@ -86,7 +86,8 @@ namespace LmpTestHarness
                 case "draws":
                     return UnityEngine.Rendering.OnDemandRendering.renderFrameInterval == 1;
                 case "detail":
-                    if (bool.Parse(args[1])) AddTimers();
+                    if (args[1] == "ksp") AddTimers(FrameMethodsOfKsp());
+                    else if (bool.Parse(args[1])) AddTimers(MethodsOfLmp());
                     else new HarmonyLib.Harmony(TimerId).UnpatchAll(TimerId);
                     return Costs.Count;
                 default:
@@ -219,9 +220,25 @@ namespace LmpTestHarness
             _depth = 0;
         }
 
-        private static void AddTimers()
+        /// <summary>Everything that KSP and the mods do in a frame, to find out what makes the garbage.</summary>
+        private static IEnumerable<MethodBase> FrameMethodsOfKsp()
         {
-            const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+            var names = new HashSet<string> { "Update", "FixedUpdate", "LateUpdate", "OnGUI", "OnUpdate", "OnFixedUpdate", "OnLateUpdate", "UpdateNetwork", "UpdateOccluders", "UpdateShortestPaths",
+                "OnNetworkPreUpdate", "OnNetworkPostUpdate", "UpdateComm", "UpdateCaches", "UpdateOrbit", "ProcessLabel", "OnUpdateIcon", "OnUpdateCaption", "Rebuild" };
+            return AppDomain.CurrentDomain.GetAssemblies().Where(a => a.GetName().Name != "LmpTestHarness" && a.GetName().Name != "mscorlib" && !a.IsDynamic).SelectMany(a =>
+                {
+                    try { return a.GetTypes(); }
+                    catch (ReflectionTypeLoadException) { return Type.EmptyTypes; }
+                })
+                .Where(t => t.IsClass && !t.ContainsGenericParameters && (typeof(UnityEngine.MonoBehaviour).IsAssignableFrom(t) || t.Namespace == "CommNet"))
+                .SelectMany(t => t.GetMethods(All | BindingFlags.DeclaredOnly)).Where(m => names.Contains(m.Name));
+        }
+
+        private const BindingFlags All = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+
+        private static List<MethodBase> MethodsOfLmp()
+        {
+            const BindingFlags all = All;
             var lmp = typeof(MainSystem).Assembly;
             var methods = new List<MethodBase>();
 
@@ -244,7 +261,11 @@ namespace LmpTestHarness
             methods.AddRange(HarmonyLib.Harmony.GetAllPatchedMethods().Select(HarmonyLib.Harmony.GetPatchInfo).Where(info => info != null)
                 .SelectMany(info => info.Prefixes.Concat(info.Postfixes).Concat(info.Finalizers)).Where(patch => patch.PatchMethod.DeclaringType?.Assembly == lmp)
                 .Select(patch => (MethodBase)patch.PatchMethod));
+            return methods;
+        }
 
+        private static void AddTimers(IEnumerable<MethodBase> methods)
+        {
             var harmony = new HarmonyLib.Harmony(TimerId);
             var timer = new HarmonyMethod(typeof(SpeedCommands), nameof(Timed));
             foreach (var method in methods.Where(m => m != null && !m.IsAbstract && m.GetMethodBody() != null && !m.ContainsGenericParameters && m.DeclaringType?.IsGenericType != true).Distinct())

@@ -7443,6 +7443,29 @@ def many_vessels(count):
         (folder / f"{name}.txt").write_text(copy)
 
 
+def garbage(games):
+    """What makes the garbage with a hundred vessels, by the methods of KSP and the mods that run in every frame. For a look at the list."""
+    to_orbit(games[0], 120, SPEED_CRAFT)
+    server.quit()
+    many_vessels(100)
+    server.start()
+    for game in games:
+        main_menu(game)
+        join(game)
+    to_orbit(games[0], 120, SPEED_CRAFT)
+    wait("A knows them all", 60, lambda: len(vessels(games[0])) > 100, games[0])
+    for game in games:
+        print(f"     {game.name}: {game.send('speed', 'detail', 'ksp', timeout=600)} clocks", flush=True)
+        time.sleep(5)
+        game.send("speed", "start")
+        time.sleep(20)
+        cost = game.send("speed", "stop")
+        game.send("speed", "detail", False, timeout=600)
+        print(f"     {game.name}: {cost['mean']:.1f} ms and {cost['garbage'] / 1024:.0f} KB per frame\n       " + "\n       ".join(
+            f"{bytes / 1024:8.2f} KB {us:8.1f} us {calls:7.1f} calls  {method}"
+            for method, (calls, us, longest, bytes) in sorted(cost["costs"].items(), key=lambda c: -c[1][3])[:30]), flush=True)
+
+
 def speed_windows(games):
     """What it costs to draw LMP's windows in a flight, which only a game that draws can tell. Needs --screenshots B."""
     first, second = games
@@ -7512,7 +7535,7 @@ SCENARIOS = {f.__name__: f for f in (
     three_hatch, experiments, board_docked, board_docked_to, board_refused, board_dropped, roles, revert_to_editor,
     revert_to_launch, revert_beside, revert_with_tooling, doors, buildings, buildings_unpaid, leave_buildings, while_in_vab,
     stolen_thread, languages, danish, danish_together, danish_agencies, other_mods, speed_alone, speed_station,
-    speed_ground, speed_three, speed_hundred, speed_voice, speed_windows)}
+    speed_ground, speed_three, speed_hundred, speed_voice, speed_windows, garbage)}
 
 
 def needed_players(name):
