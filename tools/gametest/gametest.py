@@ -6159,6 +6159,8 @@ def kk_base(games):
     wait("the rocket flies", 20, lambda: see(driver, rocket)["situation"] == "FLYING", driver)
     wait("the rocket landed", 60, lambda: see(pilot, rocket)["situation"] == "LANDED" and see(pilot, rocket)["srfSpeed"] < 0.1, pilot)
     landed = stands_the_same(games, rocket, "the rocket after it landed at the base")
+    if place := pilot.send("ground", rocket)["landedAt"]:
+        raise AssertionError(f"KSP thinks that the rocket landed at {place}, in the space center")
     before = agree(games, "both see what is left of the rocket", 20, two_vessels)  # the booster under the capsule seldom survives
     if active(pilot)["crew"] != see(driver, rocket)["crew"] or not active(pilot)["crew"]:
         raise AssertionError(f"the crew is gone after the landing: {before}")

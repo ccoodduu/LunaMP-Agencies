@@ -426,6 +426,7 @@ namespace LmpTestHarness
                 ["drawn"] = FlightGlobals.getAltitudeAtPos((Vector3d)position, vessel.mainBody),
                 ["above"] = found ? ground.distance - 1 : (float?)null,
                 ["ground"] = found ? ground.collider.name : null,
+                ["landedAt"] = vessel.landedAt,
                 ["packed"] = vessel.packed,
                 ["kinematic"] = vessel.rootPart?.rb?.isKinematic,
             };
