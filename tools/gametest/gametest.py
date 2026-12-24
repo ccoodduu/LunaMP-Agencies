@@ -1261,19 +1261,19 @@ def undock_at_once(games):
             transfer(host, games, seats)
         else:
             host.send(busy_with)
-        guest.send("latesplits", 1)  # the new vessel must wait for the undocking, or it is there twice
+        guest.send("latesplits", 0.3)  # the new vessel must wait for the undocking, or it is there twice
         host.send("undock")
         apart = agree(games, "both see two vessels", 30, two_vessels)
         if total(apart) != total(before):
             raise AssertionError(f"{before} became {apart}")
+        own, = set(apart) - {station}
+        host.send("retreat", own, 30)
         time.sleep(1.5)
         guest.send("latesplits", 0)
         for game in games:
             loaded = [v["id"] for v in game.send("dump")["vessels"]]
             if len(loaded) != 2:
                 raise AssertionError(f"{game.name} has {len(loaded)} vessels: {loaded}")
-        own, = set(apart) - {station}
-        host.send("retreat", own, 30)
         wait("the passenger follows the own vessel and controls it", 30,
              lambda: active(guest)["id"] == own and active(guest)["control"] == f"Player{guest.name}", guest)
         time.sleep(1)
@@ -4534,20 +4534,7 @@ def guests(games):
     agency = guest.send("agency")["id"].replace("-", "")
     rendezvous(host, guest)
     set_type(games, active(guest)["id"], "Lander")
-
-    def docked():
-        host.send("acceptdocking")
-        return any(state.startswith("Docked (dock") for state in guest.send("ports"))
-
-    for last in (False, False, True):  # the ports can bounce off each other before A's agency has accepted, and the game says to approach again
-        print(f"     ports: {guest.send('approach', station, 0.4, 0.15)}")
-        try:
-            wait("KSP docks the vessels", 8, docked, guest)
-            break
-        except TimeoutError:
-            print(f"     not docked, {guest.send('distance', station):.0f} m apart")
-            if last:
-                raise
+    dock(guest, station, host)
     agree(games, "both see one vessel", 20, one_vessel)
     time.sleep(3)
     for game in (guest, host):
@@ -4612,6 +4599,7 @@ def three_meet(games):
     ships = three_in_orbit(games)
     time.sleep(3)
     compare_places(games, "at rest")
+    line_up(games[1], ships["A"])
     games[1].send("approach", ships["A"], 50, 1.5)
     time.sleep(2)
     moving = compare_places(games, "while B moves", 6)
@@ -4824,7 +4812,7 @@ def three_docking(games):
 
     before = {}
     all_see("three vessels", 3)
-    guest.send("approach", a, 0.4, 0.15)
+    dock(guest, a)
     seen = all_see("B docked to A", 2)
     if set(seen) != {a, c}:
         raise AssertionError(f"another vessel remained: {seen}")
@@ -4845,10 +4833,10 @@ def three_docking(games):
     compare_places(games, "after undocking")
 
     main = active(host)["id"]
-    watcher.send("approach", main, 0.4, 0.15)
+    dock(watcher, main)
     all_see("C docked to A", 2)
     time.sleep(3)
-    guest.send("approach", main, 0.4, 0.15)
+    dock(guest, main)
     all_see("B docked to both", 1)
     for game in games:
         game.send("pullports")
