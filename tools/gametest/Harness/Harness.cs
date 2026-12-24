@@ -142,6 +142,7 @@ namespace LmpTestHarness
             _verbs["decouple"] = AboardCommands.Decouple;
             _verbs["rebuild"] = _ => AboardCommands.Rebuild();
             _verbs["agency"] = _ => AgencyCommands.State();
+            _verbs["coowner"] = AgencyCommands.AddCoOwner;
             _verbs["share"] = AgencyCommands.ShareCraft;
             _verbs["agencysend"] = AgencyCommands.Send;
             _verbs["acceptcontract"] = _ => AgencyCommands.AcceptContract();
@@ -362,7 +363,8 @@ namespace LmpTestHarness
             else if (args.Length > 2) DlcCommands.Pocket(manifest, args[2]);
             FlightDriver.LaunchSiteName = null;
             FlightDriver.StartWithNewLaunch(craft, HighLogic.CurrentGame.flagURL, site, manifest);
-            if (FlightDriver.LaunchSiteName != site) throw new InvalidOperationException("The launch was refused: " +
+            // With this economy KSP launches a moment later, when the server has confirmed the price.
+            if (FlightDriver.LaunchSiteName != site && !SettingsSystem.ServerSettings.AgencyTooling) throw new InvalidOperationException("The launch was refused: " +
                 string.Join(" / ", ScreenMessages.Instance.ActiveMessages.Select(m => m.message).ToArray()));
             return manifest.GetAllCrew(false).Select(c => c.name).ToList();
         }

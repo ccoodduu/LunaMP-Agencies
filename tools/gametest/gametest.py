@@ -3066,16 +3066,13 @@ def nobody_twice(games):
 
 
 def sit_down(game, vessel, owner):
-    """In a seat of a vessel of the other player. Another agency asks first, and tries again when it may."""
-    for _ in range(3):
-        try:
-            game.send("sitdown", vessel)
-            return
-        except RuntimeError as error:
-            asked = str(error)
-            wait(f"{owner.name} is asked to let {game.name} in after {asked}", 10, lambda: owner.send("acceptdocking"), owner)
-            time.sleep(2)
-    raise AssertionError(f"{game.name} could not sit down: {asked}")
+    """In a seat of a vessel of the other player. Another agency has to become a co-owner first."""
+    try:
+        game.send("sitdown", vessel)
+    except RuntimeError:
+        owner.send("coowner", vessel, game.send("agency")["id"])
+        time.sleep(3)
+        game.send("sitdown", vessel)
 
 
 def rover(games):
