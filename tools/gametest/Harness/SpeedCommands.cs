@@ -5,7 +5,11 @@ using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Net;
+using System.Net.Sockets;
+using System.Threading;
 using HarmonyLib;
+using Lidgren.Network;
 using LmpClient;
 using LmpClient.Base;
 using LmpClient.Network;
@@ -46,7 +50,7 @@ namespace LmpTestHarness
         private static long[] _spent;
         private static long _phaseSince, _memory, _garbage;
         private static int _collections, _steps;
-        private static bool _measures;
+        private static bool _measures, _countsPackets;
         private static readonly List<double> Frames = new List<double>();
         private static readonly List<double[]> PhaseTimes = new List<double[]>();
         private static readonly Stopwatch Whole = new Stopwatch();
@@ -65,8 +69,8 @@ namespace LmpTestHarness
                     _depth = 0;
                     _memory = -1;
                     _collections = GC.CollectionCount(0);
-                    _sent = Statistics()?.SentBytes ?? 0;
-                    _received = Statistics()?.ReceivedBytes ?? 0;
+                    CountPackets();
+                    _sent = _received = 0;
                     Whole.Reset();
                     Whole.Start();
                     _measures = true;
@@ -95,7 +99,20 @@ namespace LmpTestHarness
             return null;
         }
 
-        private static Lidgren.Network.NetPeerStatistics Statistics() => NetworkMain.ClientConnection?.Statistics;
+        /// <summary>Lidgren is built without its own statistics.</summary>
+        private static void CountPackets()
+        {
+            if (_countsPackets) return;
+            _countsPackets = true;
+            var harmony = new HarmonyLib.Harmony("LmpTestHarness.Packets");
+            harmony.Patch(AccessTools.Method(typeof(NetPeer), "ActuallySendPacket"), new HarmonyMethod(typeof(SpeedCommands), nameof(Sent)));
+            harmony.Patch(AccessTools.Method(typeof(Socket), nameof(Socket.ReceiveFrom), new[] { typeof(byte[]), typeof(int), typeof(int), typeof(SocketFlags),
+                typeof(EndPoint).MakeByRefType() }), postfix: new HarmonyMethod(typeof(SpeedCommands), nameof(Received)));
+        }
+
+        private static void Sent(int numBytes) => Interlocked.Add(ref _sent, numBytes);
+
+        private static void Received(int __result) => Interlocked.Add(ref _received, __result);
 
         private static object Result()
         {
@@ -114,8 +131,8 @@ namespace LmpTestHarness
                 ["phases"] = _phases.Select((name, i) => new { name, ms = PhaseTimes.Select(p => p[i]).DefaultIfEmpty(0).Average() }).ToDictionary(p => p.name, p => p.ms),
                 ["garbage"] = Frames.Count == 0 ? 0 : _garbage / (double)Frames.Count,
                 ["collections"] = GC.CollectionCount(0) - _collections,
-                ["sent"] = ((Statistics()?.SentBytes ?? 0) - _sent) / seconds,
-                ["received"] = ((Statistics()?.ReceivedBytes ?? 0) - _received) / seconds,
+                ["sent"] = _sent / seconds,
+                ["received"] = _received / seconds,
                 ["costs"] = Costs.Where(c => c.Calls > 0).OrderByDescending(c => c.Ticks).ToDictionary(c => c.Name, c => new[]
                 {
                     c.Calls / (double)Math.Max(1, Frames.Count), c.Ticks * 1e6 / Stopwatch.Frequency / Math.Max(1, Frames.Count),
@@ -127,7 +144,7 @@ namespace LmpTestHarness
         private static void AddMarkers()
         {
             if (_phases != null) return;
-            _mainThread = System.Threading.Thread.CurrentThread.ManagedThreadId;
+            _mainThread = Thread.CurrentThread.ManagedThreadId;
             var loop = PlayerLoop.GetCurrentPlayerLoop();
             _phases = loop.subSystemList.Select(s => s.type.Name).ToArray();
             _spent = new long[_phases.Length];
@@ -190,6 +207,8 @@ namespace LmpTestHarness
                 methods.Add(lmp.GetType("LmpClient.Systems." + name.Split(':')[0])?.GetMethod(name.Split(':')[1], all));
             methods.AddRange(lmp.GetTypes().Where(t => t.IsClass && !t.IsAbstract && typeof(LmpClient.Base.Interface.IMessageHandler).IsAssignableFrom(t))
                 .Select(t => t.GetMethod("HandleMessage", all | BindingFlags.DeclaredOnly)));
+            methods.AddRange(lmp.GetTypes().Where(t => t.IsClass && t.Name.EndsWith("Events") && t.Namespace?.StartsWith("LmpClient.Systems") == true)
+                .SelectMany(t => t.GetMethods(all | BindingFlags.DeclaredOnly)).Where(m => m.ReturnType == typeof(void)));
             methods.AddRange(HarmonyLib.Harmony.GetAllPatchedMethods().Select(HarmonyLib.Harmony.GetPatchInfo).Where(info => info != null)
                 .SelectMany(info => info.Prefixes.Concat(info.Postfixes).Concat(info.Finalizers)).Where(patch => patch.PatchMethod.DeclaringType?.Assembly == lmp)
                 .Select(patch => (MethodBase)patch.PatchMethod));
@@ -237,7 +256,7 @@ namespace LmpTestHarness
 
         public static void Begin(int index)
         {
-            if (!_measures || _depth >= Stack.Length || System.Threading.Thread.CurrentThread.ManagedThreadId != _mainThread) return;
+            if (!_measures || _depth >= Stack.Length || Thread.CurrentThread.ManagedThreadId != _mainThread) return;
             Stack[_depth].Index = index;
             Stack[_depth].Memory = GC.GetTotalMemory(false);
             Stack[_depth++].Since = Stopwatch.GetTimestamp();
@@ -245,7 +264,7 @@ namespace LmpTestHarness
 
         public static void End(int index)
         {
-            if (!_measures || System.Threading.Thread.CurrentThread.ManagedThreadId != _mainThread) return;
+            if (!_measures || Thread.CurrentThread.ManagedThreadId != _mainThread) return;
             var now = Stopwatch.GetTimestamp();
             while (_depth > 0)
             {
