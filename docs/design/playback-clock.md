@@ -3,8 +3,8 @@
 A game that does not keep up has a clock that falls up to 3.5 s behind, until LMP sets it. So the clocks of the games cannot say when
 to show a message. `LmpCommon/Time/PlaybackClock.cs` follows the messages instead.
 
-- **One clock for each player.** It belongs to the pilot of the craft, or to the player with the update lock when nobody flies it. All craft of a player are shown at the same moment;
-  otherwise a kerbal stands beside the ladder of a moving rover.
+- **One clock for each player.** A craft follows the clock of its pilot, or of the player with the update lock when nobody flies it. All
+  craft of a player are shown at the same moment; otherwise a kerbal stands beside the ladder of a moving rover.
 - **How late.** We stay behind the newest message for as long as the next ones may need: the interval of the craft that is sent most
   rarely, one step of the other game, and the delays of the last seconds. A craft that stands still does not count. The wait changes
   slowly, and the speed of the playback follows the speed of the other game, so nobody sees the changes.
