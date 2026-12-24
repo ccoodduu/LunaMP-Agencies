@@ -18,6 +18,9 @@ namespace LmpTestHarness
         {
             var body = Planetarium.fetch.Home;
             FlightGlobals.fetch.SetShipOrbit(FlightGlobals.Bodies.IndexOf(body), 0, body.Radius + Number(args[0]) * 1000, 0, 0, 0, 0, 0);
+            // With the engines of ReStock a rocket stands on them, and KSP does not notice that one leaves the pad. Then it stays "landed" in space.
+            foreach (var part in FlightGlobals.ActiveVessel.parts) part.GroundContact = false;
+            FlightGlobals.ActiveVessel.GroundContacts.Clear();
             return null;
         }
 
