@@ -26,11 +26,11 @@ Version 1.12.3.0 is the one we tested. The bases themselves come with LunaMultip
 
 ## Launch from a base
 
-Open the VAB or the SPH and point at the launch button. A list of launch sites opens, for example *Sunrise LaunchPad*: choose one, or press the arrow
-beside it to launch from there. The window of Kerbal Konstructs shows them, too. In a career a base carries as much as the
-launch pad and the runway of the space center do, so upgrade those. A craft that you recover within 2.5 km of a base pays back everything, and elsewhere
-as much as without the mod. On a server all bases are open and cost nothing, also those of other packs. Kerbal Konstructs can store craft in its hangars:
-do not use that on a server, the craft would be lost.
+Open the VAB or the SPH and point at the launch button. A list of launch sites opens, for example *Sunrise LaunchPad*: choose one, or press the arrow beside
+it to launch from there. The window of Kerbal Konstructs shows them, too. In a career a base carries as much as the launch pad and the runway of the space
+center do, so upgrade those. A craft that you recover within 2.5 km of a base pays back everything, and elsewhere as much as without the mod. On a server all
+bases are open and cost nothing, also those of other packs. Kerbal Konstructs can store craft in its hangars: do not use that on a server, the craft would be
+lost.
 
 A launch recovers what stands within 30 m of the starting point, as KSP does on its own launch pad. Park farther away.
 
@@ -43,15 +43,16 @@ while the server is stopped, best together with the [preset](Presets.md) `bases`
 
 Then the first free base that somebody of your agency launches from is yours, with its launch pad and its runway. The agency window shows under *Mine* which
 bases are free and who owns the others. The launch sites that come with KSP and Making History, like the island airfield, stay open to everybody and are
-nobody's base. Who plays alone and then founds an agency takes the base along. To give a base back, the host types `/unassignlaunchsite "Your Agency" "Sunrise LaunchPad"`, with the site
-that `/listlaunchsites` shows. The next base you launch from is yours then. When the last member leaves a group, its base is free.
+nobody's base. Who plays alone and then founds an agency takes the base along. To give a base back, the host types
+`/unassignlaunchsite "Your Agency" "Sunrise LaunchPad"`, with the site that `/listlaunchsites` shows. The next base you launch from is yours then. When the
+last member leaves a group, its base is free.
 
 ## Players without the mod
 
 They can join and play. At a base they see the craft of the others, but not the buildings, so a craft may stand a little above the ground or in it. They
 cannot fly a craft that stands at a base, and the game says why. That also holds for a craft of their own, so they should park more than 2.5 km from the
-middle of a base. Closer than that they can only recover it afterwards, or let a player with the mod fly it away. To make the mod a rule for everybody, join with it and type
-`/requiremods YourPlayerName` in the window of the server.
+middle of a base. Closer than that they can only recover it afterwards, or let a player with the mod fly it away. To make the mod a rule for everybody, join
+with it and type `/requiremods YourPlayerName` in the window of the server.
 
 ## Other bases
 

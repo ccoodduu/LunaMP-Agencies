@@ -11,10 +11,10 @@ everybody has the pack. The server knows no list of bases, as with the [launch s
 
 ## Who owns a base
 
-`AgencyOwnBases`, off by default and in no preset. The sites of KSP and Making History belong to everybody. An agency without a base owns
-the first free one it launches from, with all its sites: `Sunrise LaunchPad` and `Sunrise Runway` are one base because their names only
-differ in the kind of site. A free base is open to everybody. The server stores the claim in `AgencyLaunchSites.json`, as before. A solo player takes it along into a new agency, and it ends with the
-last member.
+`AgencyOwnBases`, off by default and in no preset. The sites of KSP and Making History belong to everybody. An agency without a base owns the
+first free one it launches from, with all its sites: `Sunrise LaunchPad` and `Sunrise Runway` are one base because their names only differ in the
+kind of site. A free base is open to everybody. The server stores the claim in `AgencyLaunchSites.json`, as before. A solo player takes it along
+into a new agency, and it ends with the last member.
 
 ## The five questions
 
