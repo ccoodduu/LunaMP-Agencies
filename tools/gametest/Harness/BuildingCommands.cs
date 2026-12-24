@@ -125,10 +125,35 @@ namespace LmpTestHarness
         /// <summary>Researches the cheapest technology in the window that can be researched, and gets the science for it first. Answers its name and cost.</summary>
         internal static object Study()
         {
-            var next = RDController.Instance.nodes.Where(n => !n.IsResearched && n.parents.All(p => p.parent.node.IsResearched)).OrderBy(n => n.tech.scienceCost).First().tech;
-            ResearchAndDevelopment.Instance.AddScience(next.scienceCost + 1, TransactionReasons.Cheating);
-            if (next.ResearchTech() != RDTech.OperationResult.Successful) throw new InvalidOperationException("KSP refused " + next.techID);
-            return new object[] { next.techID, next.scienceCost };
+            var next = RDController.Instance.nodes.Where(n => !n.IsResearched && n.parents.All(p => p.parent.node.IsResearched)).OrderBy(n => n.tech.scienceCost).First();
+            Research(next);
+            return new object[] { next.tech.techID, next.tech.scienceCost };
+        }
+
+        /// <summary>The same for the technologies of the given parts and all that come before them. Answers what was new.</summary>
+        internal static object StudyFor(string[] parts)
+        {
+            var done = new List<string>();
+            void WithParents(RDNode node)
+            {
+                if (node.IsResearched) return;
+                foreach (var parent in node.parents) WithParents(parent.parent.node);
+                Research(node);
+                done.Add(node.tech.techID);
+            }
+
+            foreach (var part in parts)
+            {
+                var tech = PartLoader.getPartInfoByName(part).TechRequired;
+                WithParents(RDController.Instance.nodes.First(n => n.tech.techID == tech));
+            }
+            return done;
+        }
+
+        private static void Research(RDNode node)
+        {
+            ResearchAndDevelopment.Instance.AddScience(node.tech.scienceCost + 1, TransactionReasons.Cheating);
+            if (node.tech.ResearchTech() != RDTech.OperationResult.Successful) throw new InvalidOperationException("KSP refused " + node.tech.techID);
         }
 
         internal static object SetLevel(string[] args)
