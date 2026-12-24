@@ -3177,8 +3177,8 @@ def onekerbal(games):
     looks_through_its_eyes("after the kerbal came back")
 
 
-def outside_at_the_cabin(games):
-    """B is outside at the hatch of the crew cabin of the common station. Returns the station, its parts and crew before, and the cabin."""
+def outside_the_station(games):
+    """B is outside the common station. Returns the station, its parts and crew before, and the crew cabin."""
     pilot, passenger = games
     station = station_with_both(games)
     before = agree(games, "both see the same station", 20, one_vessel)
@@ -3187,8 +3187,6 @@ def outside_at_the_cabin(games):
     passenger.send("eva", kerbal)
     wait("the passenger is outside", 30, lambda: active(passenger)["type"] == "EVA" and not active(passenger)["packed"], passenger)
     agree(games, "both see the kerbal outside", 20, two_vessels)
-    passenger.send("tohatch", station)
-    time.sleep(1)
     return station, before, part
 
 
@@ -3196,7 +3194,7 @@ def board_dropped(games):
     """A drops the crew cabin just before B climbs into it, and B's game hears of that while the kerbal is on the way in. The kerbal goes with
     the cabin for both, and on the server too."""
     pilot, passenger = games
-    station, before, part = outside_at_the_cabin(games)
+    station, before, part = outside_the_station(games)
     passenger.send("tohatch", station, part)
     time.sleep(1)
     kerbal = active(passenger)["name"]
@@ -3222,9 +3220,11 @@ def board_and_split(games):
     """B climbs in at the same moment as A drops the part with the crew cabin, which can also be the part that B climbs into. Nothing comes
     back, nothing breaks, and every kerbal is in one place."""
     pilot, passenger = games
-    station, before, part = outside_at_the_cabin(games)
+    station, before, part = outside_the_station(games)
+    hatch = passenger.send("tohatch", station)
+    time.sleep(1)
     with concurrent.futures.ThreadPoolExecutor() as both:
-        for done in [both.submit(passenger.send, "board", station), both.submit(pilot.send, "decouple", part)]:
+        for done in [both.submit(passenger.send, "board", station, hatch), both.submit(pilot.send, "decouple", part)]:
             done.result()
     time.sleep(5)
     after = agree(games, "both see the same two vessels", 30, two_vessels)
