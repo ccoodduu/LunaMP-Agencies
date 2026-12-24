@@ -7621,7 +7621,11 @@ def kk_career(games):
     if closed:
         raise AssertionError(f"closed bases: {closed}")
     start = {game.name: game.send("agency")["funds"] for game in games}
-    launch_from_editor(player, "VAB/Kerbal X.craft", pad)
+    try:
+        launch_from_editor(player, "VAB/Kerbal X.craft", pad)
+    except RuntimeError as refused:
+        if "KSP does not launch" not in str(refused):
+            raise
     checks = [player.send("preflight", site) for site in (pad, "LaunchPad")]
     limits = [(c.get("CraftWithinSizeLimits"), c.get("CraftWithinMassLimits")) for c in checks]
     if limits != [(False, False)] * 2 or "KKPrelaunchMassCheck" not in checks[0] or player.send("status")["scene"] != "EDITOR":
