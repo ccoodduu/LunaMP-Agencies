@@ -26,7 +26,8 @@ Version 1.12.3.0 is the one we tested. The bases themselves come with LunaMultip
 
 ## Launch from a base
 
-Open the VAB or the SPH, and choose the site in the list beside the launch button, for example *Sunrise LaunchPad*. In a career a base carries as much as the
+Open the VAB or the SPH and point at the launch button. A list of launch sites opens, for example *Sunrise LaunchPad*: choose one, or press the arrow
+beside it to launch from there. The window of Kerbal Konstructs shows them, too. In a career a base carries as much as the
 launch pad and the runway of the space center do, so upgrade those. A craft that you recover at a base pays back everything. All bases are open and cost
 nothing, also those of other packs. Kerbal Konstructs can store craft in its hangars: do not use that on a server, the craft would be lost.
 
