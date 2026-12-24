@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
 using LmpCommon.Agency;
+using LmpCommon.Enums;
 using UnityEngine;
 
 namespace LmpClient.Systems.Agency
@@ -16,6 +17,8 @@ namespace LmpClient.Systems.Agency
     {
         public static KkIntegrationState State { get; private set; }
         public static string DiagnosticReason { get; private set; }
+        /// <summary>KSP does not load the mod without Custom PreLaunch Checks. Its files alone make no base.</summary>
+        public static bool IsInstalled => manager != null;
         private static Type manager, siteType, selector;
         private static FieldInfo siteName, selectorInstance, allSites;
         private static MethodInfo register, validity, selectorClose;
@@ -23,6 +26,11 @@ namespace LmpClient.Systems.Agency
         private static int lastClosedGeneration = -1;
         private static readonly Dictionary<object, object> originalFacilities = new Dictionary<object, object>();
         private static bool Active => State == KkIntegrationState.Ready && LaunchSiteAccess.Enabled;
+        /// <summary>
+        /// Kerbal Konstructs keeps in the save which bases were opened and paid for. Every player has another save, so on a server they are all
+        /// open and cost nothing.
+        /// </summary>
+        private static bool Connected => State == KkIntegrationState.Ready && MainSystem.NetworkState >= ClientState.Connected;
 
         public static void Install(HarmonyLib.Harmony harmony)
         {
@@ -111,14 +119,14 @@ namespace LmpClient.Systems.Agency
         }
         private static void IsOpen(object __instance, ref bool __result)
         {
-            if (Active && !KkCareerSaveScope.Active) __result = AgencySystem.Singleton.IsLaunchSiteAllowed(SiteId(__instance));
+            if (Connected && !KkCareerSaveScope.Active) __result = AgencySystem.Singleton.IsLaunchSiteAllowed(SiteId(__instance));
         }
         private static void IsValid(object __0, ref bool __result)
         {
             if (Active) __result = __result && AgencySystem.Singleton.IsLaunchSiteAllowed(SiteId(__0));
         }
         private static bool Select(object __0) => !Active || !LaunchSiteAccess.Deny(SiteId(__0));
-        private static bool ChangeOpenState() => !Active;
+        private static bool ChangeOpenState() => !Connected;
         private static bool SelectorOpen()
         {
             if (!Active) return true;
@@ -153,9 +161,9 @@ namespace LmpClient.Systems.Agency
         }
         private static bool PurchaseButton(string label, GUILayoutOption[] options)
         {
-            if (!Active) return GUILayout.Button(label, options);
+            if (!Connected) return GUILayout.Button(label, options);
             var enabled = GUI.enabled;
-            try { GUI.enabled = false; GUILayout.Button("Agency assignments control access", options); return false; }
+            try { GUI.enabled = false; GUILayout.Button(Active ? "Agency assignments control access" : "Every base is open on this server", options); return false; }
             finally { GUI.enabled = enabled; }
         }
         private static void BeforeRegistration(EditorFacility __0)

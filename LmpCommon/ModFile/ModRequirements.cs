@@ -24,7 +24,7 @@ namespace LmpCommon.ModFile
         };
 
         /// <summary>They change planets or buildings, not parts</summary>
-        private static readonly ICollection<string> ChangeTheWorld = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "KerbalKonstructs", "Kopernicus" };
+        private static readonly ICollection<string> ChangeTheWorld = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "KerbalKonstructs", "CustomPreLaunchChecks", "Kopernicus" };
 
         private const string PatchesParts = "ModuleManager";
         private const string BeforeVersion = "Version: ";

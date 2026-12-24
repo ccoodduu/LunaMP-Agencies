@@ -1,0 +1,93 @@
+using LmpClient.Systems.Agency;
+using LmpClient.Systems.Lock;
+using LmpClient.Systems.SettingsSys;
+using LmpCommon.Agency;
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+
+namespace LmpClient.VesselUtilities
+{
+    /// <summary>
+    /// Bases of Kerbal Konstructs that others have and this game does not. The ground of the base is missing here, so a craft that stands on
+    /// it would fall as soon as this game moves it, and everybody would see that. So such a craft stays as its last pilot left it.
+    /// </summary>
+    public static class MissingBases
+    {
+        private const double Reach = 2500;
+        private const double SameGround = 1.5;
+
+        private static readonly HashSet<string> Told = new HashSet<string>();
+        private static List<(string Name, string Body, double Latitude, double Longitude)> _installed;
+
+        /// <summary>
+        /// Whether this game must leave the vessel alone. Another player who has the base can still move it.
+        /// </summary>
+        public static bool Holds(Vessel vessel)
+        {
+            if (!vessel || MovedByOther(vessel.id)) return false;
+            var name = Under(vessel);
+            if (name == null) return false;
+            if (Told.Add(name)) Tell(name);
+            return true;
+        }
+
+        public static bool Holds(Guid vesselId) => Holds(FlightGlobals.FindVessel(vesselId));
+
+        public static void Tell(string name) => LunaScreenMsg.PostScreenMessage(KkLaunchSiteIntegration.State == KkIntegrationState.Ready
+            ? $"The base {name} is missing in your game. You see the craft that stand there, but you cannot fly them."
+            : $"The base {name} needs the mod Kerbal Konstructs, which is missing in your game. You see the craft that stand there, but you cannot fly them.",
+            10f, ScreenMessageStyle.UPPER_CENTER);
+
+        /// <summary>The name of the missing base on whose ground a vessel stands, or null.</summary>
+        public static string Under(Vessel vessel)
+        {
+            if (!vessel || vessel.situation != Vessel.Situations.LANDED && vessel.situation != Vessel.Situations.PRELAUNCH) return null;
+
+            var name = BaseAt(vessel) ?? UnknownSite(vessel);
+            return name != null && !StandsOnOurGround(vessel) ? name : null;
+        }
+
+        private static bool MovedByOther(Guid vesselId)
+        {
+            var me = SettingsSystem.CurrentSettings.PlayerName;
+            return LockSystem.LockQuery.ControlLockExists(vesselId) && !LockSystem.LockQuery.ControlLockBelongsToPlayer(vesselId, me) ||
+                   LockSystem.LockQuery.UpdateLockExists(vesselId) && !LockSystem.LockQuery.UpdateLockBelongsToPlayer(vesselId, me);
+        }
+
+        /// <summary>The files of our own bases are in every game, but they do nothing without Kerbal Konstructs.</summary>
+        private static string BaseAt(Vessel vessel)
+        {
+            if (KkLaunchSiteIntegration.IsInstalled) return null;
+            if (_installed == null)
+            {
+                _installed = GameDatabase.Instance.GetConfigNodes("KK_GroupCenter")
+                    .Where(n => n.HasValue("Group") && n.HasValue("CelestialBody") && n.HasValue("RefLatitude") && n.HasValue("RefLongitude"))
+                    .Select(n => (n.GetValue("Group"), n.GetValue("CelestialBody"), Number(n.GetValue("RefLatitude")), Number(n.GetValue("RefLongitude")))).ToList();
+            }
+
+            var place = vessel.mainBody.GetRelSurfaceNVector(vessel.latitude, vessel.longitude) * vessel.mainBody.Radius;
+            return _installed.Where(b => b.Body == vessel.mainBody.bodyName &&
+                                         Vector3d.Distance(place, vessel.mainBody.GetRelSurfaceNVector(b.Latitude, b.Longitude) * vessel.mainBody.Radius) < Reach)
+                .Select(b => b.Name).FirstOrDefault();
+        }
+
+        private static string UnknownSite(Vessel vessel)
+        {
+            var site = vessel.launchedFrom;
+            if (string.IsNullOrEmpty(site) || vessel.landedAt != site || !PSystemSetup.Instance) return null;
+            return PSystemSetup.Instance.IsFacilityOrLaunchSite(site, out _, out _) ? null : AgencyLaunchSitePolicy.BaseOf(site);
+        }
+
+        private static bool StandsOnOurGround(Vessel vessel)
+        {
+            var saved = vessel.protoVessel;
+            if (saved == null || !vessel.mainBody.pqsController) return true;
+            var ground = vessel.mainBody.pqsController.GetSurfaceHeight(vessel.mainBody.GetRelSurfaceNVector(saved.latitude, saved.longitude)) - vessel.mainBody.Radius;
+            return Math.Abs(saved.altitude - saved.height - ground) < SameGround;
+        }
+
+        private static double Number(string text) => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) ? number : double.NaN;
+    }
+}
