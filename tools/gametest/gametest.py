@@ -7288,51 +7288,95 @@ def danish_agencies(games):
     second.send("language", "load", "English")
 
 
+@in_new_universe
 def launch_together(games):
-    """A and B click on launch at the same moment, and KSP gives both the same kerbal. One of them gets another kerbal. Then B launches while
-    A's flight still loads. In a career with one agency both pay for their rockets, and both see the same funds."""
-    flea = "VAB/Jumping Flea.craft"
+    """A and B click on launch at the same moment, and KSP gives both the same kerbal. One of them gets another kerbal. When only one is left at
+    home, one of the two launches does not happen, and costs nothing. In a career with one agency everybody pays for the own rocket, the
+    games and the server have the same funds, and B also launches while A's flight still loads. At last a kerbal dies, and then nobody has its
+    lock. With agencies of their own they do not share kerbals or funds, so they only launch."""
+    flea, a = "VAB/Jumping Flea.craft", games[0]
+    agency = a.send("agency")["id"]
+    shared = agency == games[1].send("agency")["id"] or a.send("agency")["funds"] is None
+    career = a.send("agency")["funds"] is not None
 
     def rollouts():
         """What each launch has cost so far, as the server counts it."""
         return [float(after) - float(before) for before, after in
                 re.findall(r"FundsUpdate .* before=(\S+) after=(\S+) reason=VesselRollout", server.log.read_text(errors="replace"))]
 
-    def both_launch(sites, pause=0):
+    def everybody_agrees():
+        """All who are on the way, once each, and the funds."""
+        in_flight = [game for game in games if game.send("status")["scene"] == "FLIGHT"]  # the overview does not list the craft
+        crews = agree(in_flight, "all see the same craft", 30, lambda v: {i: sorted(x["crew"]) for i, x in v.items()})
+        everybody = [kerbal for crew in crews.values() for kerbal in crew]
+        states = [game.send("agency")["kerbals"] for game in games] if shared else []
+        if len(everybody) != len(set(everybody)) or any(state[kerbal] != "Assigned" for state in states for kerbal in everybody):
+            raise AssertionError(f"a kerbal is in two craft or not on the way: {crews}, {states}")
+        if not (career and shared):
+            print("     the funds are not compared, because the players do not share them")
+            return
+        server.command("/backup now", "Manual backup completed")
+        stored = float(re.search(r"funds = (\S+)", (server.data / f"Universe/Agencies/{agency.replace('-', '')}/Scenarios/Funding.txt").read_text())[1])
+        funds = [game.send("agency")["funds"] for game in games]
+        print(f"     the games show {funds} funds, and the server has {stored}")
+        if max(funds + [stored]) - min(funds + [stored]) > 1:
+            raise AssertionError("the funds differ")
+
+    def both_click(pause=0):
         for game in games:
             to_space_center(game)
         paid = len(rollouts())
         with concurrent.futures.ThreadPoolExecutor(2) as pool:
-            wanted = list(pool.map(lambda job: time.sleep(job[0]) or job[1].send("launch", flea, job[2]), zip((0, pause), games, sites)))
+            wanted = list(pool.map(lambda job: time.sleep(job[0]) or job[1].send("launch", flea, job[2]), zip((0, pause), games, ("LaunchPad", "Runway"))))
+        time.sleep(15 + pause)  # who does not fly comes back from the loading screen
         for game in games:
-            game.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
-        crews = agree(games, "both see both craft", 30, lambda v: len(v) >= 2 and {i: sorted(x["crew"]) for i, x in v.items()})
-        time.sleep(3)
-        mine = {game.name: active(game)["crew"] for game in games}
-        states = [game.send("agency")["kerbals"] for game in games]
-        print(f"     both wanted {wanted}, and {mine} fly")
-        everybody = [kerbal for crew in crews.values() for kerbal in crew]
-        if len(everybody) != len(set(everybody)) or any(state[kerbal] != "Assigned" for state in states for kerbal in everybody):
-            raise AssertionError(f"a kerbal is in two craft or not on the way: {crews}, {states}")
-        prices, funds = rollouts()[paid:], [game.send("agency")["funds"] for game in games]
-        if funds[0] is not None and games[0].send("agency")["id"] == games[1].send("agency")["id"]:
-            print(f"     the launches cost {prices}, and the games show {funds}")
-            if len(prices) != 2 or abs(prices[0] - prices[1]) > 1 or abs(funds[0] - funds[1]) > 1:
-                raise AssertionError(f"one of the launches was not paid, or the games show other funds: {prices}, {funds}")
-        return wanted, mine
+            game.until("a flight or the space center", 60, lambda s: s["scene"] == "FLIGHT" and s["flightReady"] or in_space_center(s))
+        time.sleep(5)
+        flying = {game.name: active(game)["crew"] for game in games if game.send("status")["scene"] == "FLIGHT"}
+        prices = rollouts()[paid:]
+        print(f"     both wanted {wanted}, {flying} fly, and the launches cost {prices}", flush=True)
+        if shared and wanted[0] != wanted[1] and not pause:
+            raise AssertionError("KSP did not give both the same kerbal, so this proves nothing")
+        if not all(flying.values()) or career and shared and (len(prices) != len(flying) or max(prices) - min(prices) > 1):
+            raise AssertionError(f"a craft without a crew, or a launch that was not paid or paid without a flight: {flying}, {prices}")
+        everybody_agrees()
+        for game in games:
+            if game.name in flying:
+                game.send("orbit", 120 + 30 * len(vessels(game)) + 15 * games.index(game))
+                wait(f"{game.name} is in orbit", 30, lambda: active(game)["situation"] == "ORBITING", game)
+        return flying
 
     for game in games:
         game.send("keepcrew", True)
     try:
-        for pause in (0, 1.5):
-            wanted, mine = both_launch(("LaunchPad", "Runway"), pause)
-            if wanted[0] != wanted[1] and not pause:
-                raise AssertionError("KSP did not give both the same kerbal, so this proves nothing")
-            if not all(mine.values()):
-                raise AssertionError(f"a craft without a crew: {mine}")
-            for game in games:
-                game.send("orbit", 120 + 40 * games.index(game) + 100 * pause)
-                wait(f"{game.name} is in orbit", 30, lambda: active(game)["situation"] == "ORBITING", game)
+        if career and shared:
+            server.command(f"/setagencyfunds {agency} 200000")
+            for _ in range(2):  # besides the four of a new universe
+                kerbals = len(a.send("agency")["kerbals"])
+                a.send("openastronauts")
+                buildings_until(a, "the astronaut complex opens", 15, lambda s: s["screens"])
+                time.sleep(1)
+                a.send("hire")
+                a.send("leavebuilding")
+                wait("both have the new kerbal", 20, lambda: all(len(game.send("agency")["kerbals"]) == kerbals + 1 for game in games))
+        both_click()
+        if not shared:
+            return
+        if career:
+            both_click(pause=1.5)
+        to_orbit(a, 95, flea)
+        if len(flying := both_click()) != 1:
+            raise AssertionError(f"one kerbal was at home, and {flying} fly")
+        alone = next(game for game in games if game.name in flying)
+        lost = flying[alone.name][0]
+        alone.send("crash")
+        to_space_center(alone)
+
+        def nobody_has_the_lock():
+            locks = [lock for game in games for lock in game.send("world")["locks"] if lock.startswith(f"Kerbal - {lost} -")]
+            return not locks and all(game.send("agency")["kerbals"][lost] in ("Dead", "Missing") for game in games)
+
+        wait(f"{lost} is dead for both, and nobody has the lock", 20, nobody_has_the_lock)
     finally:
         for game in games:
             game.send("keepcrew", False)
@@ -7340,18 +7384,25 @@ def launch_together(games):
 
 @in_new_universe
 def career_lasts(games):
-    """In one shared career A upgrades all buildings, B researches something, and B's rocket stands on the upgraded launch pad. A joins again,
-    and then the server starts again. Both games still have the same career each time, and the rocket stands there in one piece. The pad was
-    lower after joining, and the rocket fell. Needs --preset sharedbase."""
+    """In one shared career A upgrades all buildings and begins a strategy, B researches something and gives back the part of a contract, and B's
+    rocket stands on the upgraded launch pad. A joins again, B gets another part, and then the server starts again. Both games still have the
+    same career each time, and the rocket stands there in one piece. The pad was lower after joining, and the rocket fell. Needs --preset
+    sharedbase."""
     first, second = games
-    server.command(f"/setagencyfunds {first.send('agency')['id']} 1000000")
+    for what, amount in (("funds", 1000000), ("science", 100), ("rep", 500)):
+        server.command(f"/setagency{what} {first.send('agency')['id']} {amount}")
     first.send("upgradeall", "now")
+    time.sleep(3)
+    print(f"     A begins {first.send('beginstrategy')}")
     second.send("openresearch")
     buildings_until(second, "R&D opens", 15, lambda s: s["here"] == "Research" and s["screens"])
     time.sleep(1)
     second.send("study")
     second.send("leavebuilding")
     buildings_until(second, "R&D is closed", 15, lambda s: s["here"] == "None" and not s["screens"])
+    for lent in (True, False):
+        second.send("experimentalpart", "solidBooster.v2", lent)
+        time.sleep(1)
     launch(second, "VAB/Jumping Flea.craft", "LaunchPad")
     rocket = active(second)
     walker = walk_from_space_center([first])[first.name]["id"]
@@ -7372,7 +7423,7 @@ def career_lasts(games):
         except TimeoutError as error:
             raise TimeoutError(f"{error}: {[{key: value for key, value in career.items() if value != (expected or seen[1])[key]} for career in seen]}") from None
         print(f"     {what}: {seen[0]['funds']} funds, {seen[0]['science']} science, {len(seen[0]['technologies'])} technologies, buildings "
-              f"{sorted(set(seen[0]['buildings'].values()))}", flush=True)
+              f"{sorted(set(seen[0]['buildings'].values()))}, strategies {seen[0]['strategies']}, parts of contracts {seen[0]['experimentalParts']}", flush=True)
         return seen[0]
 
     def rocket_stands(what):
@@ -7383,7 +7434,7 @@ def career_lasts(games):
             raise AssertionError(f"{what} the rocket is {now} and was {rocket}")
 
     before = same_career("at first")
-    if set(before["buildings"].values()) != {1} or len(before["technologies"]) < 2:
+    if set(before["buildings"].values()) != {1} or len(before["technologies"]) < 2 or not before["strategies"] or before["experimentalParts"]:
         raise AssertionError(f"nothing was upgraded or researched, so this proves nothing: {before}")
     first.send("disconnect")
     join(first)
@@ -7392,6 +7443,9 @@ def career_lasts(games):
     time.sleep(8)  # A's game puts the rocket on its own launch pad
     rocket_stands("after A joined again")
     same_career("with A on foot again", before)
+    second.send("experimentalpart", "solidBooster.v2", True)
+    before["experimentalParts"] = {"solidBooster.v2": 1}
+    same_career("with a part of a contract", before)
     restart_server(games)
     same_career("after a restart of the server", before)
     fly(first, walker)

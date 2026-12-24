@@ -942,7 +942,7 @@ class Play:
                 teams.setdefault(view["agency"], []).append((player, career))
         for (one, mine), *others in teams.values():
             for other, theirs in others:
-                for key in ("technologies", "milestones", "contracts", "buildings"):
+                for key in ("technologies", "milestones", "contracts", "buildings", "strategies", "experimentalParts"):
                     if mine[key] is not None and theirs[key] is not None and mine[key] != theirs[key]:
                         found.append(f"{one} and {other} have other {key}: {compare(mine[key], theirs[key])}")
         return sorted(found)

@@ -64,6 +64,23 @@ namespace LmpTestHarness
             };
         }
 
+        /// <summary>Begins the first strategy that KSP allows, as in the administration building. Answers its name</summary>
+        internal static object BeginStrategy()
+        {
+            var strategy = Strategies.StrategySystem.Instance.Strategies.First(s => !s.IsActive && s.CanBeActivated(out _));
+            if (!strategy.Activate()) throw new InvalidOperationException("KSP refused " + strategy.Config.Name);
+            return strategy.Config.Name;
+        }
+
+        /// <summary>As a contract does that lends a part, or takes it back</summary>
+        internal static object ExperimentalPart(string[] args)
+        {
+            var part = PartLoader.getPartInfoByName(args[0]);
+            if (bool.Parse(args[1])) ResearchAndDevelopment.AddExperimentalPart(part);
+            else ResearchAndDevelopment.RemoveExperimentalPart(part);
+            return null;
+        }
+
         private static object Career()
         {
             if (Funding.Instance == null && ResearchAndDevelopment.Instance == null) return null;
@@ -76,6 +93,10 @@ namespace LmpTestHarness
                 ["technologies"] = AssetBase.RnDTechTree.GetTreeTechs().Select(t => t.techID)
                     .Where(t => ResearchAndDevelopment.GetTechnologyState(t) == RDTech.State.Available).OrderBy(t => t).ToList(),
                 ["milestones"] = ProgressTracking.Instance == null ? null : MilestoneCommands.Known(),
+                ["strategies"] = Strategies.StrategySystem.Instance == null ? null : Strategies.StrategySystem.Instance.Strategies.Where(s => s.IsActive)
+                    .Select(s => s.Config.Name).OrderBy(s => s).ToList(),
+                ["experimentalParts"] = ResearchAndDevelopment.Instance == null ? null : HarmonyLib.Traverse.Create(ResearchAndDevelopment.Instance)
+                    .Field<Dictionary<AvailablePart, int>>("experimentalPartsStock").Value.ToDictionary(p => p.Key.name, p => p.Value),
                 ["contracts"] = contracts == null ? null : contracts.Contracts.Where(c => c.ContractState == global::Contracts.Contract.State.Active)
                     .Select(c => c.ContractGuid.ToString()).OrderBy(c => c).ToList(),
                 ["buildings"] = Enum.GetValues(typeof(SpaceCenterFacility)).Cast<SpaceCenterFacility>()

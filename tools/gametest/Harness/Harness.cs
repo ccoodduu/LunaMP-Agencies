@@ -226,6 +226,8 @@ namespace LmpTestHarness
             _verbs["shot"] = Shot;
             _verbs["screen"] = Screenshot;
             _verbs["world"] = _ => PlayCommands.World();
+            _verbs["beginstrategy"] = _ => PlayCommands.BeginStrategy();
+            _verbs["experimentalpart"] = PlayCommands.ExperimentalPart;
             _verbs["keepcrew"] = a => { PlayCommands.CrewIsNotSentHome = bool.Parse(a[0]); return null; };
             _verbs["quit"] = _ => { Application.Quit(); return null; };
 
