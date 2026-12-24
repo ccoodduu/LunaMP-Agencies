@@ -34,9 +34,6 @@ namespace LmpClient.Harmony
         // rare and bounded by total vessels seen in the session (~20 bytes per entry).
         private static readonly ConcurrentDictionary<Guid, NanTracker> NanTrackers = new ConcurrentDictionary<Guid, NanTracker>();
 
-        /// <summary>This runs for every vessel in every frame, and the dictionary takes a lock.</summary>
-        private static bool _anyNan;
-
         private sealed class NanTracker
         {
             public int ConsecutiveFrames;
@@ -108,7 +105,7 @@ namespace LmpClient.Harmony
                 return;
             }
 
-            if (_anyNan && driver.vessel)
+            if (driver.vessel)
             {
                 NanTrackers.TryRemove(driver.vessel.id, out _);
             }
@@ -142,7 +139,6 @@ namespace LmpClient.Harmony
 
         private static bool ShouldReportPersistentNan(Guid vesselId)
         {
-            _anyNan = true;
             var now = Time.realtimeSinceStartup;
             var tracker = NanTrackers.GetOrAdd(vesselId, _ => new NanTracker
             {
