@@ -11,7 +11,7 @@ namespace LmpClient.Harmony
     /// <summary>
     /// This harmony patch is intended to override the "FindVesselsLandedAt" that sometimes is called to check if there are vessels in a launch site
     /// We just remove the other controlled vessels from that check and set them correctly
-    /// KSP recovers what a launch finds on the site, and that pays the player who launches. So a craft of another agency is not found either.
+    /// KSP recovers what a launch finds on the site, so a craft of another agency is not found either.
     /// </summary>
     [HarmonyPatch(typeof(ShipConstruction))]
     [HarmonyPatch("FindVesselsLandedAt")]
