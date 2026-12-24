@@ -1,0 +1,7 @@
+<Project>
+  <!-- One build for all test projects: what they share is built once, and the rest at the same time. -->
+  <Target Name="Build">
+    <MSBuild Projects="$(TestProjects)" Targets="Restore" Properties="Configuration=Release;Restoring=true" />
+    <MSBuild Projects="$(TestProjects)" Properties="Configuration=Release" BuildInParallel="true" />
+  </Target>
+</Project>

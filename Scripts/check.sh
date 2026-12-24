@@ -29,15 +29,30 @@ skip_runtime=true
 failed=0
 run LmpClient dotnet build LmpClient/LmpClient.csproj -c Release -v q -nologo \
     -p:SkipKspRuntime=$skip_runtime "-p:TargetFrameworkRootPath=$frameworks" || failed=1
-for project in "${projects[@]}"; do
-    run "$project.build" dotnet build "$project/$project.csproj" -c Release -v q -nologo || failed=1
-done
+files=$(for project in "${projects[@]}"; do printf '%s;' "$PWD/$project/$project.csproj"; done)
+run Tests.build dotnet build Scripts/tests.proj -v q -nologo "-p:TestProjects=\"$files\"" || failed=1
 [ $failed -eq 0 ] || exit 1
 
 pids=()
+start() {
+    local name=$1 project=$2; shift 2
+    run "$name" dotnet test "$project/$project.csproj" -c Release --no-build -v q -nologo --logger "console;verbosity=normal" "$@" & pids+=($!)
+}
 for project in "${projects[@]}"; do
-    run "$project" dotnet test "$project/$project.csproj" -c Release --no-build -v q -nologo \
-        --logger "console;verbosity=normal" & pids+=($!)
+    [ "$project" = HeadlessTest ] || start "$project" "$project"
 done
+if [ "${projects[-1]}" = HeadlessTest ]; then
+    # These mostly wait, so three parts run at the same time. The last one is everything that is not in the first two.
+    parts=("" "") rest=""
+    i=0
+    while read -r class; do
+        case $((i++ % 6)) in 0|5) part=0 ;; 1|4) part=1 ;; *) continue ;; esac
+        parts[part]+="|ClassName=HeadlessTest.$class"
+        rest+="&ClassName!=HeadlessTest.$class"
+    done < <(ls -S HeadlessTest/*Test.cs | xargs -n 1 basename -s .cs)
+    start HeadlessTest.1 HeadlessTest --filter "${parts[0]:1}"
+    start HeadlessTest.2 HeadlessTest --filter "${parts[1]:1}"
+    start HeadlessTest.3 HeadlessTest --filter "${rest:1}"
+fi
 for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
 exit $failed
