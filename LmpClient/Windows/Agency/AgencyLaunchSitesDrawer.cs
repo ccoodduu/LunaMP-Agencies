@@ -52,7 +52,7 @@ namespace LmpClient.Windows.Agency
             GUILayout.Space(8);
             GUILayout.BeginVertical(GUI.skin.box);
             GUILayout.Label("BASES AWAY FROM THE SPACE CENTER");
-            var bases = LaunchSiteCatalog.GetSnapshot().Select(site => site.Id).Concat(snapshot.Assignments.Keys)
+            var bases = LaunchSiteCatalog.GetSnapshot().Where(site => site.Source == LaunchSiteCatalog.FromKk).Select(site => site.Id).Concat(snapshot.Assignments.Keys)
                 .Where(id => !AgencyLaunchSitePolicy.IsSpaceCenter(id)).GroupBy(AgencyLaunchSitePolicy.BaseOf).OrderBy(b => b.Key, StringComparer.Ordinal)
                 .Select(b => (Name: b.Key, Owner: AgencyLaunchSitePolicy.OwnerOfBase(b.First(), snapshot.Assignments))).ToArray();
             GUILayout.Label(bases.Length == 0

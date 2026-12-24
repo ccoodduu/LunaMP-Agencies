@@ -60,6 +60,7 @@ namespace LmpClient.Systems.Agency
 
     public static class LaunchSiteCatalog
     {
+        public const string FromKk = "Kerbal Konstructs";
         private static IReadOnlyList<LaunchSiteCatalogEntry> snapshot = Array.AsReadOnly(new LaunchSiteCatalogEntry[0]);
         private static int dirty = 1;
         private static int generation;
@@ -93,7 +94,7 @@ namespace LmpClient.Systems.Agency
                     if (string.IsNullOrEmpty(id)) continue;
                     // KK also wraps KSC. Keep these ordinary stock sites even if optional KK is unsupported.
                     if (id == "LaunchPad" || id == "Runway") continue;
-                    sites[id] = new LaunchSiteCatalogEntry(id, id, "Kerbal Konstructs");
+                    sites[id] = new LaunchSiteCatalogEntry(id, id, FromKk);
                 }
                 Volatile.Write(ref snapshot, Array.AsReadOnly(sites.Values.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ToArray()));
                 var refreshComplete = !KkLaunchSiteIntegration.CatalogPending;
