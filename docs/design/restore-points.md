@@ -27,8 +27,8 @@ screenshots are not in it. An empty folder is, because an agency with an empty f
 - **Nobody loses work without being asked.** When somebody has played since the quicksave and is not in the game now, F9 says who, and only
   the host can go back. Somebody who leaves before answering ends the question.
 - All games leave to the main menu, join again by themselves and return to the vessel or scene in which the player was at the time of the
-  point. Who flew a vessel flies it again, and everybody is the same kerbal. An unsaved craft in the editor is saved as KSP's
-  "Auto-Saved Ship", and its builder comes back to the space center. The same happens to players when the host types `/goback`.
+  point. Who flew a vessel flies it again, and everybody is the same kerbal. An open craft in the editor is saved as
+  "Unfinished" with its name, and its builder comes back to the space center. The same happens to players when the host types `/goback`.
 - **The clock stands still** until everybody is back: a lander 10 seconds before the ground is still there. A window says who is
   missing. It ends after 2 minutes at the latest, because a game with many mods needs one to join and load a flight, or
   when somebody who is back presses "Go on without them".

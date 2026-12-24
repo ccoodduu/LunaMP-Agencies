@@ -238,11 +238,14 @@ namespace LmpClient.Systems.Quicksave
             WarpSystem.Singleton.SharedWarp.Back();
         }
 
+        /// <summary>It gets a file of its own. The one that KSP saves by itself is overwritten by the next launch.</summary>
         private static void SaveUnfinishedCraft()
         {
-            if (!HighLogic.LoadedSceneIsEditor || !EditorLogic.fetch || EditorLogic.fetch.ship == null || EditorLogic.fetch.ship.parts.Count == 0) return;
-            EditorLogic.fetch.ship.SaveShip().Save(ShipConstruction.GetSavePath(EditorLogic.autoShipName));
-            QuicksaveSystem.Show($"Your craft is saved as {EditorLogic.autoShipName}", 10);
+            var editor = EditorLogic.fetch;
+            if (!HighLogic.LoadedSceneIsEditor || !editor || editor.ship == null || editor.ship.parts.Count == 0) return;
+            var name = $"Unfinished {editor.shipNameField.text}";
+            editor.ship.SaveShip().Save(ShipConstruction.GetSavePath(name));
+            QuicksaveSystem.Show($"Your craft is saved as \"{name}\"", 10);
         }
     }
 }

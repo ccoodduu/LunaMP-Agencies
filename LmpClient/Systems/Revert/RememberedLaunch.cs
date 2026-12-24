@@ -39,12 +39,12 @@ namespace LmpClient.Systems.Revert
 
         private void GiveCraftToKsp()
         {
-            ShipConstruction.ShipConfig = ConfigNode.Load(WriteCraft());
+            ShipConstruction.ShipConfig = ConfigNode.Parse(_craft);
             ShipConstruction.ShipType = Facility;
             ShipConstruction.ShipManifest = _crew;
         }
 
-        /// <summary>KSP keeps the last launch of the editor in this file too. It has no name for it before the editor was open for the first time.</summary>
+        /// <summary>KSP keeps every launched craft in this file. It has no name for it before the editor was open for the first time.</summary>
         private string WriteCraft()
         {
             var name = KSPUtil.SanitizeString(EditorLogic.autoShipName ?? "Auto-Saved Ship", '_', true);
@@ -54,7 +54,10 @@ namespace LmpClient.Systems.Revert
             return file;
         }
 
-        /// <summary>For a flight that KSP did not begin with this launch, so that its buttons work and say how long ago it was.</summary>
+        /// <summary>
+        /// For a flight that KSP did not begin with this launch, so that its buttons work and say how long ago it was. The files stay as
+        /// they are, because the last launch from the editor may be another one.
+        /// </summary>
         public void TellKsp()
         {
             GiveCraftToKsp();
