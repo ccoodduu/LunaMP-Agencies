@@ -41,9 +41,9 @@ namespace LmpClient.Systems.VesselPositionSys.ExtensionMethods
             //Bear in mind that this method will NOT reposition the vessel!!
             vessel.orbit.UpdateFromStateVectors(lerpedPos, lerpedVel, lerpedBody, TimeSyncSystem.UniversalTime);
 
-            //Right after LMP loaded a vessel again its player's game says that it stands still in space. KSP cannot always turn that into an orbit,
-            //and then the vessel is nowhere. For a player who sits in it the game would hang. With a bit of speed KSP always can
-            if (vessel.orbit.semiMajorAxis == 0 || double.IsNaN(vessel.orbit.semiMajorAxis) || double.IsInfinity(vessel.orbit.semiMajorAxis))
+            //Right after LMP loaded a vessel again its player's game says that it stands still in space. That is an eccentricity of nearly 1, and
+            //when KSP rounds it up the vessel is nowhere. For a player who sits in it the game would hang. With a bit of speed KSP is right
+            if (!(System.Math.Abs(vessel.orbit.eccentricity - 1) > 1e-9))
                 vessel.orbit.UpdateFromStateVectors(lerpedPos, lerpedVel + Vector3d.one, lerpedBody, TimeSyncSystem.UniversalTime);
         }
 
