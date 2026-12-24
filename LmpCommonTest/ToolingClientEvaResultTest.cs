@@ -25,7 +25,7 @@ namespace LmpCommonTest
         }
         [TestCleanup] public void Cleanup()
         {
-            ToolingClient.Clear(); NetworkSender.Sent.Clear(); FlightGlobals.ActiveVessel = null;
+            ToolingClient.Clear(); ToolingClient.KerbalRefused = null; NetworkSender.Sent.Clear(); FlightGlobals.ActiveVessel = null;
             SettingsSystem.ServerSettings = new TestSettings(); MainSystem.NetworkState = ClientState.Disconnected;
         }
 
@@ -40,6 +40,45 @@ namespace LmpCommonTest
             ToolingClient.Receive(EvaRegistered(withRequestId ? Guid.NewGuid() : Guid.Empty));
             ToolingClient.Tick();
             Assert.IsFalse(MainSystem.Singleton.ForceQuit);
+        }
+
+        private static EconomyResult Answer(bool success, Guid vessel, Guid request) =>
+            new EconomyResult { Operation = EconomyOperation.RegisterLaunch, Success = success, VesselId = vessel, RequestId = request, Reason = "no" };
+
+        [TestMethod]
+        public void OnlyTheAnswerForAKerbalIsShownAndOnlyOnce()
+        {
+            var told = 0; ToolingClient.KerbalRefused = _ => told++;
+            ToolingClient.Receive(Answer(false, Guid.NewGuid(), Guid.Empty)); // a flag or a new asteroid
+            ToolingClient.Tick();
+            Assert.AreEqual(0, told);
+
+            var kerbal = Guid.NewGuid();
+            ToolingClient.Receive(Answer(false, kerbal, kerbal));
+            ToolingClient.Receive(Answer(false, kerbal, kerbal)); // the game sends the kerbal again and again
+            ToolingClient.Tick();
+            Assert.AreEqual(1, told);
+        }
+
+        [TestMethod]
+        public void ARefusedKerbalIsRecoveredWithoutTheServer()
+        {
+            AgencySystem.Singleton.MyAgencyId = Guid.NewGuid();
+            ToolingClient.Receive(new EconomySnapshot { AgencyId = AgencySystem.Singleton.MyAgencyId, Ready = true, SessionId = Guid.NewGuid() });
+            var kerbal = Guid.NewGuid();
+            ToolingClient.Receive(Answer(false, kerbal, kerbal));
+            ToolingClient.Tick();
+            ToolingClient.MarkRecovering(kerbal);
+            ToolingClient.Recover(new EconomyCommand { Operation = EconomyOperation.Recover, VesselId = kerbal });
+            Assert.IsFalse(ToolingClient.IsRecovering(kerbal), "waits for an answer that ends the connection");
+            Assert.AreEqual(0, NetworkSender.Sent.Count);
+
+            ToolingClient.Receive(Answer(true, kerbal, kerbal)); // it left the craft that it was aboard
+            ToolingClient.Tick();
+            ToolingClient.MarkRecovering(kerbal);
+            ToolingClient.Recover(new EconomyCommand { Operation = EconomyOperation.Recover, VesselId = kerbal });
+            Assert.IsTrue(ToolingClient.IsRecovering(kerbal));
+            Assert.AreEqual(1, NetworkSender.Sent.Count);
         }
 
         [TestMethod]
