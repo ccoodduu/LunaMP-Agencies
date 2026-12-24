@@ -1761,8 +1761,9 @@ def come_back(games, late=None, meanwhile=None):
                 continue
             if not state["underway"] and status["lmp"] == "Running":
                 back.setdefault(game.name, time.time() - started)
-            if state["holding"] and status["scene"] in ("SPACECENTER", "FLIGHT") and status["sceneAge"] > 1 and (
-                    dump := game.send("dump")) and game.send("goback")["holding"]:
+            # Until LMP runs in the first scene, KSP counts from zero.
+            if state["holding"] and status["lmp"] == "Running" and status["scene"] in ("SPACECENTER", "FLIGHT") and \
+                    status["sceneAge"] > 1 and (dump := game.send("dump")) and game.send("goback")["holding"]:
                 seen[game.name].append({**dump, "at": time.time(), "paused": state["paused"]})
         return len(back) == len(games) and not any(game.send("goback")["holding"] for game in games)
 
@@ -2648,7 +2649,8 @@ def revert_to_launch(games):
         game.send("forgeteditor")
     to_orbit(other, 120)
     orbiter, start = active(other)["id"], career(other)
-    point, saved = point_of(lambda: launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad"))
+    _, saved = point_of(lambda: launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad"))
+    points = set(server.data.glob("RestorePoints/*(launch of *).zip"))
     wait("the rocket is paid", 15, lambda: career(other)["funds"] < start["funds"], pilot)
     launched, crew, parts = career(other), active(pilot)["crew"], active(pilot)["parts"]
 
@@ -2665,7 +2667,7 @@ def revert_to_launch(games):
         careers_are(games, f"on the pad {attempt}", funds=launched["funds"], kerbals=launched["kerbals"])
         back_in_orbit(other, orbiter, 120)
         wait("both see both vessels", 20, lambda: all(len(vessels(game)) == 2 for game in games))
-    if list(server.data.glob("RestorePoints/*(launch of *by PlayerA).zip")) != [point]:
+    if set(server.data.glob("RestorePoints/*(launch of *).zip")) != points:
         raise AssertionError("a launch that repeats an old one made a point of its own")
 
     press_revert(pilot, games, "editor")
@@ -2694,39 +2696,39 @@ def revert_beside(games):
         if active(pilot)["id"] == rocket["id"] or active(pilot)["control"] != f"Player{pilot.name}":
             raise AssertionError(f"{what} A does not sit in the own rocket: {active(pilot)}")
 
-    with safety_bubble(games, 100):  # the default of the server
-        launch(other, flea, "LaunchPad")
-        rocket = active(other)
-        paid = career(pilot)["funds"]
-        point_of(lambda: launch(pilot, flea, "LaunchPad"))
-        wait("the second rocket is paid", 15, lambda: career(other)["funds"] < paid, pilot)
-        launched = career(other)
-        as_at_the_launch("after the launch")
+    restart_server(games, SafetyBubbleDistance="100")  # the default, or one rocket would stand in the other
+    launch(other, flea, "LaunchPad")
+    rocket = active(other)
+    paid = career(pilot)["funds"]
+    point_of(lambda: launch(pilot, flea, "LaunchPad"))
+    wait("the second rocket is paid", 15, lambda: career(other)["funds"] < paid, pilot)
+    launched = career(other)
+    as_at_the_launch("after the launch")
 
-        def launched_before_the_other_is_back():
-            if (state := active(pilot))["situation"] not in ("PRELAUNCH", "LANDED"):
-                raise AssertionError(f"A is not on the pad: {state}")
-            if (beside := vessels(pilot).get(rocket["id"])) is None or beside["control"]:
-                raise AssertionError(f"B's rocket is gone, or B is in it already: {beside}")
-            print("     A is on the pad again, and B is still on the way")
+    def launched_before_the_other_is_back():
+        if (state := active(pilot))["situation"] not in ("PRELAUNCH", "LANDED"):
+            raise AssertionError(f"A is not on the pad: {state}")
+        if (beside := vessels(pilot).get(rocket["id"])) is None or beside["control"]:
+            raise AssertionError(f"B's rocket is gone, or B is in it already: {beside}")
+        print("     A is on the pad again, and B is still on the way")
 
-        press_revert(pilot, games, "launch", late=other, meanwhile=launched_before_the_other_is_back)
-        as_at_the_launch("on the pad again")
+    press_revert(pilot, games, "launch", late=other, meanwhile=launched_before_the_other_is_back)
+    as_at_the_launch("on the pad again")
 
-        to_space_center(other)
-        other.send("craftload", flea)
-        other.until("the editor", 60, lambda s: s["scene"] == "EDITOR" and s["sceneAge"] > 3)
-        wait("the craft is in the editor", 30, lambda: other.send("craft")["parts"], other)
-        other.send("craftname", "Half a rocket")
-        before = last_launched.read_bytes() if last_launched.exists() else None
-        press_revert(pilot, games, "launch")
-        as_at_the_launch("after B was in the editor")
-        offers_to_revert(other)
-        unfinished = folder / "Unfinished Half a rocket.craft"
-        if not unfinished.exists() or len(re.findall(r"(?m)^PART", unfinished.read_text("utf-8-sig"))) != rocket["parts"]:
-            raise AssertionError(f"B's unfinished craft is not saved: {[file.name for file in folder.glob('*.craft')]}")
-        if (last_launched.read_bytes() if last_launched.exists() else None) != before:
-            raise AssertionError("the last launched craft of B's editor is another one now")
+    to_space_center(other)
+    other.send("craftload", flea)
+    other.until("the editor", 60, lambda s: s["scene"] == "EDITOR" and s["sceneAge"] > 3)
+    wait("the craft is in the editor", 30, lambda: other.send("craft")["parts"], other)
+    other.send("craftname", "Half a rocket")
+    before = last_launched.read_bytes() if last_launched.exists() else None
+    press_revert(pilot, games, "launch")
+    as_at_the_launch("after B was in the editor")
+    offers_to_revert(other)
+    unfinished = folder / "Unfinished Half a rocket.craft"
+    if not unfinished.exists() or len(re.findall(r"(?m)^PART", unfinished.read_text("utf-8-sig"))) != rocket["parts"]:
+        raise AssertionError(f"B's unfinished craft is not saved: {[file.name for file in folder.glob('*.craft')]}")
+    if (last_launched.read_bytes() if last_launched.exists() else None) != before:
+        raise AssertionError("the last launched craft of B's editor is another one now")
 
 
 def revert_with_tooling(games):
