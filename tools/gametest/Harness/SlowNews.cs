@@ -8,26 +8,28 @@ using UnityEngine;
 namespace LmpTestHarness
 {
     /// <summary>
-    /// deaf &lt;seconds&gt;: everything about vessels arrives only after that, in the same order. deaf 0 ends it. So a scenario can do something
-    /// before this game hears what another player did.
+    /// deaf &lt;seconds&gt;: everything about vessels arrives only after that, in the same order. deaf 0 ends it, and deaf boarding ends when the
+    /// kerbal outside climbs in. So a scenario can do something before this game hears what another player did.
     /// </summary>
     [HarmonyPatch(typeof(NetworkReceiver), "QueueMessageToSystem")]
     internal static class SlowNews
     {
         private static readonly ConcurrentQueue<IServerMessageBase> Held = new ConcurrentQueue<IServerMessageBase>();
         private static volatile bool _isDeaf;
+        private static bool _untilBoarded;
         private static float _until;
 
         public static object Deaf(string[] args)
         {
-            _until = Time.realtimeSinceStartup + float.Parse(args[0], System.Globalization.CultureInfo.InvariantCulture);
+            _untilBoarded = args[0] == "boarding";
+            _until = _untilBoarded ? 0 : Time.realtimeSinceStartup + float.Parse(args[0], System.Globalization.CultureInfo.InvariantCulture);
             _isDeaf = true;
             return null;
         }
 
         public static void Update()
         {
-            if (!_isDeaf || Time.realtimeSinceStartup < _until) return;
+            if (!_isDeaf || Time.realtimeSinceStartup < _until || _untilBoarded && FlightGlobals.ActiveVessel?.isEVA == true) return;
 
             _isDeaf = false;
             var pass = AccessTools.Method(typeof(NetworkReceiver), "QueueMessageToSystem");

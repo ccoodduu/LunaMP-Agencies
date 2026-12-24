@@ -3177,9 +3177,8 @@ def onekerbal(games):
     looks_through_its_eyes("after the kerbal came back")
 
 
-def board_and_split(games):
-    """B climbs in at the same moment as A drops the part with the crew cabin, which can also be the part that B climbs into. Nothing comes
-    back, nothing breaks, and every kerbal is in one place."""
+def outside_at_the_cabin(games):
+    """B is outside at the hatch of the crew cabin of the common station. Returns the station, its parts and crew before, and the cabin."""
     pilot, passenger = games
     station = station_with_both(games)
     before = agree(games, "both see the same station", 20, one_vessel)
@@ -3190,6 +3189,38 @@ def board_and_split(games):
     agree(games, "both see the kerbal outside", 20, two_vessels)
     passenger.send("tohatch", station)
     time.sleep(1)
+    return station, before, part
+
+
+def board_dropped(games):
+    """A drops the crew cabin just before B climbs into it, and B's game hears of that while the kerbal is on the way in. The kerbal goes with
+    the cabin for both, and on the server too."""
+    pilot, passenger = games
+    station, before, part = outside_at_the_cabin(games)
+    kerbal = active(passenger)["name"]
+    passenger.send("deaf", "boarding")
+    pilot.send("decouple", part)
+    time.sleep(3)
+    if len([v for v in vessels(passenger).values() if v["type"] != "EVA"]) != 1:
+        raise AssertionError("B's game heard of the split too early")
+    passenger.send("board", station)
+    after = agree(games, "both see the same two vessels with everybody", 30, lambda v: two_vessels(v) if total(crew_and_parts(v)) == total(before) else None)
+    print(f"     {total(before)} became {list(after.values())}")
+    cabin, = set(after) - {station}
+    if kerbal not in [k for k, _ in after[cabin][1]]:
+        raise AssertionError(f"{kerbal} is not in the cabin: {after}")
+    server.command("/backup now")
+    time.sleep(3)
+    stored = {f.stem: f.read_text(errors="replace") for f in (server.data / "Universe/Vessels").glob("*.txt")}
+    if set(stored) != {station, cabin} or f"crew = {kerbal}" not in stored[cabin]:
+        raise AssertionError(f"the server has {[(k, kerbal in v) for k, v in stored.items()]}, not {station} and {cabin} with {kerbal}")
+
+
+def board_and_split(games):
+    """B climbs in at the same moment as A drops the part with the crew cabin, which can also be the part that B climbs into. Nothing comes
+    back, nothing breaks, and every kerbal is in one place."""
+    pilot, passenger = games
+    station, before, part = outside_at_the_cabin(games)
     with concurrent.futures.ThreadPoolExecutor() as both:
         for done in [both.submit(passenger.send, "board", station), both.submit(pilot.send, "decouple", part)]:
             done.result()
@@ -4768,7 +4799,7 @@ SCENARIOS = {f.__name__: f for f in (
     three_docking, three_aboard, three_agencies, two_against_one, shared_milestones, late_meeting, assemblies, goals, samekerbal,
     spacewalk, props, unheard, onekerbal, board_and_split, steam, steam_password, steam_cold, host_without_lock, host,
     host_goes_back, build_together, build_large, hatch, three_hatch,
-    experiments, board_docked, board_docked_to, board_refused)}
+    experiments, board_docked, board_docked_to, board_refused, board_dropped)}
 
 
 def needed_players(name):
