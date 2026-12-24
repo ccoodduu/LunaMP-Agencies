@@ -18,6 +18,8 @@ namespace LmpTestHarness
         /// </summary>
         public static object Menu(string[] args)
         {
+            // KSP hides the menus in the cabin.
+            if (CameraManager.Instance.currentCameraMode != CameraManager.CameraMode.Flight) CameraManager.Instance.SetCameraFlight();
             var part = PartOf(args[1]);
             switch (args[0])
             {
