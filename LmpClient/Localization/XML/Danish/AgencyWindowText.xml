@@ -25,7 +25,7 @@
   <IsSolo>Solo-agentur: ja (automatisk)</IsSolo>
   <IsNotSolo>Solo-agentur: nej</IsNotSolo>
   <Members>Medlemmer:</Members>
-  <Kick>Smid ud</Kick>
+  <Kick>Kick</Kick>
   <TransferOwnership>Ny ejer</TransferOwnership>
   <PendingRequests>Vil være med:</PendingRequests>
   <None>(ingen)</None>
