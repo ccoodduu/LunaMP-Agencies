@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-16"?>
+
+<VoiceText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <Title>Stemmer</Title>
+  <Button>Stemmer</Button>
+  <TakePart>Tal med de andre</TakePart>
+  <NotAllowed>Værten har slået stemmer fra på denne server.</NotAllowed>
+  <NoMicrophone>Der er ingen mikrofon. Du kan kun lytte.</NoMicrophone>
+  <NotPluggedIn>{0} er ikke sat til. Indtil den er tilbage, hører ingen dig, eller vælg en anden.</NotPluggedIn>
+  <SilentMicrophone>Der kommer ingen lyd fra mikrofonen. Se i indstillingerne i Windows, under beskyttelse af personlige oplysninger, om apps må bruge den.</SilentMicrophone>
+  <HoldKey>Hold en tast</HoldKey>
+  <OpenMicrophone>Åben mikrofon</OpenMicrophone>
+  <Key>Tast at holde nede: {0}</Key>
+  <PressKey>Tryk på den nye tast, eller Esc</PressKey>
+  <Threshold>Sender det, der er højere end {0} dB. Lige nu er det {1} dB.</Threshold>
+  <Headphones>Brug hovedtelefoner, ellers hører de andre sig selv.</Headphones>
+  <Microphone>Mikrofon:</Microphone>
+  <PreferredMicrophone>Den normale</PreferredMicrophone>
+  <OnlyMyAgency>Kun med mit agentur</OnlyMyAgency>
+  <OnlyMyAgencyMeans>Ingen andre hører dig, og du hører ingen andre.</OnlyMyAgencyMeans>
+  <Players>De andres lydstyrke:</Players>
+  <NobodyElse>Der er ikke andre her.</NobodyElse>
+  <Mute>Slå fra</Mute>
+  <MicrophoneOpen>Mikrofonen er åben</MicrophoneOpen>
+  <HoldToTalk>Mikrofonen er åben, hold {0} for at tale</HoldToTalk>
+  <YouSpeak>De andre hører dig</YouSpeak>
+  <InBackground>Mikrofonen er åben, men ingen hører dig, mens spillet er i baggrunden</InBackground>
+</VoiceText>

@@ -1,6 +1,7 @@
 using System;
 using System.Net;
 using System.Net.Sockets;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace HeadlessTest.Infrastructure;
@@ -11,10 +12,13 @@ namespace HeadlessTest.Infrastructure;
 /// </summary>
 internal sealed class Line : IDisposable
 {
+    private const int UdpAndIp = 28;
+
     private readonly UdpClient _botSide = new(new IPEndPoint(IPAddress.Loopback, 0));
     private readonly UdpClient _serverSide = new(new IPEndPoint(IPAddress.Loopback, 0));
     private readonly TaskCompletionSource<IPEndPoint> _bot = new();
     private volatile bool _cut;
+    private int _toServer, _toBot;
 
     public Line(int serverPort)
     {
@@ -22,13 +26,21 @@ internal sealed class Line : IDisposable
         _ = PassOnAsync(_botSide, async packet =>
         {
             _bot.TrySetResult(packet.RemoteEndPoint);
+            Interlocked.Add(ref _toServer, packet.Buffer.Length + UdpAndIp);
             await _serverSide.SendAsync(packet.Buffer);
         });
-        _ = PassOnAsync(_serverSide, async packet => await _botSide.SendAsync(packet.Buffer, await _bot.Task));
+        _ = PassOnAsync(_serverSide, async packet =>
+        {
+            Interlocked.Add(ref _toBot, packet.Buffer.Length + UdpAndIp);
+            await _botSide.SendAsync(packet.Buffer, await _bot.Task);
+        });
     }
 
     public int Port => ((IPEndPoint)_botSide.Client.LocalEndPoint!).Port;
     public void Cut() => _cut = true;
+
+    /// <summary>Everything that a real line has to carry, with the headers of UDP and IPv4</summary>
+    public (int ToServer, int ToBot) Bytes => (_toServer, _toBot);
 
     private async Task PassOnAsync(UdpClient from, Func<UdpReceiveResult, Task> send)
     {

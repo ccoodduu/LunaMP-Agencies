@@ -66,6 +66,9 @@
     <Reference Include="CachedQuickLz, Version=1.3.1.0, Culture=neutral, processorArchitecture=MSIL">
       <HintPath>..\External\Nuget\CachedQuickLz.1.3.1\lib\net46\CachedQuickLz.dll</HintPath>
     </Reference>
+    <Reference Include="Concentus">
+      <HintPath>..\External\Dependencies\Concentus\Concentus.dll</HintPath>
+    </Reference>
     <Reference Include="Ionic.Zip">
       <HintPath>..\External\KSPLibraries\Ionic.Zip.dll</HintPath>
       <Private>False</Private>
@@ -97,6 +100,10 @@
     </Reference>
     <Reference Include="UnityEngine.AnimationModule">
       <HintPath>..\External\KSPLibraries\UnityEngine.AnimationModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityEngine.AudioModule">
+      <HintPath>..\External\KSPLibraries\UnityEngine.AudioModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.CoreModule">
@@ -317,6 +324,7 @@
     <Compile Include="Localization\Structures\StatusWindowText.cs" />
     <Compile Include="Localization\Structures\SteamText.cs" />
     <Compile Include="Localization\Structures\HostText.cs" />
+    <Compile Include="Localization\Structures\VoiceText.cs" />
     <Compile Include="LunaLog.cs" />
     <Compile Include="Base\MessageSystem.cs" />
     <Compile Include="Harmony\CameraManager_SetCameraIVA.cs" />
@@ -403,6 +411,17 @@
     <Compile Include="Systems\Steam\KspSteamLink.cs" />
     <Compile Include="Systems\Steam\SteamSystem.cs" />
     <Compile Include="Windows\Steam\SteamDrawer.cs" />
+    <Compile Include="Systems\Voice\ISpeakers.cs" />
+    <Compile Include="Systems\Voice\OpusVoice.cs" />
+    <Compile Include="Systems\Voice\RecorderThread.cs" />
+    <Compile Include="Systems\Voice\UnityMicrophone.cs" />
+    <Compile Include="Systems\Voice\UnitySpeakers.cs" />
+    <Compile Include="Systems\Voice\VoiceMessageHandler.cs" />
+    <Compile Include="Systems\Voice\VoiceMessageSender.cs" />
+    <Compile Include="Systems\Voice\VoicePlaces.cs" />
+    <Compile Include="Systems\Voice\VoiceSystem.cs" />
+    <Compile Include="Windows\Voice\VoiceSign.cs" />
+    <Compile Include="Windows\Voice\VoiceWindow.cs" />
     <Compile Include="Systems\Hosting\HostSystem.cs" />
     <Compile Include="Systems\Hosting\HostUpdate.cs" />
     <Compile Include="Systems\Hosting\ServerProcess.cs" />
@@ -787,6 +806,7 @@
     <Content Include="Localization\XML\Danish\StatusWindowText.xml" />
     <Content Include="Localization\XML\Danish\SteamText.xml" />
     <Content Include="Localization\XML\Danish\HostText.xml" />
+    <Content Include="Localization\XML\Danish\VoiceText.xml" />
     <Content Include="Localization\XML\Danish\UpdateWindowText.xml" />
     <Content Include="Localization\XML\Dutch\AdminWindowText.xml" />
     <Content Include="Localization\XML\Dutch\BannedPartsResourcesWindowText.xml" />
@@ -824,6 +844,7 @@
     <Content Include="Localization\XML\English\StatusWindowText.xml" />
     <Content Include="Localization\XML\English\SteamText.xml" />
     <Content Include="Localization\XML\English\HostText.xml" />
+    <Content Include="Localization\XML\English\VoiceText.xml" />
     <Content Include="Localization\XML\English\UpdateWindowText.xml" />
     <Content Include="Localization\XML\French\AdminWindowText.xml" />
     <Content Include="Localization\XML\French\BannedPartsResourcesWindowText.xml" />
@@ -1055,6 +1076,10 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />
+    <None Include="..\External\Dependencies\Concentus\Concentus.LICENSE.txt">
+      <Link>Concentus.LICENSE.txt</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Lidgren.Net\Lidgren.Net.csproj">

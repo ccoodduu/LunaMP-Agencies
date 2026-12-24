@@ -48,7 +48,7 @@ internet and with the full mod set wait for the PCs (after Christmas); they are 
 
 25. [x] Props that somebody holds in FreeIva are visible to the others.
 26. [ ] Roles aboard: pilot, engineer and navigator, each with a part of the controls.
-27. [ ] From EVA through a hatch into the vessel without a cut.
+27. [x] From EVA through a hatch into the vessel without a cut.
 28. [x] Two players build one craft in the VAB or SPH. Left out for now: seeing the part that somebody holds, redo, undoing the other's work.
 29. [ ] Buildings at the space center that a kerbal can enter.
 30. [ ] Vehicles that stand ready at the space center.
@@ -57,7 +57,7 @@ internet and with the full mod set wait for the PCs (after Christmas); they are 
 33. [x] Common markers and notes on the map and on planets.
 34. [x] Mission control: the data of a flight without being aboard.
 35. [x] A common list of goals and a log of the missions.
-36. [ ] Voice in the game, louder when close.
+36. [x] Voice in the game, louder when close.
 37. [x] A server that always runs: container and guide.
 38. [x] A website to run the server.
 39. [x] Discord messages when somebody is online.

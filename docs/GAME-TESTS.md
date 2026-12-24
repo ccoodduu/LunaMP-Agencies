@@ -38,3 +38,11 @@ it has passed, and note the result in STATUS.md.
     a marker is typed, no key reaches the vessel. The window *Mission control* is readable, and the frame rate stays with the map open.
 17. **An update on real Windows.** After the first release: the game offers it, *Update on exit* installs it, and the virus scanner is content. *Host a
     game* offers to update the server beside the game, and the universe is still there.
+18. **Voice on two PCs with headsets.** Turn it on in the window *Voice*, hold right Ctrl and talk: clear, no crackling, no annoying delay. On foot the
+    voice gets louder when close and comes from the right side, without a jump at 30 m; the same inside a station with FreeIva. With the open
+    microphone the threshold catches speech but not the keyboard, and no first syllable is missing.
+19. **Voice and Windows.** Unplug the headset and plug it in again while playing: voice comes back within 5 s, and no other microphone is used meanwhile. Alt-tab
+    while talking: the others hear nothing, and the sign says so. Forbid the microphone in Windows' privacy settings: the window says it. Talk for some
+    minutes in a large game with mods: no jerks every few seconds.
+20. **From a spacewalk through a hatch with FreeIva.** Climb to a hatch, open it and go in, while the other player flies the vessel. No black screen, no
+    jump, the other one sees the kerbal come in; and out again.

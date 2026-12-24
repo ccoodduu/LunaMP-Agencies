@@ -4,6 +4,14 @@ Newest first. One entry per work session.
 
 ## 2026-12-24 — backlog
 
+- With FreeIva a player walks from a spacewalk through a hatch into the vessel without a cut, also when another player flies it (`hatch`, `three_hatch`,
+  `board_*`, also at 80 ms, [design](design/shared-vessel.md)). Experiments that a kerbal carries stay, and a refused boarding loses nobody. Fixed on the
+  way: a vessel that was just loaded ran ahead in orbit, another game could take over a kerbal and then ignore its player, and a part that splits off
+  while somebody boards it or flies it at once is stored. Two reviews. Not proven: how it looks, and the setting `BoardingMode` other than `Always`.
+- Players talk to each other in the game ([design](design/voice.md)): kerbals on foot within 30 m or aboard one vessel hear each other from where they
+  stand, everybody else is on the radio. Off until the player turns it on, with a key (right Ctrl) or an open microphone. `voice`, `voice_aboard` and
+  `voice_agencies` pass with a pretended microphone, also at 80 ms: 0.1 to 0.3 s from the key to the sound, 4 KB/s per speaker. A review looked at the
+  privacy: nothing said before the key, without focus or into another microphone than the chosen one is sent. Not proven: real voices and devices.
 - Updates from releases of this repository are ready ([RELEASE.md](RELEASE.md)): the game, a server on Windows, and the server that a host starts
   from the game, which *Host a game* can also fetch when it is missing. `host_updates` plays GitHub with a local web server: a changed zip is
   refused, settings, flags and universe stay, and a player with another build is told which one the server has. A review found nine faults,
