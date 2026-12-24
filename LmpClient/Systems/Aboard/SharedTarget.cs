@@ -13,9 +13,9 @@ namespace LmpClient.Systems.Aboard
     public class SharedTarget : SubSystem<AboardSystem>
     {
         /// <summary>
-        /// KSP gives a vessel that was just loaded its target back after some frames, but gives up when it does not find it
+        /// KSP gives a vessel that was just loaded its target back after some seconds, or not at all
         /// </summary>
-        private const float KspLooks = 10f;
+        private const float LongestWait = 10f;
 
         /// <summary>
         /// The target that this game had when both agreed, null before they did
@@ -29,7 +29,7 @@ namespace LmpClient.Systems.Aboard
 
         private Vessel _vessel;
         private float _loadedAt;
-        private bool _isNew;
+        private bool _waitsForKsp;
 
         private static bool IsNavigator => System.Roles.IsOwn(AboardRole.Navigator);
 
@@ -47,14 +47,14 @@ namespace LmpClient.Systems.Aboard
                 _vessel = vessel;
                 _loadedAt = Time.realtimeSinceStartup;
                 if (_known != null && _known.VesselId != vessel.id) _known = null;
-                _isNew = _known != null;
+                _waitsForKsp = _known != null && Find(_known) != null;
             }
 
-            if (vessel.pTI != null && Time.realtimeSinceStartup < _loadedAt + KspLooks) return;
-            if (_isNew)
+            if (_waitsForKsp)
             {
+                if (FlightGlobals.fetch.VesselTarget == null && Time.realtimeSinceStartup < _loadedAt + LongestWait) return;
                 // The same vessel was built again, perhaps from an older version.
-                _isNew = false;
+                _waitsForKsp = false;
                 FlightGlobals.fetch.SetVesselTarget(Find(_known), true);
             }
 
@@ -83,11 +83,19 @@ namespace LmpClient.Systems.Aboard
                 return;
             }
 
+            _agreed = Text(order);
+            if (_waitsForKsp)
+            {
+                // KSP would replace it by the older one.
+                _known = Describe();
+                _known.Name = order.Name;
+                _known.TargetVesselId = order.TargetVesselId;
+                _known.PartFlightId = order.PartFlightId;
+                return;
+            }
+
             FlightGlobals.fetch.SetVesselTarget(Find(order), true);
             _known = Describe();
-            _agreed = Text(order);
-            // KSP could give the vessel an older target after this.
-            _isNew = FlightGlobals.ActiveVessel.pTI != null;
         }
 
         public void Clear()
@@ -95,6 +103,7 @@ namespace LmpClient.Systems.Aboard
             _known = null;
             _agreed = string.Empty;
             _vessel = null;
+            _waitsForKsp = false;
         }
 
         private static AboardOrderMsgData Describe()
