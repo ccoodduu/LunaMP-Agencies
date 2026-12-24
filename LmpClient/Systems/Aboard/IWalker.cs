@@ -19,6 +19,11 @@ namespace LmpClient.Systems.Aboard
         void StandUpAt(Part part, Vector3 position, Quaternion rotation);
 
         /// <summary>
+        /// The own kerbal is on the way from outside through a hatch, and does not stand inside yet.
+        /// </summary>
+        bool IsComingIn { get; }
+
+        /// <summary>
         /// Opens or closes a hatch between two parts. Does nothing when it already is, or when the interior does not exist yet.
         /// The mod reports the hatches that the player moves to AboardSystem.HatchMoved.
         /// </summary>

@@ -2,6 +2,7 @@ using HeadlessTest.Infrastructure;
 using LmpCommon.Hosting;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -26,17 +27,22 @@ public sealed class HostedServerTest
         var root = Path.Combine(Path.GetTempPath(), "LMPHosted_" + Guid.NewGuid().ToString("N"));
         CopySettings(other.Root, root, other.Port + 1);
         var folder = new ServerFolder(root);
+        var started = new List<Process>();
+        Process Start(string start)
+        {
+            started.Add(StartServer(root, start));
+            return started.Last();
+        }
+
         try
         {
-            using var server = Start(root, "first");
+            var server = Start("first");
             var found = await FindReady(folder);
             Assert.AreEqual(("a game", other.Port + 1, true), Describe(found));
 
-            using (var second = Start(root, "second"))
-            {
-                await second.WaitForExitAsync();
-                StringAssert.Contains(await second.StandardOutput.ReadToEndAsync(), "Another server already runs in");
-            }
+            var second = Start("second");
+            await second.WaitForExitAsync();
+            StringAssert.Contains(await second.StandardOutput.ReadToEndAsync(), "Another server already runs in");
 
             Assert.AreEqual("first", folder.Find().Start);
             var universe = Path.Combine(root, "Universe", "Scenarios");
@@ -49,13 +55,21 @@ public sealed class HostedServerTest
             Assert.IsNull(folder.Find());
             Assert.AreNotEqual(0, Directory.GetFiles(universe).Length, "it saves before it ends");
 
-            using var again = Start(root, "third");
+            var again = Start("third");
             Assert.AreEqual("third", (await FindReady(folder)).Start);
             folder.AskToStop("third");
             await again.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20));
         }
         finally
         {
+            // Such a server goes on without the game that started it, and so without a test that failed.
+            foreach (var process in started)
+            {
+                process.Kill(true);
+                await process.WaitForExitAsync();
+                process.Dispose();
+            }
+
             Directory.Delete(root, true);
         }
     }
@@ -78,7 +92,7 @@ public sealed class HostedServerTest
         File.WriteAllText(connection, File.ReadAllText(connection).Replace($"<Port>{port - 1}<", $"<Port>{port}<"));
     }
 
-    private static Process Start(string root, string start)
+    private static Process StartServer(string root, string start)
     {
         var server = Path.Combine(AppContext.BaseDirectory, "server", "Server.dll");
         var info = new ProcessStartInfo(Environment.ProcessPath!, new[] { server, "--data-directory", root })

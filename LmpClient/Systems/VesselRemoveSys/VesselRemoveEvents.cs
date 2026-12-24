@@ -1,5 +1,6 @@
 using LmpClient.Base;
 using LmpClient.Events;
+using LmpClient.Harmony;
 using LmpClient.Localization;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
@@ -20,7 +21,7 @@ namespace LmpClient.Systems.VesselRemoveSys
         /// </summary>
         public void OnVesselWillDestroy(Vessel dyingVessel)
         {
-            if (LmpClient.Systems.Agency.ToolingClient.IsBoarding(dyingVessel.id)) return;
+            if (LmpClient.Systems.Agency.ToolingClient.IsBoarding(dyingVessel.id) || KerbalEVA_proceedAndBoard.IsBoarding(dyingVessel.id)) return;
             if (LmpClient.Systems.Agency.ToolingClient.IsRecovering(dyingVessel.id)) return;
             if (!LmpClient.Systems.Agency.DockingCoordinator.BeforeDestroy(dyingVessel)) return;
             //Only send the vessel remove msg if we own the unloaded update lock

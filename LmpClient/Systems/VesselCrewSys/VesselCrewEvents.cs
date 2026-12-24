@@ -1,4 +1,5 @@
 using LmpClient.Base;
+using LmpClient.Systems.Aboard;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.VesselProtoSys;
@@ -11,18 +12,29 @@ namespace LmpClient.Systems.VesselCrewSys
     public class VesselCrewEvents : SubSystem<VesselCrewSystem>
     {
         /// <summary>
+        /// A kerbal that is not ready outside yet, and the vessel that it left
+        /// </summary>
+        private KerbalEVA _goesOut;
+        private Guid _left;
+
+        /// <summary>
         /// Event triggered when a kerbal boards a vessel
         /// </summary>
-        public void OnCrewBoard(Guid kerbalId, string kerbalName, Vessel vessel)
+        public void OnCrewBoard(Guid kerbalId, string kerbalName, Part part)
         {
             if (LmpClient.Systems.Agency.ToolingClient.IsBoarding(kerbalId)) return;
             LunaLog.Log("Crew boarding detected!");
 
-            VesselRemoveSystem.Singleton.MessageSender.SendVesselRemove(kerbalId, false, "Kerbal boarded vessel");
-            LockSystem.Singleton.ReleaseAllVesselLocks(new[] { kerbalName }, kerbalId);
+            var vesselId = part.vessel.id;
             VesselRemoveSystem.Singleton.KillVessel(kerbalId, true, "Killing kerbal-vessel as it boarded a vessel");
-
-            VesselProtoSystem.Singleton.MessageSender.SendVesselMessage(vessel, true, "Crew boarded");
+            AboardSystem.Singleton.WhenInside(vesselId, () =>
+            {
+                // The part can have docked, or left with another vessel, since then.
+                var boarded = part ? part.vessel : FlightGlobals.FindVessel(vesselId) ?? FlightGlobals.ActiveVessel;
+                VesselRemoveSystem.Singleton.MessageSender.SendVesselRemove(kerbalId, true, "Kerbal boarded vessel", boarded?.id ?? vesselId);
+                LockSystem.Singleton.ReleaseAllVesselLocks(new[] { kerbalName }, kerbalId);
+                VesselProtoSystem.Singleton.MessageSender.SendVesselMessage(boarded, false, "Crew boarded");
+            });
         }
 
         /// <summary>
@@ -31,7 +43,9 @@ namespace LmpClient.Systems.VesselCrewSys
         public void OnCrewEva(GameEvents.FromToAction<Part, Part> data)
         {
             LmpClient.Systems.Agency.ToolingClient.BindEva(data);
-            EvaReady.FireOnCrewEvaReady(data.to.FindModuleImplementing<KerbalEVA>());
+            _goesOut = data.to.FindModuleImplementing<KerbalEVA>();
+            _left = data.from != null ? data.from.vessel.id : Guid.Empty;
+            EvaReady.FireOnCrewEvaReady(_goesOut);
         }
 
         /// <summary>
@@ -39,7 +53,8 @@ namespace LmpClient.Systems.VesselCrewSys
         /// </summary>
         public void CrewEvaReady(Vessel evaVessel)
         {
-            VesselProtoSystem.Singleton.MessageSender.SendVesselMessage(evaVessel, true, "Kerbal EVA");
+            VesselProtoSystem.Singleton.MessageSender.SendVesselAtOnce(evaVessel, "Kerbal EVA");
+            _goesOut = null;
         }
 
         /// <summary>
@@ -47,6 +62,13 @@ namespace LmpClient.Systems.VesselCrewSys
         /// </summary>
         public void OnCrewModified(Vessel vessel)
         {
+            if (_goesOut != null && vessel.id == _left)
+            {
+                // The others hear first that the kerbal is outside. It would be nowhere in between.
+                CoroutineUtil.StartConditionRoutine("CrewLeft", () => { if (vessel) OnCrewModified(vessel); }, () => _goesOut == null, float.MaxValue);
+                return;
+            }
+
             if (!vessel.isEVA && LockSystem.LockQuery.UnloadedUpdateLockBelongsToPlayer(vessel.id, SettingsSystem.CurrentSettings.PlayerName))
                 VesselProtoSystem.Singleton.MessageSender.SendVesselMessage(vessel, false, "Crew modified");
         }

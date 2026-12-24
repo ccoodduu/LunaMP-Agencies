@@ -7,7 +7,9 @@ using LmpClient.VesselUtilities;
 using LmpCommon.Time;
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using UniLinq;
+using UnityEngine;
 using Object = UnityEngine.Object;
 
 namespace LmpClient.Systems.VesselRemoveSys
@@ -21,6 +23,16 @@ namespace LmpClient.Systems.VesselRemoveSys
         #region Fields & properties
 
         private const int MaxTimeToKeepVesselsInRemoveListMs = 2500;
+
+        /// <summary>
+        /// How long the vessel with a kerbal that boarded it may take to arrive after the news that the kerbal is no longer outside
+        /// </summary>
+        private const float WaitForBoardedVessel = 2f;
+
+        /// <summary>
+        /// The kerbals outside who boarded a vessel that is not here yet with its new crew
+        /// </summary>
+        private readonly Dictionary<Guid, KeyValuePair<Guid, float>> _boarding = new Dictionary<Guid, KeyValuePair<Guid, float>>();
 
         private VesselRemoveEvents VesselRemoveEvents { get; } = new VesselRemoveEvents();
         public ConcurrentDictionary<Guid, DateTime> RemovedVessels { get; } = new ConcurrentDictionary<Guid, DateTime>();
@@ -40,6 +52,7 @@ namespace LmpClient.Systems.VesselRemoveSys
             GameEvents.onVesselWillDestroy.Add(VesselRemoveEvents.OnVesselWillDestroy);
 
             SetupRoutine(new RoutineDefinition(2500, RoutineExecution.Update, FlushRemovedVessels));
+            SetupRoutine(new RoutineDefinition(500, RoutineExecution.Update, RemoveLateBoarders));
         }
 
         protected override void OnDisabled()
@@ -68,6 +81,52 @@ namespace LmpClient.Systems.VesselRemoveSys
         public void ClearSystem()
         {
             RemovedVessels.Clear();
+            _boarding.Clear();
+        }
+
+        /// <summary>
+        /// A kerbal climbed into a vessel. Keeps it outside until the vessel arrives with it, so it is never in none of the two. False when
+        /// nobody can see that here
+        /// </summary>
+        public bool KerbalBoards(Guid kerbalVesselId, Guid boardedVesselId)
+        {
+            bool IsHere(Guid id) => FlightGlobals.FindVessel(id) is Vessel vessel && vessel != null && vessel.loaded;
+            if (boardedVesselId == Guid.Empty || !HighLogic.LoadedSceneIsFlight || !IsHere(kerbalVesselId) || !IsHere(boardedVesselId)) return false;
+
+            RemovedVessels.TryAdd(kerbalVesselId, LunaNetworkTime.UtcNow);
+            _boarding[kerbalVesselId] = new KeyValuePair<Guid, float>(boardedVesselId, Time.realtimeSinceStartup + WaitForBoardedVessel);
+            return true;
+        }
+
+        /// <summary>
+        /// The vessel is a kerbal who is gone in a moment
+        /// </summary>
+        public bool IsBoarding(Guid vesselId) => _boarding.ContainsKey(vesselId);
+
+        /// <summary>
+        /// Call it before a vessel is loaded: the kerbals in it who boarded it are no longer outside
+        /// </summary>
+        public void KerbalsAreAboard(ProtoVessel vessel)
+        {
+            if (_boarding.Count == 0) return;
+
+            var crew = new HashSet<string>(vessel.protoPartSnapshots.SelectMany(p => p.protoCrewNames));
+            FinishBoarding((kerbalVessel, wait) => wait.Key == vessel.vesselID &&
+                                                  FlightGlobals.FindVessel(kerbalVessel)?.GetVesselCrew().Any(k => crew.Contains(k.name)) == true);
+        }
+
+        private void RemoveLateBoarders()
+        {
+            if (_boarding.Count > 0) FinishBoarding((_, wait) => Time.realtimeSinceStartup > wait.Value);
+        }
+
+        private void FinishBoarding(Func<Guid, KeyValuePair<Guid, float>, bool> isOver)
+        {
+            foreach (var kerbalVessel in _boarding.Where(b => isOver(b.Key, b.Value)).Select(b => b.Key).ToList())
+            {
+                _boarding.Remove(kerbalVessel);
+                KillVessel(kerbalVessel, true, "The kerbal boarded a vessel");
+            }
         }
 
         /// <summary>

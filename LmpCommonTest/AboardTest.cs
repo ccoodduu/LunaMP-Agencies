@@ -3,6 +3,7 @@ using LmpCommon.Aboard;
 using LmpCommon.Message;
 using LmpCommon.Message.Client;
 using LmpCommon.Message.Data.Aboard;
+using LmpCommon.Message.Data.Vessel;
 using LmpCommon.Message.Interface;
 using LmpCommon.Message.Server;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -262,6 +263,20 @@ namespace LmpCommonTest
             var received = (AboardHatchMsgData)OverTheWire(factory.CreateNew<AboardSrvMsg>(hatch), factory).Data;
             Assert.AreEqual((hatch.VesselId, "Pilot", 4000000000u, 2, true),
                 (received.VesselId, received.PlayerName, received.PartFlightId, received.Index, received.Open));
+        }
+
+        [TestMethod]
+        public void TheOthersHearWhichVesselAKerbalBoarded()
+        {
+            var factory = new ServerMessageFactory();
+            var removal = factory.CreateNewMessageData<VesselRemoveMsgData>();
+            removal.VesselId = Guid.NewGuid();
+            removal.AddToKillList = true;
+            removal.Reason = "Kerbal boarded vessel";
+            removal.BoardedVesselId = Guid.NewGuid();
+            var received = (VesselRemoveMsgData)OverTheWire(factory.CreateNew<VesselSrvMsg>(removal), factory).Data;
+            Assert.AreEqual((removal.VesselId, true, "Kerbal boarded vessel", removal.BoardedVesselId),
+                (received.VesselId, received.AddToKillList, received.Reason, received.BoardedVesselId));
         }
 
         private static IMessageBase OverTheWire(IMessageBase message, LmpCommon.Message.Base.FactoryBase factory)

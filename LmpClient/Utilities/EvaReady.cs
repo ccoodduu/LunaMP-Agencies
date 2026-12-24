@@ -1,4 +1,5 @@
 ﻿using LmpClient.Events;
+using LmpClient.Extensions;
 using System.Collections;
 
 namespace LmpClient.Utilities
@@ -15,11 +16,11 @@ namespace LmpClient.Utilities
 
         private static IEnumerator OnCrewEvaReady(KerbalEVA eva)
         {
-            while (eva != null && !eva.Ready)
+            while (eva != null && !(eva.Ready && eva.vessel.orbitDriver.Ready()))
             {
                 yield return null;
             }
-            if (eva != null && eva.Ready)
+            if (eva != null)
             {
                 EvaEvent.onCrewEvaReady.Fire(eva.vessel);
             }

@@ -4,6 +4,7 @@ using LmpClient.Systems.Aboard;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.VesselPositionSys;
+using LmpClient.Systems.VesselRemoveSys;
 using LmpClient.Utilities;
 using System;
 using System.Collections.Generic;
@@ -709,7 +710,8 @@ namespace LmpClient.VesselUtilities
             if (HighLogic.CurrentGame?.flightState == null)
                 return VesselLoadOutcome.Failed;
 
-            CrewSeats.KeepOutside(vesselProto);
+            VesselRemoveSystem.Singleton.KerbalsAreAboard(vesselProto);
+            var isSeenOutside = CrewSeats.KeepOutside(vesselProto);
 
             var reloadingOwnVessel = FlightGlobals.ActiveVessel && vesselProto.vesselID == FlightGlobals.ActiveVessel.id;
             var hadExistingVessel = false;
@@ -831,6 +833,9 @@ namespace LmpClient.VesselUtilities
                 LunaLog.Log($"[LMP]: Protovessel {vesselProto.vesselID} has an invalid orbit");
                 return VesselLoadOutcome.Failed;
             }
+
+            // KSP would do that a frame later. The kerbal would be nowhere in between.
+            if (isSeenOutside) vesselProto.vesselRef.Load();
 
             if (reloadingOwnVessel)
             {

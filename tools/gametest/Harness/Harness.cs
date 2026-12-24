@@ -111,6 +111,7 @@ namespace LmpTestHarness
             _verbs["lateanswer"] = DockingFaults.LateAnswer;
             _verbs["pilot"] = a => LockSystem.LockQuery.GetControlLockOwner(new Guid(a[0]));
             _verbs["dockingfault"] = DockingFaults.Waiting;
+            _verbs["deaf"] = SlowNews.Deaf;
             _verbs["freeiva"] = FreeIvaCommands.Run;
             _verbs["walk"] = _ => { Lmp("KscWalk.KscWalkSystem", "StartWalk"); return null; };
             _verbs["window"] = a => { MainSystem.ToolbarShowGui = bool.Parse(a[0]); return null; };
@@ -120,11 +121,15 @@ namespace LmpTestHarness
             _verbs["tohatch"] = AboardCommands.ToHatch;
             _verbs["board"] = AboardCommands.Board;
             _verbs["experiment"] = _ => AboardCommands.Experiment();
+            _verbs["stow"] = AboardCommands.Stow;
+            _verbs["cargo"] = AboardCommands.Cargo;
             _verbs["plan"] = AboardCommands.Plan;
             _verbs["namesake"] = AboardCommands.Namesake;
             _verbs["seat"] = AboardCommands.Seat;
             _verbs["decouple"] = AboardCommands.Decouple;
             _verbs["rebuild"] = _ => AboardCommands.Rebuild();
+            _verbs["follow"] = PassageRecorder.Follow;
+            _verbs["followed"] = _ => PassageRecorder.Followed();
             _verbs["agency"] = _ => AgencyCommands.State();
             _verbs["share"] = AgencyCommands.ShareCraft;
             _verbs["agencysend"] = AgencyCommands.Send;
@@ -180,6 +185,7 @@ namespace LmpTestHarness
         public void Update()
         {
             EvaRecorder.Record();
+            SlowNews.Update();
             ClockCommands.HangIfAsked();
 #if VOICE
             VoiceCommands.CountFrame();
@@ -370,6 +376,8 @@ namespace LmpTestHarness
         private static object Eva(string[] args)
         {
             var part = FlightGlobals.ActiveVessel.parts.First(p => p.airlock != null && p.protoModuleCrew.Any(k => args.Length == 0 || k.name == args[0]));
+            // As KSP's button does. The camera inside hangs on the body, which is gone after this.
+            if (CameraManager.Instance.currentCameraMode == CameraManager.CameraMode.IVA) CameraManager.Instance.SetCameraFlight();
             var eva = FlightEVA.fetch.spawnEVA(args.Length == 0 ? part.protoModuleCrew[0] : part.protoModuleCrew.Find(k => k.name == args[0]), part, part.airlock, true);
             if (eva == null) throw new InvalidOperationException("KSP refused the EVA");
             return eva.vessel.id.ToString();
@@ -628,6 +636,19 @@ namespace LmpTestHarness
         {
             private static void Postfix(KeyBinding __instance, ref bool __result) =>
                 __result |= Held.TryGetValue(__instance, out var hold) && Time.frameCount == hold.FirstFrame;
+        }
+
+        [HarmonyPatch(typeof(KeyBinding), nameof(KeyBinding.GetKeyUp))]
+        private static class ReleasedKeys
+        {
+            private static readonly Dictionary<KeyBinding, (int Pressed, int Released)> Released = new Dictionary<KeyBinding, (int, int)>();
+
+            private static void Postfix(KeyBinding __instance, ref bool __result)
+            {
+                if (!Held.TryGetValue(__instance, out var hold) || Time.unscaledTime < hold.Until) return;
+                if (!Released.TryGetValue(__instance, out var last) || last.Pressed != hold.FirstFrame) Released[__instance] = last = (hold.FirstFrame, Time.frameCount);
+                __result |= last.Released == Time.frameCount;
+            }
         }
     }
 }

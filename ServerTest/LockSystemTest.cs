@@ -87,6 +87,22 @@ namespace ServerTest
         }
 
         /// <summary>
+        /// A kerbal goes outside, and the game of the pilot asks for the new vessel while the locks of the other player are on the way.
+        /// </summary>
+        [TestMethod]
+        public void TestWhoFliesAVesselAlsoUpdatesIt()
+        {
+            foreach (var type in new[] { LockType.UnloadedUpdate, LockType.Control })
+                Assert.IsTrue(LockSystem.AcquireLock(new LockDefinition(type, _player1, _vessel1), false, out _));
+            Assert.IsFalse(LockSystem.AcquireLock(new LockDefinition(LockType.Update, _player2, _vessel1), false, out _));
+            Assert.IsFalse(LockSystem.AcquireLock(new LockDefinition(LockType.UnloadedUpdate, _player2, _vessel1), true, out _));
+            Assert.IsTrue(LockSystem.AcquireLock(new LockDefinition(LockType.Update, _player1, _vessel1), true, out _));
+
+            LockSystem.ReleaseLock(new LockDefinition(LockType.Control, _player1, _vessel1));
+            Assert.IsTrue(LockSystem.AcquireLock(new LockDefinition(LockType.UnloadedUpdate, _player2, _vessel1), true, out _));
+        }
+
+        /// <summary>
         /// /listlocks does not know a type of lock that somebody adds and forgets here.
         /// </summary>
         [TestMethod]
