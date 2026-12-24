@@ -8,6 +8,9 @@ Newest first. One entry per work session.
   the new vessel could be there twice for the other player, and while an agency had not yet answered a docking request, the magnets already pulled the
   ships together, so that they could end up inside each other and break. Both are fixed (`undock_at_once`, `guests`: 5 of 16 runs failed before, 12 of 12
   pass now).
+- Two players who pressed *Walk around* at the same moment could get the same kerbal, because the server never refused a second player's lock on one. And
+  opening a bought or paid design from the space center brought back craft that were gone already, and a career would have been paid for them. Both are
+  fixed (server test, `pad_is_free_again`).
 - KSP's maneuver tool stops a calculation by ending its thread, also when the calculation is over long ago and somebody else works in that thread. In all
   runs it ended three connection attempts, and it could hit the message of another player as well. LMP mends the tool now (`stolen_thread`, which forces
   the fault and fails without the fix).
