@@ -17,7 +17,11 @@ namespace LmpClient.Systems.KerbalSys
         public static void Claim(VesselCrewManifest crew)
         {
             if (crew == null) return;
-            foreach (var kerbal in crew.GetAllCrew(false)) LockSystem.Singleton.AcquireKerbalLock(kerbal.name);
+            foreach (var kerbal in crew.GetAllCrew(false))
+            {
+                LunaLog.Log($"[LMP]: {kerbal.name} is to launch");
+                LockSystem.Singleton.AcquireKerbalLock(kerbal.name);
+            }
         }
 
         /// <summary>
