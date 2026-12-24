@@ -89,13 +89,30 @@ namespace LmpClient.Network
             Config.EnableMessageType(NetIncomingMessageType.DebugMessage);
             //Config.EnableMessageType(NetIncomingMessageType.VerboseDebugMessage);
 #endif
-            if (!Socket.OSSupportsIPv6)
+            if (!CanUseIPv6())
             {
                 // Support crazy people who completely disable IPv6 on the OS despite major OS manufacturers telling them otherwise
                 Config.LocalAddress = IPAddress.Any;
                 Config.DualStack = false;
             }
             ClientConnection = new NetClient(Config.Clone());
+        }
+
+        /// <summary>
+        /// Mono can report IPv6 support on a machine that refuses the socket, for example when the kernel has it turned off
+        /// </summary>
+        private static bool CanUseIPv6()
+        {
+            if (!Socket.OSSupportsIPv6) return false;
+            try
+            {
+                using (new Socket(AddressFamily.InterNetworkV6, SocketType.Dgram, ProtocolType.Udp))
+                    return true;
+            }
+            catch (SocketException)
+            {
+                return false;
+            }
         }
 
         public static void ResetNetworkSystem()
