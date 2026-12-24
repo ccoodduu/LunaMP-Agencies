@@ -3901,13 +3901,20 @@ def three_vessels(all_vessels):
 
 
 def compare_places(games, what, times=4, limit=1):
-    """Compares how far all vessels are from each other. Returns what each player measured."""
+    """Compares how far all vessels are from each other. Returns what each player measured. The clock of a slow game is behind the others for a
+    while, so it goes on until the games have measured at the same game time."""
     seen = {game.name: [] for game in games}
-    for _ in range(times):
-        for game in games:
-            seen[game.name].append(game.send("distances"))
     first = games[0].name
-    worst = {game.name: max(differences(seen[game.name], seen[first]))[0] for game in games[1:]}
+    for tries in range(times, times + 20):
+        while len(seen[first]) < tries:
+            for game in games:
+                seen[game.name].append(game.send("distances"))
+        differ = {game.name: differences(seen[game.name], seen[first]) for game in games[1:]}
+        if all(differ.values()):
+            break
+    else:
+        raise AssertionError(f"the clocks of the games are too far apart: { {name: (m[0]['ut'], m[-1]['ut']) for name, m in seen.items()} }")
+    worst = {name: max(found)[0] for name, found in differ.items()}
     print(f"     {what}: the distances differ from {first}'s by at most {', '.join(f'{off:.2f} m for {name}' for name, off in worst.items())}")
     if max(worst.values()) > limit:
         raise AssertionError(f"the players do not see the vessels in the same places: {seen}")
