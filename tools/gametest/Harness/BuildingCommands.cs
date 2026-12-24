@@ -95,7 +95,7 @@ namespace LmpTestHarness
                 if (args[1] == "repair" && part.IsDestroyed) part.Repair();
                 if (args[1] == "destroy") part.Demolish();
             }
-            return parts.All(part => part.IsIntact);
+            return parts.All(part => part.IsIntact) ? "whole" : parts.Any(part => part.IsDestroyed) ? "ruin" : "changing";
         }
 
         /// <summary>

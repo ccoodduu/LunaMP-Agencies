@@ -5113,17 +5113,22 @@ def leave_buildings(games):
         wait(f"{visitor.name} has the kerbal", 30, lambda: active(visitor)["control"] == name and not active(visitor)["packed"], visitor)
     print("     who loses the connection inside goes on with the same kerbal", flush=True)
 
+    def becomes(state):
+        for game in games:
+            wait(f"{game.name} sees the building as {state}", 60, lambda: game.send("demolish", "AstronautComplex", "look") == state, game)
+
     visitor.send("demolish", "AstronautComplex", "destroy")
+    becomes("ruin")  # nobody can stand on rubble that still falls, and KSP does not repair it
     for game in games:
-        go_to_door(game, "AstronautComplex", meters=3.5)
+        go_to_door(game, "AstronautComplex", meters=3)
         text = no_entry(game, "AstronautComplex")
         game.send("hold", "EVA_Use", 0.1)
         time.sleep(2)
         if "destroyed" not in text or game.send("buildings")["here"] != "None":
             raise AssertionError(f"{game.name} enters a ruin: {text}, {game.send('buildings')}")
         print(f"     {game.name}: {text}", flush=True)
-    wait("the building is repaired", 90, lambda: visitor.send("demolish", "AstronautComplex", "repair"), visitor)  # KSP lets it fall down first
-    wait(f"{watcher.name} sees that", 30, lambda: watcher.send("demolish", "AstronautComplex", "look"), watcher)
+    visitor.send("demolish", "AstronautComplex", "repair")
+    becomes("whole")
 
 
 def while_in_vab(games):
