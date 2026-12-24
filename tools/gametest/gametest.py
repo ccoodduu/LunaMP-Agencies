@@ -3268,7 +3268,8 @@ def paid_seat(games):
         driver.send("sitdown", rover)
         driver.until("sits on the rover", 20, lambda s: active(driver)["id"] == rover)
         time.sleep(15)  # LMP sends the rover again now and then
-        dropped = [line for line in server.log.read_text(errors="replace").splitlines() if "Dropped vessel" in line or "registration rejected" in line]
+        dropped = [line for line in server.log.read_text(errors="replace").splitlines() if rover in line or kerbal in line]
+        dropped = [line for line in dropped if "Dropped vessel" in line or "registration rejected" in line]
         driver.send("recover")
         driver.until("space center", 60, in_space_center)
         wait("the recovered rover is gone on the server", 30, lambda: not list(server.data.rglob(f"{rover}.txt")), driver)
