@@ -7329,6 +7329,30 @@ def come_aboard(games):
         reads(friend, "You fly now")
 
 
+def fly_along_apart(games):
+    """Two agencies: B can watch the flight of A as from the tracking station, but is no kerbal, gets no invitation, and changes nothing aboard. Needs
+    --preset bases."""
+    pilot, friend = games
+    with safety_bubble(games, 100):
+        to_space_center(friend)
+        in_the_vab(pilot)
+        time.sleep(3)
+        if friend.send("rides")["flights"] or pilot.send("rides")["canInvite"]:
+            raise AssertionError(f"rivals can invite each other: {friend.send('rides')}, {pilot.send('rides')}")
+        launch(pilot, SHIP, "LaunchPad", 1)
+        ship, crew = active(pilot)["id"], active(pilot)["crew"]
+        joins(friend, pilot, ship)
+        arrives_aboard(friend, ship)
+        reads(friend, "You only watch")
+        time.sleep(7)
+        for game in games:
+            if active(game)["crew"] != crew:
+                raise AssertionError(f"the crew was {crew} and is {active(game)['crew']} for {game.name}")
+        if (own := friend.send("aboard")["own"]) or pilot.send("rides")["questions"]:
+            raise AssertionError(f"{friend.name} is {own}, and {pilot.name} is asked {pilot.send('rides')['questions']}")
+        leaves_ship(friend)
+
+
 @players(3)
 def three_fly_along(games):
     """Two friends press the button at the same moment. One kerbal without a player is aboard, and one more seat is free: each gets one of them. Then
@@ -7551,7 +7575,7 @@ SCENARIOS = {f.__name__: f for f in (
     mission_control, build_together, build_large, own_sites, pad_in_use, pad_is_free_again, host_updates, voice, voice_aboard, voice_agencies, hatch,
     three_hatch, experiments, board_docked, board_docked_to, board_refused, board_dropped, roles, revert_to_editor,
     revert_to_launch, revert_beside, revert_with_tooling, doors, buildings, buildings_unpaid, leave_buildings, while_in_vab,
-    stolen_thread, languages, danish, danish_together, danish_agencies, fly_along, fly_along_home, come_aboard, three_fly_along)}
+    stolen_thread, languages, danish, danish_together, danish_agencies, fly_along, fly_along_home, come_aboard, three_fly_along, fly_along_apart)}
 
 
 def needed_players(name):
