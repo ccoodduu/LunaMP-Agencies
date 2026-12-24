@@ -18,6 +18,12 @@ namespace LmpCommon.Quicksave
         /// </summary>
         public const string Farewell = "The server goes back to ";
 
+        /// <summary>
+        /// The game and the server know so many launches of each player. After a revert somebody can sit in an older flight again, and the
+        /// last launch may have been refused.
+        /// </summary>
+        public const int KnownLaunches = 3;
+
         public int Revision;
         public GoBackState State;
         public int Id;

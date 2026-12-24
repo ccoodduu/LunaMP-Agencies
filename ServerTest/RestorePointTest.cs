@@ -106,13 +106,16 @@ namespace ServerTest
         }
 
         [TestMethod]
-        public void OnlyTheLastLaunchOfEachPlayerStaysForADay()
+        public void TheLastLaunchesOfEachPlayerStayForADay()
         {
             RestorePoint Launch(double hoursAgo, string player, string craft = "Kerbal X") => Point(Now.AddHours(-hoursAgo), RestorePoint.LaunchOf(craft, player));
             var auto = Point(Now.AddHours(-30));
-            var points = new[] { Launch(0, "Anna"), Launch(0.1, "Anna", "Big by Bob"), Launch(3, "Bob"), Launch(4, "Bob"), Launch(29, "Cilla"), auto };
-            Assert.AreEqual(("(launch of Big by Bob by Anna)", "Anna", true, false), (points[1].Label, points[1].Player, points[1].IsLaunch, points[1].IsQuicksave));
-            CollectionAssert.AreEquivalent(new[] { points[1], points[3], points[4] }, RestorePoint.Expired(points, Now).ToArray(), "and they do not count as the last point of a day");
+            var points = new[]
+            {
+                Launch(0, "Anna"), Launch(0.1, "Anna"), Launch(0.2, "Anna"), Launch(0.3, "Anna", "Big by Bob"), Launch(3, "Bob"), Launch(4, "Bob"), Launch(29, "Cilla"), auto
+            };
+            Assert.AreEqual(("(launch of Big by Bob by Anna)", "Anna", true, false), (points[3].Label, points[3].Player, points[3].IsLaunch, points[3].IsQuicksave));
+            CollectionAssert.AreEquivalent(new[] { points[3], points[6] }, RestorePoint.Expired(points, Now).ToArray(), "and they do not count as the last point of a day");
             Assert.AreEqual("(launch of a craft by Anna)", Launch(0, "Anna", "???").Label);
         }
 

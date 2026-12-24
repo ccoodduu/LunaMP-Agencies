@@ -1,3 +1,4 @@
+using LmpCommon.Quicksave;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -72,7 +73,7 @@ namespace Server.RestorePoints
         /// hour for a day, and the last one of each day for a month: the end of an evening is what somebody wants back.
         /// Of the quicksaves only the last ones stay. What somebody left by going back stays for a week, because a player who was not
         /// there may miss it only the next time they all meet. A revert happens often and only with everybody there, so that stays for two hours.
-        /// Of the launches only the last one of each player is of use.
+        /// Of the launches only those that the game of the player remembers are of use.
         /// </summary>
         public static IEnumerable<RestorePoint> Expired(IEnumerable<RestorePoint> points, DateTime now)
         {
@@ -80,7 +81,7 @@ namespace Server.RestorePoints
             var made = byServer.Where(p => !p.IsQuicksave && !p.IsLaunch && p.Reason != BeforeGoingBack && p.Reason != BeforeReverting).ToArray();
             var lastOfHour = made.GroupBy(p => p.Time.Date.AddHours(p.Time.Hour)).Select(g => g.First()).ToHashSet();
             var lastOfDay = made.GroupBy(p => p.Time.Date).Select(g => g.First()).ToHashSet();
-            var lastLaunches = byServer.Where(p => p.IsLaunch && now - p.Time <= KeepLaunches).GroupBy(p => p.Player).Select(g => g.First()).ToHashSet();
+            var lastLaunches = byServer.Where(p => p.IsLaunch && now - p.Time <= KeepLaunches).GroupBy(p => p.Player).SelectMany(g => g.Take(GoBackInfo.KnownLaunches)).ToHashSet();
             return byServer.Where(p => p.IsQuicksave).Skip(KeepQuicksaves)
                 .Concat(byServer.Where(p => p.Reason == BeforeGoingBack && now - p.Time > KeepBeforeGoingBack || p.Reason == BeforeReverting && now - p.Time > KeepAll))
                 .Concat(byServer.Where(p => p.IsLaunch && !lastLaunches.Contains(p))).Concat(made.Where(p => now - p.Time > KeepAll
