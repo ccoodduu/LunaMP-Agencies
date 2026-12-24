@@ -147,6 +147,8 @@ namespace LmpTestHarness
             _verbs["look"] = Look;
             _verbs["aboard"] = _ => AboardCommands.Aboard();
             _verbs["control"] = AboardCommands.Control;
+            _verbs["flyalong"] = RideCommands.Run;
+            _verbs["rides"] = _ => RideCommands.State();
             _verbs["tohatch"] = AboardCommands.ToHatch;
             _verbs["menu"] = RoleCommands.Menu;
             _verbs["upgradeall"] = AgencyCommands.UpgradeBuildings;
@@ -178,7 +180,7 @@ namespace LmpTestHarness
             _verbs["createagency"] = AgencyCommands.Create;
             _verbs["joinagency"] = AgencyCommands.Join;
             _verbs["acceptjoin"] = _ => AgencyCommands.AcceptJoin();
-            _verbs["editor"] = _ => DlcCommands.Editor();
+            _verbs["editor"] = DlcCommands.Editor;
             EditorCommands.Register(_verbs);
             _verbs["click"] = a => MouseCommands.Click(this, string.Join(" ", a));
             _verbs["clicked"] = _ => MouseCommands.State;
@@ -289,7 +291,7 @@ namespace LmpTestHarness
 
         /// <summary>The script asks these again and again, so the log does not tell when.</summary>
         private static readonly HashSet<string> Questions = new HashSet<string> { "dump", "status", "clock", "ports", "seated", "distance", "distances",
-            "tracked", "aboard", "agency", "ground", "logbook", "freeiva", "acceptdocking" };
+            "tracked", "aboard", "rides", "agency", "ground", "logbook", "freeiva", "acceptdocking" };
 
         private static Dictionary<string, object> Status() => new Dictionary<string, object>
         {

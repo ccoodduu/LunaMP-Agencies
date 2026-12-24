@@ -7,6 +7,8 @@ using Server.Agency;
 using Server.Client;
 using Server.Context;
 using Server.Server;
+using Server.Settings.Structures;
+using Server.Utilities;
 using System;
 using System.Linq;
 
@@ -18,6 +20,7 @@ namespace Server.System
     public class AboardSystem
     {
         private static readonly AboardRegister Register = new AboardRegister();
+        private static readonly ChangeLimit Invitations = new ChangeLimit(1, TimeSpan.FromSeconds(3));
 
         public static void HandleState(ClientStructure client, AboardStateMsgData state)
         {
@@ -93,6 +96,42 @@ namespace Server.System
             var receiver = pilot != client.PlayerName ? pilot : PlayerWith(order.Kind == OrderKind.Target ? AboardRole.Navigator : AboardRole.Engineer);
             if (receiver != null && ClientRetriever.GetClientByName(receiver) is ClientStructure other) MessageQueuer.SendToClient<AboardSrvMsg>(other, order);
         }
+
+        /// <summary>
+        /// The game of the pilot decides who comes aboard, so this only brings the news to those who share kerbals and vessels.
+        /// </summary>
+        public static void HandleRide(ClientStructure client, AboardRideMsgData ride)
+        {
+            if (ride.Kind == RideKind.Invite)
+            {
+                lock (Invitations)
+                    if (!Invitations.Allows(client.PlayerName, DateTime.UtcNow)) return;
+                foreach (var friend in ServerContext.Clients.Values.Where(c => c != client && c.Authenticated && AreTogether(client, c) && !IsAboard(c.PlayerName, ride.VesselId)))
+                    MessageQueuer.SendToClient<AboardSrvMsg>(friend, ride);
+                return;
+            }
+
+            var other = ClientRetriever.GetClientByName(ride.OtherPlayer);
+            var arrives = other != null && AreTogether(client, other);
+            if (ride.Kind == RideKind.Ask && (!arrives || !LockSystem.LockQuery.ControlLockBelongsToPlayer(ride.VesselId, other.PlayerName)))
+            {
+                var refusal = ServerContext.ServerMessageFactory.CreateNewMessageData<AboardRideMsgData>();
+                refusal.Kind = RideKind.Refuse;
+                refusal.Refusal = RideRefusal.NobodyFlies;
+                refusal.VesselId = ride.VesselId;
+                refusal.PlayerName = ride.OtherPlayer;
+                refusal.OtherPlayer = client.PlayerName;
+                refusal.KerbalName = refusal.CraftName = string.Empty;
+                MessageQueuer.SendToClient<AboardSrvMsg>(client, refusal);
+            }
+            else if (arrives)
+            {
+                MessageQueuer.SendToClient<AboardSrvMsg>(other, ride);
+            }
+        }
+
+        private static bool AreTogether(ClientStructure one, ClientStructure other) => RidePolicy.AreTogether(one.AgencyId == other.AgencyId,
+            GeneralSettings.SettingsStore.AgencyVesselOwnership, GeneralSettings.SettingsStore.AgencyKerbalsPerAgency);
 
         /// <summary>
         /// Everybody hears of it, also the player who had the role

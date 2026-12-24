@@ -319,6 +319,70 @@ public class AboardTest
     }
 
     /// <summary>
+    /// The game of the pilot decides, so a question reaches the pilot, and the answer the player. When nobody flies the vessel any more, the server says it.
+    /// </summary>
+    [TestMethod]
+    public async Task APlayerAsksToComeAboardAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        var token = deadline.Token;
+        await using var server = await ServerProcess.StartAsync(TestContext, token);
+        await using var pilot = Bot("Pilot");
+        await using var friend = Bot("Friend");
+        await using var aboard = Bot("Aboard");
+        foreach (var bot in new[] { pilot, friend, aboard }) await bot.ConnectAsync(server.Port, token);
+
+        friend.Ride(RideKind.Ask, Station, "Pilot");
+        var answer = await friend.WaitForAsync<RideSnapshot>(_ => true, token);
+        Assert.AreEqual((Station, "Pilot", RideKind.Refuse, RideRefusal.NobodyFlies), (answer.VesselId, answer.Player, answer.Kind, answer.Refusal));
+        friend.Ride(RideKind.Ask, Station, "Somebody who left");
+        await friend.WaitForAsync<RideSnapshot>(s => s.Player == "Somebody who left" && s.Refusal == RideRefusal.NobodyFlies, token);
+
+        pilot.AcquireControl(Station);
+        await friend.WaitForAsync<ControlSnapshot>(s => s.Granted && s.Player == "Pilot", token);
+        friend.Ride(RideKind.Ask, Station, "Pilot", player: "Aboard");
+        friend.Ride(RideKind.Ask, Station, "Pilot", "Bill Kerman");
+        var question = await pilot.WaitForAsync<RideSnapshot>(_ => true, token);
+        Assert.AreEqual(("Friend", RideKind.Ask, "Bill Kerman"), (question.Player, question.Kind, question.Kerbal), "nobody asks for somebody else");
+        pilot.Ride(RideKind.Welcome, Station, "Friend", "Bill Kerman");
+        answer = await friend.WaitForAsync<RideSnapshot>(_ => true, token);
+        Assert.AreEqual(("Pilot", RideKind.Welcome, "Bill Kerman"), (answer.Player, answer.Kind, answer.Kerbal));
+
+        // Who is aboard already needs no invitation, and a flood of them reaches nobody.
+        await RepeatUntilSeenAsync(pilot, s => s.Player == "Aboard", token, () => pilot.SendAboard(Station, string.Empty, 0), () => aboard.SendAboard(Station, string.Empty, 0));
+        for (var i = 0; i < 5; i++) pilot.Ride(RideKind.Invite, Station, craft: "Mun Lander " + i);
+        friend.Ride(RideKind.NotNow, Station, "Pilot");
+        await pilot.WaitForAsync<RideSnapshot>(s => s.Player == "Friend" && s.Kind == RideKind.NotNow, token);
+        Assert.AreEqual("Mun Lander 0", (await friend.WaitForAsync<RideSnapshot>(_ => true, token)).Craft);
+        aboard.Ride(RideKind.GetOut, Station, "Pilot");
+        await pilot.WaitForAsync<RideSnapshot>(s => s.Player == "Aboard" && s.Kind == RideKind.GetOut, token);
+        Assert.IsFalse(friend.Unread.Concat(aboard.Unread).Any(s => s is RideSnapshot));
+    }
+
+    [TestMethod]
+    public async Task NobodyComesAboardAVesselOfAnotherAgencyAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        var token = deadline.Token;
+        await using var server = await ServerProcess.StartAsync(TestContext, token, settings => settings.AgencyVesselOwnership = true);
+        await using var owner = Bot("Owner");
+        await using var guest = Bot("Guest");
+        await owner.ConnectAsync(server.Port, token);
+        await guest.ConnectAsync(server.Port, token);
+        var vessel = Guid.NewGuid();
+        owner.UploadVessel(vessel, AgencyVesselOwnershipTest.FixtureVessel(vessel, "Rocket of the owner", 1001));
+        await guest.WaitForAsync<OwnershipMapSnapshot>(s => s.Records.Any(r => r.VesselId == vessel), token);
+        owner.AcquireControl(vessel);
+        await guest.WaitForAsync<ControlSnapshot>(s => s.Granted && s.Player == "Owner", token);
+
+        owner.Ride(RideKind.Invite, vessel, craft: "Rocket of the owner");
+        guest.Ride(RideKind.Ask, vessel, "Owner");
+        var answer = await guest.WaitForAsync<RideSnapshot>(_ => true, token);
+        Assert.AreEqual((RideKind.Refuse, RideRefusal.NobodyFlies), (answer.Kind, answer.Refusal));
+        Assert.IsFalse(owner.Unread.Any(s => s is RideSnapshot));
+    }
+
+    /// <summary>
     /// The messages can get lost and the server forgets those from before the receiver came aboard, so the client also repeats them.
     /// </summary>
     private static async Task<AboardSnapshot> RepeatUntilSeenAsync(BotClient by, Func<AboardSnapshot, bool> what, CancellationToken token, params Action[] send)

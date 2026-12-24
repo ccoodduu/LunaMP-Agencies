@@ -223,6 +223,29 @@ namespace LmpClient.Systems.Aboard
             Vessel.CrewWasModified(vessel);
         }
 
+        /// <summary>
+        /// A kerbal from the astronaut complex takes a free seat, in the part of the other kerbal if possible.
+        /// </summary>
+        public static bool Board(Vessel vessel, ProtoCrewMember kerbal, string beside)
+        {
+            var part = vessel.parts.Where(p => p.protoModuleCrew.Count < p.CrewCapacity).OrderByDescending(p => p.protoModuleCrew.Any(k => k.name == beside)).FirstOrDefault();
+            if (!Enter(part, kerbal, null)) return false;
+
+            LunaLog.Log($"[LMP]: {kerbal.name} came aboard {vessel.vesselName} at the space center");
+            Vessel.CrewWasModified(vessel);
+            return true;
+        }
+
+        public static void GoHome(Vessel vessel, ProtoCrewMember kerbal)
+        {
+            LunaLog.Log($"[LMP]: {kerbal.name} got out of {vessel.vesselName} before the launch");
+            StandUp(kerbal);
+            // KSP makes the kerbal available with this, and the others hear of it.
+            PartOf(vessel, kerbal)?.RemoveCrewmember(kerbal);
+            SitDown(kerbal, null, null);
+            Vessel.CrewWasModified(vessel);
+        }
+
         public static Part FindPart(Vessel vessel, uint flightId) => vessel.parts.FirstOrDefault(p => p.flightID == flightId);
 
         public static CrewSeat Of(Vessel vessel, string kerbalName) =>

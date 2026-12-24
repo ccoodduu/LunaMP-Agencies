@@ -48,6 +48,7 @@ namespace LmpClient.Windows.Status
             DrawTopButtons();
             DrawSubspaces();
             DrawSharedEditor();
+            DrawBoarding();
 #if DEBUG
             DrawDebugSection();
 #endif
@@ -105,6 +106,36 @@ namespace LmpClient.Windows.Status
                 if (!SharedEditorSystem.IsInSameEditor(craft)) GUILayout.Label(craft.Sph ? Text.InSph : Text.InVab);
                 else if (GUILayout.Button(Text.JoinCraft)) editor.Join(craft);
                 GUILayout.EndHorizontal();
+            }
+        }
+
+        private static void DrawBoarding()
+        {
+            var text = LocalizationContainer.FlyAlongText;
+            var boarding = AboardSystem.Singleton.Boarding;
+            if (HighLogic.LoadedSceneIsEditor || AboardSystem.Singleton.IsPilot)
+            {
+                GUI.enabled = boarding.CanInvite;
+                if (GUILayout.Button(new GUIContent(text.Invite, text.InviteTooltip))) boarding.Invite();
+                GUI.enabled = true;
+            }
+            else if (FlyAlong.IsPassenger && GUILayout.Button(new GUIContent(text.Leave, text.LeaveTooltip)))
+            {
+                AboardSystem.Singleton.FlyAlong.Leave();
+            }
+        }
+
+        private static void DrawFlyAlongButton(string playerName)
+        {
+            var text = LocalizationContainer.FlyAlongText;
+            var flyAlong = AboardSystem.Singleton.FlyAlong;
+            if (flyAlong.With == playerName)
+            {
+                if (GUILayout.Button(text.Cancel)) flyAlong.Cancel();
+            }
+            else if (flyAlong.With == null && flyAlong.Flights.ContainsKey(playerName) && GUILayout.Button(new GUIContent(text.Button, text.ButtonTooltip)))
+            {
+                flyAlong.Join(playerName);
             }
         }
 
@@ -254,6 +285,7 @@ namespace LmpClient.Windows.Status
             GUILayout.Label(playerStatus.PlayerName, entry.Style);
             GUILayout.FlexibleSpace();
             DrawControlButton(playerStatus.PlayerName);
+            DrawFlyAlongButton(playerStatus.PlayerName);
             GUILayout.Label(playerStatus.Building == KscBuilding.None ? playerStatus.DisplayText : LocalizationContainer.BuildingsText.In(playerStatus.Building), _stateTextStyle);
             GUILayout.EndHorizontal();
             DrawRoles(playerStatus.PlayerName);

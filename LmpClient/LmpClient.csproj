@@ -325,6 +325,7 @@
     <Compile Include="Localization\Structures\MarkersWindowText.cs" />
     <Compile Include="Localization\Structures\MissionControlWindowText.cs" />
     <Compile Include="Localization\Structures\AboardText.cs" />
+    <Compile Include="Localization\Structures\FlyAlongText.cs" />
     <Compile Include="Localization\Structures\WarpTogetherText.cs" />
     <Compile Include="Localization\Structures\GoBackText.cs" />
     <Compile Include="Localization\Structures\SharedEditorText.cs" />
@@ -347,6 +348,8 @@
     <Compile Include="Systems\Aboard\AboardProps.cs" />
     <Compile Include="Systems\Aboard\AboardSystem.cs" />
     <Compile Include="Systems\Aboard\ControlRequests.cs" />
+    <Compile Include="Systems\Aboard\Boarding.cs" />
+    <Compile Include="Systems\Aboard\FlyAlong.cs" />
     <Compile Include="Systems\Aboard\Orders.cs" />
     <Compile Include="Systems\Aboard\RoleControls.cs" />
     <Compile Include="Systems\Aboard\SharedTarget.cs" />
@@ -822,6 +825,7 @@
     <Content Include="Localization\XML\Danish\MarkersWindowText.xml" />
     <Content Include="Localization\XML\Danish\MissionControlWindowText.xml" />
     <Content Include="Localization\XML\Danish\AboardText.xml" />
+    <Content Include="Localization\XML\Danish\FlyAlongText.xml" />
     <Content Include="Localization\XML\Danish\WarpTogetherText.xml" />
     <Content Include="Localization\XML\Danish\GoBackText.xml" />
     <Content Include="Localization\XML\Danish\SharedEditorText.xml" />

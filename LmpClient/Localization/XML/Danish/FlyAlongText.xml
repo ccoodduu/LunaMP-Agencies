@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-16"?>
+
+<FlyAlongText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <Title>Flyv med</Title>
+  <Button>Flyv med</Button>
+  <ButtonTooltip>Gå om bord hos denne spiller. Er spilleren ved at bygge, kommer du med ved opsendelsen</ButtonTooltip>
+  <Cancel>Annuller</Cancel>
+  <Invite>Inviter om bord</Invite>
+  <InviteTooltip>Spørg de andre, om de vil med om bord. Mens du bygger: om de vil med ved opsendelsen</InviteTooltip>
+  <Leave>Forlad fartøjet</Leave>
+  <LeaveTooltip>Tilbage til rumcentret. Er I lettet, bliver din kerbal om bord</LeaveTooltip>
+  <Asked>Du spørger {0}, om du må komme med...</Asked>
+  <PilotDecides>{0} bestemmer, om du må komme om bord...</PilotDecides>
+  <WaitsForLaunch>Du kommer om bord, så snart {0}s fartøj står på Launch Pad eller Runway.</WaitsForLaunch>
+  <NotFlying>{0} flyver ikke længere.</NotFlying>
+  <NobodyNow>{0} tager ikke nogen med lige nu.</NobodyNow>
+  <VesselMissing>Dit spil har ikke {0}s fartøj. Loggen siger, hvorfor det ikke kunne hentes.</VesselMissing>
+  <CannotLeave>Ikke nu: dit fartøj skal stå stille eller være sikkert i rummet, før du forlader det.</CannotLeave>
+  <LeaveCraft>Dit fartøj bliver gemt som "{0}", og det står der stadig, når du kommer tilbage til bygningen.</LeaveCraft>
+  <LeaveCraftForInvitation>Dit eget fartøj bliver gemt først.</LeaveCraftForInvitation>
+  <Go>Afsted</Go>
+  <Stay>Bliv her</Stay>
+  <YouAre>Du er om bord som {1}. {0} flyver.</YouAre>
+  <YouFly>{0} er væk. Nu er det dig, der flyver.</YouFly>
+  <YouWatch>Du følger kun med i {0}s flyvning.</YouWatch>
+  <WatchHasLeft>Du følger kun med: alle kerbals om bord er andre spillere, og ingen kan stige ind, når fartøjet er lettet.</WatchHasLeft>
+  <WatchNoSeat>Du følger kun med: der er ingen ledig plads på {0}s fartøj.</WatchNoSeat>
+  <WatchNoKerbal>Du følger kun med: alle kerbals er i brug. Hyr en i Astronaut Complex.</WatchNoKerbal>
+  <WatchPaidCrew>Du følger kun med: jeres agentur betaler for besætningen før opsendelsen, så ingen kan stige ind nu.</WatchPaidCrew>
+  <Invited>{0} inviterer dig om bord på "{1}".</Invited>
+  <InvitedLater>{0} bygger "{1}" og vil have dig med ved opsendelsen.</InvitedLater>
+  <ComeAboard>Kom om bord</ComeAboard>
+  <NotNow>Ikke nu</NotNow>
+  <InvitationSent>De andre er inviteret om bord.</InvitationSent>
+  <NoRoom>Der er ikke plads til en ven: alle pladser er optaget.</NoRoom>
+  <TooFewSeats>Der er ikke plads til en ven endnu: fartøjet skal have pladser til to.</TooFewSeats>
+  <StaysHere>{0} kommer ikke med.</StaysHere>
+  <ComesLater>{0} kommer med ved opsendelsen.</ComesLater>
+  <WantsToCome>{0} vil gerne om bord.</WantsToCome>
+  <SecondsToAnswer>{0} s til at svare. Uden svar kommer ingen med.</SecondsToAnswer>
+  <TakeAlong>Tag med</TakeAlong>
+  <ComesAboard>{0} kommer om bord som {1}.</ComesAboard>
+  <OnlyWatches>{0} følger kun med. Der er ingen ledig kerbal eller plads.</OnlyWatches>
+  <GotOut>{0} er stået af. {1} er tilbage i Astronaut Complex.</GotOut>
+  <AskMe>Spørg mig, før nogen kommer om bord</AskMe>
+</FlyAlongText>

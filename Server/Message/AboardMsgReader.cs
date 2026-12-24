@@ -28,6 +28,9 @@ namespace Server.Message
                 case AboardOrderMsgData order when order.PlayerName == client.PlayerName:
                     AboardSystem.HandleOrder(client, order);
                     break;
+                case AboardRideMsgData ride when ride.PlayerName == client.PlayerName:
+                    AboardSystem.HandleRide(client, ride);
+                    break;
                 case AboardControlAnswerMsgData answer:
                     AboardSystem.HandleControlAnswer(client, answer);
                     break;
