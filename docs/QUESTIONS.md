@@ -7,7 +7,8 @@ Each open question has the default we work with until it is answered. Answered o
 5. **Who hosts?** **Default:** the server runs on the user's PC.
 7. **Where do updates come from?** LMP offers the latest release of duzos/LunaMP-Agencies in the game, which would not fit our
    server any more. **Default:** it looks at this repository instead, and our builds count from 100, so a server can tell
-   the two apart. There is no release here until one is requested.
+   the two apart. There is no release here until one is requested; everything for it is ready (`RELEASE.md`). **May we make
+   the first release** (public, build 101), so that the game updates itself from then on?
 12. **F9 after somebody else has played?** When a player has played since the quicksave and is not in the game now, only the host can go back.
     **Default:** that also counts for a player who left right after the quicksave.
 13. **How long does the server keep the state from before going back?** **Default:** 7 days, so that a player who was away can still ask for it.

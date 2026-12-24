@@ -358,7 +358,7 @@ namespace ServerTest.Agency
 
             Assert.AreEqual(0, fake.StartCount);
             CollectionAssert.AreEqual(new[] { AgenciesBuild.LatestReleaseApi }, fake.Requested);
-            StringAssert.Contains(ConsoleText(_log), "Unpack its host zip");
+            StringAssert.Contains(ConsoleText(_log), "Update your game first");
         }
 
         [TestMethod]

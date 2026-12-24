@@ -1,4 +1,5 @@
 using LmpAgenciesUpdater;
+using LmpCommon.Hosting;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.Collections.Generic;
@@ -722,6 +723,50 @@ namespace ServerTest.Updater
             Assert.IsFalse(Directory.Exists(o.Extract));
         }
 
+        /// <summary>The host zip has the server in a folder, because people unpack it into the KSP folder.</summary>
+        [TestMethod]
+        public void Server_InAFolderOfThePackage_IsInstalled()
+        {
+            const string folder = "LunaMultiplayerServer";
+            InstallServer();
+            var o = ServerOptions(ServerPayload(3).ToDictionary(e => folder + "/" + e.Key, e => e.Value));
+            AssertRejected(o, UpdateInstaller.Run(o, Exited), "Invalid update package");
+
+            o.Folder = "Other";
+            AssertRejected(o, UpdateInstaller.Run(o, Exited), "missing Other");
+
+            o.Folder = folder;
+            var result = UpdateInstaller.Run(o, Exited);
+
+            Assert.IsTrue(result.Success, result.Message);
+            Assert.AreEqual("new-server-exe", File.ReadAllText(Path.Combine(_bin, "Server.exe")));
+            Assert.AreEqual("added in a new folder", File.ReadAllText(Path.Combine(_bin, "Sub", "Added.txt")));
+            Assert.AreEqual("universe", File.ReadAllText(Path.Combine(_bin, "Universe", "x.txt")));
+            Assert.IsFalse(Directory.Exists(Path.Combine(_bin, folder)));
+        }
+
+        /// <summary>Somebody may start the server while the new one is downloaded. ServerFolder is what the server itself uses.</summary>
+        [TestMethod]
+        public void Server_ThatRuns_IsNotReplaced()
+        {
+            InstallServer();
+            WriteFile(Path.Combine(_bin, "Running", "lock"), "");
+            var before = Snapshot(_bin, excludeTop: "update-staging");
+            var o = ServerOptions(ServerPayload(3));
+
+            Assert.IsTrue(new ServerFolder(_bin).TryTake(out var held));
+            using (held) AssertRejected(o, UpdateInstaller.Run(o, Exited), "A server runs in");
+            AssertSame(before, Snapshot(_bin, excludeTop: "update-staging"), "the server folder");
+
+            var canStartMeanwhile = true;
+            var result = UpdateInstaller.Run(o, Exited, stage =>
+            {
+                if (stage == "server-backed-up") canStartMeanwhile = new ServerFolder(_bin).TryTake(out _);
+            });
+            Assert.IsTrue(result.Success, result.Message);
+            Assert.IsFalse(canStartMeanwhile);
+        }
+
         [DataTestMethod]
         [DataRow("Config/GeneralSettings.xml")]
         [DataRow("config/GeneralSettings.xml")]
@@ -803,6 +848,112 @@ namespace ServerTest.Updater
             AssertSame(before, Snapshot(_bin, excludeTop: "update-staging"), "the server folder");
             Assert.IsFalse(File.Exists(Path.Combine(_bin, "NewLib.dll")), "added files are deleted");
             Assert.IsFalse(Directory.Exists(Path.Combine(_bin, "Sub")), "folders the update created are removed again");
+        }
+
+        // ------------------------------------------------------------------ killed, for example by a power cut
+
+        /// <summary>Runs the installer and then puts everything back to what was on the disk when it reached the point for that time.</summary>
+        private void RunAndKillAt(HelperOptions o, string point, int time = 1)
+        {
+            var killed = _root + "-killed";
+            var reached = 0;
+            UpdateInstaller.Run(o, Exited, stage =>
+            {
+                if (stage != point || ++reached != time) return;
+                foreach (var file in Directory.GetFiles(_root, "*", SearchOption.AllDirectories)) WriteFile(Path.Combine(killed, Rel(_root, file)), File.ReadAllBytes(file));
+            });
+            Assert.IsTrue(reached >= time, $"{point} was reached {reached} times");
+            Directory.Delete(_root, true);
+            Directory.Move(killed, _root);
+        }
+
+        [TestMethod]
+        public void Client_KilledBetweenTheRenames_KeepsTheSettingsAndCanRunAgain()
+        {
+            InstallClient();
+            var o = ClientOptions(ClientPayload(3));
+            var mod = Path.Combine(_gameData, "LunaMultiplayer");
+            var settings = Path.Combine("LunaMultiplayer", "Data", "settings.xml");
+
+            RunAndKillAt(o, UpdateInstaller.FaultClientOldMoved);
+            Assert.IsFalse(Directory.Exists(mod));
+            Assert.IsTrue(File.Exists(Path.Combine(o.Extract, "GameData", settings)), "the copying has to come before the renames, because it takes long");
+            var result = UpdateInstaller.Run(o, Exited);
+
+            Assert.IsTrue(result.Success, result.Message);
+            Assert.AreEqual("new-client-dll", File.ReadAllText(Path.Combine(mod, "Plugins", "LmpClient.dll")));
+            CollectionAssert.AreEqual(SettingsBytes, File.ReadAllBytes(Path.Combine(_gameData, settings)));
+            Assert.AreEqual("custom flag", File.ReadAllText(Path.Combine(mod, "Flags", "custom.png")));
+            Assert.AreEqual("screenshot", File.ReadAllText(Path.Combine(mod, "Screenshots", "shot.png")));
+            CollectionAssert.AreEqual(SettingsBytes, File.ReadAllBytes(Path.Combine(o.Backup, settings)));
+        }
+
+        /// <summary>A half new server that says it is the new one would never be repaired.</summary>
+        [TestMethod]
+        public void Server_KilledAfterAnyFile_IsUnfinishedAndCanRunAgain()
+        {
+            var files = ServerPayload(3);
+            files["cs/Some.resources.dll"] = B("the names of many files come after Updater/build.txt");
+            for (var copied = 1; copied < files.Count; copied++)
+            {
+                InstallServer();
+                var o = ServerOptions(files);
+
+                RunAndKillAt(o, UpdateInstaller.FaultServerFileCopied, copied);
+                Assert.AreEqual(0, UpdateInstaller.InstalledBuild(o), $"after {copied} of {files.Count} files");
+                var result = UpdateInstaller.Run(o, Exited);
+
+                Assert.IsTrue(result.Success, result.Message);
+                foreach (var file in files) CollectionAssert.AreEqual(file.Value, File.ReadAllBytes(Path.Combine(_bin, file.Key)), file.Key);
+                Assert.AreEqual("universe", File.ReadAllText(Path.Combine(_bin, "Universe", "x.txt")));
+                Directory.Delete(_bin, true);
+            }
+        }
+
+        // ------------------------------------------------------------------ files that another program keeps
+
+        [TestMethod, DoNotParallelize]
+        public void Server_FileThatIsKeptForAMoment_IsWaitedFor()
+        {
+            InstallServer();
+            var o = ServerOptions(ServerPayload(3));
+            using (var scanner = new FileStream(Path.Combine(_bin, "Server.exe"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            using (new Timer(_ => scanner.Dispose(), null, 1000, Timeout.Infinite))
+            {
+                var result = UpdateInstaller.Run(o, Exited);
+                Assert.IsTrue(result.Success, result.Message);
+            }
+            Assert.AreEqual("new-server-exe", File.ReadAllText(Path.Combine(_bin, "Server.exe")));
+        }
+
+        [TestMethod, DoNotParallelize]
+        public void Server_FileThatStaysKept_DoesNotStopTheRollbackOfTheOthers()
+        {
+            var patience = UpdateInstaller.Patience;
+            UpdateInstaller.Patience = TimeSpan.FromSeconds(0.5);
+            FileStream scanner = null;
+            try
+            {
+                InstallServer();
+                var before = Snapshot(_bin, excludeTop: "update-staging");
+                var o = ServerOptions(ServerPayload(3));
+
+                var result = UpdateInstaller.Run(o, Exited, stage =>
+                {
+                    if (stage == UpdateInstaller.FaultServerBackedUp)
+                        scanner = new FileStream(Path.Combine(_bin, "Server.exe"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+                });
+                scanner.Dispose();
+
+                Assert.IsFalse(result.Success);
+                StringAssert.Contains(result.Message, "rolling back failed");
+                AssertSame(before, Snapshot(_bin, excludeTop: "update-staging"), "the server folder");
+            }
+            finally
+            {
+                scanner?.Dispose();
+                UpdateInstaller.Patience = patience;
+            }
         }
 
         [TestMethod]

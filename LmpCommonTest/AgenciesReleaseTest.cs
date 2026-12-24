@@ -460,5 +460,26 @@ namespace LmpCommonTest
         {
             Assert.AreEqual(expected, AgenciesUpdateDecision.Decide(current, latest, skipped, auto, Last(last), failedBuild, forced));
         }
+
+        /// <summary>A server refuses every other build, so the latest release only helps when it is the server's.</summary>
+        [DataTestMethod]
+        [DataRow(5, 5, null)]
+        [DataRow(6, 5, "agencies.6, so the server has to be updated too")]
+        [DataRow(4, 5, "agencies.5 is not released yet")]
+        [DataRow(0, 5, "Ask the host for the client zip of agencies.5")]
+        public void OnlyTheReleaseThatTheServerWantsIsOffered(int latest, int server, string says)
+        {
+            var whyNot = AgenciesUpdateDecision.WhyNotLatest(latest, server);
+            if (says == null) Assert.IsNull(whyNot);
+            else StringAssert.Contains(whyNot, says);
+        }
+
+        [TestMethod]
+        public void TheHostZipOfTheOwnReleaseIsAtATrustedUrl()
+        {
+            var name = AgenciesBuild.AssetName(AgenciesBuild.HostAssetPrefix, AgenciesBuild.Tag);
+            Assert.IsTrue(AgenciesRelease.IsTrustedAssetUrl(AgenciesBuild.OwnAssetUrl(name), AgenciesBuild.Tag, name));
+            Assert.AreEqual(AgenciesBuild.Number, AgenciesRelease.ParseBuild(AgenciesBuild.Tag));
+        }
     }
 }
