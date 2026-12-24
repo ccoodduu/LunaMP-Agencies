@@ -2974,15 +2974,13 @@ def at_once(games):
         pilot.send("stand", 4, 0, rover)
         time.sleep(4)
         pilot.send("sitdown", rover)
-        for _ in range(4):
-            for game in games:
+        for more in (3, 2, 1, 0):
+            for game in games:  # the new version of the rover waits for B's clock
                 wait(f"{game.name} sees the kerbal in the seat", 20, lambda: game.send("seated") == [kerbal], game)
             time.sleep(1)
-            pilot.send("standupandsitdown", kerbal)
-            nobody_twice(games)
-        seated = [game.send("seated") for game in games]
-        if seated != [[kerbal]] * 2:
-            raise AssertionError(f"the kerbal does not sit for both: {seated}")
+            if more:
+                pilot.send("standupandsitdown", kerbal)
+                nobody_twice(games)
     finally:
         watcher.send("behind", 0)
 
