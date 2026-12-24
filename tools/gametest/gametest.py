@@ -3166,24 +3166,28 @@ def mun(games):
     if walked[0] < 5 or not 0.7 < walked[1] / walked[0] < 1.4 or largest[1] > 1:
         raise AssertionError("the kerbal jumps between two places")
 
-    def is_at(longitude, landed):
-        seen = see(watcher, kerbal)
-        return seen and abs(seen["lon"] - longitude) < 0.05 and (seen["situation"] == "LANDED") == landed and seen["loaded"] == (longitude < 0.5)
+    def b_sees_it(longitude, landed):
+        """KSP loads a vessel within 2.2 km. One that stands is unloaded 2.5 km away, one that flies only much later."""
+        wait(f"{watcher.name} sees it {'on the ground' if landed else 'in the air'} at {longitude}", 10, lambda: (v := see(watcher, kerbal))
+             and abs(v["lon"] - longitude) < 0.05 and (v["situation"] == "LANDED") == landed and v["loaded"] == (longitude < 0.5), watcher)
 
-    def fall(*longitudes):
-        for longitude in longitudes:
-            walker.send("mun", longitude)
-            wait(f"{watcher.name} sees it in the air", 12, lambda: is_at(longitude, landed=False), watcher)
+    def jump(longitude):
+        walker.send("mun", longitude)
+        time.sleep(4)  # it falls for 15 s, and KSP needs a moment to build the ground
+        if longitude < 0.5:
+            b_sees_it(longitude, landed=False)
         stand_up(walker, kerbal, 0)
-        wait(f"{watcher.name} sees it on the ground", 30, lambda: is_at(longitude, landed=True), watcher)
+        b_sees_it(longitude, landed=True)
         time.sleep(3)
 
-    fall(1, 0)  # 3.5 km away KSP takes the body of the kerbal away for B, and makes a new one when it comes back
+    for longitude in (1, 0):  # 3.5 km away, where KSP takes the body of the kerbal away for B, and back, where it makes a new one
+        jump(longitude)
     with holding(walker, "EVA_forward"):
         looks_the_same(walker, watcher, kerbal, "walks after it was far away", clip="wkC_loG_forward")
 
     # It comes from there again and lands 700 m from B, where KSP keeps it on rails. Then A leaves, and it must not go on through the ground.
-    fall(1, 0.2)
+    for longitude in (1, 0.2):
+        jump(longitude)
     before = see(watcher, kerbal), watcher.send("ground", kerbal)
     walker.send("disconnect")
     watcher.until("sees the player leave", 30, lambda s: f"Player{walker.name}" not in s["players"])
