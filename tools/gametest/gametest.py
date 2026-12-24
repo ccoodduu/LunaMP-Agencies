@@ -1362,8 +1362,8 @@ def dock_slow_line(games):
     far = []
     try:
         dock(guest, target, host)
-        while ship in (there := vessels(host)) and target in there:
-            far.append(round(host.send("distance", ship), 1))
+        while ship in (there := vessels(host)) and target in there and isinstance(away := host.send("distance", ship), float):
+            far.append(round(away, 1))
         print(f"     until A hears of the docking, B's ship is {far} m away for A")
         after = agree(games, "both see one vessel", 20, one_vessel)
     finally:
