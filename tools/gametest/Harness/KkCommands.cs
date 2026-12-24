@@ -19,6 +19,7 @@ namespace LmpTestHarness
         {
             verbs["kksites"] = _ => Manager == null ? null : Sites();
             verbs["kkchoose"] = a => { AccessTools.Method(Manager, "setLaunchSite").Invoke(null, new[] { Site(string.Join(" ", a)) }); return null; };
+            verbs["preflight"] = a => Checks(string.Join(" ", a));
             verbs["validsites"] = _ => EditorDriver.ValidLaunchSites;
             verbs["goto"] = GoTo;
             verbs["recover"] = _ => { GameEvents.OnVesselRecoveryRequested.Fire(FlightGlobals.ActiveVessel); return null; };
@@ -44,6 +45,14 @@ namespace LmpTestHarness
                 shown = Get(instance, "isActive"),
             };
         });
+
+        /// <summary>The checks before a launch of the craft in the editor from that site, and which of them it passes</summary>
+        private static object Checks(string site)
+        {
+            var check = AccessTools.Method(typeof(EditorLogic), "GetStockPreFlightCheck").Invoke(EditorLogic.fetch, new object[] { site });
+            return ((List<PreFlightTests.IPreFlightTest>)AccessTools.Field(typeof(PreFlightCheck), "tests").GetValue(check))
+                .GroupBy(t => t.GetType().Name).ToDictionary(g => g.Key, g => g.All(t => t.Test()));
+        }
 
         /// <summary>
         /// Puts the active vessel above a place on the planet and lets it sink to the ground, like KSP's cheat menu

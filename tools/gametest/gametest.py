@@ -6099,6 +6099,28 @@ def kk_sites(games):
     return places[0]
 
 
+def kk_ground(games):
+    """A craft on each launch pad and each runway of our bases stands on the building, not on the ground that sticks out of it or in the air
+    beside it. Needs --mods KerbalKonstructs."""
+    places = kk_sites(games)
+    names = sorted(folder.name for folder in (REPO / "LmpClient/Resources/Bases").iterdir())
+    sites = [site for site in places if site.rsplit(" ", 1)[0].replace(" ", "") in names]
+    if len(sites) != 2 * len(names):
+        raise AssertionError(f"not a launch pad and a runway for each of {names}: {sites}")
+
+    def stand(game, mine):
+        for site in mine:
+            launch(game, "VAB/Jumping Flea.craft", site, 0)
+            ground = game.send("ground", active(game)["id"])
+            print(f"     {site}: {ground['above']:.2f} m above {ground['ground']}, {ground['altitude'] - ground['above'] - places[site]['alt']:+.2f} m from its launch point", flush=True)
+            if not re.search("Launch Pad|runway", ground["ground"] or "") or abs(ground["altitude"] - ground["above"] - places[site]["alt"]) > 0.5:
+                raise AssertionError(f"the craft on {site} stands on {ground}")
+
+    with concurrent.futures.ThreadPoolExecutor() as both:
+        for one in [both.submit(stand, game, sites[i::2]) for i, game in enumerate(games)]:
+            one.result()
+
+
 def stands_the_same(games, vessel, what, on="", timeout=30):
     """Every game shows the vessel at the same place, standing on the same thing. Returns its height."""
     seen = []
@@ -6238,8 +6260,8 @@ def kk_missing(games):
     launch(resident, "VAB/Jumping Flea.craft", f"{KK_BASE} LaunchPad")
     rocket = active(resident)
     launch(visitor, "VAB/Jumping Flea.craft", "LaunchPad")
-    guest = active(visitor)
     goes_near(visitor, place, north=150)
+    guest = active(visitor)
     wait("B loads A's rocket", 30, lambda: see(visitor, rocket["id"])["loaded"] and see(resident, guest["id"])["loaded"], visitor)
     grounds = {game.name: [game.send("ground", v["id"]) for v in (rocket, guest)] for game in games}
     print(f"     A's rocket and B's, on what each game has there: {json.dumps(grounds)}")
@@ -6305,25 +6327,32 @@ def kk_career(games):
         raise AssertionError(f"closed bases: {closed}")
     start = {game.name: game.send("agency")["funds"] for game in games}
     launch_from_editor(player, "VAB/Kerbal X.craft", pad)
-    time.sleep(5)
-    if player.send("status")["scene"] != "EDITOR":
-        raise AssertionError("a rocket of 130 t was launched with the first launch pad of a career")
+    checks = [player.send("preflight", site) for site in (pad, "LaunchPad")]
+    limits = [(c.get("CraftWithinSizeLimits"), c.get("CraftWithinMassLimits")) for c in checks]
+    if limits != [(False, False)] * 2 or "KKPrelaunchMassCheck" not in checks[0] or player.send("status")["scene"] != "EDITOR":
+        raise AssertionError(f"a rocket of 130 t may start with the first launch pad of a career: {checks}")
     to_space_center(player)
-    launch_from_editor(player, "VAB/Jumping Flea.craft", pad)
-    player.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
-    wait("A has the vessel on the ground", 60, lambda: not active(player)["packed"], player)
-    if meters(active(player), place) > 5:
-        raise AssertionError(f"the rocket is at {active(player)} instead of {place}")
-    paid = player.send("agency")["funds"]
-    time.sleep(3)
-    player.send("recover")
-    player.until("space center", 60, in_space_center)
-    time.sleep(5)
-    after = {game.name: game.send("agency")["funds"] for game in games}
-    print(f"     funds: {start[player.name]:.0f} at first, {paid:.0f} after the launch, {after[player.name]:.0f} after the recovery")
-    if paid >= start[player.name] or abs(after[player.name] - start[player.name]) > 1 or after[other.name] != start[other.name]:
-        raise AssertionError(f"wrong funds: {start}, {paid}, {after}")
 
+    def launched_and_recovered(away):
+        launch_from_editor(player, "VAB/Jumping Flea.craft", pad)
+        player.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+        wait("A has the vessel on the ground", 60, lambda: not active(player)["packed"], player)
+        if meters(active(player), place) > 5:
+            raise AssertionError(f"the rocket is at {active(player)} instead of {place}")
+        paid = player.send("agency")["funds"]
+        time.sleep(3)
+        if away:
+            goes_near(player, place, north=away)
+        player.send("recover")
+        player.until("space center", 60, in_space_center)
+        time.sleep(5)
+        after = {game.name: game.send("agency")["funds"] for game in games}
+        print(f"     funds: {start[player.name]:.0f} at first, {paid:.0f} after the launch, {after[player.name]:.0f} after the recovery {away} m away")
+        if paid >= start[player.name] or abs(after[player.name] - start[player.name]) > 1 or after[other.name] != start[other.name]:
+            raise AssertionError(f"wrong funds: {start}, {paid}, {after}")
+
+    launched_and_recovered(0)
+    launched_and_recovered(300)
     level = player.send("upgradeall", "all")
     time.sleep(5)
     player.send("disconnect")
@@ -6349,7 +6378,7 @@ def kk_own_base(games):
         b.send("launch", flea, f"{KK_BASE} Runway")
         raise AssertionError("B launched from A's base")
     except RuntimeError as refused:
-        reason = re.search(rf"{KK_BASE} is the base of [^/]*", str(refused))
+        reason = re.search(rf"{KK_BASE} is the base of [^/\n]*", str(refused))
         if not reason:
             raise
         print(f"     B reads: {reason[0]}")
@@ -6382,7 +6411,7 @@ SCENARIOS = {f.__name__: f for f in (
     spacewalk, props, unheard, onekerbal, board_and_split, steam, steam_password, steam_cold, host_without_lock, host,
     host_goes_back, build_together, build_large, own_sites, pad_in_use, maneuvers, hidden_plan, markers, mission_control,
     voice, voice_aboard, voice_agencies, host_updates, hatch, three_hatch, experiments, board_docked, board_docked_to,
-    board_refused, board_dropped, roles, kk_base, kk_pad_in_use, kk_missing, kk_career,
+    board_refused, board_dropped, roles, kk_ground, kk_base, kk_pad_in_use, kk_missing, kk_career,
     kk_own_base)}
 
 
