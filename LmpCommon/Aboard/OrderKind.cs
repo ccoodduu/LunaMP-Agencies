@@ -5,6 +5,9 @@ namespace LmpCommon.Aboard
     /// </summary>
     public enum OrderKind : byte
     {
+        /// <summary>
+        /// The next stage. The pilot answers with all stages as they are
+        /// </summary>
         Stage,
         ActionGroup,
 
@@ -27,6 +30,11 @@ namespace LmpCommon.Aboard
         /// Moves a resource from one part to another
         /// </summary>
         Pump,
+
+        /// <summary>
+        /// Which tank is emptied first
+        /// </summary>
+        Priority,
 
         Target,
     }

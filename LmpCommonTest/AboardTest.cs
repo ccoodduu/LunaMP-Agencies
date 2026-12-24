@@ -306,7 +306,7 @@ namespace LmpCommonTest
             foreach (OrderKind kind in Enum.GetValues(typeof(OrderKind)))
             {
                 var isTarget = kind == OrderKind.Target;
-                Assert.AreEqual((isTarget, !isTarget, isTarget), (AboardRoles.MayOrder(AboardRole.Pilot, kind), AboardRoles.MayOrder(AboardRole.Engineer, kind),
+                Assert.AreEqual((isTarget || kind == OrderKind.Stage, !isTarget, isTarget), (AboardRoles.MayOrder(AboardRole.Pilot, kind), AboardRoles.MayOrder(AboardRole.Engineer, kind),
                     AboardRoles.MayOrder(AboardRole.Navigator, kind)), kind.ToString());
             }
         }

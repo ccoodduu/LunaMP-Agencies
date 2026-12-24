@@ -292,6 +292,33 @@ public class AboardTest
     }
 
     /// <summary>
+    /// The game of the engineer hangs, so the server does not count the player as aboard, and the pilot still takes the role back.
+    /// </summary>
+    [TestMethod]
+    public async Task ThePilotTakesARoleBackFromAGameThatHangsAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        var token = deadline.Token;
+        await using var server = await ServerProcess.StartAsync(TestContext, token);
+        await using var pilot = Bot("Pilot");
+        await using var engineer = Bot("Engineer");
+        foreach (var bot in new[] { pilot, engineer }) await bot.ConnectAsync(server.Port, token);
+        pilot.AcquireControl(Station);
+        await engineer.WaitForAsync<ControlSnapshot>(s => s.Granted && s.Player == "Pilot", token);
+        await RepeatUntilSeenAsync(pilot, s => s.Player == "Engineer", token, () => pilot.SendAboard(Station, string.Empty, 0), () => engineer.SendAboard(Station, string.Empty, 0));
+        pilot.AnswerControl(Station, "Engineer", true, role: AboardRole.Engineer);
+        await pilot.WaitForAsync<RoleSnapshot>(s => s.Granted && s.Player == "Engineer", token);
+        pilot.Order(Station, OrderKind.Stage);
+        await engineer.WaitForAsync<OrderSnapshot>(s => s.Player == "Pilot" && s.Kind == OrderKind.Stage, token);
+
+        await Task.Delay(AboardRegister.ForgetAfter + TimeSpan.FromSeconds(1), token);
+        pilot.AnswerControl(Station, "Engineer", true, role: AboardRole.Navigator);
+        pilot.AnswerControl(Station, "Engineer", false, role: AboardRole.Engineer);
+        var next = await pilot.WaitForAsync<RoleSnapshot>(_ => true, token);
+        Assert.AreEqual((LockType.Engineer, false), (next.Role, next.Granted), "a player who is not there gets no role, but loses one");
+    }
+
+    /// <summary>
     /// The messages can get lost and the server forgets those from before the receiver came aboard, so the client also repeats them.
     /// </summary>
     private static async Task<AboardSnapshot> RepeatUntilSeenAsync(BotClient by, Func<AboardSnapshot, bool> what, CancellationToken token, params Action[] send)

@@ -25,8 +25,9 @@ namespace LmpCommon.Aboard
             role == AboardRole.Engineer ? LockType.Engineer : role == AboardRole.Navigator ? LockType.Navigator : LockType.Control;
 
         /// <summary>
-        /// The pilot needs no orders, but tells the navigator about the target
+        /// The pilot needs no orders, but tells the navigator about the target, and the engineer about the stages
         /// </summary>
-        public static bool MayOrder(AboardRole role, OrderKind kind) => kind == OrderKind.Target ? role != AboardRole.Engineer : role == AboardRole.Engineer;
+        public static bool MayOrder(AboardRole role, OrderKind kind) => kind == OrderKind.Target ? role != AboardRole.Engineer
+            : kind == OrderKind.Stage ? role != AboardRole.Navigator : role == AboardRole.Engineer;
     }
 }

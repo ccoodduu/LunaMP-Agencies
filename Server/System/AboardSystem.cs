@@ -60,9 +60,11 @@ namespace Server.System
         public static void HandleControlAnswer(ClientStructure client, AboardControlAnswerMsgData answer)
         {
             var receiver = ClientRetriever.GetClientByName(answer.PlayerName);
-            if (receiver == null || receiver == client || !IsAboard(receiver.PlayerName, answer.VesselId) ||
-                !LockSystem.LockQuery.ControlLockBelongsToPlayer(answer.VesselId, client.PlayerName))
-                return;
+            if (receiver == null || receiver == client || !LockSystem.LockQuery.ControlLockBelongsToPlayer(answer.VesselId, client.PlayerName)) return;
+
+            // The pilot can also take a role back from a player whose game hangs.
+            var isTakenBack = !answer.Granted && answer.Role != AboardRole.Pilot;
+            if (!isTakenBack && !IsAboard(receiver.PlayerName, answer.VesselId)) return;
 
             if (answer.Granted && VesselOwnershipSystem.CanControl(receiver, answer.VesselId))
             {
@@ -77,7 +79,8 @@ namespace Server.System
         }
 
         /// <summary>
-        /// From the engineer or the navigator to the pilot, who simulates the vessel. The pilot tells the navigator about the target.
+        /// From the engineer or the navigator to the pilot, who simulates the vessel. The pilot tells the navigator about the target, and the
+        /// engineer about the stages.
         /// </summary>
         public static void HandleOrder(ClientStructure client, AboardOrderMsgData order)
         {
@@ -87,7 +90,7 @@ namespace Server.System
             if (!Enum.GetValues(typeof(AboardRole)).Cast<AboardRole>().Any(role => PlayerWith(role) == client.PlayerName && AboardRoles.MayOrder(role, order.Kind))) return;
 
             var pilot = PlayerWith(AboardRole.Pilot);
-            var receiver = pilot == client.PlayerName ? PlayerWith(AboardRole.Navigator) : pilot;
+            var receiver = pilot != client.PlayerName ? pilot : PlayerWith(order.Kind == OrderKind.Target ? AboardRole.Navigator : AboardRole.Engineer);
             if (receiver != null && ClientRetriever.GetClientByName(receiver) is ClientStructure other) MessageQueuer.SendToClient<AboardSrvMsg>(other, order);
         }
 
