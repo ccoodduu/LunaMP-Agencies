@@ -19,7 +19,7 @@ namespace Server.Settings
             new Dictionary<string, (string, Action<GeneralSettingsDefinition>)>(StringComparer.OrdinalIgnoreCase)
             {
                 ["sharedbase"] = ("Career. Every new player joins one agency and shares its funds, science, contracts and kerbals", SharedBase),
-                ["bases"] = ("Career. Every agency has its own economy, contracts, kerbals and launch site; trade; craft and relays visible to all", s => Bases(s, rivals: false)),
+                ["bases"] = ("Career. Every agency has its own economy, contracts and kerbals; trade; launch sites open to all; craft and relays visible to all", s => Bases(s, rivals: false)),
                 ["rivals"] = ("As bases, but experiments count per agency, relays need an agreement and craft are hidden until detected", s => Bases(s, rivals: true)),
             };
 
@@ -61,8 +61,8 @@ namespace Server.Settings
             settings.AgencyContractsPoolPerAgency = true;
 
             settings.AgencyKerbalsPerAgency = separate;
-            settings.AgencyLaunchSitesPerAgency = separate;
-            settings.AgencyClaimLaunchSites = separate;
+            settings.AgencyLaunchSitesPerAgency = false;
+            settings.AgencyClaimLaunchSites = false;
             settings.AgencyVesselOwnership = separate;
             settings.AgencyTrade = separate;
 

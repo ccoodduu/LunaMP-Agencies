@@ -4,6 +4,8 @@ Newest first. One entry per work session.
 
 ## 2026-12-24 — backlog
 
+- With separate bases everybody uses the same launch pad and runway now; a site for each agency is only a setting (`own_sites`). Whoever launches
+  from a pad where a craft of another agency stands no longer recovers it: that craft vanished for the one who launched (`pad_in_use`, also at 80 ms).
 - Planning together: the maneuver of another player is on the map and aboard the same vessel ([design](design/maneuvers.md)), common markers with a
   text for places on the ground and in orbit ([design](design/markers.md)), and a window *Mission control* with the data of any flight
   ([design](design/mission-control.md)). `maneuvers`, `markers` and `mission_control` pass, also at 80 ms, and `hidden_plan` shows that rivals do not
@@ -71,7 +73,7 @@ Newest first. One entry per work session.
 - `Scripts/package.sh` builds the client and server zips on Linux; `docs/INSTALL.md` is the guide that goes into both. The zips
   have not been installed on another computer yet.
 - The update check looked at duzos' releases and would have replaced our build. It looks at this repository now (question 7).
-- M5 works in the game for two agencies of one player each (scenarios `bases` and `sharedbase`). A server preset sets everything:
+- (Launch sites changed on 2026-12-24.) M5 works in the game for two agencies of one player each (scenarios `bases` and `sharedbase`). A server preset sets everything:
   `sharedbase` puts new players into one agency with one career; in `bases` each agency has its own funds, kerbals, contracts and
   launch site, and is refused at the other's site. A fresh review found seven faults around switching presets and joining a group
   on a universe with progress (old balances came back, crews vanished); all are fixed. See `Documentation/Presets.md` and
