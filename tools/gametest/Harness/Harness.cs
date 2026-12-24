@@ -177,6 +177,9 @@ namespace LmpTestHarness
             _verbs["doors"] = BuildingCommands.Doors;
             _verbs["update"] = UpdateCommands.Run;
 #endif
+#if VOICE
+            _verbs["voice"] = VoiceCommands.Run;
+#endif
             _verbs["shot"] = Shot;
             _verbs["screen"] = Screenshot;
             _verbs["quit"] = _ => { Application.Quit(); return null; };
@@ -191,6 +194,9 @@ namespace LmpTestHarness
         {
             EvaRecorder.Record();
             ClockCommands.HangIfAsked();
+#if VOICE
+            VoiceCommands.CountFrame();
+#endif
 #if STEAM
             SteamCommands.StartFromEnvironment();
             HostCommands.Watch();

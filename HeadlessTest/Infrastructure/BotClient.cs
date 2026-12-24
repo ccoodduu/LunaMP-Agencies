@@ -29,6 +29,7 @@ using LmpCommon.Message.Data.PlayerStatus;
 using LmpCommon.Message.Data.Scenario;
 using LmpCommon.Message.Data.Settings;
 using LmpCommon.Message.Data.ShareProgress;
+using LmpCommon.Message.Data.Voice;
 using LmpCommon.Message.Data.Warp;
 using LmpCommon.Locks;
 using LmpCommon.Message.Interface;
@@ -113,6 +114,7 @@ internal sealed record QuicksaveSnapshot(int Generation, GoBackInfo Info) : BotS
 {
     public override string ToString() => $"{Info.State} {Info.Id} by {Info.Proposer}, missing {string.Join(", ", Info.Missing)}, {Info.Notice} {string.Join(", ", Info.NoticePlayers)}";
 }
+internal sealed record VoiceSnapshot(int Generation, string Player, ushort Number, byte[][] Frames) : BotSnapshot(Generation);
 internal sealed record CaptureSnapshot(int Generation, int Id) : BotSnapshot(Generation);
 internal sealed record PlaceSnapshot(int Generation, PlayerPlace Place) : BotSnapshot(Generation);
 internal sealed record BuildingSnapshot(int Generation, string Player, KscBuilding Building) : BotSnapshot(Generation);
@@ -193,6 +195,7 @@ internal sealed class BotClient : IAsyncDisposable
             LocalAddress = IPAddress.Loopback,
             AutoFlushSendQueue = true,
             ConnectionTimeout = 15,
+            SuppressUnreliableUnorderedAcks = true,
             PingInterval = 1
         };
         var peer = _peer = new NetClient(configuration);
@@ -352,6 +355,10 @@ internal sealed class BotClient : IAsyncDisposable
     });
     public void RequestStatuses() => Send<PlayerStatusCliMsg, PlayerStatusRequestMsgData>(_ => { });
     public void Kick(string password, string player) => Send<AdminCliMsg, AdminKickMsgData>(d => { d.AdminPassword = password; d.PlayerName = player; d.Reason = "Headless"; });
+    public void SetVoice(bool takesPart, bool onlyMyAgency = false) => Send<VoiceCliMsg, VoiceStateMsgData>(d => { d.TakesPart = takesPart; d.OnlyMyAgency = onlyMyAgency; });
+    public void Speak(int number, params byte[][] frames) => Speak(number, false, frames);
+    public void Speak(int number, bool onlyMyAgency, params byte[][] frames) => Send<VoiceCliMsg, VoiceSoundMsgData>(d =>
+    { d.PlayerName = "Somebody else"; d.Number = (ushort)number; d.OnlyMyAgency = onlyMyAgency; d.Frames = frames; });
     public void RequestLogbook() => Send<LogbookCliMsg, LogbookRequestMsgData>(_ => { });
     public void ChangeGoal(GoalAction action, Guid goal, string text = "") => Send<LogbookCliMsg, LogbookGoalChangeMsgData>(d => { d.Action = action; d.GoalId = goal; d.Text = text; });
     public void SendSituation(Guid vessel, string name, string situation, string body) => Send<VesselCliMsg, VesselUpdateMsgData>(d =>
@@ -601,6 +608,7 @@ internal sealed class BotClient : IAsyncDisposable
         ShareProgressScienceMsgData _ => new ProgressSnapshot(generation, "science"),
         ShareProgressReputationMsgData _ => new ProgressSnapshot(generation, "reputation"),
         AdminReplyMsgData d => new AdminReplySnapshot(generation, d.Response),
+        VoiceSoundMsgData d => new VoiceSnapshot(generation, d.PlayerName, d.Number, d.Frames),
         LogbookGoalsMsgData d => new GoalsSnapshot(generation, d.Goals),
         LogbookEntriesMsgData d => new LogSnapshot(generation, d.FromStart, d.Entries),
         SharedClockStateMsgData d => new SharedClockSnapshot(generation, d.Info.Revision, d.Info.State, d.Info.Id, d.Info.Proposer, d.Info.Slowest, d.Info.Notice, d.Info.Missing, d.Info.Segment),

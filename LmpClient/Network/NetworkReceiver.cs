@@ -48,6 +48,7 @@ using LmpClient.Systems.VesselRemoveSys;
 using LmpClient.Systems.VesselResourceSys;
 using LmpClient.Systems.VesselUndockSys;
 using LmpClient.Systems.VesselUpdateSys;
+using LmpClient.Systems.Voice;
 using LmpClient.Systems.Warp;
 using LmpCommon.Enums;
 using LmpCommon.Message.Data.ShareProgress;
@@ -154,7 +155,7 @@ namespace LmpClient.Network
         /// </summary>
         private static void QueueMessageToSystem(IServerMessageBase msg)
         {
-            LmpClient.Diagnostics.PlaytestDiagnostics.Write("client.network.receive", () => $"type={msg?.MessageType} data={msg?.Data?.GetType().Name} state={MainSystem.NetworkState}", traffic: true);
+            if (msg.MessageType != ServerMessageType.Voice) LmpClient.Diagnostics.PlaytestDiagnostics.Write("client.network.receive", () => $"type={msg?.MessageType} data={msg?.Data?.GetType().Name} state={MainSystem.NetworkState}", traffic: true);
             switch (msg.MessageType)
             {
                 case ServerMessageType.Admin:
@@ -307,6 +308,9 @@ namespace LmpClient.Network
                     break;
                 case ServerMessageType.Aboard:
                     AboardSystem.Singleton.EnqueueMessage(msg);
+                    break;
+                case ServerMessageType.Voice:
+                    VoiceSystem.Singleton.EnqueueMessage(msg);
                     break;
                 case ServerMessageType.Marker:
                     MarkerSystem.Singleton.EnqueueMessage(msg);

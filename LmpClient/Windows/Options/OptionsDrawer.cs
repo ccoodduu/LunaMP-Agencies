@@ -8,6 +8,7 @@ using LmpClient.Systems.SettingsSys;
 using LmpClient.Utilities;
 using LmpClient.Windows.Status;
 using LmpClient.Windows.Steam;
+using LmpClient.Windows.Voice;
 using LmpCommon.Agency;
 using LmpCommon.Enums;
 using LmpCommon.Time;
@@ -87,6 +88,7 @@ namespace LmpClient.Windows.Options
             DrawGeneralSettings();
             DrawNetworkSettings();
             DrawAgencyDisplaySettings();
+            VoiceWindow.Singleton.Display = GUILayout.Toggle(VoiceWindow.Singleton.Display, LocalizationContainer.VoiceText.Button, ToggleButtonStyle);
             var verboseDiagnostics = GUILayout.Toggle(SettingsSystem.CurrentSettings.VerboseDiagnostics, "Verbose diagnostics");
             if (verboseDiagnostics != SettingsSystem.CurrentSettings.VerboseDiagnostics)
             {
