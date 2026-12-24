@@ -68,7 +68,6 @@ namespace LmpClient.Systems.VesselPositionSys
                 SetVelocityVector(vessel, msgData);
                 SetNormalVector(vessel, msgData);
                 SetOrbit(vessel, msgData);
-                SetCenterOfMass(vessel, msgData);
 
                 msgData.HeightFromTerrain = vessel.heightFromTerrain;
 
@@ -98,13 +97,6 @@ namespace LmpClient.Systems.VesselPositionSys
             msgData.Orbit[5] = vessel.orbit.meanAnomalyAtEpoch;
             msgData.Orbit[6] = vessel.orbit.epoch;
             msgData.Orbit[7] = vessel.orbit.referenceBody.flightGlobalsIndex;
-        }
-
-        private static void SetCenterOfMass(Vessel vessel, VesselPositionMsgData msgData)
-        {
-            msgData.CenterOfMass[0] = vessel.localCoM.x;
-            msgData.CenterOfMass[1] = vessel.localCoM.y;
-            msgData.CenterOfMass[2] = vessel.localCoM.z;
         }
 
         private static void SetVelocityVector(Vessel vessel, VesselPositionMsgData msgData)

@@ -75,8 +75,7 @@ namespace LmpClient.Network
             {
                 while (!NetworkConnection.ResetRequested)
                 {
-                    //Without the second condition this thread outlives the reset, and after the next connect two threads would mix up the order
-                    while (NetworkMain.ClientConnection.Status == NetPeerStatus.NotRunning && !NetworkConnection.ResetRequested)
+                    while (NetworkMain.ClientConnection.Status == NetPeerStatus.NotRunning)
                     {
                         Thread.Sleep(50);
                     }

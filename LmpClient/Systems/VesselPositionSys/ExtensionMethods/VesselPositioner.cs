@@ -62,10 +62,7 @@ namespace LmpClient.Systems.VesselPositionSys.ExtensionMethods
             vessel.altitude = LunaMath.Lerp(update.LatLonAlt[2], target.LatLonAlt[2], percentage);
 
             var rotation = (Quaternion)lerpedBody.rotation * currentSurfaceRelRotation;
-            //Our own center of mass can still be that before a docking or a split, and then the vessel would be meters away
-            var centerOfMass = Vector3.Lerp(update.LocalCoM, target.LocalCoM, percentage);
-            if (float.IsNaN(centerOfMass.x)) centerOfMass = vessel.localCoM;
-            SetVesselPositionAndRotation(vessel, GetPosition(vessel, update, lerpedBody, rotation, centerOfMass), rotation);
+            SetVesselPositionAndRotation(vessel, GetPosition(vessel, update, lerpedBody, rotation), rotation);
         }
 
         /// <summary>
@@ -73,7 +70,7 @@ namespace LmpClient.Systems.VesselPositionSys.ExtensionMethods
         /// our clock is behind these are kilometers apart, so the change takes a second. KSP does not know the situation of a vessel that just
         /// split off, so it would come flying from there.
         /// </summary>
-        private static Vector3d GetPosition(Vessel vessel, VesselPositionUpdate update, CelestialBody body, Quaternion rotation, Vector3 centerOfMass)
+        private static Vector3d GetPosition(Vessel vessel, VesselPositionUpdate update, CelestialBody body, Quaternion rotation)
         {
             var inSpace = !vessel.Landed && !vessel.Splashed && (body.atmosphere ? vessel.altitude > body.atmosphereDepth : IsFarAboveGround(vessel));
             var goal = inSpace ? 1 : 0;
@@ -82,7 +79,7 @@ namespace LmpClient.Systems.VesselPositionSys.ExtensionMethods
             var toldPosition = update.OrbitShare < 1 ? body.GetWorldSurfacePosition(vessel.latitude, vessel.longitude, vessel.altitude) : Vector3d.zero;
             if (update.OrbitShare <= 0) return toldPosition;
 
-            var orbitPosition = vessel.orbit.getPositionAtUT(TimeSyncSystem.UniversalTime) - rotation * centerOfMass; //The orbit is that of the center of mass
+            var orbitPosition = vessel.orbit.getPositionAtUT(TimeSyncSystem.UniversalTime) - rotation * vessel.localCoM; //The orbit is that of the center of mass
             return update.OrbitShare >= 1 ? orbitPosition : Vector3d.Lerp(toldPosition, orbitPosition, Mathf.SmoothStep(0, 1, update.OrbitShare));
         }
 
