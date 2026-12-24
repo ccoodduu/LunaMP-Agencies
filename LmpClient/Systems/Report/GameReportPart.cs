@@ -118,7 +118,7 @@ namespace LmpClient.Systems.Report
             if (ServerIsAhead.HasValue) yield return FormattableString.Invariant($"clock of the server is ahead by: {ServerIsAhead.Value:0.000} s");
             if (GameLog.Session?.LastBegan != null) yield return $"session before: began {ReportFile.Time(GameLog.Session.LastBegan.Value)}, {(GameLog.Session.LastEndedBadly ? "did not end properly" : "ended properly")}";
             yield return FormattableString.Invariant($"last frame: {SecondsWithoutFrame:0.0} s ago");
-            if (State == null) yield return "THE GAME HANGS: it did not answer, so its state is unknown";
+            if (State == null) yield return "THE GAME STANDS STILL: it hangs or loads, so its state is unknown";
             else foreach (var line in State) yield return line;
         }
 

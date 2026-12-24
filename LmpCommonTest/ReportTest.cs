@@ -24,6 +24,7 @@ namespace LmpCommonTest
         [DataRow("[LMP]: Connected to [2001:db8:0:1::5]:8800", "[LMP]: Connected to [<address 1>]:8800")]
         [DataRow("Detected NAT addresses: 192.168.1.20, fe80::1c2d:3e4f%12", "Detected NAT addresses: <address 1>, <address 2>")]
         [DataRow("Joining 76561198012345678 in lobby 109775241234567890", "Joining <Steam id 1> in lobby <Steam id 2>")]
+        [DataRow("76561198012345678 from 84.23.7.11", "<Steam id 1> from <address 1>")]
         [DataRow("Client Anna (3f2a9c0d1e4b5a69788796a5b4c3d2e1f0a9b8c7) handshake successful", "Client Anna (<player id 1>) handshake successful")]
         [DataRow("Command: AdminPassword=kerbal and more", "Command: AdminPassword=<hidden> and more")]
         [DataRow("{\"password\": \"two words\", \"name\": \"x\"}", "{\"password\": <hidden>, \"name\": \"x\"}")]

@@ -61,7 +61,7 @@ namespace LmpClient.Systems.Report
         {
             var vessel = HighLogic.LoadedSceneIsFlight ? FlightGlobals.ActiveVessel : null;
             if (vessel == null) yield break;
-            yield return Invariant($"vessel: {vessel.vesselName} ({vessel.id}), {vessel.vesselType}, {vessel.situation} at {vessel.mainBody.bodyName}, altitude {vessel.altitude:0} m, speed {vessel.srfSpeed:0.0} m/s") +
+            yield return Invariant($"vessel: {vessel.GetDisplayName()} ({vessel.id}), {vessel.vesselType}, {vessel.situation} at {vessel.mainBody.bodyName}, altitude {vessel.altitude:0} m, speed {vessel.srfSpeed:0.0} m/s") +
                          $", {vessel.parts.Count} parts, {(vessel.packed ? "packed" : "unpacked")}, crew {string.Join(", ", vessel.GetVesselCrew().Select(k => k.name).ToArray())}";
             yield return $"pilot: {AboardSystem.Singleton.Pilot}, own kerbal {AboardSystem.Singleton.OwnKerbal}, camera {(CameraManager.Instance == null ? "none" : CameraManager.Instance.currentCameraMode.ToString())}";
         }

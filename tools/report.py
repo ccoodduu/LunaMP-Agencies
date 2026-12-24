@@ -24,7 +24,7 @@ LINE = re.compile(r"\[(?:(LOG|WRN|ERR|EXC|ASR) )?(\d\d)[:.](\d\d)[:.](\d\d)(?:\.
 TIME = re.compile(r"(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}) ([+-])(\d\d):(\d\d)")
 CONNECTION = re.compile(r"New client Connection|handshake|[Dd]isconnect|Connection end|Connected to|Connecting to|connection timeout|Connection lost|"
                         r"timed? ?out|Server is shutting down|All systems up|did not end properly", re.I)
-NOISE = re.compile(r"\[HEARTBEAT\]|\[LMP-DIAG\]")
+NOISE = re.compile(r"\[HEARTBEAT\]|\[LMP-DIAG\]|^Load\(|CommNet_|^\[Harness\]")
 
 Entry = collections.namedtuple("Entry", "time source kind text")
 
@@ -136,7 +136,7 @@ def overview(cover, parts, timeline):
         for name in ("build", "system", "last frame", "scene", "vessel", "connection", "session before", "clock of the server is ahead by", "running for", "memory"):
             if part.value(name):
                 yield f"  {name}: {part.value(name)}"
-        yield from (f"  {line}" for line in part.about if line.startswith("THE GAME HANGS"))
+        yield from (f"  {line}" for line in part.about if line.startswith("THE GAME STANDS STILL"))
         yield f"  files: {', '.join(sorted(part.files))}"
     if len({p.value('build').split(',')[0] for p in parts}) > 1:
         yield "\nTHE BUILDS DIFFER"

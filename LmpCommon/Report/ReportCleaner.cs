@@ -74,7 +74,7 @@ namespace LmpCommon.Report
         private static readonly Regex PlayerId = new Regex(@"(?<![\w+/.-])[0-9a-fA-F]{40}(?![\w-])", Options);
 
         private readonly List<KeyValuePair<string, string>> _words = new List<KeyValuePair<string, string>>();
-        private readonly Dictionary<string, int> _numbers = new Dictionary<string, int>();
+        private readonly Dictionary<string, Dictionary<string, int>> _numbers = new Dictionary<string, Dictionary<string, int>>();
 
         public bool LeaveOutChat { get; set; }
 
@@ -114,8 +114,8 @@ namespace LmpCommon.Report
             if (seen.Dots) line = Version4.Replace(line, m => Address(m.Value));
             if (seen.Colons) line = Version6.Replace(line, m => Address(m.Value));
             if (!seen.LongNumber) return line;
-            line = SteamId.Replace(line, m => $"<Steam id {Number(m.Value)}>");
-            return PlayerId.Replace(line, m => $"<player id {Number(m.Value)}>");
+            line = SteamId.Replace(line, m => Numbered("Steam id", m.Value));
+            return PlayerId.Replace(line, m => Numbered("player id", m.Value));
         }
 
         private static string CleanNames(string line)
@@ -196,7 +196,7 @@ namespace LmpCommon.Report
             var isNone = address.AddressFamily == AddressFamily.InterNetwork
                 ? IsVersion(bytes) || address.Equals(IPAddress.Broadcast)
                 : address.Equals(IPAddress.IPv6Any);
-            return isNone ? text : $"<address {Number(address.ToString())}>";
+            return isNone ? text : Numbered("address", address.ToString());
         }
 
         /// <summary>
@@ -204,10 +204,11 @@ namespace LmpCommon.Report
         /// </summary>
         private static bool IsVersion(byte[] address) => address[0] == 0 || address[0] < 30 && address[3] == 0;
 
-        private int Number(string what)
+        private string Numbered(string kind, string what)
         {
-            if (_numbers.TryGetValue(what, out var number)) return number;
-            return _numbers[what] = _numbers.Count + 1;
+            if (!_numbers.TryGetValue(kind, out var known)) _numbers[kind] = known = new Dictionary<string, int>();
+            if (!known.TryGetValue(what, out var number)) known[what] = number = known.Count + 1;
+            return $"<{kind} {number}>";
         }
 
         private static string Replace(string line, string word, string shown)

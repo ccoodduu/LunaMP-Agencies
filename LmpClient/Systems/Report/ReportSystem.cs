@@ -38,7 +38,12 @@ namespace LmpClient.Systems.Report
     public class ReportSystem : MessageSystem<ReportSystem, ReportMessageSender, ReportMessageHandler>
     {
         private const float HoldSeconds = 2;
-        private const double SecondsForMainLoop = 3, SecondsForServer = 10;
+
+        /// <summary>
+        /// Loading a scene takes some seconds without a frame.
+        /// </summary>
+        private const double SecondsForMainLoop = 10;
+        private const double SecondsForServer = 10;
 
         /// <summary>
         /// Neither KSP nor the mods that we know use it.
@@ -437,6 +442,7 @@ namespace LmpClient.Systems.Report
             var asker = request.AskedBy == "" ? Text.Host : request.AskedBy;
             if (!SettingsSystem.CurrentSettings.ShareReports)
             {
+                LunaLog.Log($"[LMP]: {asker} reports a problem. This game adds nothing, as the player chose");
                 MessageSender.SendEnd(id, ReportPartState.Declined);
                 LunaScreenMsg.PostScreenMessage(string.Format(Text.YouShareNothing, asker), 10, ScreenMessageStyle.UPPER_CENTER);
                 return;
