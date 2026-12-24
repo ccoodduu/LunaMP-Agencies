@@ -188,7 +188,7 @@ namespace LmpClient.Systems.VesselRemoveSys
         /// </summary>
         public void IsHereAgain(Guid vesselId) => _removedWhileLoading.Remove(vesselId);
 
-        private void SceneLoadBegins(GameScenes next) => _isLoadingScene = true;
+        private void SceneLoadBegins(GameScenes next) => _isLoadingScene = false;
 
         private void SceneHasLoaded(GameScenes scene)
         {
