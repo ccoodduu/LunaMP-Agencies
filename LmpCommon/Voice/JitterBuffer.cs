@@ -14,7 +14,7 @@ namespace LmpCommon.Voice
         public const int MostAhead = 10;
 
         private const int Capacity = 64;
-        private const int FramesUntilShorter = 500;
+        private const int FramesUntilShorter = 250;
         private const int FramesUntilSkip = 100;
 
         /// <summary>
@@ -63,7 +63,7 @@ namespace LmpCommon.Voice
                 {
                     if (!_missed[number % Capacity]) return;
                     _missed[number % Capacity] = false;
-                    BeLater(1);
+                    BeLater();
                     if (_playing) _holds++;
                     return;
                 }
@@ -76,7 +76,7 @@ namespace LmpCommon.Voice
             if (!_playing && _span == 0)
             {
                 // What was lost would have been silent anyway.
-                if (!speechBegins && _silent <= LongestGap && _silent > ahead) BeLater(_silent - ahead);
+                if (!speechBegins && _silent <= LongestGap && _silent > ahead) BeLater();
                 _waited = 0;
                 _next = number;
                 ahead = 0;
@@ -147,10 +147,13 @@ namespace LmpCommon.Voice
             _sinceSkip = 0;
         }
 
-        private void BeLater(int frames)
+        /// <summary>
+        /// Only by one frame, however late it was. A slow connection does it again and again, but the speaker's game may have stood still just once.
+        /// </summary>
+        private void BeLater()
         {
             _sinceLate = 0;
-            Delay = Delay + frames > LongestDelay ? LongestDelay : Delay + frames;
+            if (Delay < LongestDelay) Delay++;
         }
 
         private void Clear()

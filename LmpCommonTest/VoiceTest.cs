@@ -234,6 +234,21 @@ namespace LmpCommonTest
             CollectionAssert.AreEqual(played.Where(p => p != 0).OrderBy(p => p).ToList(), played.Where(p => p != 0).ToList());
         }
 
+        /// <summary>
+        /// The speaker's game stands still for 240 ms, for example while it loads something. What the microphone heard meanwhile comes at the end.
+        /// </summary>
+        [TestMethod]
+        public void OneHitchOfTheOtherGameDoesNotDelayTheRest()
+        {
+            var arrivals = Enumerable.Range(0, 200).GroupBy(i => i >= 50 && i < 56 ? 112 : i * 2)
+                .ToDictionary(g => g.Key, g => g.SelectMany(i => new[] { 100 + i * 2, 101 + i * 2 }).ToArray());
+            var buffer = new JitterBuffer();
+            var played = Play(buffer, 420, arrivals, 100);
+            Assert.IsTrue(buffer.Delay <= JitterBuffer.ShortestDelay + 1, $"{buffer.Delay}");
+            var late = played.Select((number, step) => number == 0 ? 0 : step - (number - 100)).ToList();
+            Assert.IsTrue(late[330] <= late[90] + 1, $"{late[90]} frames late before and {late[330]} after");
+        }
+
         [TestMethod]
         public void WhatCameAllAtOnceDoesNotDelayTheRest()
         {
