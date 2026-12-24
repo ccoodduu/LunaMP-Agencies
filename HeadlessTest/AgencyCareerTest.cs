@@ -37,10 +37,10 @@ public class AgencyCareerTest
         Buy(buyer);
         foreach (var kind in Kinds.Append("building")) await member.WaitForAsync<ProgressSnapshot>(p => p.Kind == kind, token);
 
+        foreach (var bot in new[] { buyer, member }) await bot.DisconnectForReconnectAsync(token); // on a busy machine the restart takes longer than a connection lasts
         await server.RestartAsync(null, token);
         foreach (var bot in new[] { buyer, member })
         {
-            await bot.DisconnectForReconnectAsync(token);
             await bot.ConnectAsync(server.Port, token);
             AssertBought(true, await CareerAsync(bot, token), bot.Name);
         }
