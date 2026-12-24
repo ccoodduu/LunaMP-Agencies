@@ -51,6 +51,7 @@ namespace LmpClient.Systems.Report
         private long _lastFrame;
         private float _pressedAt = -1;
         private bool _offered, _whenBack, _withoutWindow;
+        private volatile bool _finished;
         private float _backSince = -1;
 
         private string[] _state;
@@ -160,6 +161,12 @@ namespace LmpClient.Systems.Report
                 FollowKey();
                 OfferAfterCrash();
                 MakeWhenBack();
+                if (_finished)
+                {
+                    _finished = false;
+                    if (!_withoutWindow) ReportWindow.Singleton.Display = true;
+                }
+
                 var wanted = Interlocked.Exchange(ref _wanted, null);
                 if (wanted == null) return;
                 wanted.State = ReportState.Describe();
@@ -348,7 +355,7 @@ namespace LmpClient.Systems.Report
             // From here on it is only for this thread, and the window does not have to wait for the disk.
             lock (_lock) _inbox = null;
             Directory.CreateDirectory(Folder);
-            var path = CommonUtil.CombinePaths(Folder, ReportFile.Name(DateTime.Now));
+            var path = Path.GetFullPath(CommonUtil.CombinePaths(Folder, ReportFile.Name(DateTime.Now)));
             using (var zip = GameReportPart.NewZip())
             {
                 foreach (var file in ReportFile.Bind(inbox, Me, text)) zip.AddEntry(file.Key, file.Value);
@@ -377,6 +384,7 @@ namespace LmpClient.Systems.Report
         {
             Notice = notice;
             Step = step;
+            _finished = true;
             if (_withoutWindow && notice != "") LunaScreenMsg.PostScreenMessage(notice, 10, ScreenMessageStyle.UPPER_CENTER);
         }
 

@@ -178,6 +178,23 @@ namespace LmpCommonTest
             Assert.IsTrue(slow.IsOver(ReportRules.MostSeconds + 1), "one piece in 20 s does not hold a report open");
         }
 
+        [TestMethod]
+        public void NobodyCanMakeTheOthersSendAllEvening()
+        {
+            var limit = new ReportLimit();
+            Assert.AreEqual(0, limit.SecondsToWait(5));
+            limit.Begins(5);
+            Assert.AreEqual(50, limit.SecondsToWait(15));
+            for (var i = 1; i < ReportRules.ReportsPerHour; i++)
+            {
+                Assert.AreEqual(0, limit.SecondsToWait(5 + i * 100));
+                limit.Begins(5 + i * 100);
+            }
+
+            Assert.AreEqual(2005, limit.SecondsToWait(1600), "the first one was at 5 s");
+            Assert.AreEqual(0, limit.SecondsToWait(3605));
+        }
+
         private string _folder;
 
         [TestInitialize]

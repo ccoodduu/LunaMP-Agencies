@@ -37,7 +37,7 @@ namespace Server.Reports
         private static readonly object ReportLock = new object();
         private static Report _open;
         private static int _count;
-        private static double _nextFrom;
+        private static readonly ReportLimit Limit = new ReportLimit();
 
         /// <summary>
         /// Who does not want chat in reports. Until the server ends, because the log of this run has it until then.
@@ -57,14 +57,16 @@ namespace Server.Reports
         {
             lock (ReportLock)
             {
-                if (_open != null || Now < _nextFrom)
+                var wait = Limit.SecondsToWait(Now);
+                if (_open != null || wait > 0)
                 {
                     var refused = ServerContext.ServerMessageFactory.CreateNewMessageData<ReportRefusedMsgData>();
-                    refused.Seconds = (int)Math.Ceiling(Math.Max(_nextFrom - Now, 10));
+                    refused.Seconds = (int)Math.Ceiling(Math.Max(wait, 10));
                     MessageQueuer.SendToClient<ReportSrvMsg>(asker, refused);
                     return;
                 }
 
+                Limit.Begins(Now);
                 Open(asker, text);
             }
         }
@@ -88,7 +90,6 @@ namespace Server.Reports
                 Id = ++_count, Asker = asker, AskedBy = asker?.PlayerName ?? "", Text = text, StaysHere = staysHere, LeavesOutChat = !WithoutChat.IsEmpty,
                 Inbox = new ReportInbox(clients.Select(c => c.PlayerName).Append(ReportInbox.Server), Now, staysHere)
             };
-            _nextFrom = Now + ReportRules.SecondsBetweenReports;
             LunaLog.Normal($"Report {report.Id} of a problem, asked for by {(asker == null ? "the host" : asker.PlayerName)}");
 
             foreach (var client in asker == null || clients.Contains(asker) ? clients : clients.Append(asker))

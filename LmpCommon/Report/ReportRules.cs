@@ -29,6 +29,8 @@ namespace LmpCommon.Report
 
         public const int SecondsBetweenReports = 60;
 
+        public const int ReportsPerHour = 10;
+
         /// <summary>
         /// Without any piece from a player. A game needs some seconds to collect its part.
         /// </summary>

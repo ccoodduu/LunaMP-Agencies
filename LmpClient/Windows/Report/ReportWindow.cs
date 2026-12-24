@@ -55,7 +55,7 @@ namespace LmpClient.Windows.Report
             }
 
             GUILayout.EndVertical();
-            _typing = GUI.GetNameOfFocusedControl() == TextField;
+            _typing = GUI.GetNameOfFocusedControl().StartsWith(TextField);
         }
 
         private static void DrawText(string question)
@@ -113,6 +113,7 @@ namespace LmpClient.Windows.Report
             {
                 Typed = "";
                 GUILayout.Label(Text.Ready);
+                GUI.SetNextControlName(TextField + "File");
                 GUILayout.TextField(Reports.File);
                 if (!string.IsNullOrEmpty(Reports.FileOnServer)) GUILayout.Label(string.Format(Text.StaysOnServer, Reports.FileOnServer));
                 foreach (var missing in Reports.Missing) GUILayout.Label(missing, _smallStyle);
