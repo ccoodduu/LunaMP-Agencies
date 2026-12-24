@@ -6164,6 +6164,7 @@ def danish(games):
     first.send("marker", "own", "Launch pad", "false")
     time.sleep(2)
     if not second.headless:
+        second.send("language", "font")
         second.send("language", "load", "Danish")
         widths = {(kind, name): (round(second.send("language", "width", kind, name)[style]), room) for kind, name, style, room in NARROW}
         print(f"     wider than their place: { {name: w for name, w in widths.items() if w[0] > w[1]} }")
@@ -6233,9 +6234,9 @@ def danish_agencies(games):
                    AgencyLaunchSitesPerAgency="true", AgencyClaimLaunchSites="true")
     launch(first, "VAB/Jumping Flea.craft", "Runway")
     launch(second, "VAB/Jumping Flea.craft", "LaunchPad")
+    window, own = "Agency.AgencyWindow", active(second)["id"]
     to_space_center(second)
     second.send("window", True)
-    window, own = "Agency.AgencyWindow", next(id for id, v in vessels(second).items() if v["control"] is None and v["type"] != "EVA")
     for label, choices in (("mine", {"_tab": 0}), ("browse", {"_tab": 1}), ("vessels", {"_tab": 4, "_selectedVessel": own}), ("commnet", {"_tab": 5}),
                            ("offers", {"_tab": 6}), ("offer", {"tradeTab": 1}), ("received", {"tradeTab": 2}),
                            ("visibility", {"_tab": 7}), ("visibility_craft", {"visibilityMode": 1, "visibilityCraft": own})):

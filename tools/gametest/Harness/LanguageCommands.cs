@@ -40,6 +40,11 @@ namespace LmpTestHarness
                 case "width": // of a text in a button and in a label
                     var skin = (GUISkin)AccessTools.Field(AccessTools.TypeByName("LmpClient.Base.StyleLibrary"), "Skin").GetValue(null);
                     return new[] { skin.button, skin.label }.Select(style => style.CalcSize(new GUIContent(Text(args[1], args[2]))).x).ToArray();
+                case "font": // Unity's own skin writes in Arial, which Wine does not have
+                    var font = AccessTools.Property(typeof(GUISkin), "font");
+                    var library = AccessTools.TypeByName("LmpClient.Base.StyleLibrary");
+                    font.SetValue(AccessTools.Field(library, "DefaultSkin").GetValue(null), font.GetValue(AccessTools.Field(library, "Skin").GetValue(null), null), null);
+                    return null;
                 case "picture": // only of this window, and what has no room in it
                     MainSystem.Singleton.StartCoroutine(TakePicture(args[1], args[2]));
                     return null;
