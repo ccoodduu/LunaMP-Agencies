@@ -7173,10 +7173,15 @@ def fly_along(games):
         launch(pilot, SHIP, "LaunchPad", 1)
         ship = active(pilot)["id"]
         to_space_center(friend)
+        for game in games:
+            game.send("window", True)
+        rides_until(friend, "can fly along", 30, lambda s: s["flights"])
+        in_both_languages(friend, "status_beside_pilot", "Status.StatusWindow", close=False)
         joins(friend, pilot, ship)
         arrives_aboard(friend, ship)
         reads(friend, "You are aboard as")
         who = everybody_aboard(games, ship, 2)
+        in_both_languages(friend, "status_passenger", "Status.StatusWindow", close=False)
 
         pilot.send("control", "sas")
         pilot.send("throttle", 1)
@@ -7265,6 +7270,8 @@ def come_aboard(games):
     with safety_bubble(games, 100):
         to_space_center(friend)
         in_the_vab(pilot)
+        pilot.send("window", True)
+        in_both_languages(pilot, "status_builder", "Status.StatusWindow", close=False)
         pilot.send("build", "VAB/Jumping Flea.craft")
         pilot.send("flyalong", "invite")
         reads(pilot, "needs seats for two")

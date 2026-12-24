@@ -444,7 +444,7 @@ namespace LmpClient.Systems.Aboard
         private void SceneEnds(GameScenes next)
         {
             TellWhoCameIn();
-            FlyAlong.SceneEnds();
+            FlyAlong.GetOut();
         }
 
         /// <summary>

@@ -30,6 +30,11 @@ namespace LmpClient.Systems.Aboard
 
         private const float InvitationTime = 60;
 
+        /// <summary>
+        /// The kerbal may sit down this long after this player is aboard
+        /// </summary>
+        private const float WaitForSeat = 8;
+
         /// <summary>KSP needs some frames to set up a scene, and changing it during these breaks its camera.</summary>
         private const float SecondsToSettle = 2;
 
@@ -43,10 +48,16 @@ namespace LmpClient.Systems.Aboard
         private float _answerAt;
 
         /// <summary>
-        /// What the player reads on arrival, and with whom
+        /// The pilot to whom this player is on the way, or null, what the player reads aboard, and as which kerbal
         /// </summary>
-        private string _arrival;
         private string _pilot;
+        private string _arrival;
+        private string _promised;
+        private float? _thereSince;
+
+        /// <summary>
+        /// The vessel that this player came aboard this way
+        /// </summary>
         private Guid _aboard;
 
         private ConfigNode _craft;
@@ -180,6 +191,8 @@ namespace LmpClient.Systems.Aboard
             {
                 Begin(_waitsFor);
             }
+
+            if (_pilot != null && _thereSince != null) Arrive();
         }
 
         private void FindFlights()
@@ -269,29 +282,37 @@ namespace LmpClient.Systems.Aboard
             }
 
             LunaLog.Log($"[LMP]: Goes aboard {vesselId}, which {player} flies, as {kerbal ?? "nobody"}");
+            GetOut();
             System.KerbalToBeAgain = kerbal;
-            _arrival = arrival;
-            _pilot = player;
-            _aboard = vesselId;
             FlightDriver.StartAndFocusVessel("persistent", index);
+            _pilot = player;
+            _arrival = arrival;
+            _promised = kerbal;
+            _thereSince = null;
+            _aboard = vesselId;
         }
 
-        public void FlightReady()
-        {
-            if (_arrival == null) return;
+        public void FlightReady() => _thereSince = Time.realtimeSinceStartup;
 
-            Tell(IsPassenger ? _arrival : string.Format(Text.YouFly, _pilot));
-            _arrival = null;
+        /// <summary>
+        /// The vessel can have left before the kerbal sat down, and the pilot can be gone.
+        /// </summary>
+        private void Arrive()
+        {
+            var isWho = _promised == null || System.OwnKerbal == _promised;
+            if (IsPassenger && !isWho && Time.realtimeSinceStartup < _thereSince + WaitForSeat) return;
+
+            Tell(!IsPassenger ? string.Format(Text.YouFly, _pilot) : isWho ? _arrival : Text.WatchHasLeft);
+            _pilot = null;
         }
 
         /// <summary>
         /// Before the launch a kerbal who only came for this flight goes home again. The game of the pilot knows whether that is so.
         /// </summary>
-        public void SceneEnds()
+        public void GetOut()
         {
-            if (_aboard == Guid.Empty || !HighLogic.LoadedSceneIsFlight || _arrival != null) return;
-
-            if (IsPassenger && FlightGlobals.ActiveVessel.id == _aboard && System.Pilot is string pilot) System.MessageSender.SendRide(RideKind.GetOut, _aboard, pilot);
+            if (_aboard != Guid.Empty && IsPassenger && FlightGlobals.ActiveVessel.id == _aboard && System.Pilot is string pilot)
+                System.MessageSender.SendRide(RideKind.GetOut, _aboard, pilot);
             _aboard = Guid.Empty;
         }
 
@@ -316,7 +337,7 @@ namespace LmpClient.Systems.Aboard
             Cancel();
             CloseInvitation();
             _flights.Clear();
-            _arrival = null;
+            _pilot = null;
             _aboard = Guid.Empty;
             _craft = null;
         }

@@ -105,6 +105,7 @@ namespace LmpClient.Systems.Aboard
             if (!_guests.TryGetValue(player, out var guest) || _vessel != vesselId) return;
 
             _guests.Remove(player);
+            CloseQuestion(guest);
             if (!guest.TakesSeat || !System.IsPilot || !IsAtSpaceCenter(FlightGlobals.ActiveVessel)) return;
 
             var kerbal = FlightGlobals.ActiveVessel.GetVesselCrew().FirstOrDefault(k => k.name == guest.Kerbal);
@@ -133,7 +134,8 @@ namespace LmpClient.Systems.Aboard
             foreach (var player in _guests.Keys.ToList())
             {
                 var guest = _guests[player];
-                if (guest.Kerbal == null) Decide(player, guest);
+                if (!StatusSystem.Singleton.PlayerStatusList.ContainsKey(player)) GotOut(player, _vessel);
+                else if (guest.Kerbal == null) Decide(player, guest);
                 else if (guest.TakesSeat && !guest.Sits) TakeSeat(vessel, player, guest);
             }
         }
@@ -232,7 +234,8 @@ namespace LmpClient.Systems.Aboard
         private bool IsPromised(string kerbal, string toAnotherThan) => _guests.Any(g => g.Key != toAnotherThan && g.Value.Kerbal == kerbal &&
                                                                                        Time.realtimeSinceStartup < g.Value.PromisedAt + KeepSeat);
 
-        private List<string> FreeCrew(string player) => FlightGlobals.ActiveVessel.GetVesselCrew().Select(k => k.name)
+        private List<string> FreeCrew(string player) => FlightGlobals.ActiveVessel.GetVesselCrew()
+            .OrderBy(k => k.type == ProtoCrewMember.KerbalType.Tourist).Select(k => k.name)
             .Where(k => k != System.OwnKerbal && (LockSystem.LockQuery.GetAvatarPlayer(k) ?? player) == player && !IsPromised(k, player)).ToList();
 
         private int FreeSeats(string player) => FlightGlobals.ActiveVessel.parts.Sum(p => Math.Max(0, p.CrewCapacity - p.protoModuleCrew.Count)) -

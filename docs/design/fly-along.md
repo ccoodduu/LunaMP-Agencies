@@ -14,7 +14,7 @@ One click in the player list takes a player aboard the vessel of a friend, with 
   they chose. A craft with one seat says so to Ann at once.
 - A craft on my drawing board is saved as "Unfinished" with its name first, and the game asks before it leaves the editor. In the next visit it is there again.
 - *Leave the ship* takes a passenger to the overview. A kerbal from the astronaut complex goes back there when the vessel has not left. Else it stays aboard, and I am
-  it again when I come back. When the pilot leaves, a passenger flies, as before.
+  it again when I come back. When the pilot leaves, a passenger flies, as before. Whose connection ends on the pad is treated like somebody who leaves.
 
 ## Who decides
 
@@ -36,12 +36,13 @@ One new message in the group `Aboard`, `Ride`, reliable, with a kind, the vessel
 | `Invite` | pilot or builder, all friends | Come aboard. At most one in 3 s |
 | `NotNow`, `Coming` | friend, who invited | No; or yes, as soon as it stands on the pad |
 | `Ask` | player, pilot | May I come aboard? Names the kerbal when it is on foot |
+| `PilotDecides` | pilot, player | My player is asked first, so wait up to 30 seconds |
 | `Welcome` | pilot, player | You are this kerbal |
 | `Refuse` | pilot, player | The pilot says no, or there is no kerbal or seat for you, with the reason. The server says it when nobody flies the vessel any more |
 | `GetOut` | player, pilot | I left before the launch |
 
 The player's game loads the flight as soon as it has the answer. The kerbal takes the seat meanwhile, and when it is late the player waits for it aboard. A pilot's game that does not answer
-in 5 seconds (35 when it asks its player) counts as "only watch".
+in 5 seconds counts as "only watch".
 
 ## A player who joins later
 
@@ -54,5 +55,6 @@ None is involved. When a player's game cannot load the vessel, for example becau
 ## Not in this step
 
 - After *Revert to launch* the passenger is where it was before the launch, and comes aboard again with one click.
-- With `AgencyTooling` a kerbal on foot stays outside, because the server knows it as a paid vessel, and another one takes the seat.
+- With `AgencyTooling` nobody takes a free seat: what a kerbal carries is paid before the launch, and the server refuses a vessel with more. There a friend is a
+  kerbal of the crew, or watches. A kerbal on foot stays outside.
 - Command seats outside, as on a rover, are for kerbals on foot.
