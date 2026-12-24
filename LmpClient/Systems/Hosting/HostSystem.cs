@@ -186,7 +186,7 @@ namespace LmpClient.Systems.Hosting
                 if (State == HostState.NoServer) FindFolder();
                 HasProgram = Folder.HasProgram;
                 IsNew = Folder.IsNew;
-                ServerBuild = Folder.Build;
+                ServerBuild = HasProgram ? Folder.Build : 0;
                 Server = Folder.Find();
                 Follow();
             }
