@@ -23,7 +23,6 @@ namespace LmpTestHarness
             verbs["validsites"] = _ => EditorDriver.ValidLaunchSites;
             verbs["goto"] = GoTo;
             verbs["kkraise"] = Raise;
-            verbs["recover"] = _ => { GameEvents.OnVesselRecoveryRequested.Fire(FlightGlobals.ActiveVessel); return null; };
             verbs["spawnpoint"] = a => Place(string.Join(" ", a));
         }
 
