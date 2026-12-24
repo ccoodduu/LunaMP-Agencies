@@ -5623,22 +5623,39 @@ def click(game, button, verb, *args):
         raise AssertionError(f"{game.name} cannot click on {button}")
 
 
+def research_for(player, others, *parts):
+    """The player researches what the parts need, in the window of the overview. The others of the agency can use the parts, too."""
+    if "<GameMode>Sandbox<" in server.config()["GeneralSettings.xml"].decode(errors="replace"):
+        return
+    player.send("openresearch")
+    buildings_until(player, "R&D opens", 15, lambda s: s["here"] == "Research" and s["screens"])
+    time.sleep(1)
+    done = player.send("studyfor", *parts)
+    player.send("leavebuilding")
+    buildings_until(player, "R&D is closed", 15, lambda s: s["here"] == "None" and not s["screens"])
+    for game in (player, *others):
+        wait(f"{game.name} can use the parts", 20, lambda: not game.send("partslocked", *parts), game)
+    print(f"     {player.name} researched {done}, and all can use {', '.join(parts)}", flush=True)
+
+
 def build_together(games):
     """A and B build one craft in the VAB. Each sees the parts of the other, also when both place one at the same moment. Parts in the hand
     of a player who goes come back, undo takes back own changes only, and the craft that B had before is still there. When A adds a part
-    that B's game does not have, B keeps the craft without it."""
+    that B's game does not have, B keeps the craft without it. In a career B first researches the parts, while A is in the VAB. A can take
+    and launch them. Agencies of their own do not build together, so a career needs one agency, as with --preset sharedbase."""
     first, second = games
     names = [f"Player{game.name}" for game in games]
-    for game in games:
-        in_the_vab(game)
+    in_the_vab(first)
+    research_for(second, [first], "mk1pod.v2", "fuelTankSmall", "liquidEngine2.v2", "basicFin", "batteryPack", "fuelTankSmallFlat")
+    in_the_vab(second)
 
     pod = first.send("partnew", "mk1pod.v2")
     first.send("craftname", "Common")
     tank = first.send("partnew", "fuelTankSmall")
     first.send("partput", pod, "bottom", "top")
-    probe = second.send("partnew", "probeCoreCube")
+    without_crew = second.send("partnew", "fuelTankSmall")
     second.send("partnew", "liquidEngine2.v2")
-    second.send("partput", probe, "bottom", "top")
+    second.send("partput", without_crew, "bottom", "top")
     own = f"Own {time.time():.0f}"
     second.send("craftname", own)
     time.sleep(1)

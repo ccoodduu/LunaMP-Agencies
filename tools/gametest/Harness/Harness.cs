@@ -207,6 +207,8 @@ namespace LmpTestHarness
             _verbs["careerofall"] = _ => BuildingCommands.Career();
             _verbs["hire"] = _ => BuildingCommands.Hire();
             _verbs["study"] = _ => BuildingCommands.Study();
+            _verbs["studyfor"] = BuildingCommands.StudyFor;
+            _verbs["openresearch"] = _ => { GameEvents.onGUIRnDComplexSpawn.Fire(); return null; };
             _verbs["godoor"] = BuildingCommands.GoToDoor;
             _verbs["doors"] = BuildingCommands.Doors;
             _verbs["update"] = UpdateCommands.Run;

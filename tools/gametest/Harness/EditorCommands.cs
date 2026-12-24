@@ -27,7 +27,8 @@ namespace LmpTestHarness
             verbs["craftundo"] = _ => { AccessTools.Method(typeof(EditorLogic), "RestoreState").Invoke(Editor, new object[] { -1 }); return null; };
             verbs["craftfails"] = _ => { _nextLoadFails = true; return null; };
             verbs["partroot"] = NewRoot;
-            verbs["craftlaunch"] = _ => { Editor.launchVessel(); return null; };
+            verbs["craftlaunch"] = _ => Launch();
+            verbs["partslocked"] = a => a.Where(p => !IsInPartList(p)).ToList();
             verbs["partnew"] = NewPart;
             verbs["partput"] = Put;
             verbs["partpick"] = Pick;
@@ -38,6 +39,17 @@ namespace LmpTestHarness
             verbs["shareopen"] = _ => { Shared.Open(); return null; };
             verbs["sharejoin"] = a => { Shared.Join(Shared.Crafts.First(c => c.Players.Contains(a[0]))); return null; };
             verbs["shareleave"] = _ => { Shared.Leave(false); return null; };
+        }
+
+        private static bool IsInPartList(string part) => ResearchAndDevelopment.PartModelPurchased(PartLoader.getPartInfoByName(part));
+
+        /// <summary>KSP asks or refuses with a dialog.</summary>
+        private static object Launch()
+        {
+            Editor.launchVessel();
+            var refusal = UnityEngine.Object.FindObjectsOfType<PopupDialog>().Select(d => d.dialogToDisplay).FirstOrDefault(d => d?.name == "TestWarning");
+            if (refusal != null) throw new InvalidOperationException($"KSP does not launch: {refusal.title}: {refusal.message}");
+            return null;
         }
 
         /// <summary>KSP saves when a player clicks a building. Without that the next flight would begin with the funds of the last save.</summary>
@@ -102,6 +114,7 @@ namespace LmpTestHarness
         /// <summary>A part from the list, in the hand. The first one becomes the root.</summary>
         private static object NewPart(string[] args)
         {
+            if (!IsInPartList(args[0])) throw new InvalidOperationException($"{args[0]} is not in the part list, because its technology is not researched");
             var isRoot = Editor.ship.parts.Count == 0;
             Editor.SpawnPart(PartLoader.getPartInfoByName(args[0]));
             return Id(isRoot ? EditorLogic.RootPart : EditorLogic.SelectedPart);
