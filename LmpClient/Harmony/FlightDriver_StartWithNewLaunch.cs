@@ -19,10 +19,12 @@ namespace LmpClient.Harmony
         private static bool PrefixStartWithNewLaunch(string fullFilePath, VesselCrewManifest manifest) =>
             MainSystem.NetworkState < ClientState.Running || LaunchCrew.ReplaceTaken(manifest, fullFilePath);
 
-        [HarmonyPostfix]
-        private static void PostfixStartWithNewLaunch(VesselCrewManifest manifest, bool __runOriginal)
+        /// <summary>Harmony leaves this out when a patch before it refused the launch. In a postfix, this version of Harmony cannot tell</summary>
+        [HarmonyPrefix]
+        [HarmonyPriority(Priority.Last)]
+        private static void LastPrefixStartWithNewLaunch(VesselCrewManifest manifest)
         {
-            if (__runOriginal && MainSystem.NetworkState >= ClientState.Running) LaunchCrew.Claim(manifest);
+            if (MainSystem.NetworkState >= ClientState.Running) LaunchCrew.Claim(manifest);
         }
     }
 }
