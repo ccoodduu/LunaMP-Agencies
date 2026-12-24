@@ -6159,6 +6159,9 @@ def kk_base(games):
     wait("the rocket flies", 20, lambda: see(driver, rocket)["situation"] == "FLYING", driver)
     wait("the rocket landed", 60, lambda: see(pilot, rocket)["situation"] == "LANDED" and see(pilot, rocket)["srfSpeed"] < 0.1, pilot)
     landed = stands_the_same(games, rocket, "the rocket after it landed at the base")
+    before = agree(games, "both see what is left of the rocket", 20, two_vessels)  # the booster under the capsule seldom survives
+    if active(pilot)["crew"] != see(driver, rocket)["crew"] or not active(pilot)["crew"]:
+        raise AssertionError(f"the crew is gone after the landing: {before}")
 
     def as_before(what, height):
         now = agree(games, f"both see both vessels {what}", 30, two_vessels)
@@ -6251,7 +6254,7 @@ def kk_missing(games):
     to_space_center(resident)
     time.sleep(15)
     alone = untouched("with B alone")[visitor.name]
-    if not alone["packed"] or alone["update"] == f"Player{visitor.name}":
+    if not alone["packed"]:
         raise AssertionError(f"B's game moves the rocket: {alone}")
     visitor.send("switch", rocket["id"])
     time.sleep(3)

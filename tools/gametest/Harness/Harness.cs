@@ -561,12 +561,13 @@ namespace LmpTestHarness
         }
 
         /// <summary>
-        /// Points the camera at a vessel from the given distance.
+        /// Points the camera at a vessel from the given distance, optionally from above (0 to 1.5).
         /// </summary>
         private static object Look(string[] args)
         {
             FlightCamera.SetTarget(FlightGlobals.Vessels.First(v => v.id == new Guid(args[0])));
             FlightCamera.fetch.SetDistanceImmediate(float.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture));
+            if (args.Length > 2) FlightCamera.fetch.camPitch = float.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture);
             return null;
         }
 
