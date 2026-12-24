@@ -166,11 +166,11 @@ namespace Server.Agency
                 return false;
             }
 
-            // The release has only the server that needs .NET on the computer, and its files would replace those of the one that has it inside.
+            // The server zip needs .NET on the computer, and its files would replace those of the one that has it inside. The game updates that one.
             if (File.Exists(Path.Combine(binaries, "coreclr.dll")))
             {
                 if (latest.Build > AgenciesBuild.Number)
-                    LunaLog.Info($"Agencies update available: agencies.{latest.Build}. Unpack its host zip over this folder, from {AgenciesBuild.ReleasesPage}");
+                    LunaLog.Info($"Agencies update available: agencies.{latest.Build}. Update your game first, then \"Host a game\" there offers to update this server");
                 return false;
             }
 

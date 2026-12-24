@@ -14,6 +14,8 @@ import concurrent.futures
 import contextlib
 import ctypes
 import functools
+import hashlib
+import http.server
 import json
 import math
 import os
@@ -23,6 +25,7 @@ import signal
 import socket
 import subprocess
 import sys
+import threading
 import time
 import zipfile
 from datetime import datetime
@@ -139,6 +142,10 @@ def copy_client(source, data):
 HOST_FOLDER = "LunaMultiplayerServer"  # HostSystem.FolderName
 
 
+def build_number(source):
+    return int(re.search(r"const int Number = (\d+);", (source / "LmpCommon/Agency/AgenciesBuild.cs").read_text())[1])
+
+
 def build_host(source):
     """The server for Windows with .NET in it, as in the zip for hosts."""
     target = source / "Server/bin/Host"
@@ -147,6 +154,59 @@ def build_host(source):
                              "-v", "q", "-nologo", "-nodeReuse:false", "-o", str(target)], cwd=source, capture_output=True, text=True)
     if result.returncode:
         sys.exit(f"the server for Windows does not build:\n{result.stdout[-2000:]}")
+    (target / "Updater").mkdir()
+    (target / "Updater/build.txt").write_text(str(build_number(source)))
+
+
+def build_release(source, target):
+    """The zips of the next build, made like real ones, in folders like those of the addresses on GitHub."""
+    copy = target / "source"
+    tracked = subprocess.run(["git", "ls-files", ":!External/DebugLMP"], cwd=source, check=True, capture_output=True, text=True).stdout.splitlines()
+    for path in tracked:
+        (copy / path).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source / path, copy / path)
+    for libraries in ("KSPLibraries", "KSPRuntime", "Nuget"):
+        shutil.copytree(source / "External" / libraries, copy / "External" / libraries, dirs_exist_ok=True)
+    code, number = copy / "LmpCommon/Agency/AgenciesBuild.cs", build_number(source)
+    code.write_text(code.read_text().replace(f"const int Number = {number};", f"const int Number = {number + 1};"))
+    result = subprocess.run(["bash", str(copy / "Scripts/package.sh")], capture_output=True, text=True)
+    if result.returncode:
+        sys.exit(f"the next release does not build:\n{result.stdout[-2000:]}{result.stderr[-2000:]}")
+
+    made = next((copy / "Artifacts").iterdir())
+    repository = "/".join(re.search(rf'const string {name} = "(.+?)";', code.read_text())[1] for name in ("Owner", "Repo"))
+    place = f"github.com/{repository}/releases/download/{made.name}"
+    (target / place).mkdir(parents=True)
+    for file in [*made.glob("*.zip"), made / "SHA256SUMS.txt"]:
+        shutil.move(file, target / place)
+    latest = target / f"api.github.com/repos/{repository}/releases/latest"
+    latest.parent.mkdir(parents=True)
+    latest.write_text(json.dumps({"tag_name": made.name, "draft": False, "prerelease": False, "body": "What is new", "assets": [
+        {"name": file.name, "browser_download_url": f"https://{place}/{file.name}",
+         "digest": f"sha256:{hashlib.sha256(file.read_bytes()).hexdigest()}"} for file in (target / place).iterdir()]}))
+    shutil.rmtree(copy)
+
+
+WINE_MONO = "wine-mono-8.1.0"  # the version that Wine 9.0 asks for
+WINE_MONO_SHA256 = "4e3e8a40729e4c9e3e9e651cebe4f1aed8f9a4d22e991e6cd24608687f0eedd4"
+
+
+def add_dotnet_framework():
+    """The installer in a release is a program for the .NET Framework, which is part of Windows but not of Wine."""
+    if not (ROOT / WINE_MONO).exists():
+        package = ROOT / "wine-mono.tar.xz"
+        subprocess.run(["curl", "-fsSL", "--retry", "4", "-o", str(package),
+                        f"https://github.com/wine-mono/wine-mono/releases/download/{WINE_MONO}/{WINE_MONO}-x86.tar.xz"], check=True)
+        if hashlib.sha256(package.read_bytes()).hexdigest() != WINE_MONO_SHA256:
+            sys.exit(f"{package} is not the file that was expected")
+        unfinished = ROOT / "wine-mono.new"
+        shutil.rmtree(unfinished, ignore_errors=True)
+        shutil.unpack_archive(package, unfinished)
+        (unfinished / WINE_MONO).rename(ROOT / WINE_MONO)
+        unfinished.rmdir()
+        package.unlink()
+    subprocess.run(["wine", "reg", "add", r"HKCU\Software\Wine\Mono", "/v", "RuntimePath", "/d", "Z:" + str(ROOT / WINE_MONO).replace("/", "\\"), "/f"],
+                   env=game_environment(), check=True, capture_output=True)
 
 
 def deploy_host(name, source, zips):
@@ -158,8 +218,12 @@ def deploy_host(name, source, zips):
         shutil.copytree(source / "Server/bin/Host", target)
 
 
+UPDATES = "LunaMultiplayer-update"  # where the client keeps what it downloads
+
+
 def deploy(name, mods, source, zips):
     data = ROOT / name / "GameData"
+    shutil.rmtree(ROOT / name / UPDATES, ignore_errors=True)
     for old in data.iterdir():
         if old.name not in ("Squad", "SquadExpansion"):
             shutil.rmtree(old) if old.is_dir() else old.unlink()
@@ -226,7 +290,7 @@ class Server:
         self.folder = source / "Server/bin/Release/net10.0"
         if zips:
             shutil.unpack_archive(next(zips.glob("*-Server-*.zip")), run_dir / "unpacked")
-            self.folder = run_dir / "unpacked/LMPServer"
+            self.folder = run_dir / "unpacked"
         (self.data / "Config").mkdir(parents=True)
         for kind, body in {
             "Connection": f"<ListenAddress>127.0.0.1</ListenAddress><Port>{port}</Port><Upnp>false</Upnp>",
@@ -4863,10 +4927,15 @@ def hosted_servers():
     if WINDOWS:
         listed = subprocess.run(["tasklist", "/FI", "IMAGENAME eq Server.exe", "/NH", "/FO", "CSV"], capture_output=True, text=True).stdout
         return [int(line.split('","')[1]) for line in listed.splitlines() if line.startswith('"Server.exe"')]
+    return processes(rb"[\\/]Server\.exe")
+
+
+def processes(program):
+    """Those in Wine that nobody told us about."""
     found = []
     for path in Path("/proc").glob("[0-9]*"):
         try:
-            if re.search(rb"[\\/]Server\.exe", (path / "cmdline").read_bytes().split(b"\0")[0]):
+            if re.search(program, (path / "cmdline").read_bytes().split(b"\0")[0]):
                 found.append(int(path.name))
         except OSError:
             pass  # ended meanwhile
@@ -5045,6 +5114,188 @@ def host(games):
         join(game)
 
 
+@contextlib.contextmanager
+def stand_in_for_github(folder):
+    class Files(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *_):
+            pass
+
+        def copyfile(self, source, outputfile):
+            if self.server.falls_silent and self.path.endswith(".zip"):
+                outputfile.write(source.read(1 << 20))
+                time.sleep(90)
+            else:
+                super().copyfile(source, outputfile)
+
+    web = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Files, directory=str(folder)))
+    web.falls_silent = False
+    threading.Thread(target=web.serve_forever, daemon=True).start()
+    try:
+        yield web
+    finally:
+        web.shutdown()
+
+
+def update_state(game, what, timeout, condition):
+    wait(f"{game.name}: {what}", timeout, lambda: condition(game.send("update", "state")), game)
+    return game.send("update", "state")
+
+
+def what_the_host_has(folder):
+    return {str(path.relative_to(folder)): path.read_bytes() for part in ("Config", "Universe", "RestorePoints", "logs")
+            for path in (folder / part).rglob("*") if path.is_file()}
+
+
+def quit_game(game):
+    game.send("quit")
+    wait("the game ends", 60, lambda: game.process.poll() is not None)
+
+
+class RelaunchedGame:
+    """What Game needs of a process that was started by the installer and not by us."""
+    returncode = 0
+
+    def __init__(self, game):
+        program = rf"[\\/]{game.install.name}[\\/]KSP_x64\.exe".encode()
+        wait("the installer starts the game again", 60, lambda: processes(program))
+        self.pid = processes(program)[0]
+
+    def poll(self):
+        return None if Path(f"/proc/{self.pid}").exists() else self.returncode
+
+    def kill(self):
+        os.kill(self.pid, signal.SIGKILL)
+
+    def wait(self):
+        wait("the game is gone", 30, lambda: self.poll() is not None)
+
+
+def host_updates(games):
+    """The next build is released while A hosts. A's game updates itself, starts again and keeps A's settings. Then the server beside it is too
+    old: the game fetches the new one, also when there is none, and the universe goes on. B still has the old build and plays as if on Linux. B
+    reads which build A's server wants and is offered it, but nothing is downloaded. The zips are made by Scripts/package.sh and the installer in
+    them is the real one. Only GitHub is played by a web server on this computer."""
+    owner, friend = games
+    for game in games:
+        game.send("disconnect")
+        main_menu(game)
+    folder = without_universe(owner)
+    mod = owner.install / "GameData/LunaMultiplayer"
+    owner.send("host", "start", "sharedbase", "secret")
+    arrives(owner)
+    port = host_state(owner, "runs the server", 5, lambda s: s["state"] == "Running")["port"]
+    crew = launch(owner, "VAB/Jumping Flea.craft", "LaunchPad")
+    rocket = active(owner)["id"]
+    owner.send("disconnect")
+    main_menu(owner)
+    owner.send("host", "stop")
+    host_state(owner, "sees the server end", 30, lambda s: s["state"] == "NoServer")
+    before, old_server = what_the_host_has(folder), owner.run_dir / "old-server"
+    shutil.copytree(folder, old_server)
+    (mod / "Flags/own.png").write_bytes((mod / "Flags" / os.listdir(mod / "Flags")[0]).read_bytes())
+
+    with stand_in_for_github(release) as github:
+        owner.send("update", "from", github.server_port)
+        owner.send("update", "check")
+        offer = update_state(owner, "is offered the new build", 20, lambda s: s["offered"] and s["shown"])
+        old, new = offer["build"], offer["offered"]
+        owner.shot("offer", whole_screen=True)
+        package = next(release.rglob("*-Client-*.zip"))
+        good = package.read_bytes()
+        package.write_bytes(good + b"\0")
+        owner.send("update", "game")
+        update_state(owner, "refuses a zip with another checksum", 30, lambda s: "failed verification" in s["status"])
+        package.write_bytes(good)
+        owner.send("update", "game")
+        update_state(owner, "waits for the end of the game", 60, lambda s: "when KSP closes" in s["status"])
+        quit_game(owner)
+        result = owner.install / UPDATES / "last-result.txt"
+        wait("the installer has a result", 120, result.exists)
+        print(f"     {result.read_text().split()}")
+        owner.process = RelaunchedGame(owner)
+        owner.start_again_if_stuck()
+        owner.until("main menu", 300, lambda s: s["scene"] == "MAINMENU")
+        state = update_state(owner, "says that it was updated", 60, lambda s: s["status"])
+        print(f"     agencies.{old} became agencies.{state['build']}: {state['status']}")
+        if state["build"] != new or state["status"] != f"Updated to agencies.{new}" or not (mod / "Flags/own.png").exists():
+            raise AssertionError(f"the game was not updated: {state}")
+
+        owner.send("connect", "127.0.0.1", PORT)
+        state = update_state(owner, "is refused by the older server", 60, lambda s: "mismatch" in s["status"])
+        print(f"     at the server of agencies.{old}: {state['status']}")
+        if state["offered"] or f"agencies.{old}" not in state["status"]:
+            raise AssertionError("A is offered an update that does not help")
+        main_menu(owner)
+
+        owner.send("host", "window")
+        time.sleep(1)
+        owner.shot("old-server", whole_screen=True)
+        owner.send("host", "start", "sharedbase")
+        if owner.send("host", "state")["state"] != "NoServer":
+            raise AssertionError("the game started a server that refuses it")
+        owner.send("update", "from", 9)  # a port where nobody answers
+        owner.send("update", "server")
+        failure = update_state(owner, "says what to do without a download", 60, lambda s: s["serverFailure"])["serverFailure"]
+        owner.shot("no-download", whole_screen=True)
+        print(f"     without a download: {failure}")
+        owner.send("update", "from", github.server_port)
+        github.falls_silent = True
+        owner.send("update", "server")
+        failure = update_state(owner, "gives up a download that stands still", 90, lambda s: s["serverFailure"])["serverFailure"]
+        github.falls_silent = False
+        print(f"     when it stands still: {failure[1]}")
+
+        folder.rename(folder.with_name("aside"))
+        host_state(owner, "misses the server", 10, lambda s: not s["hasProgram"])
+        owner.shot("no-server", whole_screen=True)
+        owner.send("update", "server")
+        state = update_state(owner, "has a server again", 180, lambda s: s["serverBuild"] == new or s["serverFailure"])
+        if state["serverFailure"] or not owner.send("host", "state")["isNew"]:
+            raise AssertionError(f"the game did not get a server: {state}")
+        shutil.rmtree(folder)
+        folder.with_name("aside").rename(folder)
+        host_state(owner, "finds the old server", 10, lambda s: s["hasProgram"] and not s["isNew"])
+
+        owner.send("update", "server")
+        state = update_state(owner, "is ready with the server", 180, lambda s: s["serverBuild"] == new or s["serverFailure"])
+        print(f"     the server was agencies.{old} and is agencies.{state['serverBuild']} now, {len(before)} files of the host")
+        if state["serverFailure"] or (folder / "Server.dll").read_bytes() == (old_server / "Server.dll").read_bytes():
+            raise AssertionError(f"the server was not updated: {state}")
+        if what_the_host_has(folder) != before:
+            raise AssertionError("the update changed what belongs to the host")
+
+        owner.send("host", "start", "sharedbase")
+        arrives(owner)
+        fly(owner, rocket)
+        print(f"     the new server goes on with the crew {active(owner)['crew']}")
+        if active(owner)["crew"] != crew:
+            raise AssertionError(f"the rocket lost its crew {crew}")
+
+        friend.send("update", "from", github.server_port)
+        friend.send("update", "linux")
+        friend.send("connect", "127.0.0.1", port, "secret")
+        state = update_state(friend, "is offered the build of the server", 60, lambda s: s["offered"] == new and s["shown"])
+        friend.shot("refused", whole_screen=True)
+        print(f"     {friend.name} reads: {state['status']}")
+        if f"server is on agencies.{new}" not in state["status"]:
+            raise AssertionError("B does not read which build the server wants")
+        if (friend.install / UPDATES).exists():
+            raise AssertionError("B downloads an update that cannot be installed there")
+        main_menu(friend)
+
+    owner.send("disconnect")
+    main_menu(owner)
+    owner.send("host", "stop")
+    host_state(owner, "sees the server end", 30, lambda s: s["state"] == "NoServer")
+    quit_game(owner)
+    for installed, original in ((mod, owner.install / UPDATES / "backup/LunaMultiplayer"), (folder, old_server)):
+        shutil.rmtree(installed)
+        shutil.move(original, installed)
+    start_again(owner)
+    for game in games:
+        join(game)
+
+
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, rejoin, restart, warp, bases,
     sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
@@ -5053,7 +5304,8 @@ SCENARIOS = {f.__name__: f for f in (
     missing_part, fairings, hidden_craft, regroup, presets, same_mods, guests, burns_up, three_meet, three_on_foot, three_warp,
     three_docking, three_aboard, three_agencies, two_against_one, shared_milestones, late_meeting, assemblies, goals, samekerbal,
     spacewalk, props, unheard, onekerbal, board_and_split, steam, steam_password, steam_cold, host_without_lock, host,
-    host_goes_back, build_together, build_large, own_sites, pad_in_use, maneuvers, hidden_plan, markers, mission_control)}
+    host_goes_back, build_together, build_large, own_sites, pad_in_use, maneuvers, hidden_plan, markers, mission_control,
+    host_updates)}
 
 
 def needed_players(name):
@@ -5085,6 +5337,10 @@ def run(names, instances, mods, headless, screenshots_of, source, zips, game_mod
     build(source)
     if any(name.startswith("host") for name in names) and not zips:
         build_host(source)
+    global server, release
+    release = run_dir / "release"
+    if "host_updates" in names:
+        build_release(source, release)
     lock = one_run_at_a_time()
     print("started", datetime.now().strftime("%H:%M:%S"), flush=True)
     add_missing(instances)
@@ -5092,6 +5348,8 @@ def run(names, instances, mods, headless, screenshots_of, source, zips, game_mod
         deploy(name, mods, source, zips)
     if any(name.startswith("host") for name in names):
         deploy_host(instances[0], source, zips)
+    if "host_updates" in names and not WINDOWS:
+        add_dotnet_framework()
     if not WINDOWS and os.geteuid() == 0:  # builds in other checkouts slow the games down until the connection times out
         os.nice(-10)
         if os.path.exists("/proc/self/autogroup"):  # otherwise the kernel gives every shell session the same share
@@ -5101,7 +5359,6 @@ def run(names, instances, mods, headless, screenshots_of, source, zips, game_mod
         os.environ["DISPLAY"] = ":99"
         display = subprocess.Popen(["Xvfb", ":99", "-screen", "0", "1280x1024x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         wait("the display starts", 10, Path("/tmp/.X11-unix/X99").exists)
-    global server
     server, games, failed = Server(run_dir, source, zips, game_mode, preset, SERVER_PORT if ping else PORT), [], False
     internet = ping and subprocess.Popen([sys.executable, str(REPO / "tools/gametest/internet.py"), str(PORT), str(SERVER_PORT), str(ping), "1"])
     try:
@@ -5138,6 +5395,7 @@ def run(names, instances, mods, headless, screenshots_of, source, zips, game_mod
             display.wait(10)
         if lock:
             lock.close()
+        shutil.rmtree(release, ignore_errors=True)
     return failed
 
 
