@@ -1377,7 +1377,8 @@ def dock_slow_line(games):
         raise AssertionError("the vessels did not dock in one piece")
     if not far:
         raise AssertionError("A heard of the docking at once, so this did not test anything")
-    if max(far) - min(far) > 1:
+    # The middles of two docked stations are 6.5 m apart. While A's ship is on rails it can be one step of the physics off, that is 44 m
+    if min(far) < 6 or max(far) > 100:
         raise AssertionError("A saw B's ship in other places than where it docked")
 
 
@@ -1695,6 +1696,9 @@ def restart_server(games, new_universe=False, config=None, **settings):
     for game in games:
         main_menu(game)
         join(game)
+        threads = re.findall(r"Receive thread (started|exited)", game.log.read_text(errors="replace"))
+        if threads.count("started") != threads.count("exited") + 1:
+            raise AssertionError(f"{game.name} reads the messages of the server with several threads, so their order can change: {threads}")
 
 
 def begin_like_the_first(games, config, new_universe):
