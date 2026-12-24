@@ -4,6 +4,11 @@ Newest first. One entry per work session.
 
 ## 2026-12-24 — backlog
 
+- Updates from releases of this repository are ready ([RELEASE.md](RELEASE.md)): the game, a server on Windows, and the server that a host starts
+  from the game, which *Host a game* can also fetch when it is missing. `host_updates` plays GitHub with a local web server: a changed zip is
+  refused, settings, flags and universe stay, and a player with another build is told which one the server has. A review found nine faults,
+  mostly about a power cut in the middle; the installer was killed at each point and finishes on the second run. Not proven: real Windows with
+  a virus scanner, and GitHub itself. There is no release yet.
 - With separate bases everybody uses the same launch pad and runway now; a site for each agency is only a setting (`own_sites`). Whoever launches
   from a pad where a craft of another agency stands no longer recovers it: that craft vanished for the one who launched (`pad_in_use`, also at 80 ms).
 - Planning together: the maneuver of another player is on the map and aboard the same vessel ([design](design/maneuvers.md)), common markers with a

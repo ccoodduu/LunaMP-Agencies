@@ -7,25 +7,26 @@ using System.Collections;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using UnityEngine.Networking;
+using UnityEngine;
 
 namespace LmpClient.Systems.AgenciesUpdate
 {
     /// <summary>
     /// Finds new agencies releases, verifies them and stages the installer helper.
-    /// KSP's Mono has no System.IO.Compression, so the zip is read with KSP's own Ionic.Zip and only the helper exe is extracted here.
     /// </summary>
     public static class AgenciesUpdateClient
     {
         private const string HelperEntry = "GameData/LunaMultiplayer/Updater/LmpAgenciesUpdater.exe";
-        private const string UserAgent = "LunaMP-Agencies";
 
         private static int _staged;
         private static bool _busy;
 
-        private static string Root => Path.Combine(MainSystem.KspPath, "LunaMultiplayer-update");
+        internal static string Root => Path.Combine(MainSystem.KspPath, "LunaMultiplayer-update");
 
-        public static IEnumerator CheckOnBoot(bool forced)
+        /// <summary>The installer is a program for Windows. Everybody else gets the page with the releases.</summary>
+        public static bool CanInstall => Application.platform == RuntimePlatform.WindowsPlayer;
+
+        public static IEnumerator CheckOnBoot()
         {
             AgenciesLastResult last = null;
             try
@@ -38,36 +39,55 @@ namespace LmpClient.Systems.AgenciesUpdate
                 LunaLog.LogError($"[LMP]: Agencies update housekeeping failed: {e.Message}");
             }
 
-            string json;
-            using (var www = NewGet(AgenciesBuild.LatestReleaseApi))
-            {
-                yield return www.SendWebRequest();
-                if (www.isNetworkError || www.isHttpError)
-                {
-                    LunaLog.Log($"[LMP]: Could not check for agencies updates: {www.error}");
-                    if (last != null) UpdateWindow.ShowStatusOnly(ResultText(last));
-                    yield break;
-                }
-                json = www.downloadHandler.text;
-            }
-
-            AgenciesReleaseInfo info;
-            try { info = AgenciesRelease.Parse(json); }
-            catch (Exception e)
-            {
-                LunaLog.LogError($"[LMP]: Could not parse agencies release: {e.Message}");
-                info = null;
-            }
-
+            AgenciesReleaseInfo info = null;
+            yield return FetchLatest(latest => info = latest);
             if (info == null)
             {
                 if (last != null) UpdateWindow.ShowStatusOnly(ResultText(last));
                 yield break;
             }
 
+            yield return Offer(info, last, false);
+        }
+
+        /// <summary>The server refuses this build because it has a newer one.</summary>
+        private static IEnumerator OfferBuildOfServer(int serverBuild, string reason)
+        {
+            AgenciesReleaseInfo info = null;
+            yield return FetchLatest(latest => info = latest);
+
+            var whyNot = AgenciesUpdateDecision.WhyNotLatest(info?.Build ?? 0, serverBuild);
+            if (whyNot != null)
+            {
+                ShowServerReason($"{reason} {whyNot}");
+                yield break;
+            }
+
+            UpdateWindow.Status = reason;
+            yield return Offer(info, null, true);
+        }
+
+        private static IEnumerator FetchLatest(Action<AgenciesReleaseInfo> found)
+        {
+            using (var www = ReleasePackage.NewSmallGet(AgenciesBuild.LatestReleaseApi))
+            {
+                yield return www.SendWebRequest();
+                if (www.isNetworkError || www.isHttpError)
+                {
+                    LunaLog.Log($"[LMP]: Could not check for agencies updates: {www.error}");
+                    yield break;
+                }
+
+                try { found(AgenciesRelease.Parse(www.downloadHandler.text)); }
+                catch (Exception e) { LunaLog.LogError($"[LMP]: Could not parse agencies release: {e.Message}"); }
+            }
+        }
+
+        private static IEnumerator Offer(AgenciesReleaseInfo info, AgenciesLastResult last, bool forced)
+        {
             var settings = SettingsSystem.CurrentSettings;
             var action = AgenciesUpdateDecision.Decide(AgenciesBuild.Number, info.Build, settings.AgenciesSkippedBuild,
-                settings.AgenciesAutoUpdate, last, settings.AgenciesFailedBuild, forced);
+                settings.AgenciesAutoUpdate && CanInstall, last, settings.AgenciesFailedBuild, forced);
             LunaLog.Log($"[LMP]: Agencies latest build {info.Build}, current {AgenciesBuild.Number}, action {action}");
 
             // set before the switch so the AutoDownload status ("will install when KSP closes") is not overwritten
@@ -106,7 +126,7 @@ namespace LmpClient.Systems.AgenciesUpdate
             Pending.Enqueue(() =>
             {
                 if (serverBuild > AgenciesBuild.Number)
-                    MainSystem.Singleton.StartCoroutine(CheckOnBoot(true));
+                    MainSystem.Singleton.StartCoroutine(OfferBuildOfServer(serverBuild, reason));
                 else
                     ShowServerReason(reason);
             });
@@ -115,9 +135,10 @@ namespace LmpClient.Systems.AgenciesUpdate
         /// <summary>Runs the queued work. Call from the Unity main thread (MainSystem.Update).</summary>
         public static void DrainQueued() => Pending.Drain();
 
-        /// <summary>Called on the main thread when the server says its agencies build differs from ours.</summary>
-        public static void ShowServerReason(string reason)
+        /// <summary>Called on the main thread when the server says its agencies build differs from ours, and updating does not help.</summary>
+        private static void ShowServerReason(string reason)
         {
+            UpdateWindow.Info = null;
             UpdateWindow.ShowStatusOnly(reason);
         }
 
@@ -146,51 +167,14 @@ namespace LmpClient.Systems.AgenciesUpdate
             _busy = true;
             UpdateWindow.Status = $"Downloading agencies.{info.Build}...";
 
-            string stagingDir = null, zipPath = null;
             try
             {
-                try
+                var package = new ReleasePackage(AgenciesUpdatePaths.StagingDir(Root, info.Build), info.ClientZipName);
+                yield return package.Download(info.ClientZipUrl, info.SumsUrl, sums => AgenciesRelease.ExpectedSha256(info, info.ClientZipName, sums));
+                if (package.Error == null) package.StartHelper(HelperEntry, () => InstallOnExit(info.Build));
+                if (package.Error != null)
                 {
-                    stagingDir = AgenciesUpdatePaths.StagingDir(Root, info.Build);
-                    zipPath = Path.Combine(stagingDir, info.ClientZipName);
-                    Directory.CreateDirectory(stagingDir);
-                }
-                catch (Exception e)
-                {
-                    Fail("Update failed: " + e.Message);
-                    yield break;
-                }
-
-                string sums;
-                using (var www = NewGet(info.SumsUrl))
-                {
-                    yield return www.SendWebRequest();
-                    if (www.isNetworkError || www.isHttpError)
-                    {
-                        Fail($"Update download failed: {www.error}");
-                        yield break;
-                    }
-                    sums = www.downloadHandler.text;
-                }
-
-                TryDelete(zipPath);
-                using (var www = NewGet(info.ClientZipUrl))
-                {
-                    www.downloadHandler = new DownloadHandlerFile(zipPath);
-                    yield return www.SendWebRequest();
-                    if (www.isNetworkError || www.isHttpError)
-                    {
-                        Fail($"Update download failed: {www.error}");
-                        TryDelete(zipPath);
-                        yield break;
-                    }
-                }
-
-                // a yield cannot sit inside a try with a catch, so everything after the download is one helper
-                var error = VerifyAndStartHelper(info, stagingDir, zipPath, sums);
-                if (error != null)
-                {
-                    Fail(error);
+                    Fail(package.Error);
                     yield break;
                 }
 
@@ -203,92 +187,31 @@ namespace LmpClient.Systems.AgenciesUpdate
             }
         }
 
-        /// <summary>Verifies the zip, extracts the helper and starts it. Returns an error message, or null on success.</summary>
-        private static string VerifyAndStartHelper(AgenciesReleaseInfo info, string stagingDir, string zipPath, string sums)
+        private static HelperOptions InstallOnExit(int build)
         {
-            var helperExe = Path.Combine(stagingDir, "LmpAgenciesUpdater.exe");
-            try
+            var current = Process.GetCurrentProcess();
+            var options = new HelperOptions
             {
-                var expected = AgenciesRelease.ExpectedSha256(info, info.ClientZipName, sums);
-                string actual;
-                using (var fs = new FileStream(zipPath, FileMode.Open, FileAccess.Read, FileShare.Read))
-                    actual = AgenciesRelease.Sha256Hex(fs);
-
-                if (expected == null || !string.Equals(expected, actual, StringComparison.OrdinalIgnoreCase))
-                {
-                    TryDelete(zipPath);
-                    return "Update download failed verification.";
-                }
-
-                if (!ExtractHelper(zipPath, helperExe))
-                {
-                    TryDelete(helperExe);
-                    return "Invalid update package.";
-                }
-
-                var current = Process.GetCurrentProcess();
-                var options = new HelperOptions
-                {
-                    Mode = HelperMode.Client,
-                    Zip = zipPath,
-                    Sha256 = expected,
-                    Target = Path.Combine(MainSystem.KspPath, "GameData"),
-                    Extract = AgenciesUpdatePaths.ExtractDir(Root, info.Build),
-                    Backup = AgenciesUpdatePaths.BackupDir(Root),
-                    Result = AgenciesUpdatePaths.ResultPath(Root),
-                    Pid = current.Id,
-                    Build = info.Build,
-                    WaitTimeoutSeconds = 0,
-                    RelaunchArgs = HelperCommandLine.JoinArgs(Environment.GetCommandLineArgs().Skip(1)),
-                    RelaunchDir = MainSystem.KspPath
-                };
-                if (SettingsSystem.CurrentSettings.AgenciesRelaunchAfterUpdate)
-                    options.Relaunch = current.MainModule.FileName;
-
-                Process.Start(new ProcessStartInfo(helperExe, HelperCommandLine.Build(options))
-                {
-                    UseShellExecute = false,
-                    CreateNoWindow = true
-                });
-                return null;
-            }
-            catch (Exception e)
-            {
-                TryDelete(zipPath);
-                TryDelete(helperExe);
-                return "Update failed: " + e.Message;
-            }
-        }
-
-        private static bool ExtractHelper(string zipPath, string destination)
-        {
-            using (var zip = Ionic.Zip.ZipFile.Read(zipPath))
-            {
-                var entry = zip[HelperEntry];
-                if (entry == null) return false;
-                using (var fs = File.Create(destination))
-                    entry.Extract(fs);
-            }
-            return true;
+                Mode = HelperMode.Client,
+                Target = Path.Combine(MainSystem.KspPath, "GameData"),
+                Extract = AgenciesUpdatePaths.ExtractDir(Root, build),
+                Backup = AgenciesUpdatePaths.BackupDir(Root),
+                Result = AgenciesUpdatePaths.ResultPath(Root),
+                Pid = current.Id,
+                Build = build,
+                WaitTimeoutSeconds = 0,
+                RelaunchArgs = HelperCommandLine.JoinArgs(Environment.GetCommandLineArgs().Skip(1)),
+                RelaunchDir = MainSystem.KspPath
+            };
+            if (SettingsSystem.CurrentSettings.AgenciesRelaunchAfterUpdate)
+                options.Relaunch = current.MainModule.FileName;
+            return options;
         }
 
         private static void Fail(string message)
         {
             LunaLog.LogError($"[LMP]: {message}");
             UpdateWindow.Status = message;
-        }
-
-        private static UnityWebRequest NewGet(string url)
-        {
-            var www = UnityWebRequest.Get(url);
-            www.SetRequestHeader("User-Agent", UserAgent);
-            www.redirectLimit = 5;
-            return www;
-        }
-
-        private static void TryDelete(string path)
-        {
-            try { if (File.Exists(path)) File.Delete(path); } catch { /* ignore */ }
         }
 
         /// <summary>Deletes only numbered build directories; never last-result.txt or backup/.</summary>
@@ -321,7 +244,7 @@ namespace LmpClient.Systems.AgenciesUpdate
                     SettingsSystem.SaveSettings();
                 }
             }
-            TryDelete(path);
+            ReleasePackage.TryDelete(path);
             return last;
         }
 

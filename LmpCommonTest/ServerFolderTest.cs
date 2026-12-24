@@ -40,6 +40,17 @@ namespace LmpCommonTest
         }
 
         [TestMethod]
+        public void TheBuildOfTheServerIsKnownBeforeItStarts()
+        {
+            Assert.AreEqual(0, _folder.Build);
+            var file = Path.Combine(Directory.CreateDirectory(Path.Combine(_path, "Updater")).FullName, "build.txt");
+            File.WriteAllText(file, "101");
+            Assert.AreEqual(101, _folder.Build);
+            File.WriteAllText(file, "nonsense");
+            Assert.AreEqual(0, _folder.Build);
+        }
+
+        [TestMethod]
         public void AStartingServerIsNotTakenForTheOneBefore()
         {
             _folder.TryTake(out var before);

@@ -31,7 +31,7 @@ internet and with the full mod set wait for the PCs (after Christmas); they are 
 16. [x] Faster time in the atmosphere (2x to 4x) with the shared clock, with everybody's consent.
 17. [x] A common quicksave: the server remembers a moment, and everybody goes back to it together.
 18. [x] The host can require the same mods and versions with one command.
-19. [ ] Updating in the game from releases of this repository (needs a release, so prepared only).
+19. [x] Updating in the game from releases of this repository. Ready; the first release is up to the user ([RELEASE.md](RELEASE.md)).
 20. Dropped for now: more launch sites with Kerbal Konstructs. Everybody uses the launch pad and the runway.
 21. [x] Switching groups and presets in a universe with progress, in the game.
 22. [ ] "Walk around" on servers where agencies pay for their designs.

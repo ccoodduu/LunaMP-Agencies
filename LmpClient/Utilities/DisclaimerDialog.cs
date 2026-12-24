@@ -22,7 +22,7 @@ namespace LmpClient.Utilities
                                     SettingsSystem.CurrentSettings.DisclaimerAccepted = true;
                                     MainSystem.Singleton.Enabled = true;
                                     SettingsSystem.SaveSettings();
-                                    MainSystem.Singleton.StartCoroutine(AgenciesUpdateClient.CheckOnBoot(false));
+                                    MainSystem.Singleton.StartCoroutine(AgenciesUpdateClient.CheckOnBoot());
                                 }
                             ),
                             new DialogGUIFlexibleSpace(),
