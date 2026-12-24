@@ -432,7 +432,7 @@ class Game:
             return
         name = f"{self.name}_{label}"
         self.send("screen" if whole_screen else "shot", name, timeout=180)
-        source = self.harness / f"{name}.png"
+        source = self.harness / f"{name}.jpg"  # small enough for remote.py
         wait(f"{self.name} screenshot", 180, lambda: source.exists() and source.stat().st_size > 0, self)
         time.sleep(0.5)
         shutil.copy2(source, self.run_dir)
@@ -6081,7 +6081,7 @@ def host_updates(games):
 
 def picture(game, label, window, close=True, keep=True, **choices):
     """One window of LMP by itself in the language that is loaded, with the static fields of its class set before. Returns the texts that
-    have no room. The pictures are small enough for remote.py."""
+    have no room."""
     for field, value in choices.items():
         game.send("language", "choose", window, field, value)
     if close:

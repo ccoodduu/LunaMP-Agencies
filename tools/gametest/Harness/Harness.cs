@@ -522,7 +522,7 @@ namespace LmpTestHarness
             var image = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
             image.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
             RenderTexture.active = active;
-            File.WriteAllBytes(Path.Combine(Dir, args[0] + ".png"), image.EncodeToPNG());
+            File.WriteAllBytes(Path.Combine(Dir, args[0] + ".jpg"), image.EncodeToJPG(80));
             Destroy(image);
             target.Release();
             return null;
@@ -533,7 +533,7 @@ namespace LmpTestHarness
         /// </summary>
         private static object Screenshot(string[] args)
         {
-            MainSystem.Singleton.StartCoroutine(TakeScreenshot(Path.Combine(Dir, args[0] + ".png")));
+            MainSystem.Singleton.StartCoroutine(TakeScreenshot(Path.Combine(Dir, args[0] + ".jpg")));
             return null;
         }
 
@@ -546,7 +546,7 @@ namespace LmpTestHarness
             yield return new WaitForEndOfFrame();
             var image = ScreenCapture.CaptureScreenshotAsTexture();
             UnityEngine.Rendering.OnDemandRendering.renderFrameInterval = interval;
-            File.WriteAllBytes(file, image.EncodeToPNG());
+            File.WriteAllBytes(file, image.EncodeToJPG(80));
             Destroy(image);
         }
 
