@@ -370,10 +370,12 @@ class Server:
         text = path.read_text(encoding="utf-8-sig")
         path.write_text(text.replace("<AllowedParts>", f"<AllowedParts><string>{part}</string>"))
 
-    def kerbals(self, folder="Kerbals"):
-        """The state of every kerbal in the files of the server."""
+    def kerbals(self, agency=""):
+        """The state of every kerbal in the files of the server. An agency can have kerbals of its own."""
+        universe = self.data / "Universe"
+        own = [f for f in universe.glob("Agencies/*/Kerbals") if f.parent.name.replace("-", "") == agency.replace("-", "")]
         return {f.stem: re.search(r"^\s*state = (\w+)", f.read_text(errors="replace"), re.M)[1]
-                for f in (self.data / "Universe" / folder).glob("*.txt")}
+                for f in (own or [universe / "Kerbals"])[0].glob("*.txt")}
 
     def stop(self):
         self.process.kill()
@@ -4526,7 +4528,7 @@ def burns_up(games):
     print(f"     it burned up {time.time() - started:.0f} s after the next launch")
 
     def states():
-        return [{name: known[name] for name in dead + flying} for known in (server.kerbals(), *(game.send("agency")["kerbals"] for game in games))]
+        return [{name: known[name] for name in dead + flying} for known in (server.kerbals(pilot.send("agency")["id"]), *(game.send("agency")["kerbals"] for game in games))]
 
     expected = [{**dict.fromkeys(dead, "Dead"), **dict.fromkeys(flying, "Assigned")}] * 3
     try:
@@ -4549,7 +4551,7 @@ def guests(games):
     to_orbit(host, 120)
     to_orbit(guest, 120)
     station, crew = active(host)["id"], active(guest)["crew"]
-    agency = guest.send("agency")["id"].replace("-", "")
+    agency = guest.send("agency")["id"]
     rendezvous(host, guest)
     set_type(games, active(guest)["id"], "Lander")
     dock(guest, station, host)
@@ -4565,8 +4567,7 @@ def guests(games):
     seen = {}
 
     def missing():
-        roster = next(f for f in (server.data / "Universe/Agencies").glob("*/Kerbals") if f.parent.name.replace("-", "") == agency)
-        seen.update({"server": server.kerbals(roster.relative_to(server.data / "Universe")), guest.name: guest.send("agency")["kerbals"]})
+        seen.update({"server": server.kerbals(agency), guest.name: guest.send("agency")["kerbals"]})
         return all(states.get(name) == "Missing" for states in seen.values() for name in crew)
 
     try:
