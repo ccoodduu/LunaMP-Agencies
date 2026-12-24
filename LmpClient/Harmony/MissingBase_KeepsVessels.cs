@@ -14,8 +14,13 @@ namespace LmpClient.Harmony
     public class MissingBase_GoOffRails
     {
         [HarmonyPrefix]
-        private static bool PrefixGoOffRails(Vessel __instance) =>
-            MainSystem.NetworkState < ClientState.Connected || !__instance.packed || !MissingBases.Holds(__instance);
+        private static bool PrefixGoOffRails(Vessel __instance)
+        {
+            if (MainSystem.NetworkState < ClientState.Connected || !__instance.packed) return true;
+            if (MissingBases.Holds(__instance)) return false;
+            MissingBases.PutOnBase(__instance);
+            return true;
+        }
     }
 
     /// <summary>

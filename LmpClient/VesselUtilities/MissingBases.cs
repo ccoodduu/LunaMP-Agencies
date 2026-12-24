@@ -1,3 +1,4 @@
+using HarmonyLib;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
@@ -6,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using UnityEngine;
 
 namespace LmpClient.VesselUtilities
 {
@@ -17,6 +19,10 @@ namespace LmpClient.VesselUtilities
     {
         private const double Reach = 2500;
         private const double SameGround = 1.5;
+
+        /// <summary>KSP puts vessels on the ground with this one. The public one leaves out details of the terrain.</summary>
+        private static readonly Func<PQS, Vector3d, bool, double> SurfaceHeight = AccessTools.MethodDelegate<Func<PQS, Vector3d, bool, double>>(
+            AccessTools.Method(typeof(PQS), "GetSurfaceHeight", new[] { typeof(Vector3d), typeof(bool) }));
 
         private static readonly HashSet<string> Told = new HashSet<string>();
         private static List<(string Name, string Body, double Latitude, double Longitude)> _installed;
@@ -49,8 +55,10 @@ namespace LmpClient.VesselUtilities
             return name != null && !StandsOnOurGround(vessel) ? name : null;
         }
 
-        private static bool IsMoved(Guid vesselId) => LockSystem.LockQuery.ControlLockExists(vesselId) ||
-            LockSystem.LockQuery.UpdateLockExists(vesselId) && !LockSystem.LockQuery.UpdateLockBelongsToPlayer(vesselId, SettingsSystem.CurrentSettings.PlayerName);
+        private static bool IsMoved(Guid vesselId) => LockSystem.LockQuery.ControlLockExists(vesselId) || IsMovedByOther(vesselId);
+
+        private static bool IsMovedByOther(Guid vesselId) => LockSystem.LockQuery.UpdateLockExists(vesselId) &&
+            !LockSystem.LockQuery.UpdateLockBelongsToPlayer(vesselId, SettingsSystem.CurrentSettings.PlayerName);
 
         /// <summary>The files of our own bases are in every game, but they do nothing without Kerbal Konstructs.</summary>
         private static string BaseAt(Vessel vessel)
@@ -79,10 +87,32 @@ namespace LmpClient.VesselUtilities
         private static bool StandsOnOurGround(Vessel vessel)
         {
             if (vessel.protoVessel == null || !vessel.mainBody.pqsController) return true;
-            var ground = vessel.mainBody.pqsController.GetSurfaceHeight(vessel.mainBody.GetRelSurfaceNVector(vessel.latitude, vessel.longitude)) - vessel.mainBody.Radius;
-            //When KSP loads a vessel that is below the ground of this game, it lifts it up to there
-            var altitude = Math.Abs(vessel.altitude - ground) < 0.01 ? vessel.protoVessel.altitude : vessel.altitude;
+            var ground = GroundHere(vessel);
+            var altitude = IsLifted(vessel, ground) ? vessel.protoVessel.altitude : vessel.altitude;
             return Math.Abs(altitude - vessel.heightFromTerrain - ground) < SameGround;
+        }
+
+        /// <summary>When KSP loads a vessel that is below the ground of this game, it lifts the middle of it up to there</summary>
+        private static bool IsLifted(Vessel vessel, double ground) => Math.Abs(vessel.altitude - ground) < 0.01;
+
+        private static double GroundHere(Vessel vessel) =>
+            SurfaceHeight(vessel.mainBody.pqsController, vessel.mainBody.GetRelSurfaceNVector(vessel.latitude, vessel.longitude), true) - vessel.mainBody.Radius;
+
+        /// <summary>
+        /// The other way round: a player without the base left a craft there on the bare ground, which is higher or lower than the base. KSP can put it
+        /// on the ground of this game, but it only does that when the detail of the terrain differs.
+        /// </summary>
+        public static void PutOnBase(Vessel vessel)
+        {
+            if (!KkLaunchSiteIntegration.IsInstalled || !vessel.loaded || vessel.situation != Vessel.Situations.LANDED || !vessel.mainBody.pqsController || IsMovedByOther(vessel.id)) return;
+
+            const int scenery = 1 << 15;
+            var up = vessel.upAxis;
+            var isAbove = Physics.Raycast(vessel.vesselTransform.position, -(Vector3)up, out var below, 100, scenery) && below.distance - vessel.heightFromTerrain > SameGround;
+            if (!isAbove && !IsLifted(vessel, GroundHere(vessel))) return;
+
+            vessel.PQSminLevel = 0;
+            vessel.skipGroundPositioning = false;
         }
 
         private static double Number(string text) => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) ? number : double.NaN;
