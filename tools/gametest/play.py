@@ -215,6 +215,7 @@ def _(view, dice):
 
 @move(3)
 def editor(play, me, craft):
+    """The VAB with a craft in it."""
     me.send("craftload", CRAFTS[craft])
     me.until("the editor", 60, lambda s: s["scene"] == "EDITOR" and s["sceneAge"] > 3)
     kit.wait("the craft is in the editor", 30, lambda: me.send("craft")["parts"], me)
@@ -242,6 +243,27 @@ def _(view, dice):
         return None
     view.play.taken_sites.append("LaunchPad")
     return (view.play.next_name(view.game),)
+
+
+@move(12, joint=True)
+def build(play, me, player):
+    """Another player joins the craft and adds a part. Both keep it."""
+    friend = play.games[player]
+    if not me.send("craft")["building"]:
+        me.send("shareopen")
+    kit.wait(f"{player} hears of the craft", 15, lambda: any(f"Player{me.name}" in c["players"] for c in friend.send("craft")["shared"]), friend)
+    friend.send("sharejoin", f"Player{me.name}")
+    craft = kit.same_craft([me, friend], "both have the craft")
+    friend.send("partnew", "basicFin")
+    friend.send("partput", craft["root"], play.dice.randrange(360), 0)
+    kit.same_craft([me, friend], "both have the new fin", len(craft["parts"]) + 1)
+    return Effect()
+
+
+@options(build)
+def _(view, dice):
+    friends = [name for name, v in view.play.views.items() if v is not view and not v.offline and v.scene == "EDITOR"] if view.scene == "EDITOR" else []
+    return (dice.choice(friends),) if friends else None
 
 
 @move(4)
