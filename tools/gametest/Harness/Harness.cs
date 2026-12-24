@@ -179,7 +179,7 @@ namespace LmpTestHarness
             _verbs["steam"] = SteamCommands.Run;
             _verbs["host"] = HostCommands.Run;
             _verbs["buildings"] = _ => BuildingCommands.State();
-            _verbs["leavebuilding"] = _ => BuildingCommands.Leave();
+            _verbs["leavebuilding"] = BuildingCommands.Leave;
             _verbs["build"] = BuildingCommands.Build;
             _verbs["built"] = _ => BuildingCommands.Built();
             _verbs["buildinglevel"] = BuildingCommands.SetLevel;

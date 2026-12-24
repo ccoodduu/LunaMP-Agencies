@@ -5,9 +5,11 @@ using System.Linq;
 using HarmonyLib;
 using KSP.UI;
 using KSP.UI.Screens;
+using LmpClient;
 using LmpClient.Systems.KscWalk;
 using LmpClient.Systems.Quicksave;
 using LmpClient.Systems.Status;
+using LmpClient.Systems.VesselRemoveSys;
 using LmpCommon.Ksc;
 using UnityEngine;
 using Upgradeables;
@@ -61,16 +63,24 @@ namespace LmpTestHarness
         }.Where(s => s);
 
         /// <summary>
-        /// Clicks the exit button of the building.
+        /// Clicks the exit button of the building. Optional: a vessel whose removal arrives a frame later, while the next scene is loading.
         /// </summary>
-        internal static object Leave()
+        internal static object Leave(string[] args)
         {
             var button = HighLogic.LoadedSceneIsEditor ? EditorLogic.fetch.exitBtn
                 : HighLogic.LoadedScene == GameScenes.TRACKSTATION ? Object.FindObjectOfType<SpaceTracking>().LeaveBtn
                 : Object.FindObjectOfType<MCDespawner>()?.exitButton ?? Object.FindObjectOfType<ACSceneDespawner>()?.exitButton
                     ?? Object.FindObjectOfType<AdministrationSceneDespawner>()?.exitButton ?? Object.FindObjectOfType<RDSceneDespawner>().exitButton;
             button.onClick.Invoke();
+            if (args.Length > 0) MainSystem.Singleton.StartCoroutine(RemoveNextFrame(new Guid(args[0])));
             return null;
+        }
+
+        private static System.Collections.IEnumerator RemoveNextFrame(Guid vessel)
+        {
+            yield return null;
+            if (HighLogic.LoadedSceneIsFlight && FlightGlobals.ready) throw new InvalidOperationException("The flight is there already");
+            VesselRemoveSystem.Singleton.KillVessel(vessel, true, "The harness removes it while the scene is loading");
         }
 
         /// <summary>
