@@ -5,6 +5,7 @@ again, also with steps left out: `random_play-A.launch.station.LaunchPad.a1,A.or
 happens at the same time. The name after a launch or an undocking is the one that later steps use for the vessel.
 """
 import concurrent.futures
+import itertools
 import json
 import random
 import re
@@ -926,6 +927,7 @@ class Play:
             if abs(mine["behind"]) > 1 and mine["rate"] == 1:
                 found.append(f"the clock of {player} is {mine['behind']:.1f} s behind")
             found += self.career_differences(player, view, world["careers"].get(view["agency"]))
+        found += self.other_places([(player, view["world"]["vessels"]) for player, view in seen.items() if view and view["scene"] != "EDITOR"])
         found += [f"a lock of somebody who is not there: {lock}" for lock in world["locks"] if lock.rsplit(" - ", 1)[1] not in players]
         states = {k: state for roster in world["kerbals"].values() for k, state in roster.items()}
         found += [f"a lock for a kerbal who is {states[k]}: {lock}" for lock in world["locks"]
@@ -944,6 +946,22 @@ class Play:
                     if mine[key] is not None and theirs[key] is not None and mine[key] != theirs[key]:
                         found.append(f"{one} and {other} have other {key}: {compare(mine[key], theirs[key])}")
         return sorted(found)
+
+    def other_places(self, games):
+        """Vessels that two games show at different places."""
+        found = []
+        for (one, mine), (other, theirs) in itertools.combinations(games, 2):
+            for i in mine.keys() & theirs.keys():
+                a, b = mine[i], theirs[i]
+                if a["body"] != b["body"]:
+                    found.append(f"{self.labels.get(i, i[:8])} is at {a['body']} for {one} and at {b['body']} for {other}")
+                elif {a["situation"], b["situation"]} <= STANDS:
+                    away, higher = kit.meters(a, b), a["alt"] - b["alt"]
+                    if away > 5 or abs(higher) > 2:
+                        found.append(f"{self.labels.get(i, i[:8])} stands {away:.0f} m away and {higher:.0f} m higher for {one} than for {other}")
+                elif a["situation"] == b["situation"] == "ORBITING" and abs(a["axis"] - b["axis"]) > 3000:
+                    found.append(f"{self.labels.get(i, i[:8])} is in an orbit of {a['axis'] / 1000:.0f} km for {one} and {b['axis'] / 1000:.0f} km for {other}")
+        return found
 
     @staticmethod
     def career_differences(player, view, career):
