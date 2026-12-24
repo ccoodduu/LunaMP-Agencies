@@ -135,7 +135,7 @@ namespace LmpTestHarness
             if (_countsPackets) return;
             _countsPackets = true;
             var harmony = new HarmonyLib.Harmony("LmpTestHarness.Packets");
-            harmony.Patch(AccessTools.Method(typeof(NetPeer), "ActuallySendPacket"), new HarmonyMethod(typeof(SpeedCommands), nameof(Sent)));
+            harmony.Patch(AccessTools.Method(typeof(NetPeer), "SendPacket"), new HarmonyMethod(typeof(SpeedCommands), nameof(Sent)));
             harmony.Patch(AccessTools.Method(typeof(Socket), nameof(Socket.ReceiveFrom), new[] { typeof(byte[]), typeof(int), typeof(int), typeof(SocketFlags),
                 typeof(EndPoint).MakeByRefType() }), postfix: new HarmonyMethod(typeof(SpeedCommands), nameof(Received)));
         }
@@ -250,7 +250,7 @@ namespace LmpTestHarness
                 methods.AddRange(new[] { "Update", "DrawGui", "DrawWindowContent" }.Select(name => AccessTools.DeclaredMethod(window.GetType(), name)));
             foreach (var type in new[] { typeof(SystemsHandler), typeof(WindowsHandler), typeof(MainSystem) })
                 methods.AddRange(new[] { "Update", "FixedUpdate", "LateUpdate", "OnGui", "OnGUI" }.Select(name => type.GetMethod(name, all | BindingFlags.DeclaredOnly)));
-            methods.AddRange(new[] { "PlayerNameTags", "VoiceSign", "MarkerLabels" }.Select(name => lmp.GetTypes().FirstOrDefault(t => t.Name == name)?.GetMethod("Draw", all)));
+            methods.AddRange(new[] { "PlayerNameTags", "VoiceSign", "MarkerLabels" }.Select(name => lmp.GetTypes().FirstOrDefault(t => t.Name == name)?.GetMethods(all).FirstOrDefault(m => m.Name == "Draw" && m.GetParameters().Length == 0)));
             foreach (var name in new[] { "VesselFlightStateSys.VesselFlightStateSystem:SendFlightState", "VesselPositionSys.VesselPositionSystem:HandleVesselUpdates",
                          "VesselPositionSys.VesselPositionSystem:SendVesselPositionUpdates", "TimeSync.TimeSyncSystem:UpdateUniversalTime", "TimeSync.TimeSyncSystem:CheckGameTime" })
                 methods.Add(lmp.GetType("LmpClient.Systems." + name.Split(':')[0])?.GetMethod(name.Split(':')[1], all));
