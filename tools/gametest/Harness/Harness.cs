@@ -214,6 +214,7 @@ namespace LmpTestHarness
             _verbs["hire"] = _ => BuildingCommands.Hire();
             _verbs["study"] = _ => BuildingCommands.Study();
             _verbs["studyfor"] = BuildingCommands.StudyFor;
+            _verbs["openadministration"] = _ => { GameEvents.onGUIAdministrationFacilitySpawn.Fire(); return null; };
             _verbs["openastronauts"] = _ => { GameEvents.onGUIAstronautComplexSpawn.Fire(); return null; };
             _verbs["openresearch"] = _ => { GameEvents.onGUIRnDComplexSpawn.Fire(); return null; };
             _verbs["godoor"] = BuildingCommands.GoToDoor;

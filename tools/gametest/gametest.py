@@ -7351,6 +7351,8 @@ def launch_together(games):
     try:
         if career and shared:
             server.command(f"/setagencyfunds {agency} 200000")
+            a.send("upgradeall", "now")  # or the astronaut complex has room for one more
+            time.sleep(3)
             for _ in range(2):  # besides the four of a new universe
                 kerbals = len(a.send("agency")["kerbals"])
                 a.send("openastronauts")
@@ -7393,7 +7395,12 @@ def career_lasts(games):
         server.command(f"/setagency{what} {first.send('agency')['id']} {amount}")
     first.send("upgradeall", "now")
     time.sleep(3)
+    first.send("openadministration")
+    buildings_until(first, "the administration opens", 15, lambda s: s["here"] == "Administration" and s["screens"])
+    time.sleep(1)
     print(f"     A begins {first.send('beginstrategy')}")
+    first.send("leavebuilding")
+    buildings_until(first, "the administration is closed", 15, lambda s: s["here"] == "None" and not s["screens"])
     second.send("openresearch")
     buildings_until(second, "R&D opens", 15, lambda s: s["here"] == "Research" and s["screens"])
     time.sleep(1)
