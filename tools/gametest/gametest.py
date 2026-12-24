@@ -1265,12 +1265,19 @@ def undock_at_once(games):
             transfer(host, games, seats)
         else:
             host.send(busy_with)
+        guest.send("latesplits", 0.3)  # the new vessel must wait for the undocking, or it is there twice
         host.send("undock")
         apart = agree(games, "both see two vessels", 30, two_vessels)
         if total(apart) != total(before):
             raise AssertionError(f"{before} became {apart}")
         own, = set(apart) - {station}
         host.send("retreat", own, 30)
+        time.sleep(1.5)
+        guest.send("latesplits", 0)
+        for game in games:
+            loaded = [v["id"] for v in game.send("dump")["vessels"]]
+            if len(loaded) != 2:
+                raise AssertionError(f"{game.name} has {len(loaded)} vessels: {loaded}")
         wait("the passenger follows the own vessel and controls it", 30,
              lambda: active(guest)["id"] == own and active(guest)["control"] == f"Player{guest.name}", guest)
         time.sleep(1)
@@ -3166,7 +3173,10 @@ def delay(games):
     kerbal = walk_from_space_center(games)[walker.name]["id"]
     wait(f"{watcher.name} sees the kerbal", 60, lambda: see(watcher, kerbal) and not see(watcher, kerbal)["packed"], watcher)
     stand_up(walker, kerbal, 0)
-    time.sleep(3)
+    # While both load, messages come up to a second late, again and again. B keeps that distance for a while and gives it back slowly.
+    after_loading = seen_late(walker, watcher, kerbal, 4)
+    print(f"     right after loading: seen {after_loading[0]:.2f} s later, {after_loading[1]:.2f} s at most", flush=True)
+    time.sleep(12)
     result = {"both in time": seen_late(walker, watcher, kerbal, 10)}
     for slow, other in (games, reversed(games)):
         fall_far_behind(slow, other, 2)
@@ -3178,6 +3188,8 @@ def delay(games):
     for case, (median, worst, still) in result.items():
         print(f"     {case}: seen {median:.2f} s later, {worst:.2f} s at most, stands still in {still} % of the frames", flush=True)
     late = {case: numbers for case, numbers in result.items() if numbers[1] > 0.7 or numbers[2] > 20}
+    if after_loading[1] > 1.4:
+        late["right after loading"] = after_loading
     if late:
         raise AssertionError(f"seen too late or not smoothly: {late}")
 
@@ -4543,20 +4555,7 @@ def guests(games):
     agency = guest.send("agency")["id"].replace("-", "")
     rendezvous(host, guest)
     set_type(games, active(guest)["id"], "Lander")
-
-    def docked():
-        host.send("acceptdocking")
-        return any(state.startswith("Docked (dock") for state in guest.send("ports"))
-
-    for last in (False, False, True):  # the ports can bounce off each other before A's agency has accepted, and the game says to approach again
-        print(f"     ports: {guest.send('approach', station, 0.4, 0.15)}")
-        try:
-            wait("KSP docks the vessels", 8, docked, guest)
-            break
-        except TimeoutError:
-            print(f"     not docked, {guest.send('distance', station):.0f} m apart")
-            if last:
-                raise
+    dock(guest, station, host)
     agree(games, "both see one vessel", 20, one_vessel)
     time.sleep(3)
     for game in (guest, host):
@@ -4621,6 +4620,7 @@ def three_meet(games):
     ships = three_in_orbit(games)
     time.sleep(3)
     compare_places(games, "at rest")
+    line_up(games[1], ships["A"])
     games[1].send("approach", ships["A"], 50, 1.5)
     time.sleep(2)
     moving = compare_places(games, "while B moves", 6)
@@ -4833,7 +4833,7 @@ def three_docking(games):
 
     before = {}
     all_see("three vessels", 3)
-    guest.send("approach", a, 0.4, 0.15)
+    dock(guest, a)
     seen = all_see("B docked to A", 2)
     if set(seen) != {a, c}:
         raise AssertionError(f"another vessel remained: {seen}")
@@ -4854,10 +4854,10 @@ def three_docking(games):
     compare_places(games, "after undocking")
 
     main = active(host)["id"]
-    watcher.send("approach", main, 0.4, 0.15)
+    dock(watcher, main)
     all_see("C docked to A", 2)
     time.sleep(3)
-    guest.send("approach", main, 0.4, 0.15)
+    dock(guest, main)
     all_see("B docked to both", 1)
     for game in games:
         game.send("pullports")
@@ -5204,11 +5204,41 @@ def shared_milestones(games):
         raise AssertionError("\n       ".join(["", *faults]))
 
 
+def turn_the_planet(games):
+    """Turns the planet by 90 to 270 degrees in the world of each game. Near the ground KSP turns the sky instead, so that only happens in
+    space, and the angle is what the scenarios before left."""
+    def off(angle):
+        return abs(angle % 360 - 180)
+
+    planets = {game: game.send("planet") for game in games}
+    wrong = {game: angle for game, (angle, _) in planets.items() if off(angle) > 80}
+    if not wrong:
+        return
+    for game in wrong:
+        to_orbit(game, 3000)
+    wrong = {game: game.send("planet")[0] for game in wrong}
+    turn = min(range(360), key=lambda more: max(off(angle + more) for angle in wrong.values()))
+    asker, *others = sorted(games, key=lambda game: game not in wrong)
+    asker.send("warpto", asker.send("clock")["ut"] + turn / 360 * planets[asker][1])
+    for other in others:
+        wait(f"{other.name} is asked for the warp", 5, lambda: other.send("clock")["state"] == "Proposed", other)
+        other.send("rate", 1)
+    wait("the planet has turned", 120, lambda: all(g.send("clock")["notice"] == "Arrived" and g.send("clock")["index"] == 0 for g in games))
+    for game in wrong:
+        to_space_center(game)
+    server.clear()
+    for game in games:
+        game.send("crewhome")
+    now = {game.name: round(game.send("planet")[0] % 360) for game in games}
+    print(f"     the planet was turned by {({game.name: round(angle % 360) for game, (angle, _) in planets.items()})} degrees, now {now}")
+
+
 def fast(games):
     """A's rocket flies level at 300 m/s, drops its booster on the way back, and then flies at 100 m/s with A's kerbal on the ladder. B is
     on foot at the space center, with a clock that is more than 2 s behind. B sees everything move as far in every frame as it should, and
     what belongs together stay together."""
     pilot, watcher = games
+    turn_the_planet(games)
     launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad")
     walk_from_space_center([watcher])
     rocket = active(pilot)["id"]
@@ -5335,9 +5365,10 @@ def maneuvers(games):
     other.send("map", "true", 900)
     pilot.send("maneuver", "add", 600, 0, 0, 200)
     until("B sees the plan on the map", on_map)
+    # KSP makes the icon of the node a few frames after the line.
+    until("the node says what it is", lambda mine, theirs: any(
+        caption.startswith(f"True <b>Player{pilot.name} plans a maneuver</b>\n200.0 m/s\n") for caption in theirs["map"][ship]["captions"]))
     print(f"     {seen[other.name]['map'][ship]}")
-    if not any(caption.startswith(f"True <b>Player{pilot.name} plans a maneuver</b>\n200.0 m/s\n") for caption in seen[other.name]["map"][ship]["captions"]):
-        raise AssertionError("the node does not say what it is")
     pilot.send("maneuver", "add", 2400, 0, 30, 100)
     other.shot("maneuvers", whole_screen=True)
     pilot.send("maneuver", "drag", 5)

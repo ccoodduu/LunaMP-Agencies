@@ -11,6 +11,13 @@ merged vessel. So:
   does not send the second copy, half a second after the docking, at all.
 - A coupling that already happened here is not done again.
 
+## The owner has not answered yet
+
+The game asks the owner as soon as two ports are half a meter apart, and KSP's magnets only pull after the yes. Until then both vessels just
+drift. The magnets would pull both together, each in its own game, and press them against each other for as long as the owner needs. In space a
+game shows the other vessel where its orbit has it at the own time, and with clocks that differ by seconds that can be inside the own vessel.
+Then both break.
+
 ## The server answers late or with no
 
 Vessels that belong to agencies dock in two steps: the game of the player who docks joins them at once, and the server confirms.

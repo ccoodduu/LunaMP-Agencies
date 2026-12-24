@@ -22,7 +22,10 @@ namespace LmpClient.Systems.VesselUndockSys
 
         #region Base overrides        
 
-        protected override bool ProcessMessagesInUnityThread => false;
+        /// <summary>
+        /// In a task of its own the message could be handled after the new vessel, which follows it
+        /// </summary>
+        protected override bool ProcessMessagesInUnityThread => true;
 
         public override string SystemName { get; } = nameof(VesselUndockSystem);
 

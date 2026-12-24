@@ -61,6 +61,7 @@ namespace LmpTestHarness
             _verbs["stumble"] = _ => { var eva = FlightGlobals.ActiveVessel.evaController; eva.fsm.RunEvent(eva.On_stumble); return null; };
             _verbs["track"] = MotionRecorder.Track;
             _verbs["tracked"] = _ => MotionRecorder.Tracked();
+            _verbs["planet"] = _ => new[] { FlightGlobals.GetHomeBody().directRotAngle, FlightGlobals.GetHomeBody().rotationPeriod };
             _verbs["cruise"] = MotionRecorder.Cruise;
             _verbs["freeze"] = MotionRecorder.Freeze;
             _verbs["record"] = _ => { EvaRecorder.Clear(); return null; };
@@ -133,6 +134,7 @@ namespace LmpTestHarness
             _verbs["losepart"] = AtOnceCommands.LosePart;
             _verbs["standupandsitdown"] = AtOnceCommands.StandUpAndSitDown;
             _verbs["walkas"] = AtOnceCommands.WalkAs;
+            _verbs["latesplits"] = AtOnceCommands.LateSplits;
             _verbs["standstill"] = AtOnceCommands.StandStill;
             _verbs["wrongwalker"] = AtOnceCommands.WrongWalker;
             _verbs["mun"] = AtOnceCommands.Mun;
@@ -237,6 +239,7 @@ namespace LmpTestHarness
             {
                 yield return new WaitForFixedUpdate();
                 MotionRecorder.Steer();
+                Watches.Approach();
             }
         }
 
@@ -265,6 +268,7 @@ namespace LmpTestHarness
             }
             catch (IOException) { return; }
 
+            if (!Questions.Contains(words[1])) Debug.Log("[Harness]: does " + string.Join(" ", words.Skip(1).ToArray()));
             var reply = new Dictionary<string, object>();
             try
             {
@@ -281,6 +285,10 @@ namespace LmpTestHarness
             File.WriteAllText(target + ".tmp", JsonConvert.SerializeObject(reply));
             File.Move(target + ".tmp", target);
         }
+
+        /// <summary>The script asks these again and again, so the log does not tell when.</summary>
+        private static readonly HashSet<string> Questions = new HashSet<string> { "dump", "status", "clock", "ports", "seated", "distance", "distances",
+            "tracked", "aboard", "agency", "ground", "logbook", "freeiva", "acceptdocking" };
 
         private static Dictionary<string, object> Status() => new Dictionary<string, object>
         {

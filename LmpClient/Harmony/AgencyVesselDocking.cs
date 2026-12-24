@@ -49,6 +49,7 @@ namespace LmpClient.Harmony
             if (!modules.TryGetValue(__instance, out var module)) module = __0.OnEvent?.Target as PartModule;
             if (module is ModuleDockingNode node && ReferenceEquals(node.fsm, __instance))
             {
+                if (ReferenceEquals(__0, node.on_nodeApproach) && node.otherNode) return DockingCoordinator.MayApproach(node.part, node.otherNode.part);
                 var relevant = ReferenceEquals(__0, node.on_capture) || ReferenceEquals(__0, node.on_capture_dockee) ||
                     ReferenceEquals(__0, node.on_capture_docker) || ReferenceEquals(__0, node.on_capture_docker_sameVessel) ||
                     ReferenceEquals(__0, node.on_swapPrimary) || ReferenceEquals(__0, node.on_swapSecondary);

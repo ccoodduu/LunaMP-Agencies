@@ -1,11 +1,14 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using LmpClient;
 using LmpClient.Systems.SettingsSys;
+using LmpClient.Systems.VesselDecoupleSys;
 using LmpClient.Systems.VesselPositionSys;
+using LmpClient.Systems.VesselUndockSys;
 using LmpCommon.Message.Data.Vessel;
 using UnityEngine;
 
@@ -58,6 +61,32 @@ namespace LmpTestHarness
             FlightGlobals.fetch.SetVesselPosition(mun.flightGlobalsIndex, 0, double.Parse(args[0], System.Globalization.CultureInfo.InvariantCulture), 200, 0, 0, false);
             FlightGlobals.ActiveVessel.terrainAltitude = -1; // still that of the old place, and the kerbal would crash if it was higher there
             return null;
+        }
+
+        private static int _splitsLate, _unityThread;
+
+        /// <summary>
+        /// The threads of this game are busy, so a split that is handled in one of them comes so many seconds late.
+        /// </summary>
+        public static object LateSplits(string[] args)
+        {
+            _unityThread = System.Threading.Thread.CurrentThread.ManagedThreadId;
+            return _splitsLate = (int)(1000 * float.Parse(args[0], System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        [HarmonyPatch]
+        private static class LateSplit
+        {
+            private static IEnumerable<MethodBase> TargetMethods() => new[]
+            {
+                AccessTools.Method(typeof(VesselUndockMessageHandler), "HandleMessage"),
+                AccessTools.Method(typeof(VesselDecoupleMessageHandler), "HandleMessage")
+            };
+
+            private static void Prefix()
+            {
+                if (System.Threading.Thread.CurrentThread.ManagedThreadId != _unityThread) System.Threading.Thread.Sleep(_splitsLate);
+            }
         }
 
         private static int _standStill;
