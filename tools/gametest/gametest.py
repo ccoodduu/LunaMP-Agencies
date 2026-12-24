@@ -7385,6 +7385,7 @@ def report(games):
     if "InvalidOperationException: the planted fault" not in overview:
         raise AssertionError("the overview does not show the exception")
 
+    asker.send("report", "close")
     state, path = make_report(asker, "again")
     if state["step"] != "Asking" or path or not (seconds := re.search(r"in (\d+) s", state["notice"])):
         raise AssertionError(f"a second report at once: {state}")
@@ -7426,6 +7427,8 @@ def report_without_the_other(games):
     asker_part, other_part = (f"game Player{g.name}" for g in games)
     if not other.headless:
         other.send("report", "draw", "false")
+    if server.printed("Report 1 of a problem"):
+        time.sleep(60)  # the server does not take the next one before
     other.send("report", "say", "just before it hangs")
     other.send("hang", 40)
     time.sleep(6)

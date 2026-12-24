@@ -46,6 +46,12 @@ namespace LmpClient.Systems.Report
         private const double SecondsForServer = 10;
 
         /// <summary>
+        /// None comes while the window of the game is minimized.
+        /// </summary>
+        private const double SecondsForPicture = 3;
+        private const int FramesForPicture = 30;
+
+        /// <summary>
         /// Neither KSP nor the mods that we know use it.
         /// </summary>
         public static readonly KeyBinding Key = new KeyBinding(KeyCode.F8);
@@ -58,6 +64,11 @@ namespace LmpClient.Systems.Report
         private bool _offered, _whenBack, _withoutWindow;
         private volatile bool _finished;
         private float _backSince = -1;
+
+        /// <summary>
+        /// The frame from which on the window may cover the screen
+        /// </summary>
+        private int? _opensAt;
 
         private string[] _state;
         private byte[] _picture;
@@ -81,7 +92,7 @@ namespace LmpClient.Systems.Report
         {
             public string[] State;
             public byte[] Picture;
-            public readonly ManualResetEvent Done = new ManualResetEvent(false);
+            public readonly ManualResetEvent Described = new ManualResetEvent(false), PictureTaken = new ManualResetEvent(false);
         }
 
         private static ReportText Text => LocalizationContainer.ReportText;
@@ -166,6 +177,12 @@ namespace LmpClient.Systems.Report
                 FollowKey();
                 OfferAfterCrash();
                 MakeWhenBack();
+                if (_opensAt.HasValue && Time.frameCount >= _opensAt)
+                {
+                    _opensAt = null;
+                    ReportWindow.Singleton.Display = true;
+                }
+
                 if (_finished)
                 {
                     _finished = false;
@@ -175,10 +192,11 @@ namespace LmpClient.Systems.Report
                 var wanted = Interlocked.Exchange(ref _wanted, null);
                 if (wanted == null) return;
                 wanted.State = ReportState.Describe();
+                wanted.Described.Set();
                 TakePicture(picture =>
                 {
                     wanted.Picture = picture;
-                    wanted.Done.Set();
+                    wanted.PictureTaken.Set();
                 });
             }
             catch (Exception e)
@@ -194,7 +212,12 @@ namespace LmpClient.Systems.Report
             if (Key.GetKeyDown(true))
             {
                 _pressedAt = Time.realtimeSinceStartup;
-                if (ReportWindow.Singleton.Display) ReportWindow.Singleton.Display = false;
+                if (ReportWindow.Singleton.Display)
+                {
+                    ReportWindow.Singleton.Display = false;
+                    _state = null;
+                    _picture = null;
+                }
                 else Open();
             }
             else if (_pressedAt >= 0 && !Key.GetKey(true))
@@ -204,6 +227,7 @@ namespace LmpClient.Systems.Report
             else if (_pressedAt >= 0 && Time.realtimeSinceStartup - _pressedAt > HoldSeconds)
             {
                 _pressedAt = -1;
+                _opensAt = null;
                 ReportWindow.Singleton.Display = false;
                 if (Step == ReportStep.Collecting) return;
                 Make(ReportWindow.Typed, true);
@@ -226,10 +250,12 @@ namespace LmpClient.Systems.Report
             Step = ReportStep.Asking;
             Notice = "";
             _state = ReportState.Describe();
+            _picture = null;
+            _opensAt = Time.frameCount + FramesForPicture;
             TakePicture(picture =>
             {
                 _picture = picture;
-                ReportWindow.Singleton.Display = true;
+                _opensAt = Time.frameCount;
             });
         }
 
@@ -466,8 +492,11 @@ namespace LmpClient.Systems.Report
             {
                 var moment = new Moment();
                 Interlocked.Exchange(ref _wanted, moment);
-                var answered = moment.Done.WaitOne(TimeSpan.FromSeconds(SecondsForMainLoop));
-                var part = new GameReportPart { State = moment.State, Picture = answered ? moment.Picture : null, SecondsWithoutFrame = SecondsWithoutFrame, ServerIsAhead = serverIsAhead }.Make();
+                var hasPicture = moment.Described.WaitOne(TimeSpan.FromSeconds(SecondsForMainLoop)) && moment.PictureTaken.WaitOne(TimeSpan.FromSeconds(SecondsForPicture));
+                var part = new GameReportPart
+                {
+                    State = moment.State, Picture = hasPicture ? moment.Picture : null, SecondsWithoutFrame = SecondsWithoutFrame, ServerIsAhead = serverIsAhead
+                }.Make();
                 if (part == null) MessageSender.SendEnd(id, ReportPartState.Silent);
                 else SendPart(id, part);
             }
