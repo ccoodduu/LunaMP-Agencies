@@ -89,14 +89,14 @@ namespace LmpClient.Windows.Options
             DrawNetworkSettings();
             DrawAgencyDisplaySettings();
             VoiceWindow.Singleton.Display = GUILayout.Toggle(VoiceWindow.Singleton.Display, LocalizationContainer.VoiceText.Button, ToggleButtonStyle);
-            var verboseDiagnostics = GUILayout.Toggle(SettingsSystem.CurrentSettings.VerboseDiagnostics, "Verbose diagnostics");
+            var verboseDiagnostics = GUILayout.Toggle(SettingsSystem.CurrentSettings.VerboseDiagnostics, LocalizationContainer.OptionsWindowText.VerboseDiagnostics);
             if (verboseDiagnostics != SettingsSystem.CurrentSettings.VerboseDiagnostics)
             {
                 SettingsSystem.CurrentSettings.VerboseDiagnostics = verboseDiagnostics;
                 SettingsSystem.SaveSettings();
                 LmpClient.Diagnostics.PlaytestDiagnostics.Configure(verboseDiagnostics);
             }
-            GUILayout.Label("Writes detailed playtest logs to KSP.log. Restart KSP to include startup.");
+            GUILayout.Label(LocalizationContainer.OptionsWindowText.VerboseDiagnosticsMeans);
 #if DEBUG
             DrawAdvancedDebugOptions();
 #endif
@@ -105,32 +105,34 @@ namespace LmpClient.Windows.Options
         }
 
         private static bool _showAgencyDisplaySettings;
-        private static readonly GUIContent AutoCraftFlagContent = new GUIContent("Launch default-flag craft with agency flag",
-            "The agency flag is painted on the craft's flag parts, so every player who sees the craft sees it.");
+        private static readonly GUIContent AutoCraftFlagContent = new GUIContent();
         private static bool _nameplateRangeDirty;
         private static float _nameplateRangeSaved = float.NaN;
 
         // Plan 41: per-feature agency presentation toggles, all applied live without a restart.
         private static void DrawAgencyDisplaySettings()
         {
-            _showAgencyDisplaySettings = GUILayout.Toggle(_showAgencyDisplaySettings, "Agency flags and colours", ToggleButtonStyle);
+            _showAgencyDisplaySettings = GUILayout.Toggle(_showAgencyDisplaySettings, LocalizationContainer.OptionsWindowText.AgencyDisplay, ToggleButtonStyle);
             if (!_showAgencyDisplaySettings) return;
+            var text = LocalizationContainer.OptionsWindowText;
+            AutoCraftFlagContent.text = text.AutoCraftFlag;
+            AutoCraftFlagContent.tooltip = text.AutoCraftFlagTooltip;
             var settings = SettingsSystem.CurrentSettings;
             var changed = false;
             var refresh = false;
 
-            var tint = GUILayout.Toggle(settings.AgencyTintVessels, "Tint vessels with agency colour");
+            var tint = GUILayout.Toggle(settings.AgencyTintVessels, text.TintVessels);
             if (tint != settings.AgencyTintVessels) { settings.AgencyTintVessels = tint; changed = refresh = true; }
-            var trackingFlags = GUILayout.Toggle(settings.AgencyTrackingListFlags, "Agency flags in tracking station list");
+            var trackingFlags = GUILayout.Toggle(settings.AgencyTrackingListFlags, text.TrackingListFlags);
             if (trackingFlags != settings.AgencyTrackingListFlags) { settings.AgencyTrackingListFlags = trackingFlags; changed = refresh = true; }
             var autoFlag = GUILayout.Toggle(settings.AgencyAutoCraftFlag, AutoCraftFlagContent);
             if (autoFlag != settings.AgencyAutoCraftFlag) { settings.AgencyAutoCraftFlag = autoFlag; changed = true; }
-            var nameplates = GUILayout.Toggle(settings.AgencyNameplates, "Agency nameplates over rival craft");
+            var nameplates = GUILayout.Toggle(settings.AgencyNameplates, text.Nameplates);
             if (nameplates != settings.AgencyNameplates) { settings.AgencyNameplates = nameplates; changed = true; }
 
             var range = AgencyPresentationPolicy.ClampNameplateRangeKm(settings.AgencyNameplateRangeKm);
             if (float.IsNaN(_nameplateRangeSaved)) _nameplateRangeSaved = range;
-            GUILayout.Label("Nameplate range: " + range.ToString("0.0") + " km");
+            GUILayout.Label(string.Format(text.NameplateRange, range));
             var slider = (float)Math.Round(GUILayout.HorizontalSlider(range, AgencyPresentationPolicy.MinNameplateRangeKm, AgencyPresentationPolicy.MaxNameplateRangeKm), 1);
             slider = AgencyPresentationPolicy.ClampNameplateRangeKm(slider);
             if (Math.Abs(slider - settings.AgencyNameplateRangeKm) > 0.0001f) { settings.AgencyNameplateRangeKm = slider; _nameplateRangeDirty = true; }
@@ -138,11 +140,11 @@ namespace LmpClient.Windows.Options
             if (_nameplateRangeDirty && (GUIUtility.hotControl == 0 || Math.Abs(settings.AgencyNameplateRangeKm - _nameplateRangeSaved) >= 5f))
             { _nameplateRangeDirty = false; _nameplateRangeSaved = settings.AgencyNameplateRangeKm; changed = true; }
 
-            var siteFlags = GUILayout.Toggle(settings.AgencySiteFlags, "Agency flags over launch sites");
+            var siteFlags = GUILayout.Toggle(settings.AgencySiteFlags, text.SiteFlags);
             if (siteFlags != settings.AgencySiteFlags) { settings.AgencySiteFlags = siteFlags; changed = true; }
-            var chat = GUILayout.Toggle(settings.AgencyChatPlayerList, "Agency flags in chat and player list");
+            var chat = GUILayout.Toggle(settings.AgencyChatPlayerList, text.ChatFlags);
             if (chat != settings.AgencyChatPlayerList) { settings.AgencyChatPlayerList = chat; changed = true; }
-            var window = GUILayout.Toggle(settings.AgencyWindowFlags, "Agency flags in agency window");
+            var window = GUILayout.Toggle(settings.AgencyWindowFlags, text.WindowFlags);
             if (window != settings.AgencyWindowFlags) { settings.AgencyWindowFlags = window; changed = true; }
 
             if (changed) SettingsSystem.SaveSettings();
