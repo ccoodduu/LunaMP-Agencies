@@ -145,19 +145,20 @@ namespace LmpClient.Localization
 
         #region Private
 
+        /// <summary>
+        /// Whatever is not translated is in English. No file is written for it, because it would keep the English of this version for ever.
+        /// </summary>
         private static void LoadWindowTexts<T>(string language, ref T classToReplace) where T : class, new()
         {
+            var filePath = CommonUtil.CombinePaths(LocalizationFolder, language, $"{typeof(T).Name}.xml");
             try
             {
-                var filePath = CommonUtil.CombinePaths(LocalizationFolder, language, $"{classToReplace.GetType().Name}.xml");
-                if (!File.Exists(filePath))
-                    LunaXmlSerializer.WriteToXmlFile(new T(), filePath);
-
-                classToReplace = LunaXmlSerializer.ReadXmlFromPath<T>(filePath);
+                classToReplace = LunaXmlSerializer.ReadXmlFromPath<T>(filePath) ?? new T();
             }
             catch (Exception e)
             {
-                LunaLog.LogError($"Error reading '{classToReplace.GetType().Name}.xml' for language '{language}' Details: {e}");
+                classToReplace = new T();
+                LunaLog.LogError($"Error reading '{typeof(T).Name}.xml' for language '{language}' Details: {e}");
             }
         }
 

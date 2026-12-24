@@ -834,7 +834,6 @@
     <Content Include="Localization\XML\English\CraftLibraryWindowText.xml" />
     <Content Include="Localization\XML\English\DisclaimerDialogText.xml" />
     <Content Include="Localization\XML\English\InstallDialogText.xml" />
-    <Content Include="Localization\XML\English\LogbookWindowText.xml" />
     <Content Include="Localization\XML\English\ModWindowText.xml" />
     <Content Include="Localization\XML\English\OptionsWindowText.xml" />
     <Content Include="Localization\XML\English\RevertDialogText.xml" />
@@ -842,9 +841,6 @@
     <Content Include="Localization\XML\English\ScreenText.xml" />
     <Content Include="Localization\XML\English\ServerListWindowText.xml" />
     <Content Include="Localization\XML\English\StatusWindowText.xml" />
-    <Content Include="Localization\XML\English\SteamText.xml" />
-    <Content Include="Localization\XML\English\HostText.xml" />
-    <Content Include="Localization\XML\English\VoiceText.xml" />
     <Content Include="Localization\XML\English\UpdateWindowText.xml" />
     <Content Include="Localization\XML\French\AdminWindowText.xml" />
     <Content Include="Localization\XML\French\BannedPartsResourcesWindowText.xml" />

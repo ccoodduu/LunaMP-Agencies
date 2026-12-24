@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-16"?>
 
 <HostText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
-  <Host>Vær vært for et spil</Host>
+  <Host>Host et spil</Host>
   <NoProgram>Eller pak zip-filen "Host" ud i din KSP-mappe, så denne fil findes:
 {0}</NoProgram>
   <Download>Hent serveren (38 MB)</Download>
@@ -24,13 +24,13 @@
   <Stop>Stop</Stop>
   <TakesLong>Det tager lang tid. Kig i serverens vindue.</TakesLong>
   <NotStarted>Serveren starter ikke:</NotStarted>
-  <Ended>Serveren stoppede af sig selv:</Ended>
-  <EndedWithCode>Serveren stoppede med koden {1}. Filerne i {0}\logs kan sige hvorfor.</EndedWithCode>
-  <Silent>Serveren i {0} siger ikke, hvor langt den er. Den er måske ældre. Kig i dens vindue.</Silent>
-  <OlderServer>Serveren i {0} er en ældre version end spillet her. Dit spil og dine indstillinger dér bliver.</OlderServer>
+  <Ended>Serveren lukkede af sig selv:</Ended>
+  <EndedWithCode>Serveren lukkede med koden {1}. Filerne i {0}\logs siger måske hvorfor.</EndedWithCode>
+  <Silent>Serveren i {0} siger ikke, hvor langt den er. Måske er den ældre. Kig i dens vindue.</Silent>
+  <OlderServer>Serveren i {0} er en ældre version end spillet her. Du beholder dit spil og dine indstillinger.</OlderServer>
   <NewerServer>Serveren i {0} er en nyere version end spillet her. Opdater spillet.</NewerServer>
   <Update>Opdater serveren</Update>
   <Updating>Serveren bliver hentet og installeret...</Updating>
-  <NotDownloaded>Den nye server kunne ikke hentes. Hent {0} der, hvor du fik modden, og læg filerne fra dens mappe LunaMultiplayerServer oven i dem i {1}.</NotDownloaded>
+  <NotDownloaded>Den nye server kunne ikke hentes. Hent {0} samme sted, som du hentede modden, og læg filerne fra mappen LunaMultiplayerServer i den oven i filerne i {1}.</NotDownloaded>
   <NotUpdated>Serveren blev ikke installeret:</NotUpdated>
 </HostText>
