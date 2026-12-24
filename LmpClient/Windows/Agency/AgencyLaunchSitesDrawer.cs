@@ -1,5 +1,6 @@
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.SettingsSys;
+using LmpCommon.Agency;
 using System;
 using System.Linq;
 using UnityEngine;
@@ -16,6 +17,12 @@ namespace LmpClient.Windows.Agency
             if (!SettingsSystem.ServerSettings.AgencyLaunchSitesPerAgency) return;
             if (_allowedSitesText == null) _allowedSitesText = new GUIStyle(GUI.skin.label) { wordWrap = true };
             var snapshot = AgencySystem.Singleton.LaunchSitesSnapshot;
+            if (SettingsSystem.ServerSettings.AgencyOwnBases)
+            {
+                DrawBases(agencyId, snapshot);
+                return;
+            }
+
             GUILayout.Space(8);
             GUILayout.BeginVertical(GUI.skin.box);
             GUILayout.Label("YOUR LAUNCH SITES");
@@ -37,6 +44,24 @@ namespace LmpClient.Windows.Agency
                     GUILayout.EndScrollView();
                 }
             }
+            GUILayout.EndVertical();
+        }
+
+        private static void DrawBases(Guid agencyId, AgencyLaunchSiteSnapshot snapshot)
+        {
+            GUILayout.Space(8);
+            GUILayout.BeginVertical(GUI.skin.box);
+            GUILayout.Label("BASES AWAY FROM THE SPACE CENTER");
+            var bases = LaunchSiteCatalog.GetSnapshot().Select(site => site.Id).Concat(snapshot.Assignments.Keys)
+                .Where(id => !AgencyLaunchSitePolicy.IsSpaceCenter(id)).GroupBy(AgencyLaunchSitePolicy.BaseOf).OrderBy(b => b.Key, StringComparer.Ordinal)
+                .Select(b => (Name: b.Key, Owner: AgencyLaunchSitePolicy.OwnerOfBase(b.First(), snapshot.Assignments))).ToArray();
+            GUILayout.Label(bases.Length == 0
+                ? "Your game has none. They need the mod Kerbal Konstructs."
+                : bases.Any(b => b.Owner == agencyId)
+                    ? "Only your agency launches from your base."
+                    : "The first free base you launch from becomes yours. You choose the launch site in the editor.", _allowedSitesText);
+            foreach (var (name, owner) in bases)
+                GUILayout.Label($"{name}: {(owner == agencyId ? "yours" : owner == Guid.Empty ? "free" : LaunchSiteAccess.NameOf(owner))}", _allowedSitesText);
             GUILayout.EndVertical();
         }
     }

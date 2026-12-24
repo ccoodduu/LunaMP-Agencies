@@ -134,7 +134,7 @@ namespace Server.Web.Structures
                 ("Password to join", YesNo(ServerContext.UsePassword)),
                 ("New players", general.AgencyForNewPlayers == "" ? "Get an agency of their own" : $"Join {general.AgencyForNewPlayers}"),
                 ("Foreign craft", general.AgencyHideCraft ? "Hidden until detected" : general.AgencyVesselOwnership ? "Visible, only the owner flies them" : "Everybody flies everything"),
-                ("Launch sites", !general.AgencyLaunchSitesPerAgency ? "Open to everybody" : general.AgencyClaimLaunchSites ? "The first to launch owns the site" : "Assigned by the host"),
+                ("Launch sites", general.AgencyOwnBases ? "The space center is open to everybody, the first to launch owns a base" : !general.AgencyLaunchSitesPerAgency ? "Open to everybody" : general.AgencyClaimLaunchSites ? "The first to launch owns the site" : "Assigned by the host"),
                 ("DLC", string.Join(", ", new[] { general.DlcMakingHistory ? "Making History" : null, general.DlcBreakingGround ? "Breaking Ground" : null }.Where(d => d != null).DefaultIfEmpty("None"))),
                 ("Mods are checked", YesNo(general.ModControl)),
                 ("Cheats", YesNo(general.Cheats)),

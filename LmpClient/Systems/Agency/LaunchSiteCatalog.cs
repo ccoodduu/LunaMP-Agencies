@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Threading;
 using HarmonyLib;
 using LmpClient.Systems.SettingsSys;
+using LmpCommon.Agency;
 using LmpCommon.Enums;
 using UnityEngine;
 
@@ -32,16 +33,20 @@ namespace LmpClient.Systems.Agency
             if (agency.MyAgencyId == Guid.Empty) return "You do not have an agency.";
             if (!agency.IsLaunchSiteAllowed(siteId))
             {
+                if (SettingsSystem.ServerSettings.AgencyOwnBases)
+                    return $"{AgencyLaunchSitePolicy.BaseOf(siteId)} is the base of {NameOf(AgencyLaunchSitePolicy.OwnerOfBase(siteId, snapshot.Assignments))}. " +
+                           "The launch pad and the runway of the space center are open to everybody.";
                 if (!SettingsSystem.ServerSettings.AgencyClaimLaunchSites || siteId == null || !snapshot.Assignments.TryGetValue(siteId, out var owner))
                     return "This launch site is not assigned to your agency.";
                 var mine = string.Join(", ", snapshot.Assignments.Where(site => site.Value == agency.MyAgencyId).Select(site => site.Key).ToArray());
-                return $"{siteId} belongs to {(agency.KnownAgencies.TryGetValue(owner, out var info) ? info.Name : "another agency")}. " +
+                return $"{siteId} belongs to {NameOf(owner)}. " +
                        (mine.Length > 0 ? $"Your agency launches from {mine}." : "Choose a launch site that nobody owns yet; your first launch makes it yours.");
             }
             if (KkLaunchSiteIntegration.IsKkSite(siteId) && KkLaunchSiteIntegration.State != KkIntegrationState.Ready)
                 return "Kerbal Konstructs integration is unavailable. See KSP.log.";
             return null;
         }
+        internal static string NameOf(Guid agency) => AgencySystem.Singleton.KnownAgencies.TryGetValue(agency, out var info) ? info.Name : "another agency";
         internal static bool Deny(string siteId)
         {
             var reason = GetBlockReason(siteId);
