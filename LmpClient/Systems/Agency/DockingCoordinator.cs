@@ -65,30 +65,11 @@ namespace LmpClient.Systems.Agency
                 localDepth++; entered = true; return true;
             }
             if (VesselPublicationGuard.Pending || VesselCommon.IsSpectating || DateTime.UtcNow < nextTry) return false;
-            var player = SettingsSystem.CurrentSettings.PlayerName;
-            var source = LockSystem.LockQuery.ControlLockBelongsToPlayer(a.vessel.id, player) ? a.vessel :
-                LockSystem.LockQuery.ControlLockBelongsToPlayer(b.vessel.id, player) ? b.vessel : null;
+            var source = OwnVessel(a.vessel, b.vessel);
             if (!source || !AgencySystem.Singleton.CanControlVessel(source.id)) return false;
             var target = source == a.vessel ? b.vessel : a.vessel;
-            if (AgencySystem.OwnershipEnabled && !AgencySystem.Singleton.OwnershipReady) return false;
-            var ownership = AgencySystem.Singleton.GetOwnershipSnapshot();
-            ownership.TryGetValue(target.id, out var targetOwner);
             var generic = trigger == CoupleTrigger.Kerbal || trigger == CoupleTrigger.Other;
-            if (generic && !AgencySystem.Singleton.CanControlVessel(target.id)) return false;
-            var implicitPermission = !AgencySystem.OwnershipEnabled || generic || targetOwner == null || targetOwner.OwnerAgencyId == Guid.Empty || targetOwner.OwnerAgencyId == AgencySystem.Singleton.MyAgencyId;
-            var grant = AgencySystem.Singleton.GetDockRequests().FirstOrDefault(r => r.Status == DockConsentStatus.Granted && r.SourceVesselId == source.id && r.TargetVesselId == target.id && r.ExpiresUtcTicks > DateTime.UtcNow.Ticks);
-            if (!implicitPermission && grant == null)
-            {
-                var key = source.id + ":" + target.id;
-                if (!requests.TryGetValue(key, out var until) || until < DateTime.UtcNow)
-                {
-                    if (requests.Count >= 128) requests.Clear();
-                    requests[key] = DateTime.UtcNow.AddSeconds(35);
-                    AgencySystem.Singleton.MessageSender.RequestDock(source.id, target.id);
-                    ScreenMessages.PostScreenMessage("Docking permission requested. Hold position while the owning agency responds.", 5f, ScreenMessageStyle.UPPER_CENTER);
-                }
-                return false;
-            }
+            if (!IsPermitted(source, target, generic, out var grant)) return false;
             // FSM transitions also include passive capture/swap states. They need permission gating,
             // but only the concrete DockToVessel/Grapple call starts a physical transaction.
             if (!beginTransaction) { localDepth++; entered = true; return true; }
@@ -100,6 +81,46 @@ namespace LmpClient.Systems.Agency
             localDepth++; entered = true;
             Diagnostics.PlaytestDiagnostics.Write("client.dock.begin", () => $"operation={operation} source={source.id} target={target.id}");
             return true;
+        }
+        /// <summary>
+        /// Whether the magnets of two ports may begin to pull. They would press both vessels together until the owner answers, each in its own
+        /// game. Then one is suddenly inside the other, and both break.
+        /// </summary>
+        internal static bool MayApproach(Part a, Part b)
+        {
+            if (!AgencySystem.OwnershipEnabled || Replaying || pending != null || !a || !b || !a.vessel || !b.vessel || a.vessel == b.vessel) return true;
+            var source = OwnVessel(a.vessel, b.vessel);
+            return !source || DateTime.UtcNow >= nextTry && AgencySystem.Singleton.CanControlVessel(source.id) &&
+                   IsPermitted(source, source == a.vessel ? b.vessel : a.vessel, false, out _);
+        }
+        private static Vessel OwnVessel(Vessel a, Vessel b)
+        {
+            var player = SettingsSystem.CurrentSettings.PlayerName;
+            return LockSystem.LockQuery.ControlLockBelongsToPlayer(a.id, player) ? a : LockSystem.LockQuery.ControlLockBelongsToPlayer(b.id, player) ? b : null;
+        }
+        /// <summary>
+        /// Asks the owner of the target when nobody did so yet
+        /// </summary>
+        private static bool IsPermitted(Vessel source, Vessel target, bool generic, out DockConsentSnapshot grant)
+        {
+            grant = null;
+            if (AgencySystem.OwnershipEnabled && !AgencySystem.Singleton.OwnershipReady) return false;
+            var ownership = AgencySystem.Singleton.GetOwnershipSnapshot();
+            ownership.TryGetValue(target.id, out var targetOwner);
+            if (generic && !AgencySystem.Singleton.CanControlVessel(target.id)) return false;
+            var implicitPermission = !AgencySystem.OwnershipEnabled || generic || targetOwner == null || targetOwner.OwnerAgencyId == Guid.Empty || targetOwner.OwnerAgencyId == AgencySystem.Singleton.MyAgencyId;
+            grant = AgencySystem.Singleton.GetDockRequests().FirstOrDefault(r => r.Status == DockConsentStatus.Granted && r.SourceVesselId == source.id && r.TargetVesselId == target.id && r.ExpiresUtcTicks > DateTime.UtcNow.Ticks);
+            if (implicitPermission || grant != null) return true;
+
+            var key = source.id + ":" + target.id;
+            if (!requests.TryGetValue(key, out var until) || until < DateTime.UtcNow)
+            {
+                if (requests.Count >= 128) requests.Clear();
+                requests[key] = DateTime.UtcNow.AddSeconds(35);
+                AgencySystem.Singleton.MessageSender.RequestDock(source.id, target.id);
+                ScreenMessages.PostScreenMessage("Docking permission requested. Hold position while the owning agency responds.", 5f, ScreenMessageStyle.UPPER_CENTER);
+            }
+            return false;
         }
         internal static void Exit(bool entered, Exception error)
         {
