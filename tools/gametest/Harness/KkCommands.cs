@@ -1,0 +1,68 @@
+using HarmonyLib;
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using UnityEngine;
+
+namespace LmpTestHarness
+{
+    /// <summary>
+    /// The bases of Kerbal Konstructs, which is not there in most runs. So its members are found by name.
+    /// </summary>
+    internal static class KkCommands
+    {
+        private static readonly Type Manager = AccessTools.TypeByName("KerbalKonstructs.Core.LaunchSiteManager");
+
+        public static void Register(Verbs verbs)
+        {
+            verbs["kksites"] = _ => Manager == null ? null : Sites();
+            verbs["kkchoose"] = a => { AccessTools.Method(Manager, "setLaunchSite").Invoke(null, new[] { Site(string.Join(" ", a)) }); return null; };
+            verbs["validsites"] = _ => EditorDriver.ValidLaunchSites;
+            verbs["goto"] = GoTo;
+            verbs["recover"] = _ => { GameEvents.OnVesselRecoveryRequested.Fire(FlightGlobals.ActiveVessel); return null; };
+            verbs["spawnpoint"] = a => Place(string.Join(" ", a));
+        }
+
+        private static IEnumerable<object> All => (IEnumerable<object>)AccessTools.Field(Manager, "allLaunchSites").GetValue(null) ?? new object[0];
+
+        private static object Site(string name) => All.First(s => (string)Get(s, "LaunchSiteName") == name);
+
+        private static object Get(object of, string member) => Traverse.Create(of).Field(member).FieldExists()
+            ? Traverse.Create(of).Field(member).GetValue()
+            : Traverse.Create(of).Property(member).GetValue();
+
+        private static object Sites() => All.ToDictionary(s => (string)Get(s, "LaunchSiteName"), s =>
+        {
+            var instance = Get(s, "staticInstance");
+            return new
+            {
+                open = Get(s, "isOpen"),
+                type = Get(s, "LaunchSiteType").ToString(),
+                group = Get(instance, "Group"),
+                shown = Get(instance, "isActive"),
+            };
+        });
+
+        /// <summary>
+        /// Puts the active vessel above a place on the planet and lets it sink to the ground, like KSP's cheat menu
+        /// </summary>
+        private static object GoTo(string[] args)
+        {
+            double Number(int index) => double.Parse(args[index], CultureInfo.InvariantCulture);
+            var body = FlightGlobals.ActiveVessel.mainBody;
+            FlightGlobals.fetch.SetVesselPosition(FlightGlobals.Bodies.IndexOf(body), Number(0), Number(1), Number(2), 0, 90, true, true);
+            return null;
+        }
+
+        /// <summary>Where a craft would stand that launches from there now</summary>
+        private static object Place(string site)
+        {
+            var facility = PSystemSetup.Instance.GetSpaceCenterFacility(site);
+            var point = facility.GetSpawnPoint(site);
+            facility.hostBody.GetLatLonAlt(point.GetSpawnPointTransform().position, out var lat, out var lon, out var alt);
+            return new Dictionary<string, object> { ["lat"] = lat, ["lon"] = lon, ["alt"] = alt, ["knownLat"] = point.latitude, ["knownLon"] = point.longitude, ["knownAlt"] = point.altitude };
+        }
+    }
+}
