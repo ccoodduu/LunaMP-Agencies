@@ -55,9 +55,20 @@ namespace Server.Agency
         /// <summary>
         /// An agency from before agencies had milestones of their own has the common ones of that universe until its first own one.
         /// </summary>
-        public static void WriteAchievement(Guid agencyId, ShareProgressAchievementsMsgData achievement)
+        public static void WriteAchievement(Guid agencyId, ShareProgressAchievementsMsgData achievement) =>
+            Change(agencyId, "ProgressTracking", scenario => ScenarioDataUpdater.WriteAchievement(scenario, achievement));
+
+        public static void WriteStrategy(Guid agencyId, StrategyInfo strategy) =>
+            Change(agencyId, "StrategySystem", scenario => ScenarioDataUpdater.WriteStrategy(scenario, strategy));
+
+        public static void WriteExperimentalPart(Guid agencyId, ShareProgressExperimentalPartMsgData part) =>
+            Change(agencyId, "ResearchAndDevelopment", scenario => ScenarioDataUpdater.WriteExperimentalPart(scenario, part));
+
+        /// <summary>
+        /// Changes a scenario of the agency. It begins as a copy of the common one when the agency has none of its own yet.
+        /// </summary>
+        private static void Change(Guid agencyId, string module, Action<ConfigNode> change)
         {
-            const string module = "ProgressTracking";
             lock (AgencyScenarioStore.SemaphoreFor(agencyId, module))
             {
                 var scenario = AgencyScenarioStore.GetOrNull(agencyId, module);
@@ -68,7 +79,7 @@ namespace Server.Agency
                     AgencyScenarioStore.AddOrUpdate(agencyId, module, scenario);
                 }
 
-                ScenarioDataUpdater.WriteAchievement(scenario, achievement);
+                change(scenario);
             }
         }
 

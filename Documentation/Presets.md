@@ -32,6 +32,7 @@ then ends: its craft go to the new agency, its funds and science are gone.
   scratch; the craft stay with the group.
 - **The end of a group.** `/deleteagency "Name" --force` or the admin window. Everybody reconnects with an agency of their own. The
   craft have no owner until somebody claims them in the agency window; their crews belong to the former owner of the group.
+- **Buildings.** There is one space center. A building that one agency upgrades is upgraded for everybody, and that agency pays.
 - **Launch sites.** Everybody uses the launch pad and the runway. A craft of another agency that stands there is in nobody's way and
   stays there. Whoever wants a site for each agency sets `AgencyLaunchSitesPerAgency` and `AgencyClaimLaunchSites` to `true`
   after the preset; see [launch sites](https://github.com/ccoodduu/LunaMP-Agencies/blob/main/Documentation/AgencyLaunchSites.md).

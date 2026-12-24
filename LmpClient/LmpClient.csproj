@@ -207,6 +207,8 @@
     <Compile Include="Harmony\ContractSystem_OnAwake.cs" />
     <Compile Include="Harmony\ContractSystem_OnLoad.cs" />
     <Compile Include="Harmony\FlightDriver_SetStartupNewVessel.cs" />
+    <Compile Include="Harmony\FlightDriver_StartWithNewLaunch.cs" />
+    <Compile Include="Harmony\SharedCurrency_OnLoad.cs" />
     <Compile Include="Harmony\FlightDriver_Start.cs" />
     <Compile Include="Harmony\HighLogic_LoadScene.cs" />
     <Compile Include="Harmony\FloatingOrigin_SetOffset.cs" />
@@ -447,6 +449,7 @@
     <Compile Include="Systems\Screenshot\ScreenshotMessageSender.cs" />
     <Compile Include="Systems\Screenshot\ScreenshotSystem.cs" />
     <Compile Include="Systems\ShareProgress\ShareProgressBaseSystem.cs" />
+    <Compile Include="Systems\ShareProgress\SharedCurrency.cs" />
     <Compile Include="Systems\SharePurchaseParts\SharePurchasePartsEvents.cs" />
     <Compile Include="Systems\SharePurchaseParts\SharePurchasePartsMessageHandler.cs" />
     <Compile Include="Systems\SharePurchaseParts\SharePurchasePartsMessageSender.cs" />
@@ -681,6 +684,7 @@
     <Compile Include="Systems\KerbalSys\KerbalMessageHandler.cs" />
     <Compile Include="Systems\KerbalSys\KerbalMessageSender.cs" />
     <Compile Include="Systems\KerbalSys\KerbalSystem.cs" />
+    <Compile Include="Systems\KerbalSys\LaunchCrew.cs" />
     <Compile Include="Systems\Lock\LockMessageSender.cs" />
     <Compile Include="Systems\ModApi\ModApiMessageSender.cs" />
     <Compile Include="Systems\Motd\MotdMessageHandler.cs" />

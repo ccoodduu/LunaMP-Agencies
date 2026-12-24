@@ -1,21 +1,26 @@
 ﻿using LmpCommon.Message.Data.ShareProgress;
 using LmpCommon.Message.Server;
+using Server.Agency;
 using Server.Client;
 using Server.Log;
 using Server.Server;
-using Server.System.Scenario;
 
 namespace Server.System
 {
-    public class ShareExperimentalPartSystem
+    public static class ShareExperimentalPartSystem
     {
         public static void ExperimentalPartReceived(ClientStructure client, ShareProgressExperimentalPartMsgData data)
         {
-            LunaLog.Debug($"Experimental part received: {data.PartName} Count: {data.Count}");
+            var agency = AgencySystem.GetAgency(client.AgencyId);
+            if (agency == null)
+            {
+                LunaLog.Warning($"[Agency] Dropping an experimental part from {client.PlayerName}: no agency assigned.");
+                return;
+            }
 
-            //send the experimental part to all other clients
-            MessageQueuer.RelayMessage<ShareProgressSrvMsg>(client, data);
-            ScenarioDataUpdater.WriteExperimentalPartDataToFile(data);
+            LunaLog.Debug($"Experimental part received: {data.PartName} Count: {data.Count}");
+            AgencyScenarioUpdater.WriteExperimentalPart(agency.Id, data);
+            MessageQueuer.RelayMessageToAgency<ShareProgressSrvMsg>(client, agency.Id, data);
         }
     }
 }

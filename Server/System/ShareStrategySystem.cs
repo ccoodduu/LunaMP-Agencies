@@ -1,9 +1,9 @@
 ﻿using LmpCommon.Message.Data.ShareProgress;
 using LmpCommon.Message.Server;
+using Server.Agency;
 using Server.Client;
 using Server.Log;
 using Server.Server;
-using Server.System.Scenario;
 
 namespace Server.System
 {
@@ -11,11 +11,16 @@ namespace Server.System
     {
         public static void StrategyReceived(ClientStructure client, ShareProgressStrategyMsgData data)
         {
-            LunaLog.Debug($"strategy changed: {data.Strategy.Name}");
+            var agency = AgencySystem.GetAgency(client.AgencyId);
+            if (agency == null)
+            {
+                LunaLog.Warning($"[Agency] Dropping a strategy from {client.PlayerName}: no agency assigned.");
+                return;
+            }
 
-            //Send the strategy update to all other clients
-            MessageQueuer.RelayMessage<ShareProgressSrvMsg>(client, data);
-            ScenarioDataUpdater.WriteStrategyDataToFile(data.Strategy);
+            LunaLog.Debug($"strategy changed: {data.Strategy.Name}");
+            AgencyScenarioUpdater.WriteStrategy(agency.Id, data.Strategy);
+            MessageQueuer.RelayMessageToAgency<ShareProgressSrvMsg>(client, agency.Id, data);
         }
     }
 }

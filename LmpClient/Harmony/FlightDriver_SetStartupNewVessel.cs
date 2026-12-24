@@ -69,6 +69,14 @@ namespace LmpClient.Harmony
                 return false;
             }
 
+            //Two players can have clicked at the same moment. Now the server has answered who has which kerbal, and nothing is paid yet
+            if (!LaunchCrew.ReplaceTaken(FlightDriver.newShipManifest, FlightDriver.newShipToLoadPath))
+            {
+                HighLogic.LoadScene(GameScenes.SPACECENTER);
+                VesselAssemblyEvent.onVesselValidationBeforAssembly.Fire(false);
+                return false;
+            }
+
             VesselAssemblyEvent.onVesselValidationBeforAssembly.Fire(true);
             return true;
         }
