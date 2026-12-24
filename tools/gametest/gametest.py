@@ -7308,9 +7308,18 @@ def other_mods(games):
         raise AssertionError(f"{len(faults)} faults in KSP's masks: {faults[0]}")
 
 
+def programs_of(process):
+    """A program and the ones that it started: the server runs below one that watches it."""
+    found = [process.pid]
+    for pid in found:
+        found += [int(child) for task in Path(f"/proc/{pid}/task").iterdir() for child in (task / "children").read_text().split()]
+    return found
+
+
 def cpu_times(process):
     """Nanoseconds that each thread of a program has worked. Linux only."""
-    return {task.name: int((task / "schedstat").read_text().split()[0]) for task in Path(f"/proc/{process.pid}/task").iterdir()}
+    return {task.name: int((task / "schedstat").read_text().split()[0])
+            for pid in programs_of(process) for task in Path(f"/proc/{pid}/task").iterdir()}
 
 
 def speed_of(games, what, seconds=20, detail=False):
@@ -7334,8 +7343,8 @@ def speed_of(games, what, seconds=20, detail=False):
         if detail:
             print("       " + "\n       ".join(f"{us:8.1f} us {calls:6.2f} calls {bytes:8.0f} B, longest {longest:7.0f} us  {method}"
                                                for method, (calls, us, longest, bytes) in list(cost["costs"].items())[:25]), flush=True)
-    server_memory = re.search(r"VmRSS:\s+(\d+)", Path(f"/proc/{server.process.pid}/status").read_text())
-    print(f"     {what}, server: {sum(busy['server']) / took / 1e7:.1f} % of a processor, {int(server_memory[1]) // 1024} MB", flush=True)
+    server_memory = sum(int(re.search(r"VmRSS:\s+(\d+)", Path(f"/proc/{pid}/status").read_text())[1]) for pid in programs_of(server.process))
+    print(f"     {what}, server: {sum(busy['server']) / took / 1e7:.1f} % of a processor, {server_memory // 1024} MB", flush=True)
     with (games[0].run_dir / "speed.json").open("a") as file:
         file.write(json.dumps({"what": what, "detail": detail, "server": sum(busy["server"]) / took, "games": seen,
                                "main": {game.name: busy[game.name][0] / took for game in games}}) + "\n")
