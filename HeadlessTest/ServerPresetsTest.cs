@@ -64,13 +64,9 @@ public class ServerPresetsTest
         Assert.AreNotEqual(agencyA, agencyB);
 
         var craft = Launch(a, "LaunchPad");
-        await WaitSiteAsync(b, "LaunchPad", agencyA, token);
+        await b.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == craft, token);
         Launch(b, "LaunchPad");
-        Launch(b, "Runway");
-        await WaitSiteAsync(a, "Runway", agencyB, token);
-        Launch(a, "Woomerang_Launch_Site");
-        CollectionAssert.AreEquivalent(new[] { ("LaunchPad", agencyA), ("Runway", agencyB) }, await SitesAfterReconnectAsync(a, b, server.Port, token),
-            "The first launch from a free site claims it, and only the first");
+        Assert.AreEqual(0, (await SitesAfterReconnectAsync(b, a, server.Port, token)).Length, "Everybody uses the same launch pad");
 
         b.AcquireControl(craft, true);
         await b.WaitForAsync<ControlSnapshot>(s => s.VesselId == craft && s.Player == b.Name && !s.Granted, token);
@@ -82,7 +78,7 @@ public class ServerPresetsTest
         Assert.AreEqual(!rivals, await ExperimentReachesAsync(a, b, server.Port, token), "Only rivals repeat each other's experiments");
         b.RequestSettings();
         var settings = await b.WaitForAsync<SettingsSnapshot>(_ => true, token);
-        Assert.IsTrue(settings.ClaimLaunchSites);
+        Assert.IsFalse(settings.ClaimLaunchSites);
         Assert.AreEqual(rivals, settings.HideCraft, "Only rivals hide their craft");
         Assert.AreEqual(rivals, settings.RelaysNeedAgreement, "Only rivals need an agreement to use each other's relays");
         AssertHostSettings(server);
@@ -104,8 +100,8 @@ public class ServerPresetsTest
         const string pilot = "Preset Kerman";
         a.SendKerbal(pilot, $"name = {pilot}\ntype = Crew\ntrait = Pilot\nstate = Assigned\n");
         var starters = OwnNames(await RosterAsync(b, token));
-        Launch(a, "LaunchPad", pilot);
-        await WaitSiteAsync(b, "LaunchPad", agencyA, token);
+        var craft = Launch(a, "LaunchPad", pilot);
+        await b.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == craft, token);
         await a.WaitForAsync<EconomyStateBot>(s => s.State.Ready, token);
         a.SendEconomy(new EconomyCommand { Operation = EconomyOperation.Delta, FundsDelta = 1000 });
         await a.WaitForAsync<EconomyStateBot>(s => s.State.Funds == 26000, token);
@@ -272,7 +268,7 @@ public class ServerPresetsTest
 
     private static BotClient Bot(string name) => new(name, name + "-" + Guid.NewGuid().ToString("N"));
 
-    private static Guid Launch(BotClient bot, string site, string pilot = null)
+    internal static Guid Launch(BotClient bot, string site, string pilot = null)
     {
         var craft = Guid.NewGuid();
         var text = AgencyVesselOwnershipTest.FixtureVessel(craft, $"From {site}", (uint)craft.GetHashCode() | 1);
@@ -280,9 +276,6 @@ public class ServerPresetsTest
         bot.UploadVessel(craft, text.Replace("sit = ORBITING", $"sit = PRELAUNCH\nlaunchedFrom = {site}"));
         return craft;
     }
-
-    private static Task WaitSiteAsync(BotClient bot, string site, Guid owner, CancellationToken token)
-        => bot.WaitForAsync<AgencySyncSnapshot>(s => s.LaunchSites.Any(entry => entry.SiteId == site && entry.AgencyId == owner), token);
 
     private static async Task<(string, Guid)[]> SitesAfterReconnectAsync(BotClient bot, BotClient other, int port, CancellationToken token)
         => (await ReconnectAsync(bot, other, port, token)).LaunchSites.Select(s => (s.SiteId, s.AgencyId)).ToArray();
