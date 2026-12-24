@@ -4550,8 +4550,13 @@ def guests(games):
     agency = guest.send("agency")["id"].replace("-", "")
     rendezvous(host, guest)
     set_type(games, active(guest)["id"], "Lander")
+    host.send("latecouplings", 0.7)  # on a slow line A hears where the docked vessel is before it hears of the docking
+    before = agree(games, "both see two vessels", 20, two_vessels)
     dock(guest, station, host)
-    agree(games, "both see one vessel", 20, one_vessel)
+    after = agree(games, "both see one vessel", 20, one_vessel)
+    host.send("latecouplings", 0)
+    if total(after) != total(before) or any(game.send("debris") for game in games):
+        raise AssertionError(f"{before} became {after}, debris: {[game.send('debris') for game in games]}")
     time.sleep(3)
     for game in (guest, host):
         to_space_center(game)

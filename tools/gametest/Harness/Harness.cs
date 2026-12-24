@@ -133,6 +133,7 @@ namespace LmpTestHarness
             _verbs["losepart"] = AtOnceCommands.LosePart;
             _verbs["standupandsitdown"] = AtOnceCommands.StandUpAndSitDown;
             _verbs["walkas"] = AtOnceCommands.WalkAs;
+            _verbs["latecouplings"] = SlowNews.SlowCouplings;
             _verbs["latesplits"] = AtOnceCommands.LateSplits;
             _verbs["standstill"] = AtOnceCommands.StandStill;
             _verbs["wrongwalker"] = AtOnceCommands.WrongWalker;
