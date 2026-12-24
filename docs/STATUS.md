@@ -2,6 +2,14 @@
 
 Newest first. One entry per work session.
 
+## 2026-12-24 — backlog
+
+- Planning together: the maneuver of another player is on the map and aboard the same vessel ([design](design/maneuvers.md)), common markers with a
+  text for places on the ground and in orbit ([design](design/markers.md)), and a window *Mission control* with the data of any flight
+  ([design](design/mission-control.md)). `maneuvers`, `markers` and `mission_control` pass, also at 80 ms, and `hidden_plan` shows that rivals do not
+  see each other's. A review found nine faults; the worst stopped KSP for good when a landed craft had an old node. Not proven: the mouse on the
+  map, and how the windows look.
+
 ## 2026-12-23 — backlog
 
 - Two players build one craft in the VAB (`build_together`, `build_large`, also at 80 ms, [design](design/shared-editor.md)). Changes are merged part by
