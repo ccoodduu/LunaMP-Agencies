@@ -51,7 +51,7 @@ namespace LmpClient.Windows.Logbook
 
         protected override void DrawGui()
         {
-            WindowRect = FixWindowPos(GUILayout.Window(6741 + MainSystem.WindowOffset, WindowRect, DrawContent, Text.Title,
+            WindowRect = FixWindowPos(GUILayout.Window(6743 + MainSystem.WindowOffset, WindowRect, DrawContent, Text.Title,
                 GUILayout.MinWidth(WindowWidth), GUILayout.MinHeight(WindowHeight)));
         }
 
