@@ -235,7 +235,7 @@ namespace LmpClient.Systems.VesselPositionSys
         /// </summary>
         internal static PlaybackClock HearFromOwner(VesselPositionMsgData msgData, out double progress)
         {
-            var owner = LockSystem.LockQuery.GetUpdateLockOwner(msgData.VesselId) ?? msgData.VesselId.ToString();
+            var owner = LockSystem.LockQuery.GetPositionSender(msgData.VesselId) ?? msgData.VesselId.ToString();
             var velocity = new Vector3d(msgData.VelocityVector[0], msgData.VelocityVector[1], msgData.VelocityVector[2]).magnitude;
             var clock = Clocks.GetOrAdd(owner, _ => new PlaybackClock());
             progress = clock.Received(msgData.VesselId, msgData.GameTime, RealTime, velocity);

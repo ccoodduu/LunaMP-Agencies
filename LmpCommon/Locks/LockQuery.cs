@@ -121,6 +121,11 @@ namespace LmpCommon.Locks
         }
 
         /// <summary>
+        /// Who tells the others where a vessel is. Its pilot does that at once, also when somebody else has the update lock for a moment longer.
+        /// </summary>
+        public string GetPositionSender(Guid vesselId) => GetControlLockOwner(vesselId) ?? GetUpdateLockOwner(vesselId);
+
+        /// <summary>
         /// Whether the vessel moves in the game of this player, so what others send of it does not count there. The lock for unloaded vessels
         /// only says so while nobody has the update lock: two players can get one of them each when a vessel is new.
         /// </summary>
