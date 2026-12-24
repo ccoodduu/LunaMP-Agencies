@@ -17,39 +17,68 @@ namespace LmpClient.Systems.KerbalSys
         public static void Claim(VesselCrewManifest crew)
         {
             if (crew == null) return;
-
-            ReplaceTaken(crew);
             foreach (var kerbal in crew.GetAllCrew(false)) LockSystem.Singleton.AcquireKerbalLock(kerbal.name);
         }
 
         /// <summary>
-        /// Puts others in the seats of kerbals who are on the way with another player, of the same profession if there are any
+        /// Puts others in the seats of kerbals who are on the way with another player, of the same profession if there are any. Tells the player,
+        /// and answers false when nobody at all is left for a craft that needs somebody. Then the crew is as before
         /// </summary>
-        public static void ReplaceTaken(VesselCrewManifest crew)
+        public static bool ReplaceTaken(VesselCrewManifest crew, string craftFile)
         {
+            if (crew == null) return true;
             LockSystem.Singleton.HandleReceivedLocks();
+
+            var wanted = crew.GetAllCrew(false);
+            if (!wanted.Any(IsTaken)) return true;
+            if (wanted.All(IsTaken) && (wanted.All(IsTourist) || FindOther(crew, null) == null) && !FliesAlone(craftFile))
+            {
+                LunaLog.Log($"[LMP]: No launch, all of {string.Join(", ", wanted.Select(k => k.name).ToArray())} are on the way with others");
+                LunaScreenMsg.PostScreenMessage(LocalizationContainer.ScreenText.NobodyLeftToFly, 10, ScreenMessageStyle.UPPER_CENTER);
+                return false;
+            }
+
             foreach (var part in crew.PartManifests)
             {
                 var kerbals = part.GetPartCrew();
                 for (var seat = 0; seat < kerbals.Length; seat++)
-                {
-                    var taken = kerbals[seat];
-                    if (taken == null || !IsTaken(taken.name)) continue;
-
-                    var other = HighLogic.CurrentGame.CrewRoster.Crew
-                        .Where(k => k.rosterStatus == ProtoCrewMember.RosterStatus.Available && !k.inactive && !IsTaken(k.name) && !crew.Contains(k))
-                        .OrderByDescending(k => k.trait == taken.trait).FirstOrDefault();
-                    part.RemoveCrewFromSeat(seat);
-                    if (other != null) part.AddCrewToSeat(other, seat);
-
-                    LunaLog.Log($"[LMP]: {taken.name} is on the way with another player, {other?.name ?? "nobody"} comes instead");
-                    LunaScreenMsg.PostScreenMessage(other == null ? string.Format(LocalizationContainer.ScreenText.KerbalIsAway, taken.displayName)
-                        : string.Format(LocalizationContainer.ScreenText.OtherKerbalComes, taken.displayName, other.displayName), 10, ScreenMessageStyle.UPPER_CENTER);
-                }
+                    if (kerbals[seat] != null && IsTaken(kerbals[seat])) Replace(crew, part, seat, kerbals[seat]);
             }
+
+            return true;
         }
 
-        private static bool IsTaken(string kerbal) => LockSystem.LockQuery.KerbalLockExists(kerbal) &&
-            !LockSystem.LockQuery.KerbalLockBelongsToPlayer(kerbal, SettingsSystem.CurrentSettings.PlayerName);
+        private static void Replace(VesselCrewManifest crew, PartCrewManifest part, int seat, ProtoCrewMember taken)
+        {
+            // Nobody else pays for the seat of a tourist.
+            var other = IsTourist(taken) ? null : FindOther(crew, taken.trait);
+            var luggage = taken.InventoryNode;
+            part.RemoveCrewFromSeat(seat);
+            if (other != null)
+            {
+                part.AddCrewToSeat(other, seat);
+                other.InventoryNode = luggage.CreateCopy();
+            }
+
+            LunaLog.Log($"[LMP]: {taken.name} is on the way with another player, {other?.name ?? "nobody"} comes instead");
+            LunaScreenMsg.PostScreenMessage(other == null ? string.Format(LocalizationContainer.ScreenText.KerbalIsAway, taken.displayName)
+                : string.Format(LocalizationContainer.ScreenText.OtherKerbalComes, taken.displayName, other.displayName), 10, ScreenMessageStyle.UPPER_CENTER);
+        }
+
+        private static ProtoCrewMember FindOther(VesselCrewManifest crew, string trait) => HighLogic.CurrentGame.CrewRoster.Crew
+            .Where(k => !k.inactive && !IsTaken(k) && !crew.Contains(k)).OrderByDescending(k => k.trait == trait).FirstOrDefault();
+
+        /// <summary>
+        /// Another player has the lock from the click on, and the kerbal is not at home as soon as the other craft stands on the launch pad
+        /// </summary>
+        public static bool IsTaken(ProtoCrewMember kerbal) => kerbal.rosterStatus != ProtoCrewMember.RosterStatus.Available ||
+            LockSystem.LockQuery.KerbalLockExists(kerbal.name) &&
+            !LockSystem.LockQuery.KerbalLockBelongsToPlayer(kerbal.name, SettingsSystem.CurrentSettings.PlayerName);
+
+        private static bool IsTourist(ProtoCrewMember kerbal) => kerbal.type == ProtoCrewMember.KerbalType.Tourist;
+
+        private static bool FliesAlone(string craftFile) => ConfigNode.Load(craftFile)?.GetNodes("PART")
+            .Select(p => PartLoader.getPartInfoByName(KSPUtil.GetPartName(p.GetValue("part")))?.partPrefab)
+            .Any(part => part && part.FindModulesImplementing<ModuleCommand>().Any(command => command.minimumCrew == 0)) == true;
     }
 }

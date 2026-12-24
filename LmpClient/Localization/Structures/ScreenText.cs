@@ -29,7 +29,8 @@
         public string EveryKerbalInUse { get; set; } = "Every kerbal is in use. Hire one in the Astronaut Complex.";
         public string NoKerbalFromServer { get; set; } = "The server did not answer. Try again.";
         public string OtherKerbalComes { get; set; } = "{0} is on the way with another player. {1} comes instead.";
-        public string KerbalIsAway { get; set; } = "{0} is on the way with another player, and nobody else is at home. The seat stays empty.";
+        public string KerbalIsAway { get; set; } = "{0} is on the way with another player, and nobody else can come. The seat stays empty.";
+        public string NobodyLeftToFly { get; set; } = "No launch: the crew is on the way with another player, and nobody else is at home. Hire somebody in the Astronaut Complex.";
         public string PlansManeuver { get; set; } = "{0} plans a maneuver";
 
         public string RoverInUse { get; set; } = "Your rover is in use.";
