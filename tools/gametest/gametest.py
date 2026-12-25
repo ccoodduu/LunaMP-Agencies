@@ -3748,6 +3748,30 @@ def rover(games):
         ride_in_a_rover(*games)
 
 
+def rover_goes_back(games):
+    """A's empty rover stands beside A at the space center when the game is saved. All go back to that three times, and it still stands
+    there. A comes back by way of the space center, where LMP otherwise takes an empty rover away."""
+    owner, other = games
+    walk_from_space_center([owner])
+    owner.send("rover")
+
+    def rovers():
+        return [[v["id"] for v in game.send("dump")["vessels"] if v["type"] == "Rover"] for game in games]
+
+    wait("both see the rover", 30, lambda: all(rovers()))
+    time.sleep(5)
+    rover = rovers()
+    save_together(owner, games)
+    kept = []
+    for _ in range(3):
+        go_back(other, games, "Accept")
+        time.sleep(5)
+        kept.append(rovers() == rover)
+    print(f"     the rover was still there after going back: {kept}")
+    if not all(kept):
+        raise AssertionError("the rover was taken away on the way back")
+
+
 def ride_in_a_rover(owner, friend):
     games = owner, friend
     walkers = walk_from_space_center(games)
@@ -9334,7 +9358,7 @@ SCENARIOS = {f.__name__: f for f in (
     stages_out_of_sight, lost_part,
     connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, claw_slow_line, claw_and_hang, dock_slow_line,
     hang_beside, watch_beside, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
-    seat_and_gone, action_groups, aboard, copilot, board, split, delay, repack, walk_unpaid, gestures, rover, paid_seat, at_once,
+    seat_and_gone, action_groups, aboard, copilot, board, split, delay, repack, walk_unpaid, gestures, rover, rover_goes_back, paid_seat, at_once,
     mun, missing_part, fairings, hidden_craft, regroup, presets, same_mods, guests, burns_up, three_meet, three_on_foot, three_warp,
     three_docking, three_aboard, three_agencies, two_against_one, shared_milestones, late_meeting, assemblies, fast, goback,
     quicksave, quicksave_aboard, quicksave_alone, fasttime, goals, samekerbal, spacewalk, props, unheard, onekerbal,
