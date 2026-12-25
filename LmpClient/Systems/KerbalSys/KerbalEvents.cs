@@ -133,7 +133,8 @@ namespace LmpClient.Systems.KerbalSys
         }
 
         /// <summary>
-        /// Event triggered by LMP when the vessel will be destroyed. We are sure that we have the locks as this event is triggered by LMP
+        /// Event triggered by LMP when the vessel will be destroyed. It is only triggered when this game decides about the vessel and its crew,
+        /// see <see cref="VesselRemoveSys.VesselRemoveSystem.DecidesAbout"/>
         /// </summary>
         public void OnVesselWillDestroy(Vessel dyingVessel)
         {

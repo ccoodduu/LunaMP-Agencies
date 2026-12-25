@@ -1,5 +1,6 @@
 ﻿using LmpClient.Base.Interface;
 using LmpClient.Network;
+using LmpCommon;
 using LmpCommon.Message.Interface;
 using System;
 using System.Collections.Concurrent;
@@ -20,6 +21,16 @@ namespace LmpClient.Base
         public TS MessageSender { get; } = new TS();
         public TH MessageHandler { get; } = new TH();
 
+        /// <summary>
+        /// Not in the unity thread, but still in their order: of two states of the same kerbal the last one counts
+        /// </summary>
+        private readonly InOrder<IServerMessageBase> _outsideOfUnity;
+
+        protected MessageSystem()
+        {
+            _outsideOfUnity = new InOrder<IServerMessageBase>(HandleMessage, e => LunaLog.LogError($"[LMP]: A message for {SystemName} failed: {e}"));
+        }
+
         public virtual void EnqueueMessage(IServerMessageBase msg)
         {
             if (ProcessMessagesInUnityThread)
@@ -28,7 +39,7 @@ namespace LmpClient.Base
             }
             else
             {
-                TaskFactory.StartNew(() => HandleMessage(msg));
+                _outsideOfUnity.Add(msg);
             }
         }
 
@@ -39,6 +50,8 @@ namespace LmpClient.Base
             //Clear the message queue on disabling
             if (ProcessMessagesInUnityThread)
                 MessageHandler.IncomingMessages = new ConcurrentQueue<IServerMessageBase>();
+            else
+                _outsideOfUnity.Clear();
         }
 
         protected override void OnEnabled()
@@ -56,6 +69,12 @@ namespace LmpClient.Base
         /// </summary>
         protected void ReadAndHandleAllReceivedMessages()
         {
+            if (!ProcessMessagesInUnityThread)
+            {
+                if (!_outsideOfUnity.WaitForAll(TimeSpan.FromSeconds(5))) LunaLog.LogWarning($"[LMP]: {SystemName} is late with its messages");
+                return;
+            }
+
             while (MessageHandler.IncomingMessages.TryDequeue(out var msg))
             {
                 HandleMessage(msg);
