@@ -6994,9 +6994,9 @@ def host_updates(games):
             raise AssertionError(f"the game was not updated: {state}")
 
         owner.send("connect", "127.0.0.1", PORT)
-        state = update_state(owner, "is refused by the older server", 60, lambda s: "mismatch" in s["status"])
+        state = update_state(owner, "is refused by the older server", 60, lambda s: f"The server has the older build {old}, and you have build {new}" in s["status"])
         print(f"     at the server of agencies.{old}: {state['status']}")
-        if state["offered"] or f"agencies.{old}" not in state["status"]:
+        if state["offered"]:
             raise AssertionError("A is offered an update that does not help")
         main_menu(owner)
 
@@ -7050,7 +7050,7 @@ def host_updates(games):
         state = update_state(friend, "is offered the build of the server", 60, lambda s: s["offered"] == new and s["shown"])
         friend.shot("refused", whole_screen=True)
         print(f"     {friend.name} reads: {state['status']}")
-        if f"server is on agencies.{new}" not in state["status"]:
+        if f"The server has build {new}, and you have the older build {old}" not in state["status"]:
             raise AssertionError("B does not read which build the server wants")
         if (friend.install / UPDATES).exists():
             raise AssertionError("B downloads an update that cannot be installed there")
@@ -7366,7 +7366,7 @@ def leave_buildings(games):
         raise AssertionError("the launch brought the player back to the kerbal")
     if saved := visitor.send("saveunfinished"):
         raise AssertionError(f"a craft that was launched is saved as {saved}")
-    buildings_until(watcher, "knows that the rocket stands on the pad", 20, lambda s: s["others"][name] == "None")
+    buildings_until(watcher, "knows that the rocket stands on the pad", 20, lambda s: s["others"][name] == "LaunchPad")
     wait("the kerbal stands at the door without a player", 20, lambda: see(watcher, mine) and not see(watcher, mine)["control"] and see(watcher, mine)["update"], watcher)
     visitor.send("scene", "SPACECENTER")
     visitor.until("the overview", 60, in_space_center)

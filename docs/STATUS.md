@@ -4,8 +4,18 @@ Newest first. One entry per work session.
 
 ## 2026-12-25 — build 103
 
-Paused after this build. Entry 50 of the backlog (starter missions) is on `feat/first-missions`: the texts and ships are there and reviewed once, the last flights and a full check
-are not. Entry 45 (random play) is on `feat/random-play`: 14 of 15 seeds with far flights passed, the count of 20 in a row was not reached.
+Paused after this build, which the players have. How to go on:
+- Entry 50 (starter missions), `feat/first-missions`: texts and ships are there and reviewed once. All nine missions were flown once, with the ships as they were before the
+  instruments. Left: a full check (three headless tests failed), the Swift, Gannet, Nest and Crane once more, the way to the Mun by the text, and science for the Crane (930) and the
+  Nest (45). The branch also mends an old fault that main still has: after a change of scene the same place can bring science once more, to the other player
+  (`ShareScienceSubjectSystem` keeps KSP's old list).
+- Entry 45 (random play), `feat/random-play`: 14 of 15 seeds with far flights passed, the count of 20 in a row was not reached; the career for 80 steps has not been read.
+- `fix/gone-follow-up`: two rare gaps of the rule for vessels that are gone, with a fix and probes that have to become tests. Known and older: when the two games disagree which of
+  two docked craft is the main one, both come back as separate craft after 60 s; when both are destroyed before the merged one was sent, the smaller one comes back.
+
+Tested: 142 runs of the sweep at 80 ms, most of them before the polish was merged and none at 200 ms on this build. 138 passed; three of the four faults were in the tests or how they were grouped, the fourth
+is the kerbal below. The scenarios about questions, keys, the report and flying along passed again on or after the merge.
+The zips passed `connect`, `host`, `stages_out_of_sight`, `sharedbase`, `fly_along`, `come_aboard`, `at_once`, `report` and `host_updates`.
 
 - A kerbal who stood up from a seat and sat down again at once could be there twice, in 102 too: the server stored the kerbal after the coupling that had already taken it away. What
   is gone or part of another vessel is not stored, passed on or locked any more (`CoupledAtOnceTest`, red before). The race is rare and was not forced in the game.

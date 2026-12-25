@@ -28,7 +28,7 @@ Each open question has the default we work with until it is answered. Answered o
 22. **Inside a building** the kerbal waits visibly at the door. After a launch from the VAB it stays there until the next *Walk around*, and cannot be crew.
     **Default:** stays so.
 23. **Danish words.** An agency is an "agentur"; funds, science, throttle, warp, quicksave and voice stay English, as KSP has no Danish. The Danish that
-    came with LMP is poor in places and was left alone. **Default:** stays so.
+    came with LMP was corrected in build 103. **Default:** stays so.
 24. **Upgraded buildings with separate bases.** There is one space center, so an upgrade by one group is there for all. With levels of their own, the
     craft of others would fall through the launch pad. **Default:** common to all.
 25. **Own bases.** (a) Who gets which base? The group that launches from a free base first. (b) KK can ask for money to open a base; with our server every
