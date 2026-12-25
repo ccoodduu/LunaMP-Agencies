@@ -169,7 +169,7 @@ namespace LmpTestHarness
             _verbs["menu"] = RoleCommands.Menu;
             _verbs["upgradeall"] = AgencyCommands.UpgradeBuildings;
             _verbs["upgrade"] = UpgradeCommands.Upgrade;
-            _verbs["buildinglevel"] = UpgradeCommands.Level;
+            _verbs["levelof"] = UpgradeCommands.Level;
             _verbs["settank"] = RoleCommands.SetTank;
             _verbs["restage"] = RoleCommands.Restage;
             _verbs["ship"] = _ => RoleCommands.State();

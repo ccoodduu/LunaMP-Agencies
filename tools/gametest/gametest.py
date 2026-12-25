@@ -8889,7 +8889,7 @@ def upgrade_under_rocket(games):
     time.sleep(2)
 
     def levels(building):
-        return {game.name: game.send("buildinglevel", building) for game in games}
+        return {game.name: game.send("levelof", building) for game in games}
 
     def upgrade(building, what):
         refused = upgrader.send("upgrade", building)
