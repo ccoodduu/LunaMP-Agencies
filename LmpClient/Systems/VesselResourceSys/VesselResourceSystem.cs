@@ -44,11 +44,7 @@ namespace LmpClient.Systems.VesselResourceSys
             foreach (var keyVal in VesselResources)
             {
                 while (keyVal.Value.TryPeek(out var update) && VesselPositionSystem.IsDue(keyVal.Key, update.GameTime))
-                {
-                    keyVal.Value.TryDequeue(out update);
-                    update.ProcessVesselResource();
-                    keyVal.Value.Recycle(update);
-                }
+                    keyVal.Value.ApplyNext(change => change.ProcessVesselResource());
             }
         }
 
