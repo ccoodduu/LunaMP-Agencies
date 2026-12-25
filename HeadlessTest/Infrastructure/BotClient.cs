@@ -237,6 +237,7 @@ internal sealed class BotClient : IAsyncDisposable
     public Task<StatusSnapshot> WaitForDisconnectAsync(CancellationToken cancellationToken = default)
         => WaitForAsync<StatusSnapshot>(s => s.Status == NetConnectionStatus.Disconnected, cancellationToken);
 
+    public void Forget() { lock (_gate) { ThrowIfFaulted(); _pending.Clear(); } }
     public void RequestScenarios() => Send<ScenarioCliMsg, ScenarioRequestMsgData>(_ => { });
     public IReadOnlyList<BotSnapshot> Unread { get { lock (_gate) { ThrowIfFaulted(); return _pending.ToArray(); } } }
     public IReadOnlyList<string> ProgressKinds { get { lock (_gate) { ThrowIfFaulted(); return _pending.OfType<ProgressSnapshot>().Select(p => p.Kind).ToArray(); } } }

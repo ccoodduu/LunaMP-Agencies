@@ -89,16 +89,14 @@ namespace LmpTestHarness
         {
             private static float _last = -1;
 
-            private static void Prefix(OrbitDriver __instance, out string __state) =>
-                __state = __instance.vessel && Time.realtimeSinceStartup > _last + 1 ? Text(__instance.orbit) : null;
-
-            private static void Postfix(OrbitDriver __instance, string __state)
+            /// <summary>For every vessel in every step, so it writes nothing before it has to. The orbit is still the one from before.</summary>
+            private static void Postfix(OrbitDriver __instance)
             {
-                if (__state == null || !double.IsNaN(__instance.pos.x)) return;
+                if (!double.IsNaN(__instance.pos.x) || !__instance.vessel || Time.realtimeSinceStartup <= _last + 1) return;
                 _last = Time.realtimeSinceStartup;
                 var vessel = __instance.vessel;
                 VesselPositionSystem.CurrentVesselUpdate.TryGetValue(vessel.id, out var update);
-                Debug.Log($"[Harness]: Vessel {vessel.id} has no place: {__state}, UT {Planetarium.GetUniversalTime()}, center {vessel.CoMD}, " +
+                Debug.Log($"[Harness]: Vessel {vessel.id} has no place: {Text(__instance.orbit)}, UT {Planetarium.GetUniversalTime()}, center {vessel.CoMD}, " +
                     $"received {Text(update?.KspOrbit)}, then {Text(update?.Target?.KspOrbit)}\n{System.Environment.StackTrace}");
             }
 

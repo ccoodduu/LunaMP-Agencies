@@ -69,8 +69,8 @@ Agreed on 2026-12-24, in this order. They go to `main` after the first version t
 
 45. [ ] Random play: two and three games do ordinary things in a random order for hours, over a slow connection. Every fault can be repeated from its number.
 46. [ ] A report with one button: the logs and settings of all players and the server in one file, without passwords, for whoever looks for a fault.
-47. [ ] The mods of the players all at once: every one that can be downloaded, with all scenarios and pictures.
-48. [ ] Speed: what the mod costs with large vessels and several players, measured and made cheaper.
+47. [x] The mods of the players all at once: 14 can be downloaded here. VaporCones cannot, and `roles` has not passed with all of them yet.
+48. [x] Speed: what the mod costs with large vessels and several players, measured and made cheaper.
 49. [ ] *Fly along*: from the player list straight aboard the vessel of another player.
 50. [ ] Missions to begin with, for two: from the first launch to the Mun, with craft that are ready, roles, and goals that tick themselves off.
 51. [ ] Polish: a tour through the whole game as a new player, and what is clumsy, unclear or ugly on the way.

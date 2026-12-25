@@ -42,6 +42,12 @@ namespace LmpTestHarness
             _verbs["disconnect"] = _ => { MainSystem.Singleton.DisconnectFromGame(); return null; };
             _verbs["scene"] = LoadScene;
             _verbs["assemblies"] = AssemblyCommands.ListWhileMaking;
+            _verbs["speed"] = SpeedCommands.Run;
+            _verbs["partspeed"] = SpeedCommands.SpeedOfParts;
+            _verbs["localgame"] = _ => { Held.Clear(); return SpeedCommands.StartLocalGame(); };
+            _verbs["boardatend"] = a => { BoardAtEnd(bool.Parse(a[0])); return null; };
+            _verbs["patches"] = _ => PatchCommands.Shared();
+            _verbs["patchowners"] = _ => PatchCommands.Owners();
             _verbs["stopcalculations"] = _ => ThreadCommands.StopCalculations();
             _verbs["launch"] = Launch;
             _verbs["crewhome"] = _ => { SendCrewHome(); return null; };
@@ -59,6 +65,7 @@ namespace LmpTestHarness
             _verbs["packforeign"] = VesselCommands.PackForeign;
             _verbs["skills"] = args => HighLogic.CurrentGame.Parameters.CustomParams<GameParameters.AdvancedParams>().EnableKerbalExperience = bool.Parse(args[0]);
             _verbs["sea"] = _ => Sea();
+            _verbs["ladderend"] = _ => LadderEnd();
             _verbs["stumble"] = _ => { var eva = FlightGlobals.ActiveVessel.evaController; eva.fsm.RunEvent(eva.On_stumble); return null; };
             _verbs["track"] = MotionRecorder.Track;
             _verbs["tracked"] = _ => MotionRecorder.Tracked();
@@ -403,6 +410,7 @@ namespace LmpTestHarness
         /// </summary>
         internal static object LoadScene(string[] args)
         {
+            Held.Clear(); // KSP takes a kerbal aboard when the key is let go, and would do so with the next one
             if (HighLogic.LoadedSceneIsFlight) AccessTools.Method(typeof(FlightGlobals), "ClearpersistentIdDictionaries").Invoke(null, null);
             if (HighLogic.LoadedSceneIsFlight || HighLogic.LoadedScene == GameScenes.SPACECENTER || HighLogic.LoadedScene == GameScenes.TRACKSTATION)
             {
@@ -663,6 +671,27 @@ namespace LmpTestHarness
             var window = AccessTools.TypeByName("LmpClient.Windows." + args[0]);
             AccessTools.Property(window, "Display").SetValue(AccessTools.Property(window, "Singleton").GetValue(null, null), bool.Parse(args[1]), null);
             return null;
+        }
+
+        /// <summary>
+        /// What KSP does when the ladder of a kerbal goes on only in one direction. With the short ladders of ReStock that is so right at the hatch.
+        /// </summary>
+        private static object LadderEnd()
+        {
+            var eva = FlightGlobals.ActiveVessel.evaController;
+            eva.fsm.RunEvent(eva.On_ladderEndReached);
+            return new Dictionary<string, object> { ["state"] = eva.fsm.currentStateName, ["hatch"] = (Part)AccessTools.Field(typeof(KerbalEVA), "currentAirlockPart").GetValue(eva) != null };
+        }
+
+        /// <summary>
+        /// Whether LMP lets a kerbal board at the end of a ladder, for the next one that goes outside.
+        /// </summary>
+        private static void BoardAtEnd(bool isPossible)
+        {
+            var setup = AccessTools.Method(typeof(KerbalEVA), "SetupFSM");
+            var patch = AccessTools.Method(AccessTools.TypeByName("LmpClient.Harmony.KerbalEVA_SetupFSM"), "PostfixSetupFSM");
+            LmpClient.Base.HarmonyPatcher.HarmonyInstance.Unpatch(setup, patch);
+            if (isPossible) LmpClient.Base.HarmonyPatcher.HarmonyInstance.Patch(setup, postfix: new HarmonyMethod(patch));
         }
 
         /// <summary>
