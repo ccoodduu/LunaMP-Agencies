@@ -4,6 +4,7 @@ using LmpClient.Systems.Agency;
 using LmpClient.Systems.KerbalSys;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
+using LmpClient.VesselUtilities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -149,10 +150,47 @@ namespace LmpClient.Systems.KscWalk
             && !LockSystem.LockQuery.ControlLockExists(v.id)
             && (!AgencySystem.OwnershipEnabled || AgencySystem.Singleton.CanControlVessel(v.id)));
 
+        /// <summary>
+        /// The kerbal with whom this player walks around, or null. Where agencies pay for their designs it is a paid vessel and stays outside, and so it
+        /// does while the player is a passenger: then the others do not hear from this game that it went home.
+        /// </summary>
+        internal static Vessel KerbalOutside()
+        {
+            if (ToolingClient.Enabled || VesselCommon.IsSpectating) return null;
+            var active = HighLogic.LoadedSceneIsFlight ? FlightGlobals.ActiveVessel : null;
+            var vessel = active && active.isEVA && active.LandedOrSplashed && IsNearLaunchPad(active) ? active : OwnKerbalOutside();
+            return vessel ? vessel : null;
+        }
+
+        /// <summary>
+        /// The kerbal goes home from its walk like a recovered one, but at once. Nothing happens when it is not outside.
+        /// </summary>
+        internal static void TakeHome(string kerbal)
+        {
+            var vessel = kerbal == null ? null : KerbalOutside();
+            if (vessel == null || vessel.GetVesselCrew().All(k => k.name != kerbal)) return;
+
+            // Whoever is near a kerbal that stands around has its lock.
+            LockSystem.Singleton.AcquireKerbalLock(kerbal, true, true);
+            if (vessel == FlightGlobals.ActiveVessel)
+            {
+                // KSP does not remove a vessel that is flown. The next scene only has what is in this list.
+                vessel.protoVessel = vessel.BackupVessel();
+                GameEvents.onVesselRecovered.Fire(vessel.protoVessel, true);
+                FlightGlobals.RemoveVessel(vessel);
+            }
+            else
+            {
+                ShipConstruction.RecoverVesselFromFlight(vessel.loaded ? vessel.BackupVessel() : vessel.protoVessel, HighLogic.CurrentGame.flightState, true);
+            }
+
+            LockSystem.Singleton.ReleaseKerbalLock(kerbal, 0);
+        }
+
         internal static bool IsNearLaunchPad(Vessel vessel) => vessel.mainBody == FlightGlobals.GetHomeBody()
             && Vector3d.Distance(vessel.GetWorldPos3D(), LaunchPad().Position) < ReachMeters;
 
-        private static IEnumerable<string> KerbalsAtHome()
+        internal static IEnumerable<string> KerbalsAtHome()
         {
             var aboard = new HashSet<string>(FlightGlobals.Vessels.Where(v => v).SelectMany(v => v.GetVesselCrew()).Where(c => c != null).Select(c => c.name));
             return HighLogic.CurrentGame.CrewRoster.Crew

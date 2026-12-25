@@ -31,6 +31,8 @@ namespace LmpClient.Systems.SettingsSys
         public Guid WalkingVessel { get; set; }
         /// <summary>The rover that LMP put beside it. A player has at most one.</summary>
         public Guid RoverVessel { get; set; }
+        /// <summary>Otherwise friends come aboard the vessel of this player without a question.</summary>
+        public bool AskBeforeBoarding { get; set; } = false;
         public List<ServerEntry> Servers { get; set; } = new List<ServerEntry>();
         public int InitialConnectionSyncTimeRequests { get; set; } = 10;
         public int MaxGroupsPerPlayer { get; set; } = 1;

@@ -197,7 +197,11 @@ namespace LmpClient.Systems.Lock
         {
             if (delayInSec > 0)
             {
-                CoroutineUtil.StartDelayedRoutine("ReleaseKerbalLock", () => ReleaseLock(new LockDefinition(LockType.Kerbal, SettingsSystem.CurrentSettings.PlayerName, kerbalName)), delayInSec);
+                CoroutineUtil.StartDelayedRoutine("ReleaseKerbalLock", () =>
+                {
+                    //Another player can have it by now
+                    if (LockQuery.KerbalLockBelongsToPlayer(kerbalName, SettingsSystem.CurrentSettings.PlayerName)) ReleaseKerbalLock(kerbalName, 0);
+                }, delayInSec);
             }
             else
             {

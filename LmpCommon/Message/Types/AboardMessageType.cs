@@ -9,5 +9,6 @@ namespace LmpCommon.Message.Types
         Memory = 4,
         Prop = 5,
         Order = 6,
+        Ride = 7,
     }
 }

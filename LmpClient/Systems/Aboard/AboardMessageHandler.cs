@@ -1,5 +1,6 @@
 using LmpClient.Base;
 using LmpClient.Base.Interface;
+using LmpClient.Localization;
 using LmpCommon.Aboard;
 using LmpCommon.Message.Data.Aboard;
 using LmpCommon.Message.Interface;
@@ -33,6 +34,9 @@ namespace LmpClient.Systems.Aboard
                 case AboardControlAnswerMsgData answer:
                     System.Requests.WasRefused(answer.TimeIsOver);
                     break;
+                case AboardRideMsgData ride:
+                    HandleRide(ride);
+                    break;
                 case AboardOrderMsgData order when order.Kind == OrderKind.Target:
                     System.Target.Set(order);
                     break;
@@ -41,6 +45,31 @@ namespace LmpClient.Systems.Aboard
                     break;
                 case AboardOrderMsgData order:
                     System.Orders.Obey(order);
+                    break;
+            }
+        }
+
+        private static void HandleRide(AboardRideMsgData ride)
+        {
+            switch (ride.Kind)
+            {
+                case RideKind.Invite:
+                    System.FlyAlong.WasInvited(ride.PlayerName, ride.VesselId, ride.CraftName);
+                    break;
+                case RideKind.NotNow:
+                    LunaScreenMsg.PostScreenMessage(string.Format(LocalizationContainer.FlyAlongText.StaysHere, ride.PlayerName), 5f, ScreenMessageStyle.UPPER_CENTER);
+                    break;
+                case RideKind.Coming:
+                    LunaScreenMsg.PostScreenMessage(string.Format(LocalizationContainer.FlyAlongText.ComesLater, ride.PlayerName), 5f, ScreenMessageStyle.UPPER_CENTER);
+                    break;
+                case RideKind.Ask:
+                    System.Boarding.WasAsked(ride.PlayerName, ride.VesselId, ride.KerbalName);
+                    break;
+                case RideKind.GetOut:
+                    System.Boarding.GotOut(ride.PlayerName, ride.VesselId, ride.FromHome ? ride.KerbalName : null);
+                    break;
+                default:
+                    System.FlyAlong.WasAnswered(ride.PlayerName, ride.VesselId, ride.Kind, ride.KerbalName, ride.FromHome, ride.Refusal);
                     break;
             }
         }

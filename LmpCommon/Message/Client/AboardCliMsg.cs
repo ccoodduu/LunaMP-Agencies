@@ -25,6 +25,7 @@ namespace LmpCommon.Message.Client
             [(ushort)AboardMessageType.Hatch] = typeof(AboardHatchMsgData),
             [(ushort)AboardMessageType.Prop] = typeof(AboardPropMsgData),
             [(ushort)AboardMessageType.Order] = typeof(AboardOrderMsgData),
+            [(ushort)AboardMessageType.Ride] = typeof(AboardRideMsgData),
         };
 
         public override ClientMessageType MessageType => ClientMessageType.Aboard;

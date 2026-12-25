@@ -301,6 +301,24 @@ namespace LmpCommonTest
         }
 
         [TestMethod]
+        public void ARideSurvivesTheWire()
+        {
+            var factory = new ServerMessageFactory();
+            var ride = factory.CreateNewMessageData<AboardRideMsgData>();
+            ride.VesselId = Guid.NewGuid();
+            ride.PlayerName = "Pilot";
+            ride.Kind = RideKind.GetOut;
+            ride.OtherPlayer = "Passenger";
+            ride.KerbalName = "Bill Kerman";
+            ride.CraftName = "Mun Lander";
+            ride.Refusal = RideRefusal.PaidCrew;
+            ride.FromHome = true;
+            var received = (AboardRideMsgData)OverTheWire(factory.CreateNew<AboardSrvMsg>(ride), factory).Data;
+            Assert.AreEqual((ride.VesselId, "Pilot", RideKind.GetOut, "Passenger", "Bill Kerman", "Mun Lander", RideRefusal.PaidCrew, true),
+                (received.VesselId, received.PlayerName, received.Kind, received.OtherPlayer, received.KerbalName, received.CraftName, received.Refusal, received.FromHome));
+        }
+
+        [TestMethod]
         public void OnlyTheEngineerOrdersWhatTheVesselDoes()
         {
             foreach (OrderKind kind in Enum.GetValues(typeof(OrderKind)))
