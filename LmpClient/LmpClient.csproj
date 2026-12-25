@@ -206,6 +206,7 @@
     <Compile Include="Harmony\ContractSystem_LoadContract.cs" />
     <Compile Include="Harmony\ContractSystem_OnAwake.cs" />
     <Compile Include="Harmony\ContractSystem_OnLoad.cs" />
+    <Compile Include="Harmony\ContractSystem_OnReputationChanged.cs" />
     <Compile Include="Harmony\FlightDriver_SetStartupNewVessel.cs" />
     <Compile Include="Harmony\FlightDriver_StartWithNewLaunch.cs" />
     <Compile Include="Harmony\SharedCurrency_OnLoad.cs" />
