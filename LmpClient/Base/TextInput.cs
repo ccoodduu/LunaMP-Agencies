@@ -18,6 +18,8 @@ namespace LmpClient.Base
         private static int _frame = -1;
         private static int _control;
         private static Rect _place;
+        private static EventType _event;
+        private static int _clickedInFrame = -1;
         private static bool _leaves;
 
         /// <summary>Whether the cursor is in one of the fields here</summary>
@@ -66,14 +68,20 @@ namespace LmpClient.Base
         public static void Leave() => _leaves = true;
 
         /// <summary>Unity remembers only the last field of each name.</summary>
-        private static void BeginField() => GUI.SetNextControlName(FieldName + _fields++);
+        private static void BeginField()
+        {
+            _event = Event.current.type;
+            GUI.SetNextControlName(FieldName + _fields++);
+        }
 
         private static void EndField()
         {
             if (GUI.GetNameOfFocusedControl() != FieldName + (_fields - 1)) return;
             _frame = Time.frameCount;
             _control = GUIUtility.keyboardControl;
-            if (Event.current.type != EventType.Layout)
+            // The field uses the click up, and then Unity does not tell its place.
+            if (_event == EventType.MouseDown && Event.current.type == EventType.Used) _clickedInFrame = Time.frameCount;
+            if (Event.current.type == EventType.Repaint)
             {
                 var place = GUILayoutUtility.GetLastRect();
                 var corner = GUIUtility.GUIToScreenPoint(place.position);
@@ -103,7 +111,7 @@ namespace LmpClient.Base
         internal static void Update()
         {
             var clicks = Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1) || Input.GetMouseButtonDown(2);
-            if (IsTyping && clicks && !_place.Contains(new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y))) Leave();
+            if (IsTyping && clicks && _clickedInFrame != Time.frameCount && !_place.Contains(new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y))) Leave();
             WindowLock.Set(LockName, IsTyping ? WindowLock.Typing : ControlTypes.None);
         }
     }
