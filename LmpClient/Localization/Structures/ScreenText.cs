@@ -7,9 +7,8 @@
         public string CraftRejected { get; set; } = "Craft '$1' was rejected because it is not a valid craft file.";
         public string ModFileGenerated { get; set; } = "LMPModControl.xml file generated in your KSP folder";
         public string Disconected { get; set; } = "You have been disconnected!";
-        public string Spectating { get; set; } = "This vessel is being controlled by";
-        public string SafetyBubble { get; set; } = "Remember!! While you're inside the safety bubble you won't be seen by other players!!";
-        public string CheckParts { get; set; } = "If you use mod or DLC parts that other players don't have you won't be seen by them!";
+        public string SafetyBubble { get; set; } = "The others see your vessel as soon as it leaves the launch site.";
+        public string CheckParts { get; set; } = "Who does not have the mods or the DLC of a part in this craft cannot see the craft.";
         public string CannotRecover { get; set; } = "Cannot recover vessel, the vessel is not yours.";
         public string CannotTerminate { get; set; } = "Cannot terminate vessel, the vessel is not yours.";
         public string SpectatingRemoved { get; set; } = "The vessel you were spectating was removed";

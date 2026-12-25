@@ -31,6 +31,7 @@ namespace LmpClient.Systems.Aboard
             public PopupDialog Dialog;
         }
 
+        private readonly AnswerKeys _keys = new AnswerKeys();
         private readonly Dictionary<string, Question> _questions = new Dictionary<string, Question>();
         private readonly FlightCtrlState _sticks = new FlightCtrlState();
         private float _touchedAt;
@@ -72,8 +73,8 @@ namespace LmpClient.Systems.Aboard
             question.Dialog = PopupDialog.SpawnPopupDialog(new Vector2(0.5f, 0.7f), new Vector2(0.5f, 0.7f),
                 new MultiOptionDialog("LmpControlRequest" + playerName, string.Format(role == AboardRole.Pilot ? Text.AsksForControls : Text.AsksForRole, playerName, RoleControls.NameOf(role)), Text.CoPilot, HighLogic.UISkin,
                     new DialogGUILabel(Countdown, true),
-                    new DialogGUIButton(Text.Give, () => Answer(playerName, role, true, false)),
-                    new DialogGUIButton(Text.Keep, () => Answer(playerName, role, false, false))),
+                    new DialogGUIButton(AnswerKeys.WithYes(Text.Give), () => Answer(playerName, role, true, false)),
+                    new DialogGUIButton(AnswerKeys.WithNo(Text.Keep), () => Answer(playerName, role, false, false))),
                 true, HighLogic.UISkin, false);
             _questions[playerName] = question;
         }
@@ -97,6 +98,10 @@ namespace LmpClient.Systems.Aboard
         public void Update()
         {
             if (!System.IsPilot || Input.anyKey || SticksMoved()) _touchedAt = Time.realtimeSinceStartup;
+
+            var oldest = _questions.OrderBy(q => q.Value.AskedAt).FirstOrDefault();
+            var answer = _keys.Read(oldest.Value != null);
+            if (answer != null) Answer(oldest.Key, oldest.Value.Role, answer.Value, false);
 
             foreach (var question in _questions.ToList())
             {

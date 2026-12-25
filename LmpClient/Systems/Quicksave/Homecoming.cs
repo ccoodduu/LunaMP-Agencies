@@ -198,7 +198,7 @@ namespace LmpClient.Systems.Quicksave
             if (_revert.IsDone) return true;
             if (InStep > SecondsForTheScene)
             {
-                QuicksaveSystem.Show("KSP does not start the launch again. Your craft is in the editor as the last launched one.", 10);
+                QuicksaveSystem.Show(LocalizationContainer.GoBackText.LaunchNotRepeated, 10);
                 return true;
             }
 

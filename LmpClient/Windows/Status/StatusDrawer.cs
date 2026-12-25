@@ -27,8 +27,8 @@ using LmpClient.Windows.Steam;
 using LmpClient.Windows.Systems;
 using LmpClient.Windows.Vessels;
 using LmpClient.Windows.Voice;
+using LmpClient.Windows.Welcome;
 using LmpCommon;
-using LmpCommon.Ksc;
 using System;
 using System.Linq;
 using UnityEngine;
@@ -37,6 +37,9 @@ namespace LmpClient.Windows.Status
 {
     public partial class StatusWindow
     {
+        private const float SecondsToLeave = 4;
+
+        private static float _askedToLeaveAt = float.MinValue;
         private static readonly WarpSystem WarpSystem = WarpSystem.Singleton;
         private static StatusWindowText Text => LocalizationContainer.StatusWindowText;
 
@@ -45,23 +48,33 @@ namespace LmpClient.Windows.Status
             GUILayout.BeginVertical();
             GUI.DragWindow(MoveRect);
 
-            DrawTopButtons();
             DrawSubspaces();
             DrawSharedEditor();
 #if DEBUG
             DrawDebugSection();
 #endif
-            DrawGestures();
+            DrawWalk();
             SteamDrawer.DrawInvitations();
             DrawPlanningButtons();
+            DrawTopButtons();
             DrawBottomButtons();
             GUILayout.EndVertical();
         }
 
         private static bool OnFoot => HighLogic.LoadedSceneIsFlight && FlightGlobals.ActiveVessel && FlightGlobals.ActiveVessel.isEVA;
 
-        private static void DrawGestures()
+        /// <summary>
+        /// At the space center and on foot
+        /// </summary>
+        private static void DrawWalk()
         {
+            if (HighLogic.LoadedScene == GameScenes.SPACECENTER)
+            {
+                GUI.enabled = KscWalkSystem.Singleton.Available;
+                if (GUILayout.Button(new GUIContent(Text.Walk, Text.WalkTooltip))) KscWalkSystem.Singleton.StartWalk();
+                GUI.enabled = true;
+            }
+
             if (!OnFoot) return;
 
             GUILayout.BeginHorizontal();
@@ -69,13 +82,20 @@ namespace LmpClient.Windows.Status
             foreach (var gesture in Gestures.All)
                 if (GUILayout.Button(gesture.Key()))
                     Gestures.Play(gesture.Value);
+            GUI.enabled = KscRover.Available;
+            if (GUILayout.Button(new GUIContent(Text.Rover, Text.RoverTooltip))) KscRover.Bring();
             GUI.enabled = true;
             GUILayout.EndHorizontal();
         }
 
-        private static void DrawPlanningButtons()
+        /// <summary>
+        /// What the players need all the time
+        /// </summary>
+        private void DrawPlanningButtons()
         {
             GUILayout.BeginHorizontal();
+            ChatWindow.Singleton.Display = GUILayout.Toggle(ChatWindow.Singleton.Display,
+                new GUIContent(Text.Chat, (ChatSystem.Singleton.NewMessageReceived && Flash ? ChatRedIcon : ChatIcon).image, Text.ChatTooltip), ToggleButtonStyle);
             MarkersWindow.Singleton.Display = GUILayout.Toggle(MarkersWindow.Singleton.Display,
                 new GUIContent(LocalizationContainer.MarkersWindowText.Button, LocalizationContainer.MarkersWindowText.ButtonTooltip), ToggleButtonStyle);
             MissionControlWindow.Singleton.Display = GUILayout.Toggle(MissionControlWindow.Singleton.Display,
@@ -95,7 +115,7 @@ namespace LmpClient.Windows.Status
             }
 
             GUI.enabled = SharedEditorSystem.CanOpen;
-            if (GUILayout.Button(Text.BuildTogether)) editor.Open();
+            if (GUILayout.Button(new GUIContent(Text.BuildTogether, Text.BuildTogetherTooltip))) editor.Open();
             GUI.enabled = true;
             foreach (var craft in editor.Crafts)
             {
@@ -108,54 +128,41 @@ namespace LmpClient.Windows.Status
             }
         }
 
-        private static void DrawBottomButtons()
-        {
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button(DisconnectIcon))
-                MainSystem.Singleton.DisconnectFromGame();
-            OptionsWindow.Singleton.Display = GUILayout.Toggle(OptionsWindow.Singleton.Display, SettingsIcon, ToggleButtonStyle);
-            LogbookWindow.Singleton.Display = GUILayout.Toggle(LogbookWindow.Singleton.Display, LocalizationContainer.LogbookWindowText.Button, ToggleButtonStyle);
-            VoiceWindow.Singleton.Display = GUILayout.Toggle(VoiceWindow.Singleton.Display, LocalizationContainer.VoiceText.Button, ToggleButtonStyle);
-            if (HighLogic.LoadedScene == GameScenes.SPACECENTER)
-            {
-                GUI.enabled = KscWalkSystem.Singleton.Available;
-                if (GUILayout.Button(Text.Walk))
-                    KscWalkSystem.Singleton.StartWalk();
-                GUI.enabled = true;
-            }
-            if (OnFoot)
-            {
-                GUI.enabled = KscRover.Available;
-                if (GUILayout.Button(Text.Rover))
-                    KscRover.Bring();
-                GUI.enabled = true;
-            }
-            GUILayout.EndHorizontal();
-        }
-
+        /// <summary>
+        /// What they need now and then
+        /// </summary>
         private void DrawTopButtons()
         {
             GUILayout.BeginHorizontal();
-
-            ChatWindow.Singleton.Display = GUILayout.Toggle(ChatWindow.Singleton.Display,
-                ChatSystem.Singleton.NewMessageReceived && Flash ? ChatRedIcon : ChatIcon, ToggleButtonStyle);
+            LogbookWindow.Singleton.Display = GUILayout.Toggle(LogbookWindow.Singleton.Display,
+                new GUIContent(LocalizationContainer.LogbookWindowText.Button, Text.GoalsTooltip), ToggleButtonStyle);
+            AgencyWindow.Singleton.DisplayToggle = GUILayout.Toggle(AgencyWindow.Singleton.DisplayToggle, new GUIContent(Text.Agency, Text.AgencyTooltip), ToggleButtonStyle);
             CraftLibraryWindow.Singleton.Display = GUILayout.Toggle(CraftLibraryWindow.Singleton.Display,
-                CraftLibrarySystem.Singleton.NewContent && Flash ? RocketRedIcon : RocketIcon, ToggleButtonStyle);
+                new GUIContent(Text.Craft, CraftLibrarySystem.Singleton.NewContent && Flash ? RocketRedIcon.image : null, Text.CraftTooltip), ToggleButtonStyle);
             ScreenshotsWindow.Singleton.Display = GUILayout.Toggle(ScreenshotsWindow.Singleton.Display,
-                ScreenshotSystem.Singleton.NewContent && Flash ? CameraRedIcon : CameraIcon, ToggleButtonStyle);
+                new GUIContent(Text.Pictures, ScreenshotSystem.Singleton.NewContent && Flash ? CameraRedIcon.image : null, Text.PicturesTooltip), ToggleButtonStyle);
+            GUILayout.EndHorizontal();
+        }
 
+        /// <summary>
+        /// What they need once, and what only the host needs. The way out is alone at the end, and asks again.
+        /// </summary>
+        private static void DrawBottomButtons()
+        {
+            GUILayout.BeginHorizontal();
+            WelcomeWindow.Singleton.Display = GUILayout.Toggle(WelcomeWindow.Singleton.Display, new GUIContent(Text.Help, Text.HelpTooltip), ToggleButtonStyle);
+            VoiceWindow.Singleton.Display = GUILayout.Toggle(VoiceWindow.Singleton.Display,
+                new GUIContent(LocalizationContainer.VoiceText.Button, Text.VoiceTooltip), ToggleButtonStyle);
+            OptionsWindow.Singleton.Display = GUILayout.Toggle(OptionsWindow.Singleton.Display, SettingsIcon, ToggleButtonStyle, GUILayout.ExpandWidth(false));
             if (SettingsSystem.ServerSettings.AllowAdmin)
+                AdminWindow.Singleton.Display = GUILayout.Toggle(AdminWindow.Singleton.Display, new GUIContent(AdminIcon.image, Text.AdminTooltip), ToggleButtonStyle, GUILayout.ExpandWidth(false));
+            GUILayout.FlexibleSpace();
+            var isAsked = Time.realtimeSinceStartup < _askedToLeaveAt + SecondsToLeave;
+            if (GUILayout.Button(new GUIContent(isAsked ? Text.ReallyLeave : Text.Leave, Text.LeaveTooltip), isAsked ? RedFontButtonStyle : GUI.skin.button))
             {
-                AdminWindow.Singleton.Display = GUILayout.Toggle(AdminWindow.Singleton.Display, AdminIcon, ToggleButtonStyle);
+                if (isAsked) MainSystem.Singleton.DisconnectFromGame();
+                _askedToLeaveAt = isAsked ? float.MinValue : Time.realtimeSinceStartup;
             }
-
-            // Agencies window toggle — labeled rather than iconified to keep
-            // the toolbar workable without adding new texture assets.
-            AgencyWindow.Singleton.DisplayToggle = GUILayout.Toggle(
-                AgencyWindow.Singleton.DisplayToggle,
-                new GUIContent(Text.Agency, Text.AgencyTooltip),
-                ToggleButtonStyle);
-
             GUILayout.EndHorizontal();
         }
 
@@ -254,7 +261,7 @@ namespace LmpClient.Windows.Status
             GUILayout.Label(playerStatus.PlayerName, entry.Style);
             GUILayout.FlexibleSpace();
             DrawControlButton(playerStatus.PlayerName);
-            GUILayout.Label(playerStatus.Building == KscBuilding.None ? playerStatus.DisplayText : LocalizationContainer.BuildingsText.In(playerStatus.Building), _stateTextStyle);
+            GUILayout.Label(StateInWords.Of(playerStatus), _stateTextStyle);
             GUILayout.EndHorizontal();
             DrawRoles(playerStatus.PlayerName);
         }

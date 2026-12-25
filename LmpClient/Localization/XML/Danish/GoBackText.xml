@@ -26,8 +26,6 @@
   <CraftSaved>Dit fartøj er gemt som "{0}"</CraftSaved>
   <UnfinishedName>Ufærdig {0}</UnfinishedName>
   <HoldKey>Hold {0} nede for at gå tilbage til sidste quicksave</HoldKey>
-  <WantsLast>{0} vil gå tilbage til sidste quicksave</WantsLast>
-  <WantsRevert>{0} vil reverte en opsendelse</WantsRevert>
   <YouSaved>Du gemte spillet for alle. Hold {1} nede for at komme tilbage hertil.</YouSaved>
   <Saved>{0} gemte spillet for alle. Hold {1} nede for at komme tilbage hertil.</Saved>
   <NotSaved>Serveren kunne ikke gemme spillet</NotSaved>
@@ -40,4 +38,5 @@
   <NoLaunch>Serveren har ikke gemt spillet før denne opsendelse. Dens vindue siger måske hvorfor.</NoLaunch>
   <OtherQuestion>Ikke nu. Vinduet har et andet spørgsmål.</OtherQuestion>
   <NotPossible>Serveren kan ikke gå tilbage. Dens vindue siger hvorfor.</NotPossible>
+  <LaunchNotRepeated>KSP starter ikke opsendelsen igen. Dit fartøj ligger i editoren som det sidst opsendte.</LaunchNotRepeated>
 </GoBackText>

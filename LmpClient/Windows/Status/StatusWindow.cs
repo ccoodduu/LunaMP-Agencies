@@ -39,7 +39,7 @@ namespace LmpClient.Windows.Status
         private static GUIStyle _highlightStyle;
 
         private const float WindowHeight = 400;
-        private const float WindowWidth = 300;
+        private const float WindowWidth = 320;
         private const float UpdateStatusInterval = 1f;
 
         private static double _lastStatusUpdate;

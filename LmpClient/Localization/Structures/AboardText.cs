@@ -40,5 +40,7 @@ namespace LmpClient.Localization.Structures
         public string PilotSendsOutside { get; set; } = "Only the pilot can send {0} outside.";
         public string PilotSendsToPart { get; set; } = "Only the pilot can send {0} to another part.";
         public string PartLeft { get; set; } = "{0} is in the part that left. You follow when it is {1} m away.";
+        public string PilotFlies { get; set; } = "{0} flies this vessel.";
+        public string PilotFliesAsk { get; set; } = "{0} flies. You can ask for the controls in the window of Luna Multiplayer.";
     }
 }

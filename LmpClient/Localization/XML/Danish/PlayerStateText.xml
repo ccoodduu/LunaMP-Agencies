@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-16"?>
+
+<PlayerStateText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <Syncing>er på vej ind</Syncing>
+  <SpaceCenter>i Space Center</SpaceCenter>
+  <TrackingStation>i Tracking Station</TrackingStation>
+  <BuildingVab>bygger i VAB</BuildingVab>
+  <BuildingSph>bygger i SPH</BuildingSph>
+  <MissionControl>i Mission Control</MissionControl>
+  <AstronautComplex>i Astronaut Complex</AstronautComplex>
+  <Administration>i Administration</Administration>
+  <Research>i Research and Development</Research>
+  <Launching>klar til opsendelse</Launching>
+  <SafetyBubble>tæt på opsendelsesstedet</SafetyBubble>
+  <Flying>flyver over {0}</Flying>
+  <Ascending>stiger fra {0}</Ascending>
+  <Descending>falder mod {0}</Descending>
+  <Orbiting>i kredsløb om {0}</Orbiting>
+  <Escaping>forlader {0}</Escaping>
+  <Encountering>kommer til {0}</Encountering>
+  <Landed>landet på {0}</Landed>
+  <Splashed>i vandet på {0}</Splashed>
+  <Docked>docket ved {0}</Docked>
+  <WaitingControl>venter på styringen</WaitingControl>
+  <Spectating>flyver med {0}</Spectating>
+</PlayerStateText>

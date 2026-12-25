@@ -28,7 +28,7 @@ namespace LmpClient.Windows.MissionControl
 
         private const float WindowWidth = 480;
         private const float WindowHeight = 500;
-        private const float StatusWindowWidth = 310;
+        private const float StatusWindowWidth = 330;
         private const float ListHeight = 95;
         private const float NameWidth = 125;
         private const float ValueWidth = 120;

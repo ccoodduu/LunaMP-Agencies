@@ -22,6 +22,8 @@ namespace LmpClient.Windows.GoBack
         private static GoBackText Text => LocalizationContainer.GoBackText;
         private static QuicksaveSystem System => QuicksaveSystem.Singleton;
         private static bool IsAsked => System.State?.State == GoBackState.Proposed && HighLogic.LoadedScene >= GameScenes.SPACECENTER;
+        private static bool IsMissing => IsAsked && System.State.Missing.Contains(SettingsSystem.CurrentSettings.PlayerName);
+        private static readonly AnswerKeys Keys = new AnswerKeys();
         private static bool ClockStandsStill => SharedWarp.Enabled && WarpSystem.Singleton.SharedWarp.StandsStill;
 
         public override bool Display
@@ -32,13 +34,20 @@ namespace LmpClient.Windows.GoBack
 
         protected override void DrawGui()
         {
-            GUI.skin = DefaultSkin;
             WindowRect = FixWindowPos(GUILayout.Window(6741 + MainSystem.WindowOffset, WindowRect, DrawContent, Text.Title, LayoutOptions));
+        }
+
+        public override void Update()
+        {
+            base.Update();
+            var answer = Keys.Read(IsMissing && !System.Homecoming.UnderWay);
+            if (answer == true) System.Accept();
+            if (answer == false) System.Decline();
         }
 
         public override void SetStyles()
         {
-            WindowRect = new Rect(Screen.width / 2f - WindowWidth / 2, 180, WindowWidth, WindowHeight);
+            WindowRect = PlaceOfQuestion(WindowWidth, WindowHeight);
             MoveRect = new Rect(0, 0, int.MaxValue, TitleHeight);
             LayoutOptions = new[]
             {
@@ -64,10 +73,10 @@ namespace LmpClient.Windows.GoBack
             var others = state.Missing.Where(p => p != me).ToArray();
             if (others.Length > 0) GUILayout.Label(string.Format(Text.WaitingFor, string.Join(", ", others)));
             GUILayout.BeginHorizontal();
-            if (state.Missing.Contains(me))
+            if (IsMissing)
             {
-                if (GUILayout.Button(isMine ? Text.GoBack : Text.Accept)) System.Accept();
-                if (GUILayout.Button(isMine ? Text.Cancel : Text.Decline)) System.Decline();
+                if (GUILayout.Button(AnswerKeys.WithYes(isMine ? Text.GoBack : Text.Accept))) System.Accept();
+                if (GUILayout.Button(AnswerKeys.WithNo(isMine ? Text.Cancel : Text.Decline))) System.Decline();
             }
             else if (isMine && GUILayout.Button(Text.Cancel))
             {

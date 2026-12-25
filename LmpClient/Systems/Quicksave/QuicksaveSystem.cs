@@ -133,12 +133,11 @@ namespace LmpClient.Systems.Quicksave
             if (before == null) return;
             if (state.State == GoBackState.GoingBack) Homecoming.Begin(RevertSystem.Singleton.MyRevert(state));
             else Homecoming.StayedHere();
-            Announce(state, state.State == GoBackState.Proposed && (before.State != state.State || before.Id != state.Id));
+            Announce(state);
         }
 
-        private static void Announce(GoBackInfo state, bool isNewProposal)
+        private static void Announce(GoBackInfo state)
         {
-            if (isNewProposal && state.Proposer != Me) Show(string.Format(state.Launch == 0 ? Text.WantsLast : Text.WantsRevert, state.Proposer), 10);
             var players = string.Join(", ", state.NoticePlayers);
             switch (state.Notice)
             {

@@ -26,8 +26,6 @@ namespace LmpClient.Localization.Structures
         public string Stop { get; set; } = "Stop for all";
 
         public string StopFirst { get; set; } = "Stop this warp first";
-        public string AsksForWarp { get; set; } = "{0} wants to warp. Press {1} to accept or {2} to decline.";
-        public string AsksForFasterTime { get; set; } = "{0} wants time to run faster. Press {1} to accept or {2} to decline.";
         public string Declined { get; set; } = "{0} does not want to warp now";
         public string NoAnswer { get; set; } = "No warp: no answer from {0}";
         public string Withdrawn { get; set; } = "{0} took back the warp";
