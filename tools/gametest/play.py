@@ -107,7 +107,7 @@ class View:
 
 # --- in the space center, the tracking station and the editor ---
 
-@move(10)
+@move(10, upsets=lambda view, args: view.play.stand_at(args[1]))
 def launch(play, me, craft, site, name):
     kit.launch(me, CRAFTS[craft], site)
     return Effect(new={name: kit.active(me)["id"]}, gone=play.left_at(site))
@@ -241,14 +241,18 @@ def _(view, dice):
     return (dice.choice(("flea", "flea", "station")),) if view.scene == "SPACECENTER" else None
 
 
-@move(12)
+@move(12, upsets=lambda view, args: view.play.stand_at("LaunchPad"))
 def rollout(play, me, name):
     """The launch button of the editor."""
+    left = play.left_at("LaunchPad")
     me.send("craftlaunch")
+    if left:
+        kit.wait(f"KSP tells {me.name} what the craft on the launch pad was worth, or launches", 20,
+                 lambda: me.send("closerecovery") or me.send("status")["scene"] != "EDITOR", me)
     me.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
     kit.wait(f"{me.name} has the vessel on the ground", 60, lambda: not kit.active(me)["packed"], me)
     time.sleep(2)
-    return Effect(new={name: kit.active(me)["id"]}, gone=play.left_at("LaunchPad"))
+    return Effect(new={name: kit.active(me)["id"]}, gone=left)
 
 
 @options(rollout)
@@ -902,6 +906,11 @@ class Play:
         if not found:
             raise Refused(f"there is no {name}")
         return found[-1]
+
+    def stand_at(self, site):
+        """The names of all vessels there. The next launch takes away what nobody flies in that moment."""
+        return {self.labels.get(i) for i, v in self.world["vessels"].items() if v["situation"] in STANDS
+                and any(kit.meters(v, {"lat": lat, "lon": lon}) < 90 for lat, lon in SITES[site])}
 
     def left_at(self, site):
         """KSP recovers a craft that stands there and that nobody flies. Without the safety bubble nobody launches from such a site."""

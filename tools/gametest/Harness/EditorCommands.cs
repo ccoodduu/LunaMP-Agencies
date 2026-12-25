@@ -29,6 +29,7 @@ namespace LmpTestHarness
             verbs["craftfails"] = _ => { _nextLoadFails = true; return null; };
             verbs["partroot"] = NewRoot;
             verbs["craftlaunch"] = _ => Launch();
+            verbs["closerecovery"] = _ => CloseRecovery();
             verbs["partslocked"] = a => a.Where(p => !IsInPartList(p)).ToList();
             verbs["partnew"] = NewPart;
             verbs["partput"] = Put;
@@ -51,6 +52,14 @@ namespace LmpTestHarness
             var refusal = UnityEngine.Object.FindObjectsOfType<PopupDialog>().Select(d => d.dialogToDisplay).FirstOrDefault(d => d?.name == "TestWarning");
             if (refusal != null) throw new InvalidOperationException($"KSP does not launch: {refusal.title}: {refusal.message}");
             return null;
+        }
+
+        /// <summary>KSP shows what a recovered craft was worth, and goes on with the launch when the player closes that. Answers how many it closed.</summary>
+        private static object CloseRecovery()
+        {
+            var open = UnityEngine.Object.FindObjectsOfType<KSP.UI.Screens.MissionRecoveryDialog>();
+            foreach (var dialog in open) AccessTools.Method(typeof(KSP.UI.Screens.MissionRecoveryDialog), "dismissDialog").Invoke(dialog, null);
+            return open.Length;
         }
 
         /// <summary>Opens a craft from the overview, as the button for a bought design does.</summary>
