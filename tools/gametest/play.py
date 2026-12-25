@@ -342,7 +342,7 @@ def hop(play, me, kilometers):
 @options(hop)
 def _(view, dice):
     able = view.pilot and (view.stands or view.orbits) and "STOWED" in view.ship["parachutes"] and not view.sits_outside
-    return (dice.choice((0.5, 0.5, 2, 3, 8, 15, 25, 60)),) if able else None
+    return (dice.choice((2, 3, 8, 15, 25, 60)),) if able else None
 
 
 @options(sink)
