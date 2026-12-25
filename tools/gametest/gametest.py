@@ -233,6 +233,9 @@ def deploy(name, mods, source, zips):
             shutil.rmtree(old) if old.is_dir() else old.unlink()
     for mod in mods:
         shutil.copytree(ROOT / "mods" / mod, data, dirs_exist_ok=True)
+    # KSP measures the drag of a part it does not find here with a camera. Without graphics that gives several times too much, and KSP keeps it for ever.
+    # With ModuleManager it stays wrong, because that deletes the file.
+    shutil.copy2(STEAM / "PartDatabase.cfg", ROOT / name)
     luna = data / "LunaMultiplayer"
     if zips:
         shutil.unpack_archive(next(zips.glob("*-Client-*.zip")), ROOT / name)
