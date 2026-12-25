@@ -9348,16 +9348,16 @@ def news_in_order(games):
 
 @in_new_universe
 def breaks_up(games):
-    """The boosters of A's rocket explode piece by piece in one moment, and some pieces are gone before the server has heard what they were. The
+    """The booster of A's rocket and its fins explode in one moment, and the fins are gone before the server has heard what they were. The
     rest flies on into a higher orbit. Then the server starts again, and the rocket is still in that orbit with its crew. The server had waited
-    for those pieces, and stored nothing more about the rocket. Needs --preset bases."""
+    for them, and stored nothing more about the rocket. Needs --preset bases."""
     a, b = games
-    crew = launch(a, "VAB/Kerbal X.craft", "LaunchPad")
+    crew = launch(a, "VAB/Jumping Flea.craft", "LaunchPad")
     rocket = active(a)["id"]
     a.send("orbit", 200)
     wait("the rocket is in orbit", 30, lambda: active(a)["situation"] == "ORBITING" and not active(a)["packed"], a)
     time.sleep(5)
-    print(f"     {a.send('breakup', 'radialDecoupler')} parts explode")
+    print(f"     {a.send('breakup', 'solidBooster')} parts explode")
     time.sleep(3)
     a.send("orbit", 340)
     time.sleep(10)
