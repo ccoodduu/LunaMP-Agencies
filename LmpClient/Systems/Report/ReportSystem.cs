@@ -43,7 +43,7 @@ namespace LmpClient.Systems.Report
         /// Loading a scene takes some seconds without a frame.
         /// </summary>
         private const double SecondsForMainLoop = 10;
-        private const double SecondsForServer = 10;
+        private const double SecondsForServer = 20;
 
         /// <summary>
         /// None comes while the window of the game is minimized.
@@ -63,6 +63,12 @@ namespace LmpClient.Systems.Report
         private float _pressedAt = -1;
         private bool _offered, _whenBack, _withoutWindow;
         private volatile bool _finished;
+
+        /// <summary>
+        /// This server knows that the player does not want chat in reports
+        /// </summary>
+        private bool _saidWithoutChat;
+        private readonly ReportNotice _notice = new ReportNotice();
         private float _backSince = -1;
 
         /// <summary>
@@ -83,6 +89,11 @@ namespace LmpClient.Systems.Report
         /// </summary>
         private int _reportId;
         private int? _refusedFor;
+
+        /// <summary>
+        /// The server took too long, so the report is made without it
+        /// </summary>
+        private bool _isTooLate;
         private bool _staysOnServer;
         private ReportInbox _inbox;
         private double? _serverIsAhead;
@@ -121,7 +132,12 @@ namespace LmpClient.Systems.Report
         public string[] Missing { get; private set; } = new string[0];
 
         /// <summary>
-        /// Where craft are hidden, the parts of the others are in this file on the server
+        /// Where craft are hidden, the parts of the others are in a file on the server
+        /// </summary>
+        public bool StaysOnServer => _staysOnServer;
+
+        /// <summary>
+        /// Empty when the server could not write it, and null when it did not answer
         /// </summary>
         public string FileOnServer { get; private set; }
 
@@ -138,11 +154,6 @@ namespace LmpClient.Systems.Report
                     return _inbox == null ? new KeyValuePair<string, double>[0]
                         : _inbox.Owners.Select(o => new KeyValuePair<string, double>(o, _inbox.StateOf(o) == ReportPartState.Coming ? _inbox.Progress(o) : 1)).ToArray();
             }
-        }
-
-        protected override void NetworkEventHandler(ClientState data)
-        {
-            if (data == ClientState.Handshaked && SettingsSystem.CurrentSettings.ReportsWithoutChat) MessageSender.SendChat(true);
         }
 
         /// <summary>
@@ -174,6 +185,8 @@ namespace LmpClient.Systems.Report
             Interlocked.Exchange(ref _lastFrame, (long)(Now * 1000));
             try
             {
+                _notice.EveryFrame();
+                TellAboutChat();
                 FollowKey();
                 OfferAfterCrash();
                 MakeWhenBack();
@@ -186,6 +199,7 @@ namespace LmpClient.Systems.Report
                 if (_finished)
                 {
                     _finished = false;
+                    if (Step == ReportStep.Ready) ReportWindow.Typed = "";
                     if (!_withoutWindow) ReportWindow.Singleton.Display = true;
                 }
 
@@ -202,6 +216,19 @@ namespace LmpClient.Systems.Report
             catch (Exception e)
             {
                 LunaLog.LogError($"[LMP]: Report: {e}");
+            }
+        }
+
+        /// <summary>
+        /// Looks instead of waiting for an event: the state after the handshake can be over before anybody hears of it.
+        /// </summary>
+        private void TellAboutChat()
+        {
+            if (!IsOnServer) _saidWithoutChat = false;
+            else if (!_saidWithoutChat && SettingsSystem.CurrentSettings.ReportsWithoutChat)
+            {
+                _saidWithoutChat = true;
+                MessageSender.SendWithoutChat();
             }
         }
 
@@ -230,7 +257,7 @@ namespace LmpClient.Systems.Report
                 _opensAt = null;
                 ReportWindow.Singleton.Display = false;
                 if (Step == ReportStep.Collecting) return;
-                Make(ReportWindow.Typed, true);
+                Make("", true);
                 LunaScreenMsg.PostScreenMessage(Text.BeingMade, 10, ScreenMessageStyle.UPPER_CENTER);
             }
         }
@@ -305,7 +332,8 @@ namespace LmpClient.Systems.Report
             Notice = "";
             _withoutWindow = withoutWindow;
             text = ReportFile.OneLine(text);
-            LunaLog.Log($"[LMP]: The player reports a problem: {text}");
+            // Not what: this log is in the reports of others, too.
+            LunaLog.Log("[LMP]: The player reports a problem");
             var part = new GameReportPart { State = _state ?? ReportState.Describe(), Picture = _picture, SecondsWithoutFrame = SecondsWithoutFrame };
             LongRunTaskFactory.StartNew(() =>
             {
@@ -334,6 +362,7 @@ namespace LmpClient.Systems.Report
                 _inbox = null;
                 _refusedFor = null;
                 _reportId = 0;
+                _isTooLate = false;
                 _staysOnServer = false;
                 _serverIsAhead = null;
                 FileOnServer = null;
@@ -347,7 +376,8 @@ namespace LmpClient.Systems.Report
                 while (_reportId == 0 && _refusedFor == null && Now < end && IsOnServer) Thread.Sleep(20);
                 if (_refusedFor.HasValue)
                 {
-                    Finish(ReportStep.Asking, string.Format(Text.Refused, _refusedFor));
+                    var why = _refusedFor == 0 ? Text.OneIsBeingMade : string.Format(Text.Refused, _refusedFor);
+                    Finish(ReportStep.Asking, SettingsSystem.CurrentSettings.ShareReports ? $"{why} {Text.YourLogsAreInIt}" : why);
                     return;
                 }
             }
@@ -356,18 +386,19 @@ namespace LmpClient.Systems.Report
             lock (_lock)
             {
                 // Without an answer the report has only the own part, and says so.
+                _isTooLate = _reportId == 0;
                 inbox = _inbox = _inbox ?? new ReportInbox(isOnServer ? new[] { Me, ReportInbox.Server } : new[] { Me }, Now);
                 if (_reportId == 0 && isOnServer) inbox.End(ReportInbox.Server, ReportPartState.Silent);
             }
 
             part.ServerIsAhead = _serverIsAhead;
-            var own = part.Make();
-            if (own == null) throw new InvalidDataException("The own part is too large");
-            if (_staysOnServer) SendPart(_reportId, own);
+            var own = MakePart(part);
+            if (_staysOnServer) SendPart(_reportId, own, () => true);
             lock (_lock)
             {
                 var number = 0;
-                foreach (var piece in ReportInbox.Split(own)) inbox.Take(Me, number++, ReportInbox.PiecesOf(own), piece, Now);
+                if (own == null) inbox.End(Me, ReportPartState.Failed);
+                else foreach (var piece in ReportInbox.Split(own)) inbox.Take(Me, number++, ReportInbox.PiecesOf(own), piece, Now);
             }
 
             var patience = Now + ReportRules.MostSeconds;
@@ -406,6 +437,7 @@ namespace LmpClient.Systems.Report
             switch (state)
             {
                 case ReportPartState.Declined: return Text.Declined;
+                case ReportPartState.Failed: return Text.PartFailed;
                 case ReportPartState.Gone: return Text.Gone;
                 default: return Text.Silent;
             }
@@ -455,6 +487,7 @@ namespace LmpClient.Systems.Report
             {
                 lock (_lock)
                 {
+                    if (_isTooLate) return;
                     _serverIsAhead = serverIsAhead;
                     _staysOnServer = request.StaysOnServer;
                     _inbox = new ReportInbox(request.StaysOnServer ? new[] { Me } : request.Players.Concat(new[] { ReportInbox.Server, Me }), Now);
@@ -470,19 +503,19 @@ namespace LmpClient.Systems.Report
             {
                 LunaLog.Log($"[LMP]: {asker} reports a problem. This game adds nothing, as the player chose");
                 MessageSender.SendEnd(id, ReportPartState.Declined);
-                LunaScreenMsg.PostScreenMessage(string.Format(Text.YouShareNothing, asker), 10, ScreenMessageStyle.UPPER_CENTER);
+                _notice.Tell(string.Format(Text.YouShareNothing, asker));
                 return;
             }
 
             // The server lets nobody ask that often, so whoever does is not our server.
             if (Interlocked.CompareExchange(ref _sending, 1, 0) != 0)
             {
-                MessageSender.SendEnd(id, ReportPartState.Silent);
+                MessageSender.SendEnd(id, ReportPartState.Failed);
                 return;
             }
 
             LunaLog.Log($"[LMP]: {asker} reports a problem. This game adds its part");
-            LunaScreenMsg.PostScreenMessage(string.Format(Text.YouShare, asker), 15, ScreenMessageStyle.UPPER_CENTER);
+            _notice.Tell(string.Format(Text.YouShare, asker));
             LongRunTaskFactory.StartNew(() => AddPart(id, serverIsAhead));
         }
 
@@ -493,17 +526,11 @@ namespace LmpClient.Systems.Report
                 var moment = new Moment();
                 Interlocked.Exchange(ref _wanted, moment);
                 var hasPicture = moment.Described.WaitOne(TimeSpan.FromSeconds(SecondsForMainLoop)) && moment.PictureTaken.WaitOne(TimeSpan.FromSeconds(SecondsForPicture));
-                var part = new GameReportPart
+                var part = MakePart(new GameReportPart
                 {
                     State = moment.State, Picture = hasPicture ? moment.Picture : null, SecondsWithoutFrame = SecondsWithoutFrame, ServerIsAhead = serverIsAhead
-                }.Make();
-                if (part == null) MessageSender.SendEnd(id, ReportPartState.Silent);
-                else SendPart(id, part);
-            }
-            catch (Exception e)
-            {
-                LunaLog.LogError($"[LMP]: The part of this game for the report failed: {e}");
-                MessageSender.SendEnd(id, ReportPartState.Silent);
+                });
+                SendPart(id, part, () => SettingsSystem.CurrentSettings.ShareReports);
             }
             finally
             {
@@ -511,13 +538,43 @@ namespace LmpClient.Systems.Report
             }
         }
 
-        private void SendPart(int id, byte[] part)
+        /// <summary>
+        /// Null when it fails. The parts of the others are still worth something.
+        /// </summary>
+        private static byte[] MakePart(GameReportPart part)
         {
+            try
+            {
+                return part.Make();
+            }
+            catch (Exception e)
+            {
+                LunaLog.LogError($"[LMP]: The part of this game for the report failed: {e}");
+                return null;
+            }
+        }
+
+        /// <param name="mayGoOn">The player can turn it off meanwhile</param>
+        private void SendPart(int id, byte[] part, Func<bool> mayGoOn)
+        {
+            if (part == null)
+            {
+                MessageSender.SendEnd(id, ReportPartState.Failed);
+                return;
+            }
+
             LunaLog.Log($"[LMP]: Sending {part.Length >> 10} KB for the report");
             var number = 0;
             foreach (var piece in ReportInbox.Split(part))
             {
                 if (!IsOnServer) return;
+                if (!mayGoOn())
+                {
+                    LunaLog.Log("[LMP]: The player turned it off, so the rest is not sent");
+                    MessageSender.SendEnd(id, ReportPartState.Declined);
+                    return;
+                }
+
                 MessageSender.SendPiece(id, number++, ReportInbox.PiecesOf(part), piece);
                 Thread.Sleep(ReportRules.PieceMs);
             }

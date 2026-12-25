@@ -13,7 +13,7 @@ namespace LmpCommon.Message.Data.Report
         public override ReportMessageType ReportMessageType => ReportMessageType.Refused;
 
         /// <summary>
-        /// Until the server takes one again
+        /// Until the server takes one again. Zero while one is being made: nobody knows how long that takes.
         /// </summary>
         public int Seconds;
 

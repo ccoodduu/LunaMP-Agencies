@@ -5,6 +5,7 @@ using LmpClient.Systems.Agency;
 using LmpClient.Systems.Mod;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Utilities;
+using LmpCommon;
 using LmpCommon.Agency;
 using LmpCommon.Report;
 using System;
@@ -56,27 +57,28 @@ namespace LmpClient.Systems.Report
                 using (var stream = new MemoryStream())
                 using (var zip = NewZip())
                 {
-                    void Add(string file, IEnumerable<string> lines) => zip.AddEntry(file, (name, content) =>
+                    void Add(string file, Func<IEnumerable<string>> read) => zip.AddEntry(file, (name, content) =>
                     {
                         var writer = new StreamWriter(content, new UTF8Encoding(false));
-                        foreach (var line in lines) writer.WriteLine(cleaner.Clean(line));
+                        foreach (var line in ReportLines.Guard(() => read().Select(cleaner.Clean))) writer.WriteLine(line);
                         writer.Flush();
                     });
 
-                    Add(ReportFile.About, About());
-                    Add("settings.txt", SettingsText.Describe(SettingsSystem.CurrentSettings, HarmlessTexts));
-                    Add("mods.txt", ModSystem.Singleton.ListMods());
+                    Add(ReportFile.About, About);
+                    Add("settings.txt", () => SettingsText.Describe(SettingsSystem.CurrentSettings, HarmlessTexts));
+                    Add("mods.txt", ModSystem.Singleton.ListMods);
                     void AddEnd(string file, string path, int bytes)
                     {
-                        if (File.Exists(path)) Add(file, LogEnd.Read(path, bytes / divisor));
+                        if (File.Exists(path)) Add(file, () => LogEnd.Read(path, bytes / divisor));
                     }
 
                     AddEnd("vessels.log", CommonUtil.CombinePaths(GameLog.Folder, "VesselSyncLog.txt"), ReportRules.OtherLogBytes);
                     if (GameLog.Session == null) AddEnd("KSP.log", CommonUtil.CombinePaths(MainSystem.KspPath, "KSP.log"), ReportRules.LogBytes);
-                    else Add("KSP.log", GameLog.Session.Read(false, ReportRules.LogBytes / divisor));
+                    else Add("KSP.log", () => GameLog.Session.Read(false, ReportRules.LogBytes / divisor));
                     if (GameLog.Session?.LastBegan != null)
-                        Add("last-KSP.log", GameLog.Session.Read(true, (GameLog.Session.LastEndedBadly ? ReportRules.LogBytes : ReportRules.OtherLogBytes) / divisor));
-                    foreach (var file in CrashFiles()) AddEnd(file.Key, file.Value, ReportRules.OtherLogBytes);
+                        Add("last-KSP.log", () => GameLog.Session.Read(true, (GameLog.Session.LastEndedBadly ? ReportRules.LogBytes : ReportRules.OtherLogBytes) / divisor));
+                    AddEnd("last-Player.log", UnityLogOfCrash(), ReportRules.OtherLogBytes);
+                    AddEnd("last-crash.txt", UnityReportOfCrash(), ReportRules.OtherLogBytes);
                     if (Picture != null) zip.AddEntry("picture.jpg", Picture);
                     zip.Save(stream);
                     return stream.ToArray();
@@ -93,21 +95,28 @@ namespace LmpClient.Systems.Report
             ParallelDeflateThreshold = -1
         };
 
-        /// <summary>
-        /// What Unity wrote about the end of the last session. It makes a folder for each crash; the other file in there is a copy of the memory, where
-        /// anything can be in.
-        /// </summary>
-        private static IEnumerable<KeyValuePair<string, string>> CrashFiles()
-        {
-            var session = GameLog.Session;
-            if (session?.LastBegan == null || !session.LastEndedBadly) yield break;
-            if (!string.IsNullOrEmpty(GameLog.UnityLog))
-                yield return new KeyValuePair<string, string>("last-Player.log", CommonUtil.CombinePaths(Path.GetDirectoryName(GameLog.UnityLog), "Player-prev.log"));
+        private static bool HasCrashed => GameLog.Session?.LastBegan != null && GameLog.Session.LastEndedBadly;
 
+        /// <summary>
+        /// Empty when there is none
+        /// </summary>
+        private static string UnityLogOfCrash() => !HasCrashed || string.IsNullOrEmpty(GameLog.UnityLog) ? ""
+            : CommonUtil.CombinePaths(Path.GetDirectoryName(GameLog.UnityLog), "Player-prev.log");
+
+        /// <summary>
+        /// Unity makes a folder for each crash. The other file in there is a copy of the memory, where anything can be in.
+        /// </summary>
+        private static string UnityReportOfCrash()
+        {
             var crashes = CommonUtil.CombinePaths(Path.GetTempPath(), "Squad", "Kerbal Space Program", "Crashes");
-            var last = !Directory.Exists(crashes) ? null : Directory.GetDirectories(crashes).OrderByDescending(Directory.GetLastWriteTimeUtc).FirstOrDefault();
-            if (last != null && Directory.GetLastWriteTimeUtc(last) > session.LastBegan.Value.UtcDateTime)
-                yield return new KeyValuePair<string, string>("last-crash.txt", CommonUtil.CombinePaths(last, "error.log"));
+            if (!HasCrashed || !Directory.Exists(crashes)) return "";
+            var last = Directory.GetDirectories(crashes).OrderByDescending(Directory.GetLastWriteTimeUtc).FirstOrDefault();
+            return last != null && Directory.GetLastWriteTimeUtc(last) > GameLog.Session.LastBegan.Value.UtcDateTime ? CommonUtil.CombinePaths(last, "error.log") : "";
+        }
+
+        private static void HideServer(ReportCleaner cleaner, string address)
+        {
+            if (!IPAddress.TryParse(address, out _) && address != "localhost") cleaner.Hide(address, "<server>");
         }
 
         private IEnumerable<string> About()
@@ -133,12 +142,16 @@ namespace LmpClient.Systems.Report
             foreach (var server in SettingsSystem.CurrentSettings.Servers)
             {
                 cleaner.HidePassword(server.Password);
-                if (!IPAddress.TryParse(server.Address, out _) && server.Address != "localhost") cleaner.Hide(server.Address, "<server>");
+                HideServer(cleaner, server.Address);
             }
 
+            var arguments = Environment.GetCommandLineArgs();
+            if (ServerAddress.TryParse(arguments.ElementAtOrDefault(Array.IndexOf(arguments, "-lmp") + 1), out var address, out _)) HideServer(cleaner, address);
             cleaner.Hide(Environment.MachineName, "<computer>");
-            // Many use their first name for both, and in paths it is taken out anyway.
-            if (!string.Equals(Environment.UserName, Me, StringComparison.OrdinalIgnoreCase)) cleaner.Hide(Environment.UserName, "<user>");
+            cleaner.Hide(Environment.UserDomainName, "<computer>");
+            // Many have the same name in the game.
+            cleaner.HideUser(Environment.UserName, !string.Equals(Environment.UserName, Me, StringComparison.OrdinalIgnoreCase));
+            cleaner.HideUser(Path.GetFileName(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)), false);
             return cleaner;
         }
     }

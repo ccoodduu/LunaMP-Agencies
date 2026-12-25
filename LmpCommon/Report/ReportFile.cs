@@ -77,6 +77,7 @@ namespace LmpCommon.Report
             switch (state)
             {
                 case ReportPartState.Declined: return "the player does not share the log";
+                case ReportPartState.Failed: return "it could not be made. The log of that computer says why";
                 case ReportPartState.Gone: return "the player left, or the game ended. KSP offers a report of its own when it starts again after a crash";
                 default: return "nothing came in time";
             }
@@ -89,11 +90,21 @@ namespace LmpCommon.Report
         }
 
         /// <summary>
-        /// Deletes the oldest reports in a folder
+        /// Deletes the oldest reports in a folder. One that somebody has open stays until the next time.
         /// </summary>
         public static void KeepNewest(string folder, int count)
         {
-            foreach (var old in Directory.GetFiles(folder, "report *.zip").OrderByDescending(Path.GetFileName, StringComparer.Ordinal).Skip(count)) File.Delete(old);
+            foreach (var old in Directory.GetFiles(folder, "report *.zip").OrderByDescending(Path.GetFileName, StringComparer.Ordinal).Skip(count))
+            {
+                try
+                {
+                    File.Delete(old);
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    continue;
+                }
+            }
         }
     }
 }

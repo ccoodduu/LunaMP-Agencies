@@ -4,7 +4,7 @@
   <Title>Rapportér et problem</Title>
   <Button>Rapportér et problem (F8)</Button>
   <WhatHappened>Hvad gik galt? Hvad gjorde du lige inden?</WhatHappened>
-  <WhatIsInIt>Rapporten indeholder slutningen af logfilerne fra alles spil og fra serveren, mods, indstillinger og et billede af hver skærm. Adgangskoder, internetadresser og brugernavne i stier bliver fjernet. Intet bliver sendt til internettet: du får en fil, som du selv kan sende til den, der leder efter fejlen.</WhatIsInIt>
+  <WhatIsInIt>Rapporten indeholder slutningen af logfilerne fra alles spil og fra serveren, også fra sessionen før, mods, indstillinger og et billede af hver skærm. Adgangskoder, internetadresser og brugernavne i stier bliver fundet og fjernet. Intet bliver sendt til internettet: du får en fil, som du selv kan sende til den, der leder efter fejlen.</WhatIsInIt>
   <Make>Lav rapporten</Make>
   <NotConnected>Du er ikke på en server, så rapporten indeholder kun logfilerne fra dit eget spil.</NotConnected>
   <AfterCrash>KSP blev ikke lukket rigtigt sidste gang. En rapport hjælper med at finde ud af hvorfor. Hvad gjorde du lige inden?</AfterCrash>
@@ -16,18 +16,23 @@
   <Server>Serveren</Server>
   <Host>Værten</Host>
   <Arrived>modtaget</Arrived>
-  <Refused>Nogen har lige lavet en rapport, og dine logfiler er også med i den. Du kan lave en ny om {0} s.</Refused>
+  <Refused>Nogen har lige lavet en rapport. Du kan lave en ny om {0} s.</Refused>
+  <OneIsBeingMade>Nogen er ved at lave en rapport lige nu. Prøv igen om et par minutter.</OneIsBeingMade>
+  <YourLogsAreInIt>Dine logfiler er også med i den.</YourLogsAreInIt>
   <Failed>Rapporten kunne ikke laves: {0}</Failed>
   <Ready>Rapporten er færdig. Send denne fil til den, der leder efter fejlen:</Ready>
   <ReadyIn>Rapporten er færdig: {0}</ReadyIn>
   <OpenFolder>Åbn mappen</OpenFolder>
   <Close>Luk</Close>
-  <StaysOnServer>Fartøjer er skjult for hinanden her, så de andres logfiler bliver på serverens computer, i mappen Reports: {0}. Bed også værten om den fil.</StaysOnServer>
+  <StaysOnServer>På denne server kan du ikke se andre agenturers fartøjer. Derfor bliver de andres logfiler på serverens computer, i mappen Reports: {0}. Bed også værten om den fil.</StaysOnServer>
+  <NotOnServer>På denne server kan du ikke se andre agenturers fartøjer. Derfor bliver de andres logfiler på serverens computer, men den kunne ikke gemme dem.</NotOnServer>
+  <StaysInFolder>Alle rapporter bliver i mappen, indtil du sletter dem. Se i zip-filen, før du giver den til nogen, du ikke kender: ingen kan love, at alt privat er blevet fundet.</StaysInFolder>
   <Declined>{0} deler ikke sin logfil.</Declined>
+  <PartFailed>{0}: delen kunne ikke laves. Logfilen på den computer siger hvorfor.</PartFailed>
   <Gone>{0}: forbindelsen blev afbrudt, før logfilen var modtaget. Hvis spillet crashede, tilbyder det selv en rapport, næste gang det starter.</Gone>
   <Silent>{0}: der kom ingen logfil i tide.</Silent>
-  <YouShare>{0} laver en rapport om et problem. Dit spil tilføjer slutningen af sin logfil, dine mods og indstillinger og et billede af skærmen, uden adgangskoder og adresser. Det kan slås fra i indstillingerne.</YouShare>
-  <YouShareNothing>{0} laver en rapport om et problem. Dit spil tilføjer ikke noget, som du har valgt i indstillingerne.</YouShareNothing>
+  <YouShare>{0} laver en rapport om et problem. Dit spil tilføjer sin logfil, også fra sessionen før, dine mods og indstillinger og et billede af skærmen, uden de adgangskoder og adresser, det finder. Det kan slås fra i indstillingerne, også nu.</YouShare>
+  <YouShareNothing>{0} laver en rapport om et problem. Dit spil tilføjer ikke noget, sådan som du har valgt i indstillingerne.</YouShareNothing>
   <Share>Føj min logfil og et billede af min skærm til andres rapporter</Share>
   <WithoutChat>Hold chatten ude af rapporter, for alle</WithoutChat>
 </ReportText>

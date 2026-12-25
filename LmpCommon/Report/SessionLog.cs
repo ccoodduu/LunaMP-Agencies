@@ -17,7 +17,7 @@ namespace LmpCommon.Report
     public sealed class SessionLog
     {
         private const int MostWaiting = 50000;
-        private const string Begin = "session.log", Middle = "session-middle.log", End = "session-end.log", Open = "session.open", Last = "last-";
+        private const string First = "session.log", Middle = "session-middle.log", End = "session-end.log", Open = "session.open", Last = "last-";
         private const string Title = "LMP's copy of KSP.log. ", TimeFormat = "yyyy-MM-dd HH:mm:ss zzz";
 
         private readonly string _folder;
@@ -26,6 +26,11 @@ namespace LmpCommon.Report
         private long _said, _written;
         private int _leftOut, _part = 1;
         private StreamWriter _file;
+
+        /// <summary>
+        /// Held until the game ends, so that a second one from the same folder does not take the files away
+        /// </summary>
+        private FileStream _open;
 
         /// <summary>
         /// The game crashed the last time, or somebody ended it by force
@@ -59,23 +64,39 @@ namespace LmpCommon.Report
         public void Start(IEnumerable<string> before)
         {
             Directory.CreateDirectory(_folder);
-            if (File.Exists(PathOf(Begin)))
+            var endedBadly = File.Exists(PathOf(Open));
+            _open = new FileStream(PathOf(Open), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            try
             {
-                foreach (var file in new[] { Begin, Middle, End })
+                Begin(before);
+                LastEndedBadly = endedBadly;
+            }
+            catch (Exception)
+            {
+                _open.Dispose();
+                if (!endedBadly) File.Delete(PathOf(Open));
+                throw;
+            }
+
+            new Thread(WriteAll) { IsBackground = true, Name = "LMP session log" }.Start();
+        }
+
+        private void Begin(IEnumerable<string> before)
+        {
+            if (File.Exists(PathOf(First)))
+            {
+                foreach (var file in new[] { First, Middle, End })
                 {
                     File.Delete(PathOf(Last + file));
                     if (File.Exists(PathOf(file))) File.Move(PathOf(file), PathOf(Last + file));
                 }
             }
 
-            LastEndedBadly = File.Exists(PathOf(Open));
-            LastBegan = TimeIn(LogEnd.Read(PathOf(Last + Begin), long.MaxValue).FirstOrDefault());
-            _file = Create(Begin);
+            LastBegan = TimeIn(LogEnd.Read(PathOf(Last + First), long.MaxValue).FirstOrDefault());
+            _file = Create(First);
             _file.WriteLine(Title + DateTimeOffset.Now.ToString(TimeFormat, CultureInfo.InvariantCulture));
             foreach (var line in before) _file.WriteLine(line);
             _file.Flush();
-            File.WriteAllText(PathOf(Open), "The game is running, or it did not end properly.");
-            new Thread(WriteAll) { IsBackground = true, Name = "LMP session log" }.Start();
         }
 
         private static DateTimeOffset? TimeIn(string title) =>
@@ -115,6 +136,7 @@ namespace LmpCommon.Report
         public void EndsWell()
         {
             Flush(TimeSpan.FromSeconds(1));
+            _open.Dispose();
             File.Delete(PathOf(Open));
         }
 
@@ -141,7 +163,7 @@ namespace LmpCommon.Report
         private void WriteWaiting()
         {
             if (_waiting.IsEmpty) return;
-            if (_file == null) _file = Create(_part == 1 ? Begin : End, FileMode.Append);
+            if (_file == null) _file = Create(_part == 1 ? First : End, FileMode.Append);
             var written = 0;
             try
             {
@@ -200,7 +222,7 @@ namespace LmpCommon.Report
             var prefix = last ? Last : "";
             var end = new FileInfo(PathOf(prefix + End));
             var ofMiddle = end.Exists ? bytes - end.Length : 0;
-            var lines = LogEnd.Read(PathOf(prefix + Begin), long.MaxValue);
+            var lines = LogEnd.Read(PathOf(prefix + First), long.MaxValue);
             if (ofMiddle > 0) lines = lines.Concat(LogEnd.Read(PathOf(prefix + Middle), ofMiddle));
             return end.Exists ? lines.Concat(LogEnd.Read(end.FullName, bytes)) : lines;
         }

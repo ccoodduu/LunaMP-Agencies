@@ -22,12 +22,7 @@ namespace LmpClient.Systems.Report
             SendMessage(begin);
         }
 
-        public void SendChat(bool leaveOut)
-        {
-            var chat = NetworkMain.CliMsgFactory.CreateNewMessageData<ReportChatMsgData>();
-            chat.LeaveOut = leaveOut;
-            SendMessage(chat);
-        }
+        public void SendWithoutChat() => SendMessage(NetworkMain.CliMsgFactory.CreateNewMessageData<ReportWithoutChatMsgData>());
 
         public void SendPiece(int report, int number, int count, byte[] piece) => SendPart(report, ReportPartState.Coming, number, count, piece);
 

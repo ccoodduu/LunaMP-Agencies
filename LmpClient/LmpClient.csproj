@@ -440,6 +440,7 @@
     <Compile Include="Systems\Report\GameReportPart.cs" />
     <Compile Include="Systems\Report\ReportMessageHandler.cs" />
     <Compile Include="Systems\Report\ReportMessageSender.cs" />
+    <Compile Include="Systems\Report\ReportNotice.cs" />
     <Compile Include="Systems\Report\ReportPicture.cs" />
     <Compile Include="Systems\Report\ReportState.cs" />
     <Compile Include="Systems\Report\ReportSystem.cs" />

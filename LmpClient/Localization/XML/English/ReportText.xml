@@ -4,7 +4,7 @@
   <Title>Report a problem</Title>
   <Button>Report a problem (F8)</Button>
   <WhatHappened>What went wrong? What did you do just before?</WhatHappened>
-  <WhatIsInIt>The report has the end of the logs of all games and of the server, the mods, the settings and a picture of each screen. Passwords, internet addresses and user names in paths are taken out. Nothing is sent to the internet: you get a file that you can send to whoever looks for the fault.</WhatIsInIt>
+  <WhatIsInIt>The report has the end of the logs of all games and of the server, also of the session before, the mods, the settings and a picture of each screen. Passwords, internet addresses and user names in paths are looked for and taken out. Nothing is sent to the internet: you get a file that you can send to whoever looks for the fault.</WhatIsInIt>
   <Make>Make the report</Make>
   <NotConnected>You are not on a server, so the report has only the logs of your own game.</NotConnected>
   <AfterCrash>KSP did not end properly the last time. A report helps to find out why. What did you do just before?</AfterCrash>
@@ -16,17 +16,22 @@
   <Server>The server</Server>
   <Host>The host</Host>
   <Arrived>there</Arrived>
-  <Refused>Somebody made a report just now, and your logs are in it too. You can make another one in {0} s.</Refused>
+  <Refused>Somebody made a report just now. You can make another one in {0} s.</Refused>
+  <OneIsBeingMade>Somebody is making a report right now. Try again in a few minutes.</OneIsBeingMade>
+  <YourLogsAreInIt>Your logs are in that one, too.</YourLogsAreInIt>
   <Failed>The report could not be made: {0}</Failed>
   <Ready>The report is ready. Send this file to whoever looks for the fault:</Ready>
   <ReadyIn>The report is ready: {0}</ReadyIn>
   <OpenFolder>Open the folder</OpenFolder>
   <Close>Close</Close>
-  <StaysOnServer>Craft are hidden from each other here, so the logs of the others stay on the computer of the server, in the folder Reports: {0}. Ask the host for that file too.</StaysOnServer>
+  <StaysOnServer>On this server you do not see the craft of other agencies, so the logs of the others stay on the computer of the server, in the folder Reports: {0}. Ask the host for that file, too.</StaysOnServer>
+  <NotOnServer>On this server you do not see the craft of other agencies, so the logs of the others stay on the computer of the server. It could not write them down.</NotOnServer>
+  <StaysInFolder>All reports stay in this folder until you delete them. Look into the zip before you give it to somebody you do not know: nobody can promise that everything private was found.</StaysInFolder>
   <Declined>{0} does not share the log.</Declined>
+  <PartFailed>{0}: the part could not be made. The log of that computer says why.</PartFailed>
   <Gone>{0}: the connection ended before the log was there. If the game crashed, it offers a report of its own at its next start.</Gone>
   <Silent>{0}: no log came in time.</Silent>
-  <YouShare>{0} makes a report of a problem. Your game adds the end of its log, your mods and settings, and a picture of the screen, without passwords and addresses. The options turn this off.</YouShare>
+  <YouShare>{0} makes a report of a problem. Your game adds its log, also of the session before, your mods and settings, and a picture of the screen, without the passwords and addresses that it finds. The options turn this off, also now.</YouShare>
   <YouShareNothing>{0} makes a report of a problem. Your game adds nothing, as you chose in the options.</YouShareNothing>
   <Share>Add my log and a picture of my screen to the reports of others</Share>
   <WithoutChat>Leave the chat out of reports, for everybody</WithoutChat>

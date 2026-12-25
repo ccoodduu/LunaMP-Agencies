@@ -1,4 +1,4 @@
-using LmpClient.Windows.Chat;
+using KSP.UI.Screens.DebugToolbar;
 using System;
 using System.Collections;
 using UnityEngine;
@@ -11,27 +11,46 @@ namespace LmpClient.Systems.Report
         private const int LongerSide = 1280;
 
         /// <summary>
+        /// Nothing of LMP is drawn, because its windows show the chat, the addresses of servers, and markers and goals that are only for one agency
+        /// </summary>
+        public static bool IsBeingTaken { get; private set; }
+
+        /// <summary>
+        /// The log in the console is not cleaned.
+        /// </summary>
+        private static bool ConsoleIsOpen
+        {
+            get
+            {
+                var console = UnityEngine.Object.FindObjectOfType<DebugScreen>();
+                return console != null && console.isShown;
+            }
+        }
+
+        /// <summary>
         /// Takes a picture of the screen when the frame is finished
         /// </summary>
-        /// <param name="taken">Gets a JPG, or null when the game draws nothing</param>
+        /// <param name="taken">Gets a JPG, or null when the game draws nothing or shows what does not belong in a report</param>
         public static IEnumerator Take(Action<byte[]> taken)
         {
-            // In the main menu LMP's window shows the addresses of servers.
-            if (Application.isBatchMode || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null || HighLogic.LoadedScene == GameScenes.MAINMENU)
+            if (Application.isBatchMode || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null || ConsoleIsOpen)
             {
                 taken(null);
                 yield break;
             }
 
-            // Somebody may not want the chat in reports. New messages are also shown for some seconds in the upper left corner.
-            var chat = ChatWindow.Singleton.Display;
+            // What is said in the chat is also shown for some seconds in the upper left corner.
             var messages = ScreenMessages.Instance == null || ScreenMessages.Instance.upperLeft == null ? null : ScreenMessages.Instance.upperLeft.gameObject;
-            ChatWindow.Singleton.Display = false;
+            var showsGui = MainSystem.ToolbarShowGui;
+            IsBeingTaken = true;
+            MainSystem.ToolbarShowGui = false;
             if (messages != null) messages.SetActive(false);
             yield return null;
             yield return new WaitForEndOfFrame();
-            ChatWindow.Singleton.Display = chat;
+            IsBeingTaken = false;
+            MainSystem.ToolbarShowGui = showsGui;
             if (messages != null) messages.SetActive(true);
+
             byte[] picture = null;
             try
             {

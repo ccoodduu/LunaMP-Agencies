@@ -386,7 +386,7 @@ internal sealed class BotClient : IAsyncDisposable
     public void Speak(int number, bool onlyMyAgency, params byte[][] frames) => Send<VoiceCliMsg, VoiceSoundMsgData>(d =>
     { d.PlayerName = "Somebody else"; d.Number = (ushort)number; d.OnlyMyAgency = onlyMyAgency; d.Frames = frames; });
     public void ReportProblem(string text) => Send<ReportCliMsg, ReportBeginMsgData>(d => d.Text = text);
-    public void SetChatInReports(bool leaveOut) => Send<ReportCliMsg, ReportChatMsgData>(d => d.LeaveOut = leaveOut);
+    public void LeaveChatOutOfReports() => Send<ReportCliMsg, ReportWithoutChatMsgData>(_ => { });
     public void SendReportPiece(int report, int number, int count, byte[] piece, ReportPartState state = ReportPartState.Coming) => Send<ReportCliMsg, ReportPartMsgData>(d =>
     { d.ReportId = report; d.Owner = "Somebody else"; d.State = state; d.Number = number; d.Count = count; d.Piece = piece; });
     public void RequestLogbook() => Send<LogbookCliMsg, LogbookRequestMsgData>(_ => { });

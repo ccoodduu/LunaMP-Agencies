@@ -19,8 +19,8 @@ namespace Server.Message
                 case ReportPartMsgData part:
                     ReportSystem.PartReceived(client, part);
                     break;
-                case ReportChatMsgData chat:
-                    ReportSystem.SetChat(client, chat.LeaveOut);
+                case ReportWithoutChatMsgData _:
+                    ReportSystem.LeaveOutChat(client);
                     break;
             }
 

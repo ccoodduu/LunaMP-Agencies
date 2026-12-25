@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Concurrent;
+using System.Linq;
 using KSP.UI.Screens;
 using UnityEngine;
 
@@ -14,6 +15,10 @@ namespace LmpClient
         #region Fields & properties
 
         private static readonly ConcurrentQueue<ScreenMessage> Queue = new ConcurrentQueue<ScreenMessage>();
+
+        /// <summary>A shorter one is over before the scene is there</summary>
+        private const float LongEnoughToWait = 3;
+        private const int MostThatWait = 4;
 
         #endregion
 
@@ -34,7 +39,9 @@ namespace LmpClient
         {
             if (MainSystem.IsUnityThread)
             {
-                return ScreenMessages.PostScreenMessage(text, durationInSeconds, location, color);
+                var message = ScreenMessages.PostScreenMessage(text, durationInSeconds, location, color);
+                // KSP forgets what somebody says while a scene loads.
+                if (message != null || durationInSeconds < LongEnoughToWait || Queue.Count >= MostThatWait || Queue.Any(m => m.message == text)) return message;
             }
 
             Queue.Enqueue(CreateMessage(text, durationInSeconds, location, color));
@@ -64,9 +71,9 @@ namespace LmpClient
                 throw new Exception("Cannot call ProcessScreenMessages from another thread that is not the Unity thread");
             }
 
-            while (Queue.TryDequeue(out var entry))
+            while (Queue.TryPeek(out var entry) && ScreenMessages.PostScreenMessage(entry.message, entry.duration, entry.style, entry.color) != null)
             {
-                ScreenMessages.PostScreenMessage(entry);
+                Queue.TryDequeue(out _);
             }
         }
 

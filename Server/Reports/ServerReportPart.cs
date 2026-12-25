@@ -42,32 +42,29 @@ namespace Server.Reports
 
         public static byte[] Make(bool leaveOutChat)
         {
-            var about = About().ToArray();
             return ReportFile.Fit(divisor =>
             {
                 var cleaner = Cleaner();
                 using var stream = new MemoryStream();
                 using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, true))
                 {
-                    void Add(string file, IEnumerable<string> lines)
+                    void Add(string file, params Func<IEnumerable<string>>[] parts)
                     {
                         using var writer = new StreamWriter(zip.CreateEntry(file, CompressionLevel.Optimal).Open(), new UTF8Encoding(false));
-                        foreach (var line in lines) writer.WriteLine(cleaner.Clean(line));
+                        foreach (var line in parts.SelectMany(part => ReportLines.Guard(() => part().Select(cleaner.Clean)))) writer.WriteLine(line);
                     }
 
-                    Add(ReportFile.About, about);
-                    Add("settings.txt", Settings());
+                    void AddEnd(string file, Func<string> path, int bytes) => Add(file, () => LogEnd.Read(path(), bytes / divisor));
+
+                    Add(ReportFile.About, About, Clock, Players, Agencies, Locks);
+                    Add("settings.txt", Settings);
                     cleaner.LeaveOutChat = leaveOutChat;
-                    Add("server.log", LogEnd.Read(LunaLog.LogFilename, ReportRules.LogBytes / divisor));
-                    Add("craft.log", LogEnd.Read(Path.Combine(LunaLog.LogFolder, "audit", "CraftCreationAndRemoval.txt"), ReportRules.OtherLogBytes / divisor));
-                    Add("mods.xml", LogEnd.Read(Path.Combine(ServerContext.ConfigDirectory, "LMPModControl.xml"), ReportRules.OtherLogBytes / divisor));
-                    var before = LogBefore();
-                    if (before != null)
-                    {
-                        // Nobody remembers who did not want chat in reports then.
-                        cleaner.LeaveOutChat = true;
-                        Add("server-before.log", LogEnd.Read(before, ReportRules.OtherLogBytes / divisor));
-                    }
+                    AddEnd("server.log", () => LunaLog.LogFilename, ReportRules.LogBytes);
+                    AddEnd("craft.log", () => Path.Combine(LunaLog.LogFolder, "audit", "CraftCreationAndRemoval.txt"), ReportRules.OtherLogBytes);
+                    AddEnd("mods.xml", () => Path.Combine(ServerContext.ConfigDirectory, "LMPModControl.xml"), ReportRules.OtherLogBytes);
+                    // Nobody remembers who did not want chat in reports then.
+                    cleaner.LeaveOutChat = true;
+                    AddEnd("server-before.log", LogBefore, ReportRules.OtherLogBytes);
                 }
 
                 return stream.ToArray();
@@ -81,7 +78,7 @@ namespace Server.Reports
         {
             var current = Path.GetFullPath(LunaLog.LogFilename);
             return Directory.GetFiles(LunaLog.LogFolder, "lmpserver*.log").Where(f => Path.GetFullPath(f) != current && DateTime.UtcNow - File.GetLastWriteTimeUtc(f) < LastRun)
-                .OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
+                .OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault() ?? "";
         }
 
         private static ReportCleaner Cleaner()
@@ -104,6 +101,9 @@ namespace Server.Reports
             cleaner.Hide(DiscordSettings.SettingsStore.WebhookUrl, "<secret address>");
             cleaner.Hide(WebsiteSettings.SettingsStore.PublicName, "<name of the website>");
             cleaner.Hide(Environment.MachineName, "<computer>");
+            cleaner.Hide(Environment.UserDomainName, "<computer>");
+            cleaner.HideUser(Environment.UserName, !ServerContext.Clients.Values.Any(c => string.Equals(c.PlayerName, Environment.UserName, StringComparison.OrdinalIgnoreCase)));
+            cleaner.HideUser(Path.GetFileName(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)), false);
             return cleaner;
         }
 
@@ -131,13 +131,20 @@ namespace Server.Reports
             yield return Invariant($"running for: {ServerContext.ServerClock.Elapsed:d\\.hh\\:mm\\:ss}");
             yield return $"memory: {Process.GetCurrentProcess().WorkingSet64 >> 20} MB";
             yield return Invariant($"clock corrected by: {-LunaNetworkTime.TimeDifference.TotalMilliseconds:0} ms");
+            yield return $"vessels: {VesselStoreSystem.CurrentVessels.Count}";
+        }
+
+        private static IEnumerable<string> Clock()
+        {
             if (SharedClockSystem.Enabled)
             {
                 var clock = SharedClockSystem.Info;
                 yield return Invariant($"warp: {clock.State}, {clock.Segment.Rate}x, proposed by {clock.Proposer}, slowest {clock.Slowest}");
             }
+        }
 
-            yield return $"vessels: {VesselStoreSystem.CurrentVessels.Count}";
+        private static IEnumerable<string> Players()
+        {
             yield return "players:";
             foreach (var c in ClientRetriever.GetAuthenticatedClients())
             {
@@ -145,10 +152,17 @@ namespace Server.Reports
                 yield return Invariant($"  {c.PlayerName}: ping {c.Connection.AverageRoundtripTime * 1000:0} ms, here since {c.ConnectionTime:HH:mm:ss}, silent for {silent:0.0} s, ") +
                              $"{c.SendMessageQueue.Count} messages waiting, agency {AgencySystem.GetAgency(c.AgencyId)?.Name}, {c.PlayerStatus.StatusText} {c.PlayerStatus.VesselText}";
             }
+        }
 
+        private static IEnumerable<string> Agencies()
+        {
             yield return "agencies:";
             foreach (var a in AgencyStore.Agencies.Values.Select(a => a.ToInfo()))
                 yield return Invariant($"  {a.Name} ({a.Id}): {string.Join(", ", a.MemberDisplayNames)}; funds {a.Funds:0}, science {a.Science:0.0}, reputation {a.Reputation:0.0}");
+        }
+
+        private static IEnumerable<string> Locks()
+        {
             yield return "locks:";
             foreach (var l in LockSystem.LockQuery.GetAllLocks()) yield return $"  {l}";
         }

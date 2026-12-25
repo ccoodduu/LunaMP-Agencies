@@ -7,7 +7,6 @@ using Server.Context;
 using Server.Log;
 using Server.Server;
 using System;
-using System.Collections.Concurrent;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -40,17 +39,17 @@ namespace Server.Reports
         private static readonly ReportLimit Limit = new ReportLimit();
 
         /// <summary>
-        /// Who does not want chat in reports. Until the server ends, because the log of this run has it until then.
+        /// Somebody does not want chat in reports. Until the server ends, because the log of this run has it until then.
         /// </summary>
-        private static readonly ConcurrentDictionary<string, bool> WithoutChat = new ConcurrentDictionary<string, bool>();
+        private static volatile bool _withoutChat;
 
         private static string Folder => Path.Combine(ServerContext.DataDirectory, "Reports");
         private static double Now => ServerContext.ServerClock.Elapsed.TotalSeconds;
 
-        public static void SetChat(ClientStructure client, bool leaveOut)
+        public static void LeaveOutChat(ClientStructure client)
         {
-            if (leaveOut) WithoutChat[client.PlayerName] = true;
-            else WithoutChat.TryRemove(client.PlayerName, out _);
+            if (!_withoutChat) LunaLog.Normal($"No report contains chat until the server ends, because {client.PlayerName} does not want it");
+            _withoutChat = true;
         }
 
         public static void Begin(ClientStructure asker, string text)
@@ -61,7 +60,7 @@ namespace Server.Reports
                 if (_open != null || wait > 0)
                 {
                     var refused = ServerContext.ServerMessageFactory.CreateNewMessageData<ReportRefusedMsgData>();
-                    refused.Seconds = (int)Math.Ceiling(Math.Max(wait, 10));
+                    refused.Seconds = _open != null ? 0 : (int)Math.Ceiling(wait);
                     MessageQueuer.SendToClient<ReportSrvMsg>(asker, refused);
                     return;
                 }
@@ -87,7 +86,7 @@ namespace Server.Reports
             var clients = ClientRetriever.GetAuthenticatedClients().Where(c => staysHere || c != asker).ToArray();
             var report = _open = new Report
             {
-                Id = ++_count, Asker = asker, AskedBy = asker?.PlayerName ?? "", Text = text, StaysHere = staysHere, LeavesOutChat = !WithoutChat.IsEmpty,
+                Id = ++_count, Asker = asker, AskedBy = asker?.PlayerName ?? "", Text = text, StaysHere = staysHere, LeavesOutChat = _withoutChat,
                 Inbox = new ReportInbox(clients.Select(c => c.PlayerName).Append(ReportInbox.Server), Now, staysHere)
             };
             LunaLog.Normal($"Report {report.Id} of a problem, asked for by {(asker == null ? "the host" : asker.PlayerName)}");
@@ -122,7 +121,7 @@ namespace Server.Reports
                 LunaLog.Error($"Report {report.Id}: the part of the server failed: {e}");
             }
 
-            if (part == null) lock (ReportLock) End(report, ReportInbox.Server, ReportPartState.Silent);
+            if (part == null) lock (ReportLock) End(report, ReportInbox.Server, ReportPartState.Failed);
             else
             {
                 var number = 0;
@@ -140,7 +139,7 @@ namespace Server.Reports
             {
                 if (_open == null || _open.Id != part.ReportId) return;
                 if (part.State == ReportPartState.Coming) Take(_open, client.PlayerName, part.Number, part.Count, part.Piece);
-                else End(_open, client.PlayerName, ReportPartState.Declined);
+                else End(_open, client.PlayerName, part.State == ReportPartState.Declined ? ReportPartState.Declined : ReportPartState.Failed);
             }
         }
 
@@ -197,23 +196,26 @@ namespace Server.Reports
 
         private static void Write(Report report, string file)
         {
+            var unfinished = Path.Combine(Folder, "unfinished.tmp");
             try
             {
                 Directory.CreateDirectory(Folder);
-                using (var zip = new ZipArchive(new FileStream(Path.Combine(Folder, file), FileMode.Create), ZipArchiveMode.Create))
+                using (var zip = new ZipArchive(new FileStream(unfinished, FileMode.Create), ZipArchiveMode.Create))
                     foreach (var (name, content) in ReportFile.Bind(report.Inbox, report.AskedBy, report.Text))
                     {
                         using var entry = zip.CreateEntry(name, CompressionLevel.Fastest).Open();
                         entry.Write(content);
                     }
 
+                File.Move(unfinished, Path.Combine(Folder, file), true);
                 ReportFile.KeepNewest(Folder, ReportRules.FilesOnServer);
                 LunaLog.Normal($"Report {report.Id} is ready: {Path.Combine(Folder, file)}");
             }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            catch (Exception e)
             {
                 LunaLog.Error($"Report {report.Id} could not be written: {e.Message}");
                 file = "";
+                if (File.Exists(unfinished)) File.Delete(unfinished);
             }
 
             if (report.Asker == null) return;

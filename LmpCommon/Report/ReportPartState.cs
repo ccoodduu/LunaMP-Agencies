@@ -25,5 +25,10 @@ namespace LmpCommon.Report
         /// Nothing came for too long, or pieces that do not fit
         /// </summary>
         Silent = 4,
+
+        /// <summary>
+        /// The game or the server could not make its part
+        /// </summary>
+        Failed = 5,
     }
 }

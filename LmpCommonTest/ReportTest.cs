@@ -292,12 +292,15 @@ namespace LmpCommonTest
 
         private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
 
-        private string[] CopyToNextStart(string name)
+        /// <summary>
+        /// The game still runs in the first folder. In the copy it is as if the computer had ended it.
+        /// </summary>
+        private void CopyToNextStart(string name)
         {
             var next = Path.Combine(_folder, name);
             Directory.CreateDirectory(next);
-            foreach (var file in Directory.GetFiles(Path.Combine(_folder, "game"))) File.Copy(file, Path.Combine(next, Path.GetFileName(file)));
-            return Directory.GetFiles(next);
+            foreach (var file in Directory.GetFiles(Path.Combine(_folder, "game"), "*.log")) File.Copy(file, Path.Combine(next, Path.GetFileName(file)));
+            if (File.Exists(Path.Combine(_folder, "game", "session.open"))) File.WriteAllText(Path.Combine(next, "session.open"), "");
         }
 
         /// <summary>
@@ -338,6 +341,44 @@ namespace LmpCommonTest
             next.Start(Array.Empty<string>());
             Assert.IsFalse(next.LastEndedBadly);
             Assert.IsNotNull(next.LastBegan);
+        }
+
+        /// <summary>
+        /// Somebody starts KSP twice by mistake. It must not take the log of the first one away.
+        /// </summary>
+        [TestMethod]
+        public void ASecondGameFromTheSameFolderLeavesTheLogAlone()
+        {
+            var folder = Path.Combine(_folder, "game");
+            var game = new SessionLog(folder);
+            game.Start(new[] { "the first game" });
+            Assert.ThrowsException<IOException>(() => new SessionLog(folder).Start(new[] { "the second game" }));
+            game.Write("LOG", "still here", "");
+            game.Flush(Patience);
+            var log = game.Read(false, ReportRules.LogBytes).ToArray();
+            Assert.AreEqual("the first game", log[1]);
+            StringAssert.EndsWith(log[2], "still here");
+            game.EndsWell();
+            game.EndsWell();
+            var next = new SessionLog(folder);
+            Assert.ThrowsException<InvalidOperationException>(() => next.Start(Broken()));
+            next = new SessionLog(folder);
+            next.Start(Array.Empty<string>());
+            Assert.IsFalse(next.LastEndedBadly, "neither the second game nor the failed start is a crash");
+        }
+
+        private static IEnumerable<string> Broken()
+        {
+            yield return "one line";
+            throw new InvalidOperationException("x");
+        }
+
+        [TestMethod]
+        public void AFileThatCannotBeReadSaysSoAndTheOthersAreThere()
+        {
+            CollectionAssert.AreEqual(new[] { "one line", "----- could not be read: InvalidOperationException: x -----" }, ReportLines.Guard(Broken).ToArray());
+            CollectionAssert.AreEqual(new[] { "----- could not be read: IOException: y -----" }, ReportLines.Guard(() => throw new IOException("y")).ToArray());
+            CollectionAssert.AreEqual(new[] { "a", "b" }, ReportLines.Guard(() => new[] { "a", "b" }).ToArray());
         }
 
         /// <summary>

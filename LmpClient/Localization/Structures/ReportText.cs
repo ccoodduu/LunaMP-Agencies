@@ -8,7 +8,7 @@ namespace LmpClient.Localization.Structures
         public string Title { get; set; } = "Report a problem";
         public string Button { get; set; } = "Report a problem (F8)";
         public string WhatHappened { get; set; } = "What went wrong? What did you do just before?";
-        public string WhatIsInIt { get; set; } = "The report has the end of the logs of all games and of the server, the mods, the settings and a picture of each screen. Passwords, internet addresses and user names in paths are taken out. Nothing is sent to the internet: you get a file that you can send to whoever looks for the fault.";
+        public string WhatIsInIt { get; set; } = "The report has the end of the logs of all games and of the server, also of the session before, the mods, the settings and a picture of each screen. Passwords, internet addresses and user names in paths are looked for and taken out. Nothing is sent to the internet: you get a file that you can send to whoever looks for the fault.";
         public string Make { get; set; } = "Make the report";
         public string NotConnected { get; set; } = "You are not on a server, so the report has only the logs of your own game.";
 
@@ -22,19 +22,24 @@ namespace LmpClient.Localization.Structures
         public string Server { get; set; } = "The server";
         public string Host { get; set; } = "The host";
         public string Arrived { get; set; } = "there";
-        public string Refused { get; set; } = "Somebody made a report just now, and your logs are in it too. You can make another one in {0} s.";
+        public string Refused { get; set; } = "Somebody made a report just now. You can make another one in {0} s.";
+        public string OneIsBeingMade { get; set; } = "Somebody is making a report right now. Try again in a few minutes.";
+        public string YourLogsAreInIt { get; set; } = "Your logs are in that one, too.";
         public string Failed { get; set; } = "The report could not be made: {0}";
 
         public string Ready { get; set; } = "The report is ready. Send this file to whoever looks for the fault:";
         public string ReadyIn { get; set; } = "The report is ready: {0}";
         public string OpenFolder { get; set; } = "Open the folder";
         public string Close { get; set; } = "Close";
-        public string StaysOnServer { get; set; } = "Craft are hidden from each other here, so the logs of the others stay on the computer of the server, in the folder Reports: {0}. Ask the host for that file too.";
+        public string StaysOnServer { get; set; } = "On this server you do not see the craft of other agencies, so the logs of the others stay on the computer of the server, in the folder Reports: {0}. Ask the host for that file, too.";
+        public string NotOnServer { get; set; } = "On this server you do not see the craft of other agencies, so the logs of the others stay on the computer of the server. It could not write them down.";
+        public string StaysInFolder { get; set; } = "All reports stay in this folder until you delete them. Look into the zip before you give it to somebody you do not know: nobody can promise that everything private was found.";
         public string Declined { get; set; } = "{0} does not share the log.";
+        public string PartFailed { get; set; } = "{0}: the part could not be made. The log of that computer says why.";
         public string Gone { get; set; } = "{0}: the connection ended before the log was there. If the game crashed, it offers a report of its own at its next start.";
         public string Silent { get; set; } = "{0}: no log came in time.";
 
-        public string YouShare { get; set; } = "{0} makes a report of a problem. Your game adds the end of its log, your mods and settings, and a picture of the screen, without passwords and addresses. The options turn this off.";
+        public string YouShare { get; set; } = "{0} makes a report of a problem. Your game adds its log, also of the session before, your mods and settings, and a picture of the screen, without the passwords and addresses that it finds. The options turn this off, also now.";
         public string YouShareNothing { get; set; } = "{0} makes a report of a problem. Your game adds nothing, as you chose in the options.";
         public string Share { get; set; } = "Add my log and a picture of my screen to the reports of others";
         public string WithoutChat { get; set; } = "Leave the chat out of reports, for everybody";

@@ -112,12 +112,12 @@ namespace LmpClient.Windows.Report
             }
             else
             {
-                Typed = "";
                 GUILayout.Label(Text.Ready);
                 GUI.SetNextControlName(TextField + "File");
                 GUILayout.TextArea(Reports.File, GUILayout.MaxWidth(WindowWidth));
-                if (!string.IsNullOrEmpty(Reports.FileOnServer)) GUILayout.Label(string.Format(Text.StaysOnServer, Reports.FileOnServer));
+                if (Reports.StaysOnServer) GUILayout.Label(string.IsNullOrEmpty(Reports.FileOnServer) ? Text.NotOnServer : string.Format(Text.StaysOnServer, Reports.FileOnServer));
                 foreach (var missing in Reports.Missing) GUILayout.Label(missing, _smallStyle);
+                GUILayout.Label(Text.StaysInFolder, _smallStyle);
                 if (GUILayout.Button(Text.OpenFolder)) ReportSystem.OpenFolder(Reports.File);
             }
 
@@ -135,7 +135,6 @@ namespace LmpClient.Windows.Report
             var withoutChat = GUILayout.Toggle(settings.ReportsWithoutChat, Text.WithoutChat);
             if (share == settings.ShareReports && withoutChat == settings.ReportsWithoutChat) return;
 
-            if (withoutChat != settings.ReportsWithoutChat && MainSystem.NetworkState >= ClientState.Handshaked) Reports.MessageSender.SendChat(withoutChat);
             settings.ShareReports = share;
             settings.ReportsWithoutChat = withoutChat;
             SettingsSystem.SaveSettings();

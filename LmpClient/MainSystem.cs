@@ -386,6 +386,8 @@ namespace LmpClient
             if (StyleLibrary.DefaultSkin == null)
                 StyleLibrary.DefaultSkin = GUI.skin;
 
+            if (ReportPicture.IsBeingTaken) return;
+
             PlayerNameTags.Draw();
             VoiceSign.Draw();
             MarkerLabels.Draw();

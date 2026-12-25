@@ -101,7 +101,7 @@ public class ReportTest
     public async Task EveryGameAndTheServerAddTheirPartWithoutSecretsAsync()
     {
         await using var server = await StartAsync();
-        var (anna, bob, carl) = (await JoinAsync(server, "Anna"), await JoinAsync(server, "Bob"), await JoinAsync(server, "Carl"));
+        var (anna, bob, carl, dora) = (await JoinAsync(server, "Anna"), await JoinAsync(server, "Bob"), await JoinAsync(server, "Carl"), await JoinAsync(server, "Dora"));
         bob.SendChat("hello Anna", ChatChannel.Global, Guid.Empty);
         bob.SendChat("our own plan", ChatChannel.Agency, Guid.Empty);
         await server.TypeAsync($"/changesettings GeneralSettings AdminPassword {AdminPassword}", "Command input", _deadline.Token);
@@ -109,16 +109,18 @@ public class ReportTest
         anna.ReportProblem("The rocket is gone");
         var request = await AskedAsync(bob);
         Assert.AreEqual("Anna", request.AskedBy);
-        Assert.AreEqual("Bob Carl", string.Join(" ", request.Players.OrderBy(p => p)), "her own part does not go over the line");
+        Assert.AreEqual("Bob Carl Dora", string.Join(" ", request.Players.OrderBy(p => p)), "her own part does not go over the line");
         Assert.IsTrue(!request.LeaveOutChat && !request.StaysOnServer);
         Assert.IsTrue(Math.Abs(DateTime.UtcNow.Ticks - request.ServerTime) < TimeSpan.TicksPerSecond * 5);
         var part = SomeBytes(ReportRules.PieceBytes * 3 + 5, 1);
         SendPart(bob, request.Id, part);
         carl.SendReportPiece((await AskedAsync(carl)).Id, 0, 0, Array.Empty<byte>(), ReportPartState.Declined);
+        dora.SendReportPiece((await AskedAsync(dora)).Id, 0, 0, Array.Empty<byte>(), ReportPartState.Failed);
 
         var inbox = await CollectAsync(anna, await AskedAsync(anna));
         CollectionAssert.AreEqual(part, inbox.PartOf("Bob"));
         Assert.AreEqual(ReportPartState.Declined, inbox.StateOf("Carl"));
+        Assert.AreEqual(ReportPartState.Failed, inbox.StateOf("Dora"), "a game that cannot is not one that does not want to");
 
         var files = Unpack(inbox.PartOf(ReportInbox.Server));
         TestContext.WriteLine(files[ReportFile.About]);
@@ -143,7 +145,7 @@ public class ReportTest
         var (anna, bob) = (await JoinAsync(server, "Anna"), await JoinAsync(server, "Bob"));
         bob.SendChat("our secret\n[10:00:00][Info]: is here", ChatChannel.Global, Guid.Empty);
         anna.SendChat("your secret", ChatChannel.Global, Guid.Empty);
-        bob.SetChatInReports(leaveOut: true);
+        bob.LeaveChatOutOfReports();
         await bob.WaitForAsync<ChatSnapshot>(c => c.Text == "your secret", _deadline.Token);
         bob.ArmExpectedDisconnect(_ => true);
         await bob.DisposeAsync();
@@ -167,8 +169,7 @@ public class ReportTest
         anna.ReportProblem("x");
         var request = await AskedAsync(anna);
         eve.ReportProblem("y");
-        var refused = await eve.WaitForAsync<ReportRefusedSnapshot>(_ => true, _deadline.Token);
-        Assert.IsTrue(refused.Seconds is > 30 and <= ReportRules.SecondsBetweenReports, refused.Seconds.ToString());
+        Assert.AreEqual(0, (await eve.WaitForAsync<ReportRefusedSnapshot>(_ => true, _deadline.Token)).Seconds, "nobody knows how long this one takes");
 
         bob.SendReportPiece(request.Id, 0, 3, SomeBytes(10, 1));
         eve.SendReportPiece(request.Id + 1, 0, 1, SomeBytes(10, 2));
@@ -182,8 +183,17 @@ public class ReportTest
         await Task.Delay(1000, _deadline.Token);
         Assert.IsFalse(anna.Unread.OfType<ReportPartSnapshot>().Any(p => p.Owner == "Eve"), "nothing that Eve sent fits");
 
-        anna.ReportProblem("z");
-        await anna.WaitForAsync<ReportRefusedSnapshot>(_ => true, _deadline.Token);
+        eve.ArmExpectedDisconnect(_ => true);
+        await eve.DisposeAsync();
+        _bots.Remove(eve);
+        ReportRefusedSnapshot refused;
+        do
+        {
+            await Task.Delay(500, _deadline.Token);
+            anna.ReportProblem("z");
+            refused = await anna.WaitForAsync<ReportRefusedSnapshot>(_ => true, _deadline.Token);
+        } while (refused.Seconds == 0);
+        Assert.IsTrue(refused.Seconds is > 30 and <= ReportRules.SecondsBetweenReports, refused.Seconds.ToString());
         server.ThrowIfExited();
     }
 
@@ -212,6 +222,28 @@ public class ReportTest
         CollectionAssert.AreEqual(parts[1], content.ToArray());
         using var cover = new StreamReader(zip.GetEntry(ReportFile.Cover).Open());
         StringAssert.Contains(await cover.ReadToEndAsync(), "asked by: Anna\r\nwhat went wrong: Where is my rocket?\r\n");
+    }
+
+    /// <summary>
+    /// A player wrote lines of 60 KB into the chat, and the server took minutes for each. And the disk of the server is full, or a virus scanner is there.
+    /// </summary>
+    [TestMethod]
+    public async Task NeitherLongChatNorAFolderThatCannotBeWrittenStopsTheServerAsync()
+    {
+        await using var server = await StartAsync(settings => settings.AgencyHideCraft = true);
+        var eve = await JoinAsync(server, "Eve");
+        foreach (var again in new[] { "password", "a@", "http://", "eyJ" }) eve.SendChat(string.Concat(Enumerable.Repeat(again, 60000 / again.Length)), ChatChannel.Global, Guid.Empty);
+        for (var i = 0; i < 4; i++) Assert.IsTrue((await eve.WaitForAsync<ChatSnapshot>(_ => true, _deadline.Token)).Text.Length <= 500);
+        var reports = Path.Combine(server.Root, "Reports");
+        await File.WriteAllTextAsync(reports, "a file where the folder should be", _deadline.Token);
+
+        var clock = Stopwatch.StartNew();
+        eve.ReportProblem("x");
+        var request = await AskedAsync(eve);
+        SendPart(eve, request.Id, SomeBytes(100, 1));
+        Assert.AreEqual("", (await eve.WaitForAsync<ReportStoredSnapshot>(s => s.Id == request.Id, _deadline.Token)).File, "the player must not look for a file that is not there");
+        Assert.IsTrue(clock.Elapsed < TimeSpan.FromSeconds(10), clock.Elapsed.ToString());
+        await server.WaitForLogAsync("could not be written", _deadline.Token);
     }
 
     [TestMethod]

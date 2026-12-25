@@ -10,6 +10,11 @@ namespace LmpCommon.Message.Data.Chat
         /// <inheritdoc />
         internal ChatMsgData() { }
 
+        /// <summary>
+        /// Of what a player says at once
+        /// </summary>
+        public const int LongestText = 500;
+
         public string From;
         public string Text;
         public bool Relay;

@@ -21,7 +21,7 @@ namespace LmpCommon.Message.Client
         {
             [(ushort)ReportMessageType.Begin] = typeof(ReportBeginMsgData),
             [(ushort)ReportMessageType.Part] = typeof(ReportPartMsgData),
-            [(ushort)ReportMessageType.Chat] = typeof(ReportChatMsgData),
+            [(ushort)ReportMessageType.WithoutChat] = typeof(ReportWithoutChatMsgData),
         };
 
         public override ClientMessageType MessageType => ClientMessageType.Report;

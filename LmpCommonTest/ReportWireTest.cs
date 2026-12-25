@@ -55,9 +55,7 @@ namespace LmpCommonTest
             var refused = factory.CreateNewMessageData<ReportRefusedMsgData>();
             refused.Seconds = 42;
             Assert.AreEqual(42, Copy(refused).Seconds);
-            var chat = factory.CreateNewMessageData<ReportChatMsgData>();
-            chat.LeaveOut = true;
-            Assert.IsTrue(Copy(chat).LeaveOut);
+            Assert.IsNotNull(Copy(factory.CreateNewMessageData<ReportWithoutChatMsgData>()));
         }
     }
 }

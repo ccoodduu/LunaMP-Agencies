@@ -17,7 +17,7 @@ namespace LmpCommon.Message.Types
         /// <summary>The report stays on the server</summary>
         Stored = 4,
 
-        /// <summary>Whether chat may be in reports</summary>
-        Chat = 5,
+        /// <summary>The player does not want chat in reports</summary>
+        WithoutChat = 5,
     }
 }
