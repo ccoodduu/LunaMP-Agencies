@@ -7584,6 +7584,8 @@ def typing_and_clicks(games):
     player.send("draw", False)
     if wrong:
         raise AssertionError("; ".join(wrong))
+
+
 def says(game, what):
     """The messages on the screen since the last time, for reading."""
     for text in game.send("tour", "messages"):
