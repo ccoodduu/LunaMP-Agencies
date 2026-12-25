@@ -1131,6 +1131,69 @@ def transfer(pilot, games, seats):
     return kerbal, part
 
 
+def stages_out_of_sight(games):
+    """B stands on foot at the launch pad. A's rocket flies past, and out of B's sight it drops its boosters, starts the upper engine, which turns its nozzle,
+    drops that one too and opens the parachute. KSP has destroyed the parts of a vessel out of sight, but its saved state still leads to them. B stays on the
+    server without an exception, and sees everything as it is whenever the rocket is back."""
+    pilot, watcher = games
+    with safety_bubble(games, 100):
+        launch(pilot, "VAB/Kerbal X.craft", "LaunchPad", 1)
+        rocket = active(pilot)["id"]
+        to_space_center(watcher)
+        watcher.send("walk")
+        watcher.until("walks around", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+        logged = watcher.log.stat().st_size
+
+        def seen_by(game):
+            vessel = see(game, rocket)
+            return vessel and vessel["loaded"] and {"parts": vessel["parts"], "engines": sorted(e["ignited"] for e in vessel["engines"]), "lights": vessel["lights"],
+                                                    "parachutes": [p != "STOWED" for p in vessel["parachutes"]]}
+
+        def comes_by(what):
+            """It falls for 20 seconds before it is on the ground."""
+            for _ in range(4):
+                pilot.send("abovepad", 2000)
+                try:
+                    wait(f"{watcher.name} sees the rocket as it is", 13, lambda: (own := seen_by(pilot)) and seen_by(watcher) == own, watcher)
+                    print(f"     {what}: {seen_by(watcher)}", flush=True)
+                    return
+                except TimeoutError as error:
+                    last = f"{error}: {pilot.name} has {seen_by(pilot)}, {watcher.name} sees {seen_by(watcher)}"
+            raise AssertionError(f"{what}: {last}")
+
+        def flies_away():
+            pilot.send("orbit", 120)
+            wait("the rocket is in orbit", 30, lambda: active(pilot)["situation"] == "ORBITING" and not active(pilot)["packed"], pilot)
+            wait(f"{watcher.name} does not see it any more", 30, lambda: not see(watcher, rocket)["loaded"], watcher)
+
+        def stages(count):
+            for _ in range(count):
+                print(f"     stage {pilot.send('stage')}", flush=True)
+                time.sleep(3)
+                if (now := watcher.send("status"))["lmp"] != "Running" or now["scene"] != "FLIGHT":
+                    raise AssertionError(f"{watcher.name} was thrown out: {errors() or now}")
+
+        def errors():
+            with open(watcher.log, errors="replace") as log:
+                log.seek(logged)
+                return [line.strip() for line in log if "Exception" in line or "could not be applied" in line]
+
+        pilot.send("throttle", 0)
+        stages(1)
+        comes_by("all engines run")
+        flies_away()
+        stages(5)
+        for group in ("Light", "Gear", "RCS"):
+            pilot.send("toggle", rocket, group)
+        time.sleep(3)
+        comes_by("only the upper stage, and its engine runs")
+        flies_away()
+        stages(2)
+        comes_by("the pod with its parachute")
+        if errors():
+            raise AssertionError(f"{watcher.name} logged {errors()}")
+
+
 def docking(games):
     """B docks to A's vessel in orbit, a kerbal moves over, and they undock. In the first round A's vessel is the one that
     remains, in the second round B's, with the same ports. Both must see the same parts and seats each time."""
@@ -8556,6 +8619,7 @@ def random_career(games, what="1-160"):
 
 
 SCENARIOS = {f.__name__: f for f in (
+    stages_out_of_sight,
     connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, claw_slow_line, claw_and_hang, dock_slow_line,
     hang_beside, watch_beside, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
     seat_and_gone, action_groups, aboard, copilot, board, split, delay, repack, walk_unpaid, gestures, rover, paid_seat, at_once,
