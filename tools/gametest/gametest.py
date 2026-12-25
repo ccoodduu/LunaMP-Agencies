@@ -8324,7 +8324,7 @@ def first_science(games):
         if now["carries"] or not now["canReport"]:
             raise AssertionError(f"{game.name} cannot go on: {now}")
         wait("both have the science", 10, lambda: len({other.send("reports")["science"] for other in games}) == 1)
-        wait("the page shows it", 10, lambda: len({other.send("missions")["science"] for other in games} - {before}) == 1)
+        wait("the page shows it to both", 10, lambda: all(other.send("missions")["science"] not in (before, None) for other in games))
         before = game.send("missions")["science"]
         print(f"     {game.name} at {had['place']}: +{places[had['place']]}, {before}", flush=True)
     ticked(games, "Walk", "FirstScience")

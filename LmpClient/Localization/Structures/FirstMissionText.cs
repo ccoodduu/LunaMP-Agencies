@@ -19,7 +19,7 @@ namespace LmpClient.Localization.Structures
         public string OnlyAtHome { get; set; } = "You can take the ready ship from the space center.";
         public string NoShip { get; set; } = "The ready ship {0} is not in GameData/LunaMultiplayer/ReadyShips. Install the mod again.";
         public string Missing { get; set; } = "Still missing for this ship: {0}";
-        public string MissingTechnologies { get; set; } = "technologies in Research and Development ({0})";
+        public string MissingTechnologies { get; set; } = "technologies for {1} science in Research and Development ({0})";
         public string MissingParts { get; set; } = "parts that you buy in Research and Development ({0})";
         public string MissingPad { get; set; } = "a better launch pad, because it weighs {0} tons";
         public string MissingVab { get; set; } = "a better VAB, because it has {0} parts";
@@ -39,7 +39,7 @@ namespace LmpClient.Localization.Structures
         public string LaunchTogether { get; set; } = "Launch with both aboard";
         public string LaunchTogetherHow { get; set; } = "One of you takes the ready ship and presses Launch. The other one presses \"Fly along\" beside the name of the first in the window LunaMultiplayer. When both are aboard, press {1}, which keeps the ship straight (SAS), and then {0}.";
         public string High { get; set; } = "5 km high";
-        public string HighHow { get; set; } = "The rocket burns for about fifteen seconds. After that you fly on by yourselves. Look at the height at the top of the screen.";
+        public string HighHow { get; set; } = "The rocket burns for about ten seconds. After that you fly on by yourselves. Look at the height at the top of the screen.";
         public string HopHome { get; set; } = "When you fall again, press {0}: the rocket drops off. Press {0} once more for the parachutes. They open by themselves as soon as it is safe. On the ground, move the mouse to the height at the top and press Recover Vessel.";
         public string Space { get; set; } = "To space and home";
         public string SpaceWhat { get; set; } = "The air ends 70 km up, and space begins. This is the shortest way there and home again.";

@@ -12,7 +12,7 @@
   <OnlyAtHome>I kan tage det færdige skib fra rumcentret.</OnlyAtHome>
   <NoShip>Det færdige skib {0} er ikke i GameData/LunaMultiplayer/ReadyShips. Installer moddet igen.</NoShip>
   <Missing>Det mangler I endnu til skibet: {0}</Missing>
-  <MissingTechnologies>teknologier i Research and Development ({0})</MissingTechnologies>
+  <MissingTechnologies>teknologier for {1} science i Research and Development ({0})</MissingTechnologies>
   <MissingParts>dele, som I køber i Research and Development ({0})</MissingParts>
   <MissingPad>en bedre affyringsrampe, for det vejer {0} ton</MissingPad>
   <MissingVab>et bedre VAB, for det har {0} dele</MissingVab>
@@ -32,7 +32,7 @@
   <LaunchTogether>Start med begge om bord</LaunchTogether>
   <LaunchTogetherHow>Den ene tager det færdige skib og trykker Launch. Den anden trykker "Flyv med" ved siden af den førstes navn i vinduet LunaMultiplayer. Når I begge er om bord, så tryk {1}, der holder skibet lige (SAS), og derefter {0}.</LaunchTogetherHow>
   <High>5 km op</High>
-  <HighHow>Raketten brænder i cirka femten sekunder. Bagefter flyver I videre af jer selv. Hold øje med højden øverst på skærmen.</HighHow>
+  <HighHow>Raketten brænder i cirka ti sekunder. Bagefter flyver I videre af jer selv. Hold øje med højden øverst på skærmen.</HighHow>
   <HopHome>Når I falder igen, så tryk {0}: raketten falder af. Tryk {0} en gang til for faldskærmene. De åbner af sig selv, så snart det er sikkert. Når I er landet, så flyt musen op til højden og tryk Recover Vessel.</HopHome>
   <Space>Til rummet og hjem</Space>
   <SpaceWhat>70 km oppe slutter luften, og rummet begynder. Det her er den korteste tur derop og hjem igen.</SpaceWhat>

@@ -62,7 +62,7 @@ namespace LmpClient.Systems.Logbook
             if (ship == _ship && Time.realtimeSinceStartup < _lookedAt + SecondsBetweenLooks) return _missing;
             _ship = ship;
             _lookedAt = Time.realtimeSinceStartup;
-            var missing = Load(ship) is ConfigNode craft ? FindMissing(craft).ToArray() : new string[0];
+            var missing = Load(ship) is ConfigNode craft ? FindMissing(ship, craft).ToArray() : new string[0];
             return _missing = missing.Length == 0 ? null : string.Format(Text.Missing, string.Join("; ", missing));
         }
 
@@ -74,13 +74,13 @@ namespace LmpClient.Systems.Logbook
 
         private static ConfigNode Load(string ship) => ConfigNode.Load(CommonUtil.CombinePaths(MainSystem.KspPath, "GameData", "LunaMultiplayer", "ReadyShips", $"{ship}.craft"));
 
-        private static IEnumerable<string> FindMissing(ConfigNode craft)
+        private static IEnumerable<string> FindMissing(string ship, ConfigNode craft)
         {
             var nodes = craft.GetNodes("PART");
             var parts = Parts(craft).ToArray();
 
             var technologies = parts.Where(p => !ResearchAndDevelopment.PartTechAvailable(p)).Select(p => p.TechRequired).Distinct().Select(ResearchAndDevelopment.GetTechnologyTitle).ToArray();
-            if (technologies.Length > 0) yield return string.Format(Text.MissingTechnologies, string.Join(", ", technologies));
+            if (technologies.Length > 0) yield return string.Format(Text.MissingTechnologies, string.Join(", ", technologies), FirstScience.Missing(ship).ToString("0.#"));
             var unpaid = parts.Where(p => ResearchAndDevelopment.PartTechAvailable(p) && !ResearchAndDevelopment.PartModelPurchased(p)).Select(p => p.title).Distinct().ToArray();
             if (unpaid.Length > 0) yield return string.Format(Text.MissingParts, string.Join(", ", unpaid));
 

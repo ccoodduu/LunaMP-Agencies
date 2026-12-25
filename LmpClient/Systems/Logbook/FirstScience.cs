@@ -5,7 +5,7 @@ using UnityEngine;
 namespace LmpClient.Systems.Logbook
 {
     /// <summary>
-    /// The science that the first ready ship needs. What the agency researched for it already counts as well, so nothing is lost when somebody spends it.
+    /// The science that a ready ship needs. What the agency researched for it already counts as well, so nothing is lost when somebody spends it.
     /// </summary>
     public static class FirstScience
     {
@@ -16,12 +16,22 @@ namespace LmpClient.Systems.Logbook
         /// </summary>
         public static void Look(string ship, out float has, out float needs)
         {
+            var technologies = For(ship);
+            needs = technologies.Sum(Cost);
+            has = Mathf.Min(needs, technologies.Where(IsResearched).Sum(Cost) + ResearchAndDevelopment.Instance.Science);
+        }
+
+        /// <summary>
+        /// What the technologies cost that are not researched yet
+        /// </summary>
+        public static float Missing(string ship) => For(ship).Where(n => !IsResearched(n)).Sum(Cost);
+
+        private static HashSet<ProtoRDNode> For(string ship)
+        {
             var technologies = new HashSet<ProtoRDNode>();
             var tree = AssetBase.RnDTechTree.GetTreeNodes();
             foreach (var technology in ReadyShips.Technologies(ship)) Add(tree.FirstOrDefault(n => n.tech.techID == technology), technologies);
-
-            needs = technologies.Sum(Cost);
-            has = Mathf.Min(needs, technologies.Where(IsResearched).Sum(Cost) + ResearchAndDevelopment.Instance.Science);
+            return technologies;
         }
 
         private static void Add(ProtoRDNode node, HashSet<ProtoRDNode> technologies)
