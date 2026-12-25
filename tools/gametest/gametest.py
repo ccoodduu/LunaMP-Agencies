@@ -8080,20 +8080,20 @@ def ready_cubes(games):
 def ready_fall(games, ship="Skylark"):
     """What comes home of a ready ship falls from 12 km, with the button for the parachute pressed late and then early. Its name carries the ship: ready_fall-Crane."""
     pilot, _ = games
-    lowest = {"Grasshopper": None}.get(ship, 1)
     for press in (3, 10):
         launch(pilot, ready(ship), "LaunchPad", 2)
-        if lowest is not None:
-            drops_to(pilot, lowest)
+        parts = active(pilot)["parts"]
         pilot.send("raise", 12000)
-        time.sleep(1)
+        pilot.send("autopilot", "dropto", 1)
+        wait("only the last stage is left", 5, lambda: active(pilot)["parts"] < parts, pilot)
+        parts = active(pilot)["parts"]
         pilot.send("autopilot", "fall", press)
         wait("the parachute slows the ship down", 300, lambda: pilot.send("flown")["slowAt"] or not pilot.send("flown")["parts"], pilot)
         state = pilot.send("flown") if press == 3 else flown(pilot, ["fall"], 900)
         print(f"     {ship}, pressed at {press} km: slow {state['slowAt']} m above the ground, touched down with {state['touchedAt']} m/s, at most {state['maxG']} g", flush=True)
         for line in state["log"] if press == 3 else []:
             print(f"       {line}", flush=True)
-        if not state["slowAt"] or state["slowAt"] < 200 or press == 10 and state["touchedAt"] > SOFT:
+        if state["parts"] < parts or not state["slowAt"] or state["slowAt"] < 200 or press == 10 and state["touchedAt"] > SOFT:
             raise AssertionError(f"not a safe landing: {state}")
 
 

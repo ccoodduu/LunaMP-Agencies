@@ -259,7 +259,7 @@ namespace LmpTestHarness
             _speedBefore = Ship.srfSpeed;
             var chutesNext = StageWith<ModuleParachute>();
             if (Ship.currentStage > chutesNext + 1 && Since(ref _stagedAt) > 2 && (Ship.altitude < 140000 || Ship.orbit.PeA < 70000)) NextStage("drops the tank");
-            if (Ship.currentStage <= chutesNext + 1 && Ship.verticalSpeed < 0 && Ship.altitude < _pressAt && Ship.currentStage > chutesNext) NextStage("parachutes");
+            if (Ship.currentStage <= chutesNext + 1 && Ship.verticalSpeed < 0 && Ship.altitude < _pressAt && Ship.currentStage > chutesNext && Since(ref _stagedAt) > 2) NextStage("parachutes");
             if (_slowAt == null && Ship.currentStage <= chutesNext && Ship.srfSpeed < 15)
             {
                 _slowAt = Ship.heightFromTerrain;
