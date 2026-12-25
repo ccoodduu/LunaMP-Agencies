@@ -8297,25 +8297,46 @@ def first_walk(games):
 
 
 def first_science(games):
-    """Tries out what a kerbal on foot can bring home."""
-    walker, friend = games
-    print(f"     {[game.send('reports') for game in games]}", flush=True)
-    kerbals = walk_from_space_center(games)
-    for game, building in ((walker, "VehicleAssembly"), (friend, "MissionControl")):
-        go_to_door(game, building)
+    """In a career both walk from building to building and report what they see. Each report counts at once and for both, until there is enough science for the
+    first ready ship. Needs --preset sharedbase."""
+    forget_missions(games)
+    walk_from_space_center(games)
+    places = {}
+    buildings = list(OPENS_WINDOW) + list(SCENES)
+    before = games[0].send("missions")["science"]
+    for number, building in enumerate([None, *buildings]):
+        game = games[number % 2]
+        if building:
+            go_to_door(game, building)
+            time.sleep(1)
+        else:
+            stand_up(game, active(game)["id"], 0)
+        had = game.send("reports")
         game.send("evareport")
         wait("the report is there", 10, lambda: game.send("reports")["asks"], game)
+        time.sleep(2)
+        if game.send("reports")["science"] != had["science"]:
+            raise AssertionError("the report counts before the player has kept it")
         game.send("keepreport")
-        time.sleep(1)
-        print(f"     {building}: {game.send('reports')}", flush=True)
-    walker.send("recover")
-    time.sleep(15)
-    print(f"     recovered in the flight, {walker.send('status')['scene']}: {[game.send('reports') for game in games]}", flush=True)
-    to_space_center(friend)
-    time.sleep(3)
-    friend.send("recover", kerbals[friend.name]["id"])
-    time.sleep(10)
-    print(f"     recovered from {friend.send('status')['scene']}: {[game.send('reports') for game in games]}", flush=True)
+        wait(f"{had['place']} brings science", 10, lambda: game.send("reports")["science"] > had["science"], game)
+        now = game.send("reports")
+        places[had["place"]] = round(now["science"] - had["science"], 2)
+        if now["carries"] or not now["canReport"]:
+            raise AssertionError(f"{game.name} cannot go on: {now}")
+        wait("both have the science", 10, lambda: len({other.send("reports")["science"] for other in games}) == 1)
+        wait("the page shows it", 10, lambda: len({other.send("missions")["science"] for other in games} - {before}) == 1)
+        before = game.send("missions")["science"]
+        print(f"     {game.name} at {had['place']}: +{places[had['place']]}, {before}", flush=True)
+    ticked(games, "Walk", "FirstScience")
+    # A second report from the same place brings nothing.
+    game, had = games[0], games[0].send("reports")["science"]
+    game.send("evareport")
+    wait("the report is there", 10, lambda: game.send("reports")["asks"], game)
+    game.send("keepreport")
+    time.sleep(5)
+    if abs(game.send("reports")["science"] - had) > 0.01:
+        raise AssertionError(f"the same place counts twice: {had} became {game.send('reports')}")
+    print(f"     missing for the first ship: {game.send('missions')['missing']['Grasshopper']}", flush=True)
 
 
 def mission_pages(games):

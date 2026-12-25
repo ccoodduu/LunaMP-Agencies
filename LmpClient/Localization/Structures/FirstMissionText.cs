@@ -32,7 +32,7 @@ namespace LmpClient.Localization.Structures
         public string DriveTogether { get; set; } = "Drive together";
         public string DriveTogetherHow { get; set; } = "Walk a little away from the launch pad and press \"Rover\" in the window LunaMultiplayer. A car with two seats stands beside you. Each of you clicks a seat with the right mouse button and presses Board. Drive with {4}.";
         public string FirstScience { get; set; } = "Science for the first ship";
-        public string FirstScienceHow { get; set; } = "TODO";
+        public string FirstScienceHow { get; set; } = "Go to a building on foot or with the rover and get out. Click your kerbal with the right mouse button, press EVA Report and then the green button. Each place counts once and brings about 2: the launch pad, the runway, the VAB and all the other buildings. Share them between you.";
         public string Hop { get; set; } = "First hop";
         public string HopWhat { get; set; } = "Your first flight together: up with a solid rocket, and down under parachutes.";
         public string HopWho { get; set; } = "One of you flies. The other one reads out the height and the speed. In a career one of the two kerbals must be a pilot, such as Jebediah: only a pilot can turn on SAS.";

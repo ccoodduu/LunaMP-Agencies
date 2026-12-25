@@ -37,6 +37,7 @@ namespace LmpClient.Systems.KscWalk
             base.OnEnabled();
             SetupRoutine(new RoutineDefinition(0, RoutineExecution.Update, StartWhenKerbalIsOurs));
             SetupRoutine(new RoutineDefinition(2000, RoutineExecution.Update, TakeRoverAway));
+            SetupRoutine(new RoutineDefinition(500, RoutineExecution.Update, KscReports.HandIn));
             GameEvents.onFlightReady.Add(SendWalkingKerbal);
             ToolingClient.KerbalRefused = reason => LunaScreenMsg.PostScreenMessage(string.Format(LocalizationContainer.ScreenText.KerbalNotSeen, reason), 15, ScreenMessageStyle.UPPER_CENTER);
         }

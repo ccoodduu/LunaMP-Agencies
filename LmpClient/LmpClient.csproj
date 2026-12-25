@@ -434,6 +434,7 @@
     <Compile Include="Systems\KscScene\KscSceneSystem.cs" />
     <Compile Include="Systems\KscWalk\KscBuildingScreens.cs" />
     <Compile Include="Systems\KscWalk\KscBuildingSystem.cs" />
+    <Compile Include="Systems\KscWalk\KscReports.cs" />
     <Compile Include="Systems\KscWalk\KscRover.cs" />
     <Compile Include="Systems\KscWalk\KscWalkSystem.cs" />
     <Compile Include="Systems\Steam\ISteamLink.cs" />
