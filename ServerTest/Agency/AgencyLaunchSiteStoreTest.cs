@@ -4,6 +4,7 @@ using Server.Agency;
 using Server.Command.Command;
 using Server.Context;
 using Server.Settings.Definition;
+using Server.Settings.Structures;
 using System;
 using System.IO;
 using System.Linq;
@@ -133,6 +134,59 @@ namespace ServerTest.Agency
             AgencyStore.Agencies[id1] = new Server.Agency.Agency { Id = id1, Name = "One" };
             AgencyStore.Agencies[id2] = new Server.Agency.Agency { Id = id2, Name = "Two" };
             Assert.IsFalse(AgencyCmdHelpers.TryResolveAgency("aaaaaaaa", out _));
+        }
+
+        private static string Sites() => string.Join(", ", AgencyLaunchSiteStore.GetSnapshot().Assignments.OrderBy(s => s.Key, StringComparer.Ordinal)
+            .Select(s => $"{s.Key}: {AgencySystem.GetAgency(s.Value)?.Name}"));
+
+        private static void Launch(Guid agency, string site) => AgencyLaunchSiteStore.ClaimAtLaunch(agency,
+            new global::Server.System.Vessel.Classes.Vessel($"sit = PRELAUNCH\nlaunchedFrom = {site}\n" + AgencyEconomyTest.Proto(Guid.NewGuid())));
+
+        [TestMethod]
+        public void WithOwnBasesALaunchFromASiteOfKspDoesNotUseUpTheClaim()
+        {
+            Assert.IsTrue(AgencyLaunchSiteStore.Assign(_a, "Woomerang_Launch_Site").Success, "From before the setting changed");
+            GeneralSettings.SettingsStore.AgencyOwnBases = true;
+            foreach (var site in new[] { "LaunchPad", "Island_Airfield", "Desert_Launch_Site", "Mesa LaunchPad", "Coast LaunchPad" }) Launch(_a, site);
+            Assert.AreEqual("Mesa LaunchPad: Agency Alpha, Woomerang_Launch_Site: Agency Alpha", Sites());
+        }
+
+        [TestMethod]
+        public void ASoloPlayerTakesTheBaseAlongIntoAnAgencyWithoutOne()
+        {
+            GeneralSettings.SettingsStore.AgencyOwnBases = true;
+            Launch(AgencySystem.EnsureSoloAgency("one", "One").Id, "Mesa LaunchPad");
+            Assert.IsTrue(AgencySystem.CreateAgency("Founded", "one", "One").Success);
+            Assert.AreEqual("Mesa LaunchPad: Founded", Sites());
+
+            Launch(AgencySystem.EnsureSoloAgency("two", "Two").Id, "Coast LaunchPad");
+            Assert.IsTrue(AgencySystem.AdminMoveMember("two", AgencySystem.GetAgencyByName("Founded").Id).Success);
+            Assert.AreEqual("Mesa LaunchPad: Founded", Sites(), "An agency has one base, and the other one is free again");
+            AgencyLaunchSiteStore.Load();
+            Assert.AreEqual("Mesa LaunchPad: Founded", Sites());
+        }
+
+        [TestMethod]
+        public void AnAgencyWithoutMembersKeepsNoBase()
+        {
+            GeneralSettings.SettingsStore.AgencyOwnBases = true;
+            Assert.IsTrue(AgencySystem.AdminMoveMember("beta", _a).Success);
+            Launch(_a, "Mesa LaunchPad");
+            Assert.IsTrue(AgencySystem.LeaveAgency("beta", "Beta").Success);
+            Assert.AreEqual("Mesa LaunchPad: Agency Alpha", Sites(), "Alpha is still there");
+            Assert.IsTrue(AgencySystem.LeaveAgency("alpha", "Alpha").Success);
+            Assert.AreEqual("", Sites());
+            Launch(_b, "Mesa Runway");
+            Assert.AreEqual("Mesa Runway: Agency Beta", Sites());
+        }
+
+        [TestMethod]
+        public void WithoutClaimsAnAgencyWithoutMembersKeepsWhatAnAdminAssigned()
+        {
+            GeneralSettings.SettingsStore.AgencyLaunchSitesPerAgency = true;
+            Assert.IsTrue(AgencyLaunchSiteStore.Assign(_a, "LaunchPad").Success);
+            Assert.IsTrue(AgencySystem.LeaveAgency("alpha", "Alpha").Success);
+            Assert.AreEqual("LaunchPad: Agency Alpha", Sites());
         }
 
         [TestMethod]

@@ -185,6 +185,25 @@ namespace LmpTestHarness
         }
 
         /// <summary>
+        /// Recovers the active vessel, or the given one with the button of the tracking station.
+        /// </summary>
+        public static object Recover(string[] args)
+        {
+            if (args.Length == 0)
+            {
+                GameEvents.OnVesselRecoveryRequested.Fire(FlightGlobals.ActiveVessel);
+                return null;
+            }
+
+            var station = UnityEngine.Object.FindObjectOfType<SpaceTracking>();
+            AccessTools.Method(typeof(SpaceTracking), "SetVessel").Invoke(station, new object[] { FlightGlobals.Vessels.First(v => v.id == new Guid(args[0])), false });
+            // The tracking station takes one selection in a frame, and the camera would stay with the vessel that is gone.
+            AccessTools.Field(typeof(SpaceTracking), "lastSetVesselFrame").SetValue(station, -1);
+            AccessTools.Method(typeof(SpaceTracking), "OnRecoverConfirm").Invoke(station, null);
+            return null;
+        }
+
+        /// <summary>
         /// Puts the active vessel so many meters in front of another one on its orbit, at the same speed.
         /// </summary>
         public static object Ahead(string[] args)

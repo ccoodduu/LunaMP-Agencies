@@ -1,4 +1,5 @@
-﻿using LmpClient.Base.Interface;
+﻿using LmpClient.Base;
+using LmpClient.Base.Interface;
 using LmpClient.Extensions;
 using System;
 using System.Collections.Generic;
@@ -58,6 +59,7 @@ namespace LmpClient.Windows
 
         public static void OnGui()
         {
+            TextInput.BeginWindows();
             for (var i = 0; i < Windows.Length; i++)
             {
                 try

@@ -83,7 +83,9 @@ namespace Server.Agency
         public static (bool Success, string Message) Unassign(Guid agencyId, string siteId)
             => Mutate(agencyId, siteId, remove: true, deleteAgency: false);
 
-        public static bool ClaimsEnabled => GeneralSettings.SettingsStore.AgencyLaunchSitesPerAgency && GeneralSettings.SettingsStore.AgencyClaimLaunchSites;
+        private static bool OwnBases => GeneralSettings.SettingsStore.AgencyOwnBases;
+
+        public static bool ClaimsEnabled => OwnBases || GeneralSettings.SettingsStore.AgencyLaunchSitesPerAgency && GeneralSettings.SettingsStore.AgencyClaimLaunchSites;
 
         /// <summary>
         /// A craft standing ready for its launch makes a site nobody owns the property of an agency that has none. The server
@@ -93,30 +95,49 @@ namespace Server.Agency
         {
             if (!ClaimsEnabled || vessel.Fields.GetSingle("sit")?.Value != "PRELAUNCH") return;
             var site = vessel.Fields.GetSingle("launchedFrom")?.Value;
+            if (OwnBases && !AgencyLaunchSitePolicy.IsBase(site)) return;
             if (Mutate(agencyId, site, remove: false, deleteAgency: false, claim: true).Success)
                 LunaLog.Normal($"[Agency] '{AgencySystem.GetAgency(agencyId)?.Name}' now owns the launch site '{site}': its first launch.");
         }
 
         // Removal of agency membership and its assignments shares the mutation lock so a
         // concurrent assignment cannot re-add ownership in the gap before agency deletion.
-        public static (bool Success, string Message) RemoveAgencyAndAssignments(Guid agencyId)
-            => Mutate(agencyId, null, remove: true, deleteAgency: true);
+        /// <param name="next">Gets what the agency claimed, if it has nothing itself.</param>
+        public static (bool Success, string Message) RemoveAgencyAndAssignments(Guid agencyId, Guid next = default)
+            => Mutate(agencyId, null, remove: true, deleteAgency: true, next: next);
 
-        private static (bool Success, string Message) Mutate(Guid agencyId, string siteId, bool remove, bool deleteAgency, bool claim = false)
+        /// <summary>
+        /// Others can claim the sites of an agency without members. What an admin assigned without claims stays, as nobody could take it again.
+        /// </summary>
+        public static void ReleaseClaims(Guid agencyId)
         {
+            if (!ClaimsEnabled) return;
+            var release = Mutate(agencyId, null, remove: true, deleteAgency: false, all: true);
+            if (!release.Success) LunaLog.Warning($"[Agency] Empty agency {agencyId} keeps its launch sites: {release.Message}");
+        }
+
+        private static (bool Success, string Message) Mutate(Guid agencyId, string siteId, bool remove, bool deleteAgency, bool claim = false, bool all = false, Guid next = default)
+        {
+            all |= deleteAgency;
             var changed = false;
             string result;
             lock (MutationLock)
             {
                 if (_loadError != null) return (false, _loadError);
                 if (!AgencyStore.Agencies.ContainsKey(agencyId)) return (false, "Agency not found.");
-                if (!deleteAgency && !AgencyLaunchSitePolicy.IsValidSiteId(siteId))
+                if (!all && !AgencyLaunchSitePolicy.IsValidSiteId(siteId))
                     return (false, $"Site ID must contain 1-{AgencyLaunchSitePolicy.MaxSiteIdLength} characters, with no control characters.");
                 var candidate = new Dictionary<string, Guid>(_assignments, StringComparer.Ordinal);
-                if (deleteAgency)
+                if (all)
                 {
-                    foreach (var key in candidate.Where(p => p.Value == agencyId).Select(p => p.Key).ToArray()) candidate.Remove(key);
-                    changed = candidate.Count != _assignments.Count;
+                    var moves = ClaimsEnabled && AgencyStore.Agencies.ContainsKey(next) && !HasSite(next, candidate);
+                    var sites = candidate.Where(p => p.Value == agencyId).Select(p => p.Key).ToArray();
+                    foreach (var key in sites)
+                    {
+                        if (moves) candidate[key] = next;
+                        else candidate.Remove(key);
+                    }
+                    changed = sites.Length > 0;
                     result = "Agency launch-site assignments removed.";
                 }
                 else if (remove)
@@ -129,7 +150,8 @@ namespace Server.Agency
                 }
                 else
                 {
-                    if (claim && (candidate.ContainsKey(siteId) || candidate.ContainsValue(agencyId))) return (false, "Nothing to claim.");
+                    if (claim && (HasSite(agencyId, candidate) || candidate.ContainsKey(siteId) ||
+                                  OwnBases && AgencyLaunchSitePolicy.OwnerOfBase(siteId, candidate) != Guid.Empty)) return (false, "Nothing to claim.");
                     if (candidate.TryGetValue(siteId, out var owner) && owner == agencyId) return (true, "Site is already assigned to that agency.");
                     if (!candidate.ContainsKey(siteId) && candidate.Count >= AgencyLaunchSitePolicy.MaxAssignments)
                         return (false, "Launch-site assignment limit reached.");
@@ -159,6 +181,10 @@ namespace Server.Agency
             }
             return (true, result);
         }
+
+        /// <summary>With bases, a claim on a site of KSP from before the setting changed is no base.</summary>
+        private static bool HasSite(Guid agencyId, Dictionary<string, Guid> assignments) =>
+            assignments.Any(site => site.Value == agencyId && !(OwnBases && !AgencyLaunchSitePolicy.IsBase(site.Key)));
 
         private static void Persist(Dictionary<string, Guid> candidate)
         {

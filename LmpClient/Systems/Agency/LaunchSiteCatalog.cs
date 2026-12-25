@@ -7,6 +7,7 @@ using System.Threading;
 using HarmonyLib;
 using LmpClient.Localization;
 using LmpClient.Systems.SettingsSys;
+using LmpCommon.Agency;
 using LmpCommon.Enums;
 using UnityEngine;
 
@@ -33,17 +34,20 @@ namespace LmpClient.Systems.Agency
             if (agency.MyAgencyId == Guid.Empty) return LocalizationContainer.AgencyMessageText.NoAgency;
             if (!agency.IsLaunchSiteAllowed(siteId))
             {
+                if (SettingsSystem.ServerSettings.AgencyOwnBases)
+                    return string.Format(LocalizationContainer.AgencyMessageText.OthersBase, AgencyLaunchSitePolicy.BaseOf(siteId),
+                        NameOf(AgencyLaunchSitePolicy.OwnerOfBase(siteId, snapshot.Assignments)));
                 if (!SettingsSystem.ServerSettings.AgencyClaimLaunchSites || siteId == null || !snapshot.Assignments.TryGetValue(siteId, out var owner))
                     return LocalizationContainer.AgencyMessageText.NotYourSite;
                 var mine = string.Join(", ", snapshot.Assignments.Where(site => site.Value == agency.MyAgencyId).Select(site => site.Key).ToArray());
                 var text = LocalizationContainer.AgencyMessageText;
-                return string.Format(mine.Length > 0 ? text.OthersSite : text.OthersSiteChooseFree, siteId,
-                    agency.KnownAgencies.TryGetValue(owner, out var info) ? info.Name : text.AnotherAgency, mine);
+                return string.Format(mine.Length > 0 ? text.OthersSite : text.OthersSiteChooseFree, siteId, NameOf(owner), mine);
             }
             if (KkLaunchSiteIntegration.IsKkSite(siteId) && KkLaunchSiteIntegration.State != KkIntegrationState.Ready)
                 return LocalizationContainer.AgencyMessageText.KonstructsBroken;
             return null;
         }
+        internal static string NameOf(Guid agency) => AgencySystem.Singleton.KnownAgencies.TryGetValue(agency, out var info) ? info.Name : LocalizationContainer.AgencyMessageText.AnotherAgency;
         internal static bool Deny(string siteId)
         {
             var reason = GetBlockReason(siteId);
@@ -57,6 +61,7 @@ namespace LmpClient.Systems.Agency
 
     public static class LaunchSiteCatalog
     {
+        public const string FromKk = "Kerbal Konstructs";
         private static IReadOnlyList<LaunchSiteCatalogEntry> snapshot = Array.AsReadOnly(new LaunchSiteCatalogEntry[0]);
         private static int dirty = 1;
         private static int generation;
@@ -90,7 +95,7 @@ namespace LmpClient.Systems.Agency
                     if (string.IsNullOrEmpty(id)) continue;
                     // KK also wraps KSC. Keep these ordinary stock sites even if optional KK is unsupported.
                     if (id == "LaunchPad" || id == "Runway") continue;
-                    sites[id] = new LaunchSiteCatalogEntry(id, id, "Kerbal Konstructs");
+                    sites[id] = new LaunchSiteCatalogEntry(id, id, FromKk);
                 }
                 Volatile.Write(ref snapshot, Array.AsReadOnly(sites.Values.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ToArray()));
                 var refreshComplete = !KkLaunchSiteIntegration.CatalogPending;

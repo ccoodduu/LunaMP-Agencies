@@ -57,6 +57,7 @@ Copy-Item (Join-Path $repo 'LmpClient\Localization\XML\*') (Join-Path $mod 'Loca
 Copy-Item (Join-Path $repo 'LmpClient\ModuleStore\XML\*.xml') (Join-Path $mod 'PartSync') -Force
 Get-ChildItem (Join-Path $repo 'LmpClient\Resources\Icons') -File | Copy-Item -Destination (Join-Path $mod 'Icons') -Force
 Get-ChildItem (Join-Path $repo 'LmpClient\Resources\Flags') -File | Copy-Item -Destination (Join-Path $mod 'Flags') -Force
+Copy-Item (Join-Path $repo 'LmpClient\Resources\Bases') $mod -Recurse -Force
 Add-Updater (Join-Path $mod 'Updater')
 
 # 4. client assertions

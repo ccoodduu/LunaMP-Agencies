@@ -356,6 +356,26 @@ namespace LmpCommonTest
         }
 
         [DataTestMethod]
+        [DataRow(true, false)]
+        [DataRow(false, true)]
+        [DataRow(false, false)]
+        public void OwnBasesComesAfterTheOtherFlagsAndLeavesThemAlone(bool ownBases, bool noVoice)
+        {
+            var factory = new ServerMessageFactory(); var peer = new NetClient(new NetPeerConfiguration("OwnBases"));
+            var source = factory.CreateNewMessageData<SettingsReplyMsgData>();
+            source.AgencyOwnBases = ownBases; source.NoVoice = noVoice;
+            var outgoing = peer.CreateMessage(); source.Serialize(outgoing);
+            var incoming = peer.CreateIncomingMessage(NetIncomingMessageType.Data, outgoing.ReadBytes(outgoing.LengthBytes));
+            incoming.LengthBits = outgoing.LengthBits;
+            var parsed = factory.CreateNewMessageData<SettingsReplyMsgData>();
+            parsed.AgencyOwnBases = !ownBases;
+            parsed.Deserialize(incoming);
+            Assert.AreEqual(ownBases, parsed.AgencyOwnBases);
+            Assert.AreEqual(noVoice, parsed.NoVoice);
+            Assert.IsFalse(parsed.SteamOnlyThroughHost);
+        }
+
+        [DataTestMethod]
         [DataRow(2)]
         [DataRow(33)]
         [DataRow(StockTailBits)]
