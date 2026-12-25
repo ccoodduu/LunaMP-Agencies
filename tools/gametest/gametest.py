@@ -4528,7 +4528,7 @@ def burns_up(games):
     print(f"     it burned up {time.time() - started:.0f} s after the next launch")
 
     def states():
-        return [{name: known[name] for name in dead + flying} for known in (server.kerbals(pilot.send("agency")["id"]), *(game.send("agency")["kerbals"] for game in games))]
+        return [{name: known.get(name) for name in dead + flying} for known in (server.kerbals(pilot.send("agency")["id"]), *(game.send("agency")["kerbals"] for game in games))]
 
     expected = [{**dict.fromkeys(dead, "Dead"), **dict.fromkeys(flying, "Assigned")}] * 3
     try:
