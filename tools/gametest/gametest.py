@@ -7650,6 +7650,13 @@ def random_three(games, what="1-25"):
     random_play(games, what)
 
 
+@in_new_universe
+def random_career(games, what="1-160"):
+    """A long career, about an hour. The server starts again after every 20 steps. Needs --preset sharedbase (or bases)."""
+    import play
+    play.run(sys.modules[__name__], games, what, server_every=20)
+
+
 SCENARIOS = {f.__name__: f for f in (
     connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, claw_slow_line, claw_and_hang, dock_slow_line,
     hang_beside, watch_beside, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
@@ -7661,7 +7668,7 @@ SCENARIOS = {f.__name__: f for f in (
     mission_control, build_together, build_large, own_sites, pad_in_use, pad_is_free_again, host_updates, voice, voice_aboard, voice_agencies, hatch,
     three_hatch, experiments, board_docked, board_docked_to, board_refused, board_dropped, roles, revert_to_editor,
     revert_to_launch, revert_beside, revert_with_tooling, doors, buildings, buildings_unpaid, leave_buildings, while_in_vab,
-    stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, career_lasts, random_play, random_three)}
+    stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, career_lasts, random_play, random_three, random_career)}
 
 
 def scenario(name):
