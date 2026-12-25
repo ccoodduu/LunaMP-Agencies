@@ -35,7 +35,11 @@ before the code. Everything else goes straight to a test and code.
 | 4 | The same on the PC with graphics and the mod set | minutes | Anything that must be seen, before a playtest or release |
 
 Level 3 is `python3 tools/gametest/gametest.py run connect eva` (see the top of that file), after `Scripts/setup-game.sh`
-on Linux. Add `--mods FreeIva,ModuleManager` for scenarios that need mods.
+on Linux. Add `--mods FreeIva,ModuleManager` for scenarios that need mods, or `--mods all` for those of the players (`mods.py` fetches what is missing).
+
+Speed: the scenarios `speed_*` print what a frame costs each player, how much garbage it makes, the traffic and the work of the server, then the same for each
+part of LMP. Only compare numbers from one run on one machine. `garbage` lists what KSP and the mods make. `tools/serverload` lets bots play on a server
+with many vessels for as long as you like.
 
 Rules that keep it fast:
 
