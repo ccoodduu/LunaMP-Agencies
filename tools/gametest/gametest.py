@@ -7806,7 +7806,7 @@ def three_watch(games):
 
 
 # The ready ships of the first missions: seats, and the m/s in a vacuum that a flight takes which is flown well (tools/craft/ships.py)
-# The Swift has the least to spare, 23 %, because the first launch pad carries no more than 18 t.
+# The Swift has the least to spare, 27 %, because the first launch pad carries no more than 18 t.
 READY_SHIPS = {"Grasshopper": (2, 0), "Skylark": (2, 1750), "Swift": (2, 3450), "Gannet": (2, 3800), "Nest": (5, 3450), "Stork": (2, 4900), "Crane": (3, 6060)}
 SOFT = 8  # m/s
 

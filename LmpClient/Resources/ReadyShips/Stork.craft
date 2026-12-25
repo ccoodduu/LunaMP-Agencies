@@ -144,11 +144,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = parachuteRadial_4290000256
-	link = parachuteRadial_4290000320
-	link = HeatShield1_4290000384
+	link = HeatShield1_4290000256
 	attN = top,mk1pod.v2_4290000064_0|0.6423756|0
-	attN = bottom,HeatShield1_4290000384_0|-0.4050379|0
+	attN = bottom,HeatShield1_4290000256_0|-0.4050379|0
 	EVENTS
 	{
 	}
@@ -270,6 +268,7 @@ PART
 	{
 		name = ModuleParachute
 		isEnabled = True
+		deployAltitude = 500
 	}
 	MODULE
 	{
@@ -289,121 +288,7 @@ PART
 }
 PART
 {
-	part = parachuteRadial_4290000256
-	partName = Part
-	persistentId = 0
-	pos = 0.504,13.95259,0
-	attPos = 0,0,0
-	attPos0 = 0.504,0,0
-	rot = -0.1020752,0.6997004,0.1020752,0.6997004
-	attRot = 0,0,0,1
-	attRot0 = -0.1020752,0.6997004,0.1020752,0.6997004
-	mir = 1,1,1
-	symMethod = Radial
-	autostrutMode = Off
-	rigidAttachment = False
-	istg = 0
-	resPri = 0
-	dstg = 0
-	sidx = 0
-	sqor = 0
-	sepI = -1
-	attm = 1
-	modCost = 0
-	modMass = 0
-	modSize = 0,0,0
-	sym = parachuteRadial_4290000320
-	srfN = srfAttach,mk1pod.v2_4290000128
-	EVENTS
-	{
-	}
-	ACTIONS
-	{
-	}
-	PARTDATA
-	{
-	}
-	MODULE
-	{
-		name = ModuleParachute
-		isEnabled = True
-	}
-	MODULE
-	{
-		name = ModuleTestSubject
-		isEnabled = True
-	}
-	MODULE
-	{
-		name = ModuleDragModifier
-		isEnabled = True
-	}
-	MODULE
-	{
-		name = ModuleDragModifier
-		isEnabled = True
-	}
-}
-PART
-{
-	part = parachuteRadial_4290000320
-	partName = Part
-	persistentId = 0
-	pos = -0.504,13.95259,-6.17222e-17
-	attPos = 0,0,0
-	attPos0 = -0.504,0,-6.17222e-17
-	rot = 0.1020752,0.6997004,0.1020752,-0.6997004
-	attRot = 0,0,0,1
-	attRot0 = 0.1020752,0.6997004,0.1020752,-0.6997004
-	mir = 1,1,1
-	symMethod = Radial
-	autostrutMode = Off
-	rigidAttachment = False
-	istg = 0
-	resPri = 0
-	dstg = 0
-	sidx = 1
-	sqor = 0
-	sepI = -1
-	attm = 1
-	modCost = 0
-	modMass = 0
-	modSize = 0,0,0
-	sym = parachuteRadial_4290000256
-	srfN = srfAttach,mk1pod.v2_4290000128
-	EVENTS
-	{
-	}
-	ACTIONS
-	{
-	}
-	PARTDATA
-	{
-	}
-	MODULE
-	{
-		name = ModuleParachute
-		isEnabled = True
-	}
-	MODULE
-	{
-		name = ModuleTestSubject
-		isEnabled = True
-	}
-	MODULE
-	{
-		name = ModuleDragModifier
-		isEnabled = True
-	}
-	MODULE
-	{
-		name = ModuleDragModifier
-		isEnabled = True
-	}
-}
-PART
-{
-	part = HeatShield1_4290000384
+	part = HeatShield1_4290000256
 	partName = Part
 	persistentId = 0
 	pos = 0,13.52555,0
@@ -426,9 +311,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = Decoupler.1_4290000448
+	link = Decoupler.1_4290000320
 	attN = top,mk1pod.v2_4290000128_0|0.022|0
-	attN = bottom,Decoupler.1_4290000448_0|-0.17|0
+	attN = bottom,Decoupler.1_4290000320_0|-0.17|0
 	EVENTS
 	{
 	}
@@ -471,7 +356,7 @@ PART
 }
 PART
 {
-	part = Decoupler.1_4290000448
+	part = Decoupler.1_4290000320
 	partName = Part
 	persistentId = 0
 	pos = 0,13.30555,0
@@ -494,9 +379,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = fuelTank_4290000512
-	attN = top,HeatShield1_4290000384_0|0.05|0
-	attN = bottom,fuelTank_4290000512_0|-0.05|0
+	link = fuelTank_4290000384
+	attN = top,HeatShield1_4290000256_0|0.05|0
+	attN = bottom,fuelTank_4290000384_0|-0.05|0
 	EVENTS
 	{
 	}
@@ -529,7 +414,7 @@ PART
 }
 PART
 {
-	part = fuelTank_4290000512
+	part = fuelTank_4290000384
 	partName = Part
 	persistentId = 0
 	pos = 0,12.27382,0
@@ -552,15 +437,15 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = batteryPack_4290000576
-	link = batteryPack_4290000640
+	link = batteryPack_4290000448
+	link = batteryPack_4290000512
+	link = solarPanels5_4290000576
+	link = solarPanels5_4290000640
 	link = solarPanels5_4290000704
 	link = solarPanels5_4290000768
-	link = solarPanels5_4290000832
-	link = solarPanels5_4290000896
-	link = fuelTank_4290000960
-	attN = top,Decoupler.1_4290000448_0|0.981725|0
-	attN = bottom,fuelTank_4290000960_0|-0.9125|0
+	link = fuelTank_4290000832
+	attN = top,Decoupler.1_4290000320_0|0.981725|0
+	attN = bottom,fuelTank_4290000832_0|-0.9125|0
 	EVENTS
 	{
 	}
@@ -578,7 +463,7 @@ PART
 }
 PART
 {
-	part = batteryPack_4290000576
+	part = batteryPack_4290000448
 	partName = Part
 	persistentId = 0
 	pos = 3.827021e-17,12.77382,-0.625
@@ -601,8 +486,8 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = batteryPack_4290000640
-	srfN = srfAttach,fuelTank_4290000512
+	sym = batteryPack_4290000512
+	srfN = srfAttach,fuelTank_4290000384
 	EVENTS
 	{
 	}
@@ -615,7 +500,7 @@ PART
 }
 PART
 {
-	part = batteryPack_4290000640
+	part = batteryPack_4290000512
 	partName = Part
 	persistentId = 0
 	pos = -1.148106e-16,12.77382,0.625
@@ -638,8 +523,8 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = batteryPack_4290000576
-	srfN = srfAttach,fuelTank_4290000512
+	sym = batteryPack_4290000448
+	srfN = srfAttach,fuelTank_4290000384
 	EVENTS
 	{
 	}
@@ -652,7 +537,7 @@ PART
 }
 PART
 {
-	part = solarPanels5_4290000704
+	part = solarPanels5_4290000576
 	partName = Part
 	persistentId = 0
 	pos = 0.4419417,12.27382,-0.4419417
@@ -675,10 +560,10 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
+	sym = solarPanels5_4290000640
+	sym = solarPanels5_4290000704
 	sym = solarPanels5_4290000768
-	sym = solarPanels5_4290000832
-	sym = solarPanels5_4290000896
-	srfN = srfAttach,fuelTank_4290000512
+	srfN = srfAttach,fuelTank_4290000384
 	EVENTS
 	{
 	}
@@ -696,7 +581,7 @@ PART
 }
 PART
 {
-	part = solarPanels5_4290000768
+	part = solarPanels5_4290000640
 	partName = Part
 	persistentId = 0
 	pos = -0.4419417,12.27382,-0.4419417
@@ -719,10 +604,10 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
+	sym = solarPanels5_4290000576
 	sym = solarPanels5_4290000704
-	sym = solarPanels5_4290000832
-	sym = solarPanels5_4290000896
-	srfN = srfAttach,fuelTank_4290000512
+	sym = solarPanels5_4290000768
+	srfN = srfAttach,fuelTank_4290000384
 	EVENTS
 	{
 	}
@@ -740,7 +625,7 @@ PART
 }
 PART
 {
-	part = solarPanels5_4290000832
+	part = solarPanels5_4290000704
 	partName = Part
 	persistentId = 0
 	pos = -0.4419417,12.27382,0.4419417
@@ -763,10 +648,10 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = solarPanels5_4290000704
+	sym = solarPanels5_4290000576
+	sym = solarPanels5_4290000640
 	sym = solarPanels5_4290000768
-	sym = solarPanels5_4290000896
-	srfN = srfAttach,fuelTank_4290000512
+	srfN = srfAttach,fuelTank_4290000384
 	EVENTS
 	{
 	}
@@ -784,7 +669,7 @@ PART
 }
 PART
 {
-	part = solarPanels5_4290000896
+	part = solarPanels5_4290000768
 	partName = Part
 	persistentId = 0
 	pos = 0.4419417,12.27382,0.4419417
@@ -807,10 +692,10 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
+	sym = solarPanels5_4290000576
+	sym = solarPanels5_4290000640
 	sym = solarPanels5_4290000704
-	sym = solarPanels5_4290000768
-	sym = solarPanels5_4290000832
-	srfN = srfAttach,fuelTank_4290000512
+	srfN = srfAttach,fuelTank_4290000384
 	EVENTS
 	{
 	}
@@ -828,7 +713,7 @@ PART
 }
 PART
 {
-	part = fuelTank_4290000960
+	part = fuelTank_4290000832
 	partName = Part
 	persistentId = 0
 	pos = 0,10.3796,0
@@ -851,9 +736,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = liquidEngine3.v2_4290001024
-	attN = top,fuelTank_4290000512_0|0.981725|0
-	attN = bottom,liquidEngine3.v2_4290001024_0|-0.9125|0
+	link = liquidEngine3.v2_4290000896
+	attN = top,fuelTank_4290000384_0|0.981725|0
+	attN = bottom,liquidEngine3.v2_4290000896_0|-0.9125|0
 	EVENTS
 	{
 	}
@@ -871,7 +756,7 @@ PART
 }
 PART
 {
-	part = liquidEngine3.v2_4290001024
+	part = liquidEngine3.v2_4290000896
 	partName = Part
 	persistentId = 0
 	pos = 0,9.467099,0
@@ -894,9 +779,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = Decoupler.1_4290001088
-	attN = top,fuelTank_4290000960_0|0|0
-	attN = bottom,Decoupler.1_4290001088_0|-0.83|0
+	link = Decoupler.1_4290000960
+	attN = top,fuelTank_4290000832_0|0|0
+	attN = bottom,Decoupler.1_4290000960_0|-0.83|0
 	EVENTS
 	{
 	}
@@ -944,7 +829,7 @@ PART
 }
 PART
 {
-	part = Decoupler.1_4290001088
+	part = Decoupler.1_4290000960
 	partName = Part
 	persistentId = 0
 	pos = 0,8.587099,0
@@ -967,9 +852,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = fuelTank_4290001152
-	attN = top,liquidEngine3.v2_4290001024_0|0.05|0
-	attN = bottom,fuelTank_4290001152_0|-0.05|0
+	link = fuelTank_4290001024
+	attN = top,liquidEngine3.v2_4290000896_0|0.05|0
+	attN = bottom,fuelTank_4290001024_0|-0.05|0
 	EVENTS
 	{
 	}
@@ -1002,7 +887,7 @@ PART
 }
 PART
 {
-	part = fuelTank_4290001152
+	part = fuelTank_4290001024
 	partName = Part
 	persistentId = 0
 	pos = 0,7.555374,0
@@ -1025,9 +910,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = fuelTank_4290001216
-	attN = top,Decoupler.1_4290001088_0|0.981725|0
-	attN = bottom,fuelTank_4290001216_0|-0.9125|0
+	link = fuelTank_4290001088
+	attN = top,Decoupler.1_4290000960_0|0.981725|0
+	attN = bottom,fuelTank_4290001088_0|-0.9125|0
 	EVENTS
 	{
 	}
@@ -1045,7 +930,7 @@ PART
 }
 PART
 {
-	part = fuelTank_4290001216
+	part = fuelTank_4290001088
 	partName = Part
 	persistentId = 0
 	pos = 0,5.661149,0
@@ -1068,9 +953,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = liquidEngine2.v2_4290001280
-	attN = top,fuelTank_4290001152_0|0.981725|0
-	attN = bottom,liquidEngine2.v2_4290001280_0|-0.9125|0
+	link = liquidEngine2.v2_4290001152
+	attN = top,fuelTank_4290001024_0|0.981725|0
+	attN = bottom,liquidEngine2.v2_4290001152_0|-0.9125|0
 	EVENTS
 	{
 	}
@@ -1088,7 +973,7 @@ PART
 }
 PART
 {
-	part = liquidEngine2.v2_4290001280
+	part = liquidEngine2.v2_4290001152
 	partName = Part
 	persistentId = 0
 	pos = 0,4.748649,0
@@ -1111,9 +996,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = Decoupler.1_4290001344
-	attN = top,fuelTank_4290001216_0|0|0
-	attN = bottom,Decoupler.1_4290001344_0|-1.63|0
+	link = Decoupler.1_4290001216
+	attN = top,fuelTank_4290001088_0|0|0
+	attN = bottom,Decoupler.1_4290001216_0|-1.63|0
 	EVENTS
 	{
 	}
@@ -1171,7 +1056,7 @@ PART
 }
 PART
 {
-	part = Decoupler.1_4290001344
+	part = Decoupler.1_4290001216
 	partName = Part
 	persistentId = 0
 	pos = 0,3.068649,0
@@ -1194,9 +1079,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = fuelTank_4290001408
-	attN = top,liquidEngine2.v2_4290001280_0|0.05|0
-	attN = bottom,fuelTank_4290001408_0|-0.05|0
+	link = fuelTank_4290001280
+	attN = top,liquidEngine2.v2_4290001152_0|0.05|0
+	attN = bottom,fuelTank_4290001280_0|-0.05|0
 	EVENTS
 	{
 	}
@@ -1229,7 +1114,7 @@ PART
 }
 PART
 {
-	part = fuelTank_4290001408
+	part = fuelTank_4290001280
 	partName = Part
 	persistentId = 0
 	pos = 0,2.036924,0
@@ -1252,8 +1137,98 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
+	link = fuelTank_4290001344
+	attN = top,Decoupler.1_4290001216_0|0.981725|0
+	attN = bottom,fuelTank_4290001344_0|-0.9125|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+	MODULE
+	{
+		name = ModulePartVariants
+		isEnabled = True
+	}
+}
+PART
+{
+	part = fuelTank_4290001344
+	partName = Part
+	persistentId = 0
+	pos = 0,0.1426986,0
+	attPos = 0,0,0
+	attPos0 = 0,-1.894225,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 3
+	resPri = 0
+	dstg = 3
+	sidx = -1
+	sqor = -1
+	sepI = 3
+	attm = 0
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = fuelTank_4290001408
+	attN = top,fuelTank_4290001280_0|0.981725|0
+	attN = bottom,fuelTank_4290001408_0|-0.9125|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+	MODULE
+	{
+		name = ModulePartVariants
+		isEnabled = True
+	}
+}
+PART
+{
+	part = fuelTank_4290001408
+	partName = Part
+	persistentId = 0
+	pos = 0,-1.751526,0
+	attPos = 0,0,0
+	attPos0 = 0,-1.894225,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 3
+	resPri = 0
+	dstg = 3
+	sidx = -1
+	sqor = -1
+	sepI = 3
+	attm = 0
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
 	link = fuelTank_4290001472
-	attN = top,Decoupler.1_4290001344_0|0.981725|0
+	link = radialDecoupler_4290001920
+	link = radialDecoupler_4290001984
+	link = radialDecoupler_4290002048
+	link = radialDecoupler_4290002112
+	attN = top,fuelTank_4290001344_0|0.981725|0
 	attN = bottom,fuelTank_4290001472_0|-0.9125|0
 	EVENTS
 	{
@@ -1275,7 +1250,7 @@ PART
 	part = fuelTank_4290001472
 	partName = Part
 	persistentId = 0
-	pos = 0,0.1426986,0
+	pos = 0,-3.645751,0
 	attPos = 0,0,0
 	attPos0 = 0,-1.894225,0
 	rot = 0,0,0,1
@@ -1318,96 +1293,6 @@ PART
 	part = fuelTank_4290001536
 	partName = Part
 	persistentId = 0
-	pos = 0,-1.751526,0
-	attPos = 0,0,0
-	attPos0 = 0,-1.894225,0
-	rot = 0,0,0,1
-	attRot = 0,0,0,1
-	attRot0 = 0,0,0,1
-	mir = 1,1,1
-	symMethod = Radial
-	autostrutMode = Off
-	rigidAttachment = False
-	istg = 3
-	resPri = 0
-	dstg = 3
-	sidx = -1
-	sqor = -1
-	sepI = 3
-	attm = 0
-	modCost = 0
-	modMass = 0
-	modSize = 0,0,0
-	link = fuelTank_4290001600
-	link = radialDecoupler_4290002048
-	link = radialDecoupler_4290002112
-	link = radialDecoupler_4290002176
-	link = radialDecoupler_4290002240
-	attN = top,fuelTank_4290001472_0|0.981725|0
-	attN = bottom,fuelTank_4290001600_0|-0.9125|0
-	EVENTS
-	{
-	}
-	ACTIONS
-	{
-	}
-	PARTDATA
-	{
-	}
-	MODULE
-	{
-		name = ModulePartVariants
-		isEnabled = True
-	}
-}
-PART
-{
-	part = fuelTank_4290001600
-	partName = Part
-	persistentId = 0
-	pos = 0,-3.645751,0
-	attPos = 0,0,0
-	attPos0 = 0,-1.894225,0
-	rot = 0,0,0,1
-	attRot = 0,0,0,1
-	attRot0 = 0,0,0,1
-	mir = 1,1,1
-	symMethod = Radial
-	autostrutMode = Off
-	rigidAttachment = False
-	istg = 3
-	resPri = 0
-	dstg = 3
-	sidx = -1
-	sqor = -1
-	sepI = 3
-	attm = 0
-	modCost = 0
-	modMass = 0
-	modSize = 0,0,0
-	link = fuelTank_4290001664
-	attN = top,fuelTank_4290001536_0|0.981725|0
-	attN = bottom,fuelTank_4290001664_0|-0.9125|0
-	EVENTS
-	{
-	}
-	ACTIONS
-	{
-	}
-	PARTDATA
-	{
-	}
-	MODULE
-	{
-		name = ModulePartVariants
-		isEnabled = True
-	}
-}
-PART
-{
-	part = fuelTank_4290001664
-	partName = Part
-	persistentId = 0
 	pos = 0,-5.539976,0
 	attPos = 0,0,0
 	attPos0 = 0,-1.894225,0
@@ -1428,13 +1313,13 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = liquidEngine2.v2_4290001728
+	link = liquidEngine2.v2_4290001600
+	link = R8winglet_4290001664
+	link = R8winglet_4290001728
 	link = R8winglet_4290001792
 	link = R8winglet_4290001856
-	link = R8winglet_4290001920
-	link = R8winglet_4290001984
-	attN = top,fuelTank_4290001600_0|0.981725|0
-	attN = bottom,liquidEngine2.v2_4290001728_0|-0.9125|0
+	attN = top,fuelTank_4290001472_0|0.981725|0
+	attN = bottom,liquidEngine2.v2_4290001600_0|-0.9125|0
 	EVENTS
 	{
 	}
@@ -1452,7 +1337,7 @@ PART
 }
 PART
 {
-	part = liquidEngine2.v2_4290001728
+	part = liquidEngine2.v2_4290001600
 	partName = Part
 	persistentId = 0
 	pos = 0,-6.452476,0
@@ -1475,7 +1360,7 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	attN = top,fuelTank_4290001664_0|0|0
+	attN = top,fuelTank_4290001536_0|0|0
 	EVENTS
 	{
 	}
@@ -1533,7 +1418,7 @@ PART
 }
 PART
 {
-	part = R8winglet_4290001792
+	part = R8winglet_4290001664
 	partName = Part
 	persistentId = 0
 	pos = 0.8241338,-6.214708,-0.8241338
@@ -1556,10 +1441,10 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
+	sym = R8winglet_4290001728
+	sym = R8winglet_4290001792
 	sym = R8winglet_4290001856
-	sym = R8winglet_4290001920
-	sym = R8winglet_4290001984
-	srfN = srfAttach,fuelTank_4290001664
+	srfN = srfAttach,fuelTank_4290001536
 	EVENTS
 	{
 	}
@@ -1577,7 +1462,7 @@ PART
 }
 PART
 {
-	part = R8winglet_4290001856
+	part = R8winglet_4290001728
 	partName = Part
 	persistentId = 0
 	pos = -0.8241338,-6.214708,-0.8241338
@@ -1600,10 +1485,10 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
+	sym = R8winglet_4290001664
 	sym = R8winglet_4290001792
-	sym = R8winglet_4290001920
-	sym = R8winglet_4290001984
-	srfN = srfAttach,fuelTank_4290001664
+	sym = R8winglet_4290001856
+	srfN = srfAttach,fuelTank_4290001536
 	EVENTS
 	{
 	}
@@ -1621,7 +1506,7 @@ PART
 }
 PART
 {
-	part = R8winglet_4290001920
+	part = R8winglet_4290001792
 	partName = Part
 	persistentId = 0
 	pos = -0.8241338,-6.214708,0.8241338
@@ -1644,10 +1529,10 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = R8winglet_4290001792
+	sym = R8winglet_4290001664
+	sym = R8winglet_4290001728
 	sym = R8winglet_4290001856
-	sym = R8winglet_4290001984
-	srfN = srfAttach,fuelTank_4290001664
+	srfN = srfAttach,fuelTank_4290001536
 	EVENTS
 	{
 	}
@@ -1665,7 +1550,7 @@ PART
 }
 PART
 {
-	part = R8winglet_4290001984
+	part = R8winglet_4290001856
 	partName = Part
 	persistentId = 0
 	pos = 0.8241338,-6.214708,0.8241338
@@ -1688,10 +1573,10 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
+	sym = R8winglet_4290001664
+	sym = R8winglet_4290001728
 	sym = R8winglet_4290001792
-	sym = R8winglet_4290001856
-	sym = R8winglet_4290001920
-	srfN = srfAttach,fuelTank_4290001664
+	srfN = srfAttach,fuelTank_4290001536
 	EVENTS
 	{
 	}
@@ -1709,12 +1594,12 @@ PART
 }
 PART
 {
-	part = radialDecoupler_4290002048
+	part = radialDecoupler_4290001920
 	partName = Part
 	persistentId = 0
-	pos = 0.635,-1.751526,1.224647e-18
+	pos = 0.635,-2.451526,1.224647e-18
 	attPos = 0,0,0
-	attPos0 = 0.635,0,1.224647e-18
+	attPos0 = 0.635,-0.7,1.224647e-18
 	rot = 0,1,0,6.123234e-17
 	attRot = 0,0,0,1
 	attRot0 = 0,1,0,6.123234e-17
@@ -1732,11 +1617,121 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = solidBooster1-1_4290002304
+	link = solidBooster1-1_4290002176
+	sym = radialDecoupler_4290001984
+	sym = radialDecoupler_4290002048
 	sym = radialDecoupler_4290002112
-	sym = radialDecoupler_4290002176
-	sym = radialDecoupler_4290002240
-	srfN = srfAttach,fuelTank_4290001536
+	srfN = srfAttach,fuelTank_4290001408
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+	MODULE
+	{
+		name = ModuleAnchoredDecoupler
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleToggleCrossfeed
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleTestSubject
+		isEnabled = True
+	}
+}
+PART
+{
+	part = radialDecoupler_4290001984
+	partName = Part
+	persistentId = 0
+	pos = 4.000494e-17,-2.451526,-0.635
+	attPos = 0,0,0
+	attPos0 = 4.000494e-17,-0.7,-0.635
+	rot = 0,0.7071068,0,-0.7071068
+	attRot = 0,0,0,1
+	attRot0 = 0,0.7071068,0,-0.7071068
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 4
+	resPri = 0
+	dstg = 4
+	sidx = 0
+	sqor = 4
+	sepI = 4
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = solidBooster1-1_4290002240
+	sym = radialDecoupler_4290001920
+	sym = radialDecoupler_4290002048
+	sym = radialDecoupler_4290002112
+	srfN = srfAttach,fuelTank_4290001408
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+	MODULE
+	{
+		name = ModuleAnchoredDecoupler
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleToggleCrossfeed
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleTestSubject
+		isEnabled = True
+	}
+}
+PART
+{
+	part = radialDecoupler_4290002048
+	partName = Part
+	persistentId = 0
+	pos = -0.635,-2.451526,-7.898972e-17
+	attPos = 0,0,0
+	attPos0 = -0.635,-0.7,-7.898972e-17
+	rot = 0,1.224647e-16,0,-1
+	attRot = 0,0,0,1
+	attRot0 = 0,1.224647e-16,0,-1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 4
+	resPri = 0
+	dstg = 4
+	sidx = 0
+	sqor = 4
+	sepI = 4
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = solidBooster1-1_4290002304
+	sym = radialDecoupler_4290001920
+	sym = radialDecoupler_4290001984
+	sym = radialDecoupler_4290002112
+	srfN = srfAttach,fuelTank_4290001408
 	EVENTS
 	{
 	}
@@ -1767,119 +1762,9 @@ PART
 	part = radialDecoupler_4290002112
 	partName = Part
 	persistentId = 0
-	pos = 4.000494e-17,-1.751526,-0.635
+	pos = -1.165454e-16,-2.451526,0.635
 	attPos = 0,0,0
-	attPos0 = 4.000494e-17,0,-0.635
-	rot = 0,0.7071068,0,-0.7071068
-	attRot = 0,0,0,1
-	attRot0 = 0,0.7071068,0,-0.7071068
-	mir = 1,1,1
-	symMethod = Radial
-	autostrutMode = Off
-	rigidAttachment = False
-	istg = 4
-	resPri = 0
-	dstg = 4
-	sidx = 0
-	sqor = 4
-	sepI = 4
-	attm = 1
-	modCost = 0
-	modMass = 0
-	modSize = 0,0,0
-	link = solidBooster1-1_4290002368
-	sym = radialDecoupler_4290002048
-	sym = radialDecoupler_4290002176
-	sym = radialDecoupler_4290002240
-	srfN = srfAttach,fuelTank_4290001536
-	EVENTS
-	{
-	}
-	ACTIONS
-	{
-	}
-	PARTDATA
-	{
-	}
-	MODULE
-	{
-		name = ModuleAnchoredDecoupler
-		isEnabled = True
-	}
-	MODULE
-	{
-		name = ModuleToggleCrossfeed
-		isEnabled = True
-	}
-	MODULE
-	{
-		name = ModuleTestSubject
-		isEnabled = True
-	}
-}
-PART
-{
-	part = radialDecoupler_4290002176
-	partName = Part
-	persistentId = 0
-	pos = -0.635,-1.751526,-7.898972e-17
-	attPos = 0,0,0
-	attPos0 = -0.635,0,-7.898972e-17
-	rot = 0,1.224647e-16,0,-1
-	attRot = 0,0,0,1
-	attRot0 = 0,1.224647e-16,0,-1
-	mir = 1,1,1
-	symMethod = Radial
-	autostrutMode = Off
-	rigidAttachment = False
-	istg = 4
-	resPri = 0
-	dstg = 4
-	sidx = 0
-	sqor = 4
-	sepI = 4
-	attm = 1
-	modCost = 0
-	modMass = 0
-	modSize = 0,0,0
-	link = solidBooster1-1_4290002432
-	sym = radialDecoupler_4290002048
-	sym = radialDecoupler_4290002112
-	sym = radialDecoupler_4290002240
-	srfN = srfAttach,fuelTank_4290001536
-	EVENTS
-	{
-	}
-	ACTIONS
-	{
-	}
-	PARTDATA
-	{
-	}
-	MODULE
-	{
-		name = ModuleAnchoredDecoupler
-		isEnabled = True
-	}
-	MODULE
-	{
-		name = ModuleToggleCrossfeed
-		isEnabled = True
-	}
-	MODULE
-	{
-		name = ModuleTestSubject
-		isEnabled = True
-	}
-}
-PART
-{
-	part = radialDecoupler_4290002240
-	partName = Part
-	persistentId = 0
-	pos = -1.165454e-16,-1.751526,0.635
-	attPos = 0,0,0
-	attPos0 = -1.165454e-16,0,0.635
+	attPos0 = -1.165454e-16,-0.7,0.635
 	rot = 0,-0.7071068,0,-0.7071068
 	attRot = 0,0,0,1
 	attRot0 = 0,-0.7071068,0,-0.7071068
@@ -1897,11 +1782,11 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = solidBooster1-1_4290002496
+	link = solidBooster1-1_4290002368
+	sym = radialDecoupler_4290001920
+	sym = radialDecoupler_4290001984
 	sym = radialDecoupler_4290002048
-	sym = radialDecoupler_4290002112
-	sym = radialDecoupler_4290002176
-	srfN = srfAttach,fuelTank_4290001536
+	srfN = srfAttach,fuelTank_4290001408
 	EVENTS
 	{
 	}
@@ -1929,12 +1814,12 @@ PART
 }
 PART
 {
-	part = solidBooster1-1_4290002304
+	part = solidBooster1-1_4290002176
 	partName = Part
 	persistentId = 0
-	pos = 1.431,-2.751526,9.870653e-17
+	pos = 1.431,-2.651526,9.870653e-17
 	attPos = 0,0,0
-	attPos0 = -0.796,-1,0
+	attPos0 = -0.796,-0.2,0
 	rot = 0,0.7071068,0,0.7071068
 	attRot = 0,0,0,1
 	attRot0 = 0,-0.7071068,0,0.7071068
@@ -1952,10 +1837,132 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = noseCone_4290002560
+	link = noseCone_4290002432
+	sym = solidBooster1-1_4290002240
+	sym = solidBooster1-1_4290002304
 	sym = solidBooster1-1_4290002368
-	sym = solidBooster1-1_4290002432
-	sym = solidBooster1-1_4290002496
+	srfN = srfAttach,radialDecoupler_4290001920
+	attN = top,noseCone_4290002432_0|3.92|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+	MODULE
+	{
+		name = ModuleEngines
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = FXModuleAnimateThrottle
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleTestSubject
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleSurfaceFX
+		isEnabled = True
+	}
+}
+PART
+{
+	part = solidBooster1-1_4290002240
+	partName = Part
+	persistentId = 0
+	pos = 2.620495e-16,-2.651526,-1.431
+	attPos = 0,0,0
+	attPos0 = -0.796,-0.2,0
+	rot = 0,1,0,5.551115e-17
+	attRot = 0,0,0,1
+	attRot0 = 0,-0.7071068,0,0.7071068
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 5
+	resPri = 0
+	dstg = 4
+	sidx = 0
+	sqor = 5
+	sepI = 4
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = noseCone_4290002496
+	sym = solidBooster1-1_4290002176
+	sym = solidBooster1-1_4290002304
+	sym = solidBooster1-1_4290002368
+	srfN = srfAttach,radialDecoupler_4290001984
+	attN = top,noseCone_4290002496_0|3.92|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+	MODULE
+	{
+		name = ModuleEngines
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = FXModuleAnimateThrottle
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleTestSubject
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleSurfaceFX
+		isEnabled = True
+	}
+}
+PART
+{
+	part = solidBooster1-1_4290002304
+	partName = Part
+	persistentId = 0
+	pos = -1.431,-2.651526,-2.739535e-16
+	attPos = 0,0,0
+	attPos0 = -0.796,-0.2,0
+	rot = 0,0.7071068,0,-0.7071068
+	attRot = 0,0,0,1
+	attRot0 = 0,-0.7071068,0,0.7071068
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 5
+	resPri = 0
+	dstg = 4
+	sidx = 0
+	sqor = 5
+	sepI = 4
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = noseCone_4290002560
+	sym = solidBooster1-1_4290002176
+	sym = solidBooster1-1_4290002240
+	sym = solidBooster1-1_4290002368
 	srfN = srfAttach,radialDecoupler_4290002048
 	attN = top,noseCone_4290002560_0|3.92|0
 	EVENTS
@@ -1993,10 +2000,10 @@ PART
 	part = solidBooster1-1_4290002368
 	partName = Part
 	persistentId = 0
-	pos = 2.620495e-16,-2.751526,-1.431
+	pos = -2.275677e-16,-2.651526,1.431
 	attPos = 0,0,0
-	attPos0 = -0.796,-1,0
-	rot = 0,1,0,5.551115e-17
+	attPos0 = -0.796,-0.2,0
+	rot = 0,1.665335e-16,0,-1
 	attRot = 0,0,0,1
 	attRot0 = 0,-0.7071068,0,0.7071068
 	mir = 1,1,1
@@ -2006,7 +2013,7 @@ PART
 	istg = 5
 	resPri = 0
 	dstg = 4
-	sidx = 0
+	sidx = 1
 	sqor = 5
 	sepI = 4
 	attm = 1
@@ -2014,9 +2021,9 @@ PART
 	modMass = 0
 	modSize = 0,0,0
 	link = noseCone_4290002624
+	sym = solidBooster1-1_4290002176
+	sym = solidBooster1-1_4290002240
 	sym = solidBooster1-1_4290002304
-	sym = solidBooster1-1_4290002432
-	sym = solidBooster1-1_4290002496
 	srfN = srfAttach,radialDecoupler_4290002112
 	attN = top,noseCone_4290002624_0|3.92|0
 	EVENTS
@@ -2051,132 +2058,10 @@ PART
 }
 PART
 {
-	part = solidBooster1-1_4290002432
+	part = noseCone_4290002432
 	partName = Part
 	persistentId = 0
-	pos = -1.431,-2.751526,-2.739535e-16
-	attPos = 0,0,0
-	attPos0 = -0.796,-1,0
-	rot = 0,0.7071068,0,-0.7071068
-	attRot = 0,0,0,1
-	attRot0 = 0,-0.7071068,0,0.7071068
-	mir = 1,1,1
-	symMethod = Radial
-	autostrutMode = Off
-	rigidAttachment = False
-	istg = 5
-	resPri = 0
-	dstg = 4
-	sidx = 0
-	sqor = 5
-	sepI = 4
-	attm = 1
-	modCost = 0
-	modMass = 0
-	modSize = 0,0,0
-	link = noseCone_4290002688
-	sym = solidBooster1-1_4290002304
-	sym = solidBooster1-1_4290002368
-	sym = solidBooster1-1_4290002496
-	srfN = srfAttach,radialDecoupler_4290002176
-	attN = top,noseCone_4290002688_0|3.92|0
-	EVENTS
-	{
-	}
-	ACTIONS
-	{
-	}
-	PARTDATA
-	{
-	}
-	MODULE
-	{
-		name = ModuleEngines
-		isEnabled = True
-	}
-	MODULE
-	{
-		name = FXModuleAnimateThrottle
-		isEnabled = True
-	}
-	MODULE
-	{
-		name = ModuleTestSubject
-		isEnabled = True
-	}
-	MODULE
-	{
-		name = ModuleSurfaceFX
-		isEnabled = True
-	}
-}
-PART
-{
-	part = solidBooster1-1_4290002496
-	partName = Part
-	persistentId = 0
-	pos = -2.275677e-16,-2.751526,1.431
-	attPos = 0,0,0
-	attPos0 = -0.796,-1,0
-	rot = 0,1.665335e-16,0,-1
-	attRot = 0,0,0,1
-	attRot0 = 0,-0.7071068,0,0.7071068
-	mir = 1,1,1
-	symMethod = Radial
-	autostrutMode = Off
-	rigidAttachment = False
-	istg = 5
-	resPri = 0
-	dstg = 4
-	sidx = 1
-	sqor = 5
-	sepI = 4
-	attm = 1
-	modCost = 0
-	modMass = 0
-	modSize = 0,0,0
-	link = noseCone_4290002752
-	sym = solidBooster1-1_4290002304
-	sym = solidBooster1-1_4290002368
-	sym = solidBooster1-1_4290002432
-	srfN = srfAttach,radialDecoupler_4290002240
-	attN = top,noseCone_4290002752_0|3.92|0
-	EVENTS
-	{
-	}
-	ACTIONS
-	{
-	}
-	PARTDATA
-	{
-	}
-	MODULE
-	{
-		name = ModuleEngines
-		isEnabled = True
-	}
-	MODULE
-	{
-		name = FXModuleAnimateThrottle
-		isEnabled = True
-	}
-	MODULE
-	{
-		name = ModuleTestSubject
-		isEnabled = True
-	}
-	MODULE
-	{
-		name = ModuleSurfaceFX
-		isEnabled = True
-	}
-}
-PART
-{
-	part = noseCone_4290002560
-	partName = Part
-	persistentId = 0
-	pos = 1.431,1.168474,9.870653e-17
+	pos = 1.431,1.268474,9.870653e-17
 	attPos = 0,0,0
 	attPos0 = 0,3.92,0
 	rot = 0,0.7071068,0,0.7071068
@@ -2196,9 +2081,97 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
+	sym = noseCone_4290002496
+	sym = noseCone_4290002560
 	sym = noseCone_4290002624
-	sym = noseCone_4290002688
-	sym = noseCone_4290002752
+	attN = bottom01,solidBooster1-1_4290002176_0|0|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+	MODULE
+	{
+		name = ModulePartVariants
+		isEnabled = True
+	}
+}
+PART
+{
+	part = noseCone_4290002496
+	partName = Part
+	persistentId = 0
+	pos = 2.620495e-16,1.268474,-1.431
+	attPos = 0,0,0
+	attPos0 = 0,3.92,0
+	rot = 0,1,0,5.551115e-17
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 4
+	resPri = 0
+	dstg = 4
+	sidx = -1
+	sqor = -1
+	sepI = 4
+	attm = 0
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = noseCone_4290002432
+	sym = noseCone_4290002560
+	sym = noseCone_4290002624
+	attN = bottom01,solidBooster1-1_4290002240_0|0|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+	MODULE
+	{
+		name = ModulePartVariants
+		isEnabled = True
+	}
+}
+PART
+{
+	part = noseCone_4290002560
+	partName = Part
+	persistentId = 0
+	pos = -1.431,1.268474,-2.739535e-16
+	attPos = 0,0,0
+	attPos0 = 0,3.92,0
+	rot = 0,0.7071068,0,-0.7071068
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 4
+	resPri = 0
+	dstg = 4
+	sidx = -1
+	sqor = -1
+	sepI = 4
+	attm = 0
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = noseCone_4290002432
+	sym = noseCone_4290002496
+	sym = noseCone_4290002624
 	attN = bottom01,solidBooster1-1_4290002304_0|0|0
 	EVENTS
 	{
@@ -2220,95 +2193,7 @@ PART
 	part = noseCone_4290002624
 	partName = Part
 	persistentId = 0
-	pos = 2.620495e-16,1.168474,-1.431
-	attPos = 0,0,0
-	attPos0 = 0,3.92,0
-	rot = 0,1,0,5.551115e-17
-	attRot = 0,0,0,1
-	attRot0 = 0,0,0,1
-	mir = 1,1,1
-	symMethod = Radial
-	autostrutMode = Off
-	rigidAttachment = False
-	istg = 4
-	resPri = 0
-	dstg = 4
-	sidx = -1
-	sqor = -1
-	sepI = 4
-	attm = 0
-	modCost = 0
-	modMass = 0
-	modSize = 0,0,0
-	sym = noseCone_4290002560
-	sym = noseCone_4290002688
-	sym = noseCone_4290002752
-	attN = bottom01,solidBooster1-1_4290002368_0|0|0
-	EVENTS
-	{
-	}
-	ACTIONS
-	{
-	}
-	PARTDATA
-	{
-	}
-	MODULE
-	{
-		name = ModulePartVariants
-		isEnabled = True
-	}
-}
-PART
-{
-	part = noseCone_4290002688
-	partName = Part
-	persistentId = 0
-	pos = -1.431,1.168474,-2.739535e-16
-	attPos = 0,0,0
-	attPos0 = 0,3.92,0
-	rot = 0,0.7071068,0,-0.7071068
-	attRot = 0,0,0,1
-	attRot0 = 0,0,0,1
-	mir = 1,1,1
-	symMethod = Radial
-	autostrutMode = Off
-	rigidAttachment = False
-	istg = 4
-	resPri = 0
-	dstg = 4
-	sidx = -1
-	sqor = -1
-	sepI = 4
-	attm = 0
-	modCost = 0
-	modMass = 0
-	modSize = 0,0,0
-	sym = noseCone_4290002560
-	sym = noseCone_4290002624
-	sym = noseCone_4290002752
-	attN = bottom01,solidBooster1-1_4290002432_0|0|0
-	EVENTS
-	{
-	}
-	ACTIONS
-	{
-	}
-	PARTDATA
-	{
-	}
-	MODULE
-	{
-		name = ModulePartVariants
-		isEnabled = True
-	}
-}
-PART
-{
-	part = noseCone_4290002752
-	partName = Part
-	persistentId = 0
-	pos = -2.275677e-16,1.168474,1.431
+	pos = -2.275677e-16,1.268474,1.431
 	attPos = 0,0,0
 	attPos0 = 0,3.92,0
 	rot = 0,1.665335e-16,0,-1
@@ -2328,10 +2213,10 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
+	sym = noseCone_4290002432
+	sym = noseCone_4290002496
 	sym = noseCone_4290002560
-	sym = noseCone_4290002624
-	sym = noseCone_4290002688
-	attN = bottom01,solidBooster1-1_4290002496_0|0|0
+	attN = bottom01,solidBooster1-1_4290002368_0|0|0
 	EVENTS
 	{
 	}

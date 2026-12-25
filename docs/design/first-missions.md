@@ -32,16 +32,17 @@ Seven craft, made by us from stock parts without a DLC, with seats for two. KSP'
 
 | Ship | For | Tons, parts | m/s, and more than needed | Science for the technologies |
 |---|---|---|---|---|
-| Grasshopper | hop | 4.5, 10 | 910 | 25 |
-| Skylark | space | 9.5, 17 | 2350, 34 % | 45 |
-| Swift | orbit, walk in space | 17.5, 25 | 4230, 23 % | 108 |
-| Gannet | docking, visits to the station | 36.4, 37 | 5220, 37 % | 468 |
+| Grasshopper | hop | 4.3, 8 | 970, 8 km high | 5 |
+| Skylark | space | 9.3, 15 | 2430, 39 % | 45 |
+| Swift | orbit, walk in space | 17.3, 23 | 4380, 27 % | 108 |
+| Gannet | docking, visits to the station | 36.2, 35 | 5340, 41 % | 468 |
 | Nest | station | 34.3, 32 | 4630, 34 % | 423 |
-| Stork | around the Mun | 57.3, 43 | 6370, 30 % | 288 |
-| Crane | Mun landing | 131.3, 41 | 7850, 29 % | 1263 |
+| Stork | around the Mun | 57.1, 41 | 6530, 33 % | 288 |
+| Crane | Mun landing | 131.1, 39 | 7940, 31 % | 1263 |
 
 The first three stay below the limits of the first launch pad and VAB (18 t, 30 parts, 20 m), and the others need the second ones (140 t, 255 parts).
-That limit is why the Swift has less to spare than the others. Except for the small Grasshopper each has an engine at the bottom whose nozzle turns: the pods alone cannot turn a ship of this size.
+That limit is why the Swift has less to spare than the others. Except for the small Grasshopper each has an engine at the bottom whose nozzle turns: the pods alone cannot turn a ship of this size. One parachute is
+enough for two pods, and it is fully open at 500 m, so that nobody hangs in the air for minutes.
 `tools/craft/ships.py` puts them together from a list of parts. It reads the places of the nodes from the player's KSP and writes the files in `LmpClient/Resources/ReadyShips`. They lie in
 `GameData/LunaMultiplayer/ReadyShips`, and nothing gets into a save before somebody saves or launches one. KSP takes the type of a vessel from a part with a name, so a cabin of the Nest has one.
 

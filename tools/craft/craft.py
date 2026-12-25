@@ -231,7 +231,9 @@ class Craft:
             # KSP prepares a module only when it has a node here. Without one a docking port never finds another.
             for module in p.part.modules:
                 if (module_name := value(module, "name")) in self.saved_modules:
-                    lines += ["\tMODULE", "\t{", f"\t\tname = {module_name}", "\t\tisEnabled = True", "\t}"]
+                    # Fully open at 1000 m a pod would hang there for minutes.
+                    settings = ["\t\tdeployAltitude = 500"] if module_name == "ModuleParachute" else []
+                    lines += ["\tMODULE", "\t{", f"\t\tname = {module_name}", "\t\tisEnabled = True", *settings, "\t}"]
             if p.names:  # KSP takes the type of a vessel from here, and not from the head of the file
                 lines += ["\tVESSELNAMING", "\t{", f"\t\tname = {self.name}", f"\t\ttype = {p.names}", "\t\tpriority = 10", "\t}"]
             for resource, amount in (p.fuel or {}).items():

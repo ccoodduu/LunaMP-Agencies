@@ -16,15 +16,14 @@ SPACE, ORBIT, MEET, MUN = 1750, 3450, 350, 1450
 LAND_ON_MUN = 1160
 
 
-def pods(craft, chutes_on_top=True):
-    """Two pods above each other, a seat for each player, and the chutes for both."""
+def pods(craft, chute_on_top=True):
+    """Two pods above each other, a seat for each player. One parachute is enough for both: with three they came down at 2 m/s."""
     upper = craft.root("mk1pod.v2")
     lower = upper.under("mk1pod.v2")
-    if chutes_on_top:
+    if chute_on_top:
         upper.on("top", "parachuteSingle", "bottom", 0)
     else:
-        upper.around("parachuteRadial", 2, 0.0, 0.504, 0, 0, POD_LEANS)
-    lower.around("parachuteRadial", 2, 0.0, 0.504, 0, 0, POD_LEANS)
+        lower.around("parachuteRadial", 2, 0.0, 0.504, 0, 0, POD_LEANS)
     return upper, lower
 
 
@@ -41,7 +40,8 @@ def without_monopropellant(*pods):
 
 
 def boosters(tank, name, count, height, hangs, ignite, drop, decoupler="radialDecoupler", radius=0.625, first=0.0, cone="noseCone"):
-    """Solid boosters beside a tank, each on a decoupler. They cannot steer, so the engine between them has to."""
+    """Solid boosters beside a tank, each on a decoupler. They cannot steer, so the engine between them has to. The decoupler has to push near their middle,
+    `hangs` below it, or they turn and hit the rocket."""
     held = tank.around(decoupler, count, height, radius, first, drop)
     group = Group(d.beside(name, hangs, ignite) for d in held)
     for b in group:
@@ -89,7 +89,7 @@ def gannet(craft):
     tank = row(tank.under("fuelTank").under("liquidEngine3.v2", 2).under("Decoupler.1", 2), "fuelTank", 5)
     tank.under("liquidEngine2.v2", 4)
     tank.around("R8winglet", 4, -0.5, 0.625, 45)
-    boosters(tank.parent, "solidBooster1-1", 2, 0.4, 0.4, 4, 3)
+    boosters(tank.parent, "solidBooster1-1", 2, 0.2, 0.2, 4, 3)
     return ORBIT + MEET
 
 
@@ -104,7 +104,7 @@ def nest(craft):
     tank = row(tank.under("liquidEngine3.v2", 1).under("Decoupler.1", 1), "fuelTank", 5)
     tank.under("liquidEngine2.v2", 3)
     tank.around("R8winglet", 4, -0.5, 0.625, 45)
-    boosters(tank.parent, "solidBooster1-1", 2, 0.4, 1.5, 3, 2)
+    boosters(tank.parent, "solidBooster1-1", 2, -0.6, 0.2, 3, 2)
     return ORBIT
 
 
@@ -118,14 +118,13 @@ def stork(craft):
     tank = row(tank.under("liquidEngine2.v2", 3).under("Decoupler.1", 3), "fuelTank", 5)
     tank.under("liquidEngine2.v2", 5)
     tank.around("R8winglet", 4, -0.5, 0.625, 45)
-    boosters(tank.parent.parent, "solidBooster1-1", 4, 0.0, 1.0, 5, 4)
+    boosters(tank.parent.parent, "solidBooster1-1", 4, -0.7, 0.2, 5, 4)
     return ORBIT + MUN
 
 
 def crane(craft):
     pod = craft.root("mk1-3pod")
     pod.on("top", "parachuteLarge", "bottom", 0)
-    pod.around("parachuteRadial", 2, 0.6, 0.87, 45, 0, 30)
     shield = pod.under("HeatShield2")
     shield.fuel = {"Ablator": 200.0}
     decoupler = shield.under("Decoupler.2", 1)
@@ -142,7 +141,7 @@ def crane(craft):
     tank = row(tank.under("liquidEngine2-2.v2", 3).under("Decoupler.2", 3), "Rockomax32.BW", 2).under("Rockomax16.BW")
     tank.under("engineLargeSkipper.v2", 5)
     tank.around("R8winglet", 4, -1.2, 1.25, 45)
-    boosters(tank.parent.parent, "MassiveBooster", 2, -1.5, 4.0, 5, 4, "radialDecoupler1-2", 1.25, cone="pointyNoseConeA")
+    boosters(tank.parent, "MassiveBooster", 2, -1.5, 0.2, 5, 4, "radialDecoupler1-2", 1.25, cone="pointyNoseConeA")
     return ORBIT + MUN + LAND_ON_MUN
 
 

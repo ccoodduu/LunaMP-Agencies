@@ -16,7 +16,7 @@ namespace LmpTestHarness
         private static Task _task;
         private static string _then;
         private static double _target;
-        private static bool _leans;
+        private static bool _leans, _hasLeant, _follows;
         private static bool _stopsEngine;
         private static bool _steersHome;
         private static float _stagedAt, _brokeAt;
@@ -50,6 +50,7 @@ namespace LmpTestHarness
                 case "up":
                 case "orbit":
                     _leans = args[0] == "orbit";
+                    _hasLeant = _follows = false;
                     _stopsEngine = args.Length < 3;
                     _task = Task.Ascend;
                     if (_leans) _then = "circle";
@@ -140,10 +141,7 @@ namespace LmpTestHarness
 
         private static void Ascend()
         {
-            var height = Body.atmosphere ? Ship.altitude : Ship.heightFromTerrain;
-            var angle = !_leans ? 0 : Body.atmosphere ? Mathf.Lerp(0, 45, Mathf.InverseLerp(1000, 10000, (float)height)) + Mathf.Lerp(0, 38, Mathf.InverseLerp(10000, 40000, (float)height))
-                : Mathf.Lerp(0, 80, Mathf.InverseLerp(200, 2000, (float)height));
-            Hold(Direction(angle));
+            Hold(!_leans ? Direction(0) : Body.atmosphere ? TurnInTheAir() : Direction(Mathf.Lerp(0, 80, Mathf.InverseLerp(200, 2000, (float)Ship.heightFromTerrain))));
             StageWhenEmpty();
             var needed = Ship.orbit.ApA < _target;
             if (_stopsEngine) Throttle(needed ? 1 : 0);
@@ -154,6 +152,17 @@ namespace LmpTestHarness
 
             Say($"{(_leans ? "above the air" : "at the top")}: {Ship.altitude / 1000:0.0} km, Ap {Ship.orbit.ApA / 1000:0} km, {Left()}");
             _task = _then == "circle" ? Task.Circle : Task.None;
+        }
+
+        /// <summary>
+        /// At 100 m/s it leans 10 degrees to the east, and then the nose stays on the yellow circle. Across the wind a ship loses most of its speed.
+        /// </summary>
+        private static Vector3 TurnInTheAir()
+        {
+            _hasLeant |= Ship.srfSpeed > 100;
+            if (!_hasLeant) return Ship.upAxis;
+            _follows |= Vector3.Angle(Ship.srf_velocity, Ship.upAxis) > 8;
+            return !_follows ? Direction(10) : ((Vector3)(Ship.altitude > 36000 ? Ship.obt_velocity : Ship.srf_velocity)).normalized;
         }
 
         private static void Circle()
