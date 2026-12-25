@@ -7762,7 +7762,7 @@ def ready_numbers(games):
         if now["parts"] != file.count("\nPART") or now["unattached"] or now["seats"] != seats or now["speed"] < needs * 1.25 or not now["torque"] or not now["wheelsAndSas"] or \
                 not now["description"] or (now["chutes"] == 0) != (ship == "Nest"):
             wrong.append((ship, now))
-        if before and not (saved := player.install / "saves/LunaMultiplayer/Ships/VAB" / f"{before} (unfinished).craft").exists():
+        if before and not (saved := player.install / "saves/LunaMultiplayer/Ships/VAB" / f"Unfinished {before}.craft").exists():
             wrong.append((ship, f"{saved.name} is not there"))
         before = ship
     if wrong:
