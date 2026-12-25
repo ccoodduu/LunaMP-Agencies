@@ -10,8 +10,8 @@ namespace LmpClient.Windows.Options
     {
         #region Fields
 
-        private const float WindowHeight = 400;
-        private const float WindowWidth = 300;
+        private const float WindowHeight = 480;
+        private const float WindowWidth = 370;
         private const float UniverseConverterWindowHeight = 300;
         private const float UniverseConverterWindowWidth = 200;
 
@@ -56,7 +56,7 @@ namespace LmpClient.Windows.Options
             if (_displayUniverseConverterDialog)
             {
                 _universeConverterWindowRect = FixWindowPos(GUILayout.Window(6712 + MainSystem.WindowOffset,
-                    _universeConverterWindowRect, DrawUniverseConverterDialog, "Universe converter", _universeConverterLayoutOptions));
+                    _universeConverterWindowRect, DrawUniverseConverterDialog, LocalizationContainer.OptionsWindowText.GenerateUniverse, _universeConverterLayoutOptions));
             }
         }
 
@@ -67,11 +67,7 @@ namespace LmpClient.Windows.Options
 
             MoveRect = new Rect(0, 0, int.MaxValue, TitleHeight);
 
-            LayoutOptions = new GUILayoutOption[4];
-            LayoutOptions[0] = GUILayout.Width(WindowWidth);
-            LayoutOptions[1] = GUILayout.Height(WindowHeight);
-            LayoutOptions[2] = GUILayout.ExpandWidth(true);
-            LayoutOptions[3] = GUILayout.ExpandHeight(true);
+            LayoutOptions = new[] { GUILayout.Width(WindowWidth), GUILayout.Height(WindowHeight) };
 
             _universeConverterLayoutOptions = new GUILayoutOption[4];
             _universeConverterLayoutOptions[0] = GUILayout.Width(UniverseConverterWindowWidth);

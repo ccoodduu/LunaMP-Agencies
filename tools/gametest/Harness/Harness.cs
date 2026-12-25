@@ -184,6 +184,8 @@ namespace LmpTestHarness
             EditorCommands.Register(_verbs);
             _verbs["click"] = a => MouseCommands.Click(this, string.Join(" ", a));
             _verbs["clicked"] = _ => MouseCommands.State;
+            _verbs["drag"] = a => MouseCommands.Drag(this, a);
+            _verbs["type_keys"] = a => MouseCommands.Type(this, a[0]);
             _verbs["hiddenparts"] = _ => DlcCommands.HiddenParts();
             _verbs["refusedparts"] = _ => DlcCommands.RefusedParts();
             _verbs["maneuver"] = PlanCommands.Plan;

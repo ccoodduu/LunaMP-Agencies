@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-16"?>
 
 <ServerListWindowText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
-  <Title>Server list</Title>
-  <NoServers>Ingen serverer!</NoServers>
+  <Title>Offentlige servere</Title>
+  <NoServers>Ingen servere!</NoServers>
   <Ping>Ping</Ping>
   <Ping6>IPv6 Ping</Ping6>
   <Players>Spillere</Players>
-  <MaxPlayers>Max spillere</MaxPlayers>
-  <Mode>Tilstand</Mode>
-  <WarpMode>Warp mode</WarpMode>
+  <MaxPlayers>Højst</MaxPlayers>
+  <Mode>Spiltype</Mode>
+  <WarpMode>Warp</WarpMode>
   <Terrain>Terræn</Terrain>
   <Cheats>Snyd</Cheats>
   <Name>Navn</Name>
   <Description>Beskrivelse</Description>
-  <Website>URL</Website>
-  <ServerDetailTitle>Tilslut til server</ServerDetailTitle>
-  <Password>Kodeord</Password>
-  <Connect>Tilslut</Connect>
+  <Website>Hjemmeside</Website>
+  <ServerDetailTitle>Forbind til serveren</ServerDetailTitle>
+  <Password>Password</Password>
+  <Connect>Forbind</Connect>
   <Dedicated>Dedikeret</Dedicated>
 </ServerListWindowText>

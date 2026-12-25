@@ -2,28 +2,27 @@
 {
     public class ScreenText
     {
-        public string CraftUploaded { get; set; } = "Craft uploaded!";
-        public string CraftSaved { get; set; } = "Craft saved!";
-        public string CraftRejected { get; set; } = "Craft '$1' was rejected because it is not a valid craft file.";
-        public string ModFileGenerated { get; set; } = "LMPModControl.xml file generated in your KSP folder";
-        public string Disconected { get; set; } = "You have been disconnected!";
+        public string CraftUploaded { get; set; } = "The others can download the craft now.";
+        public string CraftSaved { get; set; } = "The craft is saved.";
+        public string CraftRejected { get; set; } = "'$1' is not a valid craft, so it was not saved.";
+        public string ModFileGenerated { get; set; } = "LMPModControl.xml is in your KSP folder. The host puts it into the folder Config of the server.";
         public string SafetyBubble { get; set; } = "The others see your vessel as soon as it leaves the launch site.";
         public string CheckParts { get; set; } = "Who does not have the mods or the DLC of a part in this craft cannot see the craft.";
-        public string CannotRecover { get; set; } = "Cannot recover vessel, the vessel is not yours.";
-        public string CannotTerminate { get; set; } = "Cannot terminate vessel, the vessel is not yours.";
-        public string SpectatingRemoved { get; set; } = "The vessel you were spectating was removed";
-        public string WarpDisabled { get; set; } = "Cannot warp, warping is disabled on this server";
-        public string WaitingSubspace { get; set; } = "Cannot warp, waiting subspace id from the server";
-        public string CannotWarpWhileSpectating { get; set; } = "Cannot warp while spectating";
-        public string ScreenshotInterval { get; set; } = "Interval between screenshots is $1 seconds. Cannot upload the screenshot at this moment";
-        public string CraftLibraryInterval { get; set; } = "Interval between craft library requests is $1 seconds. Cannot process the request at this moment";
-        public string ScreenshotTaken { get; set; } = "Screenshot uploaded!";
-        public string ImageSaved { get; set; } = "Image saved to GameData/LunaMultiplayer/Screenshots";
-        public string IncreasedInterpolationOffset { get; set; } = "Warning! Your interpolation offset has been increased as it was too low for this server";
-        public string SackingKerbalsNotAllowed { get; set; } = "This server does not allow firing kerbals";
-        public string CannotLoadGames { get; set; } = "LMP does not allow loading savegames";
-        public string KerbalNotYours { get; set; } = "Another player is using this kerbal";
-        public string UnsafeToSync { get; set; } = "Cannot sync while in unstable orbit or spectating as you might crash! You can turn off this check in settings";
+        public string CannotRecover { get; set; } = "You cannot recover this vessel, because it is not yours.";
+        public string CannotTerminate { get; set; } = "You cannot terminate this vessel, because it is not yours.";
+        public string SpectatingRemoved { get; set; } = "The vessel that you were aboard is gone.";
+        public string WarpDisabled { get; set; } = "This server does not allow warp.";
+        public string WaitingSubspace { get; set; } = "No warp yet: the server has not answered.";
+        public string CannotWarpWhileSpectating { get; set; } = "Only the pilot can warp.";
+        public string ScreenshotInterval { get; set; } = "The next screenshot can be sent $1 seconds after the last one.";
+        public string CraftLibraryInterval { get; set; } = "The next craft can be sent or fetched $1 seconds after the last one.";
+        public string ScreenshotTaken { get; set; } = "The others can see your screenshot now.";
+        public string ImageSaved { get; set; } = "The picture is in GameData/LunaMultiplayer/Screenshots.";
+        public string IncreasedInterpolationOffset { get; set; } = "Your interpolation offset was too low for this server and is higher now.";
+        public string SackingKerbalsNotAllowed { get; set; } = "This server does not allow you to fire kerbals.";
+        public string CannotLoadGames { get; set; } = "A saved game cannot be loaded on a server. {0} saves for everybody, and {1} goes back.";
+        public string KerbalNotYours { get; set; } = "Another player uses this kerbal.";
+        public string UnsafeToSync { get; set; } = "Not now: your vessel could crash. The options can turn this check off.";
 
         public string EveryKerbalInUse { get; set; } = "Every kerbal is in use. Hire one in the Astronaut Complex.";
         public string NoKerbalFromServer { get; set; } = "The server did not answer. Try again.";

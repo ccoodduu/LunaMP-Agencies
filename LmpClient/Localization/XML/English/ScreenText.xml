@@ -1,27 +1,27 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 
 <ScreenText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
-  <CraftUploaded>Craft uploaded!</CraftUploaded>
-  <CraftSaved>Craft saved!</CraftSaved>
-  <CraftRejected>Craft '$1' was rejected because it is not a valid craft file.</CraftRejected>
-  <ModFileGenerated>LMPModControl.xml file generated in your KSP folder</ModFileGenerated>
+  <CraftUploaded>The others can download the craft now.</CraftUploaded>
+  <CraftSaved>The craft is saved.</CraftSaved>
+  <CraftRejected>'$1' is not a valid craft, so it was not saved.</CraftRejected>
+  <ModFileGenerated>LMPModControl.xml is in your KSP folder. The host puts it into the folder Config of the server.</ModFileGenerated>
   <Disconected>You have been disconnected!</Disconected>
   <Spectating>This vessel is being controlled by</Spectating>
   <SafetyBubble>The others see your vessel as soon as it leaves the launch site.</SafetyBubble>
   <CheckParts>Who does not have the mods or the DLC of a part in this craft cannot see the craft.</CheckParts>
-  <CannotRecover>Cannot recover vessel, the vessel is not yours.</CannotRecover>
-  <CannotTerminate>Cannot terminate vessel, the vessel is not yours.</CannotTerminate>
-  <SpectatingRemoved>The vessel you were spectating was removed</SpectatingRemoved>
-  <WarpDisabled>Cannot warp, warping is disabled on this server</WarpDisabled>
-  <WaitingSubspace>Cannot warp, waiting subspace id from the server</WaitingSubspace>
-  <CannotWarpWhileSpectating>Cannot warp while spectating</CannotWarpWhileSpectating>
-  <ScreenshotInterval>Interval between screenshots is $1 seconds. Cannot upload the screenshot at this moment</ScreenshotInterval>
-  <CraftLibraryInterval>Interval between craft library requests is $1 seconds. Cannot process the request at this moment</CraftLibraryInterval>
-  <ScreenshotTaken>Screenshot uploaded!</ScreenshotTaken>
-  <ImageSaved>Image saved to GameData/LunaMultiplayer/Screenshots</ImageSaved>
-  <IncreasedInterpolationOffset>Warning! Your interpolation offset has been increased as it was too low for this server</IncreasedInterpolationOffset>
-  <SackingKerbalsNotAllowed>This server does not allow firing kerbals</SackingKerbalsNotAllowed>
-  <CannotLoadGames>LMP does not allow loading savegames</CannotLoadGames>
-  <KerbalNotYours>Another player is using this kerbal</KerbalNotYours>
-  <UnsafeToSync>Cannot sync while in unstable orbit or spectating as you might crash! You can turn off this check in settings</UnsafeToSync>
+  <CannotRecover>You cannot recover this vessel, because it is not yours.</CannotRecover>
+  <CannotTerminate>You cannot terminate this vessel, because it is not yours.</CannotTerminate>
+  <SpectatingRemoved>The vessel that you were aboard is gone.</SpectatingRemoved>
+  <WarpDisabled>This server does not allow warp.</WarpDisabled>
+  <WaitingSubspace>No warp yet: the server has not answered.</WaitingSubspace>
+  <CannotWarpWhileSpectating>Only the pilot can warp.</CannotWarpWhileSpectating>
+  <ScreenshotInterval>The next screenshot can be sent $1 seconds after the last one.</ScreenshotInterval>
+  <CraftLibraryInterval>The next craft can be sent or fetched $1 seconds after the last one.</CraftLibraryInterval>
+  <ScreenshotTaken>The others can see your screenshot now.</ScreenshotTaken>
+  <ImageSaved>The picture is in GameData/LunaMultiplayer/Screenshots.</ImageSaved>
+  <IncreasedInterpolationOffset>Your interpolation offset was too low for this server and is higher now.</IncreasedInterpolationOffset>
+  <SackingKerbalsNotAllowed>This server does not allow you to fire kerbals.</SackingKerbalsNotAllowed>
+  <CannotLoadGames>A saved game cannot be loaded on a server. {0} saves for everybody, and {1} goes back.</CannotLoadGames>
+  <KerbalNotYours>Another player uses this kerbal.</KerbalNotYours>
+  <UnsafeToSync>Not now: your vessel could crash. The options can turn this check off.</UnsafeToSync>
 </ScreenText>

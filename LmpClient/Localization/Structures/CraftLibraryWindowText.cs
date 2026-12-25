@@ -3,7 +3,7 @@
     public class CraftLibraryWindowText
     {
         public string Crafts { get; set; } = "Crafts";
-        public string Folders { get; set; } = "Craft Library";
+        public string Folders { get; set; } = "Craft of everybody";
         public string Upload { get; set; } = "Upload";
     }
 }

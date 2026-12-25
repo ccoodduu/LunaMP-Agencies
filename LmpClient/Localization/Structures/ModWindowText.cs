@@ -5,15 +5,15 @@ namespace LmpClient.Localization.Structures
     /// <summary>{0} is a DLC, or a problem from the list</summary>
     public class ModWindowText : ModProblemText
     {
-        public string Title { get; set; } = "LunaMultiplayer - Failed Mod Validation";
-        public string MandatoryModsNotFound { get; set; } = "Mandatory mods not found:";
-        public string MissingExpansions { get; set; } = "Missing expansions:";
-        public string MandatoryModsDifferentShaFound { get; set; } = "Mandatory mods with different SHA found:";
+        public string Title { get; set; } = "Your mods do not fit this server";
+        public string MandatoryModsNotFound { get; set; } = "These mods are missing. Install them:";
+        public string MissingExpansions { get; set; } = "These DLCs are missing:";
+        public string MandatoryModsDifferentShaFound { get; set; } = "These mods are another version than the server's. Install the same one:";
         public string Link { get; set; } = "Link";
-        public string ForbiddenFilesFound { get; set; } = "Forbidden mods found:";
-        public string NonListedFilesFound { get; set; } = "Non listed and forbidden mods found:";
-        public string MandatoryPartsNotFound { get; set; } = "Mandatory parts not found:";
-        public string ForbiddenPartsFound { get; set; } = "Forbidden parts found:";
+        public string ForbiddenFilesFound { get; set; } = "The server does not allow these mods. Take them out of GameData:";
+        public string NonListedFilesFound { get; set; } = "The server does not know these mods and does not allow them. Take them out of GameData:";
+        public string MandatoryPartsNotFound { get; set; } = "These parts are missing:";
+        public string ForbiddenPartsFound { get; set; } = "The server does not allow these parts:";
 
         public string IsNotAllowed { get; set; } = "{0} is not allowed";
         public string DoNotFit { get; set; } = "Your mods do not fit this server. {0}";

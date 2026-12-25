@@ -3,7 +3,7 @@
     public class ButtonTooltips
     {
         public string SettingsIcon { get; set; } = "Settings";
-        public string ServerIcon { get; set; } = "Server List";
+        public string ServerIcon { get; set; } = "Public servers";
         public string ConnectIcon { get; set; } = "Connect";
         public string DisconnectIcon { get; set; } = "Disconnect";
         public string SyncIcon { get; set; } = "Warp to";
@@ -16,12 +16,12 @@
         public string GlobeIcon { get; set; } = "Country";
         public string ChatIcon { get; set; } = "Chat";
         public string CameraIcon { get; set; } = "Screenshots";
-        public string RocketIcon { get; set; } = "Craft Library";
+        public string RocketIcon { get; set; } = "Craft of everybody";
         public string AdminIcon { get; set; } = "Admin";
         public string KickIcon { get; set; } = "Kick";
         public string BanIcon { get; set; } = "Ban";
-        public string DekesslerIcon { get; set; } = "Dekessler";
-        public string NukeIcon { get; set; } = "Nuke KSC";
+        public string DekesslerIcon { get; set; } = "Remove all debris";
+        public string NukeIcon { get; set; } = "Remove all craft at the space center";
         public string RestartServerIcon { get; set; } = "Restart server";
         public string DownloadIcon { get; set; } = "Download";
         public string CycleFirstIcon { get; set; } = "First";

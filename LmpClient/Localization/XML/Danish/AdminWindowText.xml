@@ -2,10 +2,10 @@
 
 <AdminWindowText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
   <Title>Administration</Title>
-  <Password>Server administrator kodeord:</Password>
+  <Password>Serverens admin-password:</Password>
   <ConfirmDialogTitle>Bekræft</ConfirmDialogTitle>
-  <BanText>Vil du virkelig bandlyse denne spiller?</BanText>
-  <KickText>vil du virkelig smide denne spiller ud?</KickText>
+  <BanText>Vil du virkelig udelukke denne spiller for altid?</BanText>
+  <KickText>Vil du virkelig smide denne spiller ud?</KickText>
   <Reason>Begrundelse:</Reason>
   <Players>Spillere</Players>
   <Agencies>Agenturer</Agencies>

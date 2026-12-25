@@ -5,6 +5,7 @@ using LmpClient.Systems.Agency;
 using LmpClient.Systems.Mod;
 using LmpClient.Systems.PlayerColorSys;
 using LmpClient.Systems.SettingsSys;
+using LmpClient.Systems.Warp;
 using LmpClient.Utilities;
 using LmpClient.Windows.Status;
 using LmpClient.Windows.Steam;
@@ -25,6 +26,7 @@ namespace LmpClient.Windows.Options
             //Player color
             GUILayout.BeginVertical();
             GUI.DragWindow(MoveRect);
+            _optionsScroll = GUILayout.BeginScrollView(_optionsScroll, false, false);
             GUILayout.BeginHorizontal();
             GUILayout.Label(LocalizationContainer.OptionsWindowText.Language);
             if (GUILayout.Button(LocalizationContainer.GetCurrentLanguageAsText()))
@@ -78,17 +80,11 @@ namespace LmpClient.Windows.Options
             GUILayout.EndHorizontal();
 
             GUILayout.Space(10);
-            if (GUILayout.Button(LocalizationContainer.OptionsWindowText.GenerateLmpModControl))
-                ModSystem.Singleton.GenerateModControlFile(false);
-            if (GUILayout.Button(LocalizationContainer.OptionsWindowText.GenerateLmpModControl + " + SHA"))
-                ModSystem.Singleton.GenerateModControlFile(true);
-            _displayUniverseConverterDialog = GUILayout.Toggle(_displayUniverseConverterDialog, LocalizationContainer.OptionsWindowText.GenerateUniverse, ToggleButtonStyle);
-            GUILayout.Space(10);
-
             DrawGeneralSettings();
-            DrawNetworkSettings();
             DrawAgencyDisplaySettings();
             VoiceWindow.Singleton.Display = GUILayout.Toggle(VoiceWindow.Singleton.Display, LocalizationContainer.VoiceText.Button, ToggleButtonStyle);
+            DrawNetworkSettings();
+            DrawHostSettings();
             var verboseDiagnostics = GUILayout.Toggle(SettingsSystem.CurrentSettings.VerboseDiagnostics, LocalizationContainer.OptionsWindowText.VerboseDiagnostics);
             if (verboseDiagnostics != SettingsSystem.CurrentSettings.VerboseDiagnostics)
             {
@@ -100,8 +96,25 @@ namespace LmpClient.Windows.Options
 #if DEBUG
             DrawAdvancedDebugOptions();
 #endif
-            GUILayout.FlexibleSpace();
+            GUILayout.EndScrollView();
             GUILayout.EndVertical();
+        }
+
+        private static Vector2 _optionsScroll;
+        private static bool _showHostSettings;
+
+        /// <summary>
+        /// Files for whoever sets up a server
+        /// </summary>
+        private static void DrawHostSettings()
+        {
+            var text = LocalizationContainer.OptionsWindowText;
+            _showHostSettings = GUILayout.Toggle(_showHostSettings, text.ForHosts, ToggleButtonStyle);
+            if (!_showHostSettings) return;
+
+            if (GUILayout.Button(text.GenerateLmpModControl)) ModSystem.Singleton.GenerateModControlFile(false);
+            if (GUILayout.Button(text.ExactVersions)) ModSystem.Singleton.GenerateModControlFile(true);
+            _displayUniverseConverterDialog = GUILayout.Toggle(_displayUniverseConverterDialog, text.GenerateUniverse, ToggleButtonStyle);
         }
 
         private static bool _showAgencyDisplaySettings;
@@ -167,7 +180,8 @@ namespace LmpClient.Windows.Options
                 }
                 GUI.enabled = true;
 
-                var settingSyncCheck = GUILayout.Toggle(SettingsSystem.CurrentSettings.IgnoreSyncChecks, LocalizationContainer.OptionsWindowText.IgnoreSyncChecks);
+                var settingSyncCheck = SharedWarp.Enabled ? SettingsSystem.CurrentSettings.IgnoreSyncChecks
+                    : GUILayout.Toggle(SettingsSystem.CurrentSettings.IgnoreSyncChecks, LocalizationContainer.OptionsWindowText.IgnoreSyncChecks);
                 if (settingSyncCheck != SettingsSystem.CurrentSettings.IgnoreSyncChecks)
                 {
                     SettingsSystem.CurrentSettings.IgnoreSyncChecks = settingSyncCheck;

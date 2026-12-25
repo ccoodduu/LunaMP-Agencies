@@ -1,4 +1,6 @@
 using HarmonyLib;
+using KSP.UI;
+using KSP.UI.Screens;
 using LmpClient;
 using LmpClient.Systems.SettingsSys;
 using System;
@@ -25,6 +27,9 @@ namespace LmpTestHarness
                     if (args.Length > 1) PopupDialog.DismissPopup("DisclaimerWindow");
                     else AccessTools.Method(AccessTools.TypeByName("LmpClient.Utilities.DisclaimerDialog"), "SpawnDialog").Invoke(null, null);
                     return null;
+                case "welcome": // opens at the next join
+                    Traverse.Create(SettingsSystem.CurrentSettings).Property("WelcomeShown").SetValue(false);
+                    return null;
                 case "server": // name, address, port
                     SettingsSystem.CurrentSettings.Servers.Clear();
                     if (args.Length > 1) SettingsSystem.CurrentSettings.Servers.Add(new ServerEntry { Name = args[1], Address = args[2], Port = int.Parse(args[3]) });
@@ -38,9 +43,28 @@ namespace LmpTestHarness
                 case "places": // the windows open where they do on the first start
                     foreach (var window in Windows) Traverse.Create(window).Property("Initialized").SetValue(false);
                     return null;
+                case "forget": // where the player put the windows
+                    SettingsSystem.CurrentSettings.WindowPlaces.Clear();
+                    SettingsSystem.SaveSettings();
+                    foreach (var window in Windows) Traverse.Create(window).Property("Initialized").SetValue(false);
+                    return null;
                 case "windows": // that are open, and their places
                     return Windows.Where(w => (bool)Traverse.Create(w).Property("Display").GetValue())
                         .ToDictionary(w => w.GetType().Name, w => Numbers((Rect)AccessTools.Field(w.GetType(), "WindowRect").GetValue(w)));
+                case "move": // a window, to a place
+                    var moved = Windows.First(w => w.GetType().Name == args[1]);
+                    var rect = (Rect)AccessTools.Field(moved.GetType(), "WindowRect").GetValue(moved);
+                    rect.position = new Vector2(int.Parse(args[2]), int.Parse(args[3]));
+                    AccessTools.Field(moved.GetType(), "WindowRect").SetValue(moved, rect);
+                    return null;
+                case "field": // static, of a window
+                    return AccessTools.Field(AccessTools.TypeByName("LmpClient.Windows." + args[1]), args[2]).GetValue(null)?.ToString();
+                case "button": // where LMP's button is in KSP's bar
+                    var button = ApplicationLauncher.Instance.GetComponentsInChildren<ApplicationLauncherButton>().First(b => b.onTrue.Method.Name == "HandleButtonClick");
+                    var corners = new Vector3[4];
+                    ((RectTransform)button.transform).GetWorldCorners(corners);
+                    var middle = RectTransformUtility.WorldToScreenPoint(UIMasterController.Instance.appCanvas.worldCamera, (corners[0] + corners[2]) / 2);
+                    return new[] { (int)middle.x, Screen.height - (int)middle.y, MainSystem.ToolbarShowGui ? 1 : 0 };
                 case "messages": // that came since the last question
                     var seen = Seen.ToList();
                     Seen.Clear();

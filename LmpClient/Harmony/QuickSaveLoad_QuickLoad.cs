@@ -18,7 +18,7 @@ namespace LmpClient.Harmony
         {
             if (MainSystem.NetworkState < ClientState.Connected) return true;
 
-            LunaScreenMsg.PostScreenMessage(LocalizationContainer.ScreenText.CannotLoadGames, 5f, ScreenMessageStyle.UPPER_CENTER);
+            LunaScreenMsg.PostScreenMessage(string.Format(LocalizationContainer.ScreenText.CannotLoadGames, GameSettings.QUICKSAVE.name, GameSettings.QUICKLOAD.name), 8f, ScreenMessageStyle.UPPER_CENTER);
 
             return false;
         }
