@@ -66,3 +66,5 @@ it has passed, and note the result in STATUS.md.
     always clear what happens and why, also when the answer is no? Are the buttons where one looks for them?
 28. **A report.** On two PCs press F8 in a flight, and look at the opened folder, both pictures and one of the logs: is anything private left? End KSP in the Task Manager and
     start it again: it offers a report, and the one made on the server has both logs.
+29. **Polish.** On Windows with a Danish keyboard and KSP's UI at 125 %: join for the first time and read the welcome; drag a window, end KSP and start it again; write in the
+    chat in a flight; answer a question with the mouse, by holding Y, and in the cabin with FreeIva. Is a text cut off anywhere?
