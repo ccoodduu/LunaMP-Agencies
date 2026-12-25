@@ -2,6 +2,14 @@
 
 Newest first. One entry per work session.
 
+## 2026-12-25 — after the first version
+
+- Build 101 was given to the players as zips, without a release. What comes from here on is for the next build.
+- Speed, measured before and after on one machine: moving a ship of 191 parts of another player costs 160 to 180 instead of 190 to 220 µs per step, and all of LMP with 100
+  vessels 18 instead of 25 ms per second in a flight, 24 to 27 instead of 44 ms at the space center. Plain LunaMultiplayer needs 16 and 34 ms. LMP is 2 to 5 % of
+  a frame, so nobody will see it in the frame rate. A server with 8 bots and 200 vessels takes 11 to 15 % of a processor and does not grow. How to measure
+  again is in [WORKFLOW.md](WORKFLOW.md). Not measured: three players, a graphics card.
+
 ## 2026-12-25 — the first version, and what random play finds
 
 - Random play: the games do ordinary things in a random order and must agree after every step. Its first hour found three faults that players would have
@@ -9,6 +17,12 @@ Newest first. One entry per work session.
   exploded. Two members who spent at the same time paid once. Two who launched together got the same kerbal. All are fixed (`launch_together`,
   `career_lasts`, `news_of_crew`). A review found two more in the fixes, also fixed. Not proven in the game: paying once for a part that another member
   bought, the luggage of a replaced kerbal, and the end of a strategy. Two members who buy the same node or building within a ping both pay.
+- A base for each group, away from the space center ([design](design/own-bases.md), [guide](../Documentation/Bases.md)). Five ready bases for Kerbal Konstructs,
+  which every player may install or not. With `AgencyOwnBases` a base belongs to the agency that launches from it first; launch pad and runway of the space
+  center stay open to all. `kk_base`, `kk_ground`, `kk_edited`, `kk_parked`, `kk_pad_in_use`, `kk_own_base`, `kk_career` and `kk_missing` pass. They run only on
+  the machine that has KK, as its models may not be passed on. A review found ten faults, all fixed; the worst let the rocket of a player without the mod fall
+  through the ground of a base. Rest: a craft that such a player leaves beside somebody stands in the ground for the other one until the scene is loaded
+  again. Not proven: KK's released DLL, colours and frame rate, three players at a base.
 - A position says where the center of mass is ([design](design/docking-answers.md)). On a slow line it overtook the news of a docking, the ship was drawn inside
   the other one, and parts broke. After joining again without a restart of KSP two threads received, and messages were handled in the wrong order; this
   may explain rare faults that we saw before. `claw_slow_line` and `dock_slow_line` fail on the old code.
@@ -17,6 +31,10 @@ Newest first. One entry per work session.
 - With all mods of the players that can be downloaded, 14 of them, both games start and nearly all scenarios pass. Fixed: with ReStock the key to board often did
   nothing (KSP does not offer it where a ladder ends), talking made up to 4 MB of garbage per second (a changed Concentus.dll, see `tools/concentus`),
   and a library of LMP broke KSP's masks for a moment at the first flight.
+- Every scenario ran at 80 and at 200 ms ping with jitter and lost packets: 232 of 236 runs passed. Three of the four failures were faults of the scenarios, the
+  fourth is the next point. Not in there: the scenarios that host from the game, and those that only take pictures.
+- A kerbal that lands and touches something steep, like the fin of its rocket, could not walk any more. KSP lets it fall again and again; now it has landed
+  after a second (`evamoves` forces the touch).
 - When the server ends a connection, the reason arrives also when a packet is lost (`GoodbyeTest`). Before, the player waited 15 s and read "Connection timed out".
 
 ## 2026-12-24 — backlog

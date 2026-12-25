@@ -128,6 +128,35 @@ public class AgencyLaunchSitesTest
         server.ThrowIfExited();
     }
 
+    [TestMethod]
+    public async Task WithOwnBasesTheFirstLaunchClaimsAWholeBaseButNeverTheSpaceCenterAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        var token = deadline.Token;
+        await using var server = await ServerProcess.StartAsync(TestContext, token, settings => settings.AgencyOwnBases = true);
+        await using var a = new BotClient("BasesA", "bases-a-" + Guid.NewGuid().ToString("N"));
+        await using var b = new BotClient("BasesB", "bases-b-" + Guid.NewGuid().ToString("N"));
+        var agencyA = (await a.ConnectAsync(server.Port, token)).MyAgencyId;
+        var agencyB = (await b.ConnectAsync(server.Port, token)).MyAgencyId;
+
+        ServerPresetsTest.Launch(a, "LaunchPad");
+        ServerPresetsTest.Launch(a, "Desert_Airfield");
+        ServerPresetsTest.Launch(a, "Mesa Runway");
+        var first = await WaitMap(b, -1, "Mesa Runway", agencyA, token);
+        ServerPresetsTest.Launch(b, "Runway");
+        ServerPresetsTest.Launch(b, "Mesa LaunchPad");
+        ServerPresetsTest.Launch(b, "Coast LaunchPad");
+        await WaitMap(a, first.LaunchSitesRevision, "Coast LaunchPad", agencyB, token);
+        ServerPresetsTest.Launch(b, "Coast Runway");
+        ServerPresetsTest.Launch(a, "Delta Runway");
+        a.RequestKerbals();
+        await a.WaitForAsync<KerbalRosterSnapshot>(_ => true, token);
+        await a.DisconnectForReconnectAsync(token);
+        CollectionAssert.AreEquivalent(new[] { ("Mesa Runway", agencyA), ("Coast LaunchPad", agencyB) },
+            (await a.ConnectAsync(server.Port, token)).LaunchSites.Select(s => (s.SiteId, s.AgencyId)).ToArray(), "One base for each agency, and the sites of KSP stay free");
+        server.ThrowIfExited();
+    }
+
     private static async Task ExpectSuccess(BotClient bot, CancellationToken token)
     {
         var reply = await bot.WaitForAsync<AgencyReplySnapshot>(_ => true, token);

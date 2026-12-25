@@ -69,5 +69,58 @@ namespace LmpCommonTest
             map["Woomerang_Launch_Site"] = third;
             Assert.IsFalse(Can("LaunchPad"), "The guest found an own site");
         }
+
+        [DataTestMethod]
+        [DataRow("Mesa LaunchPad", "Mesa")]
+        [DataRow("Mesa Runway", "Mesa")]
+        [DataRow("Mesa Launch Pad 2", "Mesa")]
+        [DataRow("Woomerang_Launch_Site", "Woomerang")]
+        [DataRow("Desert_Airfield", "Desert")]
+        [DataRow("LaunchPad", "LaunchPad")]
+        [DataRow("Runway", "Runway")]
+        [DataRow("Notepad City", "Notepad City")]
+        [DataRow("KSC2", "KSC2")]
+        public void TheSitesOfABaseShareTheRestOfTheirName(string site, string its) => Assert.AreEqual(its, AgencyLaunchSitePolicy.BaseOf(site));
+
+        [DataTestMethod]
+        [DataRow("LaunchPad", false)]
+        [DataRow("Runway", false)]
+        [DataRow("Cove_Launch_Site", false)]
+        [DataRow("Crater_Launch_Site", false)]
+        [DataRow("Desert_Airfield", false)]
+        [DataRow("Desert_Launch_Site", false)]
+        [DataRow("GlacierLake_Launch_Site", false)]
+        [DataRow("Island_Airfield", false)]
+        [DataRow("MahiMahi_Launch_Site", false)]
+        [DataRow("Woomerang_Launch_Site", false)]
+        [DataRow("Desert LaunchPad", true)]
+        [DataRow("KSC2", true)]
+        public void OwnBases_TheSitesOfKspAreNobodysBase(string site, bool isBase)
+        {
+            Assert.AreEqual(isBase, AgencyLaunchSitePolicy.IsBase(site));
+            var ownedByOther = new Dictionary<string, Guid> { [site] = Guid.NewGuid() };
+            Assert.AreEqual(!isBase, AgencyLaunchSitePolicy.CanLaunch(true, true, Guid.NewGuid(), site, ownedByOther, firstLaunchClaims: true, ownBases: true));
+        }
+
+        [TestMethod]
+        public void OwnBases_TheSpaceCenterIsOpenAndABaseHasOneOwner()
+        {
+            Guid mine = Guid.NewGuid(), other = Guid.NewGuid();
+            var map = new Dictionary<string, Guid> { ["Mesa Runway"] = other, ["LaunchPad"] = other };
+            bool Can(Guid agency, string site) => AgencyLaunchSitePolicy.CanLaunch(true, true, agency, site, map, firstLaunchClaims: true, ownBases: true);
+
+            Assert.IsTrue(Can(mine, "LaunchPad"), "Also when it was owned before the setting changed");
+            Assert.IsTrue(Can(mine, "Runway"));
+            Assert.IsTrue(Can(mine, "Coast LaunchPad"), "Nobody owns this base");
+            Assert.IsFalse(Can(mine, "Mesa Runway"));
+            Assert.IsFalse(Can(mine, "Mesa LaunchPad"), "The runway and the launch pad are one base");
+            Assert.IsTrue(Can(other, "Mesa LaunchPad"));
+            map["Coast LaunchPad"] = mine;
+            Assert.IsTrue(Can(mine, "Coast Runway"));
+            Assert.IsFalse(Can(other, "Coast Runway"));
+            map["Mesa LaunchPad"] = mine;
+            Assert.IsTrue(Can(mine, "Mesa LaunchPad"), "An admin can split a base");
+            Assert.IsTrue(Can(other, "Mesa Runway"));
+        }
     }
 }

@@ -48,8 +48,7 @@ namespace LmpCommon.Time
 
         public void Add(ClockSegment segment, double clock)
         {
-            var running = Math.Max(0, _segments.FindLastIndex(s => s.Start <= clock));
-            _segments.RemoveRange(0, running);
+            _segments.RemoveRange(0, RunningAt(clock));
             _segments.RemoveAll(s => s.Start >= segment.Start);
             _segments.Add(segment);
         }
@@ -60,6 +59,14 @@ namespace LmpCommon.Time
 
         public bool IsPhysicsAt(double clock) => At(clock).Physics;
 
-        private ClockSegment At(double clock) => _segments[Math.Max(0, _segments.FindLastIndex(s => s.Start <= clock))];
+        private ClockSegment At(double clock) => _segments[RunningAt(clock)];
+
+        /// <summary>Asked several times in every frame, so it makes no garbage.</summary>
+        private int RunningAt(double clock)
+        {
+            var i = _segments.Count - 1;
+            while (i > 0 && _segments[i].Start > clock) i--;
+            return i;
+        }
     }
 }

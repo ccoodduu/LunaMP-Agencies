@@ -43,9 +43,11 @@ namespace LmpClient.Windows.Admin
 
             GUILayout.Label(Text.Assignments, _launchHeading);
             GUILayout.Label(SettingsSystem.ServerSettings.AgencyLaunchSitesPerAgency
-                ? SettingsSystem.ServerSettings.AgencyClaimLaunchSites
-                    ? Text.FirstComes
-                    : Text.OnlyAssigned
+                ? SettingsSystem.ServerSettings.AgencyOwnBases
+                    ? Text.FirstComesToBase
+                    : SettingsSystem.ServerSettings.AgencyClaimLaunchSites
+                        ? Text.FirstComes
+                        : Text.OnlyAssigned
                 : Text.NotEnforced, _launchText);
             if (!snapshot.Ready)
             {

@@ -88,6 +88,7 @@ if exist "%REPO%\LmpClient\Localization\XML" xcopy /Y /E "%REPO%\LmpClient\Local
 if exist "%REPO%\LmpClient\ModuleStore\XML" xcopy /Y /E "%REPO%\LmpClient\ModuleStore\XML\*.xml" "%CLIENT_STAGE%\LunaMultiplayer\PartSync\" >nul
 if exist "%REPO%\LmpClient\Resources\Icons" xcopy /Y "%REPO%\LmpClient\Resources\Icons\*" "%CLIENT_STAGE%\LunaMultiplayer\Icons\" >nul
 if exist "%REPO%\LmpClient\Resources\Flags" xcopy /Y "%REPO%\LmpClient\Resources\Flags\*" "%CLIENT_STAGE%\LunaMultiplayer\Flags\" >nul
+if exist "%REPO%\LmpClient\Resources\Bases" xcopy /Y /E /I "%REPO%\LmpClient\Resources\Bases" "%CLIENT_STAGE%\LunaMultiplayer\Bases\" >nul
 mkdir "%CLIENT_STAGE%\LunaMultiplayer\Updater"
 copy /Y "%HELPER_BIN%\LmpAgenciesUpdater.exe" "%CLIENT_STAGE%\LunaMultiplayer\Updater\" >nul || goto :fail
 copy /Y "%HELPER_BIN%\LmpAgenciesUpdater.exe.config" "%CLIENT_STAGE%\LunaMultiplayer\Updater\" >nul || goto :fail

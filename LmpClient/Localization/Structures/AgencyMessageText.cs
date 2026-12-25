@@ -16,11 +16,13 @@ namespace LmpClient.Localization.Structures
         public string NotYourSite { get; set; } = "This launch site is not assigned to your agency.";
         public string OthersSite { get; set; } = "{0} belongs to {1}. Your agency launches from {2}.";
         public string OthersSiteChooseFree { get; set; } = "{0} belongs to {1}. Choose a launch site that nobody owns yet; your first launch makes it yours.";
+        public string OthersBase { get; set; } = "{0} is the base of {1}. The launch pad and the runway of the space center are open to everybody.";
         public string AnotherAgency { get; set; } = "another agency";
         public string KonstructsBroken { get; set; } = "Kerbal Konstructs integration is unavailable. See KSP.log.";
 
         public string NoSiteForEditor { get; set; } = "Your agency has no available launch sites for this editor.";
         public string SitesAreAssigned { get; set; } = "Agency assignments control access";
+        public string EveryBaseIsOpen { get; set; } = "Every base is open on this server";
 
         public string SiteOf { get; set; } = "Assigned: {0}";
 

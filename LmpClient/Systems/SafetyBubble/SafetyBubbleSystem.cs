@@ -55,11 +55,12 @@ namespace LmpClient.Systems.SafetyBubble
             if (vessel.isEVA)
                 return false;
 
-            if (vessel.situation > Vessel.Situations.FLYING)
-                return false;
-
             if (SettingsSystem.ServerSettings.SafetyBubbleDistance <= 0)
                 return false;
+
+            //In space KSP does not keep the latitude and longitude up to date. The news that a craft is in space can also come while it is still shown on the launch pad
+            if (vessel.situation > Vessel.Situations.FLYING)
+                return IsInSafetyBubble(vessel.vesselTransform.position, vessel.mainBody);
 
             return IsInSafetyBubble(vessel.latitude, vessel.longitude, vessel.altitude, vessel.mainBody);
         }
@@ -182,12 +183,13 @@ namespace LmpClient.Systems.SafetyBubble
         {
             if (PSystemSetup.Instance == null) return;
 
-            var facilityLaunchSites = PSystemSetup.Instance.SpaceCenterFacilityLaunchSites;
-            if (facilityLaunchSites != null)
+            //Not SpaceCenterFacilityLaunchSites, which lacks the sites that a mod like Kerbal Konstructs adds
+            var facilities = PSystemSetup.Instance.SpaceCenterFacilities;
+            if (facilities != null)
             {
-                foreach (var launchsite in facilityLaunchSites)
+                foreach (var launchsite in facilities)
                 {
-                    if (launchsite?.hostBody == null) continue;
+                    if (launchsite?.hostBody == null || !launchsite.IsLaunchFacility()) continue;
 
                     if (!SpawnPoints.ContainsKey(launchsite.hostBody.name))
                         SpawnPoints.Add(launchsite.hostBody.name, new List<SpawnPointLocation>());

@@ -34,8 +34,9 @@ class Refused(Exception):
 class Effect:
     """What a move may change. Everything else must be as before."""
 
-    def __init__(self, new=None, gone=(), changed=(), lost=(), world=None, keeps_parts=False):
+    def __init__(self, new=None, gone=(), changed=(), lost=(), world=None, keeps_parts=False, same_career=False):
         self.new, self.gone, self.changed, self.lost, self.world, self.keeps_parts = new or {}, set(gone), set(changed), set(lost), world, keeps_parts
+        self.same_career = same_career  # as in the world to which everybody went back
 
 
 def move(weight, joint=False, upsets=lambda view, args: set(), needs=lambda view, args: set()):
@@ -96,7 +97,7 @@ class View:
 
 # --- in the space center, the tracking station and the editor ---
 
-@move(12)
+@move(10)
 def launch(play, me, craft, site, name):
     kit.launch(me, CRAFTS[craft], site)
     return Effect(new={name: kit.active(me)["id"]})
@@ -128,7 +129,7 @@ def _(view, dice):
     return (view.play.next_name(view.game),) if view.scene == "SPACECENTER" and view.at_leisure() else None
 
 
-@move(3)
+@move(8)
 def station(play, me):
     kit.to_tracking_station(me)
     return Effect()
@@ -139,7 +140,7 @@ def _(view, dice):
     return () if view.scene == "SPACECENTER" and view.vessels else None
 
 
-@move(12, needs=lambda view, args: {args[0]})
+@move(14, needs=lambda view, args: {args[0]})
 def fly(play, me, name):
     vessel = play.find(name)
     kit.wait(f"{me.name} finds {name}", 30, lambda: vessel in kit.vessels(me), me)
@@ -156,7 +157,7 @@ def _(view, dice):
     return (dice.choice(ships),) if ships else None
 
 
-@move(1, upsets=lambda view, args: {args[0]})
+@move(4, upsets=lambda view, args: {args[0]})
 def terminate(play, me, name):
     vessel = play.find(name)
     me.send("terminate", vessel)
@@ -169,7 +170,7 @@ def _(view, dice):
     return (dice.choice(empty),) if empty else None
 
 
-@move(2)
+@move(1)
 def hire(play, me):
     me.send("openastronauts")
     kit.buildings_until(me, "the astronaut complex opens", 15, lambda s: s["screens"])
@@ -187,7 +188,7 @@ def _(view, dice):
     return () if view.scene == "SPACECENTER" and view.career and view.at_leisure() < 3 and len(view.kerbals) < 10 else None
 
 
-@move(2)
+@move(1)
 def research(play, me):
     me.send("openresearch")
     kit.buildings_until(me, "R&D opens", 15, lambda s: s["here"] == "Research" and s["screens"])
@@ -216,7 +217,7 @@ def _(view, dice):
     return () if view.scene == "SPACECENTER" and view.career else None
 
 
-@move(3)
+@move(5)
 def editor(play, me, craft):
     """The VAB with a craft in it."""
     me.send("craftload", CRAFTS[craft])
@@ -284,7 +285,7 @@ def _(view, dice):
 
 # --- in a ship ---
 
-@move(12, upsets=lambda view, args: {view.own})
+@move(30, upsets=lambda view, args: {view.own})
 def orbit(play, me, kilometers):
     own = kit.active(me)["id"]
     me.send("orbit", kilometers)
@@ -298,7 +299,7 @@ def _(view, dice):
     return (dice.randrange(90, 600, 10),) if view.pilot and view.stands and view.ship["type"] != "Rover" else None
 
 
-@move(4, upsets=lambda view, args: {view.own})
+@move(3, upsets=lambda view, args: {view.own})
 def sink(play, me, meters):
     """Up into the air and down on the parachutes. Some craft are too heavy for them."""
     own, crew = kit.active(me)["id"], kit.active(me)["crew"]
@@ -334,7 +335,7 @@ def _(view, dice):
     return () if view.pilot and not view.others else None
 
 
-@move(6)
+@move(3)
 def leave(play, me):
     kit.to_space_center(me)
     return Effect(gone=own_rover(play, me))
@@ -350,7 +351,7 @@ def _(view, dice):
     return () if view.scene == "TRACKSTATION" or view.own and view.ship["situation"] in SAFE_TO_LEAVE else None
 
 
-@move(4, upsets=lambda view, args: {view.own})
+@move(2, upsets=lambda view, args: {view.own})
 def recover(play, me):
     own = kit.active(me)["id"]
     me.send("recover")
@@ -363,7 +364,7 @@ def _(view, dice):
     return () if view.flies and view.stands and view.ship["body"] == "Kerbin" and not view.others else None
 
 
-@move(16, joint=True)
+@move(60, joint=True)
 def dock(play, me, name):
     target, own = play.find(name), kit.active(me)["id"]
     me.send("rendezvous", target, 60)
@@ -389,7 +390,7 @@ def _(view, dice):
     return (dice.choice(targets),) if targets else None
 
 
-@move(12, upsets=lambda view, args: {view.own})
+@move(15, upsets=lambda view, args: {view.own})
 def undock(play, me, name):
     own, before = kit.active(me)["id"], set(kit.vessels(me))
     me.send("undock")
@@ -404,7 +405,7 @@ def _(view, dice):
     return (view.play.next_name(view.game),) if view.pilot and any((state or "").startswith("Docked") for state in view.ship["ports"].values()) else None
 
 
-@move(5, upsets=lambda view, args: {view.own})
+@move(10, upsets=lambda view, args: {view.own})
 def transfer(play, me, first_name):
     kerbal = full_name(first_name)
     own = kit.active(me)["id"]
@@ -480,7 +481,7 @@ def _(view, dice):
     return () if view.pilot and view.orbits else None
 
 
-@move(3)
+@move(2)
 def switch(play, me, group):
     me.send("toggle", kit.active(me)["id"], group)
     return Effect()
@@ -491,7 +492,7 @@ def _(view, dice):
     return (dice.choice(("Light", "Gear", "SAS", "Custom01")),) if view.pilot else None
 
 
-@move(3)
+@move(1)
 def marker(play, me, text):
     me.send("marker", "own", text, "false")
     return Effect()
@@ -504,7 +505,7 @@ def _(view, dice):
 
 # --- several players aboard ---
 
-@move(8, joint=True)
+@move(20, joint=True)
 def give(play, me, player, role):
     me.send("control", "give", f"Player{player}", role)
     lock = {"Pilot": "pilot", "Engineer": "engineer", "Navigator": "navigator"}[role]
@@ -518,7 +519,7 @@ def _(view, dice):
     return (dice.choice(aboard)[6:], dice.choice(("Pilot", "Pilot", "Engineer", "Navigator"))) if aboard else None
 
 
-@move(8, joint=True)
+@move(20, joint=True)
 def ask(play, me, answer):
     pilot = play.games[me.send("aboard")["pilot"][6:]]
     me.send("control", "ask")
@@ -538,7 +539,7 @@ def _(view, dice):
 
 # --- on foot ---
 
-@move(5)
+@move(3)
 def stroll(play, me, seconds):
     with kit.holding(me, "EVA_forward"):
         time.sleep(int(seconds))
@@ -552,7 +553,7 @@ def _(view, dice):
     return (dice.randint(2, 6),) if view.on_foot and view.stands else None
 
 
-@move(3)
+@move(1)
 def gesture(play, me, number):
     clips = me.send("gestures")
     me.send("gesture", clips[int(number) % len(clips)])
@@ -564,7 +565,7 @@ def _(view, dice):
     return (dice.randrange(4),) if view.on_foot and view.stands else None
 
 
-@move(12, needs=lambda view, args: {args[0]}, upsets=lambda view, args: {view.own})
+@move(15, needs=lambda view, args: {args[0]}, upsets=lambda view, args: {view.own})
 def board(play, me, name):
     ship, own = play.find(name), kit.active(me)["id"]
     if kit.vessels(me)[ship]["situation"] in STANDS:
@@ -605,7 +606,7 @@ def _(view, dice):
     return (view.play.next_name(view.game),) if view.on_foot and view.stands and view.at_home else None
 
 
-@move(8, needs=lambda view, args: {args[0]}, upsets=lambda view, args: {view.own})
+@move(15, needs=lambda view, args: {args[0]}, upsets=lambda view, args: {view.own})
 def sit(play, me, name):
     rover, own = play.find(name), kit.active(me)["id"]
     me.send("stand", 4, 0, rover)
@@ -621,7 +622,7 @@ def _(view, dice):
     return (dice.choice(rovers),) if rovers else None
 
 
-@move(5, upsets=lambda view, args: {view.own})
+@move(12, upsets=lambda view, args: {view.own})
 def drive(play, me, seconds):
     with kit.holding(me, "WHEEL_THROTTLE_UP"):
         time.sleep(int(seconds))
@@ -653,7 +654,7 @@ def _(view, dice):
         and "kerbalEVA" in " ".join(view.ship["seats"].values()) else None
 
 
-@move(5)
+@move(3)
 def visit(play, me, building):
     """Into a building through its door, and out again."""
     kit.go_in(me, building)
@@ -674,7 +675,7 @@ def _(view, dice):
 
 # --- everybody together ---
 
-@move(3, joint=True)
+@move(2, joint=True)
 def warp(play, me, index, seconds):
     online = play.online()
     me.send("rate", index)
@@ -698,9 +699,11 @@ def _(view, dice):
     return (dice.randint(2, 4), dice.randint(4, 12)) if calm else None
 
 
-@move(2, joint=True)
+@move(3, joint=True)
 def save(play, me):
+    time.sleep(max(0, play.saved_at + 11 - time.time()))  # the server refuses one sooner
     kit.save_together(me, play.online())
+    play.saved_at = time.time()
     play.saved = play.world, [game.name for game in play.online()]
     return Effect()
 
@@ -710,11 +713,11 @@ def _(view, dice):
     return () if view.own else None
 
 
-@move(3, joint=True)
+@move(5, joint=True)
 def back(play, me):
     world, _ = play.saved
     kit.go_back(me, play.online(), "Accept")
-    return Effect(world=world)
+    return Effect(world=world, same_career=True)
 
 
 @options(back)
@@ -722,14 +725,14 @@ def _(view, dice):
     return () if view.own and view.play.saved and view.play.saved[1] == [game.name for game in view.play.online()] == list(view.play.games) else None
 
 
-@move(3, joint=True)
+@move(8, joint=True)
 def revert(play, me, button, name):
     """KSP's button. To the launch means that the same craft is launched again, with a new number."""
     own, offered = kit.active(me)["id"], me.send("reverts")
     if not (offered["launch"] if button == "launch" else offered["editor"]):
         raise Refused(f"KSP does not offer it: {offered}")
     kit.press_revert(me, play.online(), button)
-    return Effect(world=play.launched.get(own, play.world), new={name: kit.active(me)["id"]} if button == "launch" else {})
+    return Effect(world=play.launched.get(own, play.world), new={name: kit.active(me)["id"]} if button == "launch" else {}, same_career=button == "editor")
 
 
 @options(revert)
@@ -740,7 +743,7 @@ def _(view, dice):
 
 # --- leaving and coming back ---
 
-@move(3)
+@move(1)
 def rejoin(play, me):
     me.send("disconnect")
     kit.join(me)
@@ -752,7 +755,7 @@ def _(view, dice):
     return ()
 
 
-@move(2)
+@move(1)
 def quit_(play, me):
     me.send("disconnect")
     kit.main_menu(me)
@@ -816,6 +819,8 @@ class Play:
         self.saved, self.launched = None, {}  # the world at the last quicksave, and before the launch of a vessel
         self.logs, self.exceptions, self.known, self.known_exceptions = {}, {}, set(), set()
         self.world, self.seen, self.views = {"vessels": {}}, {}, {}
+        self.saved_at = 0
+        self.careers = {}  # of each agency, as a game of it knew it last
         self.taken_sites, self.number, self.dice = [], 0, random.Random(0)
         self.memory, self.trace, self.slowest = {}, [], []
 
@@ -935,6 +940,7 @@ class Play:
             if abs(mine["behind"]) > 1 and mine["rate"] == 1:
                 found.append(f"the clock of {player} is {mine['behind']:.1f} s behind")
             found += self.career_differences(player, view, world["careers"].get(view["agency"]))
+        found += self.different_careers(seen)
         found += self.other_places([(player, view["world"]["vessels"]) for player, view in seen.items() if view and view["scene"] != "EDITOR"])
         found += [f"a lock of somebody who is not there: {lock}" for lock in world["locks"] if lock.rsplit(" - ", 1)[1] not in players]
         states = {}  # agencies with their own kerbals can have the same names
@@ -974,6 +980,45 @@ class Play:
                     found.append(f"{self.labels.get(i, i[:8])} is in an orbit of {a['axis'] / 1000:.0f} km for {one} and {b['axis'] / 1000:.0f} km for {other}")
         return found
 
+    def lost_progress(self, seen, effects, moves):
+        """What a career has no longer although nobody gave it up, also when all agree about it."""
+        found, now = [], {}
+        for view in seen.values():
+            if view and view["world"]["career"] and view["world"]["career"]["funds"] is not None:
+                now.setdefault(view["agency"], view["world"]["career"])
+        whats = {text.split(".")[1] for text in moves}
+        for agency, career in now.items():
+            before = self.careers.get(agency)
+            career.update({what: before[what] for what in career if before and career[what] is None})  # the editor does not know all of it
+            if not before or any(effect.world for effect in effects):
+                continue
+            found += [f"{what} is not researched any more" for what in set(before["technologies"]) - set(career["technologies"])]
+            found += [f"the milestone {path} is not {state.split(',')[0]} any more" for path, state in (before["milestones"] or {}).items()
+                      if state.startswith("complete") and not (career["milestones"] or {}).get(path, "").startswith("complete")]
+            found += [f"the {what} went from level {level} to {career['buildings'][what]}" for what, level in before["buildings"].items() if career["buildings"][what] < level]
+            found += [f"the strategy {what} ended" for what in set(before["strategies"] or ()) - set(career["strategies"] or ())]
+            if career["funds"] < before["funds"] - 1 and not whats & PAYS:
+                found.append(f"nobody bought anything, but the funds went from {before['funds']:.0f} to {career['funds']:.0f}")
+            if career["science"] < before["science"] - 0.1 and "research" not in whats:
+                found.append(f"nobody researched anything, but the science went from {before['science']:.1f} to {career['science']:.1f}")
+        self.careers.update(now)
+        return found
+
+    @staticmethod
+    def different_careers(seen):
+        """Members of one agency have the same of everything."""
+        found, first = [], {}
+        for player, view in seen.items():
+            if not view or not view["world"]["career"]:
+                continue
+            career = {what: view["world"]["career"][what] for what in ("technologies", "milestones", "strategies", "experimentalParts", "contracts", "buildings")}
+            if view["scene"] == "EDITOR":
+                continue
+            career["milestones"] = {path: state.split(",")[0] for path, state in (career["milestones"] or {}).items()}
+            other, theirs = first.setdefault(view["agency"], (player, career))
+            found += [f"{player} and {other} have other {what}: {compare(career[what], theirs[what])}" for what in career if career[what] != theirs[what]]
+        return found
+
     @staticmethod
     def career_differences(player, view, career):
         mine = view["world"]["career"]
@@ -989,7 +1034,12 @@ class Play:
         old, new = ({i: v for i, v in world["vessels"].items() if v["type"] != "Debris"} for world in (before, after))
         gone, changed, lost = (set().union(*(getattr(e, what) for e in effects)) for what in ("gone", "changed", "lost"))
         made = {i: label for e in effects for label, i in e.new.items()}
-        found = [f"{self.labels.get(i, '?')} {i[:8]} ({old[i]['name']}, {old[i]['crew']}) is gone" for i in old.keys() - new.keys() - gone - changed]
+        if any(effect.same_career for effect in effects):
+            found = [f"the career had {brief(career)} and has {brief(now)} after going back" for agency, career in before["careers"].items()
+                     if any(abs((career[what] or 0) - ((now := after["careers"].get(agency, {})).get(what) or 0)) > 1 for what in career)]
+        else:
+            found = []
+        found += [f"{self.labels.get(i, '?')} {i[:8]} ({old[i]['name']}, {old[i]['crew']}) is gone" for i in old.keys() - new.keys() - gone - changed]
         found += [f"{i[:8]} ({new[i]['name']}, {new[i]['crew']}) came from nowhere" for i in new.keys() - old.keys() - made.keys()]
         found += [f"the new {label} {i[:8]} is not there" for i, label in made.items() if i not in new]
         for i in old.keys() & new.keys() - changed:
@@ -1134,7 +1184,7 @@ class Play:
             self.launched.update({vessel: self.world for vessel in effects[0].new.values()})
         killed = any(".kill" in text for text in moves)
         faults = self.settle(effects, 75 if killed else 40)
-        faults += self.new_exceptions()
+        faults += self.lost_progress(self.seen, effects, moves) + self.new_exceptions()
         rates = self.frame_rates()
         print(f"  {self.number:3} {'-'.join(moves)}   {took:.0f} s, all agree after {self.settled:.0f} s{rates}", flush=True)
         self.trace.append({"step": self.number, "moves": moves, "server": self.world, "seen": self.seen, "faults": faults})
@@ -1163,6 +1213,9 @@ class Play:
             game.send("keepcrew", "false")
 
 
+PAYS = {"launch", "rollout", "bring", "hire", "revert", "back", "crash", "sink"}  # KSP also takes a fine for a contract that failed
+
+
 def compare(one, other):
     if isinstance(one, dict):
         return {key: (one.get(key), other.get(key)) for key in sorted({*one, *other}) if one.get(key) != other.get(key)}
@@ -1173,7 +1226,8 @@ def brief(things):
     return things if len(things) < 6 else f"{len(things)}"
 
 
-def run(gametest, games, what):
+def run(gametest, games, what, server_every=None):
+    """With server_every the server also starts again after so many steps each time."""
     global kit
     kit = gametest
     if script := re.search(r"[A-Z]\.", what):
@@ -1186,6 +1240,8 @@ def run(gametest, games, what):
         play.begin()
         for play.number, moves in enumerate(script, 1):
             play.dice = random.Random(f"{seed} {play.number}")
+            if server_every and play.number % server_every == 0:
+                moves = [f"{play.online()[0].name}.server"]
             moves = moves or play.choose(play.dice)
             if not moves:
                 raise AssertionError(f"nobody can do anything: {play.seen}")

@@ -5,15 +5,18 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Runtime.Loader;
+using System.Security.Cryptography;
 
 // Changes Concentus so that somebody else can give it the arrays that it needs for the time of one call. In C these are on the stack; in C#
 // they were up to 4 MB of garbage per second for a player who talks.
 //
-//     dotnet run -c Release --project tools/concentus -- <Concentus.dll of the package 2.2.3, net452> External/Dependencies/Concentus/Concentus.dll
+//     dotnet run -c Release --project tools/concentus -- <original Concentus.dll> External/Dependencies/Concentus/Concentus.dll
 //
-// Then it plays minutes of sound through both and compares every byte.
+// The original is lib/net452/Concentus.dll of https://www.nuget.org/packages/Concentus/2.2.3. First it plays minutes of sound through both and
+// compares every byte. The new library is only written when all is the same.
 internal static class Program
 {
+    private const string Original = "6c9ca4bd3603babf1fbc7122ca0b64e2e6109ca4538a95f68f69f72aefe366f7"; // SHA-256
     private const string Scratch = "Scratch";
 
     // These keep the arrays that they make. The others are finished with them at the end of a call: apart from constructors no method
@@ -26,13 +29,25 @@ internal static class Program
 
     private static void Main(string[] args)
     {
+        if (!Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(args[0]))).Equals(Original, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("this is another Concentus.dll, so look again which methods keep their arrays");
+
         var module = ModuleDefinition.ReadModule(args[0]);
         var changed = Change(module);
         module.Assembly.Name.PublicKey = Array.Empty<byte>(); // the signature does not fit any more
         module.Attributes &= ~ModuleAttributes.StrongNameSigned;
-        module.Write(args[1]);
         Console.WriteLine($"{changed} places");
-        Compare(args[0], args[1]);
+        var unproven = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".dll");
+        try
+        {
+            module.Write(unproven);
+            Compare(args[0], unproven);
+            File.Copy(unproven, args[1], true);
+        }
+        finally
+        {
+            File.Delete(unproven);
+        }
     }
 
     private static int Change(ModuleDefinition module)

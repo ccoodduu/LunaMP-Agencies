@@ -1,4 +1,5 @@
 using HarmonyLib;
+using UnityEngine;
 
 // ReSharper disable All
 
@@ -21,6 +22,29 @@ namespace LmpClient.Harmony
             var middle = __instance.st_ladder_idle;
             boarding.OnCheckCondition = state => isPossible(state == end ? middle : state);
             __instance.fsm.AddEvent(boarding, end);
+
+            LandBesideSomethingSteep(__instance);
+        }
+
+        /// <summary>
+        /// A kerbal that lands and has just touched something steep falls on, so that it slides off a wall. One that stays there, on the ground and
+        /// against the wall, began to fall again and again and could not walk any more. After a second it has landed.
+        /// </summary>
+        private static void LandBesideSomethingSteep(KerbalEVA eva)
+        {
+            var landing = eva.On_land_start;
+            var land = landing.OnEvent;
+            float first = 0, last = float.MinValue;
+            landing.OnEvent = () =>
+            {
+                land();
+                if (landing.GoToStateOnEvent != eva.st_idle_fl || eva.vessel.srfSpeed > 1) return;
+
+                if (Time.fixedTime - last > 0.5f) first = Time.fixedTime;
+                last = Time.fixedTime;
+                if (last - first > 1)
+                    landing.GoToStateOnEvent = Vector3.Dot(eva.transform.up, eva.vessel.upAxis) > 0.8f ? eva.st_land : eva.st_recover;
+            };
         }
     }
 }

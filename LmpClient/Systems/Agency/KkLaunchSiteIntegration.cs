@@ -6,7 +6,9 @@ using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
+using KSP.UI.Screens;
 using LmpCommon.Agency;
+using LmpCommon.Enums;
 using UnityEngine;
 
 namespace LmpClient.Systems.Agency
@@ -17,13 +19,21 @@ namespace LmpClient.Systems.Agency
     {
         public static KkIntegrationState State { get; private set; }
         public static string DiagnosticReason { get; private set; }
+        /// <summary>KSP does not load the mod without Custom PreLaunch Checks. Its files alone make no base.</summary>
+        public static bool IsInstalled => manager != null;
         private static Type manager, siteType, selector;
-        private static FieldInfo siteName, selectorInstance, allSites;
-        private static MethodInfo register, validity, selectorClose;
+        private static FieldInfo siteName, selectorInstance, allSites, spaceCenters;
+        private static MethodInfo register, validity, selectorClose, spaceCenterIsOpen, getSpaceCenter;
         private static bool baseManagerMatched, baseBossMatched, wasActive;
         private static int lastClosedGeneration = -1;
+        private const double BaseRadius = 2500;
         private static readonly Dictionary<object, object> originalFacilities = new Dictionary<object, object>();
         private static bool Active => State == KkIntegrationState.Ready && LaunchSiteAccess.Enabled;
+        /// <summary>
+        /// Kerbal Konstructs keeps in the save which bases were opened and paid for. Every player has another save, so on a server they are all
+        /// open and cost nothing.
+        /// </summary>
+        private static bool Connected => State == KkIntegrationState.Ready && MainSystem.NetworkState >= ClientState.Connected;
 
         public static void Install(HarmonyLib.Harmony harmony)
         {
@@ -59,6 +69,11 @@ namespace LmpClient.Systems.Agency
                 var save = Required(RequiredType("KerbalKonstructs.Modules.CareerState"), "SaveLaunchsites", typeof(ConfigNode));
                 var baseManager = Required(RequiredType("KerbalKonstructs.UI.BaseManager"), "drawBaseManagerWindow", typeof(int));
                 var baseBoss = Required(RequiredType("KerbalKonstructs.UI.BaseBossFlight"), "DrawBaseManagerWindow", typeof(int));
+                var recovery = Required(RequiredType("KerbalKonstructs.KerbalKonstructs"), "OnProcessRecoveryProcessing", typeof(ProtoVessel), typeof(MissionRecoveryDialog), typeof(float));
+                spaceCenters = AccessTools.Field(RequiredType("KerbalKonstructs.Core.SpaceCenterManager"), "spaceCenters") ?? throw new MissingFieldException("spaceCenters");
+                var spaceCenter = RequiredType("KerbalKonstructs.Core.CustomSpaceCenter");
+                spaceCenterIsOpen = AccessTools.PropertyGetter(spaceCenter, "isOpen") ?? throw new MissingMemberException("CustomSpaceCenter.isOpen");
+                getSpaceCenter = Required(spaceCenter, "GetSpaceCenter");
                 // Each transpiler validates its entire method before changing it. No overlay becomes active until both succeed.
                 Patch(harmony, attached, baseManager, transpiler: nameof(Purchases));
                 Patch(harmony, attached, baseBoss, transpiler: nameof(Purchases));
@@ -71,6 +86,7 @@ namespace LmpClient.Systems.Agency
                 Patch(harmony, attached, selectorOpen, prefix: nameof(SelectorOpen));
                 Patch(harmony, attached, register, prefix: nameof(BeforeRegistration));
                 Patch(harmony, attached, save, prefix: nameof(SavePrefix), finalizer: nameof(SaveFinalizer));
+                Patch(harmony, attached, recovery, prefix: nameof(IsRecoveredAtBase));
                 State = KkIntegrationState.Ready;
                 DiagnosticReason = null;
                 LunaLog.Log("[AgencyLaunchSites] KK integration ready; three purchase controls and career save scope verified.");
@@ -112,14 +128,20 @@ namespace LmpClient.Systems.Agency
         }
         private static void IsOpen(object __instance, ref bool __result)
         {
-            if (Active && !KkCareerSaveScope.Active) __result = AgencySystem.Singleton.IsLaunchSiteAllowed(SiteId(__instance));
+            if (Connected && !KkCareerSaveScope.Active) __result = AgencySystem.Singleton.IsLaunchSiteAllowed(SiteId(__instance));
         }
         private static void IsValid(object __0, ref bool __result)
         {
             if (Active) __result = __result && AgencySystem.Singleton.IsLaunchSiteAllowed(SiteId(__0));
         }
         private static bool Select(object __0) => !Active || !LaunchSiteAccess.Deny(SiteId(__0));
-        private static bool ChangeOpenState() => !Active;
+        private static bool ChangeOpenState() => !Connected;
+        /// <summary>
+        /// At a base everything is paid back. But as soon as a base is nearer than the space center, Kerbal Konstructs does that at any distance.
+        /// </summary>
+        private static bool IsRecoveredAtBase(ProtoVessel __0) => !Connected || __0 == null || ((IEnumerable)spaceCenters.GetValue(null)).Cast<object>()
+            .Where(center => (bool)spaceCenterIsOpen.Invoke(center, null)).Select(center => (SpaceCenter)getSpaceCenter.Invoke(center, null))
+            .Any(center => center.GreatCircleDistance(center.cb.GetRelSurfaceNVector(__0.latitude, __0.longitude)) < BaseRadius);
         private static bool SelectorOpen()
         {
             if (!Active) return true;
@@ -154,9 +176,9 @@ namespace LmpClient.Systems.Agency
         }
         private static bool PurchaseButton(string label, GUILayoutOption[] options)
         {
-            if (!Active) return GUILayout.Button(label, options);
+            if (!Connected) return GUILayout.Button(label, options);
             var enabled = GUI.enabled;
-            try { GUI.enabled = false; GUILayout.Button(LocalizationContainer.AgencyMessageText.SitesAreAssigned, options); return false; }
+            try { GUI.enabled = false; GUILayout.Button(Active ? LocalizationContainer.AgencyMessageText.SitesAreAssigned : LocalizationContainer.AgencyMessageText.EveryBaseIsOpen, options); return false; }
             finally { GUI.enabled = enabled; }
         }
         private static void BeforeRegistration(EditorFacility __0)
