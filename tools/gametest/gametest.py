@@ -7626,6 +7626,7 @@ def three_watch(games):
 
 
 # The ready ships of the first missions: seats, and the m/s in a vacuum that a flight takes which is flown well (tools/craft/ships.py)
+# The Swift has the least to spare, 23 %, because the first launch pad carries no more than 18 t.
 READY_SHIPS = {"Grasshopper": (2, 0), "Skylark": (2, 1750), "Swift": (2, 3450), "Gannet": (2, 3800), "Nest": (5, 3450), "Stork": (2, 4900), "Crane": (3, 6060)}
 SOFT = 8  # m/s
 
@@ -7635,9 +7636,13 @@ def ready(ship):
 
 
 def forget_missions(games):
-    for mission, steps in games[0].send("missions")["done"].items():
-        for deed in steps:
-            games[0].send("mission", "set", mission, games[0].send("missions")["steps"][mission].index(deed), "false")
+    """Of every agency. Players of the same one have the same list."""
+    for game in games:
+        state = game.send("missions")
+        for mission, steps in state["done"].items():
+            for deed in steps:
+                game.send("mission", "set", mission, state["steps"][mission].index(deed), "false")
+        time.sleep(1)
     for game in games:
         wait(f"{game.name} has done nothing yet", 10, lambda: not any(game.send("missions")["done"].values()), game)
 
@@ -7649,7 +7654,7 @@ def ticked(games, mission, *deeds, timeout=20):
             wait(f"{game.name}: {mission} {deeds}", timeout, lambda: all(deed in game.send("missions")["done"][mission] for deed in deeds), game)
         except TimeoutError as error:
             raise TimeoutError(f"{error}: {game.send('missions')['done']}, {game.send('flown')}") from None
-    print(f"     done in {mission}: { {deed: games[0].send('missions')['done'][mission][deed] for deed in deeds} }", flush=True)
+    print(f"     done in {mission}: { {deed: game.send('missions')['done'][mission][deed] for deed in deeds} }", flush=True)
 
 
 def boards(games, ship):
@@ -7685,9 +7690,14 @@ def flown(game, plan, seconds):
     except TimeoutError as error:
         raise TimeoutError(f"{error}: {game.send('flown')}") from None
     state = game.send("flown")
-    print(f"     {game.name} {plan[0]}: at most {state['maxG']} g and {state['maxHeat']:.0%} of the heat that a part can take", flush=True)
+    if not state["sas"]:
+        raise AssertionError("nobody aboard can turn on SAS")
+    print(f"     {game.name} {plan[0]}: at most {state['maxG']} g and {state['maxHeat']:.0%} of the heat that {state['hottest']} can take" +
+          (f", {state['maxOff']:.0f} degrees off course" if plan[0] == "orbit" else ""), flush=True)
     if any("LOST" in line for line in state["log"]):
         raise AssertionError(f"parts broke off: {state['log']}")
+    if plan[0] == "orbit" and state["maxOff"] > 25:
+        raise AssertionError(f"the ship cannot be steered, it was {state['maxOff']} degrees off its course")
     return state
 
 
@@ -7704,6 +7714,7 @@ def drops_to(game, stage):
     """The stages below are used up."""
     game.send("autopilot", "dropto", stage)
     time.sleep(3)
+    game.send("autopilot", "still")
 
 
 def recovers(games):
@@ -7760,7 +7771,7 @@ def ready_numbers(games):
             if stage["speed"]:
                 print(f"       stage {stage['stage']}: {stage['speed']:.0f} m/s, {stage['weightAtSea']} g at the sea, {stage['weightInSpace']} g in space, {stage['seconds']:.0f} s")
         print("       " + " | ".join(now["order"]) + (f"\n       {missing}" if missing else ""), flush=True)
-        if now["parts"] != file.count("\nPART") or now["unattached"] or now["seats"] != seats or now["speed"] < needs * 1.25 or not now["torque"] or not now["wheelsAndSas"] or \
+        if now["parts"] != file.count("\nPART") or now["unattached"] or now["seats"] != seats or now["speed"] < needs * 1.2 or not now["torque"] or \
                 not now["description"] or (now["chutes"] == 0) != (ship == "Nest"):
             wrong.append((ship, now))
         if before and not (saved := player.install / "saves/LunaMultiplayer/Ships/VAB" / f"Unfinished {before}.craft").exists():
@@ -7775,11 +7786,12 @@ def first_missions(games):
     can be ticked by hand."""
     pilot, friend = games
     forget_missions(games)
+    same = pilot.send("agency")["id"] == friend.send("agency")["id"]
     friend.send("mission", "set", "Walk", 0, "true")
-    ticked(games, "Walk", "BothOnFoot")
-    reads(pilot, "Done, 1 of 2")
+    ticked(games if same else [friend], "Walk", "BothOnFoot")
+    reads(pilot if same else friend, "Done, 1 of 2")
     friend.send("mission", "set", "Walk", 0, "false")
-    wait("A sees that it is not done", 10, lambda: not pilot.send("missions")["done"]["Walk"], pilot)
+    wait("the step is not done any more", 10, lambda: not any(game.send("missions")["done"]["Walk"] for game in games), pilot)
     with safety_bubble(games, 100):
         boards(games, "Grasshopper")
         top = flies(pilot, "up", 5, seconds=120)["height"]
@@ -7847,27 +7859,36 @@ def first_orbit(games):
             raise AssertionError(f"only {left} m/s are left in the orbit")
 
 
-def ready_lift(games):
-    """The big ready ships fly to an orbit, two at a time, and keep the fuel for the rest of the mission: to meet another ship, to the Mun, to land there."""
-    pads = "LaunchPad", "Runway"
+def lifts(games, ships):
+    """A flies the ships to an orbit, one after the other, and each keeps the fuel for the rest of its mission: to meet another ship, to the Mun, to land there.
+    B stands on the runway, sees each start and fly out of sight, and stays on the server when the engines of the upper stages start."""
+    pilot, watcher = games
+    needs = {"Gannet": 350, "Nest": 0, "Stork": 1450, "Crane": 2610}
+    launch(watcher, "VAB/Jumping Flea.craft", "Runway")
     wrong = []
-    for ships in (("Gannet", "Nest"), ("Stork", "Crane")):
-        for game, ship, pad in zip(games, ships, pads):
-            launch(game, ready(ship), pad, 1)
-        for game in games:
-            game.send("autopilot", "orbit", 100 if "Nest" in ships else 80)
-        for game, ship in zip(games, ships):
-            try:
-                state = flown(game, ["orbit", ship], 1500)
-            except (AssertionError, TimeoutError) as error:
-                wrong.append(f"{ship}: {error}")
-                continue
-            needs = {"Gannet": 350, "Nest": 0, "Stork": 1450, "Crane": 2610}[ship]
-            print(f"     {ship} is {state['situation']} with {state['left']:.0f} m/s left and needs {needs}", flush=True)
-            if state["pe"] < 70000 or state["left"] < max(100, needs * 1.2):
+    for ship in ships:
+        launch(pilot, ready(ship), "LaunchPad", 1)
+        try:
+            state = flies(pilot, "orbit", 100 if ship == "Nest" else 80, seconds=700)
+            print(f"     {ship} is {state['situation']}: Ap {state['ap'] / 1000:.0f} km, Pe {state['pe'] / 1000:.0f} km, {state['left']:.0f} m/s left, needs {needs[ship]}", flush=True)
+            if state["pe"] < 70000 or state["left"] < max(100, needs[ship] * 1.2):
                 wrong.append(f"{ship}: {state}")
+        except (AssertionError, TimeoutError) as error:
+            wrong.append(f"{ship}: {error}")
+        if (there := watcher.send("status"))["lmp"] != "Running" or there["scene"] != "FLIGHT":
+            raise AssertionError(f"{watcher.name} was thrown out: {there}; {wrong}")
     if wrong:
         raise AssertionError("; ".join(wrong))
+
+
+def ready_lift(games):
+    """The ships for an orbit around Kerbin, see lifts."""
+    lifts(games, ("Gannet", "Nest"))
+
+
+def ready_lift_far(games):
+    """The ships for the Mun, see lifts."""
+    lifts(games, ("Stork", "Crane"))
 
 
 def first_station(games):
@@ -7883,10 +7904,16 @@ def first_station(games):
             drops_to(game, lowest)
         rendezvous(*games)
 
+    def docks(target):
+        print(f"     before: {friend.send('portgap', target)}", flush=True)
+        try:
+            dock(friend, target)
+        except TimeoutError as error:
+            raise TimeoutError(f"{error}: {friend.send('portgap', target)}") from None
+
     into_orbit("Gannet", 2, 1)
     ticked(games, "Docking", "TwoShips")
-    ships = [active(game)["id"] for game in games]
-    dock(friend, ships[0])
+    docks(active(pilot)["id"])
     ticked(games, "Docking", "Dock")
     flier = next(game for game in games if not game.send("status")["spectating"])
     own = flier.send("aboard")["own"]
@@ -7904,7 +7931,7 @@ def first_station(games):
 
     into_orbit("Nest", 1, 1)
     ticked(games, "Station", "StationInOrbit")
-    dock(friend, active(pilot)["id"])
+    docks(active(pilot)["id"])
     ticked(games, "Station", "DockToStation", "StationTogether")
     station = active(pilot)
     print(f"     the station is a {station['type']} with {station['parts']} parts, aboard are {station['crew']}", flush=True)
@@ -7920,7 +7947,7 @@ def first_mun(games):
         wait("the ship is at the Mun", 60, lambda: pilot.send("flown")["body"] == "Mun" and not active(pilot)["packed"], pilot)
         ticked(games, "Mun", "MunTogether", "OrbitMun")
         drops_to(pilot, 2)
-        pilot.send("frommun", 30)
+        pilot.send("frommun", 35)
         wait("the ship is back", 60, lambda: pilot.send("flown")["body"] == "Kerbin" and not active(pilot)["packed"], pilot)
         lands(pilot, "fall", seconds=900)
         ticked(games, "Mun", "ComeHome")
@@ -7961,7 +7988,7 @@ def first_mun_landing(games):
         print(f"     the lander had {before:.0f} m/s in the low orbit, and has {left:.0f} after landing and starting. The way home takes 310", flush=True)
         if left < 400:
             raise AssertionError(f"only {left} m/s are left for the way home")
-        pilot.send("frommun", 30)
+        pilot.send("frommun", 35)
         wait("the ship is back", 60, lambda: pilot.send("flown")["body"] == "Kerbin" and not active(pilot)["packed"], pilot)
         lands(pilot, "fall", seconds=900)
         ticked(games, "MunLanding", "ComeHome")
@@ -8471,7 +8498,7 @@ SCENARIOS = {f.__name__: f for f in (
     revert_to_launch, revert_beside, revert_with_tooling, doors, buildings, buildings_unpaid, leave_buildings, while_in_vab,
     stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, career_lasts, random_play, random_three,
     fly_along, fly_along_home, come_aboard, three_fly_along, fly_along_apart, build_and_fly, fly_along_waits, fly_along_left, three_watch,
-    ready_numbers, ready_lift, first_walk, first_missions, first_mistakes, first_orbit, first_station, first_mun, first_mun_landing, mission_pages)}
+    ready_numbers, ready_lift, ready_lift_far, first_walk, first_missions, first_mistakes, first_orbit, first_station, first_mun, first_mun_landing, mission_pages)}
 
 
 def scenario(name):

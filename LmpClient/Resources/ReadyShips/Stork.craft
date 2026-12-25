@@ -46,6 +46,28 @@ PART
 	PARTDATA
 	{
 	}
+	RESOURCE
+	{
+		name = ElectricCharge
+		amount = 50
+		maxAmount = 50
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+	RESOURCE
+	{
+		name = MonoPropellant
+		amount = 0
+		maxAmount = 10
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
 }
 PART
 {
@@ -85,6 +107,28 @@ PART
 	}
 	PARTDATA
 	{
+	}
+	RESOURCE
+	{
+		name = ElectricCharge
+		amount = 50
+		maxAmount = 50
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+	RESOURCE
+	{
+		name = MonoPropellant
+		amount = 0
+		maxAmount = 10
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
 	}
 }
 PART
@@ -994,13 +1038,13 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = liquidEngine.v2_4290001728
-	link = winglet_4290001792
-	link = winglet_4290001856
-	link = winglet_4290001920
-	link = winglet_4290001984
+	link = liquidEngine2.v2_4290001728
+	link = R8winglet_4290001792
+	link = R8winglet_4290001856
+	link = R8winglet_4290001920
+	link = R8winglet_4290001984
 	attN = top,fuelTank_4290001600_0|0.981725|0
-	attN = bottom,liquidEngine.v2_4290001728_0|-0.9125|0
+	attN = bottom,liquidEngine2.v2_4290001728_0|-0.9125|0
 	EVENTS
 	{
 	}
@@ -1013,7 +1057,7 @@ PART
 }
 PART
 {
-	part = liquidEngine.v2_4290001728
+	part = liquidEngine2.v2_4290001728
 	partName = Part
 	persistentId = 0
 	pos = 0,-6.452476,0
@@ -1049,12 +1093,12 @@ PART
 }
 PART
 {
-	part = winglet_4290001792
+	part = R8winglet_4290001792
 	partName = Part
 	persistentId = 0
-	pos = 0.8933728,-5.966272,-0.8933728
+	pos = 0.8241338,-6.214708,-0.8241338
 	attPos = 0,0,0
-	attPos0 = 0.8933728,-0.4262957,-0.8933728
+	attPos0 = 0.8241338,-0.6747313,-0.8241338
 	rot = 0,0.9238795,0,-0.3826834
 	attRot = 0,0,0,1
 	attRot0 = 0,0.9238795,0,-0.3826834
@@ -1072,9 +1116,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = winglet_4290001856
-	sym = winglet_4290001920
-	sym = winglet_4290001984
+	sym = R8winglet_4290001856
+	sym = R8winglet_4290001920
+	sym = R8winglet_4290001984
 	srfN = srfAttach,fuelTank_4290001664
 	EVENTS
 	{
@@ -1088,12 +1132,12 @@ PART
 }
 PART
 {
-	part = winglet_4290001856
+	part = R8winglet_4290001856
 	partName = Part
 	persistentId = 0
-	pos = -0.8933728,-5.966272,-0.8933728
+	pos = -0.8241338,-6.214708,-0.8241338
 	attPos = 0,0,0
-	attPos0 = -0.8933728,-0.4262957,-0.8933728
+	attPos0 = -0.8241338,-0.6747313,-0.8241338
 	rot = 0,0.3826834,0,-0.9238795
 	attRot = 0,0,0,1
 	attRot0 = 0,0.3826834,0,-0.9238795
@@ -1111,9 +1155,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = winglet_4290001792
-	sym = winglet_4290001920
-	sym = winglet_4290001984
+	sym = R8winglet_4290001792
+	sym = R8winglet_4290001920
+	sym = R8winglet_4290001984
 	srfN = srfAttach,fuelTank_4290001664
 	EVENTS
 	{
@@ -1127,12 +1171,12 @@ PART
 }
 PART
 {
-	part = winglet_4290001920
+	part = R8winglet_4290001920
 	partName = Part
 	persistentId = 0
-	pos = -0.8933728,-5.966272,0.8933728
+	pos = -0.8241338,-6.214708,0.8241338
 	attPos = 0,0,0
-	attPos0 = -0.8933728,-0.4262957,0.8933728
+	attPos0 = -0.8241338,-0.6747313,0.8241338
 	rot = 0,-0.3826834,0,-0.9238795
 	attRot = 0,0,0,1
 	attRot0 = 0,-0.3826834,0,-0.9238795
@@ -1150,9 +1194,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = winglet_4290001792
-	sym = winglet_4290001856
-	sym = winglet_4290001984
+	sym = R8winglet_4290001792
+	sym = R8winglet_4290001856
+	sym = R8winglet_4290001984
 	srfN = srfAttach,fuelTank_4290001664
 	EVENTS
 	{
@@ -1166,12 +1210,12 @@ PART
 }
 PART
 {
-	part = winglet_4290001984
+	part = R8winglet_4290001984
 	partName = Part
 	persistentId = 0
-	pos = 0.8933728,-5.966272,0.8933728
+	pos = 0.8241338,-6.214708,0.8241338
 	attPos = 0,0,0
-	attPos0 = 0.8933728,-0.4262957,0.8933728
+	attPos0 = 0.8241338,-0.6747313,0.8241338
 	rot = 0,-0.9238795,0,-0.3826834
 	attRot = 0,0,0,1
 	attRot0 = 0,-0.9238795,0,-0.3826834
@@ -1189,9 +1233,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = winglet_4290001792
-	sym = winglet_4290001856
-	sym = winglet_4290001920
+	sym = R8winglet_4290001792
+	sym = R8winglet_4290001856
+	sym = R8winglet_4290001920
 	srfN = srfAttach,fuelTank_4290001664
 	EVENTS
 	{

@@ -17,7 +17,7 @@ namespace LmpClient.Windows.Logbook
     public class LogbookWindow : Window<LogbookWindow>
     {
         private const float WindowWidth = 420;
-        private const float WindowHeight = 480;
+        private const float WindowHeight = 560;
         private const float LogHeight = 170;
         private const string LockName = "LMP_LogbookLock";
         private const string TextField = "LMP_Goal";

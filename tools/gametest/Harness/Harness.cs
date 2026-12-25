@@ -89,6 +89,7 @@ namespace LmpTestHarness
             _verbs["rendezvous"] = VesselCommands.Rendezvous;
             _verbs["lineup"] = VesselCommands.LineUp;
             _verbs["approach"] = VesselCommands.Approach;
+            _verbs["portgap"] = VesselCommands.PortGap;
             _verbs["undock"] = VesselCommands.Undock;
             _verbs["retreat"] = VesselCommands.Retreat;
             _verbs["ahead"] = VesselCommands.Ahead;

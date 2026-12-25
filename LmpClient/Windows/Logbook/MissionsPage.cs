@@ -56,8 +56,8 @@ namespace LmpClient.Windows.Logbook
         {
             GUILayout.Label(Text.WhatFor(mission.Id));
             GUILayout.Label(Text.WhoDoes(mission.Id));
-            for (var i = 0; i < mission.Steps.Length; i++) DrawStep(mission, i);
             if (mission.ReadyShip != null) DrawShip(mission.ReadyShip);
+            for (var i = 0; i < mission.Steps.Length; i++) DrawStep(mission, i);
             GUILayout.Space(8);
         }
 

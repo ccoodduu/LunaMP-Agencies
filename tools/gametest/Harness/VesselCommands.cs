@@ -138,6 +138,25 @@ namespace LmpTestHarness
         }
 
         /// <summary>
+        /// How the free ports of the active vessel and another one are to each other: meters apart in front and to the side, degrees, m/s, and how both turn
+        /// </summary>
+        public static object PortGap(string[] args)
+        {
+            var target = Find(args[0]);
+            var ours = FreePorts(FlightGlobals.ActiveVessel).Last();
+            var theirs = FreePorts(target).First();
+            var way = ours.nodeTransform.position - theirs.nodeTransform.position;
+            var front = Vector3.Dot(way, theirs.nodeTransform.forward);
+            return new Dictionary<string, object>
+            {
+                ["ports"] = ours.fsm.currentStateName + " / " + theirs.fsm.currentStateName, ["front"] = Math.Round(front, 3),
+                ["side"] = Math.Round((way - theirs.nodeTransform.forward * front).magnitude, 3), ["degrees"] = Math.Round(Vector3.Angle(ours.nodeTransform.forward, -theirs.nodeTransform.forward), 1),
+                ["speed"] = Math.Round((ours.part.Rigidbody.velocity - theirs.part.Rigidbody.velocity).magnitude, 3),
+                ["turns"] = new[] { ours, theirs }.Select(p => Math.Round(p.part.Rigidbody.angularVelocity.magnitude * Mathf.Rad2Deg, 2)).ToArray(),
+            };
+        }
+
+        /// <summary>
         /// Goes to a place 30 m in front of the port for the approach. The other games show each move as a straight flight, which must not lead
         /// through the target. Answers whether it is there; else it went to the side first, so call it again when the others have seen that.
         /// </summary>

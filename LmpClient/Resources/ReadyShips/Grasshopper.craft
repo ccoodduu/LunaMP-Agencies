@@ -2,7 +2,7 @@ ship = Grasshopper
 version = 1.12.5
 description = 
 type = VAB
-size = 2.258,3.849827,2.133883
+size = 2.258,4.938744,2.133883
 steamPublishedFileId = 0
 persistentId = 0
 rot = 0,0,0,1
@@ -74,9 +74,9 @@ PART
 	modSize = 0,0,0
 	link = parachuteRadial_4290000256
 	link = parachuteRadial_4290000320
-	link = solidBooster.sm.v2_4290000384
+	link = solidBooster.v2_4290000384
 	attN = top,mk1pod.v2_4290000064_0|0.6423756|0
-	attN = bottom,solidBooster.sm.v2_4290000384_0|-0.4050379|0
+	attN = bottom,solidBooster.v2_4290000384_0|-0.4050379|0
 	EVENTS
 	{
 	}
@@ -199,12 +199,12 @@ PART
 }
 PART
 {
-	part = solidBooster.sm.v2_4290000384
+	part = solidBooster.v2_4290000384
 	partName = Part
 	persistentId = 0
-	pos = 0,12.79005,0
+	pos = 0,12.26571,0
 	attPos = 0,0,0
-	attPos0 = 0,-1.162538,0
+	attPos0 = 0,-1.686875,0
 	rot = 0,0,0,1
 	attRot = 0,0,0,1
 	attRot0 = 0,0,0,1
@@ -226,7 +226,7 @@ PART
 	link = basicFin_4290000512
 	link = basicFin_4290000576
 	link = basicFin_4290000640
-	attN = top,mk1pod.v2_4290000128_0|0.7575|0
+	attN = top,mk1pod.v2_4290000128_0|1.281837|0
 	EVENTS
 	{
 	}
@@ -236,15 +236,26 @@ PART
 	PARTDATA
 	{
 	}
+	RESOURCE
+	{
+		name = SolidFuel
+		amount = 225
+		maxAmount = 375
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
 }
 PART
 {
 	part = basicFin_4290000448
 	partName = Part
 	persistentId = 0
-	pos = 0.4419417,12.19005,-0.4419417
+	pos = 0.4419417,11.16571,-0.4419417
 	attPos = 0,0,0
-	attPos0 = 0.4419417,-0.6,-0.4419417
+	attPos0 = 0.4419417,-1.1,-0.4419417
 	rot = 0,0.9238795,0,-0.3826834
 	attRot = 0,0,0,1
 	attRot0 = 0,0.9238795,0,-0.3826834
@@ -265,7 +276,7 @@ PART
 	sym = basicFin_4290000512
 	sym = basicFin_4290000576
 	sym = basicFin_4290000640
-	srfN = srfAttach,solidBooster.sm.v2_4290000384
+	srfN = srfAttach,solidBooster.v2_4290000384
 	EVENTS
 	{
 	}
@@ -281,9 +292,9 @@ PART
 	part = basicFin_4290000512
 	partName = Part
 	persistentId = 0
-	pos = -0.4419417,12.19005,-0.4419417
+	pos = -0.4419417,11.16571,-0.4419417
 	attPos = 0,0,0
-	attPos0 = -0.4419417,-0.6,-0.4419417
+	attPos0 = -0.4419417,-1.1,-0.4419417
 	rot = 0,0.3826834,0,-0.9238795
 	attRot = 0,0,0,1
 	attRot0 = 0,0.3826834,0,-0.9238795
@@ -304,7 +315,7 @@ PART
 	sym = basicFin_4290000448
 	sym = basicFin_4290000576
 	sym = basicFin_4290000640
-	srfN = srfAttach,solidBooster.sm.v2_4290000384
+	srfN = srfAttach,solidBooster.v2_4290000384
 	EVENTS
 	{
 	}
@@ -320,9 +331,9 @@ PART
 	part = basicFin_4290000576
 	partName = Part
 	persistentId = 0
-	pos = -0.4419417,12.19005,0.4419417
+	pos = -0.4419417,11.16571,0.4419417
 	attPos = 0,0,0
-	attPos0 = -0.4419417,-0.6,0.4419417
+	attPos0 = -0.4419417,-1.1,0.4419417
 	rot = 0,-0.3826834,0,-0.9238795
 	attRot = 0,0,0,1
 	attRot0 = 0,-0.3826834,0,-0.9238795
@@ -343,7 +354,7 @@ PART
 	sym = basicFin_4290000448
 	sym = basicFin_4290000512
 	sym = basicFin_4290000640
-	srfN = srfAttach,solidBooster.sm.v2_4290000384
+	srfN = srfAttach,solidBooster.v2_4290000384
 	EVENTS
 	{
 	}
@@ -359,9 +370,9 @@ PART
 	part = basicFin_4290000640
 	partName = Part
 	persistentId = 0
-	pos = 0.4419417,12.19005,0.4419417
+	pos = 0.4419417,11.16571,0.4419417
 	attPos = 0,0,0
-	attPos0 = 0.4419417,-0.6,0.4419417
+	attPos0 = 0.4419417,-1.1,0.4419417
 	rot = 0,-0.9238795,0,-0.3826834
 	attRot = 0,0,0,1
 	attRot0 = 0,-0.9238795,0,-0.3826834
@@ -382,7 +393,7 @@ PART
 	sym = basicFin_4290000448
 	sym = basicFin_4290000512
 	sym = basicFin_4290000576
-	srfN = srfAttach,solidBooster.sm.v2_4290000384
+	srfN = srfAttach,solidBooster.v2_4290000384
 	EVENTS
 	{
 	}

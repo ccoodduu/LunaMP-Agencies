@@ -20,24 +20,30 @@ namespace LmpTestHarness
         private static bool _stopsEngine;
         private static bool _steersHome;
         private static float _stagedAt, _brokeAt;
-        private static double _speedBefore, _maxG, _maxHeat;
+        private static float _toldAt;
+        private static double _speedBefore, _maxG, _maxHeat, _maxOff;
+        private static string _hottest;
+        private static Vector3 _course;
         private static double? _touchedAt;
         private static int _parts;
         private static readonly List<string> Log = new List<string>();
+        private static Watch _watch;
         private static Vessel Ship => FlightGlobals.ActiveVessel;
         private static CelestialBody Body => Ship.mainBody;
 
         /// <summary>
-        /// up &lt;km&gt; [&lt;keep burning&gt;] | orbit &lt;km&gt; | home &lt;periapsis in km&gt; [&lt;hands off&gt;] | fall [&lt;hands off&gt;] | land | dropto &lt;stage&gt; | stop
+        /// up &lt;km&gt; [&lt;keep burning&gt;] | orbit &lt;km&gt; | home &lt;periapsis in km&gt; [&lt;hands off&gt;] | fall [&lt;hands off&gt;] | land | dropto &lt;stage&gt; | still | stop
         /// </summary>
         public static object Run(string[] args)
         {
             Log.Clear();
-            _maxG = _maxHeat = 0;
+            _maxG = _maxHeat = _maxOff = 0;
+            _toldAt = 0;
             _touchedAt = null;
             _stagedAt = _brokeAt = 0;
             _parts = Ship.parts.Count;
-            _target = args.Length > 1 ? double.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture) * 1000 : 0;
+            _watch = _watch ?? new Watch();
+            _target = args.Length > 1 && double.TryParse(args[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var km) ? km * 1000 : 0;
             _then = null;
             switch (args[0])
             {
@@ -65,6 +71,13 @@ namespace LmpTestHarness
                 case "dropto":
                     DropTo(int.Parse(args[1]));
                     break;
+                case "still":
+                    foreach (var part in Ship.parts.Where(p => p.Rigidbody))
+                    {
+                        part.Rigidbody.velocity = Ship.rootPart.Rigidbody.velocity;
+                        part.Rigidbody.angularVelocity = Vector3.zero;
+                    }
+                    break;
                 default:
                     Stop("stopped");
                     break;
@@ -76,13 +89,14 @@ namespace LmpTestHarness
         public static object State()
         {
             var ship = Ship;
+            if (!HighLogic.LoadedSceneIsFlight || !ship) return new Dictionary<string, object> { ["task"] = "None", ["log"] = Log.ToList() };
             var orbit = ship.orbit;
             return new Dictionary<string, object>
             {
-                ["task"] = _task.ToString(), ["log"] = Log.ToList(), ["situation"] = ship.situation.ToString(), ["body"] = Body.name,
+                ["task"] = _task.ToString(), ["log"] = Log.ToList(), ["situation"] = ship.situation.ToString(), ["sas"] = ship.Autopilot.CanSetMode(VesselAutopilot.AutopilotMode.StabilityAssist), ["body"] = Body.name,
                 ["height"] = Math.Round(ship.altitude), ["ap"] = Math.Round(orbit.ApA), ["pe"] = Math.Round(orbit.PeA), ["speed"] = Math.Round(ship.srfSpeed, 1),
                 ["left"] = ship.VesselDeltaV == null ? 0 : Math.Round(ship.VesselDeltaV.TotalDeltaVVac), ["stage"] = ship.currentStage, ["maxG"] = Math.Round(_maxG, 1),
-                ["maxHeat"] = Math.Round(_maxHeat, 2), ["touchedAt"] = _touchedAt == null ? (object)null : Math.Round(_touchedAt.Value, 1), ["parts"] = ship.parts.Count,
+                ["maxHeat"] = Math.Round(_maxHeat, 2), ["hottest"] = _hottest, ["maxOff"] = Math.Round(_maxOff), ["touchedAt"] = _touchedAt == null ? (object)null : Math.Round(_touchedAt.Value, 1), ["parts"] = ship.parts.Count,
                 ["airAt"] = Body.atmosphere && orbit.PeA < Body.atmosphereDepth && orbit.ApA > Body.atmosphereDepth
                     ? orbit.GetNextTimeOfRadius(Planetarium.GetUniversalTime(), Body.Radius + Body.atmosphereDepth) : (object)null,
                 ["upright"] = Math.Round(Vector3.Dot(ship.ReferenceTransform.up, ship.upAxis), 2), ["throttle"] = Math.Round(FlightInputHandler.state.mainThrottle, 2),
@@ -94,8 +108,14 @@ namespace LmpTestHarness
         {
             if (_task == Task.None || !HighLogic.LoadedSceneIsFlight || !FlightGlobals.ready || !Ship || Ship.packed) return;
             _maxG = Math.Max(_maxG, Ship.geeForce);
-            _maxHeat = Math.Max(_maxHeat, Ship.parts.Max(p => p.skinTemperature / p.skinMaxTemp));
+            foreach (var part in Ship.parts.Where(p => p.skinTemperature / p.skinMaxTemp > _maxHeat))
+            {
+                _maxHeat = part.skinTemperature / part.skinMaxTemp;
+                _hottest = part.partInfo.name;
+            }
+
             CountParts();
+            Tell();
             switch (_task)
             {
                 case Task.Ascend: Ascend(); break;
@@ -104,6 +124,18 @@ namespace LmpTestHarness
                 case Task.Fall: Fall(); break;
                 case Task.Land: Land(); break;
             }
+        }
+
+        /// <summary>
+        /// Every 15 seconds where the ship is, and how far its nose is from where it should point
+        /// </summary>
+        private static void Tell()
+        {
+            var isAscent = _task == Task.Ascend && Ship.srfSpeed > 100;
+            if (isAscent && Ship.altitude < 60000) _maxOff = Math.Max(_maxOff, Facing(_course));
+            if (_task == Task.Slow || Since(ref _toldAt) < 15) return;
+            _toldAt = Time.time;
+            Say($"{Ship.altitude / 1000:0.0} km, {Ship.srfSpeed:0} m/s, Ap {Ship.orbit.ApA / 1000:0} km, Pe {Ship.orbit.PeA / 1000:0} km" + (isAscent ? $", {Facing(_course):0} degrees off course" : ""));
         }
 
         private static void Ascend()
@@ -157,7 +189,7 @@ namespace LmpTestHarness
         }
 
         /// <summary>
-        /// Drops the tank above the air, turns the heat shield forwards, and opens the parachutes below 250 m/s
+        /// Drops the tank above the air, turns the heat shield forwards, and opens the parachutes below 250 m/s and 4 km
         /// </summary>
         private static void Fall()
         {
@@ -176,7 +208,7 @@ namespace LmpTestHarness
             _speedBefore = Ship.srfSpeed;
             var chutesNext = StageWith<ModuleParachute>();
             if (Ship.currentStage > chutesNext + 1 && Since(ref _stagedAt) > 2 && (Ship.altitude < 140000 || Ship.orbit.PeA < 70000)) NextStage("drops the tank");
-            if (Ship.currentStage <= chutesNext + 1 && Ship.verticalSpeed < 0 && Ship.srfSpeed < 250 && Ship.altitude < 12000 && Ship.currentStage > chutesNext) NextStage("parachutes");
+            if (Ship.currentStage <= chutesNext + 1 && Ship.verticalSpeed < 0 && Ship.srfSpeed < 250 && Ship.altitude < 4000 && Ship.currentStage > chutesNext) NextStage("parachutes");
             if (_steersHome && Ship.currentStage > chutesNext) Hold(-Ship.srf_velocity.normalized);
             else Ship.ActionGroups.SetGroup(KSPActionGroup.SAS, false);
         }
@@ -233,6 +265,7 @@ namespace LmpTestHarness
 
         private static void Hold(Vector3 direction)
         {
+            _course = direction;
             var pilot = Ship.Autopilot;
             if (!Ship.ActionGroups[KSPActionGroup.SAS]) Ship.ActionGroups.SetGroup(KSPActionGroup.SAS, true);
             if (!pilot.Enabled || pilot.Mode != VesselAutopilot.AutopilotMode.StabilityAssist) pilot.Enable(VesselAutopilot.AutopilotMode.StabilityAssist);
@@ -309,6 +342,19 @@ namespace LmpTestHarness
         private static string Left() => $"{Ship.VesselDeltaV?.TotalDeltaVVac ?? 0:0} m/s left";
 
         private static void Say(string text) => Log.Add($"{Ship.missionTime:0} s: {text}");
+
+        /// <summary>KSP's events do not take a static method.</summary>
+        private class Watch
+        {
+            public Watch()
+            {
+                GameEvents.onPartJointBreak.Add((joint, force) =>
+                {
+                    if (joint?.Child && joint.Child.vessel == Ship) Say($"joint of {joint.Child.partInfo.name} broke with {force:0}, stage {joint.Child.inverseStage} at {Ship.altitude / 1000:0.0} km");
+                });
+                GameEvents.onCollision.Add(report => Say($"{report.origin?.partInfo?.name} hit {report.other} at {Ship?.altitude / 1000:0.0} km"));
+            }
+        }
 
         private static void Stop(string why)
         {

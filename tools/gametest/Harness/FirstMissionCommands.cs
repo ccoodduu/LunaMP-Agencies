@@ -87,7 +87,6 @@ namespace LmpTestHarness
                 ["torque"] = All<ModuleReactionWheel>().Sum(w => w.PitchTorque),
                 ["fins"] = All<ModuleControlSurface>().Count(),
                 ["gimbals"] = All<ModuleGimbal>().Count(),
-                ["wheelsAndSas"] = All<ModuleSAS>().Count(),
                 ["chutes"] = All<ModuleParachute>().Count(),
                 ["electricity"] = parts.Sum(p => p.Resources.Where(r => r.resourceName == "ElectricCharge").Sum(r => r.amount)),
                 ["unattached"] = parts.Count(p => p.parent == null) - 1,

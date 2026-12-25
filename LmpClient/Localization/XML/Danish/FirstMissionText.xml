@@ -26,12 +26,12 @@
   <DriveTogetherHow>Gå et stykke væk fra affyringsrampen og tryk på "Rover" i vinduet LunaMultiplayer. Så står der en bil med to sæder ved siden af jer. Klik hver på et sæde med højre museknap og tryk Board. Kør med {4}.</DriveTogetherHow>
   <Hop>Det første hop</Hop>
   <HopWhat>Jeres første flyvetur sammen: op med en raket og ned i faldskærm.</HopWhat>
-  <HopWho>Den ene flyver. Den anden læser højden og farten højt.</HopWho>
+  <HopWho>Den ene flyver. Den anden læser højden og farten højt. I en karriere skal en af de to kerbaler være pilot, for eksempel Jebediah: kun en pilot kan slå SAS til.</HopWho>
   <LaunchTogether>Start med begge om bord</LaunchTogether>
   <LaunchTogetherHow>Den ene tager det færdige skib og trykker Launch. Den anden trykker "Flyv med" ved siden af den førstes navn i vinduet LunaMultiplayer. Når I begge er om bord, så tryk {1}, der holder skibet lige (SAS), og derefter {0}.</LaunchTogetherHow>
   <High>5 km op</High>
-  <HighHow>Raketten brænder i cirka ni sekunder. Bagefter flyver I videre af jer selv. Hold øje med højden øverst på skærmen.</HighHow>
-  <HopHome>Når I falder og er langsommere end 250 m/s, så tryk {0} for at åbne faldskærmene. Når I er landet, så flyt musen op til højden og tryk Recover Vessel.</HopHome>
+  <HighHow>Raketten brænder i cirka femten sekunder. Bagefter flyver I videre af jer selv. Hold øje med højden øverst på skærmen.</HighHow>
+  <HopHome>Når I falder, er langsommere end 250 m/s og cirka 4 km oppe, så tryk {0} for at åbne faldskærmene. Når I er landet, så flyt musen op til højden og tryk Recover Vessel.</HopHome>
   <Space>Til rummet og hjem</Space>
   <SpaceWhat>70 km oppe slutter luften, og rummet begynder. Det her er den korteste tur derop og hjem igen.</SpaceWhat>
   <SpaceWho>Den ene flyver. Den anden ser på kortet og siger til, når motoren skal slukkes.</SpaceWho>
@@ -39,13 +39,13 @@
   <VeryHighHow>Tryk {2} for fuld gas, {1} for SAS og derefter {0}. Flyv lige op.</VeryHighHow>
   <SpaceTogether>I rummet med begge om bord</SpaceTogether>
   <SpaceTogetherHow>Åbn kortet med {4}. Ap er det højeste punkt på jeres bane. Når der står cirka 80 km, så sluk motoren med {3}. I flyver selv videre op.</SpaceTogetherHow>
-  <SpaceHome>Mens I stadig er højt oppe, så tryk {0}: tanken falder af. Vend skibets brede ende nedad, for dér sidder varmeskjoldet. Når I er langsommere end 250 m/s, så tryk {0} igen for at åbne faldskærmene, og Recover Vessel når I er landet.</SpaceHome>
+  <SpaceHome>Mens I stadig er højt oppe, så tryk {0}: tanken falder af. Vend skibets brede ende nedad, for dér sidder varmeskjoldet. Når I er langsommere end 250 m/s og cirka 4 km oppe, så tryk {0} igen for at åbne faldskærmene, og Recover Vessel når I er landet.</SpaceHome>
   <Orbit>En gang rundt om Kerbin</Orbit>
   <OrbitWhat>I et kredsløb flyver I rundt om Kerbin igen og igen uden motor. Alle længere rejser begynder dér.</OrbitWhat>
   <OrbitWho>Den ene flyver. Den anden læser Ap og Pe højt fra kortet, det højeste og det laveste punkt.</OrbitWho>
   <OrbitTogether>I kredsløb med begge om bord</OrbitTogether>
   <OrbitTogetherHow>Start som før. Fra 1 km læner I jer mod øst med {5}, halvvejs ved 10 km og næsten vandret ved 40 km. Når en motor er tom, så tryk {0}. Stop med {3}, når Ap siger 80 km. Lige før I er deroppe, så peg mod horisonten i øst og tryk {2}, til Pe også siger 70 km.</OrbitTogetherHow>
-  <OrbitHome>Vend skibet, så motoren peger dén vej, I flyver, og brems, til Pe siger 30 km. Tryk {0}, så tanken falder af, og vend varmeskjoldet fremad. Når I er langsommere end 250 m/s, så tryk {0} for at åbne faldskærmene, og Recover Vessel når I er landet.</OrbitHome>
+  <OrbitHome>Vend skibet, så motoren peger dén vej, I flyver, og brems, til Pe siger 30 km. Tryk {0}, så tanken falder af, og vend varmeskjoldet fremad. Når I er langsommere end 250 m/s og cirka 4 km oppe, så tryk {0} for at åbne faldskærmene, og Recover Vessel når I er landet.</OrbitHome>
   <SpaceWalk>En rumvandring</SpaceWalk>
   <SpaceWalkWhat>En af jer går udenfor og svæver ved siden af skibet, højt over Kerbin.</SpaceWalkWhat>
   <SpaceWalkWho>Den ene går udenfor. Den anden bliver inde og rører ikke ved styringen så længe.</SpaceWalkWho>
@@ -81,7 +81,7 @@
   <MunTogetherHow>Fra et kredsløb om Kerbin: åbn kortet med {4}, klik på jeres bane og tryk Add Maneuver. Træk i det grønne håndtag, til banen når ud til Mun, og flyt hele punktet, til I møder den. Brænd langs det blå mærke. I en karriere skal Mission Control og Tracking Station først bygges ud.</MunTogetherHow>
   <OrbitMun>Et kredsløb om Mun</OrbitMun>
   <OrbitMunHow>Når I er tættest på Mun, så vend motoren dén vej, I flyver, og brems, til banen lukker sig om den.</OrbitMunHow>
-  <MunHome>Brænd fremad, til banen fører tilbage til Kerbin med en Pe på 30 km. Smid tanken med {0}, før luften begynder, vend varmeskjoldet fremad, og tryk {0} for at åbne faldskærmene under 250 m/s.</MunHome>
+  <MunHome>Brænd fremad, til banen fører tilbage til Kerbin med en Pe på 35 km. Smid tanken med {0}, før luften begynder, vend varmeskjoldet fremad, og tryk {0} for at åbne faldskærmene ved 4 km og under 250 m/s.</MunHome>
   <MunLanding>Landing på Mun</MunLanding>
   <MunLandingWhat>Det store mål: to kerbaler går på Mun og kommer hjem igen.</MunLandingWhat>
   <MunLandingWho>Den ene lander. Den anden læser højden og farten højt. Bagefter går I begge ud.</MunLandingWho>
@@ -95,8 +95,8 @@
   <ComeHome>Godt hjem</ComeHome>
   <GrasshopperAbout>To kapsler, en raket og tre faldskærme. Det flyver nogle kilometer op og kommer blødt ned.</GrasshopperAbout>
   <SkylarkAbout>To kapsler med varmeskjold og én motor, der kan slukkes. Det når rummet og har brændstof til overs.</SkylarkAbout>
-  <SwiftAbout>To kapsler med varmeskjold på to trin. Det når et kredsløb og har brændstof til vejen hjem.</SwiftAbout>
-  <GannetAbout>Som Swift, med dokkeport foran, små styreraketter (RCS), solpaneler og to hjælperaketter.</GannetAbout>
+  <SwiftAbout>To kapsler med varmeskjold på to trin og to små hjælperaketter. Det når et kredsløb og har brændstof til vejen hjem.</SwiftAbout>
+  <GannetAbout>Som Swift, med dokkeport foran, små styreraketter (RCS), solpaneler og stærkere hjælperaketter.</GannetAbout>
   <NestAbout>En rumstation med dokkeport, to kabiner og solpaneler. Der er plads til fem kerbaler. Den kan ikke lande.</NestAbout>
   <StorkAbout>To kapsler med varmeskjold på tre trin og fire hjælperaketter. Det flyver rundt om Mun og hjem.</StorkAbout>
   <CraneAbout>En kapsel til tre med landingsben og stige. Det lander på Mun, letter igen og flyver hjem.</CraneAbout>

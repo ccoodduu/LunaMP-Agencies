@@ -34,8 +34,14 @@ def row(part, name, count):
     return part
 
 
+def without_monopropellant(*pods):
+    """They have no thrusters for it."""
+    for pod in pods:
+        pod.fuel = {"ElectricCharge": 50.0, "MonoPropellant": 0.0}
+
+
 def boosters(tank, name, count, height, hangs, ignite, drop, decoupler="radialDecoupler", radius=0.625, first=0.0, cone="noseCone"):
-    """Solid boosters beside a tank, each on a decoupler."""
+    """Solid boosters beside a tank, each on a decoupler. They cannot steer, so the engine between them has to."""
     held = tank.around(decoupler, count, height, radius, first, drop)
     group = Group(d.beside(name, hangs, ignite) for d in held)
     for b in group:
@@ -45,7 +51,9 @@ def boosters(tank, name, count, height, hangs, ignite, drop, decoupler="radialDe
 
 def grasshopper(craft):
     _, lower = pods(craft)
-    lower.under("solidBooster.sm.v2", 1).around("basicFin", 4, -0.6, 0.625, 45)
+    booster = lower.under("solidBooster.v2", 1)
+    booster.fuel = {"SolidFuel": 225.0}  # of 375, which would be 25 km high
+    booster.around("basicFin", 4, -1.1, 0.625, 45)
     return 0
 
 
@@ -58,11 +66,16 @@ def skylark(craft):
 
 
 def swift(craft):
-    _, lower = pods(craft)
-    tank = row(lower.under("HeatShield1").under("Decoupler.1", 1), "fuelTank", 2)
-    tank = row(tank.under("liquidEngine3.v2", 2).under("Decoupler.1", 2), "fuelTank", 4)
-    tank.under("liquidEngine.v2", 3)
-    tank.around("winglet", 4, -0.5, 0.625, 45)
+    both = pods(craft)
+    without_monopropellant(*both)
+    shield = both[1].under("HeatShield1")
+    shield.fuel = {"Ablator": 80.0}
+    tank = shield.under("Decoupler.1", 1).under("fuelTank").under("fuelTankSmall")
+    tank = row(tank.under("liquidEngine3.v2", 2).under("Decoupler.1", 2), "fuelTank", 3)
+    # The LV-T30 would be stronger, but its nozzle does not turn, and the pods alone cannot turn the ship.
+    tank.under("liquidEngine2.v2", 4)
+    tank.around("winglet", 4, -0.2, 0.625, 45)
+    boosters(tank.parent, "solidBooster.sm.v2", 2, -0.3, 0.0, 4, 3)
     return ORBIT
 
 
@@ -73,9 +86,9 @@ def gannet(craft):
     tank.around("RCSBlock.v2", 4, -0.4, 0.625, 45)
     tank.around("radialRCSTank", 2, 0.3, 0.625, 0)
     tank.around("solarPanels5", 2, 0.3, 0.625, 90)
-    tank = row(tank.under("fuelTank").under("liquidEngine3.v2", 2).under("Decoupler.1", 2), "fuelTank", 4)
-    tank.under("liquidEngine.v2", 4)
-    tank.around("winglet", 4, -0.5, 0.625, 45)
+    tank = row(tank.under("fuelTank").under("liquidEngine3.v2", 2).under("Decoupler.1", 2), "fuelTank", 5)
+    tank.under("liquidEngine2.v2", 4)
+    tank.around("R8winglet", 4, -0.5, 0.625, 45)
     boosters(tank.parent, "solidBooster1-1", 2, 0.4, 0.4, 4, 3)
     return ORBIT + MEET
 
@@ -89,21 +102,22 @@ def nest(craft):
     tank.around("solarPanels5", 4, 0.3, 0.625, 45)
     tank.around("batteryPack", 4, -0.3, 0.625, 45)
     tank = row(tank.under("liquidEngine3.v2", 1).under("Decoupler.1", 1), "fuelTank", 5)
-    tank.under("liquidEngine.v2", 3)
-    tank.around("winglet", 4, -0.5, 0.625, 45)
+    tank.under("liquidEngine2.v2", 3)
+    tank.around("R8winglet", 4, -0.5, 0.625, 45)
     boosters(tank.parent, "solidBooster1-1", 2, 0.4, 1.5, 3, 2)
     return ORBIT
 
 
 def stork(craft):
-    _, lower = pods(craft)
+    upper, lower = pods(craft)
+    without_monopropellant(upper, lower)
     tank = lower.under("HeatShield1").under("Decoupler.1", 1).under("fuelTank")
     tank.around("batteryPack", 2, 0.5, 0.625, 90)
     tank.around("solarPanels5", 4, 0.0, 0.625, 45)
     tank = row(tank.under("fuelTank").under("liquidEngine3.v2", 2).under("Decoupler.1", 2), "fuelTank", 2)
     tank = row(tank.under("liquidEngine2.v2", 3).under("Decoupler.1", 3), "fuelTank", 5)
-    tank.under("liquidEngine.v2", 5)
-    tank.around("winglet", 4, -0.5, 0.625, 45)
+    tank.under("liquidEngine2.v2", 5)
+    tank.around("R8winglet", 4, -0.5, 0.625, 45)
     boosters(tank.parent.parent, "solidBooster1-1", 4, 0.0, 1.0, 5, 4)
     return ORBIT + MUN
 

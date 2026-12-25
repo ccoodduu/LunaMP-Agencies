@@ -6,8 +6,8 @@ the steps tick themselves off.
 ## What the player sees
 
 The window *Goals* has a page *Missions* beside the page with the own goals and the log. It lists the nine with "2 of 4", and opens the first one that is not finished.
-An open one says what it is good for, who does what, and for each step that is not done what to do in KSP's own words, with the keys that the player has set. Then
-comes *Take the ready ship*. When a step is done, everybody of the agency reads so at once.
+An open one says what it is good for and who does what. Then comes *Take the ready ship*, and for each step that is not done what to do in KSP's own words, with the
+keys that the player has set. When a step is done, everybody of the agency reads so at once.
 
 | Mission | Steps |
 |---|---|
@@ -32,15 +32,16 @@ Seven craft, made by us from stock parts without a DLC, with seats for two. KSP'
 
 | Ship | For | Tons, parts | m/s, and more than needed | Science for the technologies |
 |---|---|---|---|---|
-| Grasshopper | hop | 3.5, 10 | 570 | 20 |
+| Grasshopper | hop | 4.5, 10 | 910 | 25 |
 | Skylark | space | 9.5, 17 | 2350, 34 % | 45 |
-| Swift | orbit, walk in space | 17.8, 20 | 4500, 30 % | 108 |
-| Gannet | docking, visits to the station | 33.7, 36 | 4990, 31 % | 468 |
-| Nest | station | 33.8, 32 | 4650, 35 % | 423 |
-| Stork | around the Mun | 56.9, 43 | 6300, 28 % | 243 |
-| Crane | Mun landing | 131.3, 41 | 7850, 29 % | about 1260 |
+| Swift | orbit, walk in space | 17.5, 25 | 4230, 23 % | 108 |
+| Gannet | docking, visits to the station | 36.4, 37 | 5220, 37 % | 468 |
+| Nest | station | 34.3, 32 | 4630, 34 % | 423 |
+| Stork | around the Mun | 57.3, 43 | 6370, 30 % | 288 |
+| Crane | Mun landing | 131.3, 41 | 7850, 29 % | 1263 |
 
 The first three stay below the limits of the first launch pad and VAB (18 t, 30 parts, 20 m), and the others need the second ones (140 t, 255 parts).
+That limit is why the Swift has less to spare than the others. Except for the small Grasshopper each has an engine at the bottom whose nozzle turns: the pods alone cannot turn a ship of this size.
 `tools/craft/ships.py` puts them together from a list of parts. It reads the places of the nodes from the player's KSP and writes the files in `LmpClient/Resources/ReadyShips`. They lie in
 `GameData/LunaMultiplayer/ReadyShips`, and nothing gets into a save before somebody saves or launches one. KSP takes the type of a vessel from a part with a name, so a cabin of the Nest has one.
 
