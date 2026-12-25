@@ -1,4 +1,7 @@
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
+using System.Reflection;
 using HarmonyLib;
 using UnityEngine;
 
@@ -7,9 +10,12 @@ namespace LmpTestHarness
     /// <summary>
     /// steep &lt;seconds&gt;: for so long KSP believes that the active kerbal touches a wall in every step of the physics.
     /// </summary>
-    [HarmonyPatch(typeof(KerbalEVA), "FixedUpdate")]
+    [HarmonyPatch]
     internal static class SteepContact
     {
+        /// <summary>KSP decides in Update whether the kerbal has landed, after the physics told it of the real ground.</summary>
+        private static IEnumerable<MethodBase> TargetMethods() => new[] { "Update", "FixedUpdate" }.Select(name => (MethodBase)AccessTools.Method(typeof(KerbalEVA), name));
+
         private static float _until;
 
         public static object Start(string[] args)
