@@ -3534,6 +3534,36 @@ def paid_seat(games):
         restart_server(games, AgencyTooling="false")
 
 
+def lost_part(games):
+    """Three times a fin of A's rocket explodes right before KSP saves the game. The save renews the state with which A's game compares its parts. B sees each
+    loss within a few seconds, and A sends the rocket once for it."""
+    pilot, watcher = games
+    launch(watcher, "VAB/Jumping Flea.craft", "Runway")
+    launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad")
+    rocket = active(pilot)["id"]
+    parts = active(pilot)["parts"]
+    wait(f"{watcher.name} sees the rocket", 60, lambda: (v := see(watcher, rocket)) and v["loaded"] and v["parts"] == parts, watcher)
+
+    def versions():
+        """KSP writes its log a little later."""
+        time.sleep(5)
+        return watcher.log.read_text(errors="replace").count(f"Reloading vessel {rocket}")
+
+    before = versions()
+    for left in (parts - 1, parts - 2, parts - 3):
+        pilot.send("explodeandsave", "basicFin")
+        started = time.time()
+        wait(f"{pilot.name} has lost a fin", 5, lambda: active(pilot)["parts"] == left, pilot)
+        try:
+            wait(f"{watcher.name} sees that a fin is gone", 10, lambda: see(watcher, rocket)["parts"] == left, watcher)
+        except TimeoutError as error:
+            raise TimeoutError(f"{error}: {pilot.name} has {active(pilot)['parts']} parts, {watcher.name} sees {see(watcher, rocket)['parts']}") from None
+        print(f"     {left} parts for both after {time.time() - started:.1f} s", flush=True)
+    time.sleep(10)
+    if (sent := versions() - before) != 3:
+        raise AssertionError(f"{watcher.name} got the rocket {sent} times for three losses")
+
+
 def at_once(games):
     """A loses a booster that is destroyed at once, and A's kerbal gets up from a seat and sits down again at once. B's clock is behind. B
     must not keep the booster, or have the kerbal twice."""
@@ -8640,6 +8670,60 @@ def news_in_order(games):
 
 
 @in_new_universe
+
+
+@in_new_universe
+def start_parts(games):
+    """An agency still has the parts that every agency begins with after its first own technology: that of a new player, one that is founded
+    later, after joining again, after a restart of the server, and where parts cost money. For --game-mode Science, --preset bases and
+    --preset sharedbase."""
+    parts, faults = ("mk1pod.v2", "solidBooster.sm.v2", "parachuteSingle", "evaJetpack"), []
+
+    def check(what, *players):
+        for game in players:
+            known, locked = game.send("world")["career"]["technologies"], game.send("partslocked", *parts)
+            print(f"     {what}: {game.name} has {known}, locked parts {locked}", flush=True)
+            if "start" not in known or locked:
+                faults.append(f"{what} {game.name} lacks {locked or 'nothing'} and has {known}")
+
+    def research(game):
+        server.command(f"/setagencyscience {game.send('agency')['id']} 100")
+        time.sleep(2)
+        game.send("openresearch")
+        buildings_until(game, "R&D opens", 15, lambda s: s["here"] == "Research" and s["screens"])
+        time.sleep(1)
+        print(f"     {game.name} researches {game.send('study')[0]}")
+        game.send("leavebuilding")
+        buildings_until(game, "R&D is closed", 15, lambda s: s["here"] == "None" and not s["screens"])
+        time.sleep(1)
+        game.send("disconnect")
+        join(game)
+
+    a, b = games
+    check("at first", a, b)
+    research(b)
+    check("after the first technology", b)
+    try:
+        launch(b, "VAB/Jumping Flea.craft", "LaunchPad")
+    except RuntimeError as error:
+        faults.append(f"{b.name} cannot launch a craft of these parts: {error}")
+    a.send("createagency", "Founded later")
+    comes_back(a)
+    research(a)
+    check("in an agency that was founded later", a)
+    restart_server(games)
+    check("after a restart of the server", a, b)
+    if a.send("agency")["funds"] is not None:
+        config = server.config()
+        config["GameplaySettings.xml"] = config["GameplaySettings.xml"].replace(b"<BypassEntryPurchaseAfterResearch>true<", b"<BypassEntryPurchaseAfterResearch>false<")
+        restart_server(games, new_universe=True, config=config)
+        check("where parts cost money", a, b)
+        research(b)
+        check("where parts cost money, after the first technology", b)
+    if faults:
+        raise AssertionError("; ".join(faults))
+
+
 def career_lasts(games):
     """In one shared career A upgrades all buildings and begins a strategy, B researches something and gives back the part of a contract, and B's
     rocket stands on the upgraded launch pad. A joins again, B gets another part, and then the server starts again. Both games still have the
@@ -8739,7 +8823,7 @@ def random_career(games, what="1-160"):
 
 
 SCENARIOS = {f.__name__: f for f in (
-    stages_out_of_sight,
+    stages_out_of_sight, lost_part,
     connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, claw_slow_line, claw_and_hang, dock_slow_line,
     hang_beside, watch_beside, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
     seat_and_gone, action_groups, aboard, copilot, board, split, delay, repack, walk_unpaid, gestures, rover, paid_seat, at_once,
@@ -8751,6 +8835,9 @@ SCENARIOS = {f.__name__: f for f in (
     three_hatch, experiments, board_docked, board_docked_to, board_refused, board_dropped, roles, revert_to_editor,
     revert_to_launch, revert_beside, revert_with_tooling, doors, buildings, buildings_unpaid, leave_buildings, while_in_vab,
     stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, outside_alone, falls_alone, news_in_order, career_lasts, random_play,
+
+
+    stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, start_parts, career_lasts, random_play,
     random_three, random_career, kk_ground, kk_base, kk_parked, kk_pad_in_use, kk_missing, kk_career, kk_own_base, kk_edited,
     typing_and_clicks, other_mods, speed_alone, speed_station, speed_ground, speed_three, speed_hundred, speed_voice, speed_windows, garbage,
     ladder_end)}

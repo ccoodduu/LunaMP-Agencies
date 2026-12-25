@@ -7,7 +7,7 @@ namespace LmpCommon.Agency
     /// </summary>
     public static class AgenciesBuild
     {
-        public const int Number = 101;
+        public const int Number = 102;
         public const string UpstreamVersion = "0.30.0";
         public const string Owner = "ccoodduu";
         public const string Repo = "LunaMP-Agencies";
