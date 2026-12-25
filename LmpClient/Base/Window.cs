@@ -89,6 +89,9 @@ namespace LmpClient.Base
         private Rect _wantedPlace;
         private Rect? _placeBeforeDrag;
 
+        /// <summary>Whether it opens somewhere else when something is in the way. The main window does not, the others open beside it</summary>
+        protected virtual bool MakesRoom => true;
+
         private static Vector2 ScreenSize => new Vector2(Ui.Width, Ui.Height);
 
         #endregion
@@ -279,6 +282,12 @@ namespace LmpClient.Base
             }
 
             var chosen = SettingsSystem.CurrentSettings.WindowPlaces.FirstOrDefault(p => p.Name == WindowName);
+            if (chosen == null && !MakesRoom)
+            {
+                WindowRect.position = _wantedPlace.position;
+                return;
+            }
+
             if (chosen == null)
             {
                 var free = WindowPlaces.Find(AreaOf(new Rect(_wantedPlace.position, WindowRect.size)), screen.x, screen.y, OpenWindows.OthersThan(WindowName), KspScreen.Areas);

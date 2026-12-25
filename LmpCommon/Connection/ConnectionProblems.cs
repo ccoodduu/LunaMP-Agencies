@@ -36,7 +36,7 @@ namespace LmpCommon.Connection
             Tuple.Create(ServerFull, ConnectionProblem.ServerFull),
             Tuple.Create(NameTaken, ConnectionProblem.NameTaken),
             Tuple.Create(StillConnected, ConnectionProblem.StillConnected),
-            Tuple.Create(ReservedName, ConnectionProblem.NameNotAllowed),
+            Tuple.Create(ReservedName, ConnectionProblem.NameReserved),
             Tuple.Create(NameTooShort, ConnectionProblem.NameNotAllowed),
             Tuple.Create(NameCharacters, ConnectionProblem.NameNotAllowed),
             Tuple.Create(NameTooLong, ConnectionProblem.NameTooLong),

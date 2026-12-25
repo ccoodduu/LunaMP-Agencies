@@ -20,6 +20,8 @@ namespace LmpClient.Windows.Status
 
         public bool ColorEventHandled { get; set; } = true;
 
+        protected override bool MakesRoom => false;
+
         #endregion
 
         private static Vector2 _scrollPosition;

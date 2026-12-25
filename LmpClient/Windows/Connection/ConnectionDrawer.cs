@@ -57,7 +57,7 @@ namespace LmpClient.Windows.Connection
             }
 
             GUILayout.EndScrollView();
-            if (!GUILayout.Button(new GUIContent(Text.Add, PlusIcon.image))) return;
+            if (!GUILayout.Button(new GUIContent(" " + Text.Add, PlusIcon.image))) return;
             Settings.Servers.Insert(0, new ServerEntry { Name = Text.NewServer });
             SelectedIndex = 0;
             SettingsSystem.SaveSettings();

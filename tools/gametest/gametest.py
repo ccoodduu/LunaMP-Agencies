@@ -8585,33 +8585,53 @@ def agency_questions(games):
     print("     A is in B's agency", flush=True)
 
 
-WINDOWS_TO_OPEN = ("Chat.ChatWindow", "Markers.MarkersWindow", "MissionControl.MissionControlWindow", "Logbook.LogbookWindow", "Voice.VoiceWindow",
-                   "Options.OptionsWindow", "CraftLibrary.CraftLibraryWindow", "Screenshots.ScreenshotsWindow", "Agency.AgencyWindow")
-
-
 def tour_windows(games):
-    """Where the windows open on a small and on a large screen. Needs --screenshots B --preset sharedbase."""
+    """The windows that a player opens one after the other are inside the screen, on a small and on a large one. On the large one none lies on
+    another, and the main window never moves. Needs --screenshots B --preset sharedbase."""
     first, second = games
+    chat, markers, mission, goals, voice, agency, options = windows = [
+        "Chat.ChatWindow", "Markers.MarkersWindow", "MissionControl.MissionControlWindow", "Logbook.LogbookWindow", "Voice.VoiceWindow",
+        "Agency.AgencyWindow", "Options.OptionsWindow"]
+
+    def overlap(a, b):
+        return max(0, min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0])) * max(0, min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1]))
+
+    def opened(where, *names):
+        """Opens these windows and closes them after a picture."""
+        for name in names:
+            second.send("openwindow", name, "true")
+            time.sleep(1)
+        places = second.send("tour", "windows")
+        print(f"     {where} {width}x{height}: {places}", flush=True)
+        second.shot(f"{where}_{height}", whole_screen=True)
+        for name in names:
+            second.send("openwindow", name, "false")
+        time.sleep(0.5)
+        if outside := {n: p for n, p in places.items() if p[0] < 0 or p[1] < 0 or p[0] + p[2] > width or p[1] + p[3] > height}:
+            raise AssertionError(f"not inside the screen: {outside}")
+        if places["StatusWindow"][:2] != [round(width * 0.9 - 320), round(height / 2 - 200)]:
+            raise AssertionError(f"the main window has moved: {places['StatusWindow']}")
+        on_each_other = [(a, b) for a in places for b in places if a < b and overlap(places[a], places[b])]
+        if on_each_other and (width > 1280 or len(names) == 1):
+            raise AssertionError(f"these lie on each other: {on_each_other}")
+
     second.send("window", True)
+    second.send("draw", True)
     launch(first, "VAB/Jumping Flea.craft", "Runway")
     for width, height in ((1920, 1080), (1280, 720)):
         second.send("tour", "size", width, height)
+        time.sleep(3)
         second.send("tour", "places")
-        time.sleep(2)
-        for window in WINDOWS_TO_OPEN:
-            second.send("openwindow", window, "true")
         time.sleep(1)
-        print(f"     {width}x{height}: {second.send('tour', 'windows')}", flush=True)
-        for window in WINDOWS_TO_OPEN[4:]:
-            second.send("openwindow", window, "false")
-        second.shot(f"windows_{height}", whole_screen=True)
-        for window in WINDOWS_TO_OPEN:
-            second.send("openwindow", window, "false")
+        opened("space_center", chat, mission)
+        for name in windows:
+            opened(f"only_{name.split('.')[0]}", name) if name in (agency, options) else opened("again", name)
         in_the_vab(second)
-        second.shot(f"editor_{height}", whole_screen=True)
+        opened("editor", chat)
         launch(second, "VAB/Jumping Flea.craft", "LaunchPad")
-        second.shot(f"flight_{height}", whole_screen=True)
+        opened("flight", chat, goals, voice)
         to_space_center(second)
+    second.send("draw", False)
 
 
 @in_new_universe

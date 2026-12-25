@@ -12,6 +12,11 @@ namespace LmpClient.Base
         {
             get
             {
+                var bar = new Area(0, 0, Ui.Width, 32);
+                if (HighLogic.LoadedScene == GameScenes.SPACECENTER) return new[] { bar, new Area(Ui.Width - 215, Ui.Height - 42, 215, 42) };
+                if (HighLogic.LoadedSceneIsEditor)
+                    return new[] { bar, new Area(0, 0, 268, Ui.Height), new Area(Ui.Width - 80, 100, 80, Ui.Height), new Area(Ui.Width - 380, Ui.Height - 42, 380, 42) };
+
                 var apps = new Area(Ui.Width - 42, 0, 42, 560);
                 if (!HighLogic.LoadedSceneIsFlight || MapView.MapIsEnabled) return new[] { apps };
                 return new[]

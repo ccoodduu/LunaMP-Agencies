@@ -27,5 +27,6 @@ namespace LmpClient.Localization.Structures
 
         public string Joined { get; set; } = "{0} has joined the game";
         public string Left { get; set; } = "{0} has left the game";
+        public string NameReserved { get; set; } = "The server keeps the name {0} for itself. Write another name above.";
     }
 }

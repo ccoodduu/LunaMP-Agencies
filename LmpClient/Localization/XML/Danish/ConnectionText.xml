@@ -21,4 +21,5 @@
   <PlaysAlone>Du spiller videre alene, og intet bliver gemt. Gå til hovedmenuen, og forbind igen.</PlaysAlone>
   <Joined>{0} er med i spillet nu</Joined>
   <Left>{0} har forladt spillet</Left>
+  <NameReserved>Serveren har selv brug for navnet {0}. Skriv et andet navn ovenfor.</NameReserved>
 </ConnectionText>

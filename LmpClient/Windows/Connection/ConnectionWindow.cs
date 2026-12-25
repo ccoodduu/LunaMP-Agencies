@@ -44,6 +44,8 @@ namespace LmpClient.Windows.Connection
 
         public override bool Display => SettingsSystem.CurrentSettings.DisclaimerAccepted && MainSystem.ToolbarShowGui && HighLogic.LoadedScene == GameScenes.MAINMENU;
 
+        protected override bool MakesRoom => false;
+
         public override void SetStyles()
         {
             WindowRect = new Rect(Ui.Width * 0.9f - WindowWidth, Ui.Height / 2f - WindowHeight / 2f, WindowWidth, WindowHeight);

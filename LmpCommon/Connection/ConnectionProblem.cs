@@ -15,6 +15,7 @@ namespace LmpCommon.Connection
         ServerFull,
         NameTaken,
         NameNotAllowed,
+        NameReserved,
         NameTooLong,
         StillConnected,
         Banned,

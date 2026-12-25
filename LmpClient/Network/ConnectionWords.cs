@@ -37,6 +37,7 @@ namespace LmpClient.Network
                 case ConnectionProblem.ServerFull: return Text.ServerFull;
                 case ConnectionProblem.NameTaken: return string.Format(Text.NameTaken, name);
                 case ConnectionProblem.NameNotAllowed: return string.Format(Text.NameNotAllowed, name);
+                case ConnectionProblem.NameReserved: return string.Format(Text.NameReserved, name);
                 case ConnectionProblem.NameTooLong: return string.Format(Text.NameTooLong, name, detail);
                 case ConnectionProblem.StillConnected: return Text.StillConnected;
                 case ConnectionProblem.Banned: return Text.Banned;
