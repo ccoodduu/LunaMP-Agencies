@@ -31,6 +31,11 @@ namespace LmpClient.Systems.VesselProtoSys
 
         public ConcurrentDictionary<Guid, VesselProtoQueue> VesselProtos { get; } = new ConcurrentDictionary<Guid, VesselProtoQueue>();
 
+        /// <summary>
+        /// When we heard of a vessel of another player for the first time
+        /// </summary>
+        private readonly ConcurrentDictionary<Guid, DateTime> _arrivals = new ConcurrentDictionary<Guid, DateTime>();
+
         //Tracks last broadcast drift count per vessel so identical drift states are not re-sent.
         private static readonly ConcurrentDictionary<Guid, int> LastBroadcastDriftPartCount =
             new ConcurrentDictionary<Guid, int>();
@@ -97,6 +102,7 @@ namespace LmpClient.Systems.VesselProtoSys
 
             //This is the main system that handles the vesselstore so if it's disabled clear the store too
             VesselProtos.Clear();
+            _arrivals.Clear();
             VesselsUnableToLoad.Clear();
             QueuedVesselsToSend.Clear();
             LastBroadcastDriftPartCount.Clear();
@@ -374,6 +380,13 @@ namespace LmpClient.Systems.VesselProtoSys
                 MessageSender.SendVesselMessage(FlightGlobals.FindVessel(vesselId), forceReload, reason);
             }, delayInSec);
         }
+
+        public void HasArrived(Guid vesselId) => _arrivals.TryAdd(vesselId, DateTime.UtcNow);
+
+        /// <summary>
+        /// Who has the locks of a vessel, comes on another channel, and may not be here yet
+        /// </summary>
+        public bool HasJustArrived(Guid vesselId) => _arrivals.TryGetValue(vesselId, out var arrival) && (DateTime.UtcNow - arrival).TotalSeconds < 10;
 
         /// <summary>
         /// Forgets the versions of a vessel that were sent before parts came to it or left it

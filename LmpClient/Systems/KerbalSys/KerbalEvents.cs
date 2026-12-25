@@ -133,19 +133,15 @@ namespace LmpClient.Systems.KerbalSys
         }
 
         /// <summary>
-        /// Event triggered by LMP when the vessel will be destroyed. The player who updates the vessel tells what happened to the crew. When this
-        /// game does not know that player yet, another one can have the lock of a kerbal, and then it is that one's news
+        /// Event triggered by LMP when the vessel will be destroyed. It is only triggered when this game decides about the vessel and its crew,
+        /// see <see cref="VesselRemoveSys.VesselRemoveSystem.DecidesAbout"/>
         /// </summary>
         public void OnVesselWillDestroy(Vessel dyingVessel)
         {
             if (dyingVessel == null) return;
 
-            var me = SettingsSystem.CurrentSettings.PlayerName;
-            var isOurs = LockSystem.LockQuery.UnloadedUpdateLockBelongsToPlayer(dyingVessel.id, me) || LockSystem.LockQuery.UpdateLockBelongsToPlayer(dyingVessel.id, me);
             foreach (var kerbal in dyingVessel.GetVesselCrew())
             {
-                if (!isOurs && LockSystem.LockQuery.KerbalLockExists(kerbal.name) && !LockSystem.LockQuery.KerbalLockBelongsToPlayer(kerbal.name, me)) continue;
-
                 //KSP kills the crew of a vessel that is not loaded, but ProtoCrewMember_Die forbids it, as nobody has the lock of that crew
                 if (!dyingVessel.loaded && kerbal.rosterStatus == ProtoCrewMember.RosterStatus.Assigned)
                     System.SetKerbalStatusWithoutTriggeringEvent(kerbal, ProtoCrewMember.RosterStatus.Dead);

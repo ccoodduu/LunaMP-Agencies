@@ -16,7 +16,7 @@ namespace LmpClient.Systems.VesselRemoveSys
 
         /// <summary>
         /// This event is called when the vessel gone BOOM (the Vessel.Die() is called)
-        /// If we have the update lock of it we kill it
+        /// If this game decides about the vessel, we remove it for everybody
         /// It doesn't matter if we own the control lock or not as perhaps we are killing a vessel of a player who disconnected.
         /// </summary>
         public void OnVesselWillDestroy(Vessel dyingVessel)
@@ -24,9 +24,7 @@ namespace LmpClient.Systems.VesselRemoveSys
             if (LmpClient.Systems.Agency.ToolingClient.IsBoarding(dyingVessel.id) || KerbalEVA_proceedAndBoard.IsBoarding(dyingVessel.id)) return;
             if (LmpClient.Systems.Agency.ToolingClient.IsRecovering(dyingVessel.id)) return;
             if (!LmpClient.Systems.Agency.DockingCoordinator.BeforeDestroy(dyingVessel)) return;
-            //Only send the vessel remove msg if we own the unloaded update lock
-            if (!LockSystem.LockQuery.UnloadedUpdateLockExists(dyingVessel.id) ||
-                LockSystem.LockQuery.UnloadedUpdateLockBelongsToPlayer(dyingVessel.id, SettingsSystem.CurrentSettings.PlayerName) || dyingVessel.id == _recoveringTerminatingVesselId)
+            if (VesselRemoveSystem.DecidesAbout(dyingVessel) || dyingVessel.id == _recoveringTerminatingVesselId)
             {
                 var ownVesselDying = FlightGlobals.ActiveVessel != null && FlightGlobals.ActiveVessel.id == dyingVessel.id;
 
