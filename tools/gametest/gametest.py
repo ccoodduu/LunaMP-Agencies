@@ -3756,7 +3756,7 @@ def rover_goes_back(games):
     owner.send("rover")
 
     def rovers():
-        return [[v["id"] for v in game.send("dump")["vessels"] if v["type"] == "Rover"] for game in games]
+        return [[i for i, v in game.send("world")["vessels"].items() if v["type"] == "Rover"] for game in games]
 
     wait("both see the rover", 30, lambda: all(rovers()))
     time.sleep(5)
