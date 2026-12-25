@@ -126,11 +126,24 @@ namespace LmpClient.Systems.Aboard
             {
                 _kerbalToBe = value;
                 _waitsForSeatSince = null;
+                if (value != null) _watched = Guid.Empty;
             }
         }
 
         private string _kerbalToBe;
         private float? _waitsForSeatSince;
+
+        /// <summary>
+        /// The vessel where this player only watches, and until when. The free kerbals there can be promised to friends who still load the flight
+        /// </summary>
+        private Guid _watched;
+        private float _watchesUntil;
+
+        public void OnlyWatch(Guid vesselId)
+        {
+            _watched = vesselId;
+            _watchesUntil = Time.realtimeSinceStartup + RidePolicy.KeepSeat;
+        }
 
         /// <summary>
         /// Null when the player cannot leave the seat
@@ -261,7 +274,15 @@ namespace LmpClient.Systems.Aboard
             var vessel = CurrentVessel;
             if (vessel == null) return;
             if (KerbalIsAway(vessel, own)) return;
-            if (own == null && KerbalIsToCome(vessel)) return;
+            if (own == null || !IsCrew(vessel, own))
+            {
+                if (KerbalIsToCome(vessel)) return;
+                if (vessel.id == _watched && VesselCommon.IsSpectating && Time.realtimeSinceStartup < _watchesUntil)
+                {
+                    if (own != null) LockSystem.Singleton.ReleaseAvatarLock();
+                    return;
+                }
+            }
 
             var camera = KerbalOfCamera?.protoCrewMember.name;
             var wanted = AvatarPolicy.Choose(vessel.GetVesselCrew().Select(k => k.name).Where(MayBe), camera != null && IsFree(camera) ? camera : own ?? _kerbalToBe,
@@ -444,7 +465,7 @@ namespace LmpClient.Systems.Aboard
         private void SceneEnds(GameScenes next)
         {
             TellWhoCameIn();
-            FlyAlong.GetOut();
+            FlyAlong.SceneEnds(next);
         }
 
         /// <summary>

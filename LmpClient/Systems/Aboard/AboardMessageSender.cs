@@ -82,7 +82,7 @@ namespace LmpClient.Systems.Aboard
         }
 
         /// <param name="player">Who gets it. An invitation goes to all friends</param>
-        public void SendRide(RideKind kind, Guid vesselId, string player, string kerbal = null, string craft = null, RideRefusal refusal = RideRefusal.None)
+        public void SendRide(RideKind kind, Guid vesselId, string player, string kerbal = null, string craft = null, RideRefusal refusal = RideRefusal.None, bool fromHome = false)
         {
             var ride = Create<AboardRideMsgData>(vesselId);
             ride.Kind = kind;
@@ -90,6 +90,7 @@ namespace LmpClient.Systems.Aboard
             ride.KerbalName = kerbal ?? string.Empty;
             ride.CraftName = craft ?? string.Empty;
             ride.Refusal = refusal;
+            ride.FromHome = fromHome;
             SendMessage(ride);
         }
 

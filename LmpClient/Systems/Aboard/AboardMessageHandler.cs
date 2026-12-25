@@ -66,10 +66,10 @@ namespace LmpClient.Systems.Aboard
                     System.Boarding.WasAsked(ride.PlayerName, ride.VesselId, ride.KerbalName);
                     break;
                 case RideKind.GetOut:
-                    System.Boarding.GotOut(ride.PlayerName, ride.VesselId);
+                    System.Boarding.GotOut(ride.PlayerName, ride.VesselId, ride.FromHome ? ride.KerbalName : null);
                     break;
                 default:
-                    System.FlyAlong.WasAnswered(ride.PlayerName, ride.VesselId, ride.Kind, ride.KerbalName, ride.Refusal);
+                    System.FlyAlong.WasAnswered(ride.PlayerName, ride.VesselId, ride.Kind, ride.KerbalName, ride.FromHome, ride.Refusal);
                     break;
             }
         }

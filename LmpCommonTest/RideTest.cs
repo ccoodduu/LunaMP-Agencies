@@ -67,6 +67,18 @@ namespace LmpCommonTest
             Assert.AreEqual("Bob gets in", Who(OnThePad(1), memory: memory));
         }
 
+        /// <summary>
+        /// Who waits for the launch of a friend must not be pulled out of an own flight, nor into anything else that the friend flies.
+        /// </summary>
+        [DataTestMethod]
+        [DataRow(false, false, false, RideWait.Wait, DisplayName = "the friend still builds")]
+        [DataRow(true, true, false, RideWait.Go, DisplayName = "the ship stands ready")]
+        [DataRow(true, true, true, RideWait.Ask, DisplayName = "but the player does something else")]
+        [DataRow(true, false, false, RideWait.HasLeft, DisplayName = "the friend took over a station")]
+        [DataRow(true, false, true, RideWait.HasLeft)]
+        public void WaitingEndsWithTheShipOnThePad(bool flies, bool isReady, bool isBusy, RideWait expected) =>
+            Assert.AreEqual(expected, RidePolicy.AfterWaiting(flies, isReady, isBusy));
+
         [DataTestMethod]
         [DataRow(true, true, true, true)]
         [DataRow(false, false, false, true, DisplayName = "a server without separate agencies")]
