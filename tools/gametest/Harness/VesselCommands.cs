@@ -45,6 +45,15 @@ namespace LmpTestHarness
         }
 
         /// <summary>
+        /// Standing still so many meters above the launch pad, from where it falls.
+        /// </summary>
+        public static object AbovePad(string[] args)
+        {
+            FlightGlobals.fetch.SetVesselPosition(Planetarium.fetch.Home.flightGlobalsIndex, -0.0972, -74.5577, Number(args[0]), 0, 0, false);
+            return null;
+        }
+
+        /// <summary>
         /// Fast enough to leave the planet, from just above the atmosphere.
         /// </summary>
         public static object Escape()

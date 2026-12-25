@@ -1131,6 +1131,68 @@ def transfer(pilot, games, seats):
     return kerbal, part
 
 
+def stages_out_of_sight(games):
+    """B stands on foot at the launch pad and sees A's rocket there. Out of B's sight it starts its engines, whose nozzles turn, drops the boosters, starts the
+    upper stage, drops that one too and opens the parachute. KSP has destroyed the parts of a vessel out of sight, but its saved state still leads to them. B
+    stays on the server without an exception, and sees everything as it is whenever the rocket is back."""
+    pilot, watcher = games
+    launch(pilot, "VAB/Kerbal X.craft", "LaunchPad", 1)
+    rocket = active(pilot)["id"]
+    to_space_center(watcher)
+    watcher.send("walk")
+    watcher.until("walks around", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+    logged = watcher.log.stat().st_size
+
+    def errors():
+        with open(watcher.log, errors="replace") as log:
+            log.seek(logged)
+            return [line.strip() for line in log if re.search(r"^\[EXC|^\[ERR [^]]*\] \[LMP\]|NullReferenceException|Unhandled|could not be applied", line)]
+
+    def seen_by(game):
+        vessel = see(game, rocket)
+        return vessel and vessel["loaded"] and {"parts": vessel["parts"], "engines": sorted(e["ignited"] for e in vessel["engines"]), "lights": vessel["lights"],
+                                                "parachutes": [p != "STOWED" for p in vessel["parachutes"]]}
+
+    def sees_it_as_it_is(what, above=None):
+        """In the air it falls for 20 seconds before it is on the ground."""
+        for _ in range(4 if above else 1):
+            if above:
+                pilot.send("abovepad", above)
+            try:
+                wait(f"{watcher.name} sees the rocket as it is", 13, lambda: (own := seen_by(pilot)) and seen_by(watcher) == own, watcher)
+                print(f"     {what}: {seen_by(watcher)}", flush=True)
+                return
+            except TimeoutError as error:
+                last = f"{error}: {pilot.name} has {seen_by(pilot)}, {watcher.name} sees {seen_by(watcher)}"
+        raise AssertionError(f"{what}: {last}")
+
+    def flies_away():
+        pilot.send("orbit", 120)
+        wait("the rocket is in orbit", 30, lambda: active(pilot)["situation"] == "ORBITING" and not active(pilot)["packed"], pilot)
+        wait(f"{watcher.name} does not see it any more", 30, lambda: not see(watcher, rocket)["loaded"], watcher)
+
+    def stages(count):
+        for _ in range(count):
+            print(f"     stage {pilot.send('stage')}", flush=True)
+            time.sleep(3)
+            if (now := watcher.send("status"))["lmp"] != "Running" or now["scene"] != "FLIGHT":
+                raise AssertionError(f"{watcher.name} was thrown out: {now}, {errors()}")
+
+    pilot.send("throttle", 0)
+    sees_it_as_it_is("on the launch pad")
+    flies_away()
+    stages(6)
+    for group in ("Light", "Gear", "RCS"):
+        pilot.send("toggle", rocket, group)
+    time.sleep(3)
+    sees_it_as_it_is("only the upper stage, and its engine runs", 2000)
+    flies_away()
+    stages(2)
+    sees_it_as_it_is("the pod with its parachute", 2000)
+    if errors():
+        raise AssertionError(f"{watcher.name} logged {errors()}")
+
+
 def docking(games):
     """B docks to A's vessel in orbit, a kerbal moves over, and they undock. In the first round A's vessel is the one that
     remains, in the second round B's, with the same ports. Both must see the same parts and seats each time."""
@@ -2485,6 +2547,20 @@ def pad_in_use(games):
             raise AssertionError(f"a craft lost parts: {parts}")
 
 
+def share_craft(owner, agency, shares):
+    """After every new craft the game waits for the settings from the server, and the button says so. A player presses it again."""
+    def pressed():
+        try:
+            owner.send("share", agency, shares)
+        except RuntimeError as error:
+            if "did not arrive yet" not in str(error):
+                raise
+            return False
+        return True
+
+    wait("the settings of who sees which craft", 10, pressed, owner)
+
+
 def hidden_craft(games):
     """B watches a craft of A's agency. Meanwhile an admin removes another craft, and then A stops sharing its craft. B goes to the space
     center, and does not get the removed craft back from the save of before the flight. Needs --preset rivals."""
@@ -2502,14 +2578,14 @@ def hidden_craft(games):
     watcher.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION")
     wait(f"{watcher.name} has both craft", 30, lambda: {removed, watched} <= set(vessels(watcher)), watcher)
     hidden = [vessels(watcher)[craft]["visible"] for craft in (removed, watched)]
-    owner.send("share", agency, "true")
+    share_craft(owner, agency, "true")
     wait(f"{watcher.name} sees both craft", 15, lambda: all(vessels(watcher)[craft]["visible"] for craft in (removed, watched)), watcher)
     fly(watcher, watched)
     watcher.until("spectating", 15, lambda s: s["spectating"])
     server.command("/clearvessels * orbiting * *")
     for game in games:
         wait(f"{game.name} loses the removed craft", 15, lambda: removed not in vessels(game), game)
-    owner.send("share", agency, "false")
+    share_craft(owner, agency, "false")
     watcher.until("space center", 60, in_space_center)
     watcher.send("scene", "TRACKSTATION")
     watcher.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION")
@@ -5644,7 +5720,7 @@ def hidden_plan(games):
     pilot.send("orbit", 300)
     wait("the craft is in orbit", 30, lambda: active(pilot)["situation"] == "ORBITING" and not active(pilot)["packed"], pilot)
     ship = active(pilot)["id"]
-    pilot.send("share", agency, "false")
+    share_craft(pilot, agency, "false")
     rival.send("map", "true")
     rival.send("openwindow", "MissionControl.MissionControlWindow", "true")
     pilot.send("maneuver", "save", 600, 200)
@@ -8663,6 +8739,7 @@ def random_career(games, what="1-160"):
 
 
 SCENARIOS = {f.__name__: f for f in (
+    stages_out_of_sight,
     connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, claw_slow_line, claw_and_hang, dock_slow_line,
     hang_beside, watch_beside, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
     seat_and_gone, action_groups, aboard, copilot, board, split, delay, repack, walk_unpaid, gestures, rover, paid_seat, at_once,

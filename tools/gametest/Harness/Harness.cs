@@ -89,6 +89,8 @@ namespace LmpTestHarness
             _verbs["iva"] = _ => CameraManager.Instance.SetCameraIVA();
             _verbs["nextkerbal"] = _ => AboardCommands.NextKerbal();
             _verbs["orbit"] = VesselCommands.Orbit;
+            _verbs["abovepad"] = VesselCommands.AbovePad;
+            _verbs["stage"] = _ => { KSP.UI.Screens.StageManager.ActivateNextStage(); return FlightGlobals.ActiveVessel.currentStage; };
             _verbs["escape"] = _ => VesselCommands.Escape();
             _verbs["fall"] = _ => VesselCommands.Fall();
             _verbs["terminate"] = VesselCommands.Terminate;
