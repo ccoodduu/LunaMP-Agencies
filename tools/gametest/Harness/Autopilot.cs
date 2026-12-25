@@ -172,13 +172,18 @@ namespace LmpTestHarness
 
         /// <summary>
         /// At 100 m/s it leans 10 degrees to the east, and then the nose stays on the yellow circle. Across the wind a ship loses most of its speed.
+        /// When the highest point of the way is near, the nose goes above the circle, or a weak stage would come down again.
         /// </summary>
         private static Vector3 TurnInTheAir()
         {
             _hasLeant |= Ship.srfSpeed > 100;
             if (!_hasLeant) return Ship.upAxis;
             _follows |= Vector3.Angle(Ship.srf_velocity, Ship.upAxis) > 8;
-            return !_follows ? Direction(10) : ((Vector3)(Ship.altitude > 36000 ? Ship.obt_velocity : Ship.srf_velocity)).normalized;
+            if (!_follows) return Direction(10);
+            var way = (Vector3)(Ship.altitude > 36000 ? Ship.obt_velocity : Ship.srf_velocity);
+            var untilTop = Ship.verticalSpeed > 0 ? (float)Ship.orbit.timeToAp : 0;
+            var above = Ship.altitude < 8000 || Ship.orbit.ApA >= _target ? 0 : Mathf.Clamp(40 - untilTop, 0, 25);
+            return Vector3.RotateTowards(way.normalized, Ship.upAxis, above * Mathf.Deg2Rad, 0);
         }
 
         private static void Circle()

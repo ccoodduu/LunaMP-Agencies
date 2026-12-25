@@ -210,6 +210,7 @@ class Craft:
         lines = [f"ship = {self.name}", "version = 1.12.5", "description = ", "type = VAB",
                  f"size = {number((max(xs) - min(xs) + 1.25, self.size(), max(zs) - min(zs) + 1.25))}", "steamPublishedFileId = 0", "persistentId = 0", "rot = 0,0,0,1",
                  "missionFlag = Squad/Flags/default", "vesselType = Ship"]
+        # The joints of KSP are soft, and a high and thin rocket sways so much that nobody can hold its direction. A strut to the part before the last one keeps it stiff.
         for p in self.parts:
             staged = p.stage is not None
             apart = self.separated_by(p)
@@ -217,7 +218,7 @@ class Craft:
             order = [q for q in self.parts if q.stage == p.stage].index(p) if staged else -1
             twins = len(p.twins) + 1
             lines += ["PART", "{", f"\tpart = {name(p)}", "\tpartName = Part", "\tpersistentId = 0", f"\tpos = {number(p.at)}", "\tattPos = 0,0,0", f"\tattPos0 = {number(p.offset if p.parent else p.at)}",
-                      f"\trot = {number(p.faces)}", "\tattRot = 0,0,0,1", f"\tattRot0 = {number(p.rotation)}", "\tmir = 1,1,1", "\tsymMethod = Radial", "\tautostrutMode = Off", "\trigidAttachment = False",
+                      f"\trot = {number(p.faces)}", "\tattRot = 0,0,0,1", f"\tattRot0 = {number(p.rotation)}", "\tmir = 1,1,1", "\tsymMethod = Radial", f"\tautostrutMode = {'Grandparent' if p.parent else 'Off'}", "\trigidAttachment = False",
                       f"\tistg = {stage}", "\tresPri = 0", f"\tdstg = {max(apart, 0)}", f"\tsidx = {order // twins if staged else -1}", f"\tsqor = {p.stage if staged else -1}", f"\tsepI = {apart}",
                       f"\tattm = {int(p.radial)}", "\tmodCost = 0", "\tmodMass = 0", "\tmodSize = 0,0,0"]
             lines += [f"\tlink = {name(c)}" for c in p.children]
