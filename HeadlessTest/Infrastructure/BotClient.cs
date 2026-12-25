@@ -364,9 +364,9 @@ internal sealed class BotClient : IAsyncDisposable
     {
         d.VesselId = vessel; d.PlayerName = player ?? Name; d.Kind = kind; d.OtherPlayer = other; d.KerbalName = kerbal; d.CraftName = craft; d.Refusal = RideRefusal.None; d.FromHome = false;
     });
-    public void RemoveVessel(Guid vessel, Guid boarded = default) => Send<VesselCliMsg, VesselRemoveMsgData>(d =>
+    public void RemoveVessel(Guid vessel, Guid boarded = default, string reason = "Recovered") => Send<VesselCliMsg, VesselRemoveMsgData>(d =>
     {
-        d.VesselId = vessel; d.AddToKillList = true; d.Reason = "Recovered"; d.BoardedVesselId = boarded;
+        d.VesselId = vessel; d.AddToKillList = true; d.Reason = reason; d.BoardedVesselId = boarded;
     });
     public void UploadVessel(Guid vessel, string text) => Send<VesselCliMsg, VesselProtoMsgData>(d =>
     {

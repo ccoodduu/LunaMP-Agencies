@@ -66,7 +66,8 @@ namespace Server.Settings
             settings.AgencyVesselOwnership = separate;
             settings.AgencyTrade = separate;
 
-            settings.AgencyExperimentsPerAgency = rivals;
+            // Each group with science of its own finds all places still unused, also the space center.
+            settings.AgencyExperimentsPerAgency = separate;
             settings.AgencyCommNetPerAgency = rivals;
             settings.AgencyCommNetOptIn = rivals;
             settings.AgencyHideCraft = rivals;

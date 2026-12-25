@@ -128,6 +128,25 @@ namespace LmpCommonTest
         }
 
         [TestMethod]
+        public void WhoIsLostHasDoneNothing()
+        {
+            var agency = new Agency();
+            agency.Hears("Swift", "PRELAUNCH");
+            agency.Hears("Swift", "SUB_ORBITAL", height: 80000);
+            agency.Book.Lose(new[] { "Jeb" });
+            Assert.AreEqual("", agency.Hears("Jeb", "LANDED", crew: "Jeb", type: "EVA", players: Ann), "KSP brought him back, and he walks around");
+            Assert.AreEqual("Hop.3, Space.3", agency.Hears("Bill", "LANDED", crew: "Bill", type: "EVA", players: Ann), "Bill came home");
+        }
+
+        [TestMethod]
+        public void OnlyARoverIsDriven()
+        {
+            var agency = new Agency();
+            Assert.AreEqual("", agency.Hears("Pod", "LANDED", speed: 6), "a pod that touches the ground");
+            Assert.AreEqual("Walk.2", agency.Hears("Rover", "LANDED", speed: 6, type: "Rover"));
+        }
+
+        [TestMethod]
         public void TheWayToTheMunAndBack()
         {
             var agency = new Agency();

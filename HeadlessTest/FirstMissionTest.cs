@@ -132,6 +132,53 @@ public class FirstMissionTest
         Assert.IsTrue(ticks.EndsWith("MunLanding.2 Bob, MunLanding.3 Bob"), ticks);
     }
 
+    /// <summary>
+    /// A game also reports the craft near its own that nobody controls. That is no flight of its player. And who died is not at home, even when KSP brings the
+    /// kerbal back.
+    /// </summary>
+    [TestMethod]
+    public async Task OnlyWhoFliesDoesTheStepsAndTheDeadDoNoneAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        var token = deadline.Token;
+        await using var server = await ServerProcess.StartAsync(TestContext, token, settings => settings.AgencyForNewPlayers = "Together");
+        await using var ann = Bot("Ann");
+        await using var bob = Bot("Bob");
+        await ann.ConnectAsync(server.Port, token);
+        await bob.ConnectAsync(server.Port, token);
+        Guid ship = Guid.NewGuid(), walker = Guid.NewGuid();
+        ann.UploadVessel(ship, Vessel(ship, "Ship", "Kerbin", (1001, 7, new[] { "Jebediah Kerman" })));
+        await bob.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == ship, token);
+        for (var i = 0; i < 3; i++)
+        {
+            bob.SendPosition(ship, "Kerbin", 100000, 2200);
+            bob.SendSituation(ship, "Swift", "ORBITING", "Kerbin");
+            await Task.Delay(300, token);
+        }
+
+        ann.RequestLogbook();
+        Assert.AreEqual("", (await ann.WaitForAsync<MissionsSnapshot>(_ => true, token)).Ticks);
+
+        ann.AcquireControl(ship);
+        await bob.WaitForAsync<ControlSnapshot>(s => s.Granted && s.Player == "Ann", token);
+        ann.SendPosition(ship, "Kerbin", 6000, 200);
+        ann.SendSituation(ship, "Swift", "FLYING", "Kerbin");
+        await bob.WaitForAsync<MissionsSnapshot>(s => s.Ticks == "Hop.2 Ann", token);
+        ann.RemoveVessel(ship, reason: "Destroyed");
+        await bob.WaitForAsync<VesselRemoveSnapshot>(s => s.VesselId == ship, token);
+        ann.UploadVessel(walker, Vessel(walker, "EVA", "Kerbin", (4001, 8, new[] { "Jebediah Kerman" })));
+        ann.AcquireControl(walker);
+        await bob.WaitForAsync<ControlSnapshot>(s => s.VesselId == walker && s.Granted, token);
+        for (var i = 0; i < 3; i++)
+        {
+            ann.SendSituation(walker, "Jebediah Kerman", "LANDED", "Kerbin", "EVA");
+            await Task.Delay(300, token);
+        }
+
+        bob.RequestLogbook();
+        Assert.AreEqual("Hop.2 Ann", (await bob.WaitForAsync<MissionsSnapshot>(_ => true, token)).Ticks);
+    }
+
     private static async Task RepeatAsync(BotClient by, Func<MissionsSnapshot, bool> what, CancellationToken token, Action send)
     {
         var seen = by.WaitForAsync(what, token);

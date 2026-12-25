@@ -69,6 +69,7 @@ namespace ServerTest
             Assert.IsTrue(settings.Read().AgencyVesselOwnership);
             Assert.IsFalse(settings.Read().AgencyLaunchSitesPerAgency, "Everybody uses the same launch pad");
             Assert.IsFalse(settings.Read().AgencyHideCraft);
+            Assert.IsTrue(settings.Read().AgencyExperimentsPerAgency, "A place where another group was still brings science");
             Assert.IsFalse(GeneralSettings.SettingsStore.AgencyVesselOwnership, "The running server keeps its settings until the restart");
 
             Assert.IsTrue(new PresetCommand().Execute("sharedbase"));

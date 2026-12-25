@@ -90,7 +90,9 @@ namespace Server.System
                 flight.Height = 0;
                 var looks = $"{update.Situation} {update.BodyName} {update.Type} {height >= FlightWatch.High} {height >= FlightWatch.VeryHigh} {height >= FlightWatch.SpaceBegins}";
                 var isDriving = update.Situation == "LANDED" && flight.Speed > 1;
-                if (LockSystem.LockQuery.ControlLockBelongsToPlayer(update.VesselId, client.PlayerName)) StandsOn[client.PlayerName] = update.Situation == "LANDED" ? update.BodyName : null;
+                // A game also reports the craft near its own that nobody controls.
+                if (!LockSystem.LockQuery.ControlLockBelongsToPlayer(update.VesselId, client.PlayerName)) return;
+                StandsOn[client.PlayerName] = update.Situation == "LANDED" ? update.BodyName : null;
                 var now = DateTime.UtcNow;
                 if (looks == flight.Looked && !isDriving && now - flight.LookedAt < LookAgain) return;
 
@@ -141,6 +143,25 @@ namespace Server.System
         {
             if (!VesselStoreSystem.VesselExists(vesselId)) return;
             lock (Lock) Take(NewsOf(client, vesselId, Field(vesselId, "type"), "LANDED", FlightWatch.Home, 0, 0), Deed.None, WarpSystem.GetUniversalTime(client.Subspace));
+        }
+
+        /// <summary>
+        /// Its crew died with it, except for who is in another piece of it. Call it while the vessel is still in the store.
+        /// </summary>
+        public static void Destroyed(Guid vesselId)
+        {
+            var alive = new HashSet<string>(VesselStoreSystem.CurrentVessels.Where(v => v.Key != vesselId).SelectMany(v => CrewOf(v.Value).Select(k => k.Key)));
+            if (VesselStoreSystem.CurrentVessels.TryGetValue(vesselId, out var vessel)) Lost(CrewOf(vessel).Select(k => k.Key).Where(k => !alive.Contains(k)).ToArray());
+        }
+
+        public static void Lost(params string[] kerbals)
+        {
+            if (kerbals.Length == 0) return;
+            lock (Lock)
+            {
+                foreach (var book in _books.Values) book.Lose(kerbals);
+                _changed = true;
+            }
         }
 
         public static void Forget(Guid vesselId)
@@ -215,15 +236,20 @@ namespace Server.System
                 Pilot = LockSystem.LockQuery.GetControlLockOwner(vesselId) ?? client.PlayerName
             };
             if (VesselStoreSystem.CurrentVessels.TryGetValue(vesselId, out var vessel))
-                foreach (var part in vessel.Parts.GetAllValues())
-                    foreach (var kerbal in part.Fields.GetAll().Where(f => f.Key == "crew" && !string.IsNullOrWhiteSpace(f.Value)))
-                        news.Crew[kerbal.Value] = uint.TryParse(part.Fields.GetSingle("mid")?.Value, out var launch) ? launch : 0;
+                foreach (var kerbal in CrewOf(vessel)) news.Crew[kerbal.Key] = kerbal.Value;
 
             // Who only watches is no kerbal aboard.
             news.Players = news.Crew.Keys.Select(LockSystem.LockQuery.GetAvatarPlayer).Where(p => p != null && AboardSystem.IsAboard(p, vesselId))
                 .Concat(new[] { news.Pilot }).Distinct().OrderBy(p => p).ToArray();
             return news;
         }
+
+        /// <summary>
+        /// Each kerbal, with the launch from which the part around it comes
+        /// </summary>
+        private static IEnumerable<KeyValuePair<string, uint>> CrewOf(Vessel.Classes.Vessel vessel) => vessel.Parts.GetAllValues().SelectMany(part =>
+            part.Fields.GetAll().Where(f => f.Key == "crew" && !string.IsNullOrWhiteSpace(f.Value))
+                .Select(f => new KeyValuePair<string, uint>(f.Value, uint.TryParse(part.Fields.GetSingle("mid")?.Value, out var launch) ? launch : 0)));
 
         private static string Field(Guid vesselId, string field) =>
             VesselStoreSystem.CurrentVessels.TryGetValue(vesselId, out var vessel) ? vessel.Fields.GetSingle(field)?.Value : null;

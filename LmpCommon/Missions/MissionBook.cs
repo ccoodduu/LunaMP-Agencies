@@ -65,6 +65,14 @@ namespace LmpCommon.Missions
             return Tick(deeds, after, news.Players, time);
         }
 
+        /// <summary>
+        /// Who died does not come home, also when KSP brings the kerbal back later.
+        /// </summary>
+        public void Lose(IEnumerable<string> kerbals)
+        {
+            foreach (var kerbal in kerbals) Kerbals.Remove(kerbal);
+        }
+
         /// <param name="after">What the kerbals did who are home now</param>
         public List<MissionTick> Tick(Deed deeds, Deed after, IEnumerable<string> players, double time)
         {

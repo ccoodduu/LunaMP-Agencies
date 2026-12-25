@@ -91,7 +91,7 @@ namespace LmpCommon.Missions
             if (news.Crew.Count == 0) return deeds;
 
             Did(Deed.LaunchTogether, together && before == "PRELAUNCH" && news.Situation != "PRELAUNCH");
-            Did(Deed.DriveTogether, together && news.IsAtKerbin && news.Situation == "LANDED" && news.Speed > Drives);
+            Did(Deed.DriveTogether, together && news.Type == "Rover" && news.IsAtKerbin && news.Situation == "LANDED" && news.Speed > Drives);
             Did(Deed.High, !news.Stands && (news.Height >= High || !news.IsAtKerbin));
             Did(Deed.VeryHigh, !news.Stands && (news.Height >= VeryHigh || !news.IsAtKerbin));
             Did(Deed.SpaceTogether, together && news.IsInSpace);

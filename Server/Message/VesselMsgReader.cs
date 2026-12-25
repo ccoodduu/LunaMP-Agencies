@@ -115,6 +115,7 @@ namespace Server.Message
             // A launch recovers what stands in its way.
             LaunchesUnderWay.PieceComes(client.PlayerName);
             if (data.Reason == "Recovered" && VesselOwnershipSystem.CanControl(client, data.VesselId)) FirstMissionSystem.Recovered(client, data.VesselId);
+            if (data.Reason == "Destroyed" && VesselOwnershipSystem.CanControl(client, data.VesselId)) FirstMissionSystem.Destroyed(data.VesselId);
             FirstMissionSystem.Forget(data.VesselId);
             // A piece of a broken craft can be gone before its definition was sent. That does not come any more.
             AgencyVesselMap.CancelPendingSplits(client.UniqueIdentifier, client.ConnectionTime.Ticks, data.VesselId);

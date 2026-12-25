@@ -105,7 +105,9 @@ namespace Server.System
             {
                 await Task.Delay(TimeUntilDead);
                 MaybeDead.TryRemove(file, out _);
-                if (FileHandler.FileExists(file) && IsDead(FileHandler.ReadFileText(file))) MissionLogSystem.Add(entry);
+                if (!FileHandler.FileExists(file) || !IsDead(FileHandler.ReadFileText(file))) return;
+                MissionLogSystem.Add(entry);
+                FirstMissionSystem.Lost(kerbal);
             });
         }
 

@@ -6,8 +6,8 @@ kerbals and craft.
 | Preset | For |
 |---|---|
 | `sharedbase` | Everybody plays one career together. Each new player joins the same agency. |
-| `bases` | Friendly neighbours. Each agency has its own funds, science, contracts, milestones and kerbals. They can trade, use the same launch sites, see each other's craft and use each other's relays. Only the owner flies a craft. |
-| `rivals` | As `bases`, but every agency can do each experiment itself, relays need an agreement of both sides, and foreign craft are hidden until your antennas detect them. |
+| `bases` | Friendly neighbours. Each agency has its own funds, science, contracts, milestones and kerbals. Each can do every experiment itself. They can trade, use the same launch sites, see each other's craft and use each other's relays. Only the owner flies a craft. |
+| `rivals` | As `bases`, but relays need an agreement of both sides, and foreign craft are hidden until your antennas detect them. |
 
 ## Use
 
