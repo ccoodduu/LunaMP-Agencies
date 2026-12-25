@@ -14,7 +14,7 @@
   <OthersBase>{0} er basen for {1}. Launch Pad og Runway ved Space Center er åbne for alle.</OthersBase>
   <AnotherAgency>et andet agentur</AnotherAgency>
   <KonstructsBroken>Kerbal Konstructs virker ikke her. Se KSP.log.</KonstructsBroken>
-  <NoSiteForEditor>Dit agentur har ikke noget opsendelsessted til dette værksted.</NoSiteForEditor>
+  <NoSiteForEditor>Dit agentur har ikke noget opsendelsessted til denne editor.</NoSiteForEditor>
   <SitesAreAssigned>Agenturerne bestemmer adgangen</SitesAreAssigned>
   <EveryBaseIsOpen>Alle baser er åbne på denne server</EveryBaseIsOpen>
   <SiteOf>Tilhører: {0}</SiteOf>

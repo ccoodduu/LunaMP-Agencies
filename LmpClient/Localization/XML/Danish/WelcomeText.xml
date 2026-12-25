@@ -4,13 +4,13 @@
   <Title>Velkommen</Title>
   <TogetherWith>Du og {0} er i samme agentur, "{1}". I deler funds, science, bygninger og fartøjer.</TogetherWith>
   <Shared>Du er med i agenturet "{0}". Alle i det deler funds, science, bygninger og fartøjer.</Shared>
-  <Who>Vinduet "Luna Multiplayer" viser, hvem der er her, og hvad de laver. LMP-knappen i KSP's bjælke åbner og lukker det.</Who>
-  <Walk>"Gå en tur" sætter dig på fødder i Space Center. Ved en dør kommer du ind i bygningen med {0}.</Walk>
+  <Who>Vinduet "Luna Multiplayer" viser, hvem der er her, og hvad de laver. LMP-knappen i KSP's knaplinje åbner og lukker det.</Who>
+  <Walk>Med "Gå en tur" går du rundt til fods i Space Center. Ved en dør kommer du ind i bygningen med {0}.</Walk>
   <Build>I VAB og SPH kan de andre bygge med på dit fartøj, når du trykker på "Byg sammen".</Build>
   <FlyAlong>"Flyv med" ved siden af en spillers navn sætter dig om bord i fartøjet.</FlyAlong>
   <Warp>Warp som altid med tasterne "{0}" og "{1}". Tiden er den samme for alle, så de andre bliver spurgt først.</Warp>
-  <Answer>Når nogen spørger dig om noget, så svar med musen eller med {0} for ja og {1} for nej.</Answer>
-  <Save>{0} gemmer spillet for alle. Hold {1} nede for at gå tilbage til det øjeblik sammen.</Save>
+  <Answer>Når nogen spørger dig om noget, så svar med musen, eller hold {0} nede for ja og {1} nede for nej.</Answer>
+  <Save>{0} gemmer spillet for alle. Hold {1} nede for at gå tilbage dertil sammen.</Save>
   <Talk>Skriv i chatten, eller slå voice til, og hold {0} nede for at tale.</Talk>
   <Again>Knappen "Hjælp" viser dette igen.</Again>
   <Start>Så er vi i gang</Start>

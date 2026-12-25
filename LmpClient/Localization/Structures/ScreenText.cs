@@ -48,5 +48,6 @@
         public string NoCheats { get; set; } = "Cheats are off on this server.";
         public string LeftKey { get; set; } = "left {0}";
         public string RightKey { get; set; } = "right {0}";
+        public string HoldToAnswer { get; set; } = "{0} (hold {1})";
     }
 }

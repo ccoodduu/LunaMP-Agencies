@@ -40,7 +40,7 @@ namespace LmpClient.Localization.Structures
         public string SiteFlags { get; set; } = "Agency flags over launch sites";
         public string ChatFlags { get; set; } = "Agency flags in chat and player list";
         public string WindowFlags { get; set; } = "Agency flags in agency window";
-        public string ExactVersions { get; set; } = "the same with exact versions";
+        public string ExactVersions { get; set; } = "The same list with exact versions";
         public string ForHosts { get; set; } = "For the host";
     }
 }

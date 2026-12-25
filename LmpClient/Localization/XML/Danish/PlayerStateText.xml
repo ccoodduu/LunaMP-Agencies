@@ -8,7 +8,7 @@
   <BuildingSph>bygger i SPH</BuildingSph>
   <MissionControl>i Mission Control</MissionControl>
   <AstronautComplex>i Astronaut Complex</AstronautComplex>
-  <Administration>i Administration</Administration>
+  <Administration>i Administration Building</Administration>
   <Research>i Research and Development</Research>
   <Launching>klar til opsendelse</Launching>
   <SafetyBubble>tæt på opsendelsesstedet</SafetyBubble>
@@ -17,7 +17,7 @@
   <Descending>falder mod {0}</Descending>
   <Orbiting>i kredsløb om {0}</Orbiting>
   <Escaping>forlader {0}</Escaping>
-  <Encountering>kommer til {0}</Encountering>
+  <Encountering>nærmer sig {0}</Encountering>
   <Landed>landet på {0}</Landed>
   <Splashed>i vandet på {0}</Splashed>
   <Docked>docket ved {0}</Docked>

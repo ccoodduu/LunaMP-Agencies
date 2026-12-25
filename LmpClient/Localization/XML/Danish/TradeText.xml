@@ -90,7 +90,7 @@
   <Unlimited>Tooling + design (alle opsendelser)</Unlimited>
   <LoadingReplaces>Det erstatter fartøjet, du bygger på. Gem først det, du vil beholde.</LoadingReplaces>
   <ReplaceAndLoad>Erstat, og hent designet</ReplaceAndLoad>
-  <LoadInEditor>Hent i VAB/SPH</LoadInEditor>
+  <LoadInEditor>Hent i editoren</LoadInEditor>
   <Cancel>Annuller</Cancel>
   <OpenCraftFirst>Åbn først et fartøj i VAB eller SPH.</OpenCraftFirst>
   <FileTooLarge>Filen med fartøjet mangler eller er for stor.</FileTooLarge>

@@ -78,7 +78,7 @@
   <Sell>Sælg…</Sell>
   <LoadingReplaces>Det erstatter fartøjet, du bygger på. Gem først det, du vil beholde.</LoadingReplaces>
   <ReplaceAndLoad>Erstat, og hent designet</ReplaceAndLoad>
-  <LoadInEditor>Hent i VAB/SPH</LoadInEditor>
+  <LoadInEditor>Hent i editoren</LoadInEditor>
   <LockedPartsRemoved>Slå "Brug lageret" til (eller lås delene op), før du henter det. Ellers forsvinder de låste dele.</LockedPartsRemoved>
   <FileIsMissing>Filen med fartøjet er ikke blandt dine fartøjer.</FileIsMissing>
   <Loaded>{0} er hentet.</Loaded>

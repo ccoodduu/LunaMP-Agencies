@@ -5,12 +5,12 @@
 For at I kan spille sammen, sender Luna Multiplayer dette om dig til den server, du spiller på, og til computerne med listen over offentlige servere:
 
 - dit spillernavn
-- en tekst, der står for din computer, så en server kan kende dig igen
+- en kode, der kendetegner din computer, så en server kan kende dig igen
 - din internetadresse, som serveren skriver i sin log
 
 De andre spillere får det, du skriver, siger og bygger i spillet. Luna Multiplayer spørger også offentlige tidsservere om klokken og GitHub om opdateringer. Reglerne for mods til KSP kræver, at du først siger ja til det.
 </Text>
   <Title>Luna Multiplayer - før du begynder</Title>
-  <Accept>Det er i orden</Accept>
+  <Accept>Jeg siger ja</Accept>
   <Decline>Nej, spil alene</Decline>
 </DisclaimerDialogText>

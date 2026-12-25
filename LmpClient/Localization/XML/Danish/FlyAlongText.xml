@@ -20,7 +20,7 @@
   <NobodyNow>{0} tager ikke nogen med lige nu.</NobodyNow>
   <VesselMissing>Dit spil kan ikke vise {0}s fartøj. En af delene er nok fra et mod, som du ikke har.</VesselMissing>
   <CannotLeave>Ikke nu: dit fartøj skal stå stille eller være i kredsløb, før du forlader det.</CannotLeave>
-  <LeaveCraft>Dit fartøj bliver gemt som "{0}", og det står der stadig, når du kommer tilbage til bygningen.</LeaveCraft>
+  <LeaveCraft>Dit fartøj bliver gemt som "{0}", og det står der stadig, når du kommer tilbage til editoren.</LeaveCraft>
   <LeaveCraftForInvitation>Dit eget fartøj bliver gemt først.</LeaveCraftForInvitation>
   <Go>Af sted</Go>
   <Stay>Bliv her</Stay>

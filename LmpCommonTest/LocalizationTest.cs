@@ -56,6 +56,19 @@ namespace LmpCommonTest
         }
 
         /// <summary>
+        /// In the other languages a text without the name or the key is worse than one in English. Whoever cannot load a game does not need the keys.
+        /// </summary>
+        [DataTestMethod]
+        [DynamicData(nameof(Texts), DynamicDataDisplayName = nameof(NameOfCase))]
+        public void TheOtherLanguagesLeaveNothingOut(Type texts)
+        {
+            var english = English(texts);
+            foreach (var language in Directory.GetDirectories(Folder()).Select(Path.GetFileName))
+                foreach (var text in (Read(language, texts) ?? english).Where(t => english.ContainsKey(t.Key) && t.Key != "CannotLoadGames"))
+                    Assert.AreEqual(Placeholders(english[text.Key]), Placeholders(text.Value), $"{language} {text.Key}: \"{text.Value}\"");
+        }
+
+        /// <summary>
         /// The numbers in a text belong to the values that the code gives it, and a wrong one would stop the window.
         /// </summary>
         [DataTestMethod]

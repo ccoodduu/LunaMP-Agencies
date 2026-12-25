@@ -3,7 +3,7 @@
 <CraftLibraryWindowText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
   <Crafts>Fartøjer fra {0}</Crafts>
   <Folders>Alles fartøjer</Folders>
-  <Upload>Giv et af dine fartøjer</Upload>
-  <Nothing>Ingen har givet et fartøj endnu.</Nothing>
+  <Upload>Del et af dine fartøjer</Upload>
+  <Nothing>Ingen har delt et fartøj endnu.</Nothing>
   <NoOwnCraft>Gem først et fartøj i VAB eller SPH.</NoOwnCraft>
 </CraftLibraryWindowText>

@@ -130,8 +130,8 @@
   <NoSite>I har ikke noget opsendelsessted. Bed en admin om at give jer et.</NoSite>
   <OneSite>1 sted</OneSite>
   <SiteCount>{0} steder</SiteCount>
-  <Bases>BASER VÆK FRA RUMCENTRET</Bases>
-  <NoBases>Dit spil har ingen. De kræver modden Kerbal Konstructs.</NoBases>
+  <Bases>BASER VÆK FRA SPACE CENTER</Bases>
+  <NoBases>Dit spil har ingen. De kræver moddet Kerbal Konstructs.</NoBases>
   <YourBase>Kun dit agentur sender op fra jeres base.</YourBase>
   <NoBaseYet>Den første ledige base, I sender noget op fra, bliver jeres. Du vælger opsendelsesstedet i værkstedet.</NoBaseYet>
   <BaseIsYours>jeres</BaseIsYours>
