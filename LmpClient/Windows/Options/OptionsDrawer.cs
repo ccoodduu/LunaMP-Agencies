@@ -26,7 +26,7 @@ namespace LmpClient.Windows.Options
             //Player color
             GUILayout.BeginVertical();
             GUI.DragWindow(MoveRect);
-            _optionsScroll = GUILayout.BeginScrollView(_optionsScroll, false, false);
+            _optionsScroll = GUILayout.BeginScrollView(_optionsScroll, GUIStyle.none, Skin.verticalScrollbar);
             GUILayout.BeginHorizontal();
             GUILayout.Label(LocalizationContainer.OptionsWindowText.Language);
             if (GUILayout.Button(LocalizationContainer.GetCurrentLanguageAsText()))

@@ -75,8 +75,8 @@ namespace LmpClient.Windows.GoBack
             GUILayout.BeginHorizontal();
             if (IsMissing)
             {
-                if (GUILayout.Button(AnswerKeys.WithYes(isMine ? Text.GoBack : Text.Accept))) System.Accept();
-                if (GUILayout.Button(AnswerKeys.WithNo(isMine ? Text.Cancel : Text.Decline))) System.Decline();
+                if (GUILayout.Button(Keys.WithYes(isMine ? Text.GoBack : Text.Accept))) System.Accept();
+                if (GUILayout.Button(Keys.WithNo(isMine ? Text.Cancel : Text.Decline))) System.Decline();
             }
             else if (isMine && GUILayout.Button(Text.Cancel))
             {

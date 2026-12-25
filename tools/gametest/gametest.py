@@ -8503,6 +8503,23 @@ def mouse_and_keys(games):
     by_hand(second, "type_keys", "N")
     wait("N declines", 5, lambda: second.send("clock")["state"] == "Idle", second)
     print("     N declines", flush=True)
+
+    save_together(first, games)
+    question()
+    first.send("hold", "QUICKLOAD", 1.5)
+    wait("B is also asked to go back", 10, lambda: second.send("goback")["missing"] == [f"Player{second.name}"], second)
+    time.sleep(1)
+    second.shot("two_questions", whole_screen=True)
+    if second.send("clock")["state"] != "Proposed" or not second.send("goback")["missing"]:
+        raise AssertionError("the picture took too long, and the questions are over")
+    by_hand(second, "type_keys", "N")
+    wait("the first N declines the warp", 5, lambda: second.send("clock")["state"] == "Idle", second)
+    if second.send("goback")["missing"] != [f"Player{second.name}"]:
+        raise AssertionError("one N answered both questions")
+    time.sleep(1)
+    by_hand(second, "type_keys", "N")
+    wait("the second N declines to go back", 5, lambda: not second.send("goback")["missing"], second)
+    print("     with two questions each N answers one", flush=True)
     question()
     second.send("hold", "TIME_WARP_INCREASE", 0.1)
     wait("KSP's key for warp accepts too", 10, lambda: second.send("clock")["state"] == "Warping", second)
@@ -8546,7 +8563,7 @@ def agency_questions(games):
     first, second = games
     if second.headless:
         raise AssertionError("without graphics nobody sees a question")
-    restart_server(games, AgencyVesselOwnership="true")
+    restart_server(games, AgencyVesselOwnership="true", AgencyTrade="false")  # with trade nobody may launch parts that are not researched
     for game in games:
         to_orbit(game, 120)
     target, own = active(second)["id"], active(first)["id"]

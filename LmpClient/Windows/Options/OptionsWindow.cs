@@ -11,7 +11,7 @@ namespace LmpClient.Windows.Options
         #region Fields
 
         private const float WindowHeight = 480;
-        private const float WindowWidth = 370;
+        private const float WindowWidth = 390;
         private const float UniverseConverterWindowHeight = 300;
         private const float UniverseConverterWindowWidth = 200;
 

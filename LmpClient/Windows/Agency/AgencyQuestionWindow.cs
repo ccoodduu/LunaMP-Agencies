@@ -131,8 +131,8 @@ namespace LmpClient.Windows.Agency
             GUI.DragWindow(MoveRect);
             GUILayout.Label(question.Text());
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button(AnswerKeys.WithYes(question.Yes))) Answer(true);
-            else if (GUILayout.Button(AnswerKeys.WithNo(question.No))) Answer(false);
+            if (GUILayout.Button(_keys.WithYes(question.Yes))) Answer(true);
+            else if (GUILayout.Button(_keys.WithNo(question.No))) Answer(false);
             GUILayout.EndHorizontal();
             GUILayout.EndVertical();
         }

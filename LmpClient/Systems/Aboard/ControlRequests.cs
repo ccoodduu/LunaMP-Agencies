@@ -31,7 +31,7 @@ namespace LmpClient.Systems.Aboard
             public PopupDialog Dialog;
         }
 
-        private readonly AnswerKeys _keys = new AnswerKeys();
+        private readonly AnswerKeys _keys = new AnswerKeys(true);
         private readonly Dictionary<string, Question> _questions = new Dictionary<string, Question>();
         private readonly FlightCtrlState _sticks = new FlightCtrlState();
         private float _touchedAt;
@@ -73,8 +73,8 @@ namespace LmpClient.Systems.Aboard
             question.Dialog = PopupDialog.SpawnPopupDialog(new Vector2(0.5f, 0.7f), new Vector2(0.5f, 0.7f),
                 new MultiOptionDialog("LmpControlRequest" + playerName, string.Format(role == AboardRole.Pilot ? Text.AsksForControls : Text.AsksForRole, playerName, RoleControls.NameOf(role)), Text.CoPilot, HighLogic.UISkin,
                     new DialogGUILabel(Countdown, true),
-                    new DialogGUIButton(AnswerKeys.WithYes(Text.Give), () => Answer(playerName, role, true, false)),
-                    new DialogGUIButton(AnswerKeys.WithNo(Text.Keep), () => Answer(playerName, role, false, false))),
+                    new DialogGUIButton($"{Text.Give} ({AnswerKeys.Yes})", () => Answer(playerName, role, true, false)),
+                    new DialogGUIButton($"{Text.Keep} ({AnswerKeys.No})", () => Answer(playerName, role, false, false))),
                 true, HighLogic.UISkin, false);
             _questions[playerName] = question;
         }

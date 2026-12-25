@@ -7,7 +7,7 @@
   <Who>Vinduet "Luna Multiplayer" viser, hvem der er her, og hvad de laver. LMP-knappen i KSP's bjælke åbner og lukker det.</Who>
   <Walk>"Gå en tur" sætter dig på fødder i Space Center. Ved en dør kommer du ind i bygningen med {0}.</Walk>
   <Build>I VAB og SPH kan de andre bygge med på dit fartøj, når du trykker på "Byg sammen".</Build>
-  <Warp>Warp som altid med {0} og {1}. Tiden er den samme for alle, så de andre bliver spurgt først.</Warp>
+  <Warp>Warp som altid med tasterne "{0}" og "{1}". Tiden er den samme for alle, så de andre bliver spurgt først.</Warp>
   <Answer>Når nogen spørger dig om noget, så svar med musen eller med {0} for ja og {1} for nej.</Answer>
   <Save>{0} gemmer spillet for alle. Hold {1} nede for at gå tilbage til det øjeblik sammen.</Save>
   <Talk>Skriv i chatten, eller slå voice til, og hold {0} nede for at tale.</Talk>

@@ -68,8 +68,8 @@ namespace LmpClient.Windows.WarpTogether
                 GUILayout.BeginHorizontal();
                 if (state.Missing.Contains(me))
                 {
-                    if (GUILayout.Button(AnswerKeys.WithYes(Text.Accept))) Warp.Accept();
-                    if (GUILayout.Button(AnswerKeys.WithNo(Text.Decline))) Warp.Decline();
+                    if (GUILayout.Button(Keys.WithYes(Text.Accept))) Warp.Accept();
+                    if (GUILayout.Button(Keys.WithNo(Text.Decline))) Warp.Decline();
                 }
                 else if (state.Proposer == me && GUILayout.Button(Text.Cancel))
                 {

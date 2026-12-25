@@ -77,13 +77,13 @@ namespace LmpClient.Windows.Status
 
             if (!OnFoot) return;
 
+            GUI.enabled = KscRover.Available;
+            if (GUILayout.Button(new GUIContent(Text.Rover, Text.RoverTooltip))) KscRover.Bring();
             GUILayout.BeginHorizontal();
             GUI.enabled = Gestures.Available;
             foreach (var gesture in Gestures.All)
                 if (GUILayout.Button(gesture.Key()))
                     Gestures.Play(gesture.Value);
-            GUI.enabled = KscRover.Available;
-            if (GUILayout.Button(new GUIContent(Text.Rover, Text.RoverTooltip))) KscRover.Bring();
             GUI.enabled = true;
             GUILayout.EndHorizontal();
         }
