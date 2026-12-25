@@ -333,7 +333,7 @@ def landing(play, me, own, crew):
 def hop(play, me, kilometers):
     """To a place so far west of the launch pad, also out of the other player's sight, or from orbit back to the space center."""
     own, crew = kit.active(me)["id"], kit.active(me)["crew"]
-    me.send("above", SITES["LaunchPad"][0][0], SITES["LaunchPad"][0][1] - float(kilometers) / KILOMETERS_PER_DEGREE, 200)
+    me.send("above", SITES["LaunchPad"][0][0], SITES["LaunchPad"][0][1] - float(kilometers) / KILOMETERS_PER_DEGREE, 60)
     kit.wait("physics starts at the new place", 60, lambda: kit.active(me)["situation"] == "FLYING" and not kit.active(me)["packed"], me)
     me.send("sink", 100)
     return landing(play, me, own, crew)
