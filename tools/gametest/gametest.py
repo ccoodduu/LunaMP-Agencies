@@ -7657,6 +7657,51 @@ def mouse_and_keys(games):
     second.send("tour", "forget")
 
 
+def agency_questions(games):
+    """A asks B's agency whether it may dock, and then whether it may join. B sees each question in a small window and answers with a key.
+    Needs --screenshots B --preset bases."""
+    first, second = games
+    if second.headless:
+        raise AssertionError("without graphics nobody sees a question")
+    restart_server(games, AgencyVesselOwnership="true")
+    for game in games:
+        to_orbit(game, 120)
+    target, own = active(second)["id"], active(first)["id"]
+    rendezvous(second, first)
+
+    def is_asked():
+        return "AgencyQuestionWindow" in second.send("tour", "windows")
+
+    def answer(key):
+        second.send("type_keys", key)
+        wait(f"B presses {key}", 180, lambda: second.send("clicked") in ("done", "no window"), second)
+        wait("the question is gone", 5, lambda: not is_asked(), second)
+
+    first.send("tour", "messages")
+    for key, status in (("N", "Denied"), ("Y", "Granted")):
+        first.send("agencysend", "RequestDock", own, target)
+        second.send("draw", True)
+        wait("B is asked whether A may dock", 15, is_asked, second)
+        time.sleep(1)
+        if key == "N":
+            second.shot("dock_question", whole_screen=True)
+        answer(key)
+        wait(f"A's request is {status}", 10, lambda: first.send("dockanswers")[-1:] == [status], first)
+        print(f"     B answers {key}, and A's request is {status}", flush=True)
+    says(first, "asks to dock")
+
+    agency = second.send("agency")["id"]
+    first.send("joinagency", agency)
+    wait("B is asked whether A may join", 15, is_asked, second)
+    time.sleep(1)
+    answer("Y")
+    second.send("draw", False)
+    comes_back(first)
+    if first.send("agency")["id"] != agency:
+        raise AssertionError("A is not in B's agency")
+    print("     A is in B's agency", flush=True)
+
+
 WINDOWS_TO_OPEN = ("Chat.ChatWindow", "Markers.MarkersWindow", "MissionControl.MissionControlWindow", "Logbook.LogbookWindow", "Voice.VoiceWindow",
                    "Options.OptionsWindow", "CraftLibrary.CraftLibraryWindow", "Screenshots.ScreenshotsWindow", "Agency.AgencyWindow")
 
@@ -7913,7 +7958,7 @@ SCENARIOS = {f.__name__: f for f in (
     three_hatch, experiments, board_docked, board_docked_to, board_refused, board_dropped, roles, revert_to_editor,
     revert_to_launch, revert_beside, revert_with_tooling, doors, buildings, buildings_unpaid, leave_buildings, while_in_vab,
     stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, career_lasts, random_play, random_three, tour_menu, tour_ground, tour_flight,
-    tour_windows, mouse_and_keys)}
+    tour_windows, mouse_and_keys, agency_questions)}
 
 
 def scenario(name):
