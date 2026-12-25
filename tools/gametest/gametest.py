@@ -8092,6 +8092,7 @@ def first_station(games):
             raise TimeoutError(f"{error}: {friend.send('portgap', target)}") from None
 
     into_orbit("Gannet", 2, 1)
+    ships = {game.name: active(game)["id"] for game in games}
     ticked(games, "Docking", "TwoShips")
     docks(active(pilot)["id"])
     ticked(games, "Docking", "Dock")
@@ -8101,8 +8102,16 @@ def first_station(games):
     ticked(games, "Docking", "ChangeShip")
     flier.send("transfer", own)
     time.sleep(3)
+
+    def who_is_where():
+        return {game.name: (game.send("aboard")["own"], active(game)["id"], {v["id"]: v["crew"] for v in vessels(game).values() if v["type"] != "Debris"}) for game in games}
+
+    print(f"     before undocking: {who_is_where()}", flush=True)
     flier.send("undock")
-    wait("two ships again", 30, lambda: len({active(game)["id"] for game in games}) == 2)
+    try:
+        wait("two ships again, and everybody is in the own one", 30, lambda: len({active(game)["id"] for game in games}) == 2)
+    except TimeoutError as error:
+        raise TimeoutError(f"{error}: {who_is_where()}, ships were {ships}") from None
     flier.send("retreat", next(active(game)["id"] for game in games if game is not flier), 60)
     time.sleep(3)
     flier.send("fall")
