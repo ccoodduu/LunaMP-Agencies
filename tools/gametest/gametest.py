@@ -8457,6 +8457,58 @@ def news_of_crew(games):
 
 
 @in_new_universe
+@in_new_universe
+def start_parts(games):
+    """An agency still has the parts that every agency begins with after its first own technology: that of a new player, one that is founded
+    later, after joining again, after a restart of the server, and where parts cost money. For --game-mode Science, --preset bases and
+    --preset sharedbase."""
+    parts, faults = ("mk1pod.v2", "solidBooster.sm.v2", "parachuteSingle", "evaJetpack"), []
+
+    def check(what, *players):
+        for game in players:
+            known, locked = game.send("world")["career"]["technologies"], game.send("partslocked", *parts)
+            print(f"     {what}: {game.name} has {known}, locked parts {locked}", flush=True)
+            if "start" not in known or locked:
+                faults.append(f"{what} {game.name} lacks {locked or 'nothing'} and has {known}")
+
+    def research(game):
+        server.command(f"/setagencyscience {game.send('agency')['id']} 100")
+        time.sleep(2)
+        game.send("openresearch")
+        buildings_until(game, "R&D opens", 15, lambda s: s["here"] == "Research" and s["screens"])
+        time.sleep(1)
+        print(f"     {game.name} researches {game.send('study')[0]}")
+        game.send("leavebuilding")
+        buildings_until(game, "R&D is closed", 15, lambda s: s["here"] == "None" and not s["screens"])
+        time.sleep(1)
+        game.send("disconnect")
+        join(game)
+
+    a, b = games
+    check("at first", a, b)
+    research(b)
+    check("after the first technology", b)
+    try:
+        launch(b, "VAB/Jumping Flea.craft", "LaunchPad")
+    except RuntimeError as error:
+        faults.append(f"{b.name} cannot launch a craft of these parts: {error}")
+    a.send("createagency", "Founded later")
+    comes_back(a)
+    research(a)
+    check("in an agency that was founded later", a)
+    restart_server(games)
+    check("after a restart of the server", a, b)
+    if a.send("agency")["funds"] is not None:
+        config = server.config()
+        config["GameplaySettings.xml"] = config["GameplaySettings.xml"].replace(b"<BypassEntryPurchaseAfterResearch>true<", b"<BypassEntryPurchaseAfterResearch>false<")
+        restart_server(games, new_universe=True, config=config)
+        check("where parts cost money", a, b)
+        research(b)
+        check("where parts cost money, after the first technology", b)
+    if faults:
+        raise AssertionError("; ".join(faults))
+
+
 def career_lasts(games):
     """In one shared career A upgrades all buildings and begins a strategy, B researches something and gives back the part of a contract, and B's
     rocket stands on the upgraded launch pad. A joins again, B gets another part, and then the server starts again. Both games still have the
@@ -8566,7 +8618,7 @@ SCENARIOS = {f.__name__: f for f in (
     mission_control, build_together, build_large, own_sites, pad_in_use, pad_is_free_again, host_updates, voice, voice_aboard, voice_agencies, hatch,
     three_hatch, experiments, board_docked, board_docked_to, board_refused, board_dropped, roles, revert_to_editor,
     revert_to_launch, revert_beside, revert_with_tooling, doors, buildings, buildings_unpaid, leave_buildings, while_in_vab,
-    stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, career_lasts, random_play,
+    stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, start_parts, career_lasts, random_play,
     random_three, random_career, kk_ground, kk_base, kk_parked, kk_pad_in_use, kk_missing, kk_career, kk_own_base, kk_edited,
     typing_and_clicks, other_mods, speed_alone, speed_station, speed_ground, speed_three, speed_hundred, speed_voice, speed_windows, garbage,
     ladder_end)}
