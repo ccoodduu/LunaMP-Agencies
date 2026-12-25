@@ -31,6 +31,9 @@ Each open question has the default we work with until it is answered. Answered o
     came with LMP is poor in places and was left alone. **Default:** stays so.
 24. **Upgraded buildings with separate bases.** There is one space center, so an upgrade by one group is there for all. With levels of their own, the
     craft of others would fall through the launch pad. **Default:** common to all.
+25. **Own bases.** (a) Who gets which base? The group that launches from a free base first. (b) KK can ask for money to open a base; with our server every
+    base is open and costs nothing. (c) A base that somebody changes in KK's editor is changed only in that game, unless the files are copied. (d) A player
+    without KK can play, but not move what stands on a base. **Default:** all four stay so, and own bases are off until the host turns them on.
 
 ## Answered
 

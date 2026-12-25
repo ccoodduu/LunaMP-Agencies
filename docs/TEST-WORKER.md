@@ -25,3 +25,7 @@ From any checkout, after commit and push:
 It takes the same scenarios and options as `gametest.py run`, waits, prints the same result, has the same exit code, and puts the
 logs in `tools/gametest/runs/remote-<issue>`. Scenarios whose names begin with `three_`, and `two_against_one`, play with a third game, C. The
 machine makes the install for it the first time, which takes 5 GB of its disk and about half a minute. If no machine takes the request within five minutes, it closes it and says so.
+
+The scenarios `kk_*` do not run on a test machine. They need the mod Kerbal Konstructs, whose models may not be passed on, so it is not in
+`ksp-test-files`. Run them with `gametest.py` on a machine that has the folder `mods/KerbalKonstructs` in its test root, with the two folders
+that the mod and *Custom PreLaunch Checks* put into `GameData`.

@@ -11,10 +11,12 @@
   <NotYourSite>Dit agentur har ikke dette opsendelsessted.</NotYourSite>
   <OthersSite>{0} tilhører {1}. Dit agentur sender op fra {2}.</OthersSite>
   <OthersSiteChooseFree>{0} tilhører {1}. Vælg et sted, som ingen ejer endnu. Det bliver dit, når du sender noget op derfra.</OthersSiteChooseFree>
+  <OthersBase>{0} er basen for {1}. Launch Pad og Runway ved rumcentret er åbne for alle.</OthersBase>
   <AnotherAgency>et andet agentur</AnotherAgency>
   <KonstructsBroken>Kerbal Konstructs virker ikke her. Se KSP.log.</KonstructsBroken>
   <NoSiteForEditor>Dit agentur har ikke noget opsendelsessted til dette værksted.</NoSiteForEditor>
   <SitesAreAssigned>Agenturerne bestemmer adgangen</SitesAreAssigned>
+  <EveryBaseIsOpen>Alle baser er åbne på denne server</EveryBaseIsOpen>
   <SiteOf>Tilhører: {0}</SiteOf>
   <AgencyWithoutName>Agentur</AgencyWithoutName>
   <DockRequested>Du har bedt om lov til at docke. Bliv, hvor du er, til ejeren svarer.</DockRequested>
