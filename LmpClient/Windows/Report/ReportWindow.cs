@@ -30,7 +30,8 @@ namespace LmpClient.Windows.Report
 
         public override void SetStyles()
         {
-            WindowRect = new Rect(Screen.width / 2f - WindowWidth / 2, Screen.height / 2f - WindowHeight, WindowWidth, WindowHeight);
+            // The window to connect and the status window are on the right.
+            WindowRect = new Rect(50, Screen.height / 2f - WindowHeight, WindowWidth, WindowHeight);
             MoveRect = new Rect(0, 0, int.MaxValue, TitleHeight);
             _smallStyle = new GUIStyle(Skin.label) { fontSize = 12, normal = { textColor = XKCDColors.KSPNeutralUIGrey }, wordWrap = true, richText = false };
         }
@@ -114,7 +115,7 @@ namespace LmpClient.Windows.Report
                 Typed = "";
                 GUILayout.Label(Text.Ready);
                 GUI.SetNextControlName(TextField + "File");
-                GUILayout.TextField(Reports.File);
+                GUILayout.TextArea(Reports.File, GUILayout.MaxWidth(WindowWidth));
                 if (!string.IsNullOrEmpty(Reports.FileOnServer)) GUILayout.Label(string.Format(Text.StaysOnServer, Reports.FileOnServer));
                 foreach (var missing in Reports.Missing) GUILayout.Label(missing, _smallStyle);
                 if (GUILayout.Button(Text.OpenFolder)) ReportSystem.OpenFolder(Reports.File);
