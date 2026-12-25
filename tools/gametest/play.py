@@ -640,7 +640,7 @@ def board(play, me, name):
 def _(view, dice):
     if not view.on_foot:
         return None
-    ships = [label for label, v in sorted(view.vessels.items()) if label != view.own and label in view.ours and v["loaded"] and not v["packed"] and v["freeSeats"] and v["type"] != "EVA"
+    ships = [label for label, v in sorted(view.vessels.items()) if label != view.own and label in view.ours and v["loaded"] and not v["packed"] and v["freeSeats"] > v["openSeats"] and v["type"] != "EVA"
              and (view.orbits and v["situation"] == "ORBITING" or view.stands and v["situation"] in STANDS)]
     return (dice.choice(ships),) if ships else None
 
