@@ -7422,6 +7422,174 @@ def danish_agencies(games):
     second.send("language", "load", "English")
 
 
+def says(game, what):
+    """The messages on the screen since the last time, for reading."""
+    for text in game.send("tour", "messages"):
+        print(f"     {game.name}, {what}: {text!r}", flush=True)
+
+
+def tour_menu(games):
+    """What a new player sees before joining, and what the game says when joining fails. Needs --screenshots B."""
+    owner, player = games
+    player.send("disconnect")
+    main_menu(player)
+    player.send("window", True)
+    player.send("tour", "server")
+    player.shot("menu", whole_screen=True)
+    player.send("tour", "disclaimer")
+    time.sleep(1)
+    player.shot("first_start", whole_screen=True)
+    player.send("tour", "disclaimer", "close")
+
+    def refused(what, address="127.0.0.1", port=PORT, password="", timeout=120):
+        player.send("connect", address, port, *([password] if password else []))
+        time.sleep(1)
+        player.until(f"fails: {what}", timeout, lambda s: s["lmp"] == "Disconnected")
+        print(f"     {what}: {player.send('status')['lmpStatus']!r}", flush=True)
+        time.sleep(1)
+
+    refused("nobody there", port=9)
+    refused("no such address", address="no.such.server.invalid")
+    for name in ("Two Words", "NameThatIsMuchTooLong", f"Player{owner.name}", "Server"):
+        player.send("tour", "name", name)
+        refused(name)
+    player.send("tour", "name", f"Player{player.name}")
+    server.restart(MaxPlayers=1)
+    main_menu(owner)
+    join(owner)
+    refused("server full")
+    server.restart(MaxPlayers=20, Password="secret")
+    main_menu(owner)
+    refused("no password")
+    refused("wrong password", password="scret")
+    player.send("tour", "server", "Our game", "127.0.0.1", PORT)
+    player.shot("password", whole_screen=True)
+    server.restart(Password="")
+    for game in games:
+        join(game)
+
+
+def tour_ground(games):
+    """What B sees at the space center, on foot, in the editor and on the launch pad. Needs --screenshots B --preset sharedbase."""
+    first, second = games
+    second.send("window", True)
+    says(second, "before")
+    second.send("disconnect")
+    main_menu(second)
+    join(second)
+    second.shot("joined", whole_screen=True)
+    says(second, "joined")
+    first.send("disconnect")
+    main_menu(first)
+    join(first)
+    time.sleep(1)
+    says(second, "A left and came back")
+    walk_from_space_center(games)
+    go_to_door(first, "VehicleAssembly", meters=6)
+    go_to_door(second, "VehicleAssembly")
+    second.shot("walk", whole_screen=True)
+    says(second, "on foot")
+    for game in games:
+        in_the_vab(game)
+    first.send("partnew", "mk1pod.v2")
+    second.send("partnew", "mk1pod.v2")
+    second.send("tour", "messages")
+    click(first, "Build together", "shareopen")
+    time.sleep(1.5)
+    second.shot("editor", whole_screen=True)
+    says(second, "A builds together")
+    launch(first, "VAB/Jumping Flea.craft", "Runway")
+    launch(second, "VAB/Jumping Flea.craft", "LaunchPad")
+    says(second, "launched")
+    first.send("rate", 4)
+    wait("B is asked to warp", 10, lambda: second.send("clock")["state"] == "Proposed", second)
+    second.shot("asked_to_warp", whole_screen=True)
+    if second.send("clock")["state"] == "Proposed":
+        second.send("rate", 0)
+    says(second, "asked to warp")
+    says(first, "asked to warp")
+    save_together(first, games)
+    time.sleep(3)
+    says(second, "quicksave")
+    first.send("hold", "QUICKLOAD", 1.5)
+    wait("B is asked to go back", 10, lambda: second.send("goback")["missing"] == [f"Player{second.name}"], second)
+    second.shot("asked_to_go_back", whole_screen=True)
+    if second.send("goback")["missing"]:
+        second.send("goback", "Decline")
+    says(second, "asked to go back")
+    says(first, "asked to go back")
+    first.send("crash")
+    time.sleep(4)
+    says(second, "A crashed")
+
+
+def tour_flight(games):
+    """What B sees aboard, on the map, and when the connection ends. Needs --screenshots B --preset sharedbase."""
+    first, second = games
+    second.send("window", True)
+    second.send("tour", "messages")
+    station_with_both(games, crew=2)
+    says(second, "came aboard")
+    second.shot("aboard", whole_screen=True)
+    first.send("maneuver", "add", 600, 0, 0, 50)
+    second.send("map", "true", 900)
+    time.sleep(2)
+    second.shot("map", whole_screen=True)
+    second.send("map", "false")
+    second.send("control", "ask")
+    wait("A is asked for the controls", 10, lambda: first.send("control", "questions"), first)
+    time.sleep(1)
+    says(second, "asks for the controls")
+    first.send("control", "give", f"Player{second.name}")
+    wait("B flies", 10, lambda: active(second)["control"] == f"Player{second.name}", second)
+    time.sleep(1)
+    says(second, "has the controls")
+    says(first, "gave the controls")
+    first.send("disconnect")
+    time.sleep(3)
+    says(second, "A left")
+    server.process.kill()
+    time.sleep(35)
+    second.shot("server_gone", whole_screen=True)
+    says(second, "the server is gone")
+    print(f"     status: {second.send('status')['lmpStatus']!r}")
+    server.start()
+    for game in games:
+        main_menu(game)
+    second.shot("menu_after", whole_screen=True)
+    for game in games:
+        join(game)
+
+
+WINDOWS_TO_OPEN = ("Chat.ChatWindow", "Markers.MarkersWindow", "MissionControl.MissionControlWindow", "Logbook.LogbookWindow", "Voice.VoiceWindow",
+                   "Options.OptionsWindow", "CraftLibrary.CraftLibraryWindow", "Screenshots.ScreenshotsWindow", "Agency.AgencyWindow")
+
+
+def tour_windows(games):
+    """Where the windows open on a small and on a large screen. Needs --screenshots B --preset sharedbase."""
+    first, second = games
+    second.send("window", True)
+    launch(first, "VAB/Jumping Flea.craft", "Runway")
+    for width, height in ((1920, 1080), (1280, 720)):
+        second.send("tour", "size", width, height)
+        second.send("tour", "places")
+        time.sleep(2)
+        for window in WINDOWS_TO_OPEN:
+            second.send("openwindow", window, "true")
+        time.sleep(1)
+        print(f"     {width}x{height}: {second.send('tour', 'windows')}", flush=True)
+        for window in WINDOWS_TO_OPEN[4:]:
+            second.send("openwindow", window, "false")
+        second.shot(f"windows_{height}", whole_screen=True)
+        for window in WINDOWS_TO_OPEN:
+            second.send("openwindow", window, "false")
+        in_the_vab(second)
+        second.shot(f"editor_{height}", whole_screen=True)
+        launch(second, "VAB/Jumping Flea.craft", "LaunchPad")
+        second.shot(f"flight_{height}", whole_screen=True)
+        to_space_center(second)
+
+
 @in_new_universe
 def launch_together(games):
     """A and B click on launch at the same moment, and KSP gives both the same kerbal. One of them gets another kerbal. When only one is left at
@@ -7648,7 +7816,8 @@ SCENARIOS = {f.__name__: f for f in (
     mission_control, build_together, build_large, own_sites, pad_in_use, pad_is_free_again, host_updates, voice, voice_aboard, voice_agencies, hatch,
     three_hatch, experiments, board_docked, board_docked_to, board_refused, board_dropped, roles, revert_to_editor,
     revert_to_launch, revert_beside, revert_with_tooling, doors, buildings, buildings_unpaid, leave_buildings, while_in_vab,
-    stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, career_lasts, random_play, random_three)}
+    stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, career_lasts, random_play, random_three, tour_menu, tour_ground, tour_flight,
+    tour_windows)}
 
 
 def scenario(name):
@@ -7705,7 +7874,7 @@ def run(names, instances, mods, headless, screenshots_of, source, zips, game_mod
     display = None
     if not WINDOWS:  # KSP wants a window even in batch mode
         os.environ["DISPLAY"] = ":99"
-        display = subprocess.Popen(["Xvfb", ":99", "-screen", "0", "1280x1024x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        display = subprocess.Popen(["Xvfb", ":99", "-screen", "0", "1920x1200x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         wait("the display starts", 10, Path("/tmp/.X11-unix/X99").exists)
     server, games, failed = Server(run_dir, source, zips, game_mode, preset, SERVER_PORT if ping else PORT), [], False
     internet = ping and subprocess.Popen([sys.executable, str(REPO / "tools/gametest/internet.py"), str(PORT), str(SERVER_PORT), str(ping), "1"])

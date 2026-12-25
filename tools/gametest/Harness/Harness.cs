@@ -194,6 +194,7 @@ namespace LmpTestHarness
             _verbs["markers"] = _ => MarkerCommands.State();
             _verbs["openwindow"] = OpenWindow;
             _verbs["language"] = LanguageCommands.Run;
+            _verbs["tour"] = TourCommands.Run;
             _verbs["flight_report"] = MissionCommands.Report;
             _verbs["flights"] = _ => MissionCommands.Flights();
             _verbs["throttle"] = MissionCommands.Throttle;
@@ -636,7 +637,7 @@ namespace LmpTestHarness
             yield return new WaitForEndOfFrame();
             var image = ScreenCapture.CaptureScreenshotAsTexture();
             UnityEngine.Rendering.OnDemandRendering.renderFrameInterval = interval;
-            File.WriteAllBytes(file, image.EncodeToJPG(80));
+            File.WriteAllBytes(file, image.EncodeToJPG(50));
             Destroy(image);
         }
 
