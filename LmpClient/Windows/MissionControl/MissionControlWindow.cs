@@ -28,7 +28,7 @@ namespace LmpClient.Windows.MissionControl
 
         private const float WindowWidth = 480;
         private const float WindowHeight = 500;
-        private const float StatusWindowWidth = 310;
+        private const float StatusWindowWidth = 330;
         private const float ListHeight = 95;
         private const float NameWidth = 125;
         private const float ValueWidth = 120;
@@ -37,7 +37,6 @@ namespace LmpClient.Windows.MissionControl
         private const float RowPadding = 6;
         private const float RowGap = 12;
         private const float RefreshInterval = 0.5f;
-        private const string LockName = "LMP_MissionControlLock";
 
         private static MissionControlWindowText Text => LocalizationContainer.MissionControlWindowText;
 
@@ -66,7 +65,7 @@ namespace LmpClient.Windows.MissionControl
 
         public override void SetStyles()
         {
-            WindowRect = new Rect(Screen.width * 0.9f - StatusWindowWidth - WindowWidth, Screen.height / 2f - WindowHeight / 2, WindowWidth, WindowHeight);
+            WindowRect = new Rect(Ui.Width * 0.9f - StatusWindowWidth - WindowWidth, Ui.Height / 2f - WindowHeight / 2, WindowWidth, WindowHeight);
             MoveRect = new Rect(0, 0, int.MaxValue, TitleHeight);
             _nameStyle = new GUIStyle(Skin.label) { normal = { textColor = XKCDColors.KSPNeutralUIGrey }, wordWrap = false, richText = false };
             _valueStyle = new GUIStyle(Skin.label) { normal = { textColor = Color.white }, fontStyle = FontStyle.Bold, wordWrap = false, richText = false };
@@ -237,30 +236,5 @@ namespace LmpClient.Windows.MissionControl
             if (vessel && vessel.mapObject) PlanetariumCamera.fetch.SetTarget(vessel.mapObject);
         }
 
-        /// <summary>
-        /// In the space center a click must not go through the window.
-        /// </summary>
-        public override void CheckWindowLock()
-        {
-            var mouse = Input.mousePosition;
-            mouse.y = Screen.height - mouse.y;
-            var needed = Display && !HighLogic.LoadedSceneIsFlight && WindowRect.Contains(mouse);
-            if (needed && !IsWindowLocked)
-            {
-                InputLockManager.SetControlLock(ControlTypes.ALLBUTCAMERAS, LockName);
-                IsWindowLocked = true;
-            }
-            else if (!needed)
-            {
-                RemoveWindowLock();
-            }
-        }
-
-        public override void RemoveWindowLock()
-        {
-            if (!IsWindowLocked) return;
-            IsWindowLocked = false;
-            InputLockManager.RemoveControlLock(LockName);
-        }
     }
 }

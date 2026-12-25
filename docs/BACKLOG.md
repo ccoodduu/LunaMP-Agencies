@@ -73,7 +73,7 @@ Agreed on 2026-12-24, in this order. They go to `main` after the first version t
 48. [x] Speed: what the mod costs with large vessels and several players, measured and made cheaper.
 49. [x] *Fly along*: from the player list straight aboard the vessel of another player.
 50. [ ] Missions to begin with, for two: from the first launch to the Mun, with craft that are ready, roles, and goals that tick themselves off.
-51. [ ] Polish: a tour through the whole game as a new player, and what is clumsy, unclear or ugly on the way.
+51. [x] Polish: a tour through the whole game as a new player, and what is clumsy, unclear or ugly on the way.
 
 Ideas, not agreed yet: tips when somebody does a thing for the first time, contracts for two, pointing at something for the others, more
 gestures with animations of our own, a recording of a flight to look at afterwards.

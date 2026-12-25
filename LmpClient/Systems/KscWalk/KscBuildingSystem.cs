@@ -185,7 +185,7 @@ namespace LmpClient.Systems.KscWalk
             else
             {
                 AsksToEnter = true;
-                Prompt(string.Format(Text.Enter, name, GameSettings.EVA_Use.name));
+                Prompt(string.Format(Text.Enter, name, KeyNames.Of(GameSettings.EVA_Use)));
                 if (!GameSettings.EVA_Use.GetKeyDown()) return;
 
                 _entering = building;

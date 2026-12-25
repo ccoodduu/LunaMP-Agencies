@@ -1,4 +1,5 @@
-﻿using LmpClient.Localization;
+﻿using LmpClient.Base;
+using LmpClient.Localization;
 using LmpClient.Network;
 using LmpCommon;
 using LmpCommon.Enums;
@@ -334,7 +335,7 @@ namespace LmpClient.Windows.ServerList
 
             GUILayout.BeginHorizontal();
             GUILayout.Label(LocalizationContainer.ServerListWindowText.Password, LabelOptions);
-            NetworkServerList.Password = GUILayout.PasswordField(NetworkServerList.Password, '*', 30, GUILayout.Width(200));
+            NetworkServerList.Password = TextInput.Password(NetworkServerList.Password, GUILayout.Width(200));
             GUILayout.EndHorizontal();
             GUILayout.Space(20);
 

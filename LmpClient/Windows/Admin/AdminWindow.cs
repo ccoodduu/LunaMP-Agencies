@@ -52,9 +52,9 @@ namespace LmpClient.Windows.Admin
 
         public override void SetStyles()
         {
-            var width = Mathf.Min(WindowWidth, Mathf.Max(320, Screen.width - 32));
-            var height = Mathf.Min(WindowHeight, Mathf.Max(260, Screen.height - 32));
-            WindowRect = new Rect(Screen.width / 2f - width / 2f, Screen.height / 2f - height / 2f, width, height);
+            var width = Mathf.Min(WindowWidth, Mathf.Max(320, Ui.Width - 32));
+            var height = Mathf.Min(WindowHeight, Mathf.Max(260, Ui.Height - 32));
+            WindowRect = new Rect(Ui.Width / 2f - width / 2f, Ui.Height / 2f - height / 2f, width, height);
             MoveRect = new Rect(0, 0, 10000, 40);
 
             LayoutOptions = new GUILayoutOption[4];
@@ -72,42 +72,5 @@ namespace LmpClient.Windows.Admin
             ScrollPos = new Vector2();
         }
 
-        public override void RemoveWindowLock()
-        {
-            if (IsWindowLocked)
-            {
-                IsWindowLocked = false;
-                InputLockManager.RemoveControlLock("LMP_AdminLock");
-            }
-        }
-
-        public override void CheckWindowLock()
-        {
-            if (Display)
-            {
-                if (MainSystem.NetworkState < ClientState.Running || HighLogic.LoadedSceneIsFlight)
-                {
-                    RemoveWindowLock();
-                    return;
-                }
-
-                Vector2 mousePos = Input.mousePosition;
-                mousePos.y = Screen.height - mousePos.y;
-
-                var shouldLock = WindowRect.Contains(mousePos)
-                                 || !string.IsNullOrEmpty(_selectedPlayer) && _confirmationWindowRect.Contains(mousePos);
-
-                if (shouldLock && !IsWindowLocked)
-                {
-                    InputLockManager.SetControlLock(ControlTypes.ALLBUTCAMERAS, "LMP_AdminLock");
-                    IsWindowLocked = true;
-                }
-                if (!shouldLock && IsWindowLocked)
-                    RemoveWindowLock();
-            }
-
-            if (!Display && IsWindowLocked)
-                RemoveWindowLock();
-        }
     }
 }

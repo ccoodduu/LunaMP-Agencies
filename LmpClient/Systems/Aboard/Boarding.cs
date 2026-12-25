@@ -44,7 +44,7 @@ namespace LmpClient.Systems.Aboard
             public float AskedAt;
 
             public bool MayCome;
-            public PopupDialog Question;
+            public readonly QuestionDialog Question = new QuestionDialog();
 
             /// <summary>
             /// Who the player is to be aboard, since when, and the kerbals that somebody else was faster to get
@@ -128,12 +128,8 @@ namespace LmpClient.Systems.Aboard
 
             System.MessageSender.SendRide(RideKind.PilotDecides, vesselId, player);
             string Countdown() => string.Format(Text.SecondsToAnswer, ControlRequest.SecondsLeft(guest.AskedAt, Time.realtimeSinceStartup));
-            guest.Question = PopupDialog.SpawnPopupDialog(new Vector2(0.5f, 0.7f), new Vector2(0.5f, 0.7f),
-                new MultiOptionDialog("LmpWantsAboard" + player, string.Format(Text.WantsToCome, player), Text.Title, HighLogic.UISkin,
-                    new DialogGUILabel(Countdown, true),
-                    new DialogGUIButton(Text.TakeAlong, () => guest.MayCome = true),
-                    new DialogGUIButton(Text.NotNow, () => Refuse(player, guest, RideRefusal.PilotSaysNo))),
-                true, HighLogic.UISkin, false);
+            guest.Question.Ask("LmpWantsAboard" + player, Text.Title, string.Format(Text.WantsToCome, player),
+                Text.TakeAlong, () => guest.MayCome = true, Text.NotNow, () => Refuse(player, guest, RideRefusal.PilotSaysNo), Countdown);
         }
 
         /// <param name="cameFor">The kerbal who came from the astronaut complex for this flight, or null. The controls can have changed hands since then, so
@@ -158,6 +154,14 @@ namespace LmpClient.Systems.Aboard
             CrewSeats.GoHome(vessel, kerbal);
             if (LockSystem.LockQuery.KerbalLockBelongsToPlayer(cameFor, Me)) LockSystem.Singleton.ReleaseKerbalLock(cameFor, 0);
             Tell(string.Format(Text.GotOut, player, cameFor));
+        }
+
+        /// <summary>
+        /// Called in every frame
+        /// </summary>
+        public void ReadKeys()
+        {
+            foreach (var guest in _guests.Values.ToList()) guest.Question.ReadKeys();
         }
 
         public void Update()
@@ -193,7 +197,7 @@ namespace LmpClient.Systems.Aboard
             // The own kerbal would look like one that is free.
             if (System.OwnKerbal == null && vessel.GetVesselCrew().Count > 0 && Time.realtimeSinceStartup < guest.AskedAt + WaitForOwnKerbal) return;
 
-            CloseQuestion(guest);
+            guest.Question.Close();
             var offer = new RideOffer
             {
                 IsAtSpaceCenter = IsAtSpaceCenter(vessel), CrewIsPaid = ToolingClient.Enabled, FreeSeats = FreeSeats(vessel, player), FreeCrew = FreeCrew(vessel, player),
@@ -267,21 +271,15 @@ namespace LmpClient.Systems.Aboard
             if (!_guests.TryGetValue(player, out var guest)) return;
 
             _guests.Remove(player);
-            CloseQuestion(guest);
+            guest.Question.Close();
             if (guest.TakesSeat && !guest.Sits && guest.Kerbal != null && LockSystem.LockQuery.KerbalLockBelongsToPlayer(guest.Kerbal, Me))
                 LockSystem.Singleton.ReleaseKerbalLock(guest.Kerbal, 0);
         }
 
         public void Clear()
         {
-            foreach (var guest in _guests.Values) CloseQuestion(guest);
+            foreach (var guest in _guests.Values) guest.Question.Close();
             _guests.Clear();
-        }
-
-        private static void CloseQuestion(Guest guest)
-        {
-            if (guest.Question) guest.Question.Dismiss();
-            guest.Question = null;
         }
 
         private static string Me => SettingsSystem.CurrentSettings.PlayerName;

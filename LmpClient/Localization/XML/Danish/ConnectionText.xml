@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-16"?>
+
+<ConnectionText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <Preparing>KSP gør sig klar til serveren: {0} %. Det sker én gang efter hver start.</Preparing>
+  <Connecting>Leder efter serveren på {0}...</Connecting>
+  <Joining>Serveren svarer. Spillet hentes, trin {0} af {1}...</Joining>
+  <Starting>Space Center åbner...</Starting>
+  <NoAnswer>Serveren svarer ikke. Tjek, om adressen og porten er rigtige, og spørg værten, om serveren kører.</NoAnswer>
+  <NoSuchAddress>Adressen findes ikke. Tjek, om der er en slåfejl.</NoSuchAddress>
+  <WrongPassword>Passwordet er forkert. Spørg værten om det, og skriv det under adressen.</WrongPassword>
+  <ServerFull>Serveren er fuld. Vent, til nogen går, eller bed værten om flere pladser.</ServerFull>
+  <NameTaken>En anden på serveren hedder {0}. Skriv et andet navn ovenfor.</NameTaken>
+  <NameNotAllowed>Serveren tillader ikke navnet "{0}". Brug bogstaverne A til Z, tal, - og _.</NameNotAllowed>
+  <NameTooLong>Navnet {0} er for langt. Serveren tillader {1} tegn.</NameTooLong>
+  <StillConnected>Serveren har ikke opdaget endnu, at du er gået ud. Prøv igen om nogle sekunder.</StillConnected>
+  <Banned>Værten har udelukket dig. Spørg værten hvorfor.</Banned>
+  <Kicked>Værten har smidt dig ud.</Kicked>
+  <OtherVersion>Din Luna Multiplayer er en anden version end serverens. Installer den samme version som værten.</OtherVersion>
+  <ConnectionLost>Forbindelsen til serveren er væk. Forbind igen: Dine fartøjer er der stadig.</ConnectionLost>
+  <ServerStopped>Serveren er stoppet. Spørg værten, hvornår den kører igen.</ServerStopped>
+  <PlaysAlone>Du spiller videre alene, og intet bliver gemt. Gå til hovedmenuen, og forbind igen.</PlaysAlone>
+  <Joined>{0} er med i spillet nu</Joined>
+  <Left>{0} har forladt spillet</Left>
+  <NameReserved>Serveren har selv brug for navnet {0}. Skriv et andet navn ovenfor.</NameReserved>
+  <BannedBecause>Værten har udelukket dig: {0}</BannedBecause>
+  <KickedBecause>Værten har smidt dig ud: {0}</KickedBecause>
+  <ServerRestarts>Serveren starter igen. Forbind igen om et minut.</ServerRestarts>
+  <OtherMods>Værten har ændret, hvilke mods alle skal have. Forbind igen, så kan du læse, om du mangler noget.</OtherMods>
+  <AgencyJoined>Du er nu i agenturet "{0}". Forbind igen, så henter spillet agenturets karriere.</AgencyJoined>
+  <MovedToAgency>Værten har flyttet dig til agenturet "{0}". Forbind igen, så henter spillet agenturets karriere.</MovedToAgency>
+  <AgencyLeft>Du har forladt agenturet "{0}". Forbind igen for at spille i dit eget.</AgencyLeft>
+  <AgencyKickedYou>Agenturet "{0}" har smidt dig ud. Forbind igen for at spille i dit eget.</AgencyKickedYou>
+  <AgencyDissolved>Agenturet "{0}" findes ikke længere. Forbind igen for at spille i dit eget.</AgencyDissolved>
+</ConnectionText>

@@ -7,10 +7,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
-using TMPro;
 using UnityEngine;
-using UnityEngine.EventSystems;
-using UnityEngine.UI;
 
 namespace LmpClient.Systems.Voice
 {
@@ -215,20 +212,7 @@ namespace LmpClient.Systems.Voice
         /// <summary>
         /// A letter in a text is not the key to talk. Every key from the arrows on writes nothing.
         /// </summary>
-        private static bool IsTyping => Key < KeyCode.UpArrow && (GUIUtility.keyboardControl != 0 || TypesInKsp);
-
-        /// <summary>
-        /// For example the name of a craft or the search for parts. KSP has two kinds of fields.
-        /// </summary>
-        private static bool TypesInKsp
-        {
-            get
-            {
-                var selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
-                return selected != null && (selected.TryGetComponent<TMP_InputField>(out var field) && field.isFocused ||
-                                            selected.TryGetComponent<InputField>(out var oldField) && oldField.isFocused);
-            }
-        }
+        private static bool IsTyping => Key < KeyCode.UpArrow && TextInput.IsTypingAnywhere;
 
         #endregion
 

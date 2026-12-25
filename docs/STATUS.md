@@ -9,6 +9,11 @@ Newest first. One entry per work session.
   along at the launch, the pilot can invite the others, and can choose to be asked. The game asks before it leaves an own flight or a craft in the editor.
   `fly_along`, `fly_along_home`, `fly_along_left`, `fly_along_waits`, `fly_along_apart`, `come_aboard`, `three_fly_along`, `three_watch` and `build_and_fly` pass, the first ones also
   at 80 and 200 ms. A review found one fault that could cost a crew, and eight smaller ones, all fixed. Not proven: the buttons with a mouse on a real screen.
+- A tour through the game as a new player, and what it showed is mended: a welcome at the first join and *Help*; a status window with words and tooltips, where *Leave* asks
+  twice; windows find room, stay on the screen, remember their place and follow KSP's scale; clear reasons when a connection fails; messages wait while a scene loads; about
+  130 Danish texts. A question is answered with the mouse or by holding Y or N for 0.7 s: a tap does nothing, because KSP and FreeIva use both keys (`mouse_and_keys`,
+  `keys_in_cabin`). `tour_menu`, `tour_ground`, `tour_flight`, `tour_windows` and `agency_questions` pass. Not proven: real Windows, a scale of 200 %, the reasons for a lost
+  connection in the game (only unit tests).
 - A report with one button ([design](design/report.md)): F8 collects the logs, settings, mods and a picture of every game and the log of the server in one zip. After a crash the next
   start offers it. Each computer cleans its own part before it leaves, everybody is told, and can share nothing or leave the chat out. `tools/report.py` puts all logs on one
   clock. `report`, `report_without_the_other` and `report_while_typing` pass. Two reviews: three promises about privacy did not hold at first, all fixed. Nobody can promise

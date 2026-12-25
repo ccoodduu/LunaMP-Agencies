@@ -17,7 +17,7 @@ namespace LmpClient.Windows.CraftLibrary
         private const int UpdateIntervalMs = 1500;
 
         private const float FoldersWindowHeight = 300;
-        private const float FoldersWindowWidth = 200;
+        private const float FoldersWindowWidth = 250;
         private const float LibraryWindowHeight = 300;
         private const float LibraryWindowWidth = 400;
         private const float UploadWindowHeight = 300;
@@ -105,7 +105,7 @@ namespace LmpClient.Windows.CraftLibrary
             if (Display && !string.IsNullOrEmpty(_selectedFolder) && System.CraftInfo.ContainsKey(_selectedFolder))
             {
                 _libraryWindowRect = FixWindowPos(GUILayout.Window(6708 + MainSystem.WindowOffset,
-                    _libraryWindowRect, DrawLibraryContent, $"{_selectedFolder} {LocalizationContainer.CraftLibraryWindowText.Crafts}",
+                    _libraryWindowRect, DrawLibraryContent, string.Format(LocalizationContainer.CraftLibraryWindowText.Crafts, _selectedFolder),
                     _libraryLayoutOptions));
             }
 
@@ -119,8 +119,8 @@ namespace LmpClient.Windows.CraftLibrary
 
         public override void SetStyles()
         {
-            WindowRect = new Rect(50, Screen.height / 2f - FoldersWindowHeight / 2f, FoldersWindowWidth, FoldersWindowHeight);
-            _libraryWindowRect = new Rect(Screen.width / 2f - LibraryWindowWidth / 2f, Screen.height / 2f - LibraryWindowHeight / 2f, LibraryWindowWidth, LibraryWindowHeight);
+            WindowRect = new Rect(50, Ui.Height / 2f - FoldersWindowHeight / 2f, FoldersWindowWidth, FoldersWindowHeight);
+            _libraryWindowRect = new Rect(Ui.Width / 2f - LibraryWindowWidth / 2f, Ui.Height / 2f - LibraryWindowHeight / 2f, LibraryWindowWidth, LibraryWindowHeight);
             MoveRect = new Rect(0, 0, int.MaxValue, TitleHeight);
 
             _foldersLayoutOptions = new GUILayoutOption[4];
@@ -140,45 +140,6 @@ namespace LmpClient.Windows.CraftLibrary
             _uploadLayoutOptions[1] = GUILayout.MaxWidth(UploadWindowWidth);
             _uploadLayoutOptions[2] = GUILayout.MinHeight(UploadWindowHeight);
             _uploadLayoutOptions[3] = GUILayout.MaxHeight(UploadWindowHeight);
-        }
-
-        public override void RemoveWindowLock()
-        {
-            if (IsWindowLocked)
-            {
-                IsWindowLocked = false;
-                InputLockManager.RemoveControlLock("LMP_CraftLibraryLock");
-            }
-        }
-
-        public override void CheckWindowLock()
-        {
-            if (Display)
-            {
-                if (MainSystem.NetworkState < ClientState.Running || HighLogic.LoadedSceneIsFlight)
-                {
-                    RemoveWindowLock();
-                    return;
-                }
-
-                Vector2 mousePos = Input.mousePosition;
-                mousePos.y = Screen.height - mousePos.y;
-
-                var shouldLock = WindowRect.Contains(mousePos)
-                                 || !string.IsNullOrEmpty(_selectedFolder) && _libraryWindowRect.Contains(mousePos)
-                                 || _drawUploadScreen && _uploadWindowRect.Contains(mousePos);
-
-                if (shouldLock && !IsWindowLocked)
-                {
-                    InputLockManager.SetControlLock(ControlTypes.ALLBUTCAMERAS, "LMP_CraftLibraryLock");
-                    IsWindowLocked = true;
-                }
-                if (!shouldLock && IsWindowLocked)
-                    RemoveWindowLock();
-            }
-
-            if (!Display && IsWindowLocked)
-                RemoveWindowLock();
         }
 
         protected override void NetworkEventHandler(ClientState data)

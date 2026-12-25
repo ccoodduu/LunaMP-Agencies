@@ -1,4 +1,7 @@
+using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 namespace LmpClient.Base
 {
@@ -22,6 +25,18 @@ namespace LmpClient.Base
 
         /// <summary>Whether the cursor is in one of the fields here</summary>
         public static bool IsTyping => _frame >= Time.frameCount - 1;
+
+        /// <summary>Also in a field of another mod or in one of KSP's, for example the name of a craft or the search for parts. KSP has two kinds of them.</summary>
+        public static bool IsTypingAnywhere
+        {
+            get
+            {
+                if (IsTyping || GUIUtility.keyboardControl != 0) return true;
+                var selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+                return selected != null && (selected.TryGetComponent<TMP_InputField>(out var field) && field.isFocused ||
+                                            selected.TryGetComponent<InputField>(out var oldField) && oldField.isFocused);
+            }
+        }
 
         public static string Field(string text, params GUILayoutOption[] options) => Field(text, -1, options);
 

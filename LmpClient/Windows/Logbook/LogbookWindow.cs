@@ -45,7 +45,7 @@ namespace LmpClient.Windows.Logbook
 
         public override void SetStyles()
         {
-            WindowRect = new Rect(Screen.width / 2f - WindowWidth / 2, Screen.height / 2f - WindowHeight / 2, WindowWidth, WindowHeight);
+            WindowRect = new Rect(Ui.Width / 2f - WindowWidth / 2, Ui.Height / 2f - WindowHeight / 2, WindowWidth, WindowHeight);
             MoveRect = new Rect(0, 0, int.MaxValue, TitleHeight);
             _doneStyle = new GUIStyle(Skin.label) { normal = { textColor = XKCDColors.KSPNeutralUIGrey } };
             _headStyle = new GUIStyle(Skin.label) { fontStyle = FontStyle.Bold };
@@ -159,8 +159,7 @@ namespace LmpClient.Windows.Logbook
         /// </summary>
         public override void CheckWindowLock()
         {
-            var mouse = Input.mousePosition;
-            mouse.y = Screen.height - mouse.y;
+            var mouse = Ui.Mouse;
             var overWindow = WindowRect.Contains(mouse);
             if (_typing && !overWindow && Event.current.type == EventType.MouseDown) GUI.FocusControl(null);
             WindowLock.Set(LockName, !Display ? ControlTypes.None : _typing ? WindowLock.Typing :

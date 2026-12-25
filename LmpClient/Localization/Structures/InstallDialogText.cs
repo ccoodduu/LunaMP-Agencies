@@ -2,9 +2,9 @@
 {
     public class InstallDialogText
     {
-        public string Title { get; set; } = "Incorrect Install Detected";
-        public string IncorrectInstall { get; set; } = "LunaMultiplayer is not correctly installed.";
-        public string CurrentLoc { get; set; } = "Current location:";
-        public string CorrectLoc { get; set; } = "Correct location:";
+        public string Title { get; set; } = "Luna Multiplayer is in the wrong folder";
+        public string IncorrectInstall { get; set; } = "Luna Multiplayer does not run from here. Close KSP and move its folder.";
+        public string CurrentLoc { get; set; } = "It is here:";
+        public string CorrectLoc { get; set; } = "It has to be here:";
     }
 }

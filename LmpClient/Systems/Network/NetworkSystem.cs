@@ -83,13 +83,12 @@ namespace LmpClient.Systems.Network
                     return;
                 case ClientState.Connected:
                     HandshakeSystem.Singleton.Enabled = true;
-                    MainSystem.Singleton.Status = "Connected";
                     MainSystem.NetworkState = ClientState.Handshaking;
                     HandshakeSystem.Singleton.MessageSender.SendHandshakeRequest();
                     _lastStateTime = LunaComputerTime.UtcNow;
                     break;
                 case ClientState.Handshaking:
-                    MainSystem.Singleton.Status = "Waiting for handshake response";
+                    ConnectionWords.Joins(1);
                     if (ConnectionIsStuck(60000))
                     {
                         LunaLog.Log("[LMP]: Failed to get a handshake response after 60 seconds. Sending the handshake again...");
@@ -97,7 +96,6 @@ namespace LmpClient.Systems.Network
                     }
                     break;
                 case ClientState.Handshaked:
-                    MainSystem.Singleton.Status = "Handshaking successful";
                     SettingsSystem.Singleton.Enabled = true;
                     MainSystem.NetworkState = ClientState.SyncingSettings;
                     SettingsSystem.Singleton.MessageSender.SendSettingsRequest();
@@ -105,12 +103,11 @@ namespace LmpClient.Systems.Network
                     _lastStateTime = LunaComputerTime.UtcNow;
                     break;
                 case ClientState.SyncingSettings:
-                    MainSystem.Singleton.Status = "Syncing settings";
+                    ConnectionWords.Joins(2);
                     if (ConnectionIsStuck())
                         MainSystem.NetworkState = ClientState.Handshaked;
                     break;
                 case ClientState.SettingsSynced:
-                    MainSystem.Singleton.Status = "Settings synced";
                     if (SettingsSystem.ValidateSettings())
                     {
                         KerbalSystem.Singleton.Enabled = true;
@@ -123,48 +120,44 @@ namespace LmpClient.Systems.Network
                     }
                     break;
                 case ClientState.SyncingKerbals:
-                    MainSystem.Singleton.Status = "Syncing kerbals";
+                    ConnectionWords.Joins(3);
                     if (ConnectionIsStuck(10000))
                         MainSystem.NetworkState = ClientState.SettingsSynced;
                     break;
                 case ClientState.KerbalsSynced:
-                    MainSystem.Singleton.Status = "Kerbals synced";
                     WarpSystem.Singleton.Enabled = true;
                     MainSystem.NetworkState = ClientState.SyncingWarpsubspaces;
                     WarpSystem.Singleton.MessageSender.SendWarpSubspacesRequest();
                     _lastStateTime = LunaComputerTime.UtcNow;
                     break;
                 case ClientState.SyncingWarpsubspaces:
-                    MainSystem.Singleton.Status = "Syncing warp subspaces";
+                    ConnectionWords.Joins(4);
                     if (ConnectionIsStuck())
                         MainSystem.NetworkState = ClientState.KerbalsSynced;
                     break;
                 case ClientState.WarpsubspacesSynced:
-                    MainSystem.Singleton.Status = "Warp subspaces synced";
                     PlayerColorSystem.Singleton.Enabled = true;
                     MainSystem.NetworkState = ClientState.SyncingColors;
                     PlayerColorSystem.Singleton.MessageSender.SendColorsRequest();
                     _lastStateTime = LunaComputerTime.UtcNow;
                     break;
                 case ClientState.SyncingColors:
-                    MainSystem.Singleton.Status = "Syncing player colors";
+                    ConnectionWords.Joins(5);
                     if (ConnectionIsStuck())
                         MainSystem.NetworkState = ClientState.WarpsubspacesSynced;
                     break;
                 case ClientState.ColorsSynced:
-                    MainSystem.Singleton.Status = "Player colors synced";
                     FlagSystem.Singleton.Enabled = true;
                     MainSystem.NetworkState = ClientState.SyncingFlags;
                     FlagSystem.Singleton.MessageSender.SendFlagsRequest();
                     _lastStateTime = LunaComputerTime.UtcNow;
                     break;
                 case ClientState.SyncingFlags:
-                    MainSystem.Singleton.Status = "Syncing flags";
+                    ConnectionWords.Joins(6);
                     if (ConnectionIsStuck(10000))
                         MainSystem.NetworkState = ClientState.ColorsSynced;
                     break;
                 case ClientState.FlagsSynced:
-                    MainSystem.Singleton.Status = "Flags synced";
                     StatusSystem.Singleton.Enabled = true;
                     PlayerConnectionSystem.Singleton.Enabled = true;
                     MainSystem.NetworkState = ClientState.SyncingPlayers;
@@ -172,19 +165,18 @@ namespace LmpClient.Systems.Network
                     _lastStateTime = LunaComputerTime.UtcNow;
                     break;
                 case ClientState.SyncingPlayers:
-                    MainSystem.Singleton.Status = "Syncing players";
+                    ConnectionWords.Joins(7);
                     if (ConnectionIsStuck())
                         MainSystem.NetworkState = ClientState.FlagsSynced;
                     break;
                 case ClientState.PlayersSynced:
-                    MainSystem.Singleton.Status = "Players synced";
                     ScenarioSystem.Singleton.Enabled = true;
                     MainSystem.NetworkState = ClientState.SyncingScenarios;
                     ScenarioSystem.Singleton.MessageSender.SendScenariosRequest();
                     _lastStateTime = LunaComputerTime.UtcNow;
                     break;
                 case ClientState.SyncingScenarios:
-                    MainSystem.Singleton.Status = "Syncing scenarios";
+                    ConnectionWords.Joins(8);
                     if (ConnectionIsStuck(10000))
                     {
                         ScenarioSyncDiagnostics.WaitingForReply();
@@ -192,26 +184,24 @@ namespace LmpClient.Systems.Network
                     }
                     break;
                 case ClientState.ScenariosSynced:
-                    MainSystem.Singleton.Status = "Scenarios synced";
                     MainSystem.NetworkState = ClientState.SyncingLocks;
                     LockSystem.Singleton.Enabled = true;
                     LockSystem.Singleton.MessageSender.SendLocksRequest();
                     _lastStateTime = LunaComputerTime.UtcNow;
                     break;
                 case ClientState.SyncingLocks:
-                    MainSystem.Singleton.Status = "Syncing locks";
+                    ConnectionWords.Joins(9);
                     if (ConnectionIsStuck())
                         MainSystem.NetworkState = ClientState.ScenariosSynced;
                     break;
                 case ClientState.LocksSynced:
-                    MainSystem.Singleton.Status = "Starting";
+                    MainSystem.Singleton.Status = LocalizationContainer.ConnectionText.Starting;
                     MainSystem.Singleton.StartGame = true;
                     MainSystem.NetworkState = ClientState.Starting;
                     break;
                 case ClientState.Starting:
                     //Once we start the game we don't need to run this routine on every frame
                     ChangeRoutineExecutionInterval(RoutineExecution.Update, nameof(NetworkUpdate), 1500);
-                    MainSystem.Singleton.Status = "Running";
                     CommonUtil.Reserve20Mb();
                     LunaLog.Log("[LMP]: All systems up and running. Поехали!");
                     if (HighLogic.LoadedScene == GameScenes.SPACECENTER)
@@ -250,7 +240,8 @@ namespace LmpClient.Systems.Network
 
             if (DisplayDisconnectMessage)
             {
-                LunaScreenMsg.PostScreenMessage(LocalizationContainer.ScreenText.Disconected, 2f, ScreenMessageStyle.UPPER_CENTER);
+                LunaScreenMsg.PostScreenMessage($"{MainSystem.Singleton.Status}\n{LocalizationContainer.ConnectionText.PlaysAlone}", 2f, ScreenMessageStyle.UPPER_CENTER,
+                    XKCDColors.KSPNotSoGoodOrange);
             }
         }
 

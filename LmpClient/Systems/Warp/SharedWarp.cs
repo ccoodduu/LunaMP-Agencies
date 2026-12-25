@@ -310,14 +310,11 @@ namespace LmpClient.Systems.Warp
         private void Announce(SharedClockInfo before, SharedClockInfo now)
         {
             if (before == null || before.State == now.State && before.Id == now.Id || now.State == SharedClockState.Warping || now.State == SharedClockState.Holding) return;
+            // The window asks.
+            if (now.State == SharedClockState.Proposed) return;
             var players = string.Join(", ", now.NoticePlayers);
-            switch (now.State == SharedClockState.Proposed ? SharedClockNotice.None : now.Notice)
+            switch (now.Notice)
             {
-                case SharedClockNotice.None:
-                    if (now.Proposer != Me)
-                        System.DisplayMessage(string.Format(now.Physics ? Text.AsksForFasterTime : Text.AsksForWarp, now.Proposer,
-                            GameSettings.TIME_WARP_INCREASE.primary, GameSettings.TIME_WARP_STOP.primary), 10f);
-                    break;
                 case SharedClockNotice.Declined:
                     System.DisplayMessage(string.Format(Text.Declined, players), 5f);
                     break;

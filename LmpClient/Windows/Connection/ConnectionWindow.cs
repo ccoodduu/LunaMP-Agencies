@@ -12,6 +12,9 @@ namespace LmpClient.Windows.Connection
 
         #region Public
 
+        private static GUIStyle IconWithTextStyle;
+        private static GUILayoutOption ButtonWidth;
+
         private static int _selectedIndex;
         private static int SelectedIndex
         {
@@ -26,7 +29,7 @@ namespace LmpClient.Windows.Connection
 
         #endregion
 
-        protected const float WindowHeight = 400;
+        protected const float WindowHeight = 400, ListHeight = 220;
         protected const float WindowWidth = 400;
 
 #if DEBUG
@@ -41,12 +44,16 @@ namespace LmpClient.Windows.Connection
 
         public override bool Display => SettingsSystem.CurrentSettings.DisclaimerAccepted && MainSystem.ToolbarShowGui && HighLogic.LoadedScene == GameScenes.MAINMENU;
 
+        protected override bool MakesRoom => false;
+
         public override void SetStyles()
         {
-            WindowRect = new Rect(Screen.width * 0.9f - WindowWidth, Screen.height / 2f - WindowHeight / 2f, WindowWidth, WindowHeight);
+            WindowRect = new Rect(Ui.Width * 0.9f - WindowWidth, Ui.Height / 2f - WindowHeight / 2f, WindowWidth, WindowHeight);
             MoveRect = new Rect(0, 0, int.MaxValue, TitleHeight);
 
-            StatusStyle = new GUIStyle(GUI.skin.label) { normal = { textColor = Color.yellow } };
+            StatusStyle = new GUIStyle(GUI.skin.label) { normal = { textColor = Color.yellow }, wordWrap = true };
+            IconWithTextStyle = new GUIStyle(ToggleButtonStyle) { imagePosition = ImagePosition.ImageAbove };
+            ButtonWidth = GUILayout.Width(WindowWidth / 3 - 5);
 
             LayoutOptions = new GUILayoutOption[4];
             LayoutOptions[0] = GUILayout.MinWidth(WindowWidth);

@@ -2,7 +2,9 @@
 using LmpClient.Events;
 using LmpClient.Systems.SettingsSys;
 using LmpCommon.Enums;
+using LmpCommon.Windows;
 using System;
+using System.Linq;
 using UnityEngine;
 
 namespace LmpClient.Base
@@ -78,7 +80,19 @@ namespace LmpClient.Base
 
 
         public bool Initialized { get; set; }
-        public bool IsWindowLocked { get; set; }
+
+        /// <summary>Whether it was drawn in the last frame, and on a screen of which size</summary>
+        private bool _isOpen;
+        private int _openedAt;
+        private Vector2 _screen;
+        /// <summary>Where it opens when nothing is in the way</summary>
+        private Rect _wantedPlace;
+        private Rect? _placeBeforeDrag;
+
+        /// <summary>Whether it opens somewhere else when something is in the way. The main window does not, the others open beside it</summary>
+        protected virtual bool MakesRoom => true;
+
+        private static Vector2 ScreenSize => new Vector2(Ui.Width, Ui.Height);
 
         #endregion
 
@@ -95,21 +109,28 @@ namespace LmpClient.Base
 
                 if (ResizingWindow)
                 {
-                    WindowRect.width = Input.mousePosition.x - WindowRect.x + 10;
-                    WindowRect.height = Screen.height - Input.mousePosition.y - WindowRect.y + 10;
+                    WindowRect.width = Ui.Mouse.x - WindowRect.x + 10;
+                    WindowRect.height = Ui.Mouse.y - WindowRect.y + 10;
                 }
             }
+
+            if (Input.GetMouseButtonDown(0)) _placeBeforeDrag = _isOpen && IsHandle(Ui.Mouse) ? WindowRect : (Rect?)null;
+            if (Input.GetMouseButtonUp(0) && _isOpen && _placeBeforeDrag != null) RememberPlace(_placeBeforeDrag.Value);
             //Implement your own code
         }
 
         public void OnGui()
         {
-            if (!Initialized)
+            //Some windows take their size from the screen.
+            if (!Initialized || _screen != ScreenSize)
             {
                 InitializeStyles();
+                GUI.skin = Skin;
 
-                //We only set the styles once so we shouldn't worry so much about the memory footprint...
                 SetStyles();
+                _wantedPlace = WindowRect;
+                _screen = ScreenSize;
+                _isOpen = false;
 
                 Initialized = true;
             }
@@ -119,27 +140,36 @@ namespace LmpClient.Base
 
             if (!Display)
             {
+                _isOpen = false;
                 return;
             }
+
+            if (!_isOpen) _openedAt = Time.frameCount;
+            // Only after the first time it is known how large it is.
+            if (!_isOpen || _openedAt == Time.frameCount - 1 && Event.current.type == EventType.Layout) FindPlace();
+            _isOpen = true;
 
             //Use our standard skin for rendering.
             GUI.skin = Skin;
 
+            var matrix = GUI.matrix;
+            GUI.matrix = Ui.Matrix;
             //Delegate to children
             DrawGui();
+            GUI.matrix = matrix;
         }
 
         protected abstract void DrawGui();
 
-        public virtual void CheckWindowLock()
-        {
-            //Implement your own code
-        }
+        private readonly string _lockName = "LMP_" + typeof(T).Name;
 
-        public virtual void RemoveWindowLock()
-        {
-            //Implement your own code
-        }
+        /// <summary>
+        /// Outside of a flight a key does nothing while the mouse is over the window. In a flight the vessel can still be steered, and <see cref="TextInput"/> has its own lock.
+        /// </summary>
+        public virtual void CheckWindowLock() => WindowLock.Set(_lockName, Display && MainSystem.NetworkState >= ClientState.Running &&
+            !HighLogic.LoadedSceneIsFlight && WindowRect.Contains(Ui.Mouse) ? WindowLock.Hovering : ControlTypes.None);
+
+        public virtual void RemoveWindowLock() => WindowLock.Set(_lockName, ControlTypes.None);
 
         /// <summary>
         /// Define here the style and components of your window
@@ -169,16 +199,13 @@ namespace LmpClient.Base
                 if (Time.unscaledTime - _tipTime > 0.35f)
                 {
                     _tipContent.text = Tooltip;
-                    var size = StyleLibrary.ToolTipStyle.CalcSize(_tipContent);
-                    size.x += 8;
-                    size.y += 4;
-
-                    var rect = GUIUtility.ScreenToGUIRect(new Rect(Mouse.screenPos.x, Mouse.screenPos.y - size.y,
-                        size.x, size.y));
-
-                    GUILayout.BeginArea(rect);
-                    GUILayout.Label(Tooltip, ToolTipStyle);
-                    GUILayout.EndArea();
+                    //Nothing outside of the window is drawn, so a long text gets more lines.
+                    var width = Mathf.Min(ToolTipStyle.CalcSize(_tipContent).x + 8, WindowRect.width - 10);
+                    var height = ToolTipStyle.CalcHeight(_tipContent, width);
+                    var mouse = Event.current.mousePosition;
+                    var place = new Rect(Mathf.Clamp(mouse.x, 5, WindowRect.width - width - 5), mouse.y > height + 5 ? mouse.y - height - 5 : mouse.y + 20, width, height);
+                    GUI.Box(place, GUIContent.none, Skin.window);
+                    GUI.Label(place, _tipContent, ToolTipStyle);
                 }
             }
             else
@@ -237,30 +264,73 @@ namespace LmpClient.Base
         }
 
         /// <summary>
-        /// Every window goes through here each time it is drawn. It cannot leave the screen, and clicks on it do not reach what is behind it.
+        /// A question of another player is in the middle, below KSP's messages and above the vessel.
+        /// </summary>
+        protected static Rect PlaceOfQuestion(float width, float height) => new Rect((Ui.Width - width) / 2, Ui.Height * 0.28f, width, height);
+
+        /// <summary>
+        /// Where the player put it the last time, or a free place
+        /// </summary>
+        private void FindPlace()
+        {
+            var screen = ScreenSize;
+            var chosen = SettingsSystem.CurrentSettings.WindowPlaces.FirstOrDefault(p => p.Name == WindowName);
+            if (chosen == null && !MakesRoom)
+            {
+                WindowRect.position = _wantedPlace.position;
+                return;
+            }
+
+            if (chosen == null)
+            {
+                var free = WindowPlaces.Find(AreaOf(new Rect(_wantedPlace.position, WindowRect.size)), screen.x, screen.y, OpenWindows.OthersThan(WindowName), KspScreen.Areas);
+                WindowRect.position = new Vector2(free.X, free.Y);
+                return;
+            }
+
+            if (Resizable) WindowRect.size = new Vector2(Mathf.Min(chosen.Width, screen.x), Mathf.Min(chosen.Height, screen.y));
+            WindowRect.x = WindowPlaces.Position(chosen.X, WindowRect.width, screen.x);
+            WindowRect.y = WindowPlaces.Position(chosen.Y, WindowRect.height, screen.y);
+        }
+
+        /// <summary>The title, and the corner that changes the size</summary>
+        private bool IsHandle(Vector2 mouse) => WindowRect.Contains(mouse) &&
+                                                (mouse.y < WindowRect.y + TitleHeight || Resizable && mouse.x > WindowRect.xMax - 20 && mouse.y > WindowRect.yMax - 20);
+
+        private void RememberPlace(Rect before)
+        {
+            if (WindowRect.position == before.position && (!Resizable || WindowRect.size == before.size)) return;
+
+            var places = SettingsSystem.CurrentSettings.WindowPlaces;
+            var place = places.FirstOrDefault(p => p.Name == WindowName);
+            if (place == null) places.Add(place = new WindowPlace { Name = WindowName });
+            place.X = WindowPlaces.Share(WindowRect.x, WindowRect.width, Ui.Width);
+            place.Y = WindowPlaces.Share(WindowRect.y, WindowRect.height, Ui.Height);
+            place.Width = WindowRect.width;
+            place.Height = WindowRect.height;
+            SettingsSystem.SaveSettings();
+        }
+
+        private static Area AreaOf(Rect place) => new Area(place.x, place.y, place.width, place.height);
+
+        /// <summary>
+        /// Every window and every part of it goes through here each time it is drawn. It stays inside the screen, also when it grows
         /// </summary>
         protected Rect FixWindowPos(Rect inputRect)
         {
-            //Don't let the title bar move above the top of the screen
-            const int yMin = 0;
+            if (Input.GetMouseButton(0))
+            {
+                //While the player drags it, 3/4 of it may leave the screen sideways, but not the title bar
+                inputRect.x = Mathf.Clamp(inputRect.x, -3 / 4f * inputRect.width, Ui.Width - 1 / 4f * inputRect.width);
+                inputRect.y = Mathf.Clamp(inputRect.y, 0, Ui.Height - 20);
+            }
+            else
+            {
+                var inside = WindowPlaces.Inside(AreaOf(inputRect), Ui.Width, Ui.Height);
+                inputRect.position = new Vector2(inside.X, inside.Y);
+            }
 
-            //Let the user drag 3/4 of the window sideways off the screen
-            var xMin = 0 - 3 / 4f * inputRect.width;
-            var xMax = Screen.width - 1 / 4f * inputRect.width;
-
-            //Don't let the title bar move below the bottom of the screen
-            float yMax = Screen.height - 20;
-
-            if (inputRect.x < xMin)
-                inputRect.x = xMin;
-            if (inputRect.x > xMax)
-                inputRect.x = xMax;
-            if (inputRect.y < yMin)
-                inputRect.y = yMin;
-            if (inputRect.y > yMax)
-                inputRect.y = yMax;
-
-            OpenWindows.Add(inputRect);
+            OpenWindows.Add(WindowName, inputRect);
             return inputRect;
         }
 

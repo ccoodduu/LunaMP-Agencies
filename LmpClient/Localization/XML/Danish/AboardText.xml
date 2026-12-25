@@ -33,4 +33,6 @@
   <PilotSendsOutside>Kun piloten kan sende {0} udenfor.</PilotSendsOutside>
   <PilotSendsToPart>Kun piloten kan sende {0} til en anden del.</PilotSendsToPart>
   <PartLeft>{0} er i den del, der koblede fra. Du følger med, når den er {1} m væk.</PartLeft>
+  <PilotFlies>{0} flyver fartøjet.</PilotFlies>
+  <PilotFliesAsk>{0} flyver. Du kan bede om styringen i vinduet "Luna Multiplayer".</PilotFliesAsk>
 </AboardText>

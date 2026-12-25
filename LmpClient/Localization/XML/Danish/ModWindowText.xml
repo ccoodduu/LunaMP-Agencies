@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-16"?>
 
 <ModWindowText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
-  <Title>LunaMultiplayer - Fejllagt mod validering</Title>
-  <MandatoryModsNotFound>Obligatoriske mods ikke fundet:</MandatoryModsNotFound>
-  <MissingExpansions>Manglende udvidelser:</MissingExpansions>
-  <MandatoryModsDifferentShaFound>Obligatoriske mods med forskellige SHA fundet:</MandatoryModsDifferentShaFound>
+  <Title>Dine mods passer ikke til serveren</Title>
+  <MandatoryModsNotFound>Disse mods mangler. Installer dem:</MandatoryModsNotFound>
+  <MissingExpansions>Disse DLC'er mangler:</MissingExpansions>
+  <MandatoryModsDifferentShaFound>Disse mods har en anden version end serverens. Installer den samme:</MandatoryModsDifferentShaFound>
   <Link>Link</Link>
-  <ForbiddenFilesFound>Forbudte mods fundet:</ForbiddenFilesFound>
-  <NonListedFilesFound>Ikke-listede og forbudte mods fundet:</NonListedFilesFound>
-  <MandatoryPartsNotFound>Obligatoriske dele ikke fundet:</MandatoryPartsNotFound>
-  <ForbiddenPartsFound>Forbudte dele fundet:</ForbiddenPartsFound>
+  <ForbiddenFilesFound>Serveren tillader ikke disse mods. Tag dem ud af GameData:</ForbiddenFilesFound>
+  <NonListedFilesFound>Serveren kender ikke disse mods og tillader dem ikke. Tag dem ud af GameData:</NonListedFilesFound>
+  <MandatoryPartsNotFound>Disse dele mangler:</MandatoryPartsNotFound>
+  <ForbiddenPartsFound>Serveren tillader ikke disse dele:</ForbiddenPartsFound>
   <IsNotAllowed>{0} er ikke tilladt</IsNotAllowed>
   <DoNotFit>Dine mods passer ikke til serveren. {0}</DoNotFit>
   <DoNotFitAndMore>Dine mods passer ikke til serveren. {0} og {1} mere, se listen</DoNotFitAndMore>
-  <DlcIsMissing>Serveren spiller med {0}, som ikke er installeret her</DlcIsMissing>
+  <DlcIsMissing>Serveren spiller med {0}, som du ikke har. Installer det, eller bed værten spille uden.</DlcIsMissing>
   <DlcIsHidden>Serveren spiller uden {0}, så de dele er skjult</DlcIsHidden>
   <And>og</And>
   <IsMissing>{0} mangler</IsMissing>

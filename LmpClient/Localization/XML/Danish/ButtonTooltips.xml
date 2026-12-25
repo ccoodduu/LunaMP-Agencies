@@ -2,29 +2,29 @@
 
 <ButtonTooltips xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
   <SettingsIcon>Indstillinger</SettingsIcon>
-  <ServerIcon>Servere</ServerIcon>
-  <ConnectIcon>Tilslut</ConnectIcon>
-  <DisconnectIcon>Koble fra</DisconnectIcon>
+  <ServerIcon>Offentlige servere</ServerIcon>
+  <ConnectIcon>Forbind</ConnectIcon>
+  <DisconnectIcon>Afbryd forbindelsen</DisconnectIcon>
   <SyncIcon>Warp til</SyncIcon>
-  <RefreshIcon>Genopfrisk</RefreshIcon>
+  <RefreshIcon>Opdater</RefreshIcon>
   <UploadIcon>Upload</UploadIcon>
   <DeleteIcon>Slet</DeleteIcon>
-  <PlusIcon>tilføj</PlusIcon>
-  <SaveIcon>gem</SaveIcon>
-  <KeyIcon>Kodeord</KeyIcon>
-  <GlobeIcon>Country</GlobeIcon>
+  <PlusIcon>Tilføj</PlusIcon>
+  <SaveIcon>Gem</SaveIcon>
+  <KeyIcon>Password</KeyIcon>
+  <GlobeIcon>Land</GlobeIcon>
   <ChatIcon>Chat</ChatIcon>
   <CameraIcon>Skærmbilleder</CameraIcon>
-  <RocketIcon>Fartøjer</RocketIcon>
-  <AdminIcon>Administrator</AdminIcon>
+  <RocketIcon>Alles fartøjer</RocketIcon>
+  <AdminIcon>Administration</AdminIcon>
   <KickIcon>Smid ud</KickIcon>
-  <BanIcon>Bandlys</BanIcon>
-  <DekesslerIcon>Dekessler</DekesslerIcon>
-  <NukeIcon>Nuke KSC</NukeIcon>
+  <BanIcon>Udeluk for altid</BanIcon>
+  <DekesslerIcon>Fjern alt rumskrot</DekesslerIcon>
+  <NukeIcon>Fjern alle fartøjer ved Space Center</NukeIcon>
   <RestartServerIcon>Genstart server</RestartServerIcon>
   <DownloadIcon>Download</DownloadIcon>
-  <CycleFirstIcon>Først</CycleFirstIcon>
-  <CyclePreviousIcon>Tidligere</CyclePreviousIcon>
+  <CycleFirstIcon>Første</CycleFirstIcon>
+  <CyclePreviousIcon>Forrige</CyclePreviousIcon>
   <CycleNextIcon>Næste</CycleNextIcon>
-  <CycleLastIcon>Sidst</CycleLastIcon>
+  <CycleLastIcon>Sidste</CycleLastIcon>
 </ButtonTooltips>

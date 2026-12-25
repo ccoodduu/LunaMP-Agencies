@@ -4,5 +4,5 @@
   <HideFullServers>Skjul fulde servere</HideFullServers>
   <HideEmptyServers>Skjul tome servere</HideEmptyServers>
   <HidePrivateServers>Skjul private servere</HidePrivateServers>
-  <DedicatedServersOnly>Vis kun dedikerede servere</DedicatedServersOnly>
+  <DedicatedServersOnly>Kun dedikerede servere</DedicatedServersOnly>
 </ServerListFiltersText>

@@ -1,3 +1,4 @@
+using LmpClient.Base;
 using LmpClient.Localization;
 using LmpClient.Localization.Structures;
 using LmpClient.Systems.Hosting;
@@ -61,7 +62,7 @@ namespace LmpClient.Windows.Hosting
         private static void DrawFolder()
         {
             GUILayout.Label(Text.OtherFolder);
-            var folder = GUILayout.TextField(SettingsSystem.CurrentSettings.ServerFolder);
+            var folder = TextInput.Field(SettingsSystem.CurrentSettings.ServerFolder);
             if (folder == SettingsSystem.CurrentSettings.ServerFolder) return;
             SettingsSystem.CurrentSettings.ServerFolder = folder;
             SettingsSystem.SaveSettings();
@@ -92,7 +93,7 @@ namespace LmpClient.Windows.Hosting
                 GUILayout.Label(new[] { Text.SharedBaseMeans, Text.BasesMeans, Text.RivalsMeans }[_preset]);
                 GUILayout.BeginHorizontal();
                 GUILayout.Label(Text.Password);
-                _password = GUILayout.PasswordField(_password, '*', 30, GUILayout.Width(150));
+                _password = TextInput.Password(_password, GUILayout.Width(150));
                 GUILayout.EndHorizontal();
             }
             else
@@ -105,7 +106,7 @@ namespace LmpClient.Windows.Hosting
 
         private static void DrawRunning()
         {
-            GUILayout.Label(System.CanStop ? Text.Running : string.Format(Text.RunsByItself, System.Folder.Location));
+            GUILayout.Label(System.CanStop ? string.Format(Text.Running, System.Server.Port) : string.Format(Text.RunsByItself, System.Folder.Location));
             GUILayout.BeginHorizontal();
             if (MainSystem.NetworkState <= ClientState.Disconnected && GUILayout.Button(Text.Join)) System.Join();
             if (System.CanStop && GUILayout.Button(Text.Stop)) System.Stop();

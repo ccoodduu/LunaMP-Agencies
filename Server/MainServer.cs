@@ -1,5 +1,6 @@
 using Server.Diagnostics;
 using Lidgren.Network;
+using LmpCommon.Connection;
 using LmpCommon;
 using LmpCommon.Time;
 using Server.Agency;
@@ -375,7 +376,7 @@ namespace Server
         /// <summary>
         /// Saves the universe, tells the players and ends the server
         /// </summary>
-        public static Task ExitAsync() => EndAsync("Server is shutting down", 0);
+        public static Task ExitAsync() => EndAsync(ConnectionProblems.ServerStopped, 0);
 
         /// <summary>
         /// Ends this process in the same way, but the supervisor starts the next one

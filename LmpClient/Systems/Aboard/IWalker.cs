@@ -9,6 +9,11 @@ namespace LmpClient.Systems.Aboard
     public interface IWalker
     {
         /// <summary>
+        /// Whether the key does something in the cabin
+        /// </summary>
+        bool Uses(KeyCode key);
+
+        /// <summary>
         /// Where the feet of the own kerbal are, relative to the interior of the part it is in. False in a seat.
         /// </summary>
         bool TryGetFeet(out Part part, out AboardPosture posture, out Vector3 position, out Quaternion rotation);

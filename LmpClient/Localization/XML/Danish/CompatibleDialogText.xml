@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-16"?>
 
 <CompatibleDialogText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
-  <Title>LMP &lt;-&gt; KSP kompatibilitet</Title>
-  <Text>Denne version af LMP er ikke kompatibel med din nuværende KSP -version.</Text>
-  <Accept>Godkend</Accept>
+  <Title>Der skal bruges en anden version af KSP</Title>
+  <Text>Luna Multiplayer virker ikke med denne version af KSP. Installer KSP 1.12.5.</Text>
+  <Accept>OK</Accept>
 </CompatibleDialogText>

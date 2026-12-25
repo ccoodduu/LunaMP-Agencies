@@ -1,4 +1,5 @@
-﻿using System;
+﻿using LmpClient.Localization;
+using System;
 using System.Collections.Concurrent;
 using LmpClient.Base;
 using LmpClient.Base.Interface;
@@ -19,7 +20,7 @@ namespace LmpClient.Systems.Admin
             switch (msgData.AdminMessageType)
             {
                 case AdminMessageType.Reply:
-                    LunaScreenMsg.PostScreenMessage($"Admin command reply: {((AdminReplyMsgData)msgData).Response}", 5f, ScreenMessageStyle.UPPER_RIGHT);
+                    LunaScreenMsg.PostScreenMessage(string.Format(LocalizationContainer.AdminWindowText.LastReply, ((AdminReplyMsgData)msgData).Response), 8f, ScreenMessageStyle.UPPER_RIGHT);
                     break;
                 default:
                     throw new ArgumentOutOfRangeException();

@@ -1,4 +1,5 @@
-﻿using Server.Diagnostics;
+﻿using LmpCommon.Connection;
+using Server.Diagnostics;
 using LmpCommon.Agency;
 using Server.Client;
 using Server.Context;
@@ -187,7 +188,7 @@ namespace Server.Agency
             if (existing != null) RemoveMemberInternal(existing, ownerUniqueId, "creating own agency", agency);
 
             ApplyClientAgencyAssignment(ownerUniqueId, agency.Id,
-                $"Created agency '{agency.Name}'. Reconnecting to load its career state.");
+                string.Format(ConnectionProblems.AgencyCreated, agency.Name));
 
             AgencyLaunchSiteStore.WarnUnassignedAgencies();
             LunaLog.Info($"[Agency] CreateAgency name='{agency.Name}' id={agency.Id} owner={ownerDisplayName}({ownerUniqueId})");
@@ -286,7 +287,7 @@ namespace Server.Agency
                 var solo = EnsureSoloAgency(orphan.UniqueId, orphan.DisplayName);
                 // Without a roster nobody would know who sits in the craft, and the seats would be empty for ever.
                 if (orphan.UniqueId == agency.OwnerUniqueId) AgencyKerbalStore.TakeIn(solo.Id, crew);
-                ApplyClientAgencyAssignment(orphan.UniqueId, solo.Id, $"'{agency.Name}' was dissolved. Reconnecting to your own agency.");
+                ApplyClientAgencyAssignment(orphan.UniqueId, solo.Id, string.Format(ConnectionProblems.AgencyDissolved, agency.Name));
             }
 
             LunaLog.Info($"[Agency] Delete id={agencyId} name='{agency.Name}' by={actorUniqueId} force={force} orphans={orphans.Length}");
@@ -365,7 +366,7 @@ namespace Server.Agency
                 }
 
                 ApplyClientAgencyAssignment(targetUniqueId, agency.Id,
-                    $"You joined '{agency.Name}'. Reconnecting to load its career state.");
+                    string.Format(ConnectionProblems.AgencyJoined, agency.Name));
             }
 
             AgencyStore.PersistAgency(agency);
@@ -394,7 +395,7 @@ namespace Server.Agency
             // Drop to solo agency.
             var solo = EnsureSoloAgency(playerUniqueId, playerDisplayName);
             ApplyClientAgencyAssignment(playerUniqueId, solo.Id,
-                $"You left '{agency.Name}'. Reconnecting to your solo agency.");
+                string.Format(ConnectionProblems.AgencyLeft, agency.Name));
 
             LunaLog.Info($"[Agency] Leave agency='{agency.Name}' player={playerUniqueId} -> solo={solo.Id}");
             return (true, "Left agency.");
@@ -417,7 +418,7 @@ namespace Server.Agency
             var client = AgencyNetwork.GetOnlinePlayerByUniqueId(targetUniqueId);
             var solo = EnsureSoloAgency(targetUniqueId, client?.PlayerName ?? targetUniqueId);
             ApplyClientAgencyAssignment(targetUniqueId, solo.Id,
-                $"You were kicked from '{agency.Name}'. Reconnecting to your solo agency.");
+                string.Format(ConnectionProblems.AgencyKickedYou, agency.Name));
 
             LunaLog.Info($"[Agency] Kick agency='{agency.Name}' target={targetUniqueId} actor={actorUniqueId} admin={isAdmin}");
             return (true, "Member kicked.");
@@ -561,7 +562,7 @@ namespace Server.Agency
             AddMember(target, targetUniqueId, displayName);
             AgencyStore.PersistAgency(target);
             ApplyClientAgencyAssignment(targetUniqueId, target.Id,
-                $"An admin moved you to '{target.Name}'. Reconnecting to load its career state.");
+                string.Format(ConnectionProblems.MovedToAgency, target.Name));
 
             LunaLog.Info($"[Agency] AdminMoveMember target={targetUniqueId} into='{target.Name}' id={targetAgencyId}");
             AgencyNetwork.BroadcastUpsert(target);

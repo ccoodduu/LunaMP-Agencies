@@ -55,7 +55,7 @@ namespace LmpClient.Systems.CraftLibrary
         private void NotifyDownloadedCrafts()
         {
             while (DownloadedCraftsNotification.TryDequeue(out var message))
-                LunaScreenMsg.PostScreenMessage($"({message}) {LocalizationContainer.ScreenText.CraftSaved}", 5f, ScreenMessageStyle.UPPER_CENTER);
+                LunaScreenMsg.PostScreenMessage(string.Format(LocalizationContainer.ScreenText.CraftSaved, message), 6f, ScreenMessageStyle.UPPER_CENTER);
         }
 
         private void NotifyRejectedCrafts()

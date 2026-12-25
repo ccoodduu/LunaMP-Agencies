@@ -22,7 +22,7 @@ namespace LmpClient.Localization.Structures
         public string Start { get; set; } = "Start";
         public string Starting { get; set; } = "The server is starting...";
         public string Stopping { get; set; } = "The server saves and ends...";
-        public string Running { get; set; } = "The server runs. It ends when you quit KSP.";
+        public string Running { get; set; } = "The server runs until you quit KSP. Friends join through Steam, or with your internet address and the port {0}.";
         public string RunsByItself { get; set; } = "A server runs in {0}. It was not started by this game, so stop it in its own window.";
         public string Join { get; set; } = "Join";
         public string Stop { get; set; } = "Stop";

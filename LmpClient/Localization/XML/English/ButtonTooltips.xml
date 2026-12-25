@@ -2,7 +2,7 @@
 
 <ButtonTooltips xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
   <SettingsIcon>Settings</SettingsIcon>
-  <ServerIcon>Server List</ServerIcon>
+  <ServerIcon>Public servers</ServerIcon>
   <ConnectIcon>Connect</ConnectIcon>
   <DisconnectIcon>Disconnect</DisconnectIcon>
   <SyncIcon>Warp to</SyncIcon>
@@ -15,12 +15,12 @@
   <GlobeIcon>Country</GlobeIcon>
   <ChatIcon>Chat</ChatIcon>
   <CameraIcon>Screenshots</CameraIcon>
-  <RocketIcon>Craft Library</RocketIcon>
+  <RocketIcon>Craft of everybody</RocketIcon>
   <AdminIcon>Admin</AdminIcon>
   <KickIcon>Kick</KickIcon>
   <BanIcon>Ban</BanIcon>
-  <DekesslerIcon>Dekessler</DekesslerIcon>
-  <NukeIcon>Nuke KSC</NukeIcon>
+  <DekesslerIcon>Remove all debris</DekesslerIcon>
+  <NukeIcon>Remove all craft at the space center</NukeIcon>
   <RestartServerIcon>Restart server</RestartServerIcon>
   <DownloadIcon>Download</DownloadIcon>
   <CycleFirstIcon>First</CycleFirstIcon>

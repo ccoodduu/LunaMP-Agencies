@@ -2,18 +2,10 @@
 {
     public class DisclaimerDialogText
     {
-        public string Text { get; set; } = "Luna Multi Player (LMP) shares the following personally identifiable information with the master server and any server you connect to.\n"
-                                        + "a) Your player name you connect with.\n"
-                                        + "b) Your player token (A randomly generated string to authenticate you).\n"
-                                        + "c) Your IP address is logged on the server console.\n"
-                                        + "\n"
-                                        + "LMP does not contact any other computer than the server you are connecting to and the master server.\n"
-                                        + "In order to use LMP, you must allow it to use this info\n"
-                                        + "\n"
-                                        + "For more information - see the KSP addon rules\n";
+        public string Text { get; set; } = "To play together, Luna Multiplayer sends this about you to the server that you join, and to the computers with the list of public servers:\n\n- your player name\n- a text that stands for your computer, so that a server knows you again\n- your internet address, which the server writes into its log\n\nThe other players get what you write, say and build in the game. Luna Multiplayer also asks public time servers for the time and GitHub for updates. The KSP add-on rules want you to agree to this first.";
 
-        public string Title { get; set; } = "LunaMultiplayer - Disclaimer";
-        public string Accept { get; set; } = "Accept";
-        public string Decline { get; set; } = "Decline";
+        public string Title { get; set; } = "Luna Multiplayer - before you begin";
+        public string Accept { get; set; } = "I agree";
+        public string Decline { get; set; } = "No, play alone";
     }
 }

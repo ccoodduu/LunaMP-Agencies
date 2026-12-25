@@ -2,7 +2,7 @@
 
 <StatusWindowText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
   <Agency>Agentur</Agency>
-  <AgencyTooltip>Åbn vinduet med dit agentur</AgencyTooltip>
+  <AgencyTooltip>Dit agentur: medlemmer, funds og fartøjer. Her kan du også skifte til et andet</AgencyTooltip>
   <Walk>Gå en tur</Walk>
   <GiveControls>Giv styringen</GiveControls>
   <AskForControls>Bed om styringen</AskForControls>
@@ -23,4 +23,21 @@
   <Hop>Hop</Hop>
   <LookAround>Kig rundt</LookAround>
   <FixHelmet>Ret hjelm</FixHelmet>
+  <Chat>Chat</Chat>
+  <ChatTooltip>Skriv til alle eller kun til dit agentur</ChatTooltip>
+  <GoalsTooltip>Jeres mål, og hvad der er sket indtil nu</GoalsTooltip>
+  <Craft>Fartøjer</Craft>
+  <CraftTooltip>Del dine fartøjer med de andre, og hent deres</CraftTooltip>
+  <Pictures>Billeder</Pictures>
+  <PicturesTooltip>Alles skærmbilleder</PicturesTooltip>
+  <VoiceTooltip>Tal med de andre. Voice er slået fra, indtil du slår det til</VoiceTooltip>
+  <Help>Hjælp</Help>
+  <HelpTooltip>Hvad I kan sammen, og med hvilke taster</HelpTooltip>
+  <AdminTooltip>Til værten: spillere, agenturer og opsendelsessteder</AdminTooltip>
+  <Leave>Forlad spillet</Leave>
+  <LeaveTooltip>Forlad serveren, og gå til hovedmenuen</LeaveTooltip>
+  <ReallyLeave>Er du sikker?</ReallyLeave>
+  <WalkTooltip>Til fods i Space Center. De andre kan se dig, og dørene kan åbnes</WalkTooltip>
+  <RoverTooltip>Stiller en rover ved siden af dig</RoverTooltip>
+  <BuildTogetherTooltip>De andre kan bygge med på fartøjet</BuildTogetherTooltip>
 </StatusWindowText>

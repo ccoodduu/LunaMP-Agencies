@@ -4,6 +4,7 @@ using LmpClient.Localization;
 using LmpClient.Localization.Structures;
 using LmpClient.Network;
 using LmpClient.Systems.SettingsSys;
+using LmpCommon.Connection;
 using LmpCommon.Enums;
 using LmpCommon.Steam;
 using System;
@@ -293,7 +294,7 @@ namespace LmpClient.Systems.Steam
             }
             else if (MainSystem.NetworkState > ClientState.Disconnected)
             {
-                NetworkConnection.Disconnect("Joins somebody else");
+                NetworkConnection.Disconnect(ConnectionProblems.Cancelled);
             }
             else if (scene == GameScenes.SPACECENTER || scene == GameScenes.TRACKSTATION || scene == GameScenes.FLIGHT && FlightGlobals.ClearToSave() == ClearToSaveStatus.CLEAR)
             {
@@ -309,7 +310,7 @@ namespace LmpClient.Systems.Steam
 
         public void CancelJoin()
         {
-            if (MainSystem.NetworkState > ClientState.Disconnected) NetworkConnection.Disconnect("Cancelled");
+            if (MainSystem.NetworkState > ClientState.Disconnected) NetworkConnection.Disconnect(ConnectionProblems.Cancelled);
             _step = Step.Nothing;
             LeaveTunnel();
             MainSystem.Singleton.Status = "";
@@ -367,14 +368,14 @@ namespace LmpClient.Systems.Steam
             else if (MainSystem.NetworkState == ClientState.Disconnected)
             {
                 // A server that answers with a refusal would refuse on the other way too.
-                var answered = !MainSystem.Singleton.Status.Contains("no response") && !MainSystem.Singleton.Status.Contains("timeout");
+                var answered = ConnectionWords.Problem != ConnectionProblem.NoAnswer;
                 if (!answered && _step == Step.ConnectDirectly && _guest.State == SteamGuestState.Open)
                 {
                     Connect(Step.ConnectThroughFriend, _guest.LocalEndPoint);
                     return;
                 }
 
-                NeedsPassword = MainSystem.Singleton.Status.Contains("Invalid password");
+                NeedsPassword = ConnectionWords.Problem == ConnectionProblem.WrongPassword;
                 GiveUp(answered ? null : Text.ServerSilent);
             }
         }

@@ -20,8 +20,6 @@
   <CannotWarp>Warp går videre, når fartøjet kan: ingen atmosfære, motoren slukket, ingen på stigen.</CannotWarp>
   <Stop>Stop for alle</Stop>
   <StopFirst>Stop først den warp, der er i gang</StopFirst>
-  <AsksForWarp>{0} vil warpe. Tryk på {1} for at acceptere eller {2} for at afvise.</AsksForWarp>
-  <AsksForFasterTime>{0} vil have tiden til at gå hurtigere. Tryk på {1} for at acceptere eller {2} for at afvise.</AsksForFasterTime>
   <Declined>{0} vil ikke warpe nu</Declined>
   <NoAnswer>Ingen warp: intet svar fra {0}</NoAnswer>
   <Withdrawn>{0} vil ikke warpe alligevel</Withdrawn>

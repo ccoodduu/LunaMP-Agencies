@@ -351,6 +351,9 @@
     <Compile Include="Localization\Structures\VoiceText.cs" />
     <Compile Include="Localization\Structures\ReportText.cs" />
     <Compile Include="Localization\Structures\BuildingsText.cs" />
+    <Compile Include="Localization\Structures\WelcomeText.cs" />
+    <Compile Include="Localization\Structures\PlayerStateText.cs" />
+    <Compile Include="Localization\Structures\ConnectionText.cs" />
     <Compile Include="LunaLog.cs" />
     <Compile Include="Base\MessageSystem.cs" />
     <Compile Include="Harmony\CameraManager_SetCameraIVA.cs" />
@@ -506,6 +509,7 @@
     <Compile Include="Systems\ShareUpgradeableFacilities\ShareUpgradeableFacilitiesMessageHandler.cs" />
     <Compile Include="Systems\ShareUpgradeableFacilities\ShareUpgradeableFacilitiesMessageSender.cs" />
     <Compile Include="Systems\ShareUpgradeableFacilities\ShareUpgradeableFacilitiesSystem.cs" />
+    <Compile Include="Systems\Status\StateInWords.cs" />
     <Compile Include="Systems\Status\StatusTexts.cs" />
     <Compile Include="Systems\TimeSync\TimeSyncEvents.cs" />
     <Compile Include="Systems\Toolbar\ToolbarEvents.cs" />
@@ -640,9 +644,15 @@
     <Compile Include="Base\StyleLibrary.cs" />
     <Compile Include="Base\SubSystem.cs" />
     <Compile Include="Base\SystemBase.cs" />
+    <Compile Include="Base\AnswerKeys.cs" />
     <Compile Include="Base\ClickShield.cs" />
+    <Compile Include="Base\KeyNames.cs" />
+    <Compile Include="Base\KspKeys.cs" />
+    <Compile Include="Base\KspScreen.cs" />
     <Compile Include="Base\OpenWindows.cs" />
+    <Compile Include="Base\QuestionDialog.cs" />
     <Compile Include="Base\TextInput.cs" />
+    <Compile Include="Base\Ui.cs" />
     <Compile Include="Base\Window.cs" />
     <Compile Include="Base\SystemWindow.cs" />
     <Compile Include="Base\WindowLock.cs" />
@@ -768,6 +778,7 @@
     <Compile Include="Base\System.cs" />
     <Compile Include="Systems\PlayerColorSys\PlayerColorEvents.cs" />
     <Compile Include="Utilities\DisclaimerDialog.cs" />
+    <Compile Include="Windows\Agency\AgencyQuestionWindow.cs" />
     <Compile Include="Windows\Agency\AgencyWindow.cs" />
     <Compile Include="Windows\Agency\AgencyDrawer.cs" />
     <Compile Include="Windows\Agency\LeaderboardDrawer.cs" />
@@ -793,6 +804,7 @@
     <Compile Include="MainSystem.cs" />
     <Compile Include="Systems\Mod\ModSystem.cs" />
     <Compile Include="Network\NetworkReceiver.cs" />
+    <Compile Include="Network\ConnectionWords.cs" />
     <Compile Include="Network\NetworkConnection.cs" />
     <Compile Include="Network\NetworkSender.cs" />
     <Compile Include="Systems\Network\NetworkSystem.cs" />
@@ -838,6 +850,7 @@
     <Compile Include="Windows\WindowsHandler.cs" />
     <Compile Include="Windows\GoBack\GoBackWindow.cs" />
     <Compile Include="Windows\WarpTogether\WarpTogetherWindow.cs" />
+    <Compile Include="Windows\Welcome\WelcomeWindow.cs" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="Localization\XML\Danish\AdminWindowText.xml" />
@@ -873,6 +886,9 @@
     <Content Include="Localization\XML\Danish\ReportText.xml" />
     <Content Include="Localization\XML\Danish\VoiceText.xml" />
     <Content Include="Localization\XML\Danish\BuildingsText.xml" />
+    <Content Include="Localization\XML\Danish\WelcomeText.xml" />
+    <Content Include="Localization\XML\Danish\PlayerStateText.xml" />
+    <Content Include="Localization\XML\Danish\ConnectionText.xml" />
     <Content Include="Localization\XML\Danish\UpdateWindowText.xml" />
     <Content Include="Localization\XML\Dutch\AdminWindowText.xml" />
     <Content Include="Localization\XML\Dutch\BannedPartsResourcesWindowText.xml" />

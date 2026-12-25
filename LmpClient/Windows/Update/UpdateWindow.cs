@@ -52,7 +52,7 @@ namespace LmpClient.Windows.Update
 
         public override void SetStyles()
         {
-            WindowRect = new Rect(Screen.width - (WindowWidth + 50), Screen.height / 2f - WindowHeight / 2f, WindowWidth, WindowHeight);
+            WindowRect = new Rect(Ui.Width - (WindowWidth + 50), Ui.Height / 2f - WindowHeight / 2f, WindowWidth, WindowHeight);
             MoveRect = new Rect(0, 0, int.MaxValue, TitleHeight);
 
             LayoutOptions = new GUILayoutOption[4];

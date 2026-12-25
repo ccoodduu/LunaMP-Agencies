@@ -59,6 +59,14 @@ namespace LmpClient
             };
         }
 
+        /// <summary>
+        /// What still waits belongs to the server that the player has left
+        /// </summary>
+        public static void ForgetWaiting()
+        {
+            while (Queue.TryDequeue(out _)) { }
+        }
+
         #region Process
 
         /// <summary>

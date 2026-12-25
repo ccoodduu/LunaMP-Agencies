@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-16"?>
 
 <UpdateWindowText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
-  <Title>Ny opdatering tilgængelig</Title>
-  <Text>Der er en ny version af LMP tilgængelig til download</Text>
-  <StillCompatible>Din nuværende LMP version er kompatible med den seneste version</StillCompatible>
-  <NotCompatible>Din nuværende LMP version er ikke kompatible med den seneste version</NotCompatible>
-  <Changelog>Ændringslog</Changelog>
-  <CurrentVersion>Din nuværende version:</CurrentVersion>
-  <LatestVersion>Seneste version:</LatestVersion>
+  <Title>Der er en ny version</Title>
+  <Text>Der er en ny version af LMP, som kan hentes</Text>
+  <StillCompatible>Din version passer stadig sammen med den nye</StillCompatible>
+  <NotCompatible>Din version passer ikke sammen med den nye</NotCompatible>
+  <Changelog>Nyheder</Changelog>
+  <CurrentVersion>Din version:</CurrentVersion>
+  <LatestVersion>Nyeste version:</LatestVersion>
   <AgenciesTitle>Opdatering af LMP Agencies</AgenciesTitle>
   <Current>Du har: agencies.{0}</Current>
   <Latest>Nyeste: agencies.{0}</Latest>
@@ -32,8 +32,8 @@
   <NotVerified>Den hentede opdatering er ikke den rigtige fil.</NotVerified>
   <InvalidPackage>Ugyldig opdateringspakke.</InvalidPackage>
   <NoResult>Installationen sluttede uden et resultat.</NoResult>
-  <ServerIsNewer>Forskellige versioner: serveren har agencies.{0}, du har agencies.{1}. Opdater fra {2}.</ServerIsNewer>
-  <ServerIsOlder>Forskellige versioner: du har agencies.{1}, men serveren har agencies.{0}. Serveren skal opdateres.</ServerIsOlder>
+  <ServerIsNewer>Serveren har build {0}, og du har den ældre build {1}. Hent den samme som værten på {2}.</ServerIsNewer>
+  <ServerIsOlder>Serveren har den ældre build {0}, og du har build {1}. Bed værten opdatere serveren med {2}.</ServerIsOlder>
   <ReleaseNotFound>Den nyeste udgivelse kunne ikke findes. Spørg værten om client-zippen til agencies.{0}.</ReleaseNotFound>
   <NotReleased>agencies.{0} er ikke udgivet endnu. Spørg værten om client-zippen.</NotReleased>
   <ReleaseIsNewer>Den nyeste udgivelse er agencies.{1}, så serveren skal også opdateres.</ReleaseIsNewer>

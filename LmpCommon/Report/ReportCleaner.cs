@@ -20,7 +20,10 @@ namespace LmpCommon.Report
         private const int LongestLine = 4000;
         private static readonly TimeSpan LongestTime = TimeSpan.FromMilliseconds(200);
 
-        private const RegexOptions Options = RegexOptions.Compiled | RegexOptions.CultureInvariant;
+        /// <summary>
+        /// Not compiled: that happens at the first use, takes longer than a whole log, and counts for the longest time.
+        /// </summary>
+        private const RegexOptions Options = RegexOptions.CultureInvariant;
         private const string Hidden = "<hidden>";
         private const string User = "<user>";
 
@@ -182,16 +185,25 @@ namespace LmpCommon.Report
                 line = line.Substring(0, line.Length - leftOut);
             }
 
+            var cleaned = TryCleanAll(line) ?? TryCleanAll(line);
+            if (cleaned == null) return "<a line that could not be cleaned>";
+
+            return leftOut == 0 ? cleaned : $"{cleaned} <{leftOut} more letters>";
+        }
+
+        /// <summary>
+        /// A busy computer can take away the time of a harmless line, but seldom twice.
+        /// </summary>
+        private string TryCleanAll(string line)
+        {
             try
             {
-                line = CleanAll(line);
+                return CleanAll(line);
             }
             catch (RegexMatchTimeoutException)
             {
-                return "<a line that could not be cleaned>";
+                return null;
             }
-
-            return leftOut == 0 ? line : $"{line} <{leftOut} more letters>";
         }
 
         private string CleanAll(string line)

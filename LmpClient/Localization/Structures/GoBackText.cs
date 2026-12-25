@@ -32,8 +32,6 @@ namespace LmpClient.Localization.Structures
         public string UnfinishedName { get; set; } = "Unfinished {0}";
 
         public string HoldKey { get; set; } = "Hold {0} to go back to the last quicksave";
-        public string WantsLast { get; set; } = "{0} wants to go back to the last quicksave";
-        public string WantsRevert { get; set; } = "{0} wants to revert a launch";
         public string YouSaved { get; set; } = "You saved the game for everybody. Hold {1} to come back here.";
         public string Saved { get; set; } = "{0} saved the game for everybody. Hold {1} to come back here.";
         public string NotSaved { get; set; } = "The server could not save the game";
@@ -46,5 +44,6 @@ namespace LmpClient.Localization.Structures
         public string NoLaunch { get; set; } = "The server has no save from before this launch. Its window may say why.";
         public string OtherQuestion { get; set; } = "Not now. The window has another question.";
         public string NotPossible { get; set; } = "The server cannot go back. Its window says why.";
+        public string LaunchNotRepeated { get; set; } = "KSP does not start the launch again. Your craft is in the editor as the last launched one.";
     }
 }

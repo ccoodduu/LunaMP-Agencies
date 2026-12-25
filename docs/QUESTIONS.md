@@ -39,6 +39,8 @@ Each open question has the default we work with until it is answered. Answered o
     is part of the paid launch. (d) After *Revert to launch* the passenger presses the button once more. **Default:** all four stay so.
 27. **Reports.** (a) Everybody shares the own log unless it is switched off, and is told each time. (b) The chat is in a report unless somebody leaves it out for all; what is
     said in an agency never is. (c) A password that is an ordinary word is only hidden after "password=". **Default:** all three stay so.
+28. **Keys and windows.** (a) Y and N held for 0.7 s answer a question. (b) Windows are always completely on the screen. (c) Enter in the chat sends and gives the keys back
+    to the flight. (d) *Leave* asks again within 4 s. (e) Hints for a launch come once per start of KSP. **Default:** all stay so.
 
 ## Answered
 

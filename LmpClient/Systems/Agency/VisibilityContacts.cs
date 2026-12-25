@@ -1,3 +1,4 @@
+using LmpClient.Extensions;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -105,7 +106,7 @@ namespace LmpClient.Systems.Agency
             var parts = vessel.protoVessel?.protoPartSnapshots?.Count ?? vessel.parts?.Count ?? 0;
             var snapshot = new ContactSnapshot { Body = vessel.mainBody, Position = Rough(relative),
                 AgencyName = agency?.Name ?? LocalizationContainer.AgencyWindowText.SomeAgency, Size = parts < 10 ? LocalizationContainer.AgencyWindowText.Small : parts < 40 ? LocalizationContainer.AgencyWindowText.Medium : LocalizationContainer.AgencyWindowText.Large,
-                VesselName = vessel.vesselName ?? LocalizationContainer.AgencyWindowText.SomeCraft, OrbitPoints = Array.Empty<Vector3d>() };
+                VesselName = vessel.ReadableName() ?? LocalizationContainer.AgencyWindowText.SomeCraft, OrbitPoints = Array.Empty<Vector3d>() };
             var source = vessel.orbit;
             if (vessel.LandedOrSplashed || source == null || source.referenceBody != vessel.mainBody) return snapshot;
             try

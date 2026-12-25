@@ -1,5 +1,6 @@
-﻿using LmpClient.Systems.Screenshot;
-using System.Text;
+﻿using LmpClient.Base;
+using LmpClient.Localization;
+using LmpClient.Systems.Screenshot;
 using UniLinq;
 using UnityEngine;
 
@@ -9,36 +10,7 @@ namespace LmpClient.Windows.Screenshots
     {
         #region Folders
 
-        private static string _screenshotKeyLabel;
-        private static string ScreenshotKeyLabel
-        {
-            get
-            {
-                if (string.IsNullOrEmpty(_screenshotKeyLabel))
-                {
-                    var sb = new StringBuilder();
-                    sb.Append("Screenshot key: ");
-                    if (!GameSettings.TAKE_SCREENSHOT.primary.isNone)
-                    {
-                        sb.Append(GameSettings.TAKE_SCREENSHOT.primary.code);
-                    }
-
-                    if (!GameSettings.TAKE_SCREENSHOT.secondary.isNone)
-                    {
-                        if (!GameSettings.TAKE_SCREENSHOT.primary.isNone)
-                            sb.Append("/");
-                        sb.Append(GameSettings.TAKE_SCREENSHOT.secondary.code);
-                    }
-
-                    if (GameSettings.TAKE_SCREENSHOT.primary.isNone && GameSettings.TAKE_SCREENSHOT.secondary.isNone)
-                        sb.Append("NONE!");
-
-                    _screenshotKeyLabel = sb.ToString();
-                }
-
-                return _screenshotKeyLabel;
-            }
-        }
+        private static string ScreenshotKeyLabel => string.Format(LocalizationContainer.ScreenshotWindowText.Key, KeyNames.Of(GameSettings.TAKE_SCREENSHOT));
 
         protected override void DrawWindowContent(int windowId)
         {

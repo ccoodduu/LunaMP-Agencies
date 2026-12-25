@@ -59,7 +59,7 @@ namespace LmpClient.Windows.Admin
                 GUILayout.Label(string.Format(Text.KonstructsBroken, KkLaunchSiteIntegration.DiagnosticReason), _launchText);
 
             GUILayout.Space(6);
-            var compact = Screen.width < 620;
+            var compact = Ui.Width < 620;
             if (compact) GUILayout.BeginVertical();
             else GUILayout.BeginHorizontal();
             if (compact) GUILayout.BeginVertical(GUI.skin.box, GUILayout.Height(110));

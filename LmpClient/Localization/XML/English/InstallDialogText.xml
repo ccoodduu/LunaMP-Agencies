@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-16"?>
 
 <InstallDialogText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
-  <Title>Incorrect Install Detected</Title>
-  <IncorrectInstall>LunaMultiplayer is not correctly installed.</IncorrectInstall>
-  <CurrentLoc>Current location:</CurrentLoc>
-  <CorrectLoc>Correct location:</CorrectLoc>
+  <Title>Luna Multiplayer is in the wrong folder</Title>
+  <IncorrectInstall>Luna Multiplayer does not run from here. Close KSP and move its folder.</IncorrectInstall>
+  <CurrentLoc>It is here:</CurrentLoc>
+  <CorrectLoc>It has to be here:</CorrectLoc>
 </InstallDialogText>

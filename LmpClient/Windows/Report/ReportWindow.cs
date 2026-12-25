@@ -15,7 +15,6 @@ namespace LmpClient.Windows.Report
     public class ReportWindow : Window<ReportWindow>
     {
         private const float WindowWidth = 420, WindowHeight = 150, TextHeight = 70;
-        private const string LockName = "LMP_ReportLock";
 
         private static GUIStyle _smallStyle;
 
@@ -30,7 +29,7 @@ namespace LmpClient.Windows.Report
         public override void SetStyles()
         {
             // The window to connect and the status window are on the right.
-            WindowRect = new Rect(50, Screen.height / 2f - WindowHeight, WindowWidth, WindowHeight);
+            WindowRect = new Rect(50, Ui.Height / 2 - WindowHeight, WindowWidth, WindowHeight);
             MoveRect = new Rect(0, 0, int.MaxValue, TitleHeight);
             _smallStyle = new GUIStyle(Skin.label) { fontSize = 12, normal = { textColor = XKCDColors.KSPNeutralUIGrey }, wordWrap = true, richText = false };
         }
@@ -136,16 +135,5 @@ namespace LmpClient.Windows.Report
             settings.ReportsWithoutChat = withoutChat;
             SettingsSystem.SaveSettings();
         }
-
-        /// <summary>
-        /// Outside of a flight a click must not go through the window. <see cref="TextInput"/> looks after the keys.
-        /// </summary>
-        public override void CheckWindowLock()
-        {
-            var overWindow = Display && WindowRect.Contains(new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y));
-            WindowLock.Set(LockName, !HighLogic.LoadedSceneIsFlight && overWindow ? WindowLock.Hovering : ControlTypes.None);
-        }
-
-        public override void RemoveWindowLock() => WindowLock.Set(LockName, ControlTypes.None);
     }
 }
