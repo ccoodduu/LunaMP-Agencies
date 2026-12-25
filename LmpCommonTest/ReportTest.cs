@@ -35,6 +35,24 @@ namespace LmpCommonTest
         [DataRow("GET https://example.com/x?a=1&api_key=abc 401", "GET <secret address> 401")]
         [DataRow("https://anna:abc@example.com/x", "https://<hidden>@example.com/x")]
         [DataRow("Mail to anna.hansen@example.com please", "Mail to <e-mail> please")]
+        [DataRow("[LMP]: Connected to 2a02:aa7:4600:1:211:22ff:fe33:4455:8800", "[LMP]: Connected to <address 1>:8800")]
+        [DataRow("New client Connection from [2a02:aa7:4600:1:211:22ff:fe33:4455]:51823", "New client Connection from [<address 1>]:51823")]
+        [DataRow("New client Connection from 2a02:aa7::4455:51823, fe80::1c2d:3e4f%12:8800", "New client Connection from <address 1>:51823, <address 2>%12:8800")]
+        [DataRow("Friend STEAM_0:1:12345678 is [U:1:24691356]", "Friend <Steam id 1> is <Steam id 2>")]
+        [DataRow(@"C:\Program Files (x86)\Steam\userdata\24691356\220200\remote", @"C:\Program Files (x86)\Steam\userdata\<Steam id 1>\220200\remote")]
+        [DataRow(@"Working folder C:\Users\Anna Hansen", @"Working folder C:\Users\<user>")]
+        [DataRow(@"C:\Users\Anna.FIRMA\AppData, C:\Users\Anna Hansen (denied)", @"C:\Users\<user>\AppData, C:\Users\<user>(denied)")]
+        [DataRow("url=file%3A%2F%2FC%3A%5CUsers%5CAnna%20Hansen%5Cx.png", "url=file%3A%2F%2FC%3A%5CUsers%5C<user>%5Cx.png")]
+        [DataRow(@"Cannot open \\ANNAS-NAS\games\KSP", @"Cannot open \\<computer>\games\KSP")]
+        [DataRow("Args: KSP_x64.exe -lmp lmp://anna.example.net:8800 -batchmode", "Args: KSP_x64.exe -lmp <server> -batchmode")]
+        [DataRow("password hunter22", "password <hidden>")]
+        [DataRow("x.exe -password x -y", "x.exe -password <hidden> -y")]
+        [DataRow("The password is hunter22, says Anna", "The password is <hidden>, says Anna")]
+        [DataRow("pwd=hunter22;db_pass=hunter23&pass: hunter24", "pwd=<hidden>;db_pass=<hidden>&pass: <hidden>")]
+        [DataRow("Kodeord: hunter22 Kennwort:hunter23 adgangskode=hunter24", "Kodeord: <hidden> Kennwort:<hidden> adgangskode=<hidden>")]
+        [DataRow("<add key=\"Password\" value=\"two words\" />", "<add key=\"Password\" value=\"<hidden>\" />")]
+        [DataRow("using ghp_0123456789abcdefABCDEF0123456789abcd", "using <hidden>")]
+        [DataRow("Cookie eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJBbm5hIn0.dBjftJeZ4CVP_mB92K27uhbUJU1p1r end", "Cookie <hidden> end")]
         public void PrivateThingsAreTakenOut(string line, string expected) => Assert.AreEqual(expected, new ReportCleaner().Clean(line));
 
         /// <summary>
@@ -57,6 +75,8 @@ namespace LmpCommonTest
         [DataRow("[LMP]: Vessel 0b719b64-05a0-4b73-aab7-0ccf99c6bbc4 at 16:08:29")]
         [DataRow("Config(@PART[*]:NEEDS[!Waterfall]) LunaMultiplayer/Patches/x/@PART[*]:NEEDS[!Waterfall]")]
         [DataRow("[Agency] Connect player=Anna agency=Shared Base")]
+        [DataRow("compass: 90, bypass=1, 3 passengers, Signal: 0.95, Keyboard: Danish")]
+        [DataRow("Harmony at home: loaded 2/3 of the users")]
         public void WhatHelpsStays(string line) => Assert.AreEqual(line, new ReportCleaner().Clean(line));
 
         [TestMethod]
@@ -71,6 +91,64 @@ namespace LmpCommonTest
             Assert.AreEqual("actor=<id of Anna> gametest-PlayerAB AB", cleaner.Clean("actor=gametest-PlayerA gametest-PlayerAB AB"));
             Assert.AreEqual("<address 1> <address 2> <address 1>", cleaner.Clean("10.0.0.7 10.0.0.8 10.0.0.7"));
             Assert.AreEqual("from <address 2>", cleaner.Clean("from 10.0.0.8"));
+        }
+
+        /// <summary>
+        /// Anna Hansen's login name is Anna, and so is her name in the game.
+        /// </summary>
+        [DataTestMethod]
+        [DataRow(@"C:\Users\Anna Hansen\x.png by Anna", @"C:\Users\<user>\x.png by Anna")]
+        [DataRow(@"D:\Games of Anna Hansen\KSP\x.png", @"D:\<user>\KSP\x.png")]
+        [DataRow(@"D:/Anna/KSP/x.png and /media/anna/x", @"D:/<user>/KSP/x.png and /media/<user>/x")]
+        [DataRow(@"\\NAS\anna$\KSP", @"\\<computer>\<user>\KSP")]
+        [DataRow(@"D:\Annabel\KSP", @"D:\Annabel\KSP")]
+        [DataRow(@"Cannot find D:\Anna Hansen or D:\Games of Anna Hansen, sorry", @"Cannot find D:\<user> or D:\Games of <user>, sorry")]
+        [DataRow("Anna flies 2/3 of Anna's craft, stage 1/Anna", "Anna flies 2/3 of Anna's craft, stage 1/Anna")]
+        public void FoldersWithTheNameOfTheUserAreTakenOut(string line, string expected)
+        {
+            var cleaner = new ReportCleaner();
+            cleaner.HideUser("Anna", false);
+            Assert.AreEqual(expected, cleaner.Clean(line));
+        }
+
+        [TestMethod]
+        public void AnotherNameOfTheUserIsTakenOutEverywhere()
+        {
+            var cleaner = new ReportCleaner();
+            cleaner.HideUser("anhan", true);
+            cleaner.Hide("FIRMA", "<computer>");
+            Assert.AreEqual(@"<computer>\<user> in D:\<user>\x", cleaner.Clean(@"FIRMA\anhan in D:\AnHan.FIRMA\x"));
+        }
+
+        /// <summary>
+        /// A player writes such lines into the chat to stop the report of the server. It took minutes.
+        /// </summary>
+        [DataTestMethod]
+        [DataRow("password")]
+        [DataRow("a")]
+        [DataRow("a@")]
+        [DataRow("http://")]
+        [DataRow("C:/Users/")]
+        [DataRow("1:")]
+        [DataRow("1.")]
+        [DataRow("key=\"")]
+        [DataRow("<password>")]
+        [DataRow("eyJ")]
+        [DataRow("x-")]
+        [DataRow("%5C")]
+        [DataRow("\\")]
+        [DataRow("token ")]
+        public void NoLineTakesLong(string again)
+        {
+            var line = "[16:08:29][Chat]: Eve: " + string.Concat(Enumerable.Repeat(again, 60000 / again.Length)) + "@ :: password token users";
+            var cleaner = new ReportCleaner();
+            cleaner.HideUser("Anna", true);
+            cleaner.Clean("warm up: password token users @ ::");
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var clean = "";
+            for (var i = 0; i < 20; i++) clean = cleaner.Clean(line);
+            Assert.IsTrue(clock.ElapsedMilliseconds < 5000, $"{clock.ElapsedMilliseconds} ms for 20 lines");
+            Assert.IsTrue(clean.Length < 10000, $"{clean.Length} letters");
         }
 
         /// <summary>
