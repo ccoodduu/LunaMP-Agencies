@@ -467,6 +467,15 @@ def one_run_at_a_time():
     return lock
 
 
+def nobody_listens_on(port):
+    """What is left of another run would answer the games of this one."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as test:
+        try:
+            test.bind(("127.0.0.1", port))
+        except OSError as error:
+            sys.exit(f"Something already uses UDP port {port}, maybe the server of a run that was killed: {error}")
+
+
 def wait(what, timeout, condition, game=None):
     deadline = time.time() + timeout
     while time.time() < deadline:
@@ -7870,6 +7879,8 @@ def flown(game, plan, seconds):
     except TimeoutError as error:
         raise TimeoutError(f"{error}: {game.send('flown')}") from None
     state = game.send("flown")
+    if not state["parts"]:
+        raise AssertionError(f"the ship is destroyed: {state['log'][-4:]}")
     if not state["sas"]:
         raise AssertionError("nobody aboard can turn on SAS")
     print(f"     {game.name} {plan[0]}: at most {state['maxG']} g and {state['maxHeat']:.0%} of the heat that {state['hottest']} can take" +
@@ -8049,6 +8060,17 @@ def first_orbit(games):
         ticked(games, "SpaceWalk", "ComeHome")
         if left < 200:
             raise AssertionError(f"only {left} m/s are left in the orbit")
+
+
+def ready_cubes(games):
+    """What KSP thinks is in the wind, for two ready ships and one of its own with the same booster."""
+    pilot, _ = games
+    for craft in (ready("Stork"), ready("Swift"), "VAB/Science Jr.craft"):
+        launch(pilot, craft, "LaunchPad", 1)
+        time.sleep(3)
+        print(f"     {craft}")
+        for line in dict.fromkeys(f"       {c['part']} ({c['model']}, {c['cubes']}): {c['area']} in the wind {c['inWind']} {c['nodes']}" for c in pilot.send("cubes")):
+            print(line, flush=True)
 
 
 def ready_try(games, ship="Swift"):
@@ -9726,7 +9748,7 @@ SCENARIOS = {f.__name__: f for f in (
     typing_and_clicks, other_mods, speed_alone, speed_station, speed_ground, speed_three, speed_hundred, speed_voice, speed_windows, garbage,
     ladder_end,
     fly_along, fly_along_home, come_aboard, three_fly_along, fly_along_apart, build_and_fly, fly_along_waits, fly_along_left, three_watch,
-    ready_numbers, ready_try, ready_lift, ready_lift_far, first_walk, first_missions, first_mistakes, first_orbit, first_station, first_mun, first_mun_landing, mission_pages)}
+    ready_numbers, ready_cubes, ready_try, ready_lift, ready_lift_far, first_walk, first_missions, first_mistakes, first_orbit, first_station, first_mun, first_mun_landing, mission_pages)}
 
 
 def scenario(name):
@@ -9768,6 +9790,8 @@ def run(names, instances, mods, headless, screenshots_of, source, zips, game_mod
     if "host_updates" in names:
         build_release(source, release)
     lock = one_run_at_a_time()
+    for port in (PORT, SERVER_PORT):
+        nobody_listens_on(port)
     print("started", datetime.now().strftime("%H:%M:%S"), flush=True)
     add_missing(instances)
     mod_set.fetch_missing([mod.split("@")[0] for mod in mods], ROOT / "mods")
@@ -9787,8 +9811,10 @@ def run(names, instances, mods, headless, screenshots_of, source, zips, game_mod
         display = subprocess.Popen(["Xvfb", ":99", "-screen", "0", "1280x1024x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         wait("the display starts", 10, Path("/tmp/.X11-unix/X99").exists)
     server, games, failed = Server(run_dir, source, zips, game_mode, preset, SERVER_PORT if ping else PORT), [], False
-    internet = ping and subprocess.Popen([sys.executable, str(REPO / "tools/gametest/internet.py"), str(PORT), str(SERVER_PORT), str(ping), "1"])
+    internet = ping and subprocess.Popen([sys.executable, str(REPO / "tools/gametest/internet.py"), str(PORT), str(SERVER_PORT), str(ping), "1"], stdout=subprocess.PIPE)
     try:
+        if internet and internet.stdout.readline().strip() != b"listens":
+            raise RuntimeError("internet.py cannot pass on the packets, see above")
         for name in instances:
             games.append(Game(name, run_dir, headless and name != screenshots_of, name == screenshots_of))
             # Two instances that read the same hard-linked DLL at the same moment get a sharing violation.
@@ -9827,6 +9853,9 @@ def run(names, instances, mods, headless, screenshots_of, source, zips, game_mod
 
 
 def main():
+    # Whoever ends a run ends its games as well: they would be in the installs of the next one. A shell lets a run in the background ignore Ctrl+C.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit("ended from outside"))
+    signal.signal(signal.SIGINT, signal.default_int_handler)
     parser = argparse.ArgumentParser()
     parser.add_argument("command", choices=["setup", "run"])
     parser.add_argument("scenarios", nargs="*")

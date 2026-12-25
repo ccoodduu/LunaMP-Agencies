@@ -58,6 +58,16 @@ namespace LmpTestHarness
         }
 
         /// <summary>
+        /// How much of each side of the parts is in the wind (+X, -X, front, back, +Z, -Z in square meters), of which the first is all of it, and what hangs on its nodes
+        /// </summary>
+        public static object Cubes() => FlightGlobals.ActiveVessel.parts.Select(p => new Dictionary<string, object>
+        {
+            ["part"] = p.partInfo.name, ["area"] = p.DragCubes.WeightedArea.Select(a => Math.Round(a, 2)).ToArray(), ["inWind"] = p.DragCubes.AreaOccluded.Select(a => Math.Round(a, 2)).ToArray(),
+            ["cubes"] = p.DragCubes.Cubes.Count, ["model"] = p.dragModel.ToString(),
+            ["nodes"] = p.attachNodes.ToDictionary(n => n.id, n => (object)(n.attachedPart ? n.attachedPart.partInfo.name : null)),
+        }).ToList();
+
+        /// <summary>
         /// The modules that KSP's editor writes into the file of its craft, part by part
         /// </summary>
         public static object Modules() => EditorLogic.fetch.ship.SaveShip().GetNodes("PART")

@@ -17,6 +17,7 @@ def main():
     ready, count = selectors.DefaultSelector(), itertools.count()
     entrance = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     entrance.bind(("127.0.0.1", front))
+    print("listens", flush=True)
     entrance.setblocking(False)
     ready.register(entrance, selectors.EVENT_READ)
     to_server, player_of, under_way = {}, {}, []  # socket per player, the way back, and a heap of (arrival, count, socket, data, address)

@@ -108,6 +108,12 @@ namespace LmpTestHarness
         public static void FixedUpdate()
         {
             if (_task == Task.None || !HighLogic.LoadedSceneIsFlight || !FlightGlobals.ready || !Ship || Ship.packed) return;
+            if (Ship.state == Vessel.State.DEAD || Ship.parts.Count == 0)
+            {
+                Stop("the ship is destroyed");
+                return;
+            }
+
             _maxG = Math.Max(_maxG, Ship.geeForce);
             foreach (var part in Ship.parts.Where(p => p.skinTemperature / p.skinMaxTemp > _maxHeat))
             {
@@ -136,7 +142,17 @@ namespace LmpTestHarness
             if (isAscent && Ship.altitude < 60000) _maxOff = Math.Max(_maxOff, Facing(_course));
             if (_task == Task.Slow || Since(ref _toldAt) < 15) return;
             _toldAt = Time.time;
-            Say($"{Ship.altitude / 1000:0.0} km, {Ship.srfSpeed:0} m/s, Ap {Ship.orbit.ApA / 1000:0} km, Pe {Ship.orbit.PeA / 1000:0} km" + (isAscent ? $", {Facing(_course):0} degrees off course" : ""));
+            Say($"{Ship.altitude / 1000:0.0} km, {Ship.srfSpeed:0} m/s, Ap {Ship.orbit.ApA / 1000:0} km, Pe {Ship.orbit.PeA / 1000:0} km" + (isAscent ? $", {Facing(_course):0} degrees off course" : "") +
+                (Ship.altitude < 40000 ? $", {Facing(Ship.srf_velocity):0} degrees across the wind, drag {Drag()}" : ""));
+        }
+
+        /// <summary>
+        /// In kN, and what has the most of it
+        /// </summary>
+        private static string Drag()
+        {
+            var drag = Ship.parts.Select(p => new { p.partInfo.name, Force = p.dragScalar + p.FindModulesImplementing<ModuleLiftingSurface>().Sum(w => w.dragScalar) }).ToArray();
+            return $"{drag.Sum(d => d.Force):0} kN ({string.Join(", ", drag.GroupBy(d => d.name).OrderByDescending(g => g.Sum(d => d.Force)).Take(4).Select(g => $"{g.Sum(d => d.Force):0} {g.Count()} {g.Key}").ToArray())})";
         }
 
         private static void Ascend()
