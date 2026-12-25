@@ -89,6 +89,15 @@ namespace LmpTestHarness
         }
 
         /// <summary>
+        /// above &lt;latitude&gt; &lt;longitude&gt; &lt;meters&gt;: standing still so high above the ground of Kerbin, from where it falls.
+        /// </summary>
+        public static object Above(string[] args)
+        {
+            FlightGlobals.fetch.SetVesselPosition(Planetarium.fetch.Home.flightGlobalsIndex, Number(args[0]), Number(args[1]), Number(args[2]), 0, 0, false);
+            return null;
+        }
+
+        /// <summary>
         /// Puts the active vessel the given meters beside another one, optionally so many meters per second slower.
         /// </summary>
         public static object Rendezvous(string[] args)
