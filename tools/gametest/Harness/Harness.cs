@@ -48,6 +48,7 @@ namespace LmpTestHarness
             _verbs["lose"] = a => { HighLogic.CurrentGame.CrewRoster[a[0]].StartRespawnPeriod(); return null; };
             _verbs["eva"] = Eva;
             _verbs["stand"] = Stand;
+            _verbs["steep"] = SteepContact.Start;
             _verbs["ground"] = Ground;
             _verbs["gravity"] = Gravity;
             _verbs["bubble"] = a => { SettingsSystem.ServerSettings.SafetyBubbleDistance = float.Parse(a[0], System.Globalization.CultureInfo.InvariantCulture); return null; };

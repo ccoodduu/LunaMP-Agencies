@@ -763,6 +763,11 @@ def evamoves(games):
         owner.send("hold", "EVA_Jump", 0.1)  # in the air for less than a second; the list of movements shows it
         time.sleep(3)
         same("landed", clip="idle")
+        owner.send("steep", 60)
+        owner.send("hold", "EVA_Jump", 0.1)
+        time.sleep(3)
+        same("landed against a wall", clip="idle")
+        owner.send("steep", 0)
 
         owner.send("hold", "EVA_Lights", 0.1)
         same("lamp on", lamp=True)
