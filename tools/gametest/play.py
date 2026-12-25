@@ -986,13 +986,14 @@ class Play:
         whats = {text.split(".")[1] for text in moves}
         for agency, career in now.items():
             before = self.careers.get(agency)
+            career.update({what: before[what] for what in career if before and career[what] is None})  # the editor does not know all of it
             if not before or any(effect.world for effect in effects):
                 continue
             found += [f"{what} is not researched any more" for what in set(before["technologies"]) - set(career["technologies"])]
-            found += [f"the milestone {path} is not {state.split(',')[0]} any more" for path, state in before["milestones"].items()
-                      if state.startswith("complete") and not career["milestones"].get(path, "").startswith("complete")]
+            found += [f"the milestone {path} is not {state.split(',')[0]} any more" for path, state in (before["milestones"] or {}).items()
+                      if state.startswith("complete") and not (career["milestones"] or {}).get(path, "").startswith("complete")]
             found += [f"the {what} went from level {level} to {career['buildings'][what]}" for what, level in before["buildings"].items() if career["buildings"][what] < level]
-            found += [f"the strategy {what} ended" for what in set(before["strategies"]) - set(career["strategies"])]
+            found += [f"the strategy {what} ended" for what in set(before["strategies"] or ()) - set(career["strategies"] or ())]
             if career["funds"] < before["funds"] - 1 and not whats & PAYS:
                 found.append(f"nobody bought anything, but the funds went from {before['funds']:.0f} to {career['funds']:.0f}")
             if career["science"] < before["science"] - 0.1 and "research" not in whats:
@@ -1008,6 +1009,8 @@ class Play:
             if not view or not view["world"]["career"]:
                 continue
             career = {what: view["world"]["career"][what] for what in ("technologies", "milestones", "strategies", "experimentalParts", "contracts", "buildings")}
+            if view["scene"] == "EDITOR":
+                continue
             career["milestones"] = {path: state.split(",")[0] for path, state in (career["milestones"] or {}).items()}
             other, theirs = first.setdefault(view["agency"], (player, career))
             found += [f"{player} and {other} have other {what}: {compare(career[what], theirs[what])}" for what in career if career[what] != theirs[what]]
