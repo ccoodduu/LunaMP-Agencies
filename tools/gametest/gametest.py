@@ -8494,6 +8494,7 @@ def outside_alone(games):
         raise AssertionError("a craft that nobody flies is gone, or somebody still had its lock")
     to_tracking_station(b)
     wait("B has the lock of the craft", 20, lambda: any(lock.startswith(f"UnloadedUpdate - {station}") for lock in b.send("world")["locks"]), b)
+    time.sleep(3)  # KSP does not look at a vessel in its first frames
     b.send("belowground", station)
     wait("the craft is gone for all, and its crew dead", 20, lambda: not any(there(station)) and {state for name in crew for state in states(name)} == {"Dead"})
 
