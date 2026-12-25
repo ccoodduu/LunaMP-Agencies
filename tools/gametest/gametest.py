@@ -2485,6 +2485,20 @@ def pad_in_use(games):
             raise AssertionError(f"a craft lost parts: {parts}")
 
 
+def share_craft(owner, agency, shares):
+    """After every new craft the game waits for the settings from the server, and the button says so. A player presses it again."""
+    def pressed():
+        try:
+            owner.send("share", agency, shares)
+        except RuntimeError as error:
+            if "did not arrive yet" not in str(error):
+                raise
+            return False
+        return True
+
+    wait("the settings of who sees which craft", 10, pressed, owner)
+
+
 def hidden_craft(games):
     """B watches a craft of A's agency. Meanwhile an admin removes another craft, and then A stops sharing its craft. B goes to the space
     center, and does not get the removed craft back from the save of before the flight. Needs --preset rivals."""
@@ -2502,14 +2516,14 @@ def hidden_craft(games):
     watcher.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION")
     wait(f"{watcher.name} has both craft", 30, lambda: {removed, watched} <= set(vessels(watcher)), watcher)
     hidden = [vessels(watcher)[craft]["visible"] for craft in (removed, watched)]
-    owner.send("share", agency, "true")
+    share_craft(owner, agency, "true")
     wait(f"{watcher.name} sees both craft", 15, lambda: all(vessels(watcher)[craft]["visible"] for craft in (removed, watched)), watcher)
     fly(watcher, watched)
     watcher.until("spectating", 15, lambda s: s["spectating"])
     server.command("/clearvessels * orbiting * *")
     for game in games:
         wait(f"{game.name} loses the removed craft", 15, lambda: removed not in vessels(game), game)
-    owner.send("share", agency, "false")
+    share_craft(owner, agency, "false")
     watcher.until("space center", 60, in_space_center)
     watcher.send("scene", "TRACKSTATION")
     watcher.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION")
@@ -5644,7 +5658,7 @@ def hidden_plan(games):
     pilot.send("orbit", 300)
     wait("the craft is in orbit", 30, lambda: active(pilot)["situation"] == "ORBITING" and not active(pilot)["packed"], pilot)
     ship = active(pilot)["id"]
-    pilot.send("share", agency, "false")
+    share_craft(pilot, agency, "false")
     rival.send("map", "true")
     rival.send("openwindow", "MissionControl.MissionControlWindow", "true")
     pilot.send("maneuver", "save", 600, 200)
