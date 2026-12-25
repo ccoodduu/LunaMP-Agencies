@@ -8413,7 +8413,7 @@ def warp_on_the_ground(games):
 
     before = on_the_ground()
     wrong = []
-    for milliseconds, seconds in ((0, 20), (0, 1.5), (40, 20), (40, 1.5)):
+    for milliseconds, seconds in ((0, 1.5), (0, 0.5), (0, 20), (0, 1.5), (40, 1.5)):
         for game in games:
             game.send("slow", milliseconds)
         first.send("rate", 4)
