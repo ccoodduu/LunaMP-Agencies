@@ -45,8 +45,11 @@ public class DockingOrderTest
             .Where(kind => kind != null).ToArray());
     }
 
+    /// <param name="isNew">The kerbal has just left the seat and sits down again. The game sends the coupling faster than the kerbal.</param>
     [TestMethod]
-    public async Task NoVesselIsLostWhenTheConnectionEndsBeforeTheMergedVesselCameAsync()
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task NoVesselIsLostWhenTheConnectionEndsBeforeTheMergedVesselCameAsync(bool isNew)
     {
         using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(1));
         var token = deadline.Token;
@@ -58,10 +61,15 @@ public class DockingOrderTest
         Guid rover = Guid.NewGuid(), kerbal = Guid.NewGuid();
         host.UploadVessel(rover, AgencyVesselOwnershipTest.FixtureVessel(rover, "Rover", 1001));
         await guest.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == rover, token);
-        guest.UploadVessel(kerbal, AgencyVesselOwnershipTest.FixtureVessel(kerbal, "Kerbal", 2001));
-        await host.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == kerbal, token);
+        void SendKerbal() => guest.UploadVessel(kerbal, AgencyVesselOwnershipTest.FixtureVessel(kerbal, "Kerbal", 2001));
+        if (!isNew)
+        {
+            SendKerbal();
+            await host.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == kerbal, token);
+        }
 
         guest.CompleteDock(Guid.Empty, Guid.Empty, rover, 1001, kerbal, 2001, "");
+        if (isNew) SendKerbal();
         guest.RemoveCoupledVessel(kerbal);
         await host.WaitForAsync<VesselCoupleSnapshot>(s => s.CoupledVesselId == kerbal, token);
         await guest.DisconnectForReconnectAsync(token);
