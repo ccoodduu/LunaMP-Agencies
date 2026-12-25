@@ -224,6 +224,7 @@ UPDATES = "LunaMultiplayer-update"  # where the client keeps what it downloads
 def deploy(name, mods, source, zips):
     data = ROOT / name / "GameData"
     shutil.rmtree(ROOT / name / UPDATES, ignore_errors=True)
+    shutil.rmtree(ROOT / name / "Logs/LMP", ignore_errors=True)  # the last run ended the game by force, and LMP would offer a report of that
     for old in data.iterdir():
         if old.name not in ("Squad", "SquadExpansion"):
             shutil.rmtree(old) if old.is_dir() else old.unlink()
