@@ -1,9 +1,7 @@
 using LmpCommon.Message.Data.ShareProgress;
-using LmpCommon.Message.Server;
 using Server.Agency;
 using Server.Client;
 using Server.Log;
-using Server.Server;
 
 namespace Server.System
 {
@@ -18,12 +16,13 @@ namespace Server.System
                 return;
             }
 
-            LunaLog.Info($"[Agency] ReputationUpdate agency='{agency.Name}' player={client.PlayerName} before={agency.Reputation} after={data.Reputation} reason={data.Reason}");
-
-            AgencyScenarioUpdater.WriteReputation(agency.Id, data.Reputation);
-            AgencySystem.SetAgencyReputation(agency, data.Reputation, data.Reason ?? "reputation-update");
-
-            MessageQueuer.RelayMessageToAgency<ShareProgressSrvMsg>(client, agency.Id, data);
+            AgencyCareer.ChangeReputation(agency, before =>
+            {
+                client.ReputationChanges++;
+                var total = AgencyCareer.PossibleReputation(before + data.Change);
+                LunaLog.Info($"[Agency] ReputationUpdate agency='{agency.Name}' player={client.PlayerName} before={before} after={total} reason={data.Reason}");
+                return total;
+            }, data.Reason ?? "reputation-update");
         }
     }
 }

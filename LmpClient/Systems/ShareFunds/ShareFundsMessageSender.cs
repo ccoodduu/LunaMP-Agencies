@@ -14,11 +14,13 @@ namespace LmpClient.Systems.ShareFunds
             TaskFactory.StartNew(() => NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<ShareProgressCliMsg>(msg)));
         }
 
-        public void SendFundsMessage(double funds, string reason)
+        public void SendFundsMessage(double funds, double change, string reason)
         {
             var msgData = NetworkMain.CliMsgFactory.CreateNewMessageData<ShareProgressFundsMsgData>();
             msgData.Funds = funds;
             msgData.Reason = reason;
+            msgData.Change = change;
+            msgData.Counted = 0;
             SendMessage(msgData);
         }
     }

@@ -37,6 +37,11 @@ namespace LmpClient.Systems.Lock
 
         #region Public methods
 
+        /// <summary>
+        /// Call it when a decision depends on who has a lock now, right after a loading screen
+        /// </summary>
+        public void HandleReceivedLocks() => ReadAndHandleAllReceivedMessages();
+
         #region AcquireLocks
 
         /// <summary>

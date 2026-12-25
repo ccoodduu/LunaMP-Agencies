@@ -136,13 +136,13 @@ namespace Server.Agency
         /// Snapshot-managed modules that are ALWAYS per-agency when the
         /// agencies feature is on — they have no ShareProgress delta channel
         /// and their semantics are clearly agency-scoped (per-agency mission
-        /// progress, per-agency facility upgrades, per-agency active
-        /// strategies).
+        /// progress, per-agency active strategies). The buildings are not
+        /// here: there is one space center, and a craft on a launch pad that
+        /// is lower in another game falls and breaks there.
         /// </summary>
         public static readonly string[] AlwaysSnapshotManagedModules =
         {
             "ScenarioContractEvents",
-            "ScenarioUpgradeableFacilities",
             "StrategySystem",
         };
 

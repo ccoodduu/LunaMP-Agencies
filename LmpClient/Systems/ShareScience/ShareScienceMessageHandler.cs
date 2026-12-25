@@ -20,17 +20,18 @@ namespace LmpClient.Systems.ShareScience
             if (msgData is ShareProgressScienceMsgData data)
             {
                 var science = data.Science; //create a copy of the science value so it will not change in the future.
+                var counted = data.Counted;
                 LunaLog.Log($"Queue ScienceUpdate with: {science}");
                 System.QueueAction(() =>
                 {
-                    ScienceUpdate(science);
+                    ScienceUpdate(science, counted);
                 });
             }
         }
 
-        private static void ScienceUpdate(float science)
+        private static void ScienceUpdate(float science, int counted)
         {
-            System.SetScienceWithoutTriggeringEvent(science);
+            System.SetScienceWithoutTriggeringEvent((float)System.Shared.Answered(science, counted));
             LunaLog.Log($"ScienceUpdate received - science changed to: {science}");
         }
     }
