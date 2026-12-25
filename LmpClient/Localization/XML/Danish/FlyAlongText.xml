@@ -8,7 +8,7 @@
   <Invite>Inviter om bord</Invite>
   <InviteTooltip>Spørg de andre, om de vil med om bord. Mens du bygger: om de vil med ved opsendelsen</InviteTooltip>
   <Leave>Forlad fartøjet</Leave>
-  <LeaveTooltip>Tilbage til rumcentret. Din kerbal bliver om bord, hvis fartøjet er lettet</LeaveTooltip>
+  <LeaveTooltip>Tilbage til Space Center. Din kerbal bliver om bord, hvis fartøjet er lettet</LeaveTooltip>
   <Asked>Du spørger {0}, om du må komme med...</Asked>
   <PilotDecides>{0} bestemmer, om du må komme om bord...</PilotDecides>
   <WaitsForLaunch>Du kommer om bord, så snart {0}s fartøj står på Launch Pad eller Runway.</WaitsForLaunch>
@@ -22,7 +22,7 @@
   <CannotLeave>Ikke nu: dit fartøj skal stå stille eller være i kredsløb, før du forlader det.</CannotLeave>
   <LeaveCraft>Dit fartøj bliver gemt som "{0}", og det står der stadig, når du kommer tilbage til bygningen.</LeaveCraft>
   <LeaveCraftForInvitation>Dit eget fartøj bliver gemt først.</LeaveCraftForInvitation>
-  <Go>Afsted</Go>
+  <Go>Af sted</Go>
   <Stay>Bliv her</Stay>
   <YouAre>Du er om bord som {1}. {0} flyver.</YouAre>
   <YouFly>{0} er væk. Nu er det dig, der flyver.</YouFly>

@@ -85,12 +85,12 @@ namespace LmpClient.Systems.Aboard
         private Guid _invitedTo;
         private string _invitedCraft;
         private float _invitedAt;
-        private PopupDialog _invitation;
+        private readonly QuestionDialog _invitation = new QuestionDialog();
 
         /// <summary>
         /// Whether to leave the craft in the editor, or to come aboard now
         /// </summary>
-        private PopupDialog _question;
+        private readonly QuestionDialog _question = new QuestionDialog();
 
         private static FlyAlongText Text => LocalizationContainer.FlyAlongText;
 
@@ -118,7 +118,7 @@ namespace LmpClient.Systems.Aboard
             if (_flights.TryGetValue(player, out var vessel) && vessel == Guid.Empty) WaitForLaunch(player);
             else if (!CanLeave) Tell(Text.CannotLeave);
             else if (CraftToLeave is string craft)
-                AskAbout(CraftQuestionName, string.Format(Text.LeaveCraft, string.Format(LocalizationContainer.GoBackText.UnfinishedName, craft)), Text.Go, () => Begin(player), Text.Stay, () => { });
+                _question.Ask(CraftQuestionName, Text.Title, string.Format(Text.LeaveCraft, string.Format(LocalizationContainer.GoBackText.UnfinishedName, craft)), Text.Go, () => Begin(player), Text.Stay, () => { });
             else Begin(player);
         }
 
@@ -171,10 +171,10 @@ namespace LmpClient.Systems.Aboard
                 return;
             }
 
-            if (_invitation || !HasSettled) return;
+            if (_invitation.IsOpen || !HasSettled) return;
             var text = string.Format(_invitedTo == Guid.Empty ? Text.InvitedLater : Text.Invited, _inviter, _invitedCraft);
             if (_invitedTo != Guid.Empty && CraftToLeave != null) text += "\n" + Text.LeaveCraftForInvitation;
-            _invitation = Ask(InvitationName, text, new DialogGUIButton(Text.ComeAboard, Accept), new DialogGUIButton(Text.NotNow, Decline));
+            _invitation.Ask(InvitationName, Text.Title, text, Text.ComeAboard, Accept, Text.NotNow, Decline);
         }
 
         private void Accept()
@@ -204,8 +204,7 @@ namespace LmpClient.Systems.Aboard
         private void ForgetInvitation()
         {
             _inviter = null;
-            if (_invitation) _invitation.Dismiss();
-            _invitation = null;
+            _invitation.Close();
         }
 
         #endregion
@@ -227,7 +226,7 @@ namespace LmpClient.Systems.Aboard
         {
             if (_waitsFor != null) System.MessageSender.SendRide(RideKind.NotNow, Guid.Empty, _waitsFor);
             _waitsFor = null;
-            CloseQuestion();
+            _question.Close();
         }
 
         /// <summary>
@@ -240,7 +239,7 @@ namespace LmpClient.Systems.Aboard
             {
                 Tell(string.Format(Text.BuilderLeft, player));
                 _waitsFor = null;
-                CloseQuestion();
+                _question.Close();
                 return;
             }
 
@@ -249,20 +248,20 @@ namespace LmpClient.Systems.Aboard
                                                                                               Time.realtimeSinceStartup > _waitsSince + ForgetsAfter))
             {
                 case RideWait.Wait:
-                    CloseQuestion();
+                    _question.Close();
                     break;
                 case RideWait.HasLeft:
                     _waitsFor = null;
-                    CloseQuestion();
+                    _question.Close();
                     Tell(string.Format(Text.LeftWithoutYou, player));
                     break;
                 case RideWait.Go when HasSettled:
                     Begin(player);
                     break;
-                case RideWait.Ask when HasSettled && !_question:
+                case RideWait.Ask when HasSettled && !_question.IsOpen:
                     var text = string.Format(Text.ShipIsReady, player);
                     if (CraftToLeave != null) text += "\n" + Text.LeaveCraftForInvitation;
-                    AskAbout(ShipIsReadyName, text, Text.ComeAboard, () =>
+                    _question.Ask(ShipIsReadyName, Text.Title, text, Text.ComeAboard, () =>
                     {
                         if (CanLeave) Begin(player);
                         else Tell(Text.CannotLeave);
@@ -388,6 +387,15 @@ namespace LmpClient.Systems.Aboard
 
         #region The way there and back
 
+        /// <summary>
+        /// Called in every frame
+        /// </summary>
+        public void ReadKeys()
+        {
+            _invitation.ReadKeys();
+            _question.ReadKeys();
+        }
+
         public void Update()
         {
             FindFlights();
@@ -500,7 +508,7 @@ namespace LmpClient.Systems.Aboard
         public void SceneEnds(GameScenes next)
         {
             GetOut();
-            CloseQuestion();
+            _question.Close();
             var launches = next == GameScenes.FLIGHT && FlightDriver.StartupBehaviour != FlightDriver.StartupBehaviours.RESUME_SAVED_FILE &&
                            FlightDriver.StartupBehaviour != FlightDriver.StartupBehaviours.RESUME_SAVED_CACHE;
             if (!launches || _waitsFor == null) return;
@@ -531,7 +539,7 @@ namespace LmpClient.Systems.Aboard
             _waitsFor = null;
             _departsTo = null;
             ForgetInvitation();
-            CloseQuestion();
+            _question.Close();
             _flights.Clear();
             _pilot = null;
             _pilotBefore = null;
@@ -588,21 +596,6 @@ namespace LmpClient.Systems.Aboard
         }
 
         #endregion
-
-        private void AskAbout(string name, string text, string yes, Callback doIt, string no, Callback leaveIt)
-        {
-            CloseQuestion();
-            _question = Ask(name, text, new DialogGUIButton(yes, doIt), new DialogGUIButton(no, leaveIt));
-        }
-
-        private void CloseQuestion()
-        {
-            if (_question) _question.Dismiss();
-            _question = null;
-        }
-
-        private static PopupDialog Ask(string name, string text, params DialogGUIBase[] answers) => PopupDialog.SpawnPopupDialog(new Vector2(0.5f, 0.7f), new Vector2(0.5f, 0.7f),
-            new MultiOptionDialog(name, text, Text.Title, HighLogic.UISkin, answers), true, HighLogic.UISkin, false);
 
         private static void Tell(string text) => LunaScreenMsg.PostScreenMessage(text, 8f, ScreenMessageStyle.UPPER_CENTER);
     }

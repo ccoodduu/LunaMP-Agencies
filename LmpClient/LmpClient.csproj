@@ -626,6 +626,7 @@
     <Compile Include="Base\KeyNames.cs" />
     <Compile Include="Base\KspScreen.cs" />
     <Compile Include="Base\OpenWindows.cs" />
+    <Compile Include="Base\QuestionDialog.cs" />
     <Compile Include="Base\TextInput.cs" />
     <Compile Include="Base\Ui.cs" />
     <Compile Include="Base\Window.cs" />

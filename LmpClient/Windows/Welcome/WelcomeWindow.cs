@@ -54,6 +54,7 @@ namespace LmpClient.Windows.Welcome
             GUILayout.Label(Text.Who, _text);
             GUILayout.Label(string.Format(Text.Walk, KeyNames.Of(GameSettings.EVA_Use)), _text);
             GUILayout.Label(Text.Build, _text);
+            GUILayout.Label(Text.FlyAlong, _text);
             GUILayout.Label(string.Format(Text.Warp, KeyNames.Of(GameSettings.TIME_WARP_INCREASE), KeyNames.Of(GameSettings.TIME_WARP_DECREASE)), _text);
             GUILayout.Label(string.Format(Text.Answer, AnswerKeys.Yes, AnswerKeys.No), _text);
             GUILayout.Label(string.Format(Text.Save, KeyNames.Of(GameSettings.QUICKSAVE), KeyNames.Of(GameSettings.QUICKLOAD)), _text);

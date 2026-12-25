@@ -40,7 +40,7 @@ namespace LmpTestHarness
                 case "askme": SettingsSystem.CurrentSettings.AskBeforeBoarding = bool.Parse(args[1]); break;
                 case "press":
                     var question = Questions().First();
-                    question.dialogToDisplay.Options.OfType<DialogGUIButton>().First(b => b.OptionText == args[1]).OptionSelected();
+                    question.dialogToDisplay.Options.OfType<DialogGUIButton>().First(b => b.OptionText.StartsWith(args[1])).OptionSelected();
                     if (question) question.Dismiss();
                     break;
                 default: throw new ArgumentException(args[0]);

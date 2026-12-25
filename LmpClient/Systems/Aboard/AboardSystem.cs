@@ -192,6 +192,7 @@ namespace LmpClient.Systems.Aboard
             SetupRoutine(new RoutineDefinition(100, RoutineExecution.Update, SendOrders));
             SetupRoutine(new RoutineDefinition(500, RoutineExecution.Update, UpdateTarget));
             SetupRoutine(new RoutineDefinition(250, RoutineExecution.Update, UpdateRides));
+            SetupRoutine(new RoutineDefinition(0, RoutineExecution.Update, ReadKeys));
         }
 
         protected override void OnDisabled()
@@ -674,6 +675,12 @@ namespace LmpClient.Systems.Aboard
         {
             FlyAlong.Update();
             Boarding.Update();
+        }
+
+        private void ReadKeys()
+        {
+            FlyAlong.ReadKeys();
+            Boarding.ReadKeys();
         }
 
         #endregion
