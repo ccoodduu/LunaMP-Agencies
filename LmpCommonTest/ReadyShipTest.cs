@@ -28,8 +28,14 @@ namespace LmpCommonTest
         {
             var texts = danish ? LunaXmlSerializer.ReadXmlFromString<FirstMissionText>(File.ReadAllText(Path.Combine(Client(), "Localization/XML/Danish/FirstMissionText.xml"))
                 .Replace("utf-16", "utf-8")) : new FirstMissionText();
-            // As many keys as the client fills in
-            var keys = Enumerable.Range(0, 9).Select(i => (object)$"<key {i}>").ToArray();
+            // The words in braces that the client replaces by keys
+            var keys = Regex.Matches(File.ReadAllText(Path.Combine(Client(), "Systems/Logbook/MissionKeys.cs")), @"\[""(\w+)""\]").Select(m => m.Groups[1].Value).ToHashSet();
+            void HasOnlyKeys(string text)
+            {
+                foreach (Match word in Regex.Matches(text, @"\{(\w*)\}")) Assert.IsTrue(keys.Contains(word.Groups[1].Value), $"{word.Value} in: {text}");
+            }
+
+            HasOnlyKeys(texts.HowToFlyText);
             foreach (var mission in FirstMission.All)
             {
                 Assert.IsNotNull(texts.Of(mission.Id));
@@ -37,8 +43,8 @@ namespace LmpCommonTest
                 Assert.IsNotNull(texts.WhoDoes(mission.Id));
                 foreach (var step in mission.Steps)
                 {
-                    Assert.IsNotNull(texts.Of(step.Deed));
-                    Assert.IsNotNull(string.Format(texts.How(mission, step), mission.Id == MissionId.Walk ? keys.Take(5).ToArray() : keys));
+                    Assert.IsNotNull(texts.Of(step));
+                    HasOnlyKeys(texts.How(mission, step));
                 }
             }
 

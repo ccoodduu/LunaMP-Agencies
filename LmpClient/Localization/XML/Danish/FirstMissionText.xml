@@ -10,95 +10,103 @@
   <TakeShip>Tag det færdige skib</TakeShip>
   <TakeShipTooltip>Åbner det i VAB. Har I et skib dér, som ikke er gemt, bliver det gemt først</TakeShipTooltip>
   <OnlyAtHome>I kan tage det færdige skib fra rumcentret.</OnlyAtHome>
+  <HowToFly>Sådan flyver I</HowToFly>
+  <HowToFlyText>{nosedown} og {noseup} vipper næsen, {noseleft} og {noseright} drejer den til siderne, og {rollleft} og {rollright} ruller skibet. {sas} holder retningen (SAS). En pilot på niveau 1 eller højere har også to knapper til venstre for kuglen: Prograde holder næsen på den gule cirkel, altså dén vej, I flyver, og Retrograde holder den modsat. {full} er fuld gas, {cutoff} slukker motoren, og {stage} starter det næste trin. {map} åbner kortet. Over luften og uden motor får {faster} tiden til at gå hurtigere og {slower} langsommere.</HowToFlyText>
   <NoShip>Det færdige skib {0} er ikke i GameData/LunaMultiplayer/ReadyShips. Installer moddet igen.</NoShip>
   <Missing>Det mangler I endnu til skibet: {0}</Missing>
   <MissingTechnologies>teknologier for {1} science i Research and Development ({0})</MissingTechnologies>
+  <MissingResearch>et opgraderet Research and Development, for en af dem koster {0} science</MissingResearch>
   <MissingParts>dele, som I køber i Research and Development ({0})</MissingParts>
-  <MissingPad>en bedre affyringsrampe, for det vejer {0} ton</MissingPad>
-  <MissingVab>et bedre VAB, for det har {0} dele</MissingVab>
+  <MissingPad>en opgraderet affyringsrampe, for det vejer {0} ton</MissingPad>
+  <MissingVab>et opgraderet VAB, for det har {0} dele</MissingVab>
   <MissingFunds>penge, for det koster {0} funds</MissingFunds>
   <Walk>En tur på rumcentret</Walk>
   <WalkWhat>Her lærer I, hvordan en kerbal går og kører, og hvordan I finder hinanden.</WalkWhat>
   <WalkWho>I gør begge det samme. Den, der kender spillet, går forrest.</WalkWho>
   <BothOnFoot>Begge til fods på samme tid</BothOnFoot>
-  <BothOnFootHow>Tryk begge på "Gå en tur" i vinduet LunaMultiplayer. I går med {0}, {1}, {2} og {3} og drejer kameraet med højre museknap.</BothOnFootHow>
+  <BothOnFootHow>Tryk begge på "Gå en tur" i vinduet Luna Multiplayer. I går med {walkforward}, {walkleft}, {walkback} og {walkright} og drejer kameraet med højre museknap.</BothOnFootHow>
   <DriveTogether>Kør sammen</DriveTogether>
-  <DriveTogetherHow>Gå et stykke væk fra affyringsrampen og tryk på "Rover" i vinduet LunaMultiplayer. Så står der en bil med to sæder ved siden af jer. Klik hver på et sæde med højre museknap og tryk Board. Kør med {4}.</DriveTogetherHow>
-  <FirstScience>Science til det første skib</FirstScience>
-  <FirstScienceHow>Gå hen til en bygning, eller kør derhen og stig ud. Klik på jeres kerbal med højre museknap, tryk EVA Report og derefter på den grønne knap. Hvert sted tæller én gang og giver cirka 2: affyringsrampen, landingsbanen, VAB og alle de andre bygninger. Del dem mellem jer.</FirstScienceHow>
+  <DriveTogetherHow>Gå et stykke væk fra affyringsrampen og tryk på "Rover" i vinduet Luna Multiplayer. Så står der en bil med to sæder ved siden af jer. Klik hver på et sæde med højre museknap og tryk på Board. Kør med {drive}, styr med {steerleft} og {steerright}, og brems med {brakes}.</DriveTogetherHow>
+  <WalkScience>Gå hen til en bygning, eller kør derhen og stig ud. Klik på jeres kerbal med højre museknap, tryk på EVA Report og derefter på den grønne knap. Hvert sted tæller én gang og giver cirka 2: affyringsrampen, landingsbanen, VAB og alle de andre bygninger. Del dem mellem jer.</WalkScience>
+  <PlacesOfOthers>Et sted, hvor en anden gruppe har været først, giver ingenting.</PlacesOfOthers>
+  <Science>Science til {0}</Science>
   <Hop>Det første hop</Hop>
-  <HopWhat>Jeres første flyvetur sammen: op med en raket og ned i faldskærme.</HopWhat>
-  <HopWho>Den ene flyver. Den anden læser højden og farten højt. I en karriere skal en af de to kerbaler være pilot, for eksempel Jebediah: kun en pilot kan slå SAS til.</HopWho>
+  <HopWhat>Jeres første flyvetur sammen: op med en raket og ned i faldskærm.</HopWhat>
+  <HopWho>Den ene flyver. Den anden læser højden og farten højt. I en karriere skal en af de to kerbaler være pilot, Jebediah eller Valentina: kun en pilot kan slå SAS til.</HopWho>
   <LaunchTogether>Start med begge om bord</LaunchTogether>
-  <LaunchTogetherHow>Den ene tager det færdige skib og trykker Launch. Den anden trykker "Flyv med" ved siden af den førstes navn i vinduet LunaMultiplayer. Når I begge er om bord, så tryk {1}, der holder skibet lige (SAS), og derefter {0}.</LaunchTogetherHow>
+  <LaunchTogetherHow>Den ene tager det færdige skib og trykker på Launch. Den anden trykker på "Flyv med" ved siden af den førstes navn i vinduet Luna Multiplayer. Når I begge er om bord, så tryk på {sas}, der holder skibet lige (SAS), og derefter på {stage}.</LaunchTogetherHow>
   <High>5 km op</High>
-  <HighHow>Raketten brænder i cirka ti sekunder. Bagefter flyver I videre af jer selv. Hold øje med højden øverst på skærmen.</HighHow>
-  <HopHome>Når I falder igen, så tryk {0}: raketten falder af. Tryk {0} en gang til for faldskærmene. De åbner af sig selv, så snart det er sikkert. Når I er landet, så flyt musen op til højden og tryk Recover Vessel.</HopHome>
+  <HighHow>Raketten brænder i cirka ti sekunder. Bagefter flyver I videre uden motor. Hold øje med højden øverst på skærmen.</HighHow>
+  <HopHome>Når I falder igen, så tryk på {stage}: raketten falder af. Tryk på {stage} en gang til for faldskærmene. De åbner af sig selv, så snart det er sikkert. Når I er landet, så flyt musen op til højden og tryk på Recover Vessel.</HopHome>
+  <HopScience>Tryk på {one} på det højeste punkt: så melder den øverste kapsel og dens instrumenter. Tryk på {two} på jorden for den nederste kapsel. Klik på den grønne knap ved hver rapport. Jeres science tæller, når I trykker på Recover Vessel.</HopScience>
   <Space>Til rummet og hjem</Space>
   <SpaceWhat>70 km oppe slutter luften, og rummet begynder. Det her er den korteste tur derop og hjem igen.</SpaceWhat>
   <SpaceWho>Den ene flyver. Den anden ser på kortet og siger til, når motoren skal slukkes.</SpaceWho>
   <VeryHigh>20 km op</VeryHigh>
-  <VeryHighHow>Tryk {2} for fuld gas, {1} for SAS og derefter {0}. Flyv lige op.</VeryHighHow>
+  <VeryHighHow>Tryk på {full} for fuld gas, {sas} for SAS og derefter {stage}. Flyv lige op.</VeryHighHow>
   <SpaceTogether>I rummet med begge om bord</SpaceTogether>
-  <SpaceTogetherHow>Åbn kortet med {4}. Ap er det højeste punkt på jeres bane. Når der står cirka 80 km, så sluk motoren med {3}. I flyver selv videre op.</SpaceTogetherHow>
-  <SpaceHome>Mens I stadig er højt oppe, så tryk {0}: tanken falder af. Vend skibets brede ende nedad, for dér sidder varmeskjoldet. Cirka 10 km over jorden trykker I {0} igen for faldskærmene. De åbner af sig selv, så snart det er sikkert. Tryk Recover Vessel, når I er landet.</SpaceHome>
+  <SpaceTogetherHow>Åbn kortet med {map}. Ap er det højeste punkt på jeres bane. Når den viser cirka 80 km, så sluk motoren med {cutoff}. I flyver selv videre op.</SpaceTogetherHow>
+  <SpaceHome>Mens I stadig er højt oppe, så tryk på {stage}: tanken falder af. Vend skibets brede ende nedad, for dér sidder varmeskjoldet. Cirka 10 km over jorden trykker I på {stage} igen for faldskærmene. De åbner af sig selv, så snart det er sikkert. Tryk på Recover Vessel, når I er landet.</SpaceHome>
+  <SpaceScience>Tryk på {one} på vej op mellem 20 og 70 km og på {two} over 70 km. Klik på den grønne knap ved hver rapport. Hver højde tæller for sig. Jeres science tæller, når I trykker på Recover Vessel.</SpaceScience>
   <Orbit>En gang rundt om Kerbin</Orbit>
   <OrbitWhat>I et kredsløb flyver I rundt om Kerbin igen og igen uden motor. Alle længere rejser begynder dér.</OrbitWhat>
   <OrbitWho>Den ene flyver. Den anden læser Ap og Pe højt fra kortet, det højeste og det laveste punkt.</OrbitWho>
   <OrbitTogether>I kredsløb med begge om bord</OrbitTogether>
-  <OrbitTogetherHow>Start som før. Ved 100 m/s læner I jer cirka 10 grader mod øst med {5}. Fra da af holder I næsen på den gule cirkel på kuglen nederst (en trænet pilot gør det med knappen Prograde), så læner skibet sig mere og mere. Når en motor er tom, så tryk {0}. Kommer I for tidligt tæt på Ap, så hold næsen over cirklen. Stop med {3}, når Ap siger 80 km. Lige før I er deroppe, så peg mod horisonten i øst og tryk {2}, til Pe også siger 70 km.</OrbitTogetherHow>
-  <OrbitHome>Vend skibet, så motoren peger dén vej, I flyver, og brems, til Pe siger 30 km. Tryk {0}, så tanken falder af, og vend varmeskjoldet fremad. Cirka 10 km over jorden trykker I {0} for faldskærmene. De åbner af sig selv, så snart det er sikkert. Tryk Recover Vessel, når I er landet.</OrbitHome>
+  <OrbitTogetherHow>Start som før. Ved 100 m/s vipper I skibet cirka 10 grader mod øst med {noseright}. Fra da af holder I næsen på den gule cirkel på kuglen nederst, så læner skibet sig mere og mere. Når en motor er tom, så tryk på {stage}. Kommer I for tidligt tæt på Ap, så hold næsen over cirklen. Stop med {cutoff}, når Ap viser 80 km. Cirka et minut før I er deroppe, så ret næsen mod horisonten i øst og tryk på {full}, indtil Pe også viser 70 km. Begynder I at falde inden da, så løft næsen over horisonten.</OrbitTogetherHow>
+  <OrbitHome>Vend skibet, så motoren peger dén vej, I flyver, og brems, indtil Pe viser 30 km. Tryk på {stage}, så tanken falder af, og vend varmeskjoldet fremad. Cirka 10 km over jorden trykker I på {stage} for faldskærmene. De åbner af sig selv, så snart det er sikkert. Tryk på Recover Vessel, når I er landet.</OrbitHome>
+  <OrbitScience>Giv gas fremad i kredsløbet, indtil Ap viser 260 km. Tryk på {one} deroppe, over 250 km, og på {two} på jorden. Klik på den grønne knap ved hver rapport. Jeres science tæller, når I trykker på Recover Vessel.</OrbitScience>
   <SpaceWalk>En rumvandring</SpaceWalk>
   <SpaceWalkWhat>En af jer går udenfor og svæver ved siden af skibet, højt over Kerbin.</SpaceWalkWhat>
   <SpaceWalkWho>Den ene går udenfor. Den anden bliver inde og rører ikke ved styringen så længe.</SpaceWalkWho>
   <GoOutside>En af jer er udenfor</GoOutside>
-  <GoOutsideHow>Flyv i kredsløb og tryk {1}. Flyt så musen over billedet af jeres kerbal nederst til højre og tryk EVA. I en karriere skal Astronaut Complex først bygges ud.</GoOutsideHow>
+  <GoOutsideHow>Flyv i kredsløb og tryk på {sas}. Flyt så musen over billedet af jeres kerbal nederst til højre og tryk på EVA. I en karriere skal Astronaut Complex først opgraderes: klik på bygningen i rumcentret med højre museknap.</GoOutsideHow>
   <GetIn>Og inde igen</GetIn>
-  <GetInHow>Hold fast i stigen til at begynde med. Giver I slip, flyver I med jetpacken: {6} tænder den. Ved lugen trykker I {8}.</GetInHow>
-  <SpaceWalkHome>Flyv hjem som efter det første kredsløb: brems, smid tanken, varmeskjoldet fremad, faldskærme.</SpaceWalkHome>
+  <GetInHow>Hold fast i stigen til at begynde med. Giver I slip, flyver I med jetpacken: {jetpack} tænder den, og I styrer med de samme taster, som I går med. Ved lugen trykker I på {board}.</GetInHow>
+  <SpaceWalkHome>Flyv hjem som efter det første kredsløb: brems, kast tanken af, varmeskjoldet fremad, faldskærme.</SpaceWalkHome>
+  <Mun>Rundt om Mun</Mun>
+  <MunWhat>Mun er den nærmeste klode. I flyver rundt om den og ser bagsiden.</MunWhat>
+  <MunWho>Den ene flyver. Den anden planlægger vejen på kortet.</MunWho>
+  <MunTogether>Ved Mun med begge om bord</MunTogether>
+  <MunTogetherHow>Fra et kredsløb om Kerbin: åbn kortet med {map}, klik på jeres bane og tryk på Add Maneuver. Træk i det grønne håndtag, indtil banen når ud til Mun, og flyt hele punktet, indtil I møder den. Ret næsen mod det blå mærke på kuglen, og giv gas, så længe der står ved siden af kuglen, den ene halvdel før punktet. I en karriere skal Mission Control og Tracking Station først opgraderes: klik på dem i rumcentret med højre museknap.</MunTogetherHow>
+  <OrbitMun>Et kredsløb om Mun</OrbitMun>
+  <OrbitMunHow>Når I er tættest på Mun, så vend motoren dén vej, I flyver, og brems, indtil banen lukker sig om den.</OrbitMunHow>
+  <MunHome>Planlæg vejen hjem ligesom vejen ud: tryk på Add Maneuver på jeres bane om Mun, og træk i det grønne håndtag, indtil banen fører tilbage til Kerbin. Flyt punktet, indtil Pe dér viser 35 km, og giv gas fremad langs det blå mærke. Kast tanken af med {stage}, før luften begynder, vend varmeskjoldet fremad, og tryk på {stage} for faldskærmene cirka 10 km over jorden.</MunHome>
+  <MunScience>Tryk på {one}, når I er ved Mun, men stadig over 60 km oppe, og på {two} i kredsløbet under 60 km. Klik på den grønne knap ved hver rapport. Jeres science tæller, når I trykker på Recover Vessel.</MunScience>
   <Docking>To skibe dokker</Docking>
   <DockingWhat>To skibe mødes i kredsløb og bliver til ét. Sådan bygger man alt, der er for stort til én raket.</DockingWhat>
   <DockingWho>I flyver hver jeres skib. Til sidst holder den ene stille, og den, der kender spillet, flyver de sidste meter.</DockingWho>
   <TwoShips>To skibe i kredsløb, et til hver</TwoShips>
-  <TwoShipsHow>Tag hver et færdigt skib, lad et sæde være tomt, og flyv op i et kredsløb cirka 100 km oppe.</TwoShipsHow>
+  <TwoShipsHow>I flyver hver et færdigt skib, og hvert skib skal have en pilot: Jebediah i det ene, Valentina i det andet. Med knappen Crew øverst i VAB lader I det andet sæde være tomt. Flyv op i et kredsløb cirka 100 km oppe.</TwoShipsHow>
   <Dock>Dok</Dock>
-  <DockHow>Klik på det andet skib på kortet og tryk Set as Target. Flyv derhen. Fra 100 m højst 1 m/s: {6} tænder de små styreraketter (RCS). Ret dokkeportene mod hinanden, og rør ved det andet skib.</DockHow>
+  <DockHow>Klik på det andet skib på kortet og tryk på Set as Target. Et lavere kredsløb indhenter det, og et højere venter på det. Når I er tæt på, så klik på farten over kuglen, indtil der står Target, og brems til 0. Flyv højst 1 m/s de sidste 100 m. {rcs} tænder de små styreraketter (RCS): {forward} og {back} skubber frem og tilbage, og {left}, {right}, {up} og {down} til siderne. Ret dokkeportene mod hinanden, og rør ved det andet skib.</DockHow>
   <ChangeShip>En kerbal skifter skib</ChangeShip>
-  <ChangeShipHow>Klik på lugen ved en kerbal, tryk Transfer, og klik på en ledig plads i det andet skib.</ChangeShipHow>
-  <DockingHome>Klik på en dokkeport med højre museknap og tryk Undock. Bak 20 m væk: derfra flyver I hver det skib, jeres egen kerbal sidder i. Flyv hjem som efter det første kredsløb.</DockingHome>
+  <ChangeShipHow>Klik på lugen dér, hvor kerbalen sidder, tryk på Transfer, og klik på en ledig plads i det andet skib.</ChangeShipHow>
+  <DockingHome>Klik på en dokkeport med højre museknap og tryk på Undock. Bak 20 m væk med {rcs} og {back}: derfra flyver I hver det skib, jeres egen kerbal sidder i. Flyv hjem som efter det første kredsløb.</DockingHome>
   <Station>En lille rumstation</Station>
   <StationWhat>En rumstation bliver i kredsløb, og I kan besøge den, så tit I vil.</StationWhat>
   <StationWho>Den ene flyver stationen op. Den anden følger efter med det færdige skib fra "To skibe dokker".</StationWho>
   <StationInOrbit>En rumstation i kredsløb</StationInOrbit>
-  <StationInOrbitHow>Tag det færdige skib og flyv det op i et kredsløb cirka 100 km oppe. Det har ingen faldskærme, for det bliver deroppe.</StationInOrbitHow>
+  <StationInOrbitHow>Tag det færdige skib og flyv det op i et kredsløb cirka 100 km oppe. Det har ingen faldskærme, for det bliver deroppe. Den, der fløj det op, bliver om bord.</StationInOrbitHow>
   <DockToStation>Et skib dokker til den</DockToStation>
   <DockToStationHow>Det andet skib lader et sæde være tomt og dokker foran på stationen, som I har prøvet før.</DockToStationHow>
   <StationTogether>Begge om bord på stationen</StationTogether>
   <StationTogetherHow>Så snart de to skibe er ét, er I begge om bord. Der er plads til fire i kabinerne.</StationTogetherHow>
-  <StationHome>Sæt jer begge over i det andet skib med Transfer. Tryk Undock ved dokkeporten og flyv hjem. Stationen bliver.</StationHome>
-  <Mun>Rundt om Mun</Mun>
-  <MunWhat>Mun er den nærmeste anden verden. I flyver rundt om den og ser bagsiden.</MunWhat>
-  <MunWho>Den ene flyver. Den anden planlægger vejen på kortet.</MunWho>
-  <MunTogether>Ved Mun med begge om bord</MunTogether>
-  <MunTogetherHow>Fra et kredsløb om Kerbin: åbn kortet med {4}, klik på jeres bane og tryk Add Maneuver. Træk i det grønne håndtag, til banen når ud til Mun, og flyt hele punktet, til I møder den. Brænd langs det blå mærke. I en karriere skal Mission Control og Tracking Station først bygges ud.</MunTogetherHow>
-  <OrbitMun>Et kredsløb om Mun</OrbitMun>
-  <OrbitMunHow>Når I er tættest på Mun, så vend motoren dén vej, I flyver, og brems, til banen lukker sig om den.</OrbitMunHow>
-  <MunHome>Brænd fremad, til banen fører tilbage til Kerbin med en Pe på 35 km. Smid tanken med {0}, før luften begynder, vend varmeskjoldet fremad, og tryk {0} for faldskærmene cirka 10 km over jorden.</MunHome>
+  <StationHome>Sæt jer begge over i det andet skib med Transfer. Tryk på Undock ved dokkeporten og flyv hjem. Stationen bliver.</StationHome>
   <MunLanding>Landing på Mun</MunLanding>
   <MunLandingWhat>Det store mål: to kerbaler går på Mun og kommer hjem igen.</MunLandingWhat>
   <MunLandingWho>Den ene lander. Den anden læser højden og farten højt. Bagefter går I begge ud.</MunLandingWho>
   <LandOnMunTogether>Land med begge om bord</LandOnMunTogether>
-  <LandOnMunTogetherHow>Fra et kredsløb om Mun bremser I mod dén vej, I flyver. {7} folder benene ud. {2} og {3} tænder og slukker motoren. Sæt jer langsommere end 3 m/s.</LandOnMunTogetherHow>
+  <LandOnMunTogetherHow>Fra et kredsløb om Mun vender I motoren dén vej, I flyver, og bremser. {legs} folder benene ud. Sæt skibet ned med højst 3 m/s.</LandOnMunTogetherHow>
   <WalkOnMun>Gå på Mun</WalkOnMun>
-  <WalkOnMunHow>Klik på stigen med højre museknap og tryk Extend Ladder. Tryk så EVA ved billedet af jeres kerbal. {6} tænder jetpacken.</WalkOnMunHow>
+  <WalkOnMunHow>Klik på stigen med højre museknap og tryk på Extend Ladder. Tryk så på EVA ved billedet af jeres kerbal. {jetpack} tænder jetpacken.</WalkOnMunHow>
   <FlagOnMun>Plant et flag</FlagOnMun>
-  <FlagOnMunHow>Stå stille, klik på jeres egen kerbal med højre museknap og tryk Plant Flag.</FlagOnMunHow>
-  <MunLandingHome>Gå ind med {8}. Start, læn jer mod øst og flyv op i et kredsløb, og så hjem som efter turen rundt om Mun.</MunLandingHome>
+  <FlagOnMunHow>Stå stille, klik på jeres egen kerbal med højre museknap og tryk på Plant Flag.</FlagOnMunHow>
+  <MunLandingHome>Gå ind med {board}. Let, og vip skibet mod øst. Flyv op i et kredsløb, og så hjem som efter turen rundt om Mun.</MunLandingHome>
   <ComeHome>Godt hjem</ComeHome>
-  <GrasshopperAbout>To kapsler, en lille raket og to faldskærme. Det flyver nogle kilometer op og kommer blødt ned.</GrasshopperAbout>
+  <GrasshopperAbout>To kapsler med instrumenter, en lille raket og to faldskærme. Det flyver nogle kilometer op og kommer blødt ned.</GrasshopperAbout>
   <SkylarkAbout>To kapsler med varmeskjold og én motor, der kan slukkes. Det når rummet og har brændstof til overs.</SkylarkAbout>
   <SwiftAbout>To kapsler med varmeskjold på to trin og to små hjælperaketter. Det når et kredsløb og har brændstof til vejen hjem.</SwiftAbout>
-  <GannetAbout>Som Swift, med dokkeport foran, små styreraketter (RCS), solpaneler og stærkere hjælperaketter.</GannetAbout>
+  <GannetAbout>Som Swift, med dokkeport foran, små styreraketter (RCS) og stærkere hjælperaketter.</GannetAbout>
   <NestAbout>En rumstation med dokkeport, to kabiner og solpaneler. Der er plads til fem kerbaler. Den kan ikke lande.</NestAbout>
   <StorkAbout>To kapsler med varmeskjold på tre trin og fire hjælperaketter. Det flyver rundt om Mun og hjem.</StorkAbout>
   <CraneAbout>En kapsel til tre med landingsben og stige. Det lander på Mun, letter igen og flyver hjem.</CraneAbout>

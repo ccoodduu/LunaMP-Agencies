@@ -11,7 +11,7 @@ namespace LmpClient.Windows.Logbook
     /// </summary>
     internal static class MissionsPage
     {
-        private static GUIStyle _titleStyle, _doneTitleStyle, _doneStyle, _howStyle, _missingStyle;
+        private static GUIStyle _titleStyle, _doneTitleStyle, _doneStyle, _howStyle, _missingStyle, _boxTitleStyle, _boxStyle;
         private static Vector2 _scroll;
 
         /// <summary>
@@ -29,6 +29,8 @@ namespace LmpClient.Windows.Logbook
             _doneTitleStyle = new GUIStyle(_titleStyle) { fontStyle = FontStyle.Normal, normal = { textColor = XKCDColors.KSPNeutralUIGrey } };
             _doneStyle = new GUIStyle(skin.label) { normal = { textColor = XKCDColors.KSPNeutralUIGrey } };
             _howStyle = new GUIStyle(skin.label) { wordWrap = true, padding = new RectOffset(24, 4, 0, 6) };
+            _boxTitleStyle = new GUIStyle(skin.label) { fontStyle = FontStyle.Bold };
+            _boxStyle = new GUIStyle(skin.label) { wordWrap = true };
             _missingStyle = new GUIStyle(skin.label) { wordWrap = true, normal = { textColor = XKCDColors.KSPNotSoGoodOrange } };
         }
 
@@ -57,7 +59,11 @@ namespace LmpClient.Windows.Logbook
         {
             GUILayout.Label(Text.WhatFor(mission.Id));
             GUILayout.Label(Text.WhoDoes(mission.Id));
-            if (mission.ReadyShip != null) DrawShip(mission.ReadyShip);
+            if (mission.ReadyShip != null)
+            {
+                DrawFlying();
+                DrawShip(mission.ReadyShip);
+            }
             for (var i = 0; i < FirstMissions.Steps(mission); i++) DrawStep(mission, i);
             GUILayout.Space(8);
         }
@@ -65,14 +71,25 @@ namespace LmpClient.Windows.Logbook
         private static void DrawStep(FirstMission mission, int step)
         {
             var done = Missions.Find(mission, step);
-            var name = Text.Of(mission.Steps[step].Deed);
-            if (done == null && mission.Steps[step].Deed == Deed.FirstScience) name += $": {Missions.Science}";
+            var name = Text.Of(mission.Steps[step]);
+            if (done == null && Missions.Science(mission) is string science && mission.Steps[step].Deed == Deed.Science) name += $": {science}";
             GUILayout.BeginHorizontal();
             if (GUILayout.Toggle(done != null, string.Empty, GUILayout.ExpandWidth(false)) != (done != null)) Missions.Set(mission, step, done == null);
             GUILayout.Label(done == null ? name : string.Format(Text.DoneBy, name, done.Players, KSPUtil.PrintDateCompact(done.Time, false)), done == null ? GUI.skin.label : _doneStyle,
                 GUILayout.ExpandWidth(true));
             GUILayout.EndHorizontal();
             if (done == null) GUILayout.Label(FirstMissions.How(mission, step), _howStyle);
+        }
+
+        /// <summary>
+        /// The keys that every flight needs, in one place
+        /// </summary>
+        private static void DrawFlying()
+        {
+            GUILayout.BeginVertical(GUI.skin.box);
+            GUILayout.Label(Text.HowToFly, _boxTitleStyle);
+            GUILayout.Label(MissionKeys.Fill(Text.HowToFlyText), _boxStyle);
+            GUILayout.EndVertical();
         }
 
         private static void DrawShip(string ship)

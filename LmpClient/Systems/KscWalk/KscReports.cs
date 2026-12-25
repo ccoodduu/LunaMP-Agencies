@@ -14,9 +14,10 @@ namespace LmpClient.Systems.KscWalk
             if (!kerbal || !kerbal.isEVA || kerbal != FlightGlobals.ActiveVessel || !kerbal.LandedOrSplashed || VesselCommon.IsSpectating || !KscWalkSystem.IsNearLaunchPad(kerbal)) return;
 
             var subject = ResearchAndDevelopment.Instance ? ResearchAndDevelopment.GetSubjectByID(report.subjectID) : null;
-            if (subject == null) return;
-            experiment.DumpData(report);
+            // Nobody takes it where Research and Development is destroyed.
+            if (subject == null || PSystemSetup.Instance.GetSpaceCenterFacility("RnD").GetFacilityDamage() >= 100f) return;
             ResearchAndDevelopment.Instance.SubmitScienceData(report.dataAmount, report.scienceValueRatio, subject, 1f, kerbal.protoVessel);
+            experiment.DumpData(report);
         }
     }
 }

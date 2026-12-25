@@ -176,7 +176,7 @@ namespace LmpCommonTest
             var book = new MissionBook();
             Assert.IsTrue(book.Set(MissionId.Orbit, 1, true, "Ann", 5));
             Assert.IsFalse(book.Set(MissionId.Orbit, 1, true, "Bob", 6));
-            Assert.IsFalse(book.Set(MissionId.Orbit, 2, true, "Ann", 6), "there is no such step");
+            Assert.IsFalse(book.Set(MissionId.Orbit, 3, true, "Ann", 6), "there is no such step");
             Assert.IsFalse(book.Set((MissionId)99, 0, true, "Ann", 6));
             Assert.AreEqual("Orbit 1 Ann 5", string.Join(", ", book.Ticks().Select(t => $"{t.Mission} {t.Step} {t.Players} {t.Time}")));
             Assert.IsTrue(book.Set(MissionId.Orbit, 1, false, "Bob", 7));

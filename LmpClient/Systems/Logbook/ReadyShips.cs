@@ -19,6 +19,9 @@ namespace LmpClient.Systems.Logbook
     {
         private const float SecondsBetweenLooks = 3;
 
+        /// <summary>The files do not change while the game runs.</summary>
+        private static readonly Dictionary<string, ConfigNode> Crafts = new Dictionary<string, ConfigNode>();
+
         private static string _ship;
         private static string _missing;
         private static float _lookedAt;
@@ -39,11 +42,14 @@ namespace LmpClient.Systems.Logbook
                 return;
             }
 
-            craft.SetValue("description", Text.About(ship), true);
-            var path = Path.Combine(Application.temporaryCachePath, $"{ship}.craft");
-            craft.Save(path);
             Homecoming.SaveUnfinishedCraft();
-            LunaLog.Log($"[LMP]: Takes the ready ship {ship}");
+            var name = FreeName(ship);
+            craft = craft.CreateCopy();
+            craft.SetValue("ship", name);
+            craft.SetValue("description", Text.About(ship), true);
+            var path = Path.Combine(Application.temporaryCachePath, $"{name}.craft");
+            craft.Save(path);
+            LunaLog.Log($"[LMP]: Takes the ready ship {ship} as {name}");
             if (HighLogic.LoadedSceneIsEditor && EditorDriver.editorFacility == EditorFacility.VAB)
             {
                 EditorLogic.LoadShipFromFile(path);
@@ -52,6 +58,18 @@ namespace LmpClient.Systems.Logbook
 
             KscBuildingScreens.Close(KscBuildingSystem.Singleton.Current);
             TradeClient.EnterEditor(path, "VAB");
+        }
+
+        /// <summary>
+        /// Saving or launching it must not overwrite a craft of the player.
+        /// </summary>
+        private static string FreeName(string ship)
+        {
+            var folders = new[] { EditorFacility.VAB, EditorFacility.SPH }.Select(f => ShipConstruction.GetShipsPathFor(HighLogic.SaveFolder, f)).ToArray();
+            bool IsTaken(string name) => folders.Any(f => File.Exists($"{f}{name}.craft") || File.Exists($"{f}{string.Format(LocalizationContainer.GoBackText.UnfinishedName, name)}.craft"));
+            var free = ship;
+            for (var number = 2; IsTaken(free); number++) free = $"{ship} {number}";
+            return free;
         }
 
         /// <summary>
@@ -72,15 +90,29 @@ namespace LmpClient.Systems.Logbook
         private static IEnumerable<AvailablePart> Parts(ConfigNode craft) => craft.GetNodes("PART").Select(n => n.GetValue("part"))
             .Select(name => PartLoader.getPartInfoByName(name.Substring(0, name.LastIndexOf('_')))).Where(p => p != null);
 
-        private static ConfigNode Load(string ship) => ConfigNode.Load(CommonUtil.CombinePaths(MainSystem.KspPath, "GameData", "LunaMultiplayer", "ReadyShips", $"{ship}.craft"));
+        private static ConfigNode Load(string ship)
+        {
+            if (Crafts.TryGetValue(ship, out var craft)) return craft;
+            craft = ConfigNode.Load(CommonUtil.CombinePaths(MainSystem.KspPath, "GameData", "LunaMultiplayer", "ReadyShips", $"{ship}.craft"));
+            if (craft != null) Crafts[ship] = craft;
+            return craft;
+        }
 
         private static IEnumerable<string> FindMissing(string ship, ConfigNode craft)
         {
             var nodes = craft.GetNodes("PART");
             var parts = Parts(craft).ToArray();
 
-            var technologies = parts.Where(p => !ResearchAndDevelopment.PartTechAvailable(p)).Select(p => p.TechRequired).Distinct().Select(ResearchAndDevelopment.GetTechnologyTitle).ToArray();
-            if (technologies.Length > 0) yield return string.Format(Text.MissingTechnologies, string.Join(", ", technologies), FirstScience.Missing(ship).ToString("0.#"));
+            var technologies = ShipScience.IsNeeded ? ShipScience.Missing(ship) : new List<ProtoRDNode>();
+            if (technologies.Count > 0)
+            {
+                yield return string.Format(Text.MissingTechnologies, string.Join(", ", technologies.Select(t => ResearchAndDevelopment.GetTechnologyTitle(t.tech.techID)).ToArray()),
+                    technologies.Sum(ShipScience.Cost).ToString("0.#"));
+                var dearest = technologies.Max(ShipScience.Cost);
+                if (dearest > GameVariables.Instance.GetScienceCostLimit(ScenarioUpgradeableFacilities.GetFacilityLevel(SpaceCenterFacility.ResearchAndDevelopment)))
+                    yield return string.Format(Text.MissingResearch, dearest.ToString("0.#"));
+            }
+
             var unpaid = parts.Where(p => ResearchAndDevelopment.PartTechAvailable(p) && !ResearchAndDevelopment.PartModelPurchased(p)).Select(p => p.title).Distinct().ToArray();
             if (unpaid.Length > 0) yield return string.Format(Text.MissingParts, string.Join(", ", unpaid));
 

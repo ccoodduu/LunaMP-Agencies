@@ -60,6 +60,7 @@ def boosters(tank, name, count, height, hangs, ignite, drop, decoupler="radialDe
 
 def grasshopper(craft):
     upper, lower = pods(craft)
+    without_monopropellant(upper, lower)
     instruments(upper, lower)
     # It has to leave: with a rocket below them the pods fall with the nose first and 480 m/s.
     booster = lower.under("Decoupler.1", 1).under("solidBooster.sm.v2", 2)

@@ -398,7 +398,8 @@
     <Compile Include="Systems\Logbook\LogbookMessageSender.cs" />
     <Compile Include="Systems\Logbook\LogbookSystem.cs" />
     <Compile Include="Systems\Logbook\FirstMissions.cs" />
-    <Compile Include="Systems\Logbook\FirstScience.cs" />
+    <Compile Include="Systems\Logbook\ShipScience.cs" />
+    <Compile Include="Systems\Logbook\MissionKeys.cs" />
     <Compile Include="Systems\Logbook\ReadyShips.cs" />
     <Compile Include="Windows\Logbook\LogbookWindow.cs" />
     <Compile Include="Windows\Logbook\MissionsPage.cs" />

@@ -1,6 +1,8 @@
 using LmpClient.Base;
 using LmpClient.Localization;
 using LmpClient.Localization.Structures;
+using LmpClient.Systems.Agency;
+using LmpClient.Systems.SettingsSys;
 using LmpCommon.Missions;
 using System;
 using System.Collections.Generic;
@@ -14,7 +16,8 @@ namespace LmpClient.Systems.Logbook
     public class FirstMissions : SubSystem<LogbookSystem>
     {
         private Dictionary<MissionId, Dictionary<int, MissionTick>> _ticks;
-        private bool _hasScience;
+        private readonly Dictionary<MissionId, string> _science = new Dictionary<MissionId, string>();
+        private readonly HashSet<MissionId> _tooLittle = new HashSet<MissionId>();
 
         private static FirstMissionText Text => LocalizationContainer.FirstMissionText;
 
@@ -26,12 +29,12 @@ namespace LmpClient.Systems.Logbook
         /// <summary>
         /// How many steps the mission has in this game
         /// </summary>
-        public static int Steps(FirstMission mission) => mission.StepsIn(FirstScience.IsNeeded);
+        public static int Steps(FirstMission mission) => mission.StepsIn(ShipScience.IsNeeded);
 
         /// <summary>
-        /// The science for the first ship as "12 of 20", or null
+        /// The science for the next ship as "12 of 20", or null
         /// </summary>
-        public string Science { get; private set; }
+        public string Science(FirstMission mission) => _science.TryGetValue(mission.Id, out var science) ? science : null;
 
         public int Done(FirstMission mission) => _ticks != null && _ticks.TryGetValue(mission.Id, out var steps) ? steps.Keys.Count(s => s < Steps(mission)) : 0;
 
@@ -44,24 +47,26 @@ namespace LmpClient.Systems.Logbook
         internal void Clear()
         {
             _ticks = null;
-            _hasScience = false;
-            Science = null;
+            _science.Clear();
+            _tooLittle.Clear();
         }
 
         /// <summary>
-        /// Ticks the step off when there is enough, once: a player can untick it again.
+        /// Ticks a step off in the moment when the science gets enough. So a step that a player has unticked stays so, also after joining again.
         /// </summary>
         internal void LookAtScience()
         {
-            if (_ticks == null || !FirstScience.IsNeeded) return;
+            if (_ticks == null || !ShipScience.IsNeeded) return;
 
-            var mission = FirstMission.Of(MissionId.Walk);
-            var step = Array.FindIndex(mission.Steps, s => s.Deed == Deed.FirstScience);
-            FirstScience.Look(FirstMission.Of(MissionId.Hop).ReadyShip, out var has, out var needs);
-            Science = string.Format(Text.Progress, has.ToString("0.#"), needs.ToString("0.#"));
-            var hadScience = _hasScience;
-            _hasScience = has >= needs;
-            if (_hasScience && !hadScience && Find(mission, step) == null) Set(mission, step, true);
+            foreach (var mission in FirstMission.All)
+            {
+                var step = Array.FindIndex(mission.Steps, s => s.NextShip != null);
+                if (step < 0 || Find(mission, step) != null || !ShipScience.Look(mission.Steps[step].NextShip, out var has, out var needs)) continue;
+
+                _science[mission.Id] = string.Format(Text.Progress, has.ToString("0.#"), needs.ToString("0.#"));
+                if (has < needs) _tooLittle.Add(mission.Id);
+                else if (_tooLittle.Remove(mission.Id)) Set(mission, step, true);
+            }
         }
 
         /// <summary>
@@ -77,7 +82,7 @@ namespace LmpClient.Systems.Logbook
             {
                 var mission = FirstMission.Of(tick.Mission);
                 LunaScreenMsg.PostScreenMessage(string.Format(Done(mission) == Steps(mission) ? Text.MissionDone : Text.StepDone,
-                    Text.Of(mission.Id), Text.Of(mission.Steps[tick.Step].Deed), Done(mission), Steps(mission)), 10f, ScreenMessageStyle.UPPER_CENTER);
+                    Text.Of(mission.Id), Text.Of(mission.Steps[tick.Step]), Done(mission), Steps(mission)), 10f, ScreenMessageStyle.UPPER_CENTER);
             }
         }
 
@@ -86,14 +91,13 @@ namespace LmpClient.Systems.Logbook
         /// </summary>
         public static string How(FirstMission mission, int step)
         {
-            var keys = mission.Id == MissionId.Walk
-                ? new[] { GameSettings.EVA_forward, GameSettings.EVA_left, GameSettings.EVA_back, GameSettings.EVA_right, GameSettings.WHEEL_THROTTLE_UP }
-                : new[]
-                {
-                    GameSettings.LAUNCH_STAGES, GameSettings.SAS_TOGGLE, GameSettings.THROTTLE_FULL, GameSettings.THROTTLE_CUTOFF, GameSettings.MAP_VIEW_TOGGLE,
-                    GameSettings.YAW_RIGHT, GameSettings.RCS_TOGGLE, GameSettings.LANDING_GEAR, GameSettings.EVA_Board
-                };
-            return string.Format(Text.How(mission, mission.Steps[step]), keys.Select(k => (object)k.name).ToArray());
+            var text = MissionKeys.Fill(Text.How(mission, mission.Steps[step]));
+            return mission.Id == MissionId.Walk && mission.Steps[step].Deed == Deed.Science && SharesPlaces ? $"{text} {Text.PlacesOfOthers}" : text;
         }
+
+        /// <summary>
+        /// Several agencies with science of their own, but what one has found out is known to all of them
+        /// </summary>
+        private static bool SharesPlaces => !SettingsSystem.ServerSettings.AgencyExperimentsPerAgency && AgencySystem.Singleton.KnownAgencies.Values.Count(a => a.MemberUniqueIds.Length > 0) > 1;
     }
 }

@@ -8330,56 +8330,69 @@ def first_walk(games):
         ticked(games, "Walk", "BothOnFoot", "DriveTogether")
 
 
+def reports_from_foot(game):
+    """The kerbal makes an EVA report where it stands, and the player keeps it. Answers the place and the science that it brought."""
+    had = game.send("reports")
+    game.send("evareport")
+    wait("the report is there", 10, lambda: game.send("reports")["asks"], game)
+    time.sleep(2)
+    if game.send("reports")["science"] != had["science"]:
+        raise AssertionError("the report counts before the player has kept it")
+    game.send("keepreport")
+    time.sleep(3)
+    now = game.send("reports")
+    if now["carries"] or not now["canReport"]:
+        raise AssertionError(f"{game.name} cannot go on: {now}")
+    return had["place"], round(now["science"] - had["science"], 2)
+
+
 def first_science(games):
     """In a career both walk from building to building and report what they see. Each report counts at once and for both, until there is enough science for the
-    first ready ship. Needs --preset sharedbase."""
+    first ready ship. A place where one of them was brings the other one nothing, also after a change of the scene. Needs --preset sharedbase."""
+    walker, friend = games
     forget_missions(games)
     walk_from_space_center(games)
-    places = {}
-    buildings = list(OPENS_WINDOW) + list(SCENES)
-    before = games[0].send("missions")["science"]
-    for number, building in enumerate([None, *buildings]):
-        game = games[number % 2]
+
+    def reports_at(game, building):
         if building:
             go_to_door(game, building)
             time.sleep(1)
         else:
             stand_up(game, active(game)["id"], 0)
-        had = game.send("reports")
-        game.send("evareport")
-        wait("the report is there", 10, lambda: game.send("reports")["asks"], game)
-        time.sleep(2)
-        if game.send("reports")["science"] != had["science"]:
-            raise AssertionError("the report counts before the player has kept it")
-        game.send("keepreport")
-        wait(f"{had['place']} brings science", 10, lambda: game.send("reports")["science"] > had["science"], game)
-        now = game.send("reports")
-        places[had["place"]] = round(now["science"] - had["science"], 2)
-        if now["carries"] or not now["canReport"]:
-            raise AssertionError(f"{game.name} cannot go on: {now}")
+        place, brought = reports_from_foot(game)
         wait("both have the science", 10, lambda: len({other.send("reports")["science"] for other in games}) == 1)
-        wait("the page shows it to both", 10, lambda: all(other.send("missions")["science"] not in (before, None) for other in games))
-        before = game.send("missions")["science"]
-        print(f"     {game.name} at {had['place']}: +{places[had['place']]}, {before}", flush=True)
-    ticked(games, "Walk", "FirstScience")
-    # A second report from the same place brings nothing.
-    game, had = games[0], games[0].send("reports")["science"]
-    game.send("evareport")
-    wait("the report is there", 10, lambda: game.send("reports")["asks"], game)
-    game.send("keepreport")
-    time.sleep(5)
-    if abs(game.send("reports")["science"] - had) > 0.01:
-        raise AssertionError(f"the same place counts twice: {had} became {game.send('reports')}")
+        time.sleep(3)
+        counts = {other.send("missions")["science"]["Walk"] for other in games}
+        print(f"     {game.name} at {place}: +{brought}, {' and '.join(counts)}", flush=True)
+        if len(counts) != 1:
+            raise AssertionError("the page does not show the same to both")
+        return brought
+
+    *buildings, last = [None, *OPENS_WINDOW, *SCENES]
+    for number, building in enumerate(buildings):
+        if not reports_at(games[number % 2], building):
+            raise AssertionError(f"{building} brings nothing")
+    # KSP makes a new list of the experiments in every scene, and the news of the other player has to get into that one.
+    to_space_center(friend)
+    friend.send("walk")
+    friend.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+    if not reports_at(walker, last):
+        raise AssertionError(f"{last} brings nothing")
+    ticked(games, "Walk", "Science")
+    go_to_door(friend, last)
+    time.sleep(1)
+    place, brought = reports_from_foot(friend)
+    if brought:
+        raise AssertionError(f"{place} brings {brought} for {friend.name} once more")
     # It is really enough: one of them researches what the first ship needs, and then nothing is missing for either of them.
-    print(f"     {game.send('missions')['missing']['Grasshopper']}", flush=True)
-    go_in(game, "Research")
-    is_inside(game, "Research")
-    print(f"     {game.name} researches {game.send('studyfor', 'earned', 'Decoupler.1', 'parachuteRadial')}, and {game.send('careerofall')['science']} science is left", flush=True)
-    game.send("leavebuilding")
+    print(f"     {walker.send('missions')['missing']['Grasshopper']}", flush=True)
+    go_in(walker, "Research")
+    is_inside(walker, "Research")
+    print(f"     {walker.name} researches {walker.send('studyfor', 'earned', 'Decoupler.1', 'parachuteRadial')}, and {walker.send('careerofall')['science']} science is left", flush=True)
+    walker.send("leavebuilding")
     for player in games:
         wait(f"{player.name} can take the first ship", 20, lambda: player.send("missions")["missing"]["Grasshopper"] is None, player)
-        if player.send("missions")["next"] != "Walk" or not player.send("missions")["science"].startswith("20 of"):
-            raise AssertionError(f"the science that is spent does not count any more: {player.send('missions')}")
+        wait("what was spent counts for the next ship too", 10, lambda: player.send("missions")["science"]["Hop"] == "21.2 of 45", player)
 
 
 def makes_experiments(game, key):
@@ -8429,7 +8442,9 @@ def first_career(games, mission="Hop"):
         if mission != "Space":
             makes_experiments(pilot, 2)
         time.sleep(3)
-        recovers(games)
+        pilot.send("recover")
+        pilot.until("space center", 90, in_space_center)
+        to_space_center(friend)
         time.sleep(10)
         after = pilot.send("reports")
         print(f"     {before} science before, {aloft - before:.1f} from milestones on the way up, {after['science'] - before:.1f} in all", flush=True)
