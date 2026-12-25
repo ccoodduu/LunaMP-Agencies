@@ -1207,7 +1207,7 @@ class Play:
             game.send("keepcrew", "false")
 
 
-PAYS = {"launch", "rollout", "hire", "revert", "back", "crash", "sink"}  # KSP also takes a fine for a contract that failed
+PAYS = {"launch", "rollout", "bring", "hire", "revert", "back", "crash", "sink"}  # KSP also takes a fine for a contract that failed
 
 
 def compare(one, other):
