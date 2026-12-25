@@ -673,12 +673,21 @@ def looks_the_same(owner, watcher, kerbal, what, **expected):
 
 
 def same_place(owner, watcher, kerbal):
-    """Taking a picture stops the game of the watcher for seconds, and then it goes through all positions it missed."""
+    """Taking a picture stops the game of the watcher for seconds, and then it goes through all positions it missed. The ground itself is not
+    equally high in two games, because KSP rounds the place of the planet, and what counts is that the kerbal stands on it in both."""
     started = time.time()
+
+    def grounds():
+        return [game.send("ground", kerbal) for game in (owner, watcher)]
 
     def same():
         mine, theirs = see(owner, kerbal), see(watcher, kerbal)
-        return meters(mine, theirs) < 0.1 and abs(mine["alt"] - theirs["alt"]) < 0.1
+        if meters(mine, theirs) >= 0.1:
+            return False
+        if abs(mine["alt"] - theirs["alt"]) < 0.1:
+            return True
+        mine, theirs = grounds()
+        return mine["ground"] is not None and mine["ground"] == theirs["ground"] and abs(mine["above"] - theirs["above"]) < 0.1
 
     try:
         wait("both see the kerbal at the same place", 60, same, watcher)
@@ -687,6 +696,10 @@ def same_place(owner, watcher, kerbal):
         raise TimeoutError(f"{error}: {seen}") from None
     if time.time() - started > 5:
         print(f"     {watcher.name} saw the kerbal at the right place after {time.time() - started:.0f} s")
+    mine, theirs = grounds()
+    if mine["ground"] is not None and mine["ground"] == theirs["ground"]:
+        height = theirs["drawn"] - theirs["above"] - (mine["drawn"] - mine["above"])
+        print(f"     the ground is {height:+.2f} m higher in {watcher.name}'s game, and the kerbal is {theirs['above'] - mine['above']:+.2f} m higher above it")
 
 
 def movements(game, kerbal):
