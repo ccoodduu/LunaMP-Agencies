@@ -19,7 +19,8 @@ SITES = {"LaunchPad": [(-0.0972, -74.5577)], "Runway": [(-0.0486, -74.7245), (-0
 STANDS = {"PRELAUNCH", "LANDED", "SPLASHED"}
 SAFE_TO_LEAVE = STANDS | {"ORBITING", "ESCAPING"}
 FAULTS_UNTIL_THE_END = 4
-EXPECTED_EXCEPTIONS = ("XmlTypeConvertorAttribute", "LmpBrokenMod")  # in every game, and in the mod that is broken on purpose
+# In every game, in the mod that is broken on purpose, and when a game still sends to a server that just started again
+EXPECTED_EXCEPTIONS = ("XmlTypeConvertorAttribute", "LmpBrokenMod", "Dropping incoming UnconnectedData")
 TOO_MANY_EXCEPTIONS = 20  # KSP throws some of its own. In every frame they are a fault, and those from LMP always
 
 kit = None  # the module gametest
@@ -299,12 +300,19 @@ def _(view, dice):
 
 @move(4, upsets=lambda view, args: {view.own})
 def sink(play, me, meters):
-    """Up into the air and down on the parachutes."""
-    own = kit.active(me)["id"]
+    """Up into the air and down on the parachutes. Some craft are too heavy for them."""
+    own, crew = kit.active(me)["id"], kit.active(me)["crew"]
     me.send("sink", meters)
     time.sleep(3)
-    kit.wait("the craft has landed", 120, lambda: own not in (seen := kit.vessels(me)) or seen[own]["situation"] in STANDS and seen[own]["srfSpeed"] < 1, me)
-    return Effect(changed=[own])
+
+    def broken(seen):
+        return own not in seen or seen[own]["dead"]
+
+    kit.wait("the craft has landed", 120, lambda: broken(seen := kit.vessels(me)) or seen[own]["situation"] in STANDS and seen[own]["srfSpeed"] < 1, me)
+    if not broken(kit.vessels(me)):
+        return Effect(changed=[own])
+    kit.to_space_center(me)
+    return Effect(gone=[own], lost=crew)
 
 
 @options(sink)
