@@ -263,9 +263,26 @@ namespace LmpTestHarness
             _verbs["quit"] = _ => { Application.Quit(); return null; };
 
             // On a CPU one frame takes seconds. The game itself keeps its speed when only screenshots are drawn.
-            if (OnlyScreenshots) UnityEngine.Rendering.OnDemandRendering.renderFrameInterval = int.MaxValue;
+            if (OnlyScreenshots)
+            {
+                UnityEngine.Rendering.OnDemandRendering.renderFrameInterval = int.MaxValue;
+                GameEvents.onLevelWasLoaded.Add(_ => StartCoroutine(DrawFirstFrame()));
+            }
 
             new HarmonyLib.Harmony("LmpTestHarness").PatchAll(typeof(Harness).Assembly);
+        }
+
+        /// <summary>
+        /// KSP begins every scene with the highest level of all buildings, and corrects that at the end of the first frame that is drawn. Without
+        /// one, a rocket stood on a launch pad that sank by 5 m as soon as a picture was taken.
+        /// </summary>
+        private static System.Collections.IEnumerator DrawFirstFrame()
+        {
+            if (OnlyWindows.AreDrawn) yield break;
+            UnityEngine.Rendering.OnDemandRendering.renderFrameInterval = 1;
+            yield return new WaitForEndOfFrame();
+            yield return new WaitForEndOfFrame();
+            if (!OnlyWindows.AreDrawn) UnityEngine.Rendering.OnDemandRendering.renderFrameInterval = int.MaxValue;
         }
 
         public void FixedUpdate() => MotionRecorder.Record();

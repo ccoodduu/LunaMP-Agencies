@@ -8878,6 +8878,61 @@ def typing_and_clicks(games):
         raise AssertionError("; ".join(wrong))
 
 
+def warp_on_the_ground(games):
+    """Two rockets stand on the launch pad and the runway while their players warp for a short time, with fast and with slow pictures, and one of the
+    games hangs for some seconds at the beginning, in the middle or at the end. Both rockets stay where they stand, for both players."""
+    first, second = games
+    meters = math.pi / 180 * 600000
+
+    def on_the_ground():
+        launch(first, "VAB/Jumping Flea.craft", "Runway")
+        launch(second, "VAB/Jumping Flea.craft", "LaunchPad")
+        time.sleep(5)
+        second.shot("ground", whole_screen=True)  # the first whole frame, and the launch pad must not sink in it
+        return [active(game)["id"] for game in games], [vessels(game) for game in games]
+
+    def moved(now, start):
+        """Meters along the ground and upwards"""
+        return round(math.hypot(now["lat"] - start["lat"], now["lon"] - start["lon"]) * meters), round(now["alt"] - start["alt"])
+
+    rockets, before = on_the_ground()
+    wrong = []
+    cases = [("fast pictures", 0, None), ("slow pictures", 40, None)] + [(when, 0, game) for when in ("beginning", "middle", "end") for game in games]
+    for case, milliseconds, hangs in cases:
+        other = first if hangs is second else second
+        for game in games:
+            game.send("slow", milliseconds)
+        first.send("rate", 4)
+        wait("B is asked to warp", 10, lambda: second.send("clock")["state"] == "Proposed", second)
+        second.send("rate", 1)
+        if case == "beginning":
+            hangs.send("hang", 6)
+        wait("the warp begins", 10, lambda: other.send("clock")["state"] == "Warping", other)
+        time.sleep(0.75)
+        if case == "middle":
+            hangs.send("hang", 6)
+        time.sleep(0.75)
+        other.send("rate", 0)
+        if case == "end":
+            hangs.send("hang", 6)
+        far = {}
+        until = time.time() + 12
+        while time.time() < until:
+            for game, start in zip(games, before):
+                for rocket, name in zip(rockets, ("A's rocket", "B's rocket")):
+                    if rocket in (there := vessels(game)):
+                        far.setdefault(f"{name} for {game.name}", set()).add(moved(there[rocket], start[rocket]))
+        for game in games:
+            game.send("slow", 0)
+        worst = {who: max(places, key=lambda place: max(map(abs, place))) for who, places in far.items()}
+        print(f"     {case}{f', {hangs.name} hangs' if hangs else ''}: meters along the ground and upwards {worst}, rate {[game.send('clock')['rate'] for game in games]}", flush=True)
+        if len(worst) < 4 or any(abs(place) > 2 for pair in worst.values() for place in pair):
+            wrong.append((case, hangs and hangs.name, worst))
+            rockets, before = on_the_ground()
+    if wrong:
+        raise AssertionError(f"rockets moved while they warped on the ground: {wrong}")
+
+
 @in_new_universe
 def launch_together(games):
     """A and B click on launch at the same moment, and KSP gives both the same kerbal. One of them gets another kerbal. When only one is left at
@@ -9293,8 +9348,8 @@ SCENARIOS = {f.__name__: f for f in (
     stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, start_parts, career_lasts, random_play,
     random_three, random_career, kk_ground, kk_base, kk_parked, kk_pad_in_use, kk_missing, kk_career, kk_own_base, kk_edited,
     typing_and_clicks, other_mods, speed_alone, speed_station, speed_ground, speed_three, speed_hundred, speed_voice, speed_windows, garbage,
-    ladder_end,
-    fly_along, fly_along_home, come_aboard, three_fly_along, fly_along_apart, build_and_fly, fly_along_waits, fly_along_left, three_watch)}
+    ladder_end, fly_along, fly_along_home, come_aboard, three_fly_along, fly_along_apart, build_and_fly, fly_along_waits,
+    fly_along_left, three_watch, warp_on_the_ground)}
 
 
 def scenario(name):
