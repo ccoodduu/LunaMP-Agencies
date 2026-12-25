@@ -89,6 +89,7 @@ namespace LmpTestHarness
             _verbs["approach"] = VesselCommands.Approach;
             _verbs["undock"] = VesselCommands.Undock;
             _verbs["retreat"] = VesselCommands.Retreat;
+            _verbs["ahead"] = VesselCommands.Ahead;
             _verbs["sink"] = VesselCommands.Sink;
             _verbs["crash"] = VesselCommands.Crash;
             _verbs["distance"] = VesselCommands.Distance;
@@ -103,7 +104,7 @@ namespace LmpTestHarness
             _verbs["arm"] = _ => ClawCommands.Arm();
             _verbs["lineupclaw"] = ClawCommands.LineUp;
             _verbs["grab"] = ClawCommands.Grab;
-            _verbs["release"] = _ => ClawCommands.Release();
+            _verbs["release"] = ClawCommands.Release;
             _verbs["transfer"] = VesselCommands.Transfer;
             _verbs["fly"] = VesselCommands.Fly;
             _verbs["toggle"] = VesselCommands.Toggle;

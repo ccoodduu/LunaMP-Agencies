@@ -10,6 +10,9 @@ to show a message. `LmpCommon/Time/PlaybackClock.cs` follows the messages instea
   slowly, and the speed of the playback follows the speed of the other game, so nobody sees the changes.
 - **Skipped time.** When LMP sets the clock of a player nothing moves in the time it skips. Positions are therefore shown by a
   *progress* without these times. The clock turns it into the game time for everything else.
+- **When the clock is set.** In space our own loaded ships move to where their orbits have them then, and all loaded ships are on rails for
+  ten steps of the physics. For ten steps after a split, a docking or a lost part the clock is not set, because KSP does not have the new
+  orbits yet and would put both halves into the same place.
 - **What follows it.** Positions in the air and on the ground, control inputs, poses, and what happens to a craft: decoupling,
   undocking, fairings, action groups, parts, resources and names (`VesselPositionSystem.IsDue`). What happens to a craft that just split
   off waits for that split. A new version of a craft still waits for our own clock, and for the splits that come before it.
