@@ -75,7 +75,7 @@ public class ServerPresetsTest
         Assert.IsFalse(await RecruitReachesAsync(a, b, token), "Each agency has its own kerbals");
         await AssertKerbalsDoNotCollideAsync(a, b, token);
         Assert.IsFalse(await ContractReachesAsync(a, b, token), "Each agency has its own contracts");
-        Assert.AreEqual(!rivals, await ExperimentReachesAsync(a, b, server.Port, token), "Only rivals repeat each other's experiments");
+        Assert.IsFalse(await ExperimentReachesAsync(a, b, server.Port, token), "Each agency can do every experiment itself");
         b.RequestSettings();
         var settings = await b.WaitForAsync<SettingsSnapshot>(_ => true, token);
         Assert.IsFalse(settings.ClaimLaunchSites);
