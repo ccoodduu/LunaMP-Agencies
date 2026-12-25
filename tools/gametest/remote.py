@@ -193,6 +193,8 @@ def newest_version(until):
 
 def expected_seconds(arguments):
     """A generous guess at how long a run takes. `--rounds` repeats all scenarios after the first."""
+    if "compare" in arguments:  # several runs in one request
+        return 60 * RUN_LIMIT
     scenarios, rounds, option = 0, 1, None
     for argument in arguments:
         if option:
