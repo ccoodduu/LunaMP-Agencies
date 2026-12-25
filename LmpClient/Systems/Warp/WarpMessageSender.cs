@@ -33,9 +33,6 @@ namespace LmpClient.Systems.Warp
             SendMessage(msgData);
         }
 
-        /// <summary>
-        /// Sent directly, as the order counts
-        /// </summary>
         public void SendSharedClockRequest(SharedClockAction action, int id, double rate, double target, bool physics)
         {
             var msgData = NetworkMain.CliMsgFactory.CreateNewMessageData<SharedClockRequestMsgData>();
@@ -45,7 +42,7 @@ namespace LmpClient.Systems.Warp
             msgData.Target = target;
             msgData.Physics = physics;
 
-            NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<WarpCliMsg>(msgData));
+            SendMessage(msgData);
         }
 
         /// <summary>

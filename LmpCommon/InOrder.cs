@@ -11,7 +11,14 @@ namespace LmpCommon
     /// </summary>
     public class InOrder<T>
     {
-        private readonly ConcurrentQueue<T> _waiting = new ConcurrentQueue<T>();
+        private struct Entry
+        {
+            public T Item;
+            /// <summary>Somebody waits until everything before this entry is handled. Then there is no item.</summary>
+            public ManualResetEventSlim Reached;
+        }
+
+        private readonly ConcurrentQueue<Entry> _waiting = new ConcurrentQueue<Entry>();
         private readonly Action<T> _handle;
         private readonly Action<Exception> _failed;
         private int _isBusy;
@@ -24,24 +31,48 @@ namespace LmpCommon
 
         public void Add(T item)
         {
-            _waiting.Enqueue(item);
+            _waiting.Enqueue(new Entry { Item = item });
+            Start();
+        }
+
+        /// <summary>
+        /// Returns when everything is handled that was added before. Never call it while an item is handled
+        /// </summary>
+        public void WaitForAll()
+        {
+            if (_waiting.IsEmpty && Volatile.Read(ref _isBusy) == 0) return;
+
+            var reached = new ManualResetEventSlim();
+            _waiting.Enqueue(new Entry { Reached = reached });
+            Start();
+            reached.Wait();
+        }
+
+        /// <summary>Forgets what is not handled yet.</summary>
+        public void Clear()
+        {
+            while (_waiting.TryDequeue(out var entry)) entry.Reached?.Set();
+        }
+
+        private void Start()
+        {
             if (Interlocked.Exchange(ref _isBusy, 1) == 0) Task.Run(HandleWaiting);
         }
 
         private void HandleWaiting()
         {
-            do
+            try
             {
-                try
-                {
-                    while (_waiting.TryDequeue(out var item)) Handle(item);
-                }
-                finally
-                {
-                    // Also when the thread is aborted or the error cannot be told: then the next item starts a new one.
-                    Interlocked.Exchange(ref _isBusy, 0);
-                }
-            } while (!_waiting.IsEmpty && Interlocked.Exchange(ref _isBusy, 1) == 0);
+                while (_waiting.TryDequeue(out var entry))
+                    if (entry.Reached != null) entry.Reached.Set();
+                    else Handle(entry.Item);
+            }
+            finally
+            {
+                // Also when the thread is aborted. Without this nothing would ever be handled again.
+                Interlocked.Exchange(ref _isBusy, 0);
+                if (!_waiting.IsEmpty) Start();
+            }
         }
 
         private void Handle(T item)

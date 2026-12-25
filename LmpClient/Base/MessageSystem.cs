@@ -50,6 +50,8 @@ namespace LmpClient.Base
             //Clear the message queue on disabling
             if (ProcessMessagesInUnityThread)
                 MessageHandler.IncomingMessages = new ConcurrentQueue<IServerMessageBase>();
+            else
+                _outsideOfUnity.Clear();
         }
 
         protected override void OnEnabled()
@@ -67,6 +69,12 @@ namespace LmpClient.Base
         /// </summary>
         protected void ReadAndHandleAllReceivedMessages()
         {
+            if (!ProcessMessagesInUnityThread)
+            {
+                _outsideOfUnity.WaitForAll();
+                return;
+            }
+
             while (MessageHandler.IncomingMessages.TryDequeue(out var msg))
             {
                 HandleMessage(msg);
