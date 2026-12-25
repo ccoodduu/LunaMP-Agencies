@@ -11,7 +11,7 @@ namespace LmpTestHarness
     /// </summary>
     internal static class Autopilot
     {
-        private enum Task { None, Ascend, Circle, Slow, Fall, Land }
+        private enum Task { None, Ascend, Circle, Raise, Slow, Fall, Land }
 
         private static Task _task;
         private static string _then;
@@ -33,7 +33,7 @@ namespace LmpTestHarness
         private static CelestialBody Body => Ship.mainBody;
 
         /// <summary>
-        /// up &lt;km&gt; [&lt;keep burning&gt;] | orbit &lt;km&gt; | home &lt;periapsis in km&gt; [&lt;hands off&gt;] | fall [&lt;km for the parachute&gt;|handsoff] | land | dropto &lt;stage&gt; | still | stop
+        /// up &lt;km&gt; [&lt;keep burning&gt;] | orbit &lt;km&gt; | raise &lt;km&gt; | home &lt;periapsis in km&gt; [&lt;hands off&gt;] | fall [&lt;km for the parachute&gt;|handsoff] | land | dropto &lt;stage&gt; | still | stop
         /// </summary>
         public static object Run(string[] args)
         {
@@ -59,6 +59,9 @@ namespace LmpTestHarness
                     Throttle(1);
                     Hold(Ship.transform.up);
                     if (Ship.situation == Vessel.Situations.PRELAUNCH) NextStage("launch");
+                    break;
+                case "raise":
+                    _task = Task.Raise;
                     break;
                 case "home":
                     _steersHome = args.Length < 3;
@@ -102,6 +105,7 @@ namespace LmpTestHarness
                 ["maxHeat"] = Math.Round(_maxHeat, 2), ["hottest"] = _hottest, ["maxOff"] = Math.Round(_maxOff), ["touchedAt"] = _touchedAt == null ? (object)null : Math.Round(_touchedAt.Value, 1), ["slowAt"] = _slowAt == null ? (object)null : Math.Round(_slowAt.Value), ["parts"] = ship.parts.Count,
                 ["airAt"] = Body.atmosphere && orbit.PeA < Body.atmosphereDepth && orbit.ApA > Body.atmosphereDepth
                     ? orbit.GetNextTimeOfRadius(Planetarium.GetUniversalTime(), Body.Radius + Body.atmosphereDepth) : (object)null,
+                ["topAt"] = Planetarium.GetUniversalTime() + orbit.timeToAp,
                 ["upright"] = Math.Round(Vector3.Dot(ship.ReferenceTransform.up, ship.upAxis), 2), ["throttle"] = Math.Round(FlightInputHandler.state.mainThrottle, 2),
                 ["crew"] = ship.GetVesselCrew().Select(k => k.name).ToList(),
             };
@@ -129,6 +133,7 @@ namespace LmpTestHarness
             {
                 case Task.Ascend: Ascend(); break;
                 case Task.Circle: Circle(); break;
+                case Task.Raise: Raise(); break;
                 case Task.Slow: Slow(); break;
                 case Task.Fall: Fall(); break;
                 case Task.Land: Land(); break;
@@ -226,6 +231,17 @@ namespace LmpTestHarness
             }
 
             if (burning || isTime && Facing(Direction(90 - nose)) < 10) Throttle(orbit.PeA > safe - 20000 ? 0.4f : 1);
+        }
+
+        /// <summary>
+        /// Burns forwards until the highest point of the orbit is so high
+        /// </summary>
+        private static void Raise()
+        {
+            Hold(Ship.obt_velocity.normalized);
+            StageWhenEmpty();
+            if (Facing(Ship.obt_velocity.normalized) < 5) Throttle(1);
+            if (Ship.orbit.ApA >= _target || OutOfFuel) Stop($"higher: Ap {Ship.orbit.ApA / 1000:0} km, Pe {Ship.orbit.PeA / 1000:0} km, {Left()}");
         }
 
         private static void Slow()

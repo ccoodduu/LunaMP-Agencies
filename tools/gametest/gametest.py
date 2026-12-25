@@ -7960,18 +7960,22 @@ def recovers(games):
     kerbals_are(games, [], 40)
 
 
-def warps_to_the_air(games):
-    """Everybody aboard agrees to warp until the ship comes back into the air."""
+def warps_to(games, when):
+    """Everybody aboard agrees to warp until half a minute before that time."""
     pilot, *others = games
-    there = pilot.send("flown")["airAt"]
-    if there is None or there - pilot.send("clock")["ut"] < 60:
+    if when is None or when - pilot.send("clock")["ut"] < 60:
         return
-    pilot.send("warpto", there - 30)
+    pilot.send("warpto", when - 30)
     for other in others:
         wait(f"{other.name} is asked", 10, lambda: other.send("clock")["state"] == "Proposed", other)
         other.send("rate", 1)
-    wait("the ship is above the air", 180, lambda: pilot.send("clock")["ut"] > there - 45 and pilot.send("clock")["rate"] == 1, pilot)
+    wait("the warp is over", 180, lambda: pilot.send("clock")["ut"] > when - 45 and pilot.send("clock")["rate"] == 1, pilot)
     time.sleep(3)
+
+
+def warps_to_the_air(games):
+    """Until the ship comes back into the air."""
+    warps_to(games, games[0].send("flown")["airAt"])
 
 
 def ready_numbers(games):
@@ -8371,6 +8375,61 @@ def first_science(games):
         wait(f"{player.name} can take the first ship", 20, lambda: player.send("missions")["missing"]["Grasshopper"] is None, player)
         if player.send("missions")["next"] != "Walk" or not player.send("missions")["science"].startswith("20 of"):
             raise AssertionError(f"the science that is spent does not count any more: {player.send('missions')}")
+
+
+def makes_experiments(game, key):
+    """The player presses one of the number keys and keeps every report."""
+    game.send("presskey", key)
+    wait(f"the reports of the key {key}", 15, lambda: game.send("reports")["pages"], game)
+    time.sleep(2)
+    now = game.send("reports")
+    game.send("keepreport")
+    print(f"     key {key} at {now['where']}: {now['pages']} reports", flush=True)
+
+
+def first_career(games, mission="Hop"):
+    """What a flight of a first mission brings in a young career when both do as the page says, and nothing else. Its name carries the mission: first_career-Space.
+    Needs --preset sharedbase."""
+    pilot, friend = games
+    ship, *_ = {"Hop": ("Grasshopper", 25), "Space": ("Skylark", 63), "Orbit": ("Swift", 45)}[mission]
+    before = pilot.send("reports")["science"]
+    with safety_bubble(games, 100):
+        boards(games, ship)
+        if mission == "Hop":
+            flies(pilot, "up", 5, seconds=120)
+            makes_experiments(pilot, 1)
+        elif mission == "Space":
+            pilot.send("autopilot", "up", 80)
+            wait("the ship is 25 km high", 300, lambda: pilot.send("flown")["height"] > 25000, pilot)
+            makes_experiments(pilot, 1)
+            flown(pilot, ["up"], 300)
+            makes_experiments(pilot, 2)
+        else:
+            flies(pilot, "orbit", 80, seconds=TO_ORBIT)
+            flies(pilot, "raise", 260, seconds=300)
+            warps_to(games, pilot.send("flown")["topAt"])
+            wait("the ship is 250 km high", 120, lambda: pilot.send("flown")["height"] > 251000, pilot)
+            makes_experiments(pilot, 1)
+        aloft = pilot.send("reports")["science"]
+        if mission == "Orbit":
+            pilot.send("autopilot", "home", 30)
+            wait("the ship falls", 300, lambda: pilot.send("flown")["task"] != "Slow", pilot)
+            time.sleep(5)
+            warps_to_the_air(games)
+            state = flown(pilot, ["home"], 900)
+            if state["touchedAt"] > SOFT:
+                raise AssertionError(f"touched down with {state['touchedAt']} m/s")
+        else:
+            lands(pilot, "fall")
+        if mission != "Space":
+            makes_experiments(pilot, 2)
+        time.sleep(3)
+        recovers(games)
+        time.sleep(10)
+        after = pilot.send("reports")
+        print(f"     {before} science before, {aloft - before:.1f} from milestones on the way up, {after['science'] - before:.1f} in all", flush=True)
+        for subject in after["subjects"]:
+            print(f"       {subject}", flush=True)
 
 
 def mission_pages(games):
@@ -10440,7 +10499,7 @@ SCENARIOS = {f.__name__: f for f in (
     ladder_end, report, report_without_the_other, report_while_typing,
     fly_along, fly_along_home, come_aboard, three_fly_along, fly_along_apart, build_and_fly, fly_along_waits,
     fly_along_left, three_watch, warp_on_the_ground, upgrade_under_rocket, goback_before_upgrade,
-    ready_numbers, ready_cubes, ready_fall, ready_hop, ready_try, ready_lift, ready_lift_far, first_walk, first_science, first_missions, first_mistakes,
+    ready_numbers, ready_cubes, ready_fall, ready_hop, ready_try, ready_lift, ready_lift_far, first_walk, first_science, first_career, first_missions, first_mistakes,
     first_orbit, first_station, first_mun, first_mun_landing, mission_pages)}
 
 

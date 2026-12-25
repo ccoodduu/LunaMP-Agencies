@@ -38,13 +38,24 @@ namespace LmpTestHarness
             var state = new Dictionary<string, object> { ["science"] = ResearchAndDevelopment.Instance ? Math.Round(ResearchAndDevelopment.Instance.Science, 2) : (object)null };
             state["subjects"] = ResearchAndDevelopment.GetSubjects()?.Select(s => $"{s.id} {s.science}").ToList();
             state["recovered"] = Listener.Seen.ToList();
-            if (!HighLogic.LoadedSceneIsFlight || FlightGlobals.ActiveVessel?.isEVA != true) return state;
-            var kerbal = FlightGlobals.ActiveVessel;
+            var kerbal = HighLogic.LoadedSceneIsFlight ? FlightGlobals.ActiveVessel : null;
+            if (!kerbal) return state;
+            state["where"] = $"{ScienceUtil.GetExperimentSituation(kerbal)} {kerbal.mainBody.name} {ScienceUtil.GetExperimentBiome(kerbal.mainBody, kerbal.latitude, kerbal.longitude)}";
+            state["pages"] = ExperimentsResultDialog.Instance ? ExperimentsResultDialog.Instance.pages.Count : 0;
             state["place"] = string.IsNullOrEmpty(kerbal.landedAt) ? ScienceUtil.GetExperimentBiome(kerbal.mainBody, kerbal.latitude, kerbal.longitude) : Vessel.GetLandedAtString(kerbal.landedAt);
-            state["canReport"] = Report.Events["DeployExperiment"].active && Report.Events["DeployExperiment"].guiActive;
+            if (kerbal.isEVA) state["canReport"] = Report.Events["DeployExperiment"].active && Report.Events["DeployExperiment"].guiActive;
             state["carries"] = kerbal.FindPartModulesImplementing<IScienceDataContainer>().SelectMany(c => c.GetData().Select(d => $"{c.GetType().Name} {d.subjectID} {d.dataAmount}")).ToList();
             state["asks"] = ExperimentsResultDialog.Instance != null;
             return state;
+        }
+
+        /// <summary>
+        /// One of the number keys for what is on a ship
+        /// </summary>
+        public static object PressKey(string[] args)
+        {
+            FlightGlobals.ActiveVessel.ActionGroups.ToggleGroup((KSPActionGroup)Enum.Parse(typeof(KSPActionGroup), $"Custom0{args[0]}"));
+            return null;
         }
 
         /// <summary>
@@ -58,12 +69,11 @@ namespace LmpTestHarness
         }
 
         /// <summary>
-        /// The button Keep of the window with the report
+        /// The button Keep of the window with the reports, for each of them
         /// </summary>
         public static object Keep()
         {
-            var page = ExperimentsResultDialog.Instance.currentPage;
-            page.OnKeepData(page.pageData);
+            foreach (var page in ExperimentsResultDialog.Instance.pages.ToArray()) page.OnKeepData(page.pageData);
             ExperimentsResultDialog.Instance.Dismiss();
             return null;
         }

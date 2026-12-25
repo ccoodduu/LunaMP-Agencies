@@ -2,7 +2,7 @@ ship = Gannet
 version = 1.12.5
 description = 
 type = VAB
-size = 4.112,18.35381,2.898268
+size = 4.112,18.35381,3.036746
 steamPublishedFileId = 0
 persistentId = 0
 rot = 0,0,0,1
@@ -562,8 +562,8 @@ PART
 	link = RCSBlock.v2_4290000768
 	link = radialRCSTank_4290000832
 	link = radialRCSTank_4290000896
-	link = solarPanels5_4290000960
-	link = solarPanels5_4290001024
+	link = batteryPack_4290000960
+	link = batteryPack_4290001024
 	link = fuelTank_4290001088
 	attN = top,Decoupler.1_4290000448_0|0.981725|0
 	attN = bottom,fuelTank_4290001088_0|-0.9125|0
@@ -909,12 +909,54 @@ PART
 }
 PART
 {
-	part = solarPanels5_4290000960
+	part = batteryPack_4290000960
 	partName = Part
 	persistentId = 0
 	pos = 3.827021e-17,12.57382,-0.625
 	attPos = 0,0,0
 	attPos0 = 3.827021e-17,0.3,-0.625
+	rot = 0,1,0,6.123234e-17
+	attRot = 0,0,0,1
+	attRot0 = 0,1,0,6.123234e-17
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Grandparent
+	rigidAttachment = False
+	istg = 1
+	resPri = 0
+	dstg = 1
+	sidx = -1
+	sqor = -1
+	sepI = 1
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = batteryPack_4290001024
+	srfN = srfAttach,fuelTank_4290000512
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+	MODULE
+	{
+		name = ModuleCargoPart
+		isEnabled = True
+	}
+}
+PART
+{
+	part = batteryPack_4290001024
+	partName = Part
+	persistentId = 0
+	pos = -1.148106e-16,12.57382,0.625
+	attPos = 0,0,0
+	attPos0 = -1.148106e-16,0.3,0.625
 	rot = 0,1.224647e-16,0,-1
 	attRot = 0,0,0,1
 	attRot0 = 0,1.224647e-16,0,-1
@@ -932,7 +974,7 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = solarPanels5_4290001024
+	sym = batteryPack_4290000960
 	srfN = srfAttach,fuelTank_4290000512
 	EVENTS
 	{
@@ -942,58 +984,6 @@ PART
 	}
 	PARTDATA
 	{
-	}
-	MODULE
-	{
-		name = ModuleDeployableSolarPanel
-		isEnabled = True
-	}
-	MODULE
-	{
-		name = ModuleCargoPart
-		isEnabled = True
-	}
-}
-PART
-{
-	part = solarPanels5_4290001024
-	partName = Part
-	persistentId = 0
-	pos = -1.148106e-16,12.57382,0.625
-	attPos = 0,0,0
-	attPos0 = -1.148106e-16,0.3,0.625
-	rot = 0,-1,0,-1.83697e-16
-	attRot = 0,0,0,1
-	attRot0 = 0,-1,0,-1.83697e-16
-	mir = 1,1,1
-	symMethod = Radial
-	autostrutMode = Grandparent
-	rigidAttachment = False
-	istg = 1
-	resPri = 0
-	dstg = 1
-	sidx = -1
-	sqor = -1
-	sepI = 1
-	attm = 1
-	modCost = 0
-	modMass = 0
-	modSize = 0,0,0
-	sym = solarPanels5_4290000960
-	srfN = srfAttach,fuelTank_4290000512
-	EVENTS
-	{
-	}
-	ACTIONS
-	{
-	}
-	PARTDATA
-	{
-	}
-	MODULE
-	{
-		name = ModuleDeployableSolarPanel
-		isEnabled = True
 	}
 	MODULE
 	{
@@ -1410,10 +1400,10 @@ PART
 	modMass = 0
 	modSize = 0,0,0
 	link = liquidEngine2.v2_4290001600
-	link = R8winglet_4290001664
-	link = R8winglet_4290001728
-	link = R8winglet_4290001792
-	link = R8winglet_4290001856
+	link = winglet_4290001664
+	link = winglet_4290001728
+	link = winglet_4290001792
+	link = winglet_4290001856
 	attN = top,fuelTank_4290001472_0|0.981725|0
 	attN = bottom,liquidEngine2.v2_4290001600_0|-0.9125|0
 	EVENTS
@@ -1524,12 +1514,12 @@ PART
 }
 PART
 {
-	part = R8winglet_4290001664
+	part = winglet_4290001664
 	partName = Part
 	persistentId = 0
-	pos = 0.8241338,-0.6962577,-0.8241338
+	pos = 0.8933728,-0.1478222,-0.8933728
 	attPos = 0,0,0
-	attPos0 = 0.8241338,-0.6747313,-0.8241338
+	attPos0 = 0.8933728,-0.1262958,-0.8933728
 	rot = 0,0.9238795,0,-0.3826834
 	attRot = 0,0,0,1
 	attRot0 = 0,0.9238795,0,-0.3826834
@@ -1547,9 +1537,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = R8winglet_4290001728
-	sym = R8winglet_4290001792
-	sym = R8winglet_4290001856
+	sym = winglet_4290001728
+	sym = winglet_4290001792
+	sym = winglet_4290001856
 	srfN = srfAttach,fuelTank_4290001536
 	EVENTS
 	{
@@ -1562,7 +1552,7 @@ PART
 	}
 	MODULE
 	{
-		name = ModuleControlSurface
+		name = ModuleLiftingSurface
 		isEnabled = True
 	}
 	MODULE
@@ -1573,12 +1563,12 @@ PART
 }
 PART
 {
-	part = R8winglet_4290001728
+	part = winglet_4290001728
 	partName = Part
 	persistentId = 0
-	pos = -0.8241338,-0.6962577,-0.8241338
+	pos = -0.8933728,-0.1478222,-0.8933728
 	attPos = 0,0,0
-	attPos0 = -0.8241338,-0.6747313,-0.8241338
+	attPos0 = -0.8933728,-0.1262958,-0.8933728
 	rot = 0,0.3826834,0,-0.9238795
 	attRot = 0,0,0,1
 	attRot0 = 0,0.3826834,0,-0.9238795
@@ -1596,9 +1586,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = R8winglet_4290001664
-	sym = R8winglet_4290001792
-	sym = R8winglet_4290001856
+	sym = winglet_4290001664
+	sym = winglet_4290001792
+	sym = winglet_4290001856
 	srfN = srfAttach,fuelTank_4290001536
 	EVENTS
 	{
@@ -1611,7 +1601,7 @@ PART
 	}
 	MODULE
 	{
-		name = ModuleControlSurface
+		name = ModuleLiftingSurface
 		isEnabled = True
 	}
 	MODULE
@@ -1622,12 +1612,12 @@ PART
 }
 PART
 {
-	part = R8winglet_4290001792
+	part = winglet_4290001792
 	partName = Part
 	persistentId = 0
-	pos = -0.8241338,-0.6962577,0.8241338
+	pos = -0.8933728,-0.1478222,0.8933728
 	attPos = 0,0,0
-	attPos0 = -0.8241338,-0.6747313,0.8241338
+	attPos0 = -0.8933728,-0.1262958,0.8933728
 	rot = 0,-0.3826834,0,-0.9238795
 	attRot = 0,0,0,1
 	attRot0 = 0,-0.3826834,0,-0.9238795
@@ -1645,9 +1635,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = R8winglet_4290001664
-	sym = R8winglet_4290001728
-	sym = R8winglet_4290001856
+	sym = winglet_4290001664
+	sym = winglet_4290001728
+	sym = winglet_4290001856
 	srfN = srfAttach,fuelTank_4290001536
 	EVENTS
 	{
@@ -1660,7 +1650,7 @@ PART
 	}
 	MODULE
 	{
-		name = ModuleControlSurface
+		name = ModuleLiftingSurface
 		isEnabled = True
 	}
 	MODULE
@@ -1671,12 +1661,12 @@ PART
 }
 PART
 {
-	part = R8winglet_4290001856
+	part = winglet_4290001856
 	partName = Part
 	persistentId = 0
-	pos = 0.8241338,-0.6962577,0.8241338
+	pos = 0.8933728,-0.1478222,0.8933728
 	attPos = 0,0,0
-	attPos0 = 0.8241338,-0.6747313,0.8241338
+	attPos0 = 0.8933728,-0.1262958,0.8933728
 	rot = 0,-0.9238795,0,-0.3826834
 	attRot = 0,0,0,1
 	attRot0 = 0,-0.9238795,0,-0.3826834
@@ -1694,9 +1684,9 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = R8winglet_4290001664
-	sym = R8winglet_4290001728
-	sym = R8winglet_4290001792
+	sym = winglet_4290001664
+	sym = winglet_4290001728
+	sym = winglet_4290001792
 	srfN = srfAttach,fuelTank_4290001536
 	EVENTS
 	{
@@ -1709,7 +1699,7 @@ PART
 	}
 	MODULE
 	{
-		name = ModuleControlSurface
+		name = ModuleLiftingSurface
 		isEnabled = True
 	}
 	MODULE

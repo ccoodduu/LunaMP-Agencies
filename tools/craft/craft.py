@@ -30,6 +30,7 @@ class Placed:
     def __init__(self, craft, part, parent, offset, rotation=(0.0, 0.0, 0.0, 1.0), stage=None, radial=False):
         self.craft, self.part, self.parent, self.offset, self.rotation, self.stage, self.radial = craft, part, parent, offset, rotation, stage, radial
         self.children, self.nodes, self.twins, self.fuel, self.names = [], {}, [], None, None
+        self.key = None  # the number key (KSP's custom action group) that makes the experiment of this part
         if parent:
             parent.children.append(self)
             self.at = [a + b for a, b in zip(parent.at, turn(parent.faces, offset))]
@@ -234,6 +235,8 @@ class Craft:
             for module in p.part.saved_modules:
                 # The log of trips is read without a look whether it is there.
                 settings = ["\t\tLog", "\t\t{", "\t\t\tflight = 0", "\t\t}"] if module == "ModuleTripLogger" else []
+                if module == "ModuleScienceExperiment" and p.key:
+                    settings = ["\t\tACTIONS", "\t\t{", "\t\t\tDeployAction", "\t\t\t{", f"\t\t\t\tactionGroup = Custom0{p.key}", "\t\t\t\twasActiveBeforePartWasAdjusted = False", "\t\t\t}", "\t\t}"]
                 lines += ["\tMODULE", "\t{", f"\t\tname = {module}", "\t\tisEnabled = True", *settings, "\t}"]
             if p.names:  # KSP takes the type of a vessel from here, and not from the head of the file
                 lines += ["\tVESSELNAMING", "\t{", f"\t\tname = {self.name}", f"\t\ttype = {p.names}", "\t\tpriority = 10", "\t}"]
