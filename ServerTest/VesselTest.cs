@@ -34,6 +34,14 @@ namespace ServerTest
         }
 
         [TestMethod]
+        public void APartThatTheVesselDoesNotHaveIsNull()
+        {
+            var vessel = new Vessel(File.ReadAllText(Path.Combine(XmlExamplePath, "99969baa-2618-49fa-a197-2c0c995ad3e0.txt")));
+
+            Assert.IsNull(vessel.GetPart(0));
+        }
+
+        [TestMethod]
         public void TestEditVessel()
         {
             var vessel = new Vessel(File.ReadAllText(Path.Combine(XmlExamplePath, "99969baa-2618-49fa-a197-2c0c995ad3e0.txt")));

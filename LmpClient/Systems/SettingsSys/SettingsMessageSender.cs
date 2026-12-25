@@ -17,7 +17,7 @@ namespace LmpClient.Systems.SettingsSys
 
         public void SendSettingsRequest()
         {
-            TaskFactory.StartNew(() => NetworkSender.QueueOutgoingMessage(NetworkMain.CliMsgFactory.CreateNew<SettingsCliMsg, SettingsRequestMsgData>()));
+            NetworkSender.QueueOutgoingMessage(NetworkMain.CliMsgFactory.CreateNew<SettingsCliMsg, SettingsRequestMsgData>());
         }
     }
 }

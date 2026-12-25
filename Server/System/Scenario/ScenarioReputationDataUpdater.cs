@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Threading.Tasks;
 
 namespace Server.System.Scenario
 {
@@ -10,7 +9,7 @@ namespace Server.System.Scenario
         /// </summary>
         public static void WriteReputationDataToFile(float reputationPoints)
         {
-            _ = Task.Run(() =>
+            Changes.Add("Reputation", () =>
             {
                 lock (Semaphore.GetOrAdd("Reputation", new object()))
                 {

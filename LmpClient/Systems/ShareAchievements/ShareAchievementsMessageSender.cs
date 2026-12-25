@@ -17,7 +17,7 @@ namespace LmpClient.Systems.ShareAchievements
     {
         public void SendMessage(IMessageData msg)
         {
-            TaskFactory.StartNew(() => NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<ShareProgressCliMsg>(msg)));
+            NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<ShareProgressCliMsg>(msg));
         }
 
         public void SendAchievementsMessage(ProgressNode achievement)

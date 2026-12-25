@@ -17,7 +17,7 @@ namespace LmpClient.Systems.Screenshot
 
         public void SendMessage(IMessageData msg)
         {
-            TaskFactory.StartNew(() => NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<ScreenshotCliMsg>(msg)));
+            NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<ScreenshotCliMsg>(msg));
         }
 
         public void SendScreenshot(byte[] data)

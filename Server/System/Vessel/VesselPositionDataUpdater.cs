@@ -3,8 +3,6 @@ using Server.Log;
 using System;
 using System.Collections.Concurrent;
 using System.Globalization;
-using System.Threading;
-using System.Threading.Tasks;
 
 namespace Server.System.Vessel
 {
@@ -41,7 +39,7 @@ namespace Server.System.Vessel
             {
                 LastPositionUpdateDictionary.AddOrUpdate(msgData.VesselId, DateTime.Now, (key, existingVal) => DateTime.Now);
 
-                ObserveBackgroundTask(Task.Run(() =>
+                Changes.Add(msgData.VesselId, () =>
                 {
                     lock (global::Server.Agency.AgencyVesselMap.TransactionGate)
                 lock (Semaphore.GetOrAdd(msgData.VesselId, new object()))
@@ -73,19 +71,8 @@ namespace Server.System.Vessel
                         vessel.Orbit.Update("REF", msgData.Orbit[7].ToString(CultureInfo.InvariantCulture));
                         vessel.Orbit.Update("body", msgData.BodyName);
                     }
-                }));
+                });
             }
-        }
-
-        private static void ObserveBackgroundTask(Task task)
-        {
-            if (task == null) return;
-
-            var ignored = task.ContinueWith(
-                t => LunaLog.Error($"Vessel position update task failed: {t.Exception}"),
-                CancellationToken.None,
-                TaskContinuationOptions.OnlyOnFaulted,
-                TaskScheduler.Default);
         }
 
         /// <summary>

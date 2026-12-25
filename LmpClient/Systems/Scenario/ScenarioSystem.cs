@@ -35,8 +35,11 @@ namespace LmpClient.Systems.Scenario
             }
         }
 
-        private static List<string> ScenarioName { get; } = new List<string>();
-        private static List<byte[]> ScenarioData { get; } = new List<byte[]>();
+        /// <summary>
+        /// The last state of a scenario has to be the last one that is sent
+        /// </summary>
+        private static readonly InOrder<Action> BeingSent = new InOrder<Action>(send => send(), e => LunaLog.LogError($"[LMP]: Could not send the scenario modules: {e}"));
+
         #endregion
 
         #region Base overrides
@@ -66,8 +69,6 @@ namespace LmpClient.Systems.Scenario
             ScenarioQueue = new ConcurrentQueue<ScenarioEntry>();
             AllScenarioTypesInAssemblies.Clear();
         }
-
-        private static readonly List<Tuple<string, ConfigNode>> ScenariosConfigNodes = new List<Tuple<string, ConfigNode>>();
 
         #endregion
 
@@ -120,8 +121,8 @@ namespace LmpClient.Systems.Scenario
                         return;
                     }
 
-                    ParseModulesToConfigNodes(loadedModules.Where(s => s != null));
-                    TaskFactory.StartNew(SendModulesConfigNodes);
+                    var configNodes = ParseModulesToConfigNodes(loadedModules.Where(s => s != null));
+                    BeingSent.Add(() => SendModulesConfigNodes(configNodes));
                 }
                 catch (Exception e)
                 {
@@ -164,7 +165,7 @@ namespace LmpClient.Systems.Scenario
 
                 var names = new List<string> { moduleName };
                 var dataList = new List<byte[]> { scenarioBytes };
-                TaskFactory.StartNew(() => MessageSender.SendScenarioModuleData(names, dataList));
+                BeingSent.Add(() => MessageSender.SendScenarioModuleData(names, dataList));
                 LunaLog.Log($"[LMP]: Sent immediate scenario for '{moduleName}' ({scenarioBytes.Length} bytes).");
             }
             catch (Exception e)
@@ -179,9 +180,9 @@ namespace LmpClient.Systems.Scenario
         /// This transforms the scenarioModule to a config node. We cannot do this in another thread as Lingoona 
         /// is called sometimes and that makes a hard crash
         /// </summary>
-        private static void ParseModulesToConfigNodes(IEnumerable<ScenarioModule> modules)
+        private static List<Tuple<string, ConfigNode>> ParseModulesToConfigNodes(IEnumerable<ScenarioModule> modules)
         {
-            ScenariosConfigNodes.Clear();
+            var configNodes = new List<Tuple<string, ConfigNode>>();
             foreach (var scenarioModule in modules)
             {
                 //Resolved before the work below so a failure can always name the module it happened on
@@ -199,7 +200,7 @@ namespace LmpClient.Systems.Scenario
                     var configNode = new ConfigNode();
                     scenarioModule.Save(configNode);
 
-                    ScenariosConfigNodes.Add(new Tuple<string, ConfigNode>(scenarioType, configNode));
+                    configNodes.Add(new Tuple<string, ConfigNode>(scenarioType, configNode));
                 }
                 catch (Exception e)
                 {
@@ -209,17 +210,19 @@ namespace LmpClient.Systems.Scenario
                         sb => sb.AppendLine($"  Failing scenario module: {scenarioType}"));
                 }
             }
+
+            return configNodes;
         }
 
         /// <summary>
         /// Sends the parsed config nodes to the server after doing basic checks
         /// </summary>
-        private void SendModulesConfigNodes()
+        private void SendModulesConfigNodes(List<Tuple<string, ConfigNode>> configNodes)
         {
-            ScenarioData.Clear();
-            ScenarioName.Clear();
+            var names = new List<string>();
+            var data = new List<byte[]>();
 
-            foreach (var scenarioConfigNode in ScenariosConfigNodes)
+            foreach (var scenarioConfigNode in configNodes)
             {
                 try
                 {
@@ -237,8 +240,8 @@ namespace LmpClient.Systems.Scenario
 
                     CheckData[scenarioConfigNode.Item1] = scenarioHash;
 
-                    ScenarioName.Add(scenarioConfigNode.Item1);
-                    ScenarioData.Add(scenarioBytes);
+                    names.Add(scenarioConfigNode.Item1);
+                    data.Add(scenarioBytes);
                 }
                 catch (Exception e)
                 {
@@ -249,11 +252,11 @@ namespace LmpClient.Systems.Scenario
                 }
             }
 
-            if (ScenarioName.Any())
+            if (names.Any())
             {
                 if (ScenarioSyncDiagnostics.Enabled)
-                    LunaLog.Log($"[LMP]: Sending {ScenarioName.Count} changed scenario(s) to the server: {string.Join(", ", ScenarioName.ToArray())}");
-                MessageSender.SendScenarioModuleData(ScenarioName, ScenarioData);
+                    LunaLog.Log($"[LMP]: Sending {names.Count} changed scenario(s) to the server: {string.Join(", ", names.ToArray())}");
+                MessageSender.SendScenarioModuleData(names, data);
             }
         }
 

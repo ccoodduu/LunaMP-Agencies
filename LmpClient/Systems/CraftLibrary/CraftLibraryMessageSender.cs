@@ -12,7 +12,7 @@ namespace LmpClient.Systems.CraftLibrary
     {
         public void SendMessage(IMessageData msg)
         {
-            TaskFactory.StartNew(() => NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<CraftLibraryCliMsg>(msg)));
+            NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<CraftLibraryCliMsg>(msg));
         }
 
         public void SendCraftMsg(CraftEntry craft)

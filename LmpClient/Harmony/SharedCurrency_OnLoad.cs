@@ -2,6 +2,8 @@ using HarmonyLib;
 using LmpClient.Systems.ShareFunds;
 using LmpClient.Systems.ShareReputation;
 using LmpClient.Systems.ShareScience;
+using LmpCommon.Enums;
+using System.Linq;
 
 // ReSharper disable All
 
@@ -20,6 +22,22 @@ namespace LmpClient.Harmony
     [HarmonyPatch(typeof(ResearchAndDevelopment), nameof(ResearchAndDevelopment.OnLoad))]
     public class ResearchAndDevelopment_OnLoad
     {
+        /// <summary>
+        /// KSP adds the parts that every career begins with, also those of mods, only while nothing is researched. The server does not know them,
+        /// so an agency would lose them with the first technology.
+        /// </summary>
+        [HarmonyPrefix]
+        private static void PrefixOnLoad(ResearchAndDevelopment __instance, ConfigNode node)
+        {
+            if (MainSystem.NetworkState < ClientState.Connected) return;
+
+            foreach (var known in node.GetNodes("Tech").Where(t => t.GetValue("id") == "start"))
+                node.RemoveNode(known);
+            var start = Traverse.Create(__instance).Method("getInitialTech").GetValue<ConfigNode>();
+            start.AddValue("cost", 0);
+            node.AddNode(start);
+        }
+
         [HarmonyPostfix]
         private static void PostfixOnLoad(ref float ___science) => ___science = ShareScienceSystem.Singleton.Loaded(___science);
     }

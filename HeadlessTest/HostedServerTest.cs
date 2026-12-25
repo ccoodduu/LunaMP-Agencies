@@ -56,7 +56,7 @@ public sealed class HostedServerTest
             Assert.AreNotEqual(0, Directory.GetFiles(universe).Length, "it saves before it ends");
 
             var again = Start("third");
-            Assert.AreEqual("third", (await FindReady(folder)).Start);
+            await FindReady(folder, "third");
             folder.AskToStop("third");
             await again.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20));
         }
@@ -76,10 +76,13 @@ public sealed class HostedServerTest
 
     private static (string, int, bool) Describe(RunningServer server) => (server.Game, server.Port, server.Ready);
 
-    private static async Task<RunningServer> FindReady(ServerFolder folder)
+    /// <summary>
+    /// For a moment the folder still says what the server before it wrote. So a game waits for the start that it asked for, see HostSystem.
+    /// </summary>
+    private static async Task<RunningServer> FindReady(ServerFolder folder, string start = null)
     {
         for (var i = 0; i < 300; i++, await Task.Delay(100))
-            if (folder.Find() is { Ready: true } server) return server;
+            if (folder.Find() is { Ready: true } server && (start == null || server.Start == start)) return server;
         throw new TimeoutException("The server is not ready: " + string.Join(Environment.NewLine, folder.FatalLines(20, DateTime.MinValue)));
     }
 

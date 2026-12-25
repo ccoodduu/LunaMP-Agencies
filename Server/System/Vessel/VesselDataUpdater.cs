@@ -23,11 +23,12 @@ namespace Server.System.Vessel
         /// </summary>
         private static readonly ConcurrentDictionary<Guid, object> Semaphore = new ConcurrentDictionary<Guid, object>();
 
+        private static readonly ChangesInOrder<Guid> Changes = new ChangesInOrder<Guid>("a vessel");
+
         /// <summary>
-        /// Counts the received definitions, and which one of each vessel is stored
+        /// Counts the received definitions
         /// </summary>
         private static long _received;
-        private static readonly ConcurrentDictionary<Guid, long> Stored = new ConcurrentDictionary<Guid, long>();
         private static readonly ConcurrentDictionary<long, Task> BeingStored = new ConcurrentDictionary<long, Task>();
 
         #endregion
@@ -52,6 +53,12 @@ namespace Server.System.Vessel
         /// Ends when all vessels are stored that were received so far
         /// </summary>
         public static Task ReceivedAreStoredAsync() => Task.WhenAll(BeingStored.Values.Select(storing => storing.ContinueWith(_ => { })));
+
+        /// <summary>Returns when everything about this vessel is stored that came before</summary>
+        internal static bool WaitForChanges(Guid vesselId) => Changes.WaitForAll(vesselId);
+
+        /// <summary>The same for all vessels. False when it takes too long</summary>
+        internal static bool WaitForChanges(TimeSpan limit) => Changes.WaitForAll(limit);
 
         /// <summary>
         /// Raw updates a vessel in the dictionary and takes care of the locking in case we received another vessel message type
@@ -92,10 +99,6 @@ namespace Server.System.Vessel
                     // non-permanent removal hits can come back.
                     if (!isNewVessel && !VesselStoreSystem.VesselExists(vesselId)) return;
 
-                    // These tasks run at the same time, and a later one can be ready first.
-                    if (Stored.TryGetValue(vesselId, out var stored) && stored > order) return;
-                    Stored[vesselId] = order;
-
                     KeepFlightPlan(vesselId, vessel);
                     VesselStoreSystem.CurrentVessels.AddOrUpdate(vesselId, vessel, (key, existingVal) => vessel);
                     CouplingSystem.VesselStored(vesselId, vessel);
@@ -104,8 +107,7 @@ namespace Server.System.Vessel
             });
             BeingStored[order] = storing;
             storing.ContinueWith(_ => BeingStored.TryRemove(order, out var _), TaskScheduler.Default);
-            storing.Start(TaskScheduler.Default);
-            return storing;
+            return Changes.Add(vesselId, storing);
         }
     }
 }

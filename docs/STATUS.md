@@ -2,6 +2,22 @@
 
 Newest first. One entry per work session.
 
+## 2026-12-25 — build 102
+
+Build 102 replaces 101 a few hours later, because the players could have met the first of these faults on their first evening.
+
+- When a rocket flew out of another player's sight and started its next engine, that player was thrown off the server. KSP destroys the parts of a vessel out of
+  sight, but its saved state still leads to them. Found while the ready ships of the first missions flew (`stages_out_of_sight`, fails on 101). Also, one change of another
+  player's vessel that fails is logged and skipped now, and does not end the connection.
+- After its first technology and joining again an agency of its own had lost the parts that every career begins with (`start_parts`, fails on 101). Only the common
+  agency of `sharedbase` kept them. Careers that were stored without them are repaired. Where parts cost money, the start parts of a mod that comes later are free.
+- Messages are sent, handled and stored in the order in which they were made. Each was a task of its own before, and two that came right after each
+  other could change places, in both games and on the server; probably as old as LunaMultiplayer. `news_in_order`: 134 of 500 came late before, none now.
+- Another player's walking kerbal could be reported dead, once in about 25 long random plays. One rule says now which game decides about a vessel
+  (`outside_alone`, `falls_alone`). Why KSP saw the kerbal below the ground is not known; the harness writes it down the next time.
+- The others did not hear of a lost part when KSP saved the game right after it (`lost_part`, fails on 101).
+- All scenarios ran at 80 ms ping, a part of them on commits of this branch before the last fixes. The zips passed `connect host stages_out_of_sight sharedbase host_updates`.
+
 ## 2026-12-25 — after the first version
 
 - Build 101 was given to the players as zips, without a release. What comes from here on is for the next build. All scenarios ran once more on its code at 80 ms

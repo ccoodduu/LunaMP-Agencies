@@ -30,8 +30,23 @@ namespace LmpTestHarness
             return null;
         }
 
+        private static readonly ConcurrentQueue<(DateTime Due, IServerMessageBase Message)> LateLocks = new ConcurrentQueue<(DateTime, IServerMessageBase)>();
+        private static double _locksLate;
+
+        /// <summary>
+        /// latelocks &lt;seconds&gt;: who has which lock arrives that much later. It comes on another channel than the vessels, so it can.
+        /// </summary>
+        public static object SlowLocks(string[] args) => _locksLate = double.Parse(args[0], System.Globalization.CultureInfo.InvariantCulture);
+
         public static void Update()
         {
+            while (LateLocks.TryPeek(out var late) && DateTime.UtcNow > late.Due && LateLocks.TryDequeue(out late))
+            {
+                _passes = true;
+                AccessTools.Method(typeof(NetworkReceiver), "QueueMessageToSystem").Invoke(null, new object[] { late.Message });
+                _passes = false;
+            }
+
             if (!BehindCoupling.IsEmpty && DateTime.UtcNow > _lineIsFree)
             {
                 Debug.Log($"[Harness]: passes on {BehindCoupling.Count} messages");
@@ -61,6 +76,11 @@ namespace LmpTestHarness
         private static bool Prefix(IServerMessageBase msg)
         {
             if (_passes) return true;
+            if (msg.MessageType == ServerMessageType.Lock && (_locksLate > 0 || !LateLocks.IsEmpty))
+            {
+                LateLocks.Enqueue((DateTime.UtcNow.AddSeconds(_locksLate), msg));
+                return false;
+            }
             if (_couplingsLate > 0 && msg.Data is VesselCoupleMsgData && BehindCoupling.IsEmpty) _lineIsFree = DateTime.UtcNow.AddSeconds(_couplingsLate);
             if ((_couplingsLate > 0 || !BehindCoupling.IsEmpty) && msg.MessageType == ServerMessageType.Vessel && msg.NetDeliveryMethod == NetDeliveryMethod.ReliableOrdered)
             {
