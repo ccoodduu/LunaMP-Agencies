@@ -51,7 +51,8 @@ last member leaves a group, its base is free.
 
 They can join and play. At a base they see the craft of the others, but not the buildings, so a craft may stand a little above the ground or in it. They
 cannot fly a craft that stands at a base, and the game says why. That also holds for a craft of their own, so they should park more than 2.5 km from the
-middle of a base. Closer than that they can only recover it afterwards, or let a player with the mod fly it away. To make the mod a rule for everybody, join
+middle of a base. Closer than that they can only recover it afterwards, or let a player with the mod fly it away. For a player with the mod who is there
+when they leave, the craft stands in the ground until that player has been at the space center once. To make the mod a rule for everybody, join
 with it and type `/requiremods YourPlayerName` in the window of the server.
 
 ## Other bases

@@ -27,6 +27,7 @@ namespace LmpClient.VesselUtilities
             AccessTools.Method(typeof(PQS), "GetSurfaceHeight", new[] { typeof(Vector3d), typeof(bool) }));
 
         private static readonly HashSet<string> Told = new HashSet<string>();
+        private static readonly HashSet<Vessel> LeftBesideUs = new HashSet<Vessel>();
         private static List<(string Name, string Body, double Latitude, double Longitude)> _installed;
 
         /// <summary>
@@ -104,7 +105,14 @@ namespace LmpClient.VesselUtilities
         /// </returns>
         public static bool PutOnBase(Vessel vessel)
         {
-            if (!vessel.loaded || StandsOnBase(vessel, vessel.heightFromTerrain)) return true;
+            if (WasLeftBesideUs(vessel)) return false;
+            //On a launch site KSP does it anyway
+            if (!vessel.loaded || vessel.situation != Vessel.Situations.LANDED || !MayStandElsewhere(vessel)) return true;
+
+            var stoodOn = FlightGlobals.getAltitudeAtPos((Vector3d)vessel.vesselTransform.position, vessel.mainBody) - vessel.heightFromTerrain;
+            var isAbove = FindGroundBelow(vessel, out var distance) && distance - vessel.heightFromTerrain > SameGround;
+            if (!isAbove && stoodOn > GroundHere(vessel) - 0.3) return true;
+
             if (!LockSystem.LockQuery.UpdateLockBelongsToPlayer(vessel.id, SettingsSystem.CurrentSettings.PlayerName) ||
                 VesselPositionSystem.Singleton.VesselHavePositionUpdatesQueued(vessel.id)) return false;
 
@@ -117,31 +125,33 @@ namespace LmpClient.VesselUtilities
 
         /// <summary>
         /// Call this when a vessel becomes ours. When the player without the base leaves while we are near, physics runs here already, and the craft
-        /// would fall through the ground. KSP puts it on the ground when it goes off rails.
+        /// would fall through the ground. Putting it on the ground now throws it into the air sometimes, so it stays where it is until KSP loads it again.
         /// </summary>
         public static void TakeOver(Vessel vessel)
         {
-            if (!vessel.loaded || vessel.packed || vessel.protoVessel == null) return;
+            if (!vessel.loaded || vessel.packed || vessel.protoVessel == null || vessel.situation != Vessel.Situations.LANDED && vessel.situation != Vessel.Situations.PRELAUNCH) return;
 
             var height = vessel.protoVessel.height;
-            if (StandsOnBase(vessel, height)) return;
+            if (height < 0 || !MayStandElsewhere(vessel) || FindGroundBelow(vessel, out var distance) && Math.Abs(distance - height) < SameGround) return;
 
-            LunaLog.Log($"[LMP]: {vessel.vesselName} stood where its pilot had no base. Putting it on the ground of this game");
+            LunaLog.Log($"[LMP]: {vessel.vesselName} was left where the ground of this game is higher or lower. It stays like that until it is loaded again");
+            LeftBesideUs.RemoveWhere(v => !v);
+            LeftBesideUs.Add(vessel);
             vessel.GoOnRails();
             vessel.heightFromTerrain = height; //KSP looked for the ground below the craft, and it is above
         }
 
-        /// <param name="height">How high it is above the ground on which its last pilot left it</param>
-        private static bool StandsOnBase(Vessel vessel, float height)
-        {
-            if (!KkLaunchSiteIntegration.IsInstalled || vessel.situation != Vessel.Situations.LANDED || !vessel.mainBody.pqsController ||
-                IsMovedByOther(vessel.id) || BaseNear(vessel) == null) return true;
+        public static bool WasLeftBesideUs(Vessel vessel) => LeftBesideUs.Contains(vessel) && !IsMovedByOther(vessel.id);
 
+        private static bool MayStandElsewhere(Vessel vessel) =>
+            KkLaunchSiteIntegration.IsInstalled && vessel.mainBody.pqsController && !IsMovedByOther(vessel.id) && BaseNear(vessel) != null;
+
+        private static bool FindGroundBelow(Vessel vessel, out float distance)
+        {
             const int scenery = 1 << 15;
-            var position = vessel.vesselTransform.position;
-            var stoodOn = FlightGlobals.getAltitudeAtPos((Vector3d)position, vessel.mainBody) - height;
-            var isAbove = Physics.Raycast(position, -(Vector3)vessel.upAxis, out var below, 100, scenery) && below.distance - height > SameGround;
-            return !isAbove && stoodOn > GroundHere(vessel) - 0.3;
+            var found = Physics.Raycast(vessel.vesselTransform.position, -(Vector3)vessel.upAxis, out var ground, 600, scenery);
+            distance = ground.distance;
+            return found;
         }
 
         private static double Number(string text) => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) ? number : double.NaN;

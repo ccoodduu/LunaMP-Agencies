@@ -7683,9 +7683,19 @@ def kk_missing(games):
     wait("A sees B's rocket and does not move it", 30, lambda: not see(resident, guest["id"])["packed"] and
          see(resident, guest["id"])["update"] == f"Player{visitor.name}", resident)
     to_space_center(visitor)
-    wait("A moves B's rocket", 60, lambda: (v := see(resident, guest["id"])) is None or v["update"] == f"Player{resident.name}" and not v["packed"], resident)
+    wait("A has B's rocket", 60, lambda: (v := see(resident, guest["id"])) is None or v["update"] == f"Player{resident.name}", resident)
     time.sleep(10)
-    put_on_base(see(resident, guest["id"]), "B's rocket after B left it beside A")
+    left = see(resident, guest["id"])
+    if not left or not left["packed"] or left["parts"] != guest["parts"] or abs(left["alt"] - guest["alt"]) > 0.5:
+        raise AssertionError(f"B left the rocket {guest['alt']:.1f} m high beside A, and now {left}")
+    resident.send("switch", guest["id"])
+    time.sleep(3)
+    if active(resident)["id"] != rocket["id"]:
+        raise AssertionError("A could switch to a rocket that stands in the ground")
+    to_space_center(resident)
+    fly(resident, guest["id"])
+    time.sleep(5)
+    put_on_base(active(resident), "B's rocket after B left it beside A, when A loads it again")
 
     launch(visitor, "VAB/Jumping Flea.craft", "LaunchPad")
     goes_near(visitor, place, east=150)
@@ -7704,7 +7714,7 @@ def kk_missing(games):
 
 def kk_edited(games):
     """A lifts a base by 8 m in the editor of Kerbal Konstructs. It is saved in the files of A, and B does not get it. A craft that A leaves
-    there comes down on the launch pad of B in one piece. Needs --mods KerbalKonstructs."""
+    there comes down on the launch pad of B in one piece, as soon as B loads it again. Needs --mods KerbalKonstructs."""
     editor, neighbour = games
     pad = f"{KK_BASE} LaunchPad"
     to_space_center(editor)
@@ -7719,6 +7729,12 @@ def kk_edited(games):
     wait("B loads the rocket", 30, lambda: see(neighbour, rocket["id"])["loaded"], neighbour)
     print(f"     A's rocket for A and for B: {[game.send('ground', rocket['id']) for game in games]}")
     to_space_center(editor)
+    time.sleep(10)
+    left = see(neighbour, rocket["id"])
+    if not left["packed"] or left["parts"] != rocket["parts"]:
+        raise AssertionError(f"B moves the rocket that stands in the air: {left}")
+    to_space_center(neighbour)
+    fly(neighbour, rocket["id"])
     down = stands(neighbour, rocket["id"])
     print(f"     after A left: {rocket['alt']:.1f} -> {down['alt']:.1f} m high, {neighbour.send('ground', rocket['id'])}")
     if down["parts"] != rocket["parts"] or not 6 < rocket["alt"] - down["alt"] < 9:

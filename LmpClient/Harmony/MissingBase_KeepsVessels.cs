@@ -1,5 +1,6 @@
 using HarmonyLib;
 using KSP.UI.Screens;
+using LmpClient.Localization;
 using LmpClient.VesselUtilities;
 using LmpCommon.Enums;
 
@@ -44,6 +45,12 @@ namespace LmpClient.Harmony
 
         internal static bool MayFly(Vessel vessel)
         {
+            if (MainSystem.NetworkState >= ClientState.Connected && MissingBases.WasLeftBesideUs(vessel))
+            {
+                LunaScreenMsg.PostScreenMessage(LocalizationContainer.ScreenText.LeftInTheGround, 10f, ScreenMessageStyle.UPPER_CENTER);
+                return false;
+            }
+
             if (MainSystem.NetworkState < ClientState.Connected || !MissingBases.Holds(vessel)) return true;
             MissingBases.Tell(MissingBases.Under(vessel));
             return false;

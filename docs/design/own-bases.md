@@ -28,7 +28,8 @@ into a new agency, and it ends with the last member.
 - **A player without the mod** joins and plays. The ground of a base is missing in that game, so a craft on it would fall as soon as the game moves it,
   and everybody would see that. So that game leaves alone what stands on a base it does not have: no control, no update lock, and
   the craft stays on rails. The player reads why. A craft that this player left there on the bare ground is put on the base when a game with the
-  base loads it, or at once when such a game is near and takes it over. `/requiremods` makes KK a rule.
+  base loads it. Where such a game is near already, the craft stays on rails until it is loaded again: moving it at once threw it into the
+  air in some of the runs. `/requiremods` makes KK a rule.
 
 ## What KK changes in KSP, and we change back
 
@@ -45,5 +46,5 @@ into a new agency, and it ends with the last member.
 ## Not covered
 
 - A base that somebody changes in KK's editor is saved in the files of that player only. Passing files on between the games is more than this needs; the
-  guide says to copy them. A craft that stood on the changed base comes down in one piece on the base of the others (`kk_edited`).
+  guide says to copy them. A craft that stood on the changed base comes down in one piece on the base of the others when their game loads it again (`kk_edited`).
 - KK's hangars, shops and staff. Their state is in KK's scenario, which is not shared.

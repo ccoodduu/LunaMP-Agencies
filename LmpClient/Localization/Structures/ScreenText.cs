@@ -42,6 +42,7 @@
         public string KerbalNotSeen { get; set; } = "The server did not accept the kerbal, so the others do not see it: {0}";
         public string KerbalCannotBoard { get; set; } = "The server did not accept this kerbal, so it cannot go aboard. Recover it.";
         public string BaseNeedsMod { get; set; } = "The base {0} needs the mod Kerbal Konstructs, which is missing in your game. You see the craft that stand there, but you cannot fly them.";
+        public string LeftInTheGround { get; set; } = "The player who left this craft does not have the base. Go to the space center and fly it from the tracking station, then it stands on the ground.";
         public string BaseIsMissing { get; set; } = "The base {0} is missing in your game. You see the craft that stand there, but you cannot fly them.";
         public string ParachuteNotYours { get; set; } = "Only the player who has this craft can pack its parachute.";
     }
