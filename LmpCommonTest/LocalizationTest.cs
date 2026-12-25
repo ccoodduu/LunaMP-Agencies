@@ -75,7 +75,7 @@ namespace LmpCommonTest
             var ofOthers = new[]
             {
                 "Windows/Debug/", "Windows/Systems/", "Windows/Vessels/", "Windows/ServerList/", "OptionsDrawer.cs", "CraftLibraryDrawer.cs", "ModSystem.cs",
-                "ProtoVesselExtension.cs", "DebugToolbar_WindowCheats.cs", "UniverseConverter.cs", "AdminMessageHandler.cs"
+                "UniverseConverter.cs"
             };
             var shows = new Regex(@"\b(?:PostScreenMessage|DisplayMessage|Tell|Say|GUILayout\.(?:Button|Label|Toggle))\(|\bLatestStatus ?= ?|Singleton\.Status = ");
             var noText = new Regex(@"ToString\(""[^""]*""|LunaLog.*");

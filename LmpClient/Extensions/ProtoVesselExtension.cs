@@ -1,4 +1,5 @@
-﻿using LmpClient.Systems.Chat;
+﻿using LmpClient.Localization;
+using LmpClient.Systems.Chat;
 using LmpClient.Systems.Flag;
 using LmpClient.Systems.Mod;
 using System;
@@ -60,7 +61,7 @@ namespace LmpClient.Extensions
                     if (verboseErrors)
                     {
                         LunaLog.LogWarning($"Protovessel {pv.vesselID} ({pv.vesselName}) contains the MISSING PART '{pps.partName}'. Skipping load.");
-                        LunaScreenMsg.PostScreenMessage($"Cannot load '{pv.vesselName}' - missing part: {pps.partName}", 10f, ScreenMessageStyle.UPPER_CENTER);
+                        TellOnce(LocalizationContainer.ScreenText.VesselNotShown, pv.vesselName, pps.partName);
                     }
 
                     return true;
@@ -73,12 +74,23 @@ namespace LmpClient.Extensions
                     LunaLog.LogWarning(msg);
                     ChatSystem.Singleton.PmMessageServer(msg);
 
-                    LunaScreenMsg.PostScreenMessage($"Vessel '{pv.vesselName}' contains the modded RESOURCE: {pps.partName}", 10f, ScreenMessageStyle.UPPER_CENTER);
+                    TellOnce(LocalizationContainer.ScreenText.ResourceMissing, pv.vesselName, missingResource.resourceName);
                     //We allow loading of vessels that have missing resources. They will be removed by the player with the lock tough...
                 }
             }
 
             return false;
+        }
+
+        private static readonly HashSet<string> Told = new HashSet<string>();
+
+        /// <summary>
+        /// The same vessel comes again and again.
+        /// </summary>
+        private static void TellOnce(string pattern, string vessel, string missing)
+        {
+            var text = string.Format(pattern, vessel, missing);
+            if (Told.Add(text)) LunaScreenMsg.PostScreenMessage(text, 10f, ScreenMessageStyle.UPPER_CENTER);
         }
 
         /// <summary>
