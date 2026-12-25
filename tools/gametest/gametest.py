@@ -8494,9 +8494,15 @@ def tour_ground(games):
         second.send("goback", "Decline")
     says(second, "asked to go back")
     says(first, "asked to go back")
+    said = []
+
+    def told():
+        said.extend(second.send("tour", "messages"))
+        return any(f"Player{first.name} lost" in text for text in said)
+
     first.send("crash")
-    time.sleep(4)
-    says(second, "A crashed")
+    wait("B is told who died", 20, told, second)  # the server waits a while whether the kerbal comes back
+    print(f"     {second.name}, A crashed: {said}", flush=True)
 
 
 def tour_flight(games):
