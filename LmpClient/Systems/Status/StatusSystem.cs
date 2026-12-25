@@ -22,6 +22,8 @@ namespace LmpClient.Systems.Status
 
         private PlayerStatus LastPlayerStatus { get; } = new PlayerStatus();
 
+        private KscBuilding _launchSite;
+
         private bool StatusIsDifferent =>
             MyPlayerStatus.VesselText != LastPlayerStatus.VesselText ||
             MyPlayerStatus.StatusText != LastPlayerStatus.StatusText ||
@@ -44,7 +46,7 @@ namespace LmpClient.Systems.Status
             MyPlayerStatus.PlayerName = SettingsSystem.CurrentSettings.PlayerName;
             MyPlayerStatus.StatusText = LastPlayerStatus.StatusText = StatusTexts.Syncing;
             MyPlayerStatus.VesselText = LastPlayerStatus.VesselText = string.Empty;
-            MyPlayerStatus.Building = LastPlayerStatus.Building = KscBuilding.None;
+            MyPlayerStatus.Building = LastPlayerStatus.Building = _launchSite = KscBuilding.None;
 
             MessageSender.SendOwnStatus();
 
@@ -82,6 +84,19 @@ namespace LmpClient.Systems.Status
             }
         }
 
+        /// <summary>
+        /// The others hear of a launch at the click, not when the flight is ready. Nobody may change the launch pad under a rocket that they do not
+        /// know of yet, see <see cref="LmpClient.Harmony.SpaceCenterBuilding_WarnOfObstructingVessels"/>.
+        /// </summary>
+        public void LaunchesFrom(string site)
+        {
+            _launchSite = site == "LaunchPad" ? KscBuilding.LaunchPad : site == "Runway" ? KscBuilding.Runway : KscBuilding.None;
+            MyPlayerStatus.VesselText = string.Empty;
+            MyPlayerStatus.StatusText = $"{StatusTexts.Launching} {FlightGlobals.GetHomeBodyName()}";
+            MyPlayerStatus.Building = _launchSite;
+            SendChangedStatus();
+        }
+
         #endregion
 
         #region Update methods
@@ -92,17 +107,25 @@ namespace LmpClient.Systems.Status
             {
                 MyPlayerStatus.VesselText = GetVesselText();
                 MyPlayerStatus.StatusText = GetStatusText();
-                MyPlayerStatus.Building = KscBuildingSystem.Singleton.Current;
+                if (!IsAtLaunchSite) _launchSite = KscBuilding.None;
+                MyPlayerStatus.Building = _launchSite != KscBuilding.None ? _launchSite : KscBuildingSystem.Singleton.Current;
 
-                if (StatusIsDifferent)
-                {
-                    LastPlayerStatus.VesselText = MyPlayerStatus.VesselText;
-                    LastPlayerStatus.StatusText = MyPlayerStatus.StatusText;
-                    LastPlayerStatus.Building = MyPlayerStatus.Building;
-
-                    MessageSender.SendOwnStatus();
-                }
+                SendChangedStatus();
             }
+        }
+
+        private static bool IsAtLaunchSite => HighLogic.LoadedSceneIsFlight &&
+            (!FlightGlobals.ready || FlightGlobals.ActiveVessel && FlightGlobals.ActiveVessel.situation == Vessel.Situations.PRELAUNCH);
+
+        private void SendChangedStatus()
+        {
+            if (!StatusIsDifferent) return;
+
+            LastPlayerStatus.VesselText = MyPlayerStatus.VesselText;
+            LastPlayerStatus.StatusText = MyPlayerStatus.StatusText;
+            LastPlayerStatus.Building = MyPlayerStatus.Building;
+
+            MessageSender.SendOwnStatus();
         }
 
         #endregion
