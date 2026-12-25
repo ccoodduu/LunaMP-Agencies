@@ -139,6 +139,13 @@ namespace LmpClient.Localization.Structures
         public string OneSite { get; set; } = "1 assigned site";
         public string SiteCount { get; set; } = "{0} assigned sites";
 
+        public string Bases { get; set; } = "BASES AWAY FROM THE SPACE CENTER";
+        public string NoBases { get; set; } = "Your game has none. They need the mod Kerbal Konstructs.";
+        public string YourBase { get; set; } = "Only your agency launches from your base.";
+        public string NoBaseYet { get; set; } = "The first free base you launch from becomes yours. You choose the launch site in the editor.";
+        public string BaseIsYours { get; set; } = "yours";
+        public string BaseIsFree { get; set; } = "free";
+
         public string CommNetOff { get; set; } = "Craft detection and CommNet agreements are disabled on this server.";
         public string RadarAndCommunications { get; set; } = "Radar and communications";
         public string Agreements { get; set; } = "CommNet agreements";

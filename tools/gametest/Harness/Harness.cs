@@ -54,7 +54,7 @@ namespace LmpTestHarness
             _verbs["bubble"] = a => { SettingsSystem.ServerSettings.SafetyBubbleDistance = float.Parse(a[0], System.Globalization.CultureInfo.InvariantCulture); return null; };
             _verbs["skydiver"] = Skydiver;
             _verbs["parachute"] = Parachute;
-            _verbs["recover"] = _ => { GameEvents.OnVesselRecoveryRequested.Fire(FlightGlobals.ActiveVessel); return null; };
+            _verbs["recover"] = VesselCommands.Recover;
             _verbs["chute"] = VesselCommands.Chute;
             _verbs["packforeign"] = VesselCommands.PackForeign;
             _verbs["skills"] = args => HighLogic.CurrentGame.Parameters.CustomParams<GameParameters.AdvancedParams>().EnableKerbalExperience = bool.Parse(args[0]);
@@ -113,6 +113,7 @@ namespace LmpTestHarness
             _verbs["sitdown"] = VesselCommands.Board;
             _verbs["leaveseat"] = VesselCommands.LeaveSeat;
             _verbs["seated"] = _ => VesselCommands.Seated();
+            _verbs["situation"] = a => VesselCommands.Find(a[0]).situation = (Vessel.Situations)Enum.Parse(typeof(Vessel.Situations), a[1]);
             _verbs["type"] = a => VesselCommands.Find(a[0]).vesselType = (VesselType)Enum.Parse(typeof(VesselType), a[1]);
             _verbs["rate"] = ClockCommands.Rate;
             _verbs["warpto"] = ClockCommands.WarpTo;
@@ -183,6 +184,7 @@ namespace LmpTestHarness
             _verbs["acceptjoin"] = _ => AgencyCommands.AcceptJoin();
             _verbs["editor"] = _ => DlcCommands.Editor();
             EditorCommands.Register(_verbs);
+            KkCommands.Register(_verbs);
             _verbs["click"] = a => MouseCommands.Click(this, string.Join(" ", a));
             _verbs["clicked"] = _ => MouseCommands.State;
             _verbs["hiddenparts"] = _ => DlcCommands.HiddenParts();
@@ -518,6 +520,7 @@ namespace LmpTestHarness
                 ["drawn"] = FlightGlobals.getAltitudeAtPos((Vector3d)position, vessel.mainBody),
                 ["above"] = found ? ground.distance - 1 : (float?)null,
                 ["ground"] = found ? ground.collider.name : null,
+                ["landedAt"] = vessel.landedAt,
                 ["packed"] = vessel.packed,
                 ["kinematic"] = vessel.rootPart?.rb?.isKinematic,
             };
@@ -653,12 +656,13 @@ namespace LmpTestHarness
         }
 
         /// <summary>
-        /// Points the camera at a vessel from the given distance.
+        /// Points the camera at a vessel from the given distance, optionally from above (0 to 1.5).
         /// </summary>
         private static object Look(string[] args)
         {
             FlightCamera.SetTarget(FlightGlobals.Vessels.First(v => v.id == new Guid(args[0])));
             FlightCamera.fetch.SetDistanceImmediate(float.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture));
+            if (args.Length > 2) FlightCamera.fetch.camPitch = float.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture);
             return null;
         }
 
