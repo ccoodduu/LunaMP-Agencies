@@ -3534,6 +3534,36 @@ def paid_seat(games):
         restart_server(games, AgencyTooling="false")
 
 
+def lost_part(games):
+    """Three times a fin of A's rocket explodes right before KSP saves the game. The save renews the state with which A's game compares its parts. B sees each
+    loss within a few seconds, and A sends the rocket once for it."""
+    pilot, watcher = games
+    launch(watcher, "VAB/Jumping Flea.craft", "Runway")
+    launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad")
+    rocket = active(pilot)["id"]
+    parts = active(pilot)["parts"]
+    wait(f"{watcher.name} sees the rocket", 60, lambda: (v := see(watcher, rocket)) and v["loaded"] and v["parts"] == parts, watcher)
+
+    def versions():
+        """KSP writes its log a little later."""
+        time.sleep(5)
+        return watcher.log.read_text(errors="replace").count(f"Reloading vessel {rocket}")
+
+    before = versions()
+    for left in (parts - 1, parts - 2, parts - 3):
+        pilot.send("explodeandsave", "basicFin")
+        started = time.time()
+        wait(f"{pilot.name} has lost a fin", 5, lambda: active(pilot)["parts"] == left, pilot)
+        try:
+            wait(f"{watcher.name} sees that a fin is gone", 10, lambda: see(watcher, rocket)["parts"] == left, watcher)
+        except TimeoutError as error:
+            raise TimeoutError(f"{error}: {pilot.name} has {active(pilot)['parts']} parts, {watcher.name} sees {see(watcher, rocket)['parts']}") from None
+        print(f"     {left} parts for both after {time.time() - started:.1f} s", flush=True)
+    time.sleep(10)
+    if (sent := versions() - before) != 3:
+        raise AssertionError(f"{watcher.name} got the rocket {sent} times for three losses")
+
+
 def at_once(games):
     """A loses a booster that is destroyed at once, and A's kerbal gets up from a seat and sits down again at once. B's clock is behind. B
     must not keep the booster, or have the kerbal twice."""
@@ -8793,7 +8823,7 @@ def random_career(games, what="1-160"):
 
 
 SCENARIOS = {f.__name__: f for f in (
-    stages_out_of_sight,
+    stages_out_of_sight, lost_part,
     connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, claw_slow_line, claw_and_hang, dock_slow_line,
     hang_beside, watch_beside, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
     seat_and_gone, action_groups, aboard, copilot, board, split, delay, repack, walk_unpaid, gestures, rover, paid_seat, at_once,
