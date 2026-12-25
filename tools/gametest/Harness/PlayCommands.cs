@@ -2,10 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
+using LmpClient.Network;
 using LmpClient.Systems.KerbalSys;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.TimeSync;
 using LmpClient.Systems.VesselProtoSys;
+using LmpCommon.Message.Data.Vessel;
+using LmpCommon.Message.Interface;
 using UnityEngine;
 
 namespace LmpTestHarness
@@ -43,16 +46,34 @@ namespace LmpTestHarness
             return before;
         }
 
-        /// <summary>Two versions of the active vessel at once. The second one has the name.</summary>
-        internal static object RenameTwice(string[] args)
+        private static readonly System.Collections.Concurrent.ConcurrentQueue<string> SentNames = new System.Collections.Concurrent.ConcurrentQueue<string>();
+
+        /// <summary>So many versions of the active vessel at once. The name is the number. Without an argument it answers in which order they left.</summary>
+        internal static object Rename(string[] args)
         {
-            var vessel = FlightGlobals.ActiveVessel;
-            foreach (var name in new[] { "Not " + args[0], args[0] })
+            if (args.Length == 0) return SentNames.ToList();
+            while (SentNames.TryDequeue(out _)) { }
+            for (var i = 1; i <= int.Parse(args[0]); i++)
             {
-                vessel.vesselName = name;
-                VesselProtoSystem.Singleton.MessageSender.SendVesselMessage(vessel);
+                FlightGlobals.ActiveVessel.vesselName = $"Number {i}";
+                VesselProtoSystem.Singleton.MessageSender.SendVesselMessage(FlightGlobals.ActiveVessel);
             }
             return null;
+        }
+
+        /// <summary>The name in the version of a vessel that this game got last. In the space center KSP goes on showing the old one.</summary>
+        internal static object StoredName(string[] args) => FlightGlobals.FindVessel(new Guid(args[0]))?.protoVessel.vesselName;
+
+        [HarmonyPatch(typeof(NetworkSender), nameof(NetworkSender.QueueOutgoingMessage))]
+        private static class SendingNames
+        {
+            private static void Prefix(IMessageBase message)
+            {
+                if (!(message.Data is VesselProtoMsgData vessel)) return;
+                var text = System.Text.Encoding.UTF8.GetString(vessel.Data, 0, Math.Min(vessel.NumBytes, 1000));
+                var name = text.Split('\n').FirstOrDefault(l => l.Trim().StartsWith("name = "));
+                if (name != null) SentNames.Enqueue(name.Trim().Substring(7));
+            }
         }
 
         [HarmonyPatch(typeof(KerbalSystem), "LoadKerbal")]

@@ -8162,8 +8162,8 @@ def news_of_crew(games):
 
 
 def news_in_order(games):
-    """A tells a lot of news about one kerbal at once, and B and the server hear it in the same order. Then A sends two versions of a craft
-    right after each other, 20 times, and B and the server have the last one. When a kerbal leaves a craft, KSP makes it available and then
+    """A tells a lot of news about one kerbal at once, and B and the server hear it in the same order. Then A sends 100
+    versions of a craft at once. They leave in that order, and B and the server have the last one. When a kerbal leaves a craft, KSP makes it available and then
     assigned again. Sometimes B heard that the other way round, and the kerbal outside was at home in B's game."""
     a, b = games
     kerbal, count = "Bill Kerman", 500
@@ -8182,18 +8182,19 @@ def news_in_order(games):
     print(f"     B heard {len(heard)} news, {late} of them after a newer one. The last one is {heard[-1]} for B and {stored} for the server")
 
     launch(a, "VAB/Jumping Flea.craft", "LaunchPad")
-    craft, wrong = active(a)["id"], {"B": 0, "the server": 0}
+    craft, versions = active(a)["id"], 100
     wait("B has the craft", 30, lambda: craft in b.send("world")["vessels"], b)
-    for number in range(20):
-        a.send("renametwice", f"Flea {number}")
-        time.sleep(1.5)
-        server.command("/backup now", "Manual backup completed")
-        stored_name = re.search(r"^name = (.*?)\s*$", (server.data / f"Universe/Vessels/{craft}.txt").read_text(errors="replace"), re.M)[1]
-        wrong["B"] += b.send("world")["vessels"][craft]["name"] != f"Flea {number}"
-        wrong["the server"] += stored_name != f"Flea {number}"
-    print(f"     of 20 times two versions of a craft, the older one won so often: {wrong}")
-    if late or heard[-1] != count or stored != count or any(wrong.values()):
-        raise AssertionError(f"{late} news came after a newer one, the last one is {heard[-1]} and {stored} instead of {count}, and an old version of a craft won: {wrong}")
+    a.send("rename", versions)
+    wait("all versions are sent", 60, lambda: f"Number {versions}" in a.send("rename") and sum(n.startswith("Number") for n in a.send("rename")) >= versions, a)
+    time.sleep(5)
+    numbers = [int(name.split()[1]) for name in a.send("rename") if name.startswith("Number")]
+    server.command("/backup now", "Manual backup completed")
+    stored_craft = re.search(r"^name = (.*?)\s*$", (server.data / f"Universe/Vessels/{craft}.txt").read_text(errors="replace"), re.M)[1]
+    older = sum(number < before for before, number in zip(numbers, numbers[1:]))
+    names = [b.send("storedname", craft), stored_craft]
+    print(f"     A sent {len(numbers)} versions of a craft, {older} of them after a newer one. The last one is {names[0]} for B and {names[1]} for the server")
+    if late or heard[-1] != count or stored != count or older or set(names) != {f"Number {versions}"}:
+        raise AssertionError(f"{late} news and {older} versions of a craft came after a newer one. The last ones are {heard[-1]} and {stored} instead of {count}, and {names}")
 
 
 @in_new_universe
