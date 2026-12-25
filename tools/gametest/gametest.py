@@ -8581,6 +8581,7 @@ def mouse_and_keys(games):
     print("     N declines", flush=True)
 
     save_together(first, games)
+    second.shot("pad", whole_screen=True)  # the first picture of a place takes longer than a question waits
     question()
     first.send("hold", "QUICKLOAD", 1.5)
     wait("B is also asked to go back", 10, lambda: second.send("goback")["missing"] == [f"Player{second.name}"], second)
