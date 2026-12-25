@@ -40,7 +40,7 @@ namespace LmpClient.Windows.GoBack
         public override void Update()
         {
             base.Update();
-            var answer = Keys.Read(IsMissing && !System.Homecoming.UnderWay);
+            var answer = Keys.Read(IsMissing && !System.Homecoming.UnderWay ? System.State.Id.ToString() : null);
             if (answer == true) System.Accept();
             if (answer == false) System.Decline();
         }

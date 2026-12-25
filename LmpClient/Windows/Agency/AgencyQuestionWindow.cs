@@ -55,16 +55,17 @@ namespace LmpClient.Windows.Agency
 
             var next = Docking() ?? Joining();
             if (next?.Id != _question?.Id) _question = next;
-            var answer = _keys.Read(_question != null);
+            var answer = _keys.Read(_question?.Id);
             if (answer != null) Answer(answer.Value);
         }
 
         private Question Docking()
         {
             if (!AgencySystem.OwnershipEnabled) return null;
+            var requests = System.PendingDockRequests.Where(r => r.ExpiresUtcTicks > DateTime.UtcNow.Ticks && !_answered.Contains(r.RequestId.ToString())).ToArray();
+            if (requests.Length == 0) return null;
             var vessels = System.GetOwnershipSnapshot();
-            var request = System.PendingDockRequests.FirstOrDefault(r => r.ExpiresUtcTicks > DateTime.UtcNow.Ticks && !_answered.Contains(r.RequestId.ToString()) &&
-                vessels.TryGetValue(r.TargetVesselId, out var target) && target.OwnerAgencyId == System.MyAgencyId);
+            var request = requests.FirstOrDefault(r => vessels.TryGetValue(r.TargetVesselId, out var target) && target.OwnerAgencyId == System.MyAgencyId);
             if (request == null) return null;
             var ship = FlightGlobals.FindVessel(request.TargetVesselId);
             return new Question

@@ -11,8 +11,9 @@ namespace LmpClient.Base
     {
         private static readonly Vector2 Place = new Vector2(0.5f, 0.7f);
 
-        private readonly AnswerKeys _keys = new AnswerKeys();
+        private readonly AnswerKeys _keys = new AnswerKeys(true);
         private PopupDialog _dialog;
+        private int _asked;
         private Callback _doIt, _leaveIt;
 
         public bool IsOpen => _dialog;
@@ -23,6 +24,7 @@ namespace LmpClient.Base
             Close();
             _doIt = doIt;
             _leaveIt = leaveIt;
+            _asked++;
             var content = new List<DialogGUIBase>();
             if (countdown != null) content.Add(new DialogGUILabel(countdown, true));
             content.Add(new DialogGUIButton(() => _keys.WithYes(yes), doIt, -1, -1, true));
@@ -41,7 +43,7 @@ namespace LmpClient.Base
         /// </summary>
         public void ReadKeys()
         {
-            var answer = _keys.Read(IsOpen);
+            var answer = _keys.Read(IsOpen ? _asked.ToString() : null);
             if (answer == null) return;
 
             Close();

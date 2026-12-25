@@ -1,62 +1,97 @@
+using LmpClient.Localization;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace LmpClient.Base
 {
     /// <summary>
-    /// The keys that answer a question of another player. KSP uses Y for nothing, and N only moves a vessel with RCS, so nobody agrees to something
-    /// by accident. Every kind of question has one of these. When several wait, the keys belong to the first one, and only that one shows them.
+    /// The keys that answer a question of another player. The player holds them, because both have another meaning now and then: Ctrl+Y in the editor, N
+    /// with RCS, and what the player chose in KSP. Then the button does not name the key, and the mouse answers. Every kind of question has one of these. When
+    /// several questions are open, the keys belong to the one on top.
     /// </summary>
     public class AnswerKeys
     {
         public const KeyCode Yes = KeyCode.Y, No = KeyCode.N;
 
-        /// <summary>A key that was meant for something else just when the question came is no answer</summary>
-        private const float ReadingTime = 0.7f;
+        private const float HoldSeconds = 0.7f;
 
-        private static readonly List<AnswerKeys> Waiting = new List<AnswerKeys>();
-        private static AnswerKeys _first;
-        private static float _firstSince;
+        private static readonly KeyCode[] Modifiers =
+        {
+            KeyCode.LeftControl, KeyCode.RightControl, KeyCode.LeftAlt, KeyCode.RightAlt, KeyCode.AltGr, KeyCode.LeftShift, KeyCode.RightShift, KeyCode.LeftCommand, KeyCode.RightCommand
+        };
 
-        private readonly bool _isUrgent;
+        /// <summary>The one on top is the first</summary>
+        private static readonly List<AnswerKeys> Open = new List<AnswerKeys>();
+
+        private readonly bool _isBehind;
+        private string _question, _answered;
+        private bool _yesWorks, _noWorks;
+        private KeyCode _held;
+        private float _heldFor;
         private int _readInFrame;
 
-        /// <param name="isUrgent">Comes before the others, because it ends by itself when nobody answers</param>
-        public AnswerKeys(bool isUrgent = false) => _isUrgent = isUrgent;
+        /// <param name="isBehind">In a window of KSP, which is always behind those of LMP</param>
+        public AnswerKeys(bool isBehind = false) => _isBehind = isBehind;
 
-        private bool AreMine => Waiting.Count > 0 && Waiting[0] == this;
+        public string WithYes(string answer) => With(answer, Yes, _yesWorks);
 
-        public string WithYes(string answer) => AreMine ? $"{answer} ({Yes})" : answer;
-
-        public string WithNo(string answer) => AreMine ? $"{answer} ({No})" : answer;
+        public string WithNo(string answer) => With(answer, No, _noWorks);
 
         /// <summary>
-        /// Called in every frame. Answers true or false when the player pressed one of the keys. A key answers only one question.
+        /// Called in every frame. Answers true or false when the player has held one of the keys. A key answers only one question.
         /// </summary>
-        public bool? Read(bool isAsked)
+        /// <param name="question">Null when there is none. Another question needs another name, or a key that is held for the last one would answer it</param>
+        public bool? Read(string question)
         {
             _readInFrame = Time.frameCount;
             // A question of a system that stopped is over.
-            Waiting.RemoveAll(other => other._readInFrame < Time.frameCount - 2);
-            if (!isAsked) Waiting.Remove(this);
-            else if (!Waiting.Contains(this)) Waiting.Insert(_isUrgent ? 0 : Waiting.Count, this);
-
-            if (!AreMine)
+            Open.RemoveAll(other => other._readInFrame < Time.frameCount - 2);
+            if (question != _question)
             {
-                if (_first == this) _first = null;
-                return null;
+                Open.Remove(this);
+                _question = question;
+                _held = KeyCode.None;
+                // The number of a question can come again on another server.
+                if (question == null) _answered = null;
             }
 
-            if (_first != this) _firstSince = Time.realtimeSinceStartup;
-            _first = this;
-            if (Time.realtimeSinceStartup < _firstSince + ReadingTime || TextInput.IsTypingAnywhere) return null;
+            // The answer takes a moment, and the question below it can have the keys already.
+            var isOpen = question != null && question != _answered;
+            if (isOpen && !Open.Contains(this)) Open.Insert(_isBehind ? Open.Count(other => !other._isBehind) : 0, this);
 
-            var yes = Input.GetKeyDown(Yes);
-            if (!yes && !Input.GetKeyDown(No)) return null;
-            // The next question gets the keys, and time to be read. The answer to this one takes a moment.
-            Waiting.Remove(this);
-            _first = null;
-            return yes;
+            var hasKeys = isOpen && Open[0] == this && !TextInput.IsTypingAnywhere;
+            _yesWorks = hasKeys && !KspKeys.AreUsing(Yes);
+            _noWorks = hasKeys && !KspKeys.AreUsing(No);
+            if (!IsHeld()) return null;
+
+            _answered = question;
+            Open.Remove(this);
+            _yesWorks = _noWorks = false;
+            return _held == Yes;
+        }
+
+        private bool IsHeld()
+        {
+            var isAlone = !Modifiers.Any(Input.GetKey);
+            if (_held != KeyCode.None && (!isAlone || !Input.GetKey(_held) || !(_held == Yes ? _yesWorks : _noWorks))) _held = KeyCode.None;
+            if (_held != KeyCode.None)
+            {
+                _heldFor += Time.unscaledDeltaTime;
+                return _heldFor >= HoldSeconds;
+            }
+
+            _heldFor = 0;
+            if (!isAlone) return false;
+            if (_yesWorks && Input.GetKeyDown(Yes)) _held = Yes;
+            else if (_noWorks && Input.GetKeyDown(No)) _held = No;
+            return false;
+        }
+
+        private string With(string answer, KeyCode key, bool works)
+        {
+            if (!works) return answer;
+            return _held == key ? $"{answer} ({Mathf.Max(0, HoldSeconds - _heldFor):0.0} s)" : string.Format(LocalizationContainer.ScreenText.HoldToAnswer, answer, key);
         }
     }
 }

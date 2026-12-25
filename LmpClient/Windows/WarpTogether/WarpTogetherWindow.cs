@@ -41,7 +41,7 @@ namespace LmpClient.Windows.WarpTogether
             var state = Warp.State?.Id ?? 0;
             if (state != _drawnState) WindowRect.height = WindowHeight;
             _drawnState = state;
-            var answer = Keys.Read(Display && IsAsked);
+            var answer = Keys.Read(Display && IsAsked ? state.ToString() : null);
             if (answer == true) Warp.Accept();
             if (answer == false) Warp.Decline();
         }

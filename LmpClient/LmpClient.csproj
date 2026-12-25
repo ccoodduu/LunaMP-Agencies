@@ -640,6 +640,7 @@
     <Compile Include="Base\AnswerKeys.cs" />
     <Compile Include="Base\ClickShield.cs" />
     <Compile Include="Base\KeyNames.cs" />
+    <Compile Include="Base\KspKeys.cs" />
     <Compile Include="Base\KspScreen.cs" />
     <Compile Include="Base\OpenWindows.cs" />
     <Compile Include="Base\QuestionDialog.cs" />
