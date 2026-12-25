@@ -44,7 +44,7 @@
   <OrbitWhat>I et kredsløb flyver I rundt om Kerbin igen og igen uden motor. Alle længere rejser begynder dér.</OrbitWhat>
   <OrbitWho>Den ene flyver. Den anden læser Ap og Pe højt fra kortet, det højeste og det laveste punkt.</OrbitWho>
   <OrbitTogether>I kredsløb med begge om bord</OrbitTogether>
-  <OrbitTogetherHow>Start som før. Ved 100 m/s læner I jer cirka 10 grader mod øst med {5}. Fra da af holder I næsen på den gule cirkel på kuglen nederst, så læner skibet sig mere og mere. Når en motor er tom, så tryk {0}. Kommer I for tidligt tæt på Ap, så hold næsen over cirklen. Stop med {3}, når Ap siger 80 km. Lige før I er deroppe, så peg mod horisonten i øst og tryk {2}, til Pe også siger 70 km.</OrbitTogetherHow>
+  <OrbitTogetherHow>Start som før. Ved 100 m/s læner I jer cirka 10 grader mod øst med {5}. Fra da af holder I næsen på den gule cirkel på kuglen nederst (en trænet pilot gør det med knappen Prograde), så læner skibet sig mere og mere. Når en motor er tom, så tryk {0}. Kommer I for tidligt tæt på Ap, så hold næsen over cirklen. Stop med {3}, når Ap siger 80 km. Lige før I er deroppe, så peg mod horisonten i øst og tryk {2}, til Pe også siger 70 km.</OrbitTogetherHow>
   <OrbitHome>Vend skibet, så motoren peger dén vej, I flyver, og brems, til Pe siger 30 km. Tryk {0}, så tanken falder af, og vend varmeskjoldet fremad. Når I er langsommere end 250 m/s og cirka 4 km oppe, så tryk {0} for at åbne faldskærmen, og Recover Vessel når I er landet.</OrbitHome>
   <SpaceWalk>En rumvandring</SpaceWalk>
   <SpaceWalkWhat>En af jer går udenfor og svæver ved siden af skibet, højt over Kerbin.</SpaceWalkWhat>

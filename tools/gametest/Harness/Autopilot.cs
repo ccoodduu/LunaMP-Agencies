@@ -19,7 +19,7 @@ namespace LmpTestHarness
         private static bool _leans, _hasLeant, _follows;
         private static bool _stopsEngine;
         private static bool _steersHome;
-        private static float _stagedAt, _brokeAt;
+        private static float _stagedAt, _brokeAt, _swayedAt;
         private static float _toldAt;
         private static double _speedBefore, _maxG, _maxHeat, _maxOff;
         private static string _hottest;
@@ -40,7 +40,7 @@ namespace LmpTestHarness
             _maxG = _maxHeat = _maxOff = 0;
             _toldAt = 0;
             _touchedAt = null;
-            _stagedAt = _brokeAt = 0;
+            _stagedAt = _brokeAt = _swayedAt = 0;
             _parts = Ship.parts.Count;
             _watch = _watch ?? new Watch();
             _target = args.Length > 1 && double.TryParse(args[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var km) ? km * 1000 : 0;
@@ -140,10 +140,29 @@ namespace LmpTestHarness
         {
             var isAscent = _task == Task.Ascend && Ship.srfSpeed > 100;
             if (isAscent && Ship.altitude < 60000) _maxOff = Math.Max(_maxOff, Facing(_course));
+            if (_task != Task.None && Facing(_course) > 15 && Since(ref _swayedAt) > 3)
+            {
+                _swayedAt = Time.time;
+                Say($"{Facing(_course):0} degrees off, {Steering()}");
+            }
+
             if (_task == Task.Slow || Since(ref _toldAt) < 15) return;
             _toldAt = Time.time;
             Say($"{Ship.altitude / 1000:0.0} km, {Ship.srfSpeed:0} m/s, Ap {Ship.orbit.ApA / 1000:0} km, Pe {Ship.orbit.PeA / 1000:0} km" + (isAscent ? $", {Facing(_course):0} degrees off course" : "") +
                 (Ship.altitude < 40000 ? $", {Facing(Ship.srf_velocity):0} degrees across the wind, drag {Drag()}" : ""));
+        }
+
+        /// <summary>
+        /// How fast the ship turns in degrees a second, what the controls do about it, and whether they can
+        /// </summary>
+        private static string Steering()
+        {
+            var turns = Ship.ReferenceTransform.InverseTransformDirection(Ship.rootPart.Rigidbody.angularVelocity) * Mathf.Rad2Deg;
+            var controls = Ship.ctrlState;
+            Ship.GetConnectedResourceTotals(PartResourceLibrary.ElectricityHashcode, out var power, out var most);
+            var bends = Ship.parts.Max(p => Quaternion.Angle(p.transform.rotation, Ship.rootPart.transform.rotation * p.orgRot));
+            return $"turns {turns.x:0.0} {turns.z:0.0} rolls {turns.y:0.0}, controls {controls.pitch:0.00} {controls.yaw:0.00} {controls.roll:0.00}, power {power:0} of {most:0}, " +
+                $"{(Ship.IsControllable ? "" : "not ")}controllable, bends {bends:0} degrees, {Engines.Count(e => e.EngineIgnited && !e.flameout)} engines run";
         }
 
         /// <summary>
@@ -293,14 +312,17 @@ namespace LmpTestHarness
 
         private static float Facing(Vector3 direction) => Vector3.Angle(Ship.ReferenceTransform.up, direction);
 
+        /// <summary>
+        /// Turns as KSP's button Prograde does, which slows the turn down in time. To hold another place again and again makes a heavy ship swing more and more.
+        /// </summary>
         private static void Hold(Vector3 direction)
         {
             _course = direction;
             var pilot = Ship.Autopilot;
             if (!Ship.ActionGroups[KSPActionGroup.SAS]) Ship.ActionGroups.SetGroup(KSPActionGroup.SAS, true);
             if (!pilot.Enabled || pilot.Mode != VesselAutopilot.AutopilotMode.StabilityAssist) pilot.Enable(VesselAutopilot.AutopilotMode.StabilityAssist);
-            var now = Ship.ReferenceTransform;
-            pilot.SAS.LockRotation(Quaternion.FromToRotation(now.up, Vector3.RotateTowards(now.up, direction, 0.35f, 0)) * now.rotation);
+            pilot.SAS.lockedMode = false;
+            pilot.SAS.SetTargetOrientation(direction, false);
         }
 
         private static void Throttle(float value) => FlightInputHandler.state.mainThrottle = value;
@@ -389,7 +411,12 @@ namespace LmpTestHarness
         private static void Stop(string why)
         {
             _task = Task.None;
-            if (Ship) Throttle(0);
+            if (Ship && Ship.state != Vessel.State.DEAD)
+            {
+                Throttle(0);
+                if (Ship.Autopilot.Enabled) Ship.Autopilot.Enable(VesselAutopilot.AutopilotMode.StabilityAssist);  // It holds the place of now again.
+            }
+
             Say(why);
         }
     }
