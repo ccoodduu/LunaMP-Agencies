@@ -1171,10 +1171,16 @@ class Play:
             self.logs[game.name] = game.log.stat().st_size
         self.logs["server"] = kit.server.log.stat().st_size
         first = next(iter(self.games.values()))
-        if first.send("world")["career"]:  # a new agency cannot pay for most of the crafts, or plan a maneuver
-            for agency in {game.send("agency")["id"] for game in self.games.values()}:
+        if first.send("world")["career"]:  # a new agency cannot pay for most of the crafts, or build them, or plan a maneuver
+            parts = {part for craft in CRAFTS.values() for part in re.findall(r"^\s*part = (\S+)_\d+\s*$", (first.install / "Ships" / craft).read_text(errors="replace"), re.M)}
+            members = {game.send("agency")["id"]: game for game in self.games.values()}
+            for agency in members:
                 kit.server.command(f"/setagencyfunds {agency} 5000000")
+                kit.server.command(f"/setagencyscience {agency} 10000")
             time.sleep(2)
+            for game in members.values():
+                if locked := game.send("partslocked", *sorted(parts)):
+                    kit.research_for(game, [], *locked)
             for game in self.games.values():
                 game.send("upgradeall", "now")
                 time.sleep(3)
