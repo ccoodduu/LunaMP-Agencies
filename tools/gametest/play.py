@@ -701,7 +701,9 @@ def _(view, dice):
 
 @move(3, joint=True)
 def save(play, me):
+    time.sleep(max(0, play.saved_at + 11 - time.time()))  # the server refuses one sooner
     kit.save_together(me, play.online())
+    play.saved_at = time.time()
     play.saved = play.world, [game.name for game in play.online()]
     return Effect()
 
@@ -817,6 +819,7 @@ class Play:
         self.saved, self.launched = None, {}  # the world at the last quicksave, and before the launch of a vessel
         self.logs, self.exceptions, self.known, self.known_exceptions = {}, {}, set(), set()
         self.world, self.seen, self.views = {"vessels": {}}, {}, {}
+        self.saved_at = 0
         self.careers = {}  # of each agency, as a game of it knew it last
         self.taken_sites, self.number, self.dice = [], 0, random.Random(0)
         self.memory, self.trace, self.slowest = {}, [], []
