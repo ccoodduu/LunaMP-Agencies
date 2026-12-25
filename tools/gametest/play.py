@@ -19,7 +19,8 @@ SITES = {"LaunchPad": [(-0.0972, -74.5577)], "Runway": [(-0.0486, -74.7245), (-0
 STANDS = {"PRELAUNCH", "LANDED", "SPLASHED"}
 SAFE_TO_LEAVE = STANDS | {"ORBITING", "ESCAPING"}
 FAULTS_UNTIL_THE_END = 4
-EXPECTED_EXCEPTIONS = ("XmlTypeConvertorAttribute", "LmpBrokenMod")  # in every game, and in the mod that is broken on purpose
+# In every game, in the mod that is broken on purpose, and when a game still sends to a server that just started again
+EXPECTED_EXCEPTIONS = ("XmlTypeConvertorAttribute", "LmpBrokenMod", "Dropping incoming UnconnectedData")
 TOO_MANY_EXCEPTIONS = 20  # KSP throws some of its own. In every frame they are a fault, and those from LMP always
 
 kit = None  # the module gametest
@@ -299,12 +300,19 @@ def _(view, dice):
 
 @move(4, upsets=lambda view, args: {view.own})
 def sink(play, me, meters):
-    """Up into the air and down on the parachutes."""
-    own = kit.active(me)["id"]
+    """Up into the air and down on the parachutes. Some craft are too heavy for them."""
+    own, crew = kit.active(me)["id"], kit.active(me)["crew"]
     me.send("sink", meters)
     time.sleep(3)
-    kit.wait("the craft has landed", 120, lambda: own not in (seen := kit.vessels(me)) or seen[own]["situation"] in STANDS and seen[own]["srfSpeed"] < 1, me)
-    return Effect(changed=[own])
+
+    def broken(seen):
+        return own not in seen or seen[own]["dead"]
+
+    kit.wait("the craft has landed", 120, lambda: broken(seen := kit.vessels(me)) or seen[own]["situation"] in STANDS and seen[own]["srfSpeed"] < 1, me)
+    if not broken(kit.vessels(me)):
+        return Effect(changed=[own])
+    kit.to_space_center(me)
+    return Effect(gone=[own, *own_rover(play, me)], lost=crew)
 
 
 @options(sink)
@@ -318,7 +326,7 @@ def crash(play, me):
     me.send("crash", *play.dice.choice(((), ("hits the ground",))))
     time.sleep(2)
     kit.to_space_center(me)
-    return Effect(gone=[own], lost=crew)
+    return Effect(gone=[own, *own_rover(play, me)], lost=crew)
 
 
 @options(crash)
@@ -329,12 +337,12 @@ def _(view, dice):
 @move(6)
 def leave(play, me):
     kit.to_space_center(me)
-    return Effect(gone=[kit_rover(play, me)] if kit_rover(play, me) else ())
+    return Effect(gone=own_rover(play, me))
 
 
-def kit_rover(play, me):
+def own_rover(play, me):
     """LMP takes the rover of a player who is in the space center away."""
-    return next((i for i, v in play.world["vessels"].items() if v["name"] == f"Rover of Player{me.name}"), None)
+    return [i for i, v in play.world["vessels"].items() if v["name"] == f"Rover of Player{me.name}"]
 
 
 @options(leave)
@@ -347,7 +355,7 @@ def recover(play, me):
     own = kit.active(me)["id"]
     me.send("recover")
     me.until("space center", 60, kit.in_space_center)
-    return Effect(gone=[own])
+    return Effect(gone=[own, *own_rover(play, me)])
 
 
 @options(recover)
@@ -582,14 +590,14 @@ def _(view, dice):
 def bring(play, me, name):
     """The rover that LMP puts beside a kerbal at the space center."""
     before = me.send("world")["vessels"]
-    old = kit_rover(play, me)
+    old = own_rover(play, me)
     me.send("rover")
     time.sleep(5)
     after = me.send("world")["vessels"]
     new = [i for i in after if i not in before and after[i]["type"] == "Rover"]
     if not new:
         raise Refused("no rover")
-    return Effect(new={name: new[0]}, gone=[old] if old else [])
+    return Effect(new={name: new[0]}, gone=old)
 
 
 @options(bring)
@@ -736,7 +744,7 @@ def _(view, dice):
 def rejoin(play, me):
     me.send("disconnect")
     kit.join(me)
-    return Effect()
+    return Effect(gone=own_rover(play, me))
 
 
 @options(rejoin)
@@ -783,7 +791,7 @@ def come(play, me):
         me.send("keepcrew", "true")
     kit.join(me)
     play.away.discard(me.name)
-    return Effect()
+    return Effect(gone=own_rover(play, me))
 
 
 @move(1, joint=True)
@@ -929,9 +937,12 @@ class Play:
             found += self.career_differences(player, view, world["careers"].get(view["agency"]))
         found += self.other_places([(player, view["world"]["vessels"]) for player, view in seen.items() if view and view["scene"] != "EDITOR"])
         found += [f"a lock of somebody who is not there: {lock}" for lock in world["locks"] if lock.rsplit(" - ", 1)[1] not in players]
-        states = {k: state for roster in world["kerbals"].values() for k, state in roster.items()}
-        found += [f"a lock for a kerbal who is {states[k]}: {lock}" for lock in world["locks"]
-                  if lock.startswith("Kerbal") and states.get(k := lock.split(" - ")[1], "Assigned") != "Assigned"]
+        states = {}  # agencies with their own kerbals can have the same names
+        for roster in world["kerbals"].values():
+            for k, state in roster.items():
+                states.setdefault(k, set()).add(state)
+        found += [f"a lock for a kerbal who is {' or '.join(sorted(states[k]))}: {lock}" for lock in world["locks"]
+                  if lock.startswith("Kerbal") and "Assigned" not in states.get(k := lock.split(" - ")[1], {"Assigned"})]
         places = Counter(k for v in world["vessels"].values() for k in v["crew"])
         found += [f"{k} is in {count} places on the server" for k, count in places.items() if count > 1]
         teams = {}

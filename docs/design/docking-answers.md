@@ -54,5 +54,5 @@ line. In space a position is that of the center of mass, and a docking moves tha
 of mass is, as seen from the root part. Until the large message arrives, the other player sees the ship exactly where it docked. A
 version that does not know this value ignores it, and without it the receiver uses its own center of mass, as before.
 
-In that moment the other player's own ship has no locks any more, so that player watches. The game does not set its clock at once then, as
-it does for somebody who watches the ship of another player: nobody would move the own ship to the new time.
+In that moment the other player's own ship has no locks any more, so that player watches. Beginning to watch does not set the clock: at
+the speed of an orbit the own ship would be two meters off for every millisecond, until somebody moves it.

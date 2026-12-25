@@ -421,7 +421,7 @@ namespace LmpClient.Systems.Warp
         /// KSP does this at the end of the frame. The plan has moved the planet by then, and the vessels would keep their old place
         /// in space, up to thousands of kilometers from where they belong.
         /// </summary>
-        private static void PutOnRails()
+        internal static void PutOnRails()
         {
             if (!HighLogic.LoadedSceneIsFlight) return;
             foreach (var vessel in FlightGlobals.VesselsLoaded)
