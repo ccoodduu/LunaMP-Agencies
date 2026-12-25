@@ -8336,7 +8336,16 @@ def first_science(games):
     time.sleep(5)
     if abs(game.send("reports")["science"] - had) > 0.01:
         raise AssertionError(f"the same place counts twice: {had} became {game.send('reports')}")
-    print(f"     missing for the first ship: {game.send('missions')['missing']['Grasshopper']}", flush=True)
+    # It is really enough: one of them researches what the first ship needs, and then nothing is missing for either of them.
+    print(f"     {game.send('missions')['missing']['Grasshopper']}", flush=True)
+    go_in(game, "Research")
+    is_inside(game, "Research")
+    print(f"     {game.name} researches {game.send('studyfor', 'earned', 'Decoupler.1', 'parachuteRadial')}, and {game.send('careerofall')['science']} science is left", flush=True)
+    game.send("leavebuilding")
+    for player in games:
+        wait(f"{player.name} can take the first ship", 20, lambda: player.send("missions")["missing"]["Grasshopper"] is None, player)
+        if player.send("missions")["next"] != "Walk" or not player.send("missions")["science"].startswith("20 of"):
+            raise AssertionError(f"the science that is spent does not count any more: {player.send('missions')}")
 
 
 def mission_pages(games):

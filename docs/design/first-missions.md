@@ -11,7 +11,7 @@ keys that the player has set. When a step is done, everybody of the agency reads
 
 | Mission | Steps |
 |---|---|
-| A walk at the space center | both on foot; drive the rover of the space center together |
+| A walk at the space center | both on foot; drive the rover of the space center together; in a career or science game the science for the first ship, "12 of 20" |
 | First hop | launch with both aboard; 5 km high; home safely |
 | To space and home | launch with both aboard; 70 km high; home safely |
 | Orbit | launch with both aboard; an orbit around Kerbin; home safely |
@@ -24,6 +24,8 @@ keys that the player has set. When a step is done, everybody of the agency reads
 - The order is a proposal. A flight counts for every mission that it fits, and a player who is alone does all steps that need nobody else.
 - Whoever has no such ship takes the ready one: it opens in the VAB like a saved craft, where the crew is chosen and *Launch* is pressed. The craft that was there is saved first, as for
   *Fly along*. In a career the page says before that what is missing: technologies, parts to buy, a better launch pad or VAB, or money.
+- The science comes from EVA reports: each place of the space center brings 2.4 once. KSP lets a kerbal carry only one report, and KSP 1.12 forgets it when it recovers a man in the
+  ordinary suit (it skips the part `kerbalEVA`). So a kerbal on foot at the space center hands in a report as soon as the player keeps it, for as much as a recovery would bring.
 - A step can be ticked and unticked by hand, for a flight that the server missed or that somebody wants to do again.
 
 ## The ready ships
@@ -53,7 +55,9 @@ The server ticks off, from the messages that pass through it anyway: situation, 
 because of a slow game, and no client has to be asked. The rules are in `LmpCommon/Missions` without KSP. "Home safely" means that a kerbal who did the step before in this flight stands or swims on Kerbin again, in whatever is left
 of the ship. For that the server remembers what each kerbal has done since it left home. If a flight fails, the ticks stay, and only what is missing has to be flown again.
 
-A step counts for the agency of everybody who is aboard. So on a server without a common agency both get it.
+A step counts for the agency of everybody who is aboard. So on a server without a common agency both get it, except for what one of them does alone, such as the walk on the Mun.
+Only the science is told by a game, with the message for a tick by hand, because the server does not know what the technologies cost: what is researched for the first ship, and what the
+agency can still spend.
 
 ## Messages
 

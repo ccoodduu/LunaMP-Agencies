@@ -130,15 +130,20 @@ namespace LmpTestHarness
             return new object[] { next.tech.techID, next.tech.scienceCost };
         }
 
-        /// <summary>The same for the technologies of the given parts and all that come before them. Answers what was new.</summary>
+        /// <summary>
+        /// The same for the technologies of the given parts and all that come before them. With "earned" as the first word the science has to be there already.
+        /// Answers what was new.
+        /// </summary>
         internal static object StudyFor(string[] parts)
         {
+            var earned = parts[0] == "earned";
+            if (earned) parts = parts.Skip(1).ToArray();
             var done = new List<string>();
             void WithParents(RDNode node)
             {
                 if (node.IsResearched) return;
                 foreach (var parent in node.parents) WithParents(parent.parent.node);
-                Research(node);
+                Research(node, earned);
                 done.Add(node.tech.techID);
             }
 
@@ -150,9 +155,9 @@ namespace LmpTestHarness
             return done;
         }
 
-        private static void Research(RDNode node)
+        private static void Research(RDNode node, bool earned = false)
         {
-            ResearchAndDevelopment.Instance.AddScience(node.tech.scienceCost + 1, TransactionReasons.Cheating);
+            if (!earned) ResearchAndDevelopment.Instance.AddScience(node.tech.scienceCost + 1, TransactionReasons.Cheating);
             if (node.tech.ResearchTech() != RDTech.OperationResult.Successful) throw new InvalidOperationException("KSP refused " + node.tech.techID);
         }
 
