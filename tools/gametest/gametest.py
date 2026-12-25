@@ -9123,10 +9123,23 @@ def mouse_and_keys(games):
     second.send("tour", "scale", 1)
     second.send("tour", "forget")
     second.send("openwindow", chat, "false")
-    second.send("draw", False)
     if text != "ynq":
         raise AssertionError(f"with larger windows the chat has {text!r}")
     print("     with KSP's UI at 125 percent the mouse and the keys reach the chat", flush=True)
+
+    in_the_vab(first)
+    first.send("build", SHIP)
+    first.send("flyalong", "invite")
+    rides_until(second, "is invited aboard", 10, lambda s: s["questions"])
+    time.sleep(1)
+    by_hand(second, "type_keys", "N")
+    hears(first, "B pressed N", "does not come along", 5)
+    rides_until(first, "can invite again", 10, lambda s: s["canInvite"])
+    first.send("flyalong", "invite")
+    rides_until(second, "is invited again", 10, lambda s: s["questions"])
+    time.sleep(1)
+    second.shot("invited", whole_screen=True)
+    second.send("draw", False)
 
 
 def agency_questions(games):
