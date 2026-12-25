@@ -7075,6 +7075,7 @@ def buildings(games, works=True):
 def buildings_unpaid(games):
     """The same where agencies pay for their designs. Going in and coming out costs nothing, and the server refuses no kerbal. Needs --preset bases."""
     restart_server(games, AgencyTooling="true")
+    earlier = len(server.log.read_text(errors="replace").splitlines())  # walk_unpaid sends a kerbal that has to be refused
     try:
         before = [game.send("agency")["funds"] for game in games]
         buildings(games, works=False)
@@ -7082,7 +7083,7 @@ def buildings_unpaid(games):
         print(f"     funds: {before} before, {after} after")
         if any(late < early for early, late in zip(before, after)):  # KSP pays for its first records, which a walk sets too
             raise AssertionError("going into a building must not cost anything")
-        if refused := [line for line in server.log.read_text(errors="replace").splitlines() if "registration rejected" in line]:
+        if refused := [line for line in server.log.read_text(errors="replace").splitlines()[earlier:] if "registration rejected" in line]:
             raise AssertionError(f"the server refused: {refused}")
     finally:
         restart_server(games, AgencyTooling="false")
