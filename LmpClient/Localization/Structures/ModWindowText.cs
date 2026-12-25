@@ -18,7 +18,7 @@ namespace LmpClient.Localization.Structures
         public string IsNotAllowed { get; set; } = "{0} is not allowed";
         public string DoNotFit { get; set; } = "Your mods do not fit this server. {0}";
         public string DoNotFitAndMore { get; set; } = "Your mods do not fit this server. {0} and {1} more, see the list";
-        public string DlcIsMissing { get; set; } = "This server plays with {0}, which is not installed here";
+        public string DlcIsMissing { get; set; } = "This server plays with {0}, which you do not have. Install it, or ask the host to play without it.";
         public string DlcIsHidden { get; set; } = "This server plays without {0}, so those parts are hidden";
         public string And { get; set; } = "and";
     }

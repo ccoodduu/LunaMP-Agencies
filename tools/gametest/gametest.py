@@ -7333,9 +7333,10 @@ def danish(games):
     in_both_languages(second, "status", "Status.StatusWindow", close=False)
     for label, window, choices in (
             ("markers", "Markers.MarkersWindow", {}), ("mission", "MissionControl.MissionControlWindow", {}), ("logbook", "Logbook.LogbookWindow", {}),
-            ("voice", "Voice.VoiceWindow", {}), ("chat", "Chat.ChatWindow", {}),
+            ("voice", "Voice.VoiceWindow", {}), ("chat", "Chat.ChatWindow", {}), ("welcome", "Welcome.WelcomeWindow", {}),
             ("options", "Options.OptionsWindow", {"_showGeneralSettings": "true"}),
             ("options_agency", "Options.OptionsWindow", {"_showGeneralSettings": "false", "_showAgencyDisplaySettings": "true"}),
+            ("options_host", "Options.OptionsWindow", {"_showAgencyDisplaySettings": "false", "_showHostSettings": "true"}),
             ("admin_agencies", "Admin.AdminWindow", {"_adminTab": 1}), ("admin_sites", "Admin.AdminWindow", {"_adminTab": 2}),
             *((f"agency_{name}", "Agency.AgencyWindow", {"_tab": tab}) for tab, name in enumerate(("mine", "browse", "create", "leaderboard"))),
             ("agency_designs", "Agency.AgencyWindow", {"_tab": 8})):

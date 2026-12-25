@@ -18,7 +18,6 @@
   <OtherVersion>Dit Luna Multiplayer passer ikke til serverens. Installer den samme version som værten.</OtherVersion>
   <ConnectionLost>Forbindelsen til serveren er væk. Forbind igen: Dine fartøjer er der stadig.</ConnectionLost>
   <ServerStopped>Serveren er stoppet. Spørg værten, hvornår den kører igen.</ServerStopped>
-  <Ended>Forbindelsen er slut: {0}</Ended>
   <PlaysAlone>Du spiller videre alene, og intet bliver gemt. Gå til hovedmenuen, og forbind igen.</PlaysAlone>
   <Joined>{0} er med i spillet nu</Joined>
   <Left>{0} har forladt spillet</Left>

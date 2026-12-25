@@ -13,7 +13,7 @@
   <IsNotAllowed>{0} er ikke tilladt</IsNotAllowed>
   <DoNotFit>Dine mods passer ikke til serveren. {0}</DoNotFit>
   <DoNotFitAndMore>Dine mods passer ikke til serveren. {0} og {1} mere, se listen</DoNotFitAndMore>
-  <DlcIsMissing>Serveren spiller med {0}, som ikke er installeret her</DlcIsMissing>
+  <DlcIsMissing>Serveren spiller med {0}, som du ikke har. Installer det, eller bed værten spille uden.</DlcIsMissing>
   <DlcIsHidden>Serveren spiller uden {0}, så de dele er skjult</DlcIsHidden>
   <And>og</And>
   <IsMissing>{0} mangler</IsMissing>

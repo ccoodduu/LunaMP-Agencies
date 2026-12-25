@@ -44,7 +44,7 @@ namespace LmpClient.Network
                 case ConnectionProblem.OtherVersion: return Text.OtherVersion;
                 case ConnectionProblem.ConnectionLost: return Text.ConnectionLost;
                 case ConnectionProblem.ServerStopped: return Text.ServerStopped;
-                default: return string.Format(Text.Ended, WithoutPrefix(reason));
+                default: return WithoutPrefix(reason);
             }
         }
 

@@ -87,7 +87,7 @@ namespace LmpClient.Base
         private Vector2 _screen;
         /// <summary>Where it opens when nothing is in the way</summary>
         private Rect _wantedPlace;
-        private Rect _placeBeforeDrag;
+        private Rect? _placeBeforeDrag;
 
         private static Vector2 ScreenSize => new Vector2(Ui.Width, Ui.Height);
 
@@ -111,8 +111,8 @@ namespace LmpClient.Base
                 }
             }
 
-            if (Input.GetMouseButtonDown(0)) _placeBeforeDrag = WindowRect;
-            if (Input.GetMouseButtonUp(0) && _isOpen) RememberPlace();
+            if (Input.GetMouseButtonDown(0)) _placeBeforeDrag = _isOpen && IsHandle(Ui.Mouse) ? WindowRect : (Rect?)null;
+            if (Input.GetMouseButtonUp(0) && _isOpen && _placeBeforeDrag != null) RememberPlace(_placeBeforeDrag.Value);
             //Implement your own code
         }
 
@@ -291,9 +291,13 @@ namespace LmpClient.Base
             WindowRect.y = WindowPlaces.Position(chosen.Y, WindowRect.height, screen.y);
         }
 
-        private void RememberPlace()
+        /// <summary>The title, and the corner that changes the size</summary>
+        private bool IsHandle(Vector2 mouse) => WindowRect.Contains(mouse) &&
+                                                (mouse.y < WindowRect.y + TitleHeight || Resizable && mouse.x > WindowRect.xMax - 20 && mouse.y > WindowRect.yMax - 20);
+
+        private void RememberPlace(Rect before)
         {
-            if (WindowRect.position == _placeBeforeDrag.position && (!Resizable || WindowRect.size == _placeBeforeDrag.size)) return;
+            if (WindowRect.position == before.position && (!Resizable || WindowRect.size == before.size)) return;
 
             var places = SettingsSystem.CurrentSettings.WindowPlaces;
             var place = places.FirstOrDefault(p => p.Name == WindowName);

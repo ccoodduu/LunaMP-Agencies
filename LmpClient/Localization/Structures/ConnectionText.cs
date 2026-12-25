@@ -23,7 +23,6 @@ namespace LmpClient.Localization.Structures
         public string OtherVersion { get; set; } = "Your Luna Multiplayer is not the one of the server. Install the same version as the host.";
         public string ConnectionLost { get; set; } = "The connection to the server is lost. Connect again: your vessels are still there.";
         public string ServerStopped { get; set; } = "The server has stopped. Ask the host when it runs again.";
-        public string Ended { get; set; } = "The connection has ended: {0}";
         public string PlaysAlone { get; set; } = "You play on alone, and nothing of it is saved. Leave to the main menu and connect again.";
 
         public string Joined { get; set; } = "{0} has joined the game";
