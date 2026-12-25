@@ -8878,6 +8878,107 @@ def typing_and_clicks(games):
         raise AssertionError("; ".join(wrong))
 
 
+def upgrade_under_rocket(games):
+    """A upgrades buildings in the space center while B's rocket or kerbal is there. KSP refuses that while it knows of them. An upgrade that comes
+    while B's launch loads does not move the launch pad under the rocket, and the next scenes have the new pad and the rocket on it, also after a
+    warp and after going back to a quicksave. A flight far away hears of an upgrade too. Needs --preset sharedbase."""
+    upgrader, pilot = games
+    faults = []
+    server.command(f"/setagencyfunds {upgrader.send('agency')['id']} 5000000")
+    to_space_center(upgrader)
+    time.sleep(2)
+
+    def levels(building):
+        return {game.name: game.send("buildinglevel", building) for game in games}
+
+    def upgrade(building, what):
+        refused = upgrader.send("upgrade", building)
+        time.sleep(3)
+        print(f"     {what}: {'KSP refuses: ' + ' '.join(refused.split()) if refused else 'upgraded'}, {building} {levels(building)}", flush=True)
+        return refused
+
+    def rocket_stands(rocket, parts, what, seconds):
+        """Watches the rocket in the games that are in a flight. The middle of the rocket is 2.1 m above the launch pad."""
+        seen = {}
+        until = time.time() + seconds
+        while time.time() < until:
+            for game in games:
+                there = vessels(game).get(rocket)
+                place = (round(there["alt"], 1), there["parts"], there["situation"]) if there else "gone"
+                if (places := seen.setdefault(game.name, []))[-1:] != [place]:
+                    places.append(place)
+        ground = {game.name: {what: at for what, at in game.send("ground", rocket).items() if what in ("above", "ground", "landedAt")} for game in games
+                  if game.send("status")["scene"] == "FLIGHT" and rocket in vessels(game)}
+        print(f"     {what}: {seen}, the ground {ground}", flush=True)
+        for name, places in seen.items():
+            heights = [place[0] for place in places if place != "gone"]
+            if places[-1] == "gone" or places[-1][1] != parts or max(heights) - min(heights) > 6:
+                faults.append(f"{what}, for {name}: {places}")
+
+    def fresh():
+        """Without the rocket, and both in the space center"""
+        for game in games:
+            to_space_center(game)
+        server.clear()
+        time.sleep(4)
+
+    launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad")
+    if not upgrade("LaunchPad", "B's rocket is on the launch pad"):
+        faults.append("the launch pad was upgraded under the rocket")
+    if not upgrade("LaunchPad", "the same again"):
+        faults.append("the launch pad was upgraded under the rocket")
+    fresh()
+    launch(pilot, "VAB/Jumping Flea.craft", "Runway")
+    upgrade("Runway", "B's rocket is on the runway")
+    fresh()
+
+    walk_from_space_center([pilot])
+    go_to_door(pilot, "VehicleAssembly")
+    kerbal = active(pilot)
+    upgrade("VehicleAssemblyBuilding", "B's kerbal is at the door of the VAB")
+    time.sleep(3)
+    now = active(pilot)
+    print(f"     B's kerbal was at {kerbal['alt']:.2f} m, {kerbal['eva']['state']}, and is at {now['alt']:.2f} m, {now['eva']['state']}, {now['situation']}", flush=True)
+    if abs(now["alt"] - kerbal["alt"]) > 2:
+        faults.append(f"the kerbal was moved from {kerbal['alt']:.1f} to {now['alt']:.1f} m")
+    fresh()
+
+    to_orbit(pilot, 120)
+    upgrade("TrackingStation", "B is in orbit")
+    to_space_center(pilot)
+    time.sleep(2)
+    print(f"     B is back in the space center: {(station := levels('TrackingStation'))}", flush=True)
+    if station[upgrader.name] != station[pilot.name]:
+        faults.append(f"B did not get the tracking station: {station}")
+    fresh()
+
+    pilot.send("launch", "VAB/Jumping Flea.craft", "LaunchPad")
+    if upgrade("LaunchPad", "B's launch loads"):
+        faults.append("the launch pad could not be upgraded, so the rest proves nothing")
+    pilot.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+    wait("the rocket is on the ground", 60, lambda: not active(pilot)["packed"], pilot)
+    rocket, parts = active(pilot)["id"], active(pilot)["parts"]
+    rocket_stands(rocket, parts, "after the launch", 10)
+    print(f"     levels {levels('LaunchPad')}", flush=True)
+    walk_from_space_center([upgrader])
+    time.sleep(8)
+    rocket_stands(rocket, parts, "A comes to look", 5)
+    upgrader.send("rate", 4)
+    wait("B is asked to warp", 10, lambda: pilot.send("clock")["state"] == "Proposed", pilot)
+    pilot.send("rate", 1)
+    wait("both warp", 10, lambda: all(game.send("clock")["state"] == "Warping" for game in games), pilot)
+    time.sleep(1)
+    upgrader.send("rate", 0)
+    rocket_stands(rocket, parts, "after a warp", 12)
+    to_space_center(pilot)
+    time.sleep(3)
+    print(f"     levels {levels('LaunchPad')}", flush=True)
+    fly(pilot, rocket)
+    rocket_stands(rocket, parts, "B left and came back", 10)
+    if faults:
+        raise AssertionError("; ".join(faults))
+
+
 def warp_on_the_ground(games):
     """Two rockets stand on the launch pad and the runway while their players warp for a short time, with fast and with slow pictures, and one of the
     games hangs for some seconds at the beginning, in the middle or at the end. Both rockets stay where they stand, for both players."""
@@ -9348,7 +9449,7 @@ SCENARIOS = {f.__name__: f for f in (
     stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, start_parts, career_lasts, random_play,
     random_three, random_career, kk_ground, kk_base, kk_parked, kk_pad_in_use, kk_missing, kk_career, kk_own_base, kk_edited,
     typing_and_clicks, other_mods, speed_alone, speed_station, speed_ground, speed_three, speed_hundred, speed_voice, speed_windows, garbage,
-    ladder_end, warp_on_the_ground,
+    ladder_end, warp_on_the_ground, upgrade_under_rocket,
     fly_along, fly_along_home, come_aboard, three_fly_along, fly_along_apart, build_and_fly, fly_along_waits, fly_along_left, three_watch)}
 
 
