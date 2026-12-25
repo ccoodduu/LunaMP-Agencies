@@ -25,4 +25,18 @@ namespace LmpTestHarness
             ___lastCollisionTime = Planetarium.GetUniversalTime();
         }
     }
+
+    /// <summary>
+    /// KSP does not say what a kerbal touched when it cannot land.
+    /// </summary>
+    [HarmonyPatch(typeof(KerbalEVA), "OnCollisionEnter")]
+    internal static class SteepContactLog
+    {
+        private static void Postfix(KerbalEVA __instance, Collision c, Vector3 ___lastCollisionNormal)
+        {
+            if (__instance.vessel != FlightGlobals.ActiveVessel || __instance.vessel.packed || __instance.fsm.CurrentState != __instance.st_idle_fl) return;
+            var flat = Mathf.Abs(Vector3.Dot(__instance.vessel.upAxis, ___lastCollisionNormal));
+            if (flat <= 0.4f) Debug.Log($"[Harness]: a falling kerbal touches {c.transform.root.name}/{c.collider.name}, layer {c.gameObject.layer}, which is steep: {flat:F2}");
+        }
+    }
 }
