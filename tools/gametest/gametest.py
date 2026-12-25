@@ -8395,6 +8395,34 @@ def typing_and_clicks(games):
         raise AssertionError("; ".join(wrong))
 
 
+def warp_on_the_ground(games):
+    """Two rockets stand on the launch pad and the runway while their players warp for a short and for a long time. Afterwards both still stand there."""
+    first, second = games
+    launch(first, "VAB/Jumping Flea.craft", "Runway")
+    launch(second, "VAB/Jumping Flea.craft", "LaunchPad")
+    heights = [active(game)["alt"] for game in games]
+    wrong = []
+    for seconds in (20, 5, 1.5, 0.5):
+        first.send("rate", 4)
+        wait("B is asked to warp", 10, lambda: second.send("clock")["state"] == "Proposed", second)
+        time.sleep(1)
+        second.send("rate", 1)
+        wait("both warp", 10, lambda: all(game.send("clock")["state"] == "Warping" for game in games), second)
+        time.sleep(seconds)
+        first.send("rate", 0)
+        wait("the warp ends", 20, lambda: all(game.send("clock")["rate"] == 1 for game in games), second)
+        seen = []
+        for _ in range(6):
+            time.sleep(1)
+            seen.append([round(active(game)["alt"] - height) for game, height in zip(games, heights)])
+        print(f"     {seconds} s of warp, meters above the place before, second by second: {seen}, {[active(game)['situation'] for game in games]}", flush=True)
+        if any(abs(meters) > 5 for pair in seen for meters in pair):
+            wrong.append(seconds)
+            break
+    if wrong:
+        raise AssertionError(f"a warp of {wrong[0]} s threw a rocket into the air")
+
+
 @in_new_universe
 def launch_together(games):
     """A and B click on launch at the same moment, and KSP gives both the same kerbal. One of them gets another kerbal. When only one is left at
@@ -8632,7 +8660,7 @@ SCENARIOS = {f.__name__: f for f in (
     stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, career_lasts, random_play,
     random_three, random_career, kk_ground, kk_base, kk_parked, kk_pad_in_use, kk_missing, kk_career, kk_own_base, kk_edited,
     typing_and_clicks, other_mods, speed_alone, speed_station, speed_ground, speed_three, speed_hundred, speed_voice, speed_windows, garbage,
-    ladder_end)}
+    ladder_end, warp_on_the_ground)}
 
 
 def scenario(name):
