@@ -3,6 +3,9 @@
 A scenario of gametest.py, `random_play-<seed>-<steps>`. The seed decides everything, and each step is printed as text. The same text plays it
 again, also with steps left out: `random_play-A.launch.station.LaunchPad.a1,A.orbit.120-B.walk`. A comma ends a step, and what a hyphen joins
 happens at the same time. The name after a launch or an undocking is the one that later steps use for the vessel.
+
+Even seeds begin with the step `bubble`: the server has its default safety bubble of 100 m around the launch sites, as for most players, and both
+may launch from the same launch pad. Odd seeds play without it like the other scenarios, and see more of each other near the launch pad.
 """
 import concurrent.futures
 import itertools
@@ -20,7 +23,8 @@ STANDS = {"PRELAUNCH", "LANDED", "SPLASHED"}
 SAFE_TO_LEAVE = STANDS | {"ORBITING", "ESCAPING"}
 FAULTS_UNTIL_THE_END = 4
 # In every game, in the mod that is broken on purpose, and when a game still sends to a server that just started again
-EXPECTED_EXCEPTIONS = ("XmlTypeConvertorAttribute", "LmpBrokenMod", "Dropping incoming UnconnectedData")
+# And KSP's list of the crew, when the kerbal that a player watches is loaded again
+EXPECTED_EXCEPTIONS = ("XmlTypeConvertorAttribute", "LmpBrokenMod", "Dropping incoming UnconnectedData", "KbApp_VesselCrew.CreateVesselCrewList")
 TOO_MANY_EXCEPTIONS = 20  # KSP throws some of its own. In every frame they are a fault, and those from LMP always
 
 kit = None  # the module gametest
@@ -84,6 +88,8 @@ class View:
         self.at_home = bool(own) and self.ship["body"] == "Kerbin" and abs(self.ship["lat"]) < 0.5 and -75.2 < self.ship["lon"] < -74.2
 
     def free_sites(self):
+        if self.play.bubble:  # nobody loads the craft of the others there
+            return list(SITES)
         return [name for name, places in SITES.items() if name not in self.play.taken_sites and not any(
             v["situation"] in STANDS and kit.meters(v, {"lat": lat, "lon": lon}) < 90 for v in self.play.world["vessels"].values() for lat, lon in places)]
 
@@ -808,6 +814,14 @@ def _(view, dice):
     return ()
 
 
+@move(0, joint=True)
+def bubble(play, me, meters):
+    """Only the first step of some plays."""
+    kit.restart_server(play.online(), SafetyBubbleDistance=meters)
+    play.bubble = float(meters) > 0
+    return Effect()
+
+
 # --- the play ---
 
 class Play:
@@ -819,7 +833,7 @@ class Play:
         self.saved, self.launched = None, {}  # the world at the last quicksave, and before the launch of a vessel
         self.logs, self.exceptions, self.known, self.known_exceptions = {}, {}, set(), set()
         self.world, self.seen, self.views = {"vessels": {}}, {}, {}
-        self.saved_at = 0
+        self.saved_at, self.bubble = 0, False
         self.careers = {}  # of each agency, as a game of it knew it last
         self.taken_sites, self.number, self.dice = [], 0, random.Random(0)
         self.memory, self.trace, self.slowest = {}, [], []
@@ -1150,8 +1164,8 @@ class Play:
                 continue
             what, args, needs, upsets = dice.choices(possible, [MOVES[p[0]].weight for p in possible])[0]
             needed, upset = needed | needs, upset | upsets
-            if what == "launch":
-                self.taken_sites.append(args[1])
+            if what in ("launch", "rollout"):
+                self.taken_sites.append(args[1] if what == "launch" else "LaunchPad")
             chosen.append(".".join([name, what, *map(str, args)]))
             if MOVES[what].joint or not together:
                 break
@@ -1240,6 +1254,8 @@ def run(gametest, games, what, server_every=None):
         play.begin()
         for play.number, moves in enumerate(script, 1):
             play.dice = random.Random(f"{seed} {play.number}")
+            if play.number == 1 and not moves and (server_every or seed % 2 == 0):
+                moves = [f"{games[0].name}.bubble.100"]
             if server_every and play.number % server_every == 0:
                 moves = [f"{play.online()[0].name}.server"]
             moves = moves or play.choose(play.dice)
