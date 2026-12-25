@@ -182,18 +182,26 @@ namespace Lidgren.Network
 			SetStatus(NetConnectionStatus.RespondedConnect, "Remotely requested connect");
 		}
 
+		/// <summary>
+		/// Nobody answers a goodbye, and without it the other side waits for a timeout and never learns the reason. So a lost packet must not matter.
+		/// </summary>
+		private const int CopiesOfGoodbye = 3;
+
 		internal void SendDisconnect(string reason, bool onLibraryThread)
 		{
 			if (onLibraryThread)
 				m_peer.VerifyNetworkThread();
 
-			NetOutgoingMessage om = m_peer.CreateMessage(reason);
-			om.m_messageType = NetMessageType.Disconnect;
-			Interlocked.Increment(ref om.m_recyclingCount);
-			if (onLibraryThread)
-				m_peer.SendLibrary(om, m_remoteEndPoint);
-			else
-				m_peer.m_unsentUnconnectedMessages.Enqueue(new NetTuple<NetEndPoint, NetOutgoingMessage>(m_remoteEndPoint, om));
+			for (int i = 0; i < CopiesOfGoodbye; i++)
+			{
+				NetOutgoingMessage om = m_peer.CreateMessage(reason);
+				om.m_messageType = NetMessageType.Disconnect;
+				Interlocked.Increment(ref om.m_recyclingCount);
+				if (onLibraryThread)
+					m_peer.SendLibrary(om, m_remoteEndPoint);
+				else
+					m_peer.m_unsentUnconnectedMessages.Enqueue(new NetTuple<NetEndPoint, NetOutgoingMessage>(m_remoteEndPoint, om));
+			}
 		}
 
 		private void WriteLocalHail(NetOutgoingMessage om)

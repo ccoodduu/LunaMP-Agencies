@@ -5,8 +5,9 @@ with the label `gametest` in the private repository `ksp-test-files`. A script d
 
 1. Run `bash Scripts/setup-dev.sh`, then `bash Scripts/setup-game.sh <clone of ksp-test-files>`. If a script fails, fix the
    cause on a branch, push it, and tell the user.
-2. Start `python3 -u tools/gametest/remote.py work` in the background, with a time limit of two hours. It stops by itself after
-   110 minutes, between two runs.
+2. Start `python3 -u tools/gametest/remote.py work` in the background, with a time limit of two hours. It stops by itself within
+   110 minutes, between two runs: it leaves a request that it does not expect to finish by then for the next start, so
+   that the time limit does not cut a run off.
 3. When it ends, pull `main` and start it again. When it ended with an error, find the cause first.
 4. Do nothing between the runs: no polling, no other builds. They slow the game down and make tests unreliable.
 5. Stop when the user says so, or after three rounds in a row without a request. Tell the user in one line, in Danish.

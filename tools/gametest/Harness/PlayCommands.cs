@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
+using LmpClient.Systems.KerbalSys;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.TimeSync;
 using LmpClient.Systems.VesselProtoSys;
@@ -16,6 +17,23 @@ namespace LmpTestHarness
     {
         /// <summary>Scenarios that begin after others send kerbals home whose vessel an admin removed. Here nobody may be left over.</summary>
         internal static bool CrewIsNotSentHome;
+
+        private static bool _leavesWithNews;
+
+        /// <summary>This game goes to the space center in the moment when it would read the next news about a kerbal: the old scene still runs, but its game is saved.</summary>
+        internal static object LeaveWithNews() => _leavesWithNews = true;
+
+        [HarmonyPatch(typeof(KerbalSystem), "ProcessKerbalQueue")]
+        private static class LeavingWithNews
+        {
+            private static void Prefix()
+            {
+                if (!_leavesWithNews || KerbalSystem.Singleton.KerbalsToProcess.IsEmpty) return;
+                _leavesWithNews = false;
+                Debug.Log("[Harness]: leaves with news about a kerbal");
+                Harness.LoadScene(new[] { nameof(GameScenes.SPACECENTER) });
+            }
+        }
 
         internal static object World() => new Dictionary<string, object>
         {

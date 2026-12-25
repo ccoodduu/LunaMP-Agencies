@@ -50,11 +50,15 @@ namespace LmpTestHarness
             return FlightGlobals.GetPartUpwardsCached(hit.transform.gameObject).partInfo.name;
         }
 
-        public static object Release()
+        /// <summary>
+        /// With a number the game hangs for so many seconds right after that, before the next step of the physics.
+        /// </summary>
+        public static object Release(string[] args)
         {
             var claw = Claw;
             if (!claw.Events["Release"].active) throw new InvalidOperationException("The claw does not offer to release: " + string.Join(", ", ((List<string>)States()).ToArray()));
             claw.Release();
+            if (args.Length > 0) System.Threading.Thread.Sleep((int)(VesselCommands.Number(args[0]) * 1000));
             return null;
         }
 
