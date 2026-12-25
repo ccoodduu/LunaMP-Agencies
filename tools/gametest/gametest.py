@@ -8899,16 +8899,16 @@ def upgrade_under_rocket(games):
 
     def rocket_stands(rocket, parts, what, seconds):
         """Watches the rocket in the games that are in a flight. The middle of the rocket is 2.1 m above the launch pad."""
-        seen = {}
+        seen, flying = {}, [game for game in games if game.send("status")["scene"] == "FLIGHT"]
         until = time.time() + seconds
         while time.time() < until:
-            for game in games:
+            for game in flying:
                 there = vessels(game).get(rocket)
                 place = (round(there["alt"], 1), there["parts"], there["situation"]) if there else "gone"
                 if (places := seen.setdefault(game.name, []))[-1:] != [place]:
                     places.append(place)
-        ground = {game.name: {what: at for what, at in game.send("ground", rocket).items() if what in ("above", "ground", "landedAt")} for game in games
-                  if game.send("status")["scene"] == "FLIGHT" and rocket in vessels(game)}
+        ground = {game.name: {what: at for what, at in game.send("ground", rocket).items() if what in ("above", "ground", "landedAt")} for game in flying
+                  if rocket in vessels(game)}
         print(f"     {what}: {seen}, the ground {ground}", flush=True)
         for name, places in seen.items():
             heights = [place[0] for place in places if place != "gone"]
