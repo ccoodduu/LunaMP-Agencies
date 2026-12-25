@@ -744,7 +744,7 @@ def _(view, dice):
 def rejoin(play, me):
     me.send("disconnect")
     kit.join(me)
-    return Effect()
+    return Effect(gone=own_rover(play, me))
 
 
 @options(rejoin)
@@ -791,7 +791,7 @@ def come(play, me):
         me.send("keepcrew", "true")
     kit.join(me)
     play.away.discard(me.name)
-    return Effect()
+    return Effect(gone=own_rover(play, me))
 
 
 @move(1, joint=True)
