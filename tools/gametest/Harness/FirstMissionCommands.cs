@@ -19,6 +19,7 @@ namespace LmpTestHarness
         public static object State() => new Dictionary<string, object>
         {
             ["next"] = Missions.Next?.Id.ToString(),
+            ["science"] = Missions.Science,
             ["done"] = FirstMission.All.ToDictionary(m => m.Id.ToString(), m => (object)Enumerable.Range(0, m.Steps.Length).Where(i => Missions.Find(m, i) != null)
                 .ToDictionary(i => m.Steps[i].Deed.ToString(), i => (object)Missions.Find(m, i).Players)),
             ["steps"] = FirstMission.All.ToDictionary(m => m.Id.ToString(), m => (object)m.Steps.Select(s => s.Deed.ToString()).ToList()),

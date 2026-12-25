@@ -471,12 +471,18 @@ def one_run_at_a_time():
 
 
 def nobody_listens_on(port):
-    """What is left of another run would answer the games of this one."""
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as test:
-        try:
-            test.bind(("127.0.0.1", port))
-        except OSError as error:
-            sys.exit(f"Something already uses UDP port {port}, maybe the server of a run that was killed: {error}")
+    """What is left of another run would answer the games of this one. The server of the run before is allowed to end: it notices only after some seconds that
+    its parent was killed."""
+    deadline = time.time() + 30
+    while True:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as test:
+            try:
+                test.bind(("127.0.0.1", port))
+                return
+            except OSError as error:
+                if time.time() > deadline:
+                    sys.exit(f"Something already uses UDP port {port}, maybe the server of a run that was killed: {error}")
+        time.sleep(1)
 
 
 def wait(what, timeout, condition, game=None):
@@ -8290,6 +8296,27 @@ def first_walk(games):
         ticked(games, "Walk", "BothOnFoot", "DriveTogether")
 
 
+def first_science(games):
+    """Tries out what a kerbal on foot can bring home."""
+    walker, friend = games
+    print(f"     {[game.send('reports') for game in games]}", flush=True)
+    walk_from_space_center(games)
+    for building in ("VehicleAssembly", "MissionControl", "TrackingStation"):
+        go_to_door(walker, building)
+        print(f"     {building}: {walker.send('reports')}", flush=True)
+        try:
+            walker.send("evareport")
+            wait("the report is there", 10, lambda: walker.send("reports")["asks"], walker)
+            walker.send("keepreport")
+        except Exception as error:
+            print(f"     {error}", flush=True)
+        time.sleep(1)
+        print(f"     {building}: {walker.send('reports')}", flush=True)
+    walker.send("recover")
+    time.sleep(10)
+    print(f"     {[game.send('reports') for game in games]}, {walker.send('status')['scene']}", flush=True)
+
+
 def mission_pages(games):
     """The page of the missions in both languages, each mission opened, in a young career. Needs --screenshots B --preset sharedbase."""
     first, second = games
@@ -9991,7 +10018,7 @@ SCENARIOS = {f.__name__: f for f in (
     typing_and_clicks, other_mods, speed_alone, speed_station, speed_ground, speed_three, speed_hundred, speed_voice, speed_windows, garbage,
     ladder_end, fly_along, fly_along_home, come_aboard, three_fly_along, fly_along_apart, build_and_fly, fly_along_waits,
     fly_along_left, three_watch, warp_on_the_ground, upgrade_under_rocket, goback_before_upgrade,
-     ready_numbers, ready_cubes, ready_fall, ready_hop, ready_try, ready_lift, ready_lift_far, first_walk, first_missions, first_mistakes, first_orbit, first_station, first_mun, first_mun_landing,
+     ready_numbers, ready_cubes, ready_fall, ready_hop, ready_try, ready_lift, ready_lift_far, first_walk, first_science, first_missions, first_mistakes, first_orbit, first_station, first_mun, first_mun_landing,
      mission_pages)}
 
 

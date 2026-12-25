@@ -39,7 +39,8 @@ namespace LmpClient.Windows.Logbook
             foreach (var mission in FirstMission.All)
             {
                 var done = Missions.Done(mission);
-                if (GUILayout.Button($"{Text.Of(mission.Id)}  ({string.Format(Text.Progress, done, mission.Steps.Length)})", done == mission.Steps.Length ? _doneTitleStyle : _titleStyle))
+                var steps = FirstMissions.Steps(mission);
+                if (GUILayout.Button($"{Text.Of(mission.Id)}  ({string.Format(Text.Progress, done, steps)})", done == steps ? _doneTitleStyle : _titleStyle))
                     Open(open == mission.Id ? (MissionId?)null : mission.Id);
                 if (open == mission.Id) Draw(mission);
             }
@@ -57,7 +58,7 @@ namespace LmpClient.Windows.Logbook
             GUILayout.Label(Text.WhatFor(mission.Id));
             GUILayout.Label(Text.WhoDoes(mission.Id));
             if (mission.ReadyShip != null) DrawShip(mission.ReadyShip);
-            for (var i = 0; i < mission.Steps.Length; i++) DrawStep(mission, i);
+            for (var i = 0; i < FirstMissions.Steps(mission); i++) DrawStep(mission, i);
             GUILayout.Space(8);
         }
 
@@ -65,6 +66,7 @@ namespace LmpClient.Windows.Logbook
         {
             var done = Missions.Find(mission, step);
             var name = Text.Of(mission.Steps[step].Deed);
+            if (done == null && mission.Steps[step].Deed == Deed.FirstScience) name += $": {Missions.Science}";
             GUILayout.BeginHorizontal();
             if (GUILayout.Toggle(done != null, string.Empty, GUILayout.ExpandWidth(false)) != (done != null)) Missions.Set(mission, step, done == null);
             GUILayout.Label(done == null ? name : string.Format(Text.DoneBy, name, done.Players, KSPUtil.PrintDateCompact(done.Time, false)), done == null ? GUI.skin.label : _doneStyle,

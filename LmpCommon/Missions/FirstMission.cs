@@ -21,6 +21,11 @@ namespace LmpCommon.Missions
         /// What a kerbal has to have done in this flight before it comes home
         /// </summary>
         public Deed After { get; }
+
+        /// <summary>
+        /// Not in a sandbox. Such a step is the last one of its mission, so that the others keep their numbers.
+        /// </summary>
+        public bool OnlyWithScience => Deed == Deed.FirstScience;
     }
 
     /// <summary>
@@ -30,7 +35,7 @@ namespace LmpCommon.Missions
     {
         public static readonly FirstMission[] All =
         {
-            new FirstMission(MissionId.Walk, null, new MissionStep(Deed.BothOnFoot), new MissionStep(Deed.DriveTogether)),
+            new FirstMission(MissionId.Walk, null, new MissionStep(Deed.BothOnFoot), new MissionStep(Deed.DriveTogether), new MissionStep(Deed.FirstScience)),
             new FirstMission(MissionId.Hop, "Grasshopper", new MissionStep(Deed.LaunchTogether), new MissionStep(Deed.High), Home(Deed.High)),
             new FirstMission(MissionId.Space, "Skylark", new MissionStep(Deed.VeryHigh), new MissionStep(Deed.SpaceTogether), Home(Deed.SpaceTogether)),
             new FirstMission(MissionId.Orbit, "Swift", new MissionStep(Deed.OrbitTogether), Home(Deed.OrbitTogether)),
@@ -58,6 +63,8 @@ namespace LmpCommon.Missions
         public string ReadyShip { get; }
 
         public MissionStep[] Steps { get; }
+
+        public int StepsIn(bool withScience) => Steps.Count(s => withScience || !s.OnlyWithScience);
 
         public static FirstMission Of(MissionId id) => All.FirstOrDefault(m => m.Id == id);
 

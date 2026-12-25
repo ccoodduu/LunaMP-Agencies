@@ -34,6 +34,7 @@ namespace LmpClient.Systems.Logbook
         {
             base.OnEnabled();
             MessageSender.SendRequest();
+            SetupRoutine(new RoutineDefinition(2000, RoutineExecution.Update, Missions.LookAtScience));
         }
 
         protected override void OnDisabled()

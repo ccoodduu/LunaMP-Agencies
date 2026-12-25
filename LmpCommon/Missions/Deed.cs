@@ -31,5 +31,7 @@ namespace LmpCommon.Missions
         FlagOnMun = 1 << 19,
         /// <summary>A kerbal who did the step named with it stands or swims on Kerbin again</summary>
         ComeHome = 1 << 20,
+        /// <summary>Science for the first ready ship. A game says so itself, because the server does not know the technologies</summary>
+        FirstScience = 1 << 21,
     }
 }

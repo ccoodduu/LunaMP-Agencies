@@ -66,13 +66,18 @@ namespace LmpClient.Systems.Logbook
             return _missing = missing.Length == 0 ? null : string.Format(Text.Missing, string.Join("; ", missing));
         }
 
+        public static IEnumerable<string> Technologies(string ship) => Load(ship) is ConfigNode craft ? Parts(craft).Select(p => p.TechRequired).Distinct() : new string[0];
+
+        // KSP writes the name with a number behind it.
+        private static IEnumerable<AvailablePart> Parts(ConfigNode craft) => craft.GetNodes("PART").Select(n => n.GetValue("part"))
+            .Select(name => PartLoader.getPartInfoByName(name.Substring(0, name.LastIndexOf('_')))).Where(p => p != null);
+
         private static ConfigNode Load(string ship) => ConfigNode.Load(CommonUtil.CombinePaths(MainSystem.KspPath, "GameData", "LunaMultiplayer", "ReadyShips", $"{ship}.craft"));
 
         private static IEnumerable<string> FindMissing(ConfigNode craft)
         {
             var nodes = craft.GetNodes("PART");
-            // KSP writes the name with a number behind it.
-            var parts = nodes.Select(n => PartLoader.getPartInfoByName(n.GetValue("part").Substring(0, n.GetValue("part").LastIndexOf('_')))).Where(p => p != null).ToArray();
+            var parts = Parts(craft).ToArray();
 
             var technologies = parts.Where(p => !ResearchAndDevelopment.PartTechAvailable(p)).Select(p => p.TechRequired).Distinct().Select(ResearchAndDevelopment.GetTechnologyTitle).ToArray();
             if (technologies.Length > 0) yield return string.Format(Text.MissingTechnologies, string.Join(", ", technologies));

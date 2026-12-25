@@ -2,6 +2,7 @@ using LmpClient.Base;
 using LmpClient.Localization;
 using LmpClient.Localization.Structures;
 using LmpCommon.Missions;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -13,15 +14,26 @@ namespace LmpClient.Systems.Logbook
     public class FirstMissions : SubSystem<LogbookSystem>
     {
         private Dictionary<MissionId, Dictionary<int, MissionTick>> _ticks;
+        private bool _hasScience;
 
         private static FirstMissionText Text => LocalizationContainer.FirstMissionText;
 
         /// <summary>
         /// The first one that is not finished, or null
         /// </summary>
-        public FirstMission Next => FirstMission.All.FirstOrDefault(m => Done(m) < m.Steps.Length);
+        public FirstMission Next => FirstMission.All.FirstOrDefault(m => Done(m) < Steps(m));
 
-        public int Done(FirstMission mission) => _ticks != null && _ticks.TryGetValue(mission.Id, out var steps) ? steps.Count : 0;
+        /// <summary>
+        /// How many steps the mission has in this game
+        /// </summary>
+        public static int Steps(FirstMission mission) => mission.StepsIn(FirstScience.IsNeeded);
+
+        /// <summary>
+        /// The science for the first ship as "12 of 20", or null
+        /// </summary>
+        public string Science { get; private set; }
+
+        public int Done(FirstMission mission) => _ticks != null && _ticks.TryGetValue(mission.Id, out var steps) ? steps.Keys.Count(s => s < Steps(mission)) : 0;
 
         /// <returns>Who did the step and when, or null</returns>
         public MissionTick Find(FirstMission mission, int step) =>
@@ -29,7 +41,28 @@ namespace LmpClient.Systems.Logbook
 
         public void Set(FirstMission mission, int step, bool done) => System.MessageSender.SendTick(mission.Id, step, done);
 
-        internal void Clear() => _ticks = null;
+        internal void Clear()
+        {
+            _ticks = null;
+            _hasScience = false;
+            Science = null;
+        }
+
+        /// <summary>
+        /// Ticks the step off when there is enough, once: a player can untick it again.
+        /// </summary>
+        internal void LookAtScience()
+        {
+            if (_ticks == null || !FirstScience.IsNeeded) return;
+
+            var mission = FirstMission.Of(MissionId.Walk);
+            var step = Array.FindIndex(mission.Steps, s => s.Deed == Deed.FirstScience);
+            FirstScience.Look(FirstMission.Of(MissionId.Hop).ReadyShip, out var has, out var needs);
+            Science = string.Format(Text.Progress, has.ToString("0.#"), needs.ToString("0.#"));
+            var hadScience = _hasScience;
+            _hasScience = has >= needs;
+            if (_hasScience && !hadScience && Find(mission, step) == null) Set(mission, step, true);
+        }
 
         /// <summary>
         /// The first news after joining only says how far the others are.
@@ -43,8 +76,8 @@ namespace LmpClient.Systems.Logbook
             foreach (var tick in _ticks.Values.SelectMany(steps => steps.Values).Where(t => !before.TryGetValue(t.Mission, out var steps) || !steps.ContainsKey(t.Step)))
             {
                 var mission = FirstMission.Of(tick.Mission);
-                LunaScreenMsg.PostScreenMessage(string.Format(Done(mission) == mission.Steps.Length ? Text.MissionDone : Text.StepDone,
-                    Text.Of(mission.Id), Text.Of(mission.Steps[tick.Step].Deed), Done(mission), mission.Steps.Length), 10f, ScreenMessageStyle.UPPER_CENTER);
+                LunaScreenMsg.PostScreenMessage(string.Format(Done(mission) == Steps(mission) ? Text.MissionDone : Text.StepDone,
+                    Text.Of(mission.Id), Text.Of(mission.Steps[tick.Step].Deed), Done(mission), Steps(mission)), 10f, ScreenMessageStyle.UPPER_CENTER);
             }
         }
 
