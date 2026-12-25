@@ -187,6 +187,9 @@ namespace LmpTestHarness
             KkCommands.Register(_verbs);
             _verbs["click"] = a => MouseCommands.Click(this, string.Join(" ", a));
             _verbs["clicked"] = _ => MouseCommands.State;
+            _verbs["draw"] = a => { OnlyWindows.Draw(bool.Parse(a[0])); return null; };
+            _verbs["drag"] = a => MouseCommands.Drag(this, a);
+            _verbs["type_keys"] = a => MouseCommands.Type(this, a[0]);
             _verbs["hiddenparts"] = _ => DlcCommands.HiddenParts();
             _verbs["refusedparts"] = _ => DlcCommands.RefusedParts();
             _verbs["maneuver"] = PlanCommands.Plan;
@@ -197,6 +200,7 @@ namespace LmpTestHarness
             _verbs["markers"] = _ => MarkerCommands.State();
             _verbs["openwindow"] = OpenWindow;
             _verbs["language"] = LanguageCommands.Run;
+            _verbs["tour"] = TourCommands.Run;
             _verbs["flight_report"] = MissionCommands.Report;
             _verbs["flights"] = _ => MissionCommands.Flights();
             _verbs["throttle"] = MissionCommands.Throttle;
@@ -260,6 +264,7 @@ namespace LmpTestHarness
         {
             EvaRecorder.Record();
             SlowNews.Update();
+            OnlyWindows.Update();
             ClockCommands.HangIfAsked();
 #if VOICE
             VoiceCommands.CountFrame();
@@ -634,6 +639,8 @@ namespace LmpTestHarness
 
         private static System.Collections.IEnumerator TakeScreenshot(string file)
         {
+            var onlyWindows = OnlyWindows.AreDrawn;
+            OnlyWindows.Draw(false);
             var interval = UnityEngine.Rendering.OnDemandRendering.renderFrameInterval;
             UnityEngine.Rendering.OnDemandRendering.renderFrameInterval = 1;
             yield return null;
@@ -641,6 +648,7 @@ namespace LmpTestHarness
             yield return new WaitForEndOfFrame();
             var image = ScreenCapture.CaptureScreenshotAsTexture();
             UnityEngine.Rendering.OnDemandRendering.renderFrameInterval = interval;
+            OnlyWindows.Draw(onlyWindows);
             File.WriteAllBytes(file, image.EncodeToJPG(80));
             Destroy(image);
         }
