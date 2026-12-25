@@ -71,7 +71,7 @@ namespace LmpClient.Base
         {
             if (!ProcessMessagesInUnityThread)
             {
-                _outsideOfUnity.WaitForAll();
+                if (!_outsideOfUnity.WaitForAll(TimeSpan.FromSeconds(5))) LunaLog.LogWarning($"[LMP]: {SystemName} is late with its messages");
                 return;
             }
 

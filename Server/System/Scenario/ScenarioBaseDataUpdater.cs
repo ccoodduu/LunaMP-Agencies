@@ -19,7 +19,10 @@ namespace Server.System.Scenario
         private static readonly ChangesInOrder<string> Changes = new ChangesInOrder<string>("a scenario");
 
         /// <summary>Returns when everything about this scenario is stored that came before</summary>
-        internal static void WaitForChanges(string scenarioModule) => Changes.WaitForAll(scenarioModule);
+        internal static bool WaitForChanges(string scenarioModule) => Changes.WaitForAll(scenarioModule);
+
+        /// <summary>The same for all scenarios. False when it takes too long</summary>
+        internal static bool WaitForChanges(TimeSpan limit) => Changes.WaitForAll(limit);
 
         #endregion
 

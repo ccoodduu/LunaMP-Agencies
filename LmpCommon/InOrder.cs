@@ -36,16 +36,16 @@ namespace LmpCommon
         }
 
         /// <summary>
-        /// Returns when everything is handled that was added before. Never call it while an item is handled
+        /// Returns when everything is handled that was added before, or false when that takes too long. Never call it while an item is handled
         /// </summary>
-        public void WaitForAll()
+        public bool WaitForAll(TimeSpan limit)
         {
-            if (_waiting.IsEmpty && Volatile.Read(ref _isBusy) == 0) return;
+            if (_waiting.IsEmpty && Volatile.Read(ref _isBusy) == 0) return true;
 
             var reached = new ManualResetEventSlim();
             _waiting.Enqueue(new Entry { Reached = reached });
             Start();
-            reached.Wait();
+            return reached.Wait(limit);
         }
 
         /// <summary>Forgets what is not handled yet.</summary>

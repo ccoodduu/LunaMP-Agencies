@@ -11,6 +11,8 @@ using Server.System.Vessel;
 using System;
 using System.Linq;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace ServerTest
 {
@@ -117,6 +119,35 @@ namespace ServerTest
                 ScenarioDataUpdater.WaitForChanges("Test");
                 return ScenarioStoreSystem.CurrentScenarios["Test"].GetValue("value").Value;
             }), "a whole scenario");
+        }
+
+        [TestMethod]
+        public void ABackupCanWaitForTheLastChangesOfAllVesselsButNotForEver()
+        {
+            var goOn = new ManualResetEventSlim();
+            var stored = 0;
+            var changes = new ChangesInOrder<int>("a test");
+            for (var i = 0; i < 100; i++)
+                changes.Add(i, () =>
+                {
+                    goOn.Wait();
+                    Interlocked.Increment(ref stored);
+                });
+
+            Assert.IsFalse(changes.WaitForAll(TimeSpan.FromMilliseconds(100)));
+            goOn.Set();
+            Assert.IsTrue(changes.WaitForAll(TimeSpan.FromSeconds(10)));
+            Assert.AreEqual(100, stored);
+        }
+
+        [TestMethod]
+        public async Task ADefinitionThatFailsIsToldAndTheNextOneIsStored()
+        {
+            var fails = VesselDataUpdater.RawConfigNodeInsertOrUpdate(_vessel, null, true);
+            StoreVessel(true);
+            VesselDataUpdater.WaitForChanges(_vessel);
+            Assert.AreEqual("True", Light());
+            await Assert.ThrowsExceptionAsync<ArgumentNullException>(() => fails);
         }
 
         /// <summary>In how many rounds the stored value is not the last one</summary>

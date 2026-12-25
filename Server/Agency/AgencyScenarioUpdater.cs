@@ -21,6 +21,9 @@ namespace Server.Agency
     {
         private static readonly ChangesInOrder<(Guid Agency, string Module)> Changes = new ChangesInOrder<(Guid, string)>("a scenario of an agency");
 
+        /// <summary>Returns when everything is stored that came before. False when it takes too long</summary>
+        internal static bool WaitForChanges(TimeSpan limit) => Changes.WaitForAll(limit);
+
         /// <summary>
         /// Drop-in replacement for ScenarioDataUpdater.RawConfigNodeInsertOrUpdate
         /// that routes into the agency's scenario store rather than the global

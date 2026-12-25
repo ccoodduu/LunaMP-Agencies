@@ -55,7 +55,10 @@ namespace Server.System.Vessel
         public static Task ReceivedAreStoredAsync() => Task.WhenAll(BeingStored.Values.Select(storing => storing.ContinueWith(_ => { })));
 
         /// <summary>Returns when everything about this vessel is stored that came before</summary>
-        internal static void WaitForChanges(Guid vesselId) => Changes.WaitForAll(vesselId);
+        internal static bool WaitForChanges(Guid vesselId) => Changes.WaitForAll(vesselId);
+
+        /// <summary>The same for all vessels. False when it takes too long</summary>
+        internal static bool WaitForChanges(TimeSpan limit) => Changes.WaitForAll(limit);
 
         /// <summary>
         /// Raw updates a vessel in the dictionary and takes care of the locking in case we received another vessel message type

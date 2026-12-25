@@ -11,6 +11,7 @@ namespace LmpCommonTest
     public class InOrderTest
     {
         private const int Many = 20000;
+        private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
 
         [TestMethod]
         public void EverythingIsHandledOnceInTheOrderInWhichItCame()
@@ -92,14 +93,25 @@ namespace LmpCommonTest
                 handled++;
             }, e => Assert.Fail(e.Message));
 
-            inOrder.WaitForAll();
+            Assert.IsTrue(inOrder.WaitForAll(Patience));
             for (var i = 1; i <= 300; i++)
             {
                 inOrder.Add(i);
                 if (i % 3 != 0) continue;
-                inOrder.WaitForAll();
+                Assert.IsTrue(inOrder.WaitForAll(Patience));
                 Assert.AreEqual(i, handled);
             }
+        }
+
+        [TestMethod]
+        public void NobodyWaitsLongerThanTheLimit()
+        {
+            var goOn = new ManualResetEventSlim();
+            var inOrder = new InOrder<int>(i => goOn.Wait(), e => Assert.Fail(e.Message));
+            inOrder.Add(1);
+            Assert.IsFalse(inOrder.WaitForAll(TimeSpan.FromMilliseconds(50)));
+            goOn.Set();
+            Assert.IsTrue(inOrder.WaitForAll(Patience));
         }
 
         [TestMethod]
@@ -118,14 +130,14 @@ namespace LmpCommonTest
             inOrder.Add(1);
             isHandling.Wait();
             inOrder.Add(2);
-            var waits = System.Threading.Tasks.Task.Run(() => inOrder.WaitForAll());
+            var waits = System.Threading.Tasks.Task.Run(() => inOrder.WaitForAll(Patience));
             Thread.Sleep(100);
             inOrder.Clear();
             Assert.IsTrue(waits.Wait(10000));
             goOn.Set();
 
             inOrder.Add(3);
-            inOrder.WaitForAll();
+            Assert.IsTrue(inOrder.WaitForAll(Patience));
             CollectionAssert.AreEqual(new[] { 1, 3 }, handled.ToArray());
         }
 

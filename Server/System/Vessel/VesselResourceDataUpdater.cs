@@ -49,7 +49,7 @@ namespace Server.System.Vessel
                             var part = vessel.GetPart(resource.PartFlightId);
                             if (part != null)
                             {
-                                var resourceNode = part.Resources.GetSingle(resource.ResourceName).Value;
+                                var resourceNode = part.Resources.GetSingle(resource.ResourceName)?.Value;
                                 if (resourceNode != null)
                                 {
                                     resourceNode.UpdateValue("amount", resource.Amount.ToString(CultureInfo.InvariantCulture));

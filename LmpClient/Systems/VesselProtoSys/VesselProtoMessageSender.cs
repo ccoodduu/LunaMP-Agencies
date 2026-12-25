@@ -76,7 +76,7 @@ namespace LmpClient.Systems.VesselProtoSys
             vessel.protoVessel = vessel.BackupVessel();
             var cargo = LmpClient.Systems.Agency.ToolingClient.Enabled ? LmpClient.Systems.Agency.ToolingManifestBuilder.CaptureCargo(vessel.protoVessel) : null;
             //Older ones may still wait
-            BeingPrepared.WaitForAll();
+            if (!BeingPrepared.WaitForAll(TimeSpan.FromSeconds(5))) LunaLog.LogWarning($"[LMP]: {vessel.vesselName} is sent before older versions of it");
             PrepareAndSendProtoVessel(vessel.protoVessel, false, reason, LmpClient.Systems.Agency.VesselPublicationGuard.CaptureEpoch(), cargo);
         }
 
