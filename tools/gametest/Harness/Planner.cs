@@ -11,7 +11,7 @@ namespace LmpTestHarness
     internal static class Planner
     {
         /// <summary>
-        /// plan &lt;body&gt; &lt;periapsis there in km&gt; &lt;m/s from&gt; &lt;to&gt;: leaves the best maneuver on the orbit, and answers what it does
+        /// planway &lt;body&gt; &lt;periapsis there in km&gt; &lt;m/s from&gt; &lt;to&gt;: leaves the best maneuver on the orbit, and answers what it does
         /// </summary>
         public static object Plan(string[] args)
         {

@@ -8287,7 +8287,7 @@ def first_mun_by_map(games):
     forget_missions(games)
 
     def maneuver(body, pe, least, most):
-        plan = pilot.send("plan", body, pe, least, most)
+        plan = pilot.send("planway", body, pe, least, most)
         print(f"     planned: {plan}", flush=True)
         if abs(plan["pe"] - pe) > 5:
             raise AssertionError(f"no maneuver leads {pe} km past {body}")
