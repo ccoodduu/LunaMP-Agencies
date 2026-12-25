@@ -9,6 +9,12 @@ Newest first. One entry per work session.
   exploded. Two members who spent at the same time paid once. Two who launched together got the same kerbal. All are fixed (`launch_together`,
   `career_lasts`, `news_of_crew`). A review found two more in the fixes, also fixed. Not proven in the game: paying once for a part that another member
   bought, the luggage of a replaced kerbal, and the end of a strategy. Two members who buy the same node or building within a ping both pay.
+- A base for each group, away from the space center ([design](design/own-bases.md), [guide](../Documentation/Bases.md)). Five ready bases for Kerbal Konstructs,
+  which every player may install or not. With `AgencyOwnBases` a base belongs to the agency that launches from it first; launch pad and runway of the space
+  center stay open to all. `kk_base`, `kk_ground`, `kk_edited`, `kk_parked`, `kk_pad_in_use`, `kk_own_base`, `kk_career` and `kk_missing` pass. They run only on
+  the machine that has KK, as its models may not be passed on. A review found ten faults, all fixed; the worst let the rocket of a player without the mod fall
+  through the ground of a base. Rest: a craft that such a player leaves beside somebody stands in the ground for the other one until the scene is loaded
+  again. Not proven: KK's released DLL, colours and frame rate, three players at a base.
 - A position says where the center of mass is ([design](design/docking-answers.md)). On a slow line it overtook the news of a docking, the ship was drawn inside
   the other one, and parts broke. After joining again without a restart of KSP two threads received, and messages were handled in the wrong order; this
   may explain rare faults that we saw before. `claw_slow_line` and `dock_slow_line` fail on the old code.
