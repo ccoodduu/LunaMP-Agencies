@@ -1,4 +1,5 @@
-﻿using LmpClient.Localization;
+﻿using LmpClient.Base;
+using LmpClient.Localization;
 using LmpClient.Systems.Chat;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.PlayerColorSys;
@@ -103,7 +104,7 @@ namespace LmpClient.Windows.Chat
             }
             else
             {
-                _chatInputText = GUILayout.TextArea(_chatInputText);
+                _chatInputText = TextInput.Area(_chatInputText);
             }
 
             GUILayout.EndHorizontal();

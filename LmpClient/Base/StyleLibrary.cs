@@ -373,7 +373,7 @@ namespace LmpClient.Base
 
                 ToolTipStyle = new GUIStyle(Skin.box)
                 {
-                    padding = new RectOffset(2, 2, 2, 2)
+                    padding = new RectOffset(4, 4, 4, 4), wordWrap = true, normal = { textColor = Color.white }
                 };
 
                 //Custom style used by the "folder" type buttons.

@@ -62,6 +62,12 @@ namespace LmpClient.Systems.SettingsSys
 
         public string CustomMasterServer { get; set; } = "";
 
+        /// <summary>The window for new players opens by itself only once</summary>
+        public bool WelcomeShown { get; set; } = false;
+
+        /// <summary>The windows that the player has moved</summary>
+        public List<WindowPlace> WindowPlaces { get; set; } = new List<WindowPlace>();
+
         public bool AgenciesAutoUpdate { get; set; } = false;
         public bool AgenciesRelaunchAfterUpdate { get; set; } = true;
         public int AgenciesSkippedBuild { get; set; } = 0;
@@ -130,6 +136,17 @@ namespace LmpClient.Systems.SettingsSys
         public string Name { get; set; } = "";
         public float Volume { get; set; } = 1;
         public bool Muted { get; set; } = false;
+    }
+
+    /// <summary>X and Y are shares of the free room on the screen, from 0 to 1</summary>
+    [Serializable]
+    public class WindowPlace
+    {
+        public string Name { get; set; } = "";
+        public float X { get; set; }
+        public float Y { get; set; }
+        public float Width { get; set; }
+        public float Height { get; set; }
     }
 
     [Serializable]

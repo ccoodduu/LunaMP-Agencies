@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using LmpClient.Base;
 using LmpClient.Network;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.SettingsSys;
@@ -196,7 +197,7 @@ namespace LmpClient.Windows.Agency
             var flags = flagFiltered;
             GUILayout.BeginHorizontal();
             GUILayout.Label(Text.Search, GUILayout.Width(50));
-            identityFlagQuery = GUILayout.TextField(identityFlagQuery ?? string.Empty, 64);
+            identityFlagQuery = TextInput.Field(identityFlagQuery ?? string.Empty, 64);
             GUILayout.Label(string.Format(Text.FlagCount, flags.Length), GUILayout.Width(70));
             GUILayout.EndHorizontal();
             var pages = Math.Max(1, (flags.Length + FlagPageSize - 1) / FlagPageSize);
