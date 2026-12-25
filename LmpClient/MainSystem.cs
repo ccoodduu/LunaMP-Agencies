@@ -149,8 +149,6 @@ namespace LmpClient
         public void Update()
         {
             //First, so that neither of them can stay behind when something else fails.
-            TextInput.Update();
-            ClickShield.Update();
 
             LunaLog.ProcessLogMessages();
             PlaytestDiagnostics.PumpUnitySnapshot();
