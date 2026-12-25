@@ -27,9 +27,12 @@ import subprocess
 import sys
 import threading
 import time
+import uuid
 import zipfile
 from datetime import datetime
 from pathlib import Path
+
+import mods as mod_set
 
 REPO = Path(__file__).resolve().parents[2]
 WINDOWS = os.name == "nt"
@@ -261,11 +264,13 @@ DLC_PART, MOD_PART = "lmpTestDlcPart", "lmpTestModPart"
 
 def add_part(install, name, folder, craft_name):
     """Gives an install a fin that the other one does not have, and a craft with that fin. Returns the text of the craft without it."""
-    fin = (install / "GameData/Squad/Parts/Aero/basicFin/basicFin.cfg").read_text(encoding="utf-8-sig")
-    folder = install / "GameData" / folder
+    original = install / "GameData/Squad/Parts/Aero/basicFin"
+    url, folder = folder, install / "GameData" / folder
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / f"{name}.cfg").write_text(
-        fin.replace("name = basicFin", f"name = {name}").replace("mesh = basicFin.mu", "MODEL { model = Squad/Parts/Aero/basicFin/basicFin }"))
+    for file in ("basicFin.mu", "BasicFin.dds"):  # a model of its own, because ReStock takes the one of KSP away
+        shutil.copy2(original / file, folder)
+    (folder / f"{name}.cfg").write_text((original / "basicFin.cfg").read_text(encoding="utf-8-sig").replace("name = basicFin", f"name = {name}")
+                                        .replace("mesh = basicFin.mu", f"MODEL {{ model = {url}/basicFin }}"))
     ships = install / "Ships/VAB"
     craft = (ships / "Jumping Flea.craft").read_text(encoding="utf-8-sig")
     (ships / f"{craft_name}.craft").write_text(craft.replace("basicFin_", f"{name}_"))
@@ -4257,6 +4262,52 @@ def hatch(games):
         raise AssertionError("; ".join(mistakes))
 
 
+def ladder_end(games):
+    """A kerbal can board where its ladder ends, too. KSP only offers it in the middle of a ladder, and with ReStock a kerbal that comes out of the
+    hatch of the Mk2 lander can is often at the end at once: then the key to board did nothing. KSP alone, without a server, still does nothing."""
+    walker = games[0]
+
+    def boards():
+        rocket = active(walker)["id"]
+        kerbal = walker.send("eva")
+        wait("the kerbal holds on to the ladder", 30, lambda: "Ladder" in (see(walker, kerbal)["eva"]["state"] or ""), walker)
+        time.sleep(1)
+        end = walker.send("ladderend")
+        if "End Reached" not in end["state"] or not end["hatch"]:
+            raise AssertionError(f"the kerbal is not at the end of a ladder with the hatch in reach: {end}")
+        walker.send("hold", "EVA_Board", 0.1)
+        try:
+            wait("the kerbal is aboard", 5, lambda: active(walker)["id"] == rocket and kerbal not in vessels(walker), walker)
+        except TimeoutError:
+            return False
+        return True
+
+    launch(walker, "VAB/Jumping Flea.craft", "LaunchPad")
+    connected = boards()
+    walker.send("disconnect")
+    main_menu(walker)
+    walker.send("boardatend", False)
+    try:
+        walker.send("localgame")
+        walker.until("the space center of KSP itself", 60, lambda s: s["scene"] == "SPACECENTER" and s["sceneAge"] > 3)
+        walker.send("launch", "VAB/Jumping Flea.craft", "LaunchPad")
+        walker.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+        wait("the vessel is on the ground", 60, lambda: not active(walker)["packed"], walker)
+        time.sleep(2)
+        alone = boards()
+    finally:
+        walker.send("boardatend", True)
+        walker.send("scene", "MAINMENU")
+    walker.until("main menu", 60, lambda s: s["scene"] == "MAINMENU")
+    time.sleep(3)
+    join(walker)
+    print(f"     the kerbal boards at the end of the ladder: {connected}, in KSP alone: {alone}")
+    if not connected:
+        raise AssertionError("the key to board does nothing at the end of a ladder")
+    if alone:
+        raise AssertionError("KSP alone does it, too, so LMP need not")
+
+
 @players(3)
 def three_hatch(games):
     """As hatch, and a third player aboard, who does not fly either, sees the same. The experiment that B brings is still there when the third
@@ -5381,6 +5432,14 @@ def turn_the_planet(games):
     print(f"     the planet was turned by {({game.name: round(angle % 360) for game, (angle, _) in planets.items()})} degrees, now {now}")
 
 
+def parts_as_fast_as_ksp_says(game, vessel, tolerance=0.05):
+    """LMP calculates the speed of all parts of another player's vessel at once, KSP does it for each part."""
+    wrong, speed = game.send("partspeed", vessel)
+    print(f"     {game.name}: the parts of the other vessel move with {speed:.2f} m/s, at most {wrong:.4f} m/s from what KSP says", flush=True)
+    if wrong > tolerance:
+        raise AssertionError("the parts of another player's vessel have a wrong speed")
+
+
 def fast(games):
     """A's rocket flies level at 300 m/s, drops its booster on the way back, and then flies at 100 m/s with A's kerbal on the ladder. B is
     on foot at the space center, with a clock that is more than 2 s behind. B sees everything move as far in every frame as it should, and
@@ -5394,6 +5453,7 @@ def fast(games):
     fall_far_behind(watcher, pilot, 2)
     pilot.send("ignite")
     wait("the rocket is high enough", 60, lambda: see(pilot, rocket)["alt"] > 1000, pilot)
+    parts_as_fast_as_ksp_says(watcher, rocket, 1)
     faults = []
 
     def measure(what, speed, *vessel_ids):
@@ -7440,6 +7500,227 @@ def danish_agencies(games):
     second.send("language", "load", "English")
 
 
+def other_mods(games):
+    """Which methods of KSP other mods patch as well as LMP, for a look at the list, with --mods all. And with --screenshots B, whether the
+    window of a flight comes up without a fault: a library that LMP brings along stopped KSP's search for masks."""
+    game, painter = games
+    shared = game.send("patches")
+    print(f"     patches: {game.send('patchowners')}")
+    for method, patches in shared.items():
+        print(f"     {method}: {json.dumps(patches)}")
+    launch(painter, "VAB/Jumping Flea.craft", "LaunchPad")
+    painter.shot("flight", whole_screen=True)
+    faults = re.findall(r"\[EXC [^\n]*\n(?:\t[^\n]*\n)*?\tSoftMasking[^\n]*", painter.log.read_text(errors="replace"))
+    if faults:
+        raise AssertionError(f"{len(faults)} faults in KSP's masks: {faults[0]}")
+
+
+def programs_of(process):
+    """A program and the ones that it started: the server runs below one that watches it."""
+    found = [process.pid]
+    for pid in found:
+        found += [int(child) for task in Path(f"/proc/{pid}/task").iterdir() for child in (task / "children").read_text().split()]
+    return found
+
+
+def cpu_times(process):
+    """Nanoseconds that each thread of a program has worked. Linux only."""
+    return {task.name: int((task / "schedstat").read_text().split()[0])
+            for pid in programs_of(process) for task in Path(f"/proc/{pid}/task").iterdir()}
+
+
+def speed_of(games, what, seconds=20, detail=False):
+    """What a frame costs each of the players, all measured at the same time. Everything also goes to speed.json."""
+    for game in games:
+        game.send("speed", "detail", detail)
+    time.sleep(3)
+    for game in games:
+        game.send("speed", "start")
+    programs = {**{game.name: game.process for game in games}, "server": server.process}
+    before, started = {name: cpu_times(process) for name, process in programs.items()}, time.time()
+    time.sleep(seconds)
+    after, took = {name: cpu_times(process) for name, process in programs.items()}, time.time() - started
+    busy = {name: sorted((after[name][task] - before[name].get(task, 0) for task in after[name]), reverse=True) for name in programs}
+    seen = {game.name: game.send("speed", "stop") for game in games}
+    for name, cost in seen.items():
+        burst = "".join(f", {kilobytes:.0f} KB at once after {at:.0f} s" for at, kilobytes in cost["bursts"][:5])
+        print(f"     {what}, {name}: {cost['mean']:.2f} ms per frame (median {cost['median']:.2f}, 1 % above {cost['slowest']:.1f}, longest {cost['longest']:.0f}), "
+              f"{cost['frames'] / cost['seconds']:.0f} frames and {cost['steps'] / cost['seconds']:.0f} steps per second, main thread {busy[name][0] / took / 1e7:.0f} %, "
+              f"garbage {cost['garbage'] / 1024:.1f} KB per frame ({cost['collections']} collections{burst}), sends {cost['sent'] / 1024:.1f} and receives "
+              f"{cost['received'] / 1024:.1f} KB/s", flush=True)
+        if detail:
+            print("       " + "\n       ".join(f"{us:8.1f} us {calls:6.2f} calls {bytes:8.0f} B, longest {longest:7.0f} us  {method}"
+                                               for method, (calls, us, longest, bytes) in list(cost["costs"].items())[:25]), flush=True)
+    server_memory = sum(int(re.search(r"VmRSS:\s+(\d+)", Path(f"/proc/{pid}/status").read_text())[1]) for pid in programs_of(server.process))
+    print(f"     {what}, server: {sum(busy['server']) / took / 1e7:.1f} % of a processor, {server_memory // 1024} MB", flush=True)
+    with (games[0].run_dir / "speed.json").open("a") as file:
+        file.write(json.dumps({"what": what, "detail": detail, "server": sum(busy["server"]) / took, "games": seen,
+                               "main": {game.name: busy[game.name][0] / took for game in games}}) + "\n")
+    for game in games:
+        if detail:
+            game.send("speed", "detail", False)
+    return seen
+
+
+SPEED_CRAFT = "VAB/Kerbal X.craft"  # 73 parts
+
+
+def speed_alone(games):
+    """What LMP costs somebody who flies alone, while B is at the space center: connected and in a game of KSP itself, in turns."""
+    game = games[0]
+    for _ in range(2):
+        to_orbit(game, 120, SPEED_CRAFT)
+        speed_of([game], "alone, connected")
+        game.send("disconnect")
+        main_menu(game)
+        game.send("localgame")
+        game.until("the space center of KSP itself", 60, lambda s: s["scene"] == "SPACECENTER" and s["sceneAge"] > 3)
+        game.send("launch", SPEED_CRAFT, "LaunchPad")
+        game.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+        wait("the vessel is on the ground", 60, lambda: not active(game)["packed"], game)
+        time.sleep(2)
+        game.send("orbit", 120)
+        wait("in orbit", 30, lambda: active(game)["situation"] == "ORBITING" and not active(game)["packed"], game)
+        speed_of([game], "alone, not connected")
+        game.send("scene", "MAINMENU")
+        game.until("main menu", 60, lambda s: s["scene"] == "MAINMENU")
+        time.sleep(3)
+        join(game)
+    to_orbit(game, 120, SPEED_CRAFT)
+    speed_of([game], "alone, connected", detail=True)
+
+
+def speed_station(games):
+    """A large vessel and a second player with a rocket beside it, 200 parts together."""
+    to_orbit(games[0], 120, "VAB/Dynawing.craft")
+    to_orbit(games[1], 120, SPEED_CRAFT)
+    speed_of(games, "each alone")
+    rendezvous(*games)
+    print(f"     parts: { {v['name']: v['parts'] for v in vessels(games[0]).values()} }")
+    for game, other in (games, games[::-1]):
+        parts_as_fast_as_ksp_says(game, active(other)["id"])
+    speed_of(games, "together")
+    speed_of(games, "together again")
+    speed_of(games, "together", detail=True)
+
+
+def speed_ground(games):
+    """The same at the launch site, where the ground and the wheels work, too."""
+    launch(games[0], "VAB/Dynawing.craft", "LaunchPad")
+    launch(games[1], SPEED_CRAFT, "Runway")
+    speed_of(games, "on the ground")
+    speed_of(games, "on the ground", detail=True)
+
+
+@players(3)
+def speed_three(games):
+    """Three rockets close together in orbit."""
+    host = games[0]
+    for game in games:
+        to_orbit(game, 120, SPEED_CRAFT)
+    ships = {game.name: active(game)["id"] for game in games}
+    for guest, away in zip(games[1:], (60, -60)):
+        wait(f"{guest.name} knows A's vessel", 30, lambda: ships[host.name] in vessels(guest), guest)
+        guest.send("rendezvous", ships[host.name], away)
+    for game in games:
+        wait(f"{game.name} loads all three", 60, lambda: all(see(game, v) and see(game, v)["loaded"] and not see(game, v)["packed"] for v in ships.values()), game)
+    speed_of(games, "three together")
+    speed_of(games, "three together", detail=True)
+
+
+def many_vessels(count):
+    """Copies a vessel in the files of the server to other orbits. Only while the server is stopped."""
+    folder = server.data / "Universe/Vessels"
+    text = next(folder.glob("*.txt")).read_text()
+    for number in range(1, count):
+        name = str(uuid.uuid4())
+        copy = re.sub(r"(?m)^(\s*)pid = .*$", rf"\1pid = {name.replace('-', '')}", text, count=1)
+        copy = re.sub(r"(?m)^(\s*)persistentId = (\d+)$", lambda m: f"{m[1]}persistentId = {(int(m[2]) + number * 7919) % (1 << 32)}", copy)
+        copy = re.sub(r"(?m)^(\s*)SMA = .*$", rf"\1SMA = {750_000 + 10_000 * number}", copy, count=1)
+        copy = re.sub(r"(?m)^(\s*)crew = .*\n", "", copy)
+        (folder / f"{name}.txt").write_text(copy)
+
+
+def garbage(games):
+    """What makes the garbage with a hundred vessels, by the methods of KSP and the mods that run in every frame. For a look at the list."""
+    to_orbit(games[0], 120, SPEED_CRAFT)
+    server.quit()
+    many_vessels(100)
+    server.start()
+    for game in games:
+        main_menu(game)
+        join(game)
+    to_orbit(games[0], 120, SPEED_CRAFT)
+    wait("A knows them all", 60, lambda: len(vessels(games[0])) > 100, games[0])
+    for game in games:
+        print(f"     {game.name}: {game.send('speed', 'detail', 'ksp', timeout=600)} clocks", flush=True)
+        time.sleep(5)
+        game.send("speed", "start")
+        time.sleep(20)
+        cost = game.send("speed", "stop")
+        game.send("speed", "detail", False, timeout=600)
+        print(f"     {game.name}: {cost['mean']:.1f} ms and {cost['garbage'] / 1024:.0f} KB per frame\n       " + "\n       ".join(
+            f"{bytes / 1024:8.2f} KB {us:8.1f} us {calls:7.1f} calls  {method}"
+            for method, (calls, us, longest, bytes) in sorted(cost["costs"].items(), key=lambda c: -c[1][3])[:30]), flush=True)
+
+
+def speed_windows(games):
+    """What it costs to draw LMP's windows in a flight, which only a game that draws can tell. Needs --screenshots B."""
+    first, second = games
+    to_orbit(first, 120, SPEED_CRAFT)
+    to_orbit(second, 120, SPEED_CRAFT)
+    rendezvous(first, second)
+    second.send("window", True)
+    windows = ("MissionControl.MissionControlWindow", "Markers.MarkersWindow", "Logbook.LogbookWindow", "Chat.ChatWindow", "Agency.AgencyWindow", "Voice.VoiceWindow")
+    for opened in ((), windows):
+        for window in opened:
+            second.send("openwindow", window, True)
+        second.send("speed", "detail", True)
+        time.sleep(2)
+        second.send("speed", "start")
+        second.send("speed", "draw", 8)
+        time.sleep(1)
+        wait("eight frames are drawn", 300, lambda: not second.send("speed", "draws", timeout=120), second)
+        cost = second.send("speed", "stop", timeout=600)
+        second.send("speed", "detail", False)
+        print(f"     {len(opened) + 1} windows are open:\n       " + "\n       ".join(
+            f"{us / calls:8.1f} us a call, {calls * cost['frames']:5.0f} calls, {bytes / calls:7.0f} B  {method}"
+            for method, (calls, us, longest, bytes) in sorted(cost["costs"].items(), key=lambda c: -c[1][1] / c[1][0]) if re.search("Draw|OnGU?I|OnGui", method)), flush=True)
+
+
+def speed_hundred(games):
+    """A hundred vessels in the universe that nobody flies, and a player who flies alone."""
+    to_orbit(games[0], 120, SPEED_CRAFT)
+    speed_of(games, "one vessel")
+    server.quit()
+    many_vessels(100)
+    server.start()
+    for game in games:
+        main_menu(game)
+        join(game)
+    to_orbit(games[0], 120, SPEED_CRAFT)
+    wait("A knows them all", 60, lambda: len(vessels(games[0])) > 100, games[0])
+    speed_of(games, "a hundred vessels")
+    speed_of(games, "a hundred vessels", detail=True)
+
+
+def speed_voice(games):
+    """Two rockets close together, silent and while A talks."""
+    for game in games:
+        to_orbit(game, 120, SPEED_CRAFT)
+    rendezvous(*games)
+    speed_of(games, "voice off")
+    try:
+        voice_on(games)
+        speed_of(games, "voice on, silent")
+        games[0].send("voice", "talk", True)
+        speed_of(games, "A talks")
+        speed_of(games, "A talks", detail=True)
+    finally:
+        games[0].send("voice", "talk", False)
+        voice_off(games)
+
+
 # The scenarios kk_* only run on the machine itself: the models of Kerbal Konstructs may not be passed on, so the test machines do not have it.
 KK_BASE = "Sunrise"  # one of the bases in LmpClient/Resources/Bases
 
@@ -8309,7 +8590,8 @@ SCENARIOS = {f.__name__: f for f in (
     revert_to_launch, revert_beside, revert_with_tooling, doors, buildings, buildings_unpaid, leave_buildings, while_in_vab,
     stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, news_in_order, career_lasts, random_play,
     random_three, random_career, kk_ground, kk_base, kk_parked, kk_pad_in_use, kk_missing, kk_career, kk_own_base, kk_edited,
-    typing_and_clicks)}
+    typing_and_clicks, other_mods, speed_alone, speed_station, speed_ground, speed_three, speed_hundred, speed_voice, speed_windows, garbage,
+    ladder_end)}
 
 
 def scenario(name):
@@ -8324,7 +8606,7 @@ def needed_players(name):
 def preset_mistakes(names, preset):
     """The scenarios among these that say they need another preset."""
     needs = {name: re.search(r"Needs\s+--preset (\w+)(?: \(or (\w+)\))?", scenario(name).__doc__ or "") for name in names}
-    return [f"{name} needs --preset {need[1]}" for name, need in needs.items() if need and preset not in need.groups()]
+    return [f"{name} needs --preset {need[1]}" for name, need in needs.items() if need and preset not in filter(None, need.groups())]
 
 
 def health(games):
@@ -8353,6 +8635,7 @@ def run(names, instances, mods, headless, screenshots_of, source, zips, game_mod
     lock = one_run_at_a_time()
     print("started", datetime.now().strftime("%H:%M:%S"), flush=True)
     add_missing(instances)
+    mod_set.fetch_missing([mod.split("@")[0] for mod in mods], ROOT / "mods")
     for name in instances:
         deploy(name, [mod.split("@")[0] for mod in mods if "@" not in mod or mod.endswith(f"@{name}")], source, zips)
     if any(name.startswith("host") for name in names):
@@ -8413,7 +8696,8 @@ def main():
     parser.add_argument("command", choices=["setup", "run"])
     parser.add_argument("scenarios", nargs="*")
     parser.add_argument("--instances", help="the test installs to use, by default A,B and as many more as the scenarios need")
-    parser.add_argument("--mods", default="", help="folders in the test root's mods folder, comma-separated. FreeIva@A is only for A")
+    parser.add_argument("--mods", default="", help="folders in the test root's mods folder, comma-separated, or all: "
+                        "the mods of the players, see mods.py. FreeIva@A is only for A")
     parser.add_argument("--preset", help="start the server with this preset, see Documentation/Presets.md")
     parser.add_argument("--zips", type=Path, metavar="DIR", help="install the client and the server from the zips in this folder, "
                         "which Scripts/package.sh made of the same commit")
@@ -8445,7 +8729,7 @@ def main():
         time.sleep(10)
     if not args.no_idle_check and idle_seconds() < IDLE_SECONDS:
         sys.exit(f"The PC was used {idle_seconds():.0f} s ago; not starting the game.")
-    sys.exit(run(args.scenarios, instances, [m for m in args.mods.split(",") if m],
+    sys.exit(run(args.scenarios, instances, mod_set.chosen(m for m in args.mods.split(",") if m),
                  args.headless or not WINDOWS, args.screenshots, args.source.resolve(), args.zips and args.zips.resolve(), args.game_mode, args.preset, args.rounds, args.ping))
 
 

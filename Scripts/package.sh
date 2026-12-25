@@ -45,9 +45,9 @@ cp -r LmpClient/Resources/Icons LmpClient/Resources/Flags LmpClient/Resources/Ba
 cp LunaMultiplayer.version "$mod/"
 cp LICENSE "$mod/"
 add_updater "$mod"
-cp docs/INSTALL.md "$out/client/"
-cp docs/INSTALL.md docs/WEBSITE.md Documentation/Presets.md docs/ALWAYS-ON.md docker-compose.yml "$out/server/"
-cp docs/INSTALL.md docs/WEBSITE.md Documentation/Presets.md "$out/host/LunaMultiplayerServer/"
+cp docs/INSTALL.md Documentation/Bases.md "$out/client/"
+cp docs/INSTALL.md docs/WEBSITE.md Documentation/{Presets,Bases}.md docs/ALWAYS-ON.md docker-compose.yml "$out/server/"
+cp docs/INSTALL.md docs/WEBSITE.md Documentation/{Presets,Bases}.md "$out/host/LunaMultiplayerServer/"
 # In the zip the server is built already, so its image is only the last stage.
 sed -n '/^FROM .*runtime/,$p' Dockerfile_Server | sed 's|--from=build /LMPServer|.|' > "$out/server/Dockerfile_Server"
 grep -q '^COPY . /LMPServer$' "$out/server/Dockerfile_Server"

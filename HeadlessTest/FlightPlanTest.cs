@@ -105,7 +105,13 @@ public class FlightPlanTest
         for (var attempt = 0; attempt < 20; attempt++)
         {
             bot.RequestVessels();
-            var text = (await bot.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == vessel, token)).Text;
+            // The server passes a vessel on before it has stored it, and does not answer about one that it does not have yet.
+            using var answer = CancellationTokenSource.CreateLinkedTokenSource(token);
+            answer.CancelAfter(1000);
+            string text;
+            try { text = (await bot.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == vessel, answer.Token)).Text; }
+            catch (OperationCanceledException) when (!token.IsCancellationRequested) { continue; }
+
             var plan = text.Substring(text.IndexOf("FLIGHTPLAN", StringComparison.Ordinal));
             plan = plan.Substring(0, plan.IndexOf("CTRLSTATE", StringComparison.Ordinal));
             saved = string.Join(" ", plan.Split('\n').Where(l => l.Contains('=')).Select(l => l.Split('=')[1].Trim()));
