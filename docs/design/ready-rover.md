@@ -5,7 +5,8 @@
 (an agency that owns its craft alone has to add the agency of the friend as a co-owner first, as always).
 Every player has at most one: the button brings a new one and then takes the old one away. While somebody uses the old one, the button
 only says so. When the player is back at the space center and nobody uses the rover, it goes away by itself. Who goes to another agency
-leaves the rover behind and can get a new one.
+leaves the rover behind and can get a new one. When all go back to an earlier universe, the rovers of that moment
+stay, although the games pass through the space center on the way.
 
 It never appears inside the safety bubble of the server around the launch pad and the runway. The other games do not load a craft there,
 so nobody else would see it, or who sits in it. The button then says that this is too close.

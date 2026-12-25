@@ -1,5 +1,6 @@
 using System;
 using LmpClient.Systems.Agency;
+using LmpClient.Systems.Report;
 using LmpClient.Systems.SettingsSys;
 using LmpCommon.Agency;
 using LmpCommon.Enums;
@@ -58,7 +59,7 @@ namespace LmpClient.Windows.Agency
                 Reset();
                 return;
             }
-            if (!MainSystem.ToolbarShowGui || !FlightGlobals.ready || MapView.MapIsEnabled) return;
+            if (!MainSystem.ToolbarShowGui || ReportPicture.IsBeingTaken || !FlightGlobals.ready || MapView.MapIsEnabled) return;
             if (StockUiOverlayGate.Covered()) return; // F2 / pause menu
             var cameraManager = CameraManager.Instance;
             if (cameraManager != null && (cameraManager.currentCameraMode == CameraManager.CameraMode.IVA || cameraManager.currentCameraMode == CameraManager.CameraMode.Internal)) return;

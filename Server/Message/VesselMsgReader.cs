@@ -116,6 +116,8 @@ namespace Server.Message
             LaunchesUnderWay.PieceComes(client.PlayerName);
             if (data.Reason == "Recovered" && VesselOwnershipSystem.CanControl(client, data.VesselId)) FirstMissionSystem.Recovered(client, data.VesselId);
             FirstMissionSystem.Forget(data.VesselId);
+            // A piece of a broken craft can be gone before its definition was sent. That does not come any more.
+            AgencyVesselMap.CancelPendingSplits(client.UniqueIdentifier, client.ConnectionTime.Ticks, data.VesselId);
             // Authorization is checked per id under the removal gate; every mode removes through the central service.
             VesselRemovalService.Remove(new[] { data.VesselId }, data.Reason, VesselRemovalMode.Ordinary, client, new VesselRemovalOptions
             {

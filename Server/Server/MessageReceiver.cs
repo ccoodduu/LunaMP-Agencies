@@ -43,6 +43,7 @@ namespace Server.Server
             [ClientMessageType.ShareProgress] = new ShareProgressMsgReader(),
             [ClientMessageType.Agency] = new AgencyMsgReader(),
             [ClientMessageType.Aboard] = new AboardMsgReader(),
+            [ClientMessageType.Report] = new ReportMsgReader(),
             [ClientMessageType.Voice] = new VoiceMsgReader(),
             [ClientMessageType.Marker] = new MarkerMsgReader(),
             [ClientMessageType.Editor] = new EditorMsgReader(),

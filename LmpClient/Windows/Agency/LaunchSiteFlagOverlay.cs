@@ -1,4 +1,5 @@
 using LmpClient.Systems.Agency;
+using LmpClient.Systems.Report;
 using LmpClient.Systems.SettingsSys;
 using LmpCommon.Agency;
 using UnityEngine;
@@ -19,7 +20,7 @@ namespace LmpClient.Windows.Agency
 
         internal static void Draw()
         {
-            if (Event.current == null || Event.current.type != EventType.Repaint || !MainSystem.ToolbarShowGui) return;
+            if (Event.current == null || Event.current.type != EventType.Repaint || !MainSystem.ToolbarShowGui || ReportPicture.IsBeingTaken) return;
             if (MainSystem.NetworkState < LmpCommon.Enums.ClientState.Handshaking) return;
             if (StockUiOverlayGate.Covered()) return; // F2, pause menu, KSC facility screens
             var scene = HighLogic.LoadedScene;

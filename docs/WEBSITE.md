@@ -3,7 +3,7 @@
 A page for the browser, also on a phone. It is off until the host turns it on.
 
 - **Everybody who can open it** sees who is online, the agencies, the vessels, the clock and the settings that matter.
-- **The host**, after logging in with the admin password, also sees the log and can send a message to all, kick, ban, save and stop.
+- **The host**, after logging in with the admin password, also sees the log and can send a message to all, kick, ban, save, make a report of a problem and stop.
 
 ## Turn it on
 

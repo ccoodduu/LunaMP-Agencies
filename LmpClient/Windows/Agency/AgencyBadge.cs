@@ -70,7 +70,7 @@ namespace LmpClient.Windows.Agency
             if (!AgencyPresentation.TryGetAgencyStyle(agency, out var style) || !style.HasColour) return false;
             if (Event.current.type != EventType.Repaint) return true;
             var previous = GUI.color;
-            GUI.color = style.Colour;
+            GUI.color = style.Colour * previous;
             GUI.DrawTexture(rect, Texture2D.whiteTexture);
             GUI.color = previous;
             return true;

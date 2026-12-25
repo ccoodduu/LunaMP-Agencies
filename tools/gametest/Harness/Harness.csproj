@@ -17,7 +17,7 @@
     <Compile Remove="VoiceCommands.cs" />
   </ItemGroup>
   <ItemGroup Condition="!Exists('$(Client)/../../Systems/Steam')">
-    <Compile Remove="SteamCommands.cs;HostCommands.cs;UpdateCommands.cs;BuildingCommands.cs" />
+    <Compile Remove="SteamCommands.cs;HostCommands.cs;UpdateCommands.cs;BuildingCommands.cs;ReportCommands.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />

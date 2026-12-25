@@ -24,6 +24,7 @@
         ShareProgress = 20,
         Agency = 21,
         Aboard = 22,
+        Report = 30,
         Voice = 28,
         Marker = 27,
         Editor = 26,
