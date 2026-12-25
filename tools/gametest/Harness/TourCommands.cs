@@ -64,7 +64,7 @@ namespace LmpTestHarness
                 case "field": // static, of a window
                     return AccessTools.Field(AccessTools.TypeByName("LmpClient.Windows." + args[1]), args[2]).GetValue(null)?.ToString();
                 case "button": // where LMP's button is in KSP's bar
-                    var button = ApplicationLauncher.Instance.GetComponentsInChildren<ApplicationLauncherButton>().First(b => b.onTrue.Method.Name == "HandleButtonClick");
+                    var button = ApplicationLauncher.Instance.GetComponentsInChildren<ApplicationLauncherButton>().First(b => b.onTrue?.Method.Name == "HandleButtonClick");
                     var corners = new Vector3[4];
                     ((RectTransform)button.transform).GetWorldCorners(corners);
                     var middle = RectTransformUtility.WorldToScreenPoint(UIMasterController.Instance.appCanvas.worldCamera, (corners[0] + corners[2]) / 2);
@@ -75,6 +75,8 @@ namespace LmpTestHarness
                     return FlightInputHandler.state.mainThrottle;
                 case "paused": // by KSP's menu
                     return PauseMenu.exists && PauseMenu.isOpen;
+                case "ui": // of KSP, which F2 hides
+                    return UIMasterController.Instance.IsUIShowing;
                 case "shield": // whether it keeps clicks from KSP
                     return UnityEngine.EventSystems.EventSystem.current?.IsPointerOverGameObject();
                 case "messages": // that came since the last question

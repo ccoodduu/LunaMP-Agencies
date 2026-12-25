@@ -79,7 +79,7 @@ namespace LmpClient.Base
             if (GUI.GetNameOfFocusedControl() != FieldName + (_fields - 1)) return;
             _frame = Time.frameCount;
             _control = GUIUtility.keyboardControl;
-            // The field uses the click up, and then Unity does not tell its place.
+            // The field uses the click up as well as every key, and then Unity does not tell its place.
             if (_event == EventType.MouseDown && Event.current.type == EventType.Used) _clickedInFrame = Time.frameCount;
             if (Event.current.type == EventType.Repaint)
             {
@@ -88,9 +88,7 @@ namespace LmpClient.Base
                 _place = new Rect(corner, GUIUtility.GUIToScreenPoint(place.max) - corner);
             }
 
-            if (Event.current.type != EventType.KeyDown || Event.current.keyCode != KeyCode.Escape) return;
-            Leave();
-            Event.current.Use();
+            if (_event == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape) Leave();
         }
 
         /// <summary>Called for every event before the windows are drawn</summary>

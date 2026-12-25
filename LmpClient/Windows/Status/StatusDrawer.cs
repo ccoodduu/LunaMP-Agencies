@@ -138,9 +138,9 @@ namespace LmpClient.Windows.Status
                 new GUIContent(LocalizationContainer.LogbookWindowText.Button, Text.GoalsTooltip), ToggleButtonStyle);
             AgencyWindow.Singleton.DisplayToggle = GUILayout.Toggle(AgencyWindow.Singleton.DisplayToggle, new GUIContent(Text.Agency, Text.AgencyTooltip), ToggleButtonStyle);
             CraftLibraryWindow.Singleton.Display = GUILayout.Toggle(CraftLibraryWindow.Singleton.Display,
-                new GUIContent(Text.Craft, CraftLibrarySystem.Singleton.NewContent && Flash ? RocketRedIcon.image : null, Text.CraftTooltip), ToggleButtonStyle);
+                new GUIContent(Text.Craft, Text.CraftTooltip), CraftLibrarySystem.Singleton.NewContent && Flash ? RedFontButtonStyle : ToggleButtonStyle);
             ScreenshotsWindow.Singleton.Display = GUILayout.Toggle(ScreenshotsWindow.Singleton.Display,
-                new GUIContent(Text.Pictures, ScreenshotSystem.Singleton.NewContent && Flash ? CameraRedIcon.image : null, Text.PicturesTooltip), ToggleButtonStyle);
+                new GUIContent(Text.Pictures, Text.PicturesTooltip), ScreenshotSystem.Singleton.NewContent && Flash ? RedFontButtonStyle : ToggleButtonStyle);
             GUILayout.EndHorizontal();
         }
 

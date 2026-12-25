@@ -173,20 +173,23 @@ namespace LmpTestHarness
 
             private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
             {
-                var original = AccessTools.Method(typeof(GUILayout), nameof(GUILayout.Button), new[] { typeof(string), typeof(GUILayoutOption[]) });
+                var kinds = new[] { typeof(string), typeof(GUIContent) }.ToDictionary(
+                    text => AccessTools.Method(typeof(GUILayout), nameof(GUILayout.Button), new[] { text, typeof(GUILayoutOption[]) }),
+                    text => AccessTools.Method(typeof(ButtonsAreDrawn), nameof(Button), new[] { text, typeof(GUILayoutOption[]) }));
                 foreach (var instruction in instructions)
                 {
-                    if (instruction.opcode == OpCodes.Call && (MethodInfo)instruction.operand == original)
-                        instruction.operand = AccessTools.Method(typeof(ButtonsAreDrawn), nameof(Button));
+                    if (instruction.opcode == OpCodes.Call && kinds.TryGetValue((MethodInfo)instruction.operand, out var own)) instruction.operand = own;
                     yield return instruction;
                 }
             }
 
-            private static bool Button(string text, GUILayoutOption[] options)
+            private static bool Button(string text, GUILayoutOption[] options) => Button(new GUIContent(text), options);
+
+            private static bool Button(GUIContent text, GUILayoutOption[] options)
             {
                 var type = Event.current.type;
                 var clicked = GUILayout.Button(text, options);
-                if (_button != null && text == _button && type == EventType.Repaint)
+                if (_button != null && text.text == _button && type == EventType.Repaint)
                     _place = GUIUtility.GUIToScreenPoint(GUILayoutUtility.GetLastRect().center);
                 return clicked;
             }
