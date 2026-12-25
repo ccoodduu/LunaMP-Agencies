@@ -6,6 +6,7 @@ using Server.Context;
 using Server.Discord;
 using Server.Log;
 using Server.Plugin;
+using Server.Reports;
 using Server.Server;
 using Server.System;
 using System;
@@ -61,6 +62,7 @@ namespace Server.Client
                     SharedClockSystem.Leave(client);
                     DiscordSystem.PlayerLeft(client.PlayerName);
                     QuicksaveSystem.Leave(client);
+                    ReportSystem.Leave(client);
                 }
 
                 try

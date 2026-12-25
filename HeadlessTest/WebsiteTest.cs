@@ -71,7 +71,7 @@ public class WebsiteTest
         Assert.AreEqual(JTokenType.Null, state["log"].Type);
         Assert.IsFalse(state.ToString().Contains(Password));
 
-        foreach (var action in new[] { "say", "kick", "ban", "save", "stop", "logout" })
+        foreach (var action in new[] { "say", "kick", "ban", "save", "report", "stop", "logout" })
             Assert.AreEqual(HttpStatusCode.Unauthorized, (await PostAsync(browser, action, new { text = "x", player = "Bob" })).Code, action);
         Assert.AreEqual(HttpStatusCode.BadRequest, (await PostAsync(browser, "login", new { password = new { text = Password } })).Code);
         Assert.AreEqual(HttpStatusCode.MethodNotAllowed, (await browser.GetAsync("/api/login?password=" + Uri.EscapeDataString(Password))).StatusCode);

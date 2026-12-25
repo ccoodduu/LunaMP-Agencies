@@ -17,10 +17,11 @@ namespace Server.Message
         {
             var messageData = (ChatMsgData)message.Data;
             if (messageData.From != client.PlayerName) return;
+            if (messageData.Text.Length > ChatMsgData.LongestText) messageData.Text = messageData.Text.Substring(0, ChatMsgData.LongestText);
 
             if (!messageData.Relay)
             {
-                LunaLog.Warning($"{messageData.From}: {messageData.Text}");
+                LunaLog.ChatMessage($"{messageData.From}: {messageData.Text}");
                 return;
             }
 

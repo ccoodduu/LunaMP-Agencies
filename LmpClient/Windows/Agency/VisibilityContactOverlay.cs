@@ -3,6 +3,7 @@ using LmpCommon.Agency;
 using LmpClient.Localization;
 using LmpClient.Localization.Structures;
 using LmpClient.Systems.Agency;
+using LmpClient.Systems.Report;
 using UnityEngine;
 
 namespace LmpClient.Windows.Agency
@@ -24,7 +25,7 @@ namespace LmpClient.Windows.Agency
         private static string TimeText(double seconds) => ((int)Math.Max(0, seconds) / 60) + ":" + ((int)Math.Max(0, seconds) % 60).ToString("00");
         internal static void Draw()
         {
-            if (!VisibilityClient.Enabled || !MapView.MapIsEnabled || !MainSystem.ToolbarShowGui || Event.current.type != EventType.Repaint) return;
+            if (!VisibilityClient.Enabled || !MapView.MapIsEnabled || !MainSystem.ToolbarShowGui || ReportPicture.IsBeingTaken || Event.current.type != EventType.Repaint) return;
             var camera = PlanetariumCamera.Camera;
             if (!camera) return;
             if (label == null) label = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleLeft, fontSize = 12, richText = false };

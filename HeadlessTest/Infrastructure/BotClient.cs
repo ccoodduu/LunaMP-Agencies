@@ -29,11 +29,13 @@ using LmpCommon.Message.Data.PlayerStatus;
 using LmpCommon.Message.Data.Scenario;
 using LmpCommon.Message.Data.Settings;
 using LmpCommon.Message.Data.ShareProgress;
+using LmpCommon.Message.Data.Report;
 using LmpCommon.Message.Data.Voice;
 using LmpCommon.Message.Data.Warp;
 using LmpCommon.Locks;
 using LmpCommon.Message.Interface;
 using LmpCommon.Message.Types;
+using LmpCommon.Report;
 using LmpCommon.Time;
 using System;
 using System.Collections.Generic;
@@ -118,6 +120,10 @@ internal sealed record QuicksaveSnapshot(int Generation, GoBackInfo Info) : BotS
     public override string ToString() => $"{Info.State} {Info.Id} by {Info.Proposer}, missing {string.Join(", ", Info.Missing)}, {Info.Notice} {string.Join(", ", Info.NoticePlayers)}";
 }
 internal sealed record VoiceSnapshot(int Generation, string Player, ushort Number, byte[][] Frames) : BotSnapshot(Generation);
+internal sealed record ReportRequestSnapshot(int Generation, int Id, string AskedBy, long ServerTime, bool LeaveOutChat, bool StaysOnServer, string[] Players) : BotSnapshot(Generation);
+internal sealed record ReportPartSnapshot(int Generation, int Id, string Owner, ReportPartState State, int Number, int Count, byte[] Piece) : BotSnapshot(Generation);
+internal sealed record ReportRefusedSnapshot(int Generation, int Seconds) : BotSnapshot(Generation);
+internal sealed record ReportStoredSnapshot(int Generation, int Id, string File) : BotSnapshot(Generation);
 internal sealed record CaptureSnapshot(int Generation, int Id) : BotSnapshot(Generation);
 internal sealed record PlaceSnapshot(int Generation, PlayerPlace Place) : BotSnapshot(Generation);
 internal sealed record BuildingSnapshot(int Generation, string Player, KscBuilding Building) : BotSnapshot(Generation);
@@ -385,6 +391,10 @@ internal sealed class BotClient : IAsyncDisposable
     public void Speak(int number, params byte[][] frames) => Speak(number, false, frames);
     public void Speak(int number, bool onlyMyAgency, params byte[][] frames) => Send<VoiceCliMsg, VoiceSoundMsgData>(d =>
     { d.PlayerName = "Somebody else"; d.Number = (ushort)number; d.OnlyMyAgency = onlyMyAgency; d.Frames = frames; });
+    public void ReportProblem(string text) => Send<ReportCliMsg, ReportBeginMsgData>(d => d.Text = text);
+    public void LeaveChatOutOfReports() => Send<ReportCliMsg, ReportWithoutChatMsgData>(_ => { });
+    public void SendReportPiece(int report, int number, int count, byte[] piece, ReportPartState state = ReportPartState.Coming) => Send<ReportCliMsg, ReportPartMsgData>(d =>
+    { d.ReportId = report; d.Owner = "Somebody else"; d.State = state; d.Number = number; d.Count = count; d.Piece = piece; });
     public void RequestLogbook() => Send<LogbookCliMsg, LogbookRequestMsgData>(_ => { });
     public void ChangeGoal(GoalAction action, Guid goal, string text = "") => Send<LogbookCliMsg, LogbookGoalChangeMsgData>(d => { d.Action = action; d.GoalId = goal; d.Text = text; });
     public void SendSituation(Guid vessel, string name, string situation, string body) => Send<VesselCliMsg, VesselUpdateMsgData>(d =>
@@ -638,6 +648,10 @@ internal sealed class BotClient : IAsyncDisposable
         ShareProgressStrategyMsgData _ => new ProgressSnapshot(generation, "strategy"),
         ShareProgressExperimentalPartMsgData _ => new ProgressSnapshot(generation, "experimental part"),
         AdminReplyMsgData d => new AdminReplySnapshot(generation, d.Response),
+        ReportRequestMsgData d => new ReportRequestSnapshot(generation, d.ReportId, d.AskedBy, d.ServerTime, d.LeaveOutChat, d.StaysOnServer, d.Players),
+        ReportPartMsgData d => new ReportPartSnapshot(generation, d.ReportId, d.Owner, d.State, d.Number, d.Count, d.Piece),
+        ReportRefusedMsgData d => new ReportRefusedSnapshot(generation, d.Seconds),
+        ReportStoredMsgData d => new ReportStoredSnapshot(generation, d.ReportId, d.File),
         VoiceSoundMsgData d => new VoiceSnapshot(generation, d.PlayerName, d.Number, d.Frames),
         LogbookGoalsMsgData d => new GoalsSnapshot(generation, d.Goals),
         LogbookEntriesMsgData d => new LogSnapshot(generation, d.FromStart, d.Entries),

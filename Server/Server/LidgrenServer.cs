@@ -177,7 +177,7 @@ namespace Server.Server
                                     {
                                         case NetConnectionStatus.Connected:
                                             var endpoint = msg.SenderConnection.RemoteEndPoint;
-                                            LunaLog.Normal($"New client Connection from {endpoint.Address}:{endpoint.Port}");
+                                            LunaLog.Normal($"New client Connection from {endpoint}");
                                             ClientConnectionHandler.ConnectClient(msg.SenderConnection);
                                             break;
                                         case NetConnectionStatus.Disconnected:

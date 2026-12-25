@@ -1,6 +1,7 @@
 using Newtonsoft.Json.Linq;
 using Server.Client;
 using Server.Command;
+using Server.Reports;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -21,6 +22,7 @@ namespace Server.Web
             ["kick"] = body => Remove("kick", body, "was kicked"),
             ["ban"] = body => Remove("ban", body, "was banned"),
             ["save"] = Save,
+            ["report"] = Report,
             ["stop"] = Stop,
         };
 
@@ -45,6 +47,12 @@ namespace Server.Web
         {
             Run("backup", "now");
             return "The universe is saved";
+        }
+
+        private static string Report(JObject body)
+        {
+            var file = ReportSystem.BeginByHost(Text(body, "text")) ?? throw new ArgumentException("Another report is being made. Try again in a moment");
+            return $"The logs of all games are being collected. In about half a minute they are on the computer of the server: {file}";
         }
 
         private static string Stop(JObject body)
