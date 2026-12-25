@@ -28,6 +28,7 @@ using LmpClient.Utilities;
 using LmpClient.Windows;
 using LmpClient.Windows.Voice;
 using LmpCommon;
+using LmpCommon.Connection;
 using LmpCommon.Enums;
 using LmpCommon.ModFile.Structure;
 using LmpCommon.Steam;
@@ -202,7 +203,7 @@ namespace LmpClient
                 {
                     if (HighLogic.LoadedScene == GameScenes.MAINMENU)
                     {
-                        NetworkConnection.Disconnect("Quit to main menu");
+                        NetworkConnection.Disconnect(ConnectionProblems.QuitToMenu);
                     }
 
                     // save every GeeASL from each body in FlightGlobals
@@ -450,7 +451,7 @@ namespace LmpClient
         {
             ForceQuit = true;
             ScenarioSystem.Singleton.SendScenarioModules();
-            NetworkConnection.Disconnect("Quit");
+            NetworkConnection.Disconnect(ConnectionProblems.Quit);
         }
 
         #endregion

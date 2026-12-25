@@ -3,7 +3,7 @@
     public class AdminWindowText
     {
         public string Title { get; set; } = "Administration";
-        public string Password { get; set; } = "Server admin password:";
+        public string Password { get; set; } = "Admin password of the server:";
 
         public string ConfirmDialogTitle { get; set; } = "Confirmation";
 

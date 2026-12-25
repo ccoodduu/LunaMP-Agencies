@@ -33,7 +33,7 @@ namespace LmpClient.Windows.Chat
         public override void SetStyles()
         {
             // ReSharper disable once PossibleLossOfFraction
-            WindowRect = new Rect(Screen.width / 10, Screen.height / 2f - WindowHeight / 2f, WindowWidth, WindowHeight);
+            WindowRect = new Rect(Ui.Width / 10, Ui.Height / 2f - WindowHeight / 2f, WindowWidth, WindowHeight);
             MoveRect = new Rect(0, 0, int.MaxValue, TitleHeight);
 
             _chatScrollPos = new Vector2(0, 0);
@@ -43,15 +43,6 @@ namespace LmpClient.Windows.Chat
                 stretchWidth = false,
                 wordWrap = true
             };
-        }
-
-        public override void RemoveWindowLock()
-        {
-            if (IsWindowLocked)
-            {
-                IsWindowLocked = false;
-                InputLockManager.RemoveControlLock("LMP_ChatLock");
-            }
         }
 
         public override void Update()
@@ -82,34 +73,6 @@ namespace LmpClient.Windows.Chat
         #endregion
 
         #region Private methods
-
-        public override void CheckWindowLock()
-        {
-            if (Display)
-            {
-                if (MainSystem.NetworkState < ClientState.Running || HighLogic.LoadedSceneIsFlight)
-                {
-                    RemoveWindowLock();
-                    return;
-                }
-
-                Vector2 mousePos = Input.mousePosition;
-                mousePos.y = Screen.height - mousePos.y;
-
-                var shouldLock = WindowRect.Contains(mousePos);
-
-                if (shouldLock && !IsWindowLocked)
-                {
-                    InputLockManager.SetControlLock(ControlTypes.ALLBUTCAMERAS, "LMP_ChatLock");
-                    IsWindowLocked = true;
-                }
-                if (!shouldLock && IsWindowLocked)
-                    RemoveWindowLock();
-            }
-
-            if (!Display && IsWindowLocked)
-                RemoveWindowLock();
-        }
 
         #endregion
     }

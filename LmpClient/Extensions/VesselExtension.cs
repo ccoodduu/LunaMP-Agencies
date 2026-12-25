@@ -13,8 +13,9 @@ namespace LmpClient.Extensions
         /// A craft that comes with KSP is called "#autoLOC_501248" until somebody renames it. The server, its website and Discord cannot
         /// translate that.
         /// </summary>
-        public static string ReadableName(this Vessel vessel) =>
-            vessel.vesselName != null && vessel.vesselName.StartsWith("#autoLOC") ? Localizer.Format(vessel.vesselName) : vessel.vesselName;
+        public static string ReadableName(this Vessel vessel) => ReadableName(vessel.vesselName);
+
+        public static string ReadableName(string name) => name != null && name.StartsWith("#autoLOC") ? Localizer.Format(name) : name;
 
         /// <summary>
         /// Returns true or false in case the vessel is an asteroid or a comet

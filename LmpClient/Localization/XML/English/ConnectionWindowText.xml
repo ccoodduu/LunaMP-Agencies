@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-16"?>
 
 <ConnectionWindowText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
-  <PlayerName>Player Name:</PlayerName>
+  <PlayerName>Your name:</PlayerName>
   <Name>Name:</Name>
   <Address>Address:</Address>
   <Port>Port:</Port>
   <Password>Password:</Password>
-  <CustomServers>Custom servers:</CustomServers>
+  <CustomServers>Your servers:</CustomServers>
   <Connect>Connect</Connect>
   <Settings>Settings</Settings>
-  <Servers>Server List</Servers>
+  <Servers>Public servers</Servers>
 </ConnectionWindowText>

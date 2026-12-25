@@ -1,6 +1,7 @@
 ﻿using LmpClient.Base;
 using LmpClient.Network;
 using LmpCommon.Enums;
+using System;
 using System.Text;
 
 namespace LmpClient.Systems.SettingsSys
@@ -25,7 +26,15 @@ namespace LmpClient.Systems.SettingsSys
 
         public static void SaveSettings()
         {
-            SettingsReadSaveHandler.SaveSettings(CurrentSettings);
+            try
+            {
+                SettingsReadSaveHandler.SaveSettings(CurrentSettings);
+            }
+            catch (Exception e)
+            {
+                // The file can be locked or read-only. The settings are still used until the game ends.
+                LunaLog.LogError($"[LMP]: Could not save the settings: {e}");
+            }
         }
 
         public static bool ValidateSettings()

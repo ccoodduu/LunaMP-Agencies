@@ -10,6 +10,7 @@ using LmpClient.Systems.Mod;
 using LmpClient.Systems.TimeSync;
 using LmpClient.Windows.Mod;
 using LmpCommon.Agency;
+using LmpCommon.Connection;
 using LmpCommon.Dlc;
 using LmpCommon.Enums;
 using LmpCommon.Message.Data.Handshake;
@@ -92,7 +93,7 @@ namespace LmpClient.Systems.Handshake
                     AgenciesUpdateClient.QueueServerMismatch(data.ServerAgenciesBuild, data.Reason);
                     goto default;
                 default:
-                    var disconnectReason = $"Handshake failure: {data.Reason}";
+                    var disconnectReason = ConnectionProblems.Handshake + data.Reason;
                     LunaLog.Log(disconnectReason);
                     NetworkConnection.Disconnect(disconnectReason);
                     break;

@@ -28,7 +28,7 @@ namespace LmpClient.Systems.Aboard
         {
             public AboardRole Role;
             public float AskedAt;
-            public PopupDialog Dialog;
+            public readonly QuestionDialog Dialog = new QuestionDialog();
         }
 
         private readonly Dictionary<string, Question> _questions = new Dictionary<string, Question>();
@@ -69,12 +69,9 @@ namespace LmpClient.Systems.Aboard
                     : string.Format(Text.NothingChanges, left);
             }
 
-            question.Dialog = PopupDialog.SpawnPopupDialog(new Vector2(0.5f, 0.7f), new Vector2(0.5f, 0.7f),
-                new MultiOptionDialog("LmpControlRequest" + playerName, string.Format(role == AboardRole.Pilot ? Text.AsksForControls : Text.AsksForRole, playerName, RoleControls.NameOf(role)), Text.CoPilot, HighLogic.UISkin,
-                    new DialogGUILabel(Countdown, true),
-                    new DialogGUIButton(Text.Give, () => Answer(playerName, role, true, false)),
-                    new DialogGUIButton(Text.Keep, () => Answer(playerName, role, false, false))),
-                true, HighLogic.UISkin, false);
+            question.Dialog.Ask("LmpControlRequest" + playerName, Text.CoPilot,
+                string.Format(role == AboardRole.Pilot ? Text.AsksForControls : Text.AsksForRole, playerName, RoleControls.NameOf(role)),
+                Text.Give, () => Answer(playerName, role, true, false), Text.Keep, () => Answer(playerName, role, false, false), Countdown);
             _questions[playerName] = question;
         }
 
@@ -98,6 +95,7 @@ namespace LmpClient.Systems.Aboard
         {
             if (!System.IsPilot || Input.anyKey || SticksMoved()) _touchedAt = Time.realtimeSinceStartup;
 
+            foreach (var question in _questions.Values.ToList()) question.Dialog.ReadKeys();
             foreach (var question in _questions.ToList())
             {
                 if (!System.IsPilot || !System.Others.ContainsKey(question.Key))
@@ -154,7 +152,7 @@ namespace LmpClient.Systems.Aboard
             if (!_questions.TryGetValue(playerName, out var question)) return;
 
             _questions.Remove(playerName);
-            if (question.Dialog != null) question.Dialog.Dismiss();
+            question.Dialog.Close();
         }
 
         private bool SticksMoved()

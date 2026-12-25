@@ -1,4 +1,5 @@
-﻿using LmpCommon.Message.Data.Handshake;
+﻿using LmpCommon.Connection;
+using LmpCommon.Message.Data.Handshake;
 using LmpCommon.Message.Server;
 using LmpCommon.ModFile;
 using LmpCommon.ModFile.Structure;
@@ -94,7 +95,7 @@ namespace Server.System
             foreach (var vessel in VesselStoreSystem.CurrentVessels.Values.Where(HasPartOfAnotherMod))
                 LunaLog.Warning($"Nobody can load the vessel {vessel.Fields.GetSingle("name")?.Value} now, {client.PlayerName} does not have all its parts");
 
-            if (isNew) MessageQueuer.SendConnectionEndToAll("The host changed which mods everybody needs. Join again, and you read if something is missing");
+            if (isNew) MessageQueuer.SendConnectionEndToAll(ConnectionProblems.OtherMods);
         }
 
         private static bool HasPartOfAnotherMod(Vessel.Classes.Vessel vessel)

@@ -2,10 +2,10 @@
 
 <AdminWindowText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
   <Title>Administration</Title>
-  <Password>Server administrator kodeord:</Password>
+  <Password>Serverens admin-password:</Password>
   <ConfirmDialogTitle>Bekræft</ConfirmDialogTitle>
-  <BanText>Vil du virkelig bandlyse denne spiller?</BanText>
-  <KickText>vil du virkelig smide denne spiller ud?</KickText>
+  <BanText>Vil du virkelig udelukke denne spiller for altid?</BanText>
+  <KickText>Vil du virkelig smide denne spiller ud?</KickText>
   <Reason>Begrundelse:</Reason>
   <Players>Spillere</Players>
   <Agencies>Agenturer</Agencies>
@@ -37,7 +37,7 @@
   <Cancel>Annuller</Cancel>
   <Assignments>Hvem har hvilke opsendelsessteder</Assignments>
   <FirstComes>Ét agentur pr. sted. Et agentur uden sted får det første ledige, som det sender noget op fra.</FirstComes>
-  <FirstComesToBase>Ét agentur pr. base. Et agentur uden base får den første ledige, som det sender noget op fra. Rumcentret er åbent for alle.</FirstComesToBase>
+  <FirstComesToBase>Ét agentur pr. base. Et agentur uden base får den første ledige, som det sender noget op fra. Space Center er åbent for alle.</FirstComesToBase>
   <OnlyAssigned>Ét agentur pr. sted. Agenturer uden sted kan ikke sende noget op, heller ikke fra KSC.</OnlyAssigned>
   <NotEnforced>Reglen er slået fra. Du kan fordele stederne her, men alle kan stadig bruge dem alle.</NotEnforced>
   <WaitingForSites>Venter på serveren. Den skal måske opdateres, før den kan fordele stederne.</WaitingForSites>

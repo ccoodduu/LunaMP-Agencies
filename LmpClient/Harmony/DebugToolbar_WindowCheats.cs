@@ -1,4 +1,5 @@
 ﻿using HarmonyLib;
+using LmpClient.Localization;
 using LmpClient.Systems.SettingsSys;
 using LmpCommon.Enums;
 using UnityEngine;
@@ -21,7 +22,7 @@ namespace LmpClient.Harmony
 
             if (!SettingsSystem.ServerSettings.AllowCheats)
             {
-                GUILayout.Label("Cheats are disabled on this server");
+                GUILayout.Label(LocalizationContainer.ScreenText.NoCheats);
                 return false;
             }
 

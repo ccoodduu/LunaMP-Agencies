@@ -61,6 +61,12 @@ namespace LmpTestHarness
         }
 
         /// <summary>
+        /// How the requests to dock stand, the newest last.
+        /// </summary>
+        public static object DockAnswers() => ((System.Collections.IEnumerable)Agencies.Method("GetDockRequests").GetValue()).Cast<object>()
+            .OrderBy(r => Traverse.Create(r).Property("ExpiresUtcTicks").GetValue<long>()).Select(r => Traverse.Create(r).Property("Status").GetValue().ToString()).ToList();
+
+        /// <summary>
         /// Accepts every request to dock to a vessel of this player's agency, like the button in the agency window.
         /// </summary>
         public static object AcceptDocking(string[] args)

@@ -18,6 +18,16 @@ namespace Server.Command.Common
                     parameters = paramArray;
         }
 
+        /// <summary>
+        /// The text is everything behind the first word, with or without quotes
+        /// </summary>
+        public static void SplitNameAndText(string command, out string name, out string text)
+        {
+            SplitCommandParamArray(command, out var parameters);
+            name = parameters?.FirstOrDefault() ?? "";
+            text = parameters == null ? "" : string.Join(" ", parameters.Skip(1));
+        }
+
         public static void SplitCommand(string command, out string param1, out string param2)
         {
             SplitCommandParamArray(command, out var parameters);

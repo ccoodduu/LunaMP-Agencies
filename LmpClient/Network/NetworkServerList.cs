@@ -1,6 +1,8 @@
 ﻿using Lidgren.Network;
+using LmpClient.Localization;
 using LmpClient.Systems.Ping;
 using LmpCommon;
+using LmpCommon.Connection;
 using LmpCommon.Message.Data.MasterServer;
 using LmpCommon.Message.MasterServer;
 using LmpCommon.Time;
@@ -155,7 +157,7 @@ namespace LmpClient.Network
 
                         var introduceMsg = NetworkMain.MstSrvMsgFactory.CreateNew<MainMstSrvMsg>(msgData);
 
-                        MainSystem.Singleton.Status = "Requesting NAT introduction";
+                        MainSystem.Singleton.Status = string.Format(LocalizationContainer.ConnectionText.Connecting, serverInfo.ServerName);
                         LunaLog.Log($"[LMP]: Sending NAT introduction request to master servers. " +
                                     $"Token: {MainSystem.UniqueIdentifier}, " +
                                     $"Internal Endpoint: {msgData.InternalEndpoint}, " +
@@ -168,7 +170,7 @@ namespace LmpClient.Network
                             if (!receivedNATIntroductionSuccessResponse)
                             {
                                 LunaLog.Log("[LMP]: NAT introduction did not succeed after 10 seconds");
-                                MainSystem.Singleton.Status = "Error: NAT introduction timeout";
+                                ConnectionWords.Ended(ConnectionProblems.NoAnswer);
                             }
                         });
                     }

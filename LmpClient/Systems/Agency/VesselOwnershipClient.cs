@@ -47,12 +47,6 @@ namespace LmpClient.Systems.Agency
             {
                 if (!DockingCoordinator.Enabled) continue;
                 DockingCoordinator.HandleStatus(status);
-                if (status.Status == DockConsentStatus.Pending && status.ExpiresUtcTicks > DateTime.UtcNow.Ticks)
-                {
-                    var snapshot = agency.GetOwnershipSnapshot();
-                    if (snapshot.TryGetValue(status.TargetVesselId, out var record) && record.OwnerAgencyId == agency.MyAgencyId)
-                        Windows.Agency.AgencyWindow.NotifyDockRequest();
-                }
             }
             DockingCoordinator.Tick();
             if (!AgencySystem.OwnershipEnabled || VesselPublicationGuard.Pending || DateTime.UtcNow < nextReconcile || !HighLogic.LoadedSceneIsFlight || !FlightGlobals.ActiveVessel) return;

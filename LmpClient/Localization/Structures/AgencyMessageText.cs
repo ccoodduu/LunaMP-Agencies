@@ -28,23 +28,23 @@ namespace LmpClient.Localization.Structures
 
         public string AgencyWithoutName { get; set; } = "Agency";
 
-        public string DockRequested { get; set; } = "Docking permission requested. Hold position while the owning agency responds.";
+        public string DockRequested { get; set; } = "You asked the other agency whether you may dock. Wait here for the answer.";
         public string DockWait { get; set; } = "Wait until the docking is confirmed.";
-        public string DockApproved { get; set; } = "Docking approved. Approach again if needed before permission expires.";
+        public string DockApproved { get; set; } = "You may dock now.";
         public string DockNotPossible { get; set; } = "Docking was not possible: {0} Both vessels are separate again.";
         public string DockNotSaved { get; set; } = "The server cannot save this docking.";
-        public string DockCraftChanged { get; set; } = "Craft changed while docking confirmation was pending.";
-        public string DockEconomyChanged { get; set; } = "Craft changed while economy topology confirmation was pending.";
-        public string DockTimedOut { get; set; } = "Docking confirmation timed out. Reconnect to reload the authoritative craft.";
+        public string DockCraftChanged { get; set; } = "The craft changed while the server saved the docking.";
+        public string DockEconomyChanged { get; set; } = "The craft changed while the server saved its price.";
+        public string DockTimedOut { get; set; } = "The server did not confirm the docking. Connect again to see the craft as the server has it.";
 
-        public string BoardingInterrupted { get; set; } = "Boarding interrupted; reload authoritative craft.";
-        public string BoardingTimedOut { get; set; } = "Boarding confirmation timed out.";
+        public string BoardingInterrupted { get; set; } = "Going aboard was interrupted. Connect again to see the craft as the server has it.";
+        public string BoardingTimedOut { get; set; } = "The server did not confirm that you went aboard.";
 
-        public string SplitFailed { get; set; } = "Cannot confirm split: {0}";
-        public string SplitSessionChanged { get; set; } = "Split publication session changed.";
+        public string SplitFailed { get; set; } = "The server does not know the two halves of the craft: {0}";
+        public string SplitSessionChanged { get; set; } = "The connection changed meanwhile.";
 
-        public string RecoveryInterrupted { get; set; } = "Recovery interrupted; reload authoritative state.";
+        public string RecoveryInterrupted { get; set; } = "The recovery was interrupted. Connect again.";
 
-        public string TooManyRemovals { get; set; } = "Too many pending vessel removals.";
+        public string TooManyRemovals { get; set; } = "Too many vessels are being removed at once.";
     }
 }

@@ -177,10 +177,11 @@ namespace LmpTestHarness
                 case "sas": FlightGlobals.ActiveVessel.ActionGroups.ToggleGroup(KSPActionGroup.SAS); break;
                 case "halt": Halt(FlightGlobals.ActiveVessel); break;
                 case "press":
-                    question.dialogToDisplay.Options.OfType<DialogGUIButton>().First(b => b.OptionText == args[1]).OptionSelected();
+                    question.dialogToDisplay.Options.OfType<DialogGUIButton>().First(b => b.OptionText.StartsWith(args[1])).OptionSelected();
                     question.Dismiss();
                     break;
                 case "questions": return questions.Select(q => q.dialogToDisplay.message).ToList();
+                case "buttons": return questions.Select(q => q.dialogToDisplay.Options.OfType<DialogGUIButton>().Select(b => b.GetString()).ToList()).ToList();
             }
 
             return new Dictionary<string, object>

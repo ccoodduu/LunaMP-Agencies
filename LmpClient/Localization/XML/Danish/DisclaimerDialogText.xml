@@ -2,17 +2,15 @@
 
 <DisclaimerDialogText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
   <Text>
-Luna Multi Player (LMP) deler følgende personlige oplysninger med master-serverene og enhver server, du opretter forbindelse til.
-a) Dit spiller navn du forbinder med.
-b) Din player token (En tilfældigt genereret linje tekst for at godkende dig).
-c) Din IP-adresse logges på serverkonsollen.
+For at I kan spille sammen, sender Luna Multiplayer dette om dig til den server, du spiller på, og til computerne med listen over offentlige servere:
 
-LMP kontakter ikke andre computer end den server, du forbinder til og masterserveren.
-For at kunne bruge LMP skal du tillade det at bruge denne information
+- dit spillernavn
+- en kode, der kendetegner din computer, så en server kan kende dig igen
+- din internetadresse, som serveren skriver i sin log
 
-For mere information - se KSP addon reglerne
-    </Text>
-  <Title>LunaMultiplayer - Ansvarsfraskrivelse</Title>
-  <Accept>Acceptere</Accept>
-  <Decline>Afvis </Decline>
+De andre spillere får det, du skriver, siger og bygger i spillet. Luna Multiplayer spørger også offentlige tidsservere om klokken og GitHub om opdateringer. Reglerne for mods til KSP kræver, at du først siger ja til det.
+</Text>
+  <Title>Luna Multiplayer - før du begynder</Title>
+  <Accept>Jeg siger ja</Accept>
+  <Decline>Nej, spil alene</Decline>
 </DisclaimerDialogText>

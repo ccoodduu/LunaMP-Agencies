@@ -1,3 +1,4 @@
+using LmpClient.Base;
 using LmpClient.Localization;
 using LmpClient.Localization.Structures;
 using LmpClient.Systems.SettingsSys;
@@ -57,7 +58,7 @@ namespace LmpClient.Windows.Steam
         {
             GUILayout.Label(string.Format(Text.PasswordNeeded, System.FriendName));
             GUILayout.BeginHorizontal();
-            _password = GUILayout.PasswordField(_password, '*', 30);
+            _password = TextInput.Password(_password);
             if (GUILayout.Button(Text.Join, GUILayout.Width(100)))
             {
                 System.JoinAgain(_password);

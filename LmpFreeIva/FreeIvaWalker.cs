@@ -2,6 +2,7 @@ using HarmonyLib;
 using LmpClient.Systems.Aboard;
 using LmpCommon.Aboard;
 using System;
+using System.Linq;
 using System.Reflection;
 using UnityEngine;
 
@@ -15,6 +16,7 @@ namespace LmpFreeIva
         internal static readonly Type Addon = Find("FreeIva.KerbalIvaAddon");
         private static readonly Type Controller = Find("FreeIva.KerbalIvaController");
         private static readonly Type Main = Find("FreeIva.FreeIva");
+        private static readonly FieldInfo[] Keys = AccessTools.GetDeclaredFields(Find("FreeIva.Settings")).Where(f => f.IsStatic && f.FieldType == typeof(KeyCode)).ToArray();
 
         private readonly Func<object> _instance = AccessTools.MethodDelegate<Func<object>>(Need(AccessTools.PropertyGetter(Addon, "Instance"), "Instance"));
         private readonly Func<Part> _currentPart = AccessTools.MethodDelegate<Func<Part>>(Need(AccessTools.PropertyGetter(Main, "CurrentPart"), "CurrentPart"));
@@ -27,6 +29,8 @@ namespace LmpFreeIva
         private readonly FieldInfo _orientation = Need(AccessTools.Field(Controller, "currentRelativeOrientation"), "currentRelativeOrientation");
         private readonly MethodInfo _isUpright = Need(AccessTools.Method(Controller, "UseRelativeMovement"), "UseRelativeMovement");
         private readonly MethodInfo _look = Need(AccessTools.Method(Controller, "SetCameraOrientation"), "SetCameraOrientation");
+
+        public bool Uses(KeyCode key) => Keys.Any(k => (KeyCode)k.GetValue(null) == key);
 
         public bool TryGetFeet(out Part part, out AboardPosture posture, out Vector3 position, out Quaternion rotation)
         {

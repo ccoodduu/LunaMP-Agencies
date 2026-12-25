@@ -92,7 +92,7 @@ namespace LmpClient.Systems.Quicksave
             if (GameSettings.QUICKLOAD.GetKeyDown())
             {
                 _pressedAt = Time.realtimeSinceStartup;
-                Show(string.Format(Text.HoldKey, GameSettings.QUICKLOAD.name), HoldSeconds);
+                Show(string.Format(Text.HoldKey, KeyNames.Of(GameSettings.QUICKLOAD)), HoldSeconds);
             }
 
             if (!GameSettings.QUICKLOAD.GetKey()) _pressedAt = null;
@@ -133,17 +133,16 @@ namespace LmpClient.Systems.Quicksave
             if (before == null) return;
             if (state.State == GoBackState.GoingBack) Homecoming.Begin(RevertSystem.Singleton.MyRevert(state));
             else Homecoming.StayedHere();
-            Announce(state, state.State == GoBackState.Proposed && (before.State != state.State || before.Id != state.Id));
+            Announce(state);
         }
 
-        private static void Announce(GoBackInfo state, bool isNewProposal)
+        private static void Announce(GoBackInfo state)
         {
-            if (isNewProposal && state.Proposer != Me) Show(string.Format(state.Launch == 0 ? Text.WantsLast : Text.WantsRevert, state.Proposer), 10);
             var players = string.Join(", ", state.NoticePlayers);
             switch (state.Notice)
             {
                 case QuicksaveNotice.Saved:
-                    Show(string.Format(players == Me ? Text.YouSaved : Text.Saved, players, GameSettings.QUICKLOAD.name), 5);
+                    Show(string.Format(players == Me ? Text.YouSaved : Text.Saved, players, KeyNames.Of(GameSettings.QUICKLOAD)), 5);
                     break;
                 case QuicksaveNotice.NotSaved:
                     Show(Text.NotSaved, 5);
@@ -152,7 +151,7 @@ namespace LmpClient.Systems.Quicksave
                     Show(Text.TooSoon, 3);
                     break;
                 case QuicksaveNotice.NoQuicksave:
-                    Show(string.Format(Text.NoQuicksave, GameSettings.QUICKSAVE.name), 5);
+                    Show(string.Format(Text.NoQuicksave, KeyNames.Of(GameSettings.QUICKSAVE)), 5);
                     break;
                 case QuicksaveNotice.Declined:
                     Show(string.Format(Text.Declined, players), 5);

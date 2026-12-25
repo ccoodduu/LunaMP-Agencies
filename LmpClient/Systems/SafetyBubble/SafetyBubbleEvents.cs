@@ -2,6 +2,7 @@
 using System.Linq;
 using LmpClient.Base;
 using LmpClient.Localization;
+using LmpClient.Systems.Mod;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Utilities;
 using LmpClient.VesselUtilities;
@@ -11,6 +12,8 @@ namespace LmpClient.Systems.SafetyBubble
 {
     public class SafetyBubbleEvents : SubSystem<SafetyBubbleSystem>
     {
+        private bool _told;
+
         public void FlightReady()
         {
             //Only show safety bubble text if safety bubble is active and player is spawning a new vessel
@@ -21,12 +24,10 @@ namespace LmpClient.Systems.SafetyBubble
                 System.DrawSafetyBubble();
             }
 
-            if (FlightGlobals.ActiveVessel.vesselSpawning)
-            {
-                LunaScreenMsg.PostScreenMessage(LocalizationContainer.ScreenText.SafetyBubble, 10f, ScreenMessageStyle.UPPER_CENTER);
-                CoroutineUtil.StartDelayedRoutine(nameof(SafetyBubbleEvents), 
-                    ()=> LunaScreenMsg.PostScreenMessage(LocalizationContainer.ScreenText.CheckParts, 15f, ScreenMessageStyle.UPPER_CENTER, Color.red), 25f);
-            }
+            if (_told) return;
+            _told = true;
+            LunaScreenMsg.PostScreenMessage(LocalizationContainer.ScreenText.SafetyBubble, 8f, ScreenMessageStyle.UPPER_CENTER);
+            if (!ModSystem.Singleton.ModControl) LunaScreenMsg.PostScreenMessage(LocalizationContainer.ScreenText.CheckParts, 12f, ScreenMessageStyle.UPPER_CENTER);
         }
     }
 }

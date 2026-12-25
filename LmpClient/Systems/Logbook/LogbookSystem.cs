@@ -1,9 +1,11 @@
 using LmpClient.Base;
 using LmpClient.Localization;
+using LmpClient.Systems.SettingsSys;
 using LmpCommon.Logbook;
 using LmpCommon.Message.Data.Logbook;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace LmpClient.Systems.Logbook
 {
@@ -48,9 +50,20 @@ namespace LmpClient.Systems.Logbook
 
         internal void GoalsReceived(LogbookGoalsMsgData message) => Goals = message.Goals;
 
+        /// <summary>
+        /// KSP tells it only to the player who flew
+        /// </summary>
+        private static void TellDeaths(MissionLogEntry[] entries)
+        {
+            foreach (var deaths in entries.Where(e => e.Kind == MissionLogKind.Death && e.Player != SettingsSystem.CurrentSettings.PlayerName).GroupBy(e => e.Player))
+                LunaScreenMsg.PostScreenMessage(string.Format(LocalizationContainer.LogbookWindowText.Death, deaths.Key, null, string.Join(", ", deaths.Select(d => d.Subject)), null, null, null),
+                    8f, ScreenMessageStyle.UPPER_CENTER);
+        }
+
         internal void EntriesReceived(LogbookEntriesMsgData message)
         {
             if (message.FromStart) _log.Clear();
+            else TellDeaths(message.Entries);
             foreach (var entry in message.Entries)
                 _log.Insert(0, $"{KSPUtil.PrintDateCompact(entry.Time, true)}: {entry.Describe(LocalizationContainer.LogbookWindowText)}");
             if (_log.Count > MaxEntries) _log.RemoveRange(MaxEntries, _log.Count - MaxEntries);

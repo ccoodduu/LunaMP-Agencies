@@ -21,7 +21,7 @@ namespace LmpClient.Systems.Motd
                 if (SettingsSystem.ServerSettings.PrintMotdInChat)
                     ChatSystem.Singleton.PrintToChat(msgData.MessageOfTheDay);
 
-                LunaScreenMsg.PostScreenMessage(msgData.MessageOfTheDay, 30f, ScreenMessageStyle.UPPER_CENTER);
+                LunaScreenMsg.PostScreenMessage(msgData.MessageOfTheDay, 10f, ScreenMessageStyle.UPPER_CENTER);
             }
         }
     }

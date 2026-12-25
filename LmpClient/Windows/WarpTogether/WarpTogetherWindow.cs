@@ -18,6 +18,9 @@ namespace LmpClient.Windows.WarpTogether
         private const float WindowHeight = 90;
 
         private static WarpTogetherText Text => LocalizationContainer.WarpTogetherText;
+        private static readonly AnswerKeys Keys = new AnswerKeys();
+        private int _drawnState;
+        private static bool IsAsked => Warp.State != null && Warp.State.State == SharedClockState.Proposed && Warp.State.Missing.Contains(SettingsSystem.CurrentSettings.PlayerName);
         private static SharedWarp Warp => WarpSystem.Singleton.SharedWarp;
 
         public override bool Display
@@ -29,13 +32,23 @@ namespace LmpClient.Windows.WarpTogether
 
         protected override void DrawGui()
         {
-            GUI.skin = DefaultSkin;
             WindowRect = FixWindowPos(GUILayout.Window(6740 + MainSystem.WindowOffset, WindowRect, DrawContent, Text.Title, LayoutOptions));
+        }
+
+        public override void Update()
+        {
+            base.Update();
+            var state = Warp.State?.Id ?? 0;
+            if (state != _drawnState) WindowRect.height = WindowHeight;
+            _drawnState = state;
+            var answer = Keys.Read(Display && IsAsked ? state.ToString() : null);
+            if (answer == true) Warp.Accept();
+            if (answer == false) Warp.Decline();
         }
 
         public override void SetStyles()
         {
-            WindowRect = new Rect(Screen.width / 2f - WindowWidth / 2, 80, WindowWidth, WindowHeight);
+            WindowRect = PlaceOfQuestion(WindowWidth, WindowHeight);
             MoveRect = new Rect(0, 0, int.MaxValue, TitleHeight);
             LayoutOptions = new[]
             {
@@ -54,12 +67,13 @@ namespace LmpClient.Windows.WarpTogether
             {
                 GUILayout.Label(string.Format(Wish(state, state.Proposer == me), state.Proposer, state.ProposedRate,
                     state.Target > 0 ? KSPUtil.PrintTime(state.Target - Planetarium.GetUniversalTime(), 2, false) : string.Empty));
-                GUILayout.Label(string.Format(Text.WaitingFor, string.Join(", ", state.Missing)));
+                var others = state.Missing.Where(p => p != me).ToArray();
+                if (others.Length > 0) GUILayout.Label(string.Format(Text.WaitingFor, string.Join(", ", others)));
                 GUILayout.BeginHorizontal();
                 if (state.Missing.Contains(me))
                 {
-                    if (GUILayout.Button(Text.Accept)) Warp.Accept();
-                    if (GUILayout.Button(Text.Decline)) Warp.Decline();
+                    if (GUILayout.Button(Keys.WithYes(Text.Accept))) Warp.Accept();
+                    if (GUILayout.Button(Keys.WithNo(Text.Decline))) Warp.Decline();
                 }
                 else if (state.Proposer == me && GUILayout.Button(Text.Cancel))
                 {

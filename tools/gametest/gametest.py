@@ -260,7 +260,7 @@ def deploy(name, mods, source, zips):
     (luna / "Data").mkdir()
     (luna / "Data/settings.xml").write_text(
         f"<SettingStructure><PlayerName>Player{name}</PlayerName><DisclaimerAccepted>true</DisclaimerAccepted>"
-        "</SettingStructure>")
+        "<WelcomeShown>true</WelcomeShown></SettingStructure>")
 
 
 DLC_PART, MOD_PART = "lmpTestDlcPart", "lmpTestModPart"
@@ -5310,6 +5310,11 @@ def three_aboard(games):
     b.send("control", "ask")
     c.send("control", "ask")
     wait("A sees both questions", 10, lambda: questions(a) == [f"Player{name} asks for the controls." for name in "BC"], a)
+    time.sleep(0.5)
+    of_b, of_c = a.send("control", "buttons")
+    print(f"     A has the buttons {of_b} for B, and {of_c} for C, who asked last and is on top")
+    if of_b != ["Give", "Keep"] or of_c[1] != "Keep (hold N)":
+        raise AssertionError("the keys do not belong to the question on top")
     a.send("control", "press", "Give", "PlayerC")
     wait("C flies", 10, lambda: flies(c))
     wait("A is not asked any more", 10, lambda: not questions(a), a)
@@ -7991,9 +7996,10 @@ def danish(games):
     in_both_languages(second, "status", "Status.StatusWindow", close=False)
     for label, window, choices in (
             ("markers", "Markers.MarkersWindow", {}), ("mission", "MissionControl.MissionControlWindow", {}), ("logbook", "Logbook.LogbookWindow", {}),
-            ("voice", "Voice.VoiceWindow", {}), ("chat", "Chat.ChatWindow", {}),
+            ("voice", "Voice.VoiceWindow", {}), ("chat", "Chat.ChatWindow", {}), ("welcome", "Welcome.WelcomeWindow", {}),
             ("options", "Options.OptionsWindow", {"_showGeneralSettings": "true"}),
             ("options_agency", "Options.OptionsWindow", {"_showGeneralSettings": "false", "_showAgencyDisplaySettings": "true"}),
+            ("options_host", "Options.OptionsWindow", {"_showAgencyDisplaySettings": "false", "_showHostSettings": "true"}),
             ("admin_agencies", "Admin.AdminWindow", {"_adminTab": 1}), ("admin_sites", "Admin.AdminWindow", {"_adminTab": 2}),
             *((f"agency_{name}", "Agency.AgencyWindow", {"_tab": tab}) for tab, name in enumerate(("mine", "browse", "create", "leaderboard"))),
             ("agency_designs", "Agency.AgencyWindow", {"_tab": 8})):
@@ -9077,6 +9083,30 @@ def by_hand(game, verb, *args):
         raise AssertionError("the game has no window for the mouse and the keys")
 
 
+def hold_key(game, keys, seconds=1.5, types=False):
+    """Holds a key or two, for example Ctrl+Y. The game must have seen them, or it would be no wonder that nothing happens. A text field keeps them to itself."""
+    by_hand(game, "hold_keys", keys, seconds)
+    seen = game.send("held")
+    if not types and seen != keys.replace("Ctrl", "LeftControl").replace("+", " "):
+        raise AssertionError(f"{game.name} was to hold {keys}, and Unity saw {seen!r}")
+
+
+def asked_to_warp(first, second):
+    first.send("rate", 4)
+    wait(f"{second.name} is asked to warp", 10, lambda: second.send("clock")["state"] == "Proposed", second)
+    time.sleep(1)
+
+
+def is_no_answer(game, keys, seconds, letters, why, types=False):
+    """The question to warp is still there after these keys. The letters: whether the buttons name Y and N."""
+    shown = game.send("tour", "answers")
+    hold_key(game, keys, seconds, types)
+    time.sleep(0.5)
+    if game.send("clock")["state"] != "Proposed" or shown != letters:
+        raise AssertionError(f"{why}: the question is {game.send('clock')['state']}, and the buttons name Y and N: {shown}, not {letters}")
+    print(f"     {why}: no answer", flush=True)
+
+
 def what_keys_change(player):
     """The lights with U, the throttle with Z and the engine with the space bar"""
     vessel = active(player)
@@ -9142,6 +9172,7 @@ def typing_and_clicks(games):
         time.sleep(1)
 
     player.send("window", True)
+    player.send("tour", "field", chat, "_chatInputText", "clear")
     fly()
     player.send("draw", True)
     is_free("before")
@@ -9238,6 +9269,423 @@ def typing_and_clicks(games):
     player.send("draw", False)
     if wrong:
         raise AssertionError("; ".join(wrong))
+
+
+def says(game, what):
+    """The messages on the screen since the last time, for reading."""
+    for text in game.send("tour", "messages"):
+        print(f"     {game.name}, {what}: {text!r}", flush=True)
+
+
+def hears(game, what, text, timeout=20):
+    """Waits until the game shows a message with this text. KSP drops messages while a scene loads; those do not count."""
+    said = []
+
+    def shown():
+        said.extend(game.send("tour", "messages"))
+        return any(text in message and not message.startswith("LOST") for message in said)
+
+    try:
+        wait(f"{game.name} hears {text!r}", timeout, shown, game)
+    finally:
+        print(f"     {game.name}, {what}: {said}", flush=True)
+
+
+def tour_menu(games):
+    """What a new player sees before joining, and what the game says when joining fails. Needs --screenshots B."""
+    owner, player = games
+    player.send("disconnect")
+    main_menu(player)
+    player.send("window", True)
+    player.send("tour", "server")
+    player.shot("menu", whole_screen=True)
+    player.send("tour", "disclaimer")
+    time.sleep(1)
+    player.shot("first_start", whole_screen=True)
+    player.send("tour", "disclaimer", "close")
+
+    def refused(what, address="127.0.0.1", port=PORT, password="", timeout=120):
+        player.send("connect", address, port, *([password] if password else []))
+        time.sleep(1)
+        player.until(f"fails: {what}", timeout, lambda s: s["lmp"] == "Disconnected")
+        print(f"     {what}: {player.send('status')['lmpStatus']!r}", flush=True)
+        time.sleep(1)
+
+    refused("nobody there", port=9)
+    refused("no such address", address="no.such.server.invalid")
+    for name in ("Two Words", "NameThatIsMuchTooLong", f"Player{owner.name}", "Server"):
+        player.send("tour", "name", name)
+        refused(name)
+    player.send("tour", "name", f"Player{player.name}")
+    server.restart(MaxPlayers=1)
+    main_menu(owner)
+    join(owner)
+    refused("server full")
+    server.restart(MaxPlayers=20, Password="secret")
+    main_menu(owner)
+    refused("no password")
+    refused("wrong password", password="scret")
+    player.send("tour", "server", "Our game", "127.0.0.1", PORT)
+    player.shot("password", whole_screen=True)
+    server.restart(Password="")
+    for game in games:
+        join(game)
+
+
+def tour_ground(games):
+    """What B sees at the space center, on foot, in the editor and on the launch pad. Needs --screenshots B --preset sharedbase."""
+    first, second = games
+    second.send("window", True)
+    says(second, "before")
+    second.send("disconnect")
+    main_menu(second)
+    second.send("tour", "welcome")
+    join(second)
+    hears(second, "joined", f"Hi Player{second.name}", 30)
+    time.sleep(1)
+    second.shot("joined", whole_screen=True)
+    second.send("openwindow", "Welcome.WelcomeWindow", "false")
+    first.send("disconnect")
+    main_menu(first)
+    join(first)
+    time.sleep(1)
+    says(second, "A left and came back")
+    walk_from_space_center(games)
+    go_to_door(first, "VehicleAssembly", meters=6)
+    go_to_door(second, "VehicleAssembly")
+    second.shot("walk", whole_screen=True)
+    says(second, "on foot")
+    for game in games:
+        in_the_vab(game)
+    first.send("partnew", "mk1pod.v2")
+    second.send("partnew", "mk1pod.v2")
+    second.send("tour", "messages")
+    click(first, "Build together", "shareopen")
+    time.sleep(1.5)
+    second.shot("editor", whole_screen=True)
+    says(second, "A builds together")
+    launch(first, "VAB/Jumping Flea.craft", "Runway")
+    launch(second, "VAB/Jumping Flea.craft", "LaunchPad")
+    says(second, "launched")
+    first.send("rate", 4)
+    wait("B is asked to warp", 10, lambda: second.send("clock")["state"] == "Proposed", second)
+    second.shot("asked_to_warp", whole_screen=True)
+    if second.send("clock")["state"] == "Proposed":
+        second.send("rate", 0)
+    says(second, "asked to warp")
+    says(first, "asked to warp")
+    save_together(first, games)
+    time.sleep(3)
+    says(second, "quicksave")
+    first.send("hold", "QUICKLOAD", 1.5)
+    wait("B is asked to go back", 10, lambda: second.send("goback")["missing"] == [f"Player{second.name}"], second)
+    second.shot("asked_to_go_back", whole_screen=True)
+    if second.send("goback")["missing"]:
+        second.send("goback", "Decline")
+    says(second, "asked to go back")
+    says(first, "asked to go back")
+    first.send("crash")
+    hears(second, "A crashed", f"Player{first.name} lost")  # the server waits a while whether the kerbal comes back
+
+
+def tour_flight(games):
+    """What B sees aboard, on the map, and when the connection ends. Needs --screenshots B --preset sharedbase."""
+    first, second = games
+    second.send("window", True)
+    second.send("tour", "messages")
+    station_with_both(games, crew=2)
+    says(second, "came aboard")
+    second.shot("aboard", whole_screen=True)
+    second.send("map", "true", 900)
+    time.sleep(2)
+    second.shot("map", whole_screen=True)
+    second.send("map", "false")
+    second.send("control", "ask")
+    wait("A is asked for the controls", 10, lambda: first.send("control", "questions"), first)
+    time.sleep(1)
+    says(second, "asks for the controls")
+    first.send("control", "give", f"Player{second.name}")
+    wait("B flies", 10, lambda: active(second)["control"] == f"Player{second.name}", second)
+    time.sleep(1)
+    says(second, "has the controls")
+    says(first, "gave the controls")
+    first.send("disconnect")
+    time.sleep(3)
+    says(second, "A left")
+    server.process.kill()
+    time.sleep(35)
+    second.shot("server_gone", whole_screen=True)
+    says(second, "the server is gone")
+    print(f"     status: {second.send('status')['lmpStatus']!r}")
+    server.start()
+    for game in games:
+        main_menu(game)
+    second.shot("menu_after", whole_screen=True)
+    for game in games:
+        join(game)
+
+
+def mouse_and_keys(games):
+    """Holding Y or N answers a question of another player. Nothing else does: no tap, no letter in a text field, no Ctrl+Y in the editor, and no N while it
+    moves the vessel. A window is where the player put it the last time, also on a larger screen, and with KSP's scale of the UI at 125 percent a click still
+    hits what is drawn there. Needs --screenshots B."""
+    first, second = games
+    if second.headless:
+        raise AssertionError("without graphics there is no window that gets a mouse and keys")
+    chat = "Chat.ChatWindow"
+
+    def place(window="StatusWindow"):
+        return second.send("tour", "windows")[window]
+
+    def question():
+        asked_to_warp(first, second)
+
+    def declined(what):
+        """Without an answer a question ends, too, but then A hears something else."""
+        hears(first, "B held N", f"Player{second.name} does not want to {what}", 5)
+
+    def into_the_chat(scale=1):
+        second.send("openwindow", chat, "true")
+        time.sleep(1)
+        x, y, width, height = place("ChatWindow")
+        by_hand(second, "drag", round((x + width * 2 / 3) * scale), round((y + height - 25) * scale))
+
+    second.send("window", True)
+    launch(first, "VAB/Jumping Flea.craft", "Runway")
+    launch(second, "VAB/Jumping Flea.craft", "LaunchPad")
+    second.send("draw", True)
+    question()
+    into_the_chat()
+    by_hand(second, "type_keys", "YN")
+    state, text = second.send("clock")["state"], second.send("tour", "field", chat, "_chatInputText")
+    if state != "Proposed" or text != "yn":
+        raise AssertionError(f"the chat has {text!r}, and the question is {state}")
+    is_no_answer(second, "N", 1.5, [False, False], "holding N while B types", types=True)
+    by_hand(second, "type_keys", "\x1b")
+    first.send("rate", 0)  # nobody waits longer than 30 seconds for an answer
+    wait("A takes the question back", 5, lambda: second.send("clock")["state"] == "Idle", second)
+    question()
+    is_no_answer(second, "Y", 0, [True, True], "a tap of Y")
+    is_no_answer(second, "N", 0, [True, True], "a tap of N")
+    is_no_answer(second, "Ctrl+Y", 1.5, [True, True], "Ctrl+Y")
+    hold_key(second, "Y")
+    wait("both warp", 10, lambda: all(game.send("clock")["state"] == "Warping" for game in games), second)
+    print("     Y accepts", flush=True)
+    first.send("rate", 0)
+    wait("the warp ends", 20, lambda: second.send("clock")["rate"] == 1, second)
+    question()
+    ship = active(second)["id"]
+    second.send("toggle", ship, "RCS")
+    time.sleep(0.5)
+    is_no_answer(second, "N", 0, [True, False], "a tap of N with RCS")
+    is_no_answer(second, "N", 1.5, [True, False], "holding N with RCS")
+    second.send("toggle", ship, "RCS")
+    time.sleep(0.5)
+    hold_key(second, "N")
+    declined("warp now")
+    print("     N declines", flush=True)
+
+    save_together(first, games)
+    question()
+    first.send("hold", "QUICKLOAD", 1.5)
+    wait("B is also asked to go back", 10, lambda: second.send("goback")["missing"] == [f"Player{second.name}"], second)
+    time.sleep(1)
+    hold_key(second, "N", 3)
+    declined("go back")
+    if second.send("clock")["state"] != "Proposed":
+        raise AssertionError("one N answered both questions")
+    hold_key(second, "N")
+    declined("warp now")
+    print("     with two questions N answers the one that came last, and then the other", flush=True)
+    question()
+    second.send("hold", "TIME_WARP_INCREASE", 0.1)
+    wait("KSP's key for warp accepts too", 10, lambda: second.send("clock")["state"] == "Warping", second)
+    first.send("rate", 0)
+    wait("the warp ends", 20, lambda: second.send("clock")["rate"] == 1, second)
+
+    x, y, *_ = place()
+    by_hand(second, "drag", x + 60, y + 12, 700, 300, 460, 72)
+    dragged = place()
+    second.send("tour", "places")
+    time.sleep(1)
+    print(f"     dragged from {[x, y]} to {dragged}, and at the next start at {place()}", flush=True)
+    if abs(dragged[0] - 400) > 10 or abs(dragged[1] - 60) > 10 or any(abs(a - b) > 1 for a, b in zip(dragged[:2], place()[:2])):
+        raise AssertionError("the window is not where it was put")
+    second.send("tour", "size", 1920, 1080)
+    time.sleep(3)
+    larger = place()
+    second.send("tour", "size", 1280, 720)
+    time.sleep(3)
+    print(f"     on a larger screen at {larger}, and on the small one again at {place()}", flush=True)
+    if abs(larger[0] - dragged[0] * (1920 - 320) / (1280 - 320)) > 2 or any(abs(a - b) > 1 for a, b in zip(dragged[:2], place()[:2])):
+        raise AssertionError("the window is somewhere else on another screen")
+
+    scale = second.send("tour", "scale", 1.25)
+    time.sleep(1)
+    into_the_chat(scale)
+    by_hand(second, "type_keys", "Q")
+    text = second.send("tour", "field", chat, "_chatInputText")
+    second.send("tour", "scale", 1)
+    second.send("tour", "forget")
+    second.send("openwindow", chat, "false")
+    if text != "ynnq":
+        raise AssertionError(f"with larger windows the chat has {text!r}")
+    print(f"     with KSP's UI at 125 percent, and LMP's at {scale}, the mouse and the keys reach the chat", flush=True)
+
+    in_the_vab(first)
+    first.send("build", SHIP)
+    first.send("flyalong", "invite")
+    rides_until(second, "is invited aboard", 10, lambda s: s["questions"])
+    time.sleep(1)
+    hold_key(second, "N")
+    hears(first, "B held N", "does not come along", 5)
+    rides_until(first, "can invite again", 10, lambda s: s["canInvite"])
+    first.send("flyalong", "invite")
+    rides_until(second, "is invited again", 10, lambda s: s["questions"])
+    time.sleep(1)
+    second.shot("invited", whole_screen=True)
+
+    in_the_vab(second)
+    second.send("partnew", "mk1pod.v2")
+    to_space_center(first)  # nobody asks for a warp from the editor
+    question()
+    is_no_answer(second, "Ctrl+Y", 1.5, [True, True], "Ctrl+Y in the editor")
+    hold_key(second, "Y")
+    wait("both warp", 10, lambda: all(game.send("clock")["state"] == "Warping" for game in games), second)
+    print("     Y accepts in the editor", flush=True)
+    first.send("rate", 0)
+    wait("the warp ends", 20, lambda: second.send("clock")["rate"] == 1, second)
+    second.send("draw", False)
+
+
+def keys_in_cabin(games):
+    """In the cabin Y leaves the seat with FreeIva, and answers no question. N does, and outside the cabin Y does, too. Needs --screenshots B --mods
+    FreeIva,ModuleManager."""
+    first, second = games
+    if second.headless:
+        raise AssertionError("without graphics there is no window that gets keys")
+    launch(first, "VAB/Jumping Flea.craft", "Runway")
+    launch(second, "VAB/Jumping Flea.craft", "LaunchPad")
+    second.send("draw", True)
+    second.send("iva")
+    time.sleep(2)
+    asked_to_warp(first, second)
+    if not second.send("freeiva", "state")["buckled"]:
+        raise AssertionError("B does not sit")
+    is_no_answer(second, "Y", 1.5, [False, True], "Y in the cabin with FreeIva")
+    if second.send("freeiva", "state")["buckled"]:
+        raise AssertionError("Y did not reach FreeIva")
+    hold_key(second, "N")
+    hears(first, "B held N", f"Player{second.name} does not want to warp now", 5)
+    hold_key(second, "Y", 0)
+    second.send("flightview")
+    time.sleep(2)
+    asked_to_warp(first, second)
+    hold_key(second, "Y")
+    wait("both warp", 10, lambda: all(game.send("clock")["state"] == "Warping" for game in games), second)
+    print("     outside the cabin Y accepts", flush=True)
+    first.send("rate", 0)
+    wait("the warp ends", 20, lambda: second.send("clock")["rate"] == 1, second)
+    second.send("draw", False)
+
+
+def agency_questions(games):
+    """A asks B's agency whether it may dock, and then whether it may join. B sees each question in a small window and answers with a key.
+    Needs --screenshots B --preset bases."""
+    first, second = games
+    if second.headless:
+        raise AssertionError("without graphics nobody sees a question")
+    restart_server(games, AgencyVesselOwnership="true", AgencyTrade="false")  # with trade nobody may launch parts that are not researched
+    for game in games:
+        to_orbit(game, 120)
+    target, own = active(second)["id"], active(first)["id"]
+    rendezvous(second, first)
+
+    def is_asked():
+        return "AgencyQuestionWindow" in second.send("tour", "windows")
+
+    def answer(key):
+        hold_key(second, key)
+        wait("the question is gone", 5, lambda: not is_asked(), second)
+
+    first.send("tour", "messages")
+    for key, status in (("N", "Denied"), ("Y", "Granted")):
+        first.send("agencysend", "RequestDock", own, target)
+        second.send("draw", True)
+        wait("B is asked whether A may dock", 15, is_asked, second)
+        time.sleep(1)
+        if key == "N":
+            second.shot("dock_question", whole_screen=True)
+        answer(key)
+        wait(f"A's request is {status}", 10, lambda: first.send("dockanswers")[-1:] == [status], first)
+        print(f"     B answers {key}, and A's request is {status}", flush=True)
+    says(first, "asks to dock")
+
+    second.send("draw", False)
+    second.send("createagency", "Together")  # nobody can join the agency that a player has alone
+    comes_back(second)
+    second.send("draw", True)
+    agency = second.send("agency")["id"]
+    wait("A knows the agency", 15, lambda: agency in first.send("agency")["fundsOnServer"], first)
+    first.send("joinagency", agency)
+    wait("B is asked whether A may join", 15, is_asked, second)
+    time.sleep(1)
+    answer("Y")
+    second.send("draw", False)
+    comes_back(first)
+    if first.send("agency")["id"] != agency:
+        raise AssertionError("A is not in B's agency")
+    print("     A is in B's agency", flush=True)
+
+
+def tour_windows(games):
+    """The windows that a player opens one after the other are inside the screen, on a small and on a large one. On the large one none lies on
+    another, and the main window never moves. Needs --screenshots B --preset sharedbase."""
+    first, second = games
+    chat, markers, mission, goals, voice, agency, options = windows = [
+        "Chat.ChatWindow", "Markers.MarkersWindow", "MissionControl.MissionControlWindow", "Logbook.LogbookWindow", "Voice.VoiceWindow",
+        "Agency.AgencyWindow", "Options.OptionsWindow"]
+
+    def overlap(a, b):
+        return max(0, min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0])) * max(0, min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1]))
+
+    def opened(where, *names):
+        """Opens these windows and closes them after a picture."""
+        for name in names:
+            second.send("openwindow", name, "true")
+            time.sleep(1)
+        places = second.send("tour", "windows")
+        print(f"     {where} {width}x{height}: {places}", flush=True)
+        if where in ("space_center", "flight") or height == 720 and where != "again":  # more is too much to send
+            second.shot(f"{where}_{height}", whole_screen=True)
+        for name in names:
+            second.send("openwindow", name, "false")
+        time.sleep(0.5)
+        if outside := {n: p for n, p in places.items() if p[0] < 0 or p[1] < 0 or p[0] + p[2] > width or p[1] + p[3] > height}:
+            raise AssertionError(f"not inside the screen: {outside}")
+        if places["StatusWindow"][:2] != [round(width * 0.9 - 320), round(height / 2 - 200)]:
+            raise AssertionError(f"the main window has moved: {places['StatusWindow']}")
+        on_each_other = [(a, b) for a in places for b in places if a < b and overlap(places[a], places[b])]
+        if on_each_other and (width > 1280 or len(names) == 1):
+            raise AssertionError(f"these lie on each other: {on_each_other}")
+
+    second.send("window", True)
+    second.send("draw", True)
+    launch(first, "VAB/Jumping Flea.craft", "Runway")
+    for width, height in ((1920, 1080), (1280, 720)):
+        second.send("tour", "size", width, height)
+        time.sleep(3)
+        second.send("tour", "places")
+        time.sleep(1)
+        opened("space_center", chat, mission)
+        for name in windows:
+            opened(f"only_{name.split('.')[0]}", name) if name in (agency, options) else opened("again", name)
+        in_the_vab(second)
+        opened("editor", chat)
+        launch(second, "VAB/Jumping Flea.craft", "LaunchPad")
+        opened("flight", chat, goals, voice)
+        to_space_center(second)
+    second.send("draw", False)
 
 
 def upgrade_under_rocket(games):
@@ -9880,9 +10328,10 @@ SCENARIOS = {f.__name__: f for f in (
     stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, start_parts, breaks_up, career_lasts, random_play,
     random_three, random_career, kk_ground, kk_base, kk_parked, kk_pad_in_use, kk_missing, kk_career, kk_own_base, kk_edited,
     typing_and_clicks, other_mods, speed_alone, speed_station, speed_ground, speed_three, speed_hundred, speed_voice, speed_windows, garbage,
-    ladder_end, report, report_without_the_other, report_while_typing,
-    fly_along, fly_along_home, come_aboard, three_fly_along, fly_along_apart, build_and_fly, fly_along_waits,
-    fly_along_left, three_watch, warp_on_the_ground, upgrade_under_rocket, goback_before_upgrade)}
+    ladder_end, tour_menu, tour_ground, tour_flight, tour_windows, mouse_and_keys, keys_in_cabin, agency_questions,
+    report, report_without_the_other, report_while_typing,
+    fly_along, fly_along_home, come_aboard, three_fly_along, fly_along_apart, build_and_fly, fly_along_waits, fly_along_left, three_watch,
+    warp_on_the_ground, upgrade_under_rocket, goback_before_upgrade)}
 
 
 def scenario(name):
@@ -9940,7 +10389,7 @@ def run(names, instances, mods, headless, screenshots_of, source, zips, game_mod
     display = None
     if not WINDOWS:  # KSP wants a window even in batch mode
         os.environ["DISPLAY"] = ":99"
-        display = subprocess.Popen(["Xvfb", ":99", "-screen", "0", "1280x1024x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        display = subprocess.Popen(["Xvfb", ":99", "-screen", "0", "1920x1200x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         wait("the display starts", 10, Path("/tmp/.X11-unix/X99").exists)
     server, games, failed = Server(run_dir, source, zips, game_mode, preset, SERVER_PORT if ping else PORT), [], False
     internet = ping and subprocess.Popen([sys.executable, str(REPO / "tools/gametest/internet.py"), str(PORT), str(SERVER_PORT), str(ping), "1"])

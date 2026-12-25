@@ -47,6 +47,9 @@ namespace LmpClient.Localization
         public static MissionControlWindowText MissionControlWindowText = new MissionControlWindowText();
         public static MarkersWindowText MarkersWindowText = new MarkersWindowText();
         public static BuildingsText BuildingsText = new BuildingsText();
+        public static WelcomeText WelcomeText = new WelcomeText();
+        public static PlayerStateText PlayerStateText = new PlayerStateText();
+        public static ConnectionText ConnectionText = new ConnectionText();
 
         private static readonly string LocalizationFolder = CommonUtil.CombinePaths(MainSystem.KspPath, "GameData", "LunaMultiplayer", "Localization");
 
@@ -124,6 +127,9 @@ namespace LmpClient.Localization
             LoadWindowTexts(language, ref MissionControlWindowText);
             LoadWindowTexts(language, ref MarkersWindowText);
             LoadWindowTexts(language, ref BuildingsText);
+            LoadWindowTexts(language, ref WelcomeText);
+            LoadWindowTexts(language, ref PlayerStateText);
+            LoadWindowTexts(language, ref ConnectionText);
         }
 
         /// <summary>
@@ -171,6 +177,9 @@ namespace LmpClient.Localization
                 LunaXmlSerializer.WriteToXmlFile(MissionControlWindowText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(MissionControlWindowText)}.xml"));
                 LunaXmlSerializer.WriteToXmlFile(MarkersWindowText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(MarkersWindowText)}.xml"));
                 LunaXmlSerializer.WriteToXmlFile(BuildingsText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(BuildingsText)}.xml"));
+                LunaXmlSerializer.WriteToXmlFile(WelcomeText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(WelcomeText)}.xml"));
+                LunaXmlSerializer.WriteToXmlFile(PlayerStateText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(PlayerStateText)}.xml"));
+                LunaXmlSerializer.WriteToXmlFile(ConnectionText, CommonUtil.CombinePaths(LocalizationFolder, language, $"{nameof(ConnectionText)}.xml"));
             }
 
             LoadLanguage(currentLanguage);

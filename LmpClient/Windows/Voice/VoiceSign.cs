@@ -1,3 +1,4 @@
+using LmpClient.Base;
 using LmpClient.Localization;
 using LmpClient.Systems.PlayerColorSys;
 using LmpClient.Systems.SettingsSys;
@@ -59,7 +60,7 @@ namespace LmpClient.Windows.Voice
             {
                 _key = VoiceSystem.Key;
                 _pattern = text.HoldToTalk;
-                _holdToTalk = string.Format(_pattern, _key);
+                _holdToTalk = string.Format(_pattern, KeyNames.Of(_key));
             }
 
             return _holdToTalk;

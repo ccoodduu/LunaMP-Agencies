@@ -1,11 +1,15 @@
 ﻿using LmpClient.Base;
 using LmpClient.Events;
 using LmpClient.Localization;
+using LmpClient.Systems.Aboard;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.VesselUtilities;
+using LmpCommon.Aboard;
 using LmpCommon.Locks;
 using System;
+using System.Linq;
+using UnityEngine;
 
 namespace LmpClient.Systems.VesselLockSys
 {
@@ -26,7 +30,11 @@ namespace LmpClient.Systems.VesselLockSys
         /// </summary>
         public bool IsGrabbing { get; set; }
 
+        private const float SecondsToRead = 8;
+
         private ScreenMessage _spectateMessage;
+        private string _pilot, _toldPilot;
+        private float _pilotSince;
 
         private string GetVesselOwner => VesselCommon.IsSpectating ?
             LockSystem.LockQuery.GetControlLockOwner(FlightGlobals.ActiveVessel.id) :
@@ -34,7 +42,18 @@ namespace LmpClient.Systems.VesselLockSys
 
         private VesselLockEvents VesselLockEvents { get; } = new VesselLockEvents();
 
-        private string SpectatingMessage => VesselCommon.IsSpectating ? LocalizationContainer.ScreenText.Spectating + $" {GetVesselOwner}." : "";
+        /// <summary>Keys that a player presses who wants to fly</summary>
+        private static KeyBinding[] FlightKeys => new[]
+        {
+            GameSettings.PITCH_DOWN, GameSettings.PITCH_UP, GameSettings.YAW_LEFT, GameSettings.YAW_RIGHT, GameSettings.ROLL_LEFT, GameSettings.ROLL_RIGHT,
+            GameSettings.THROTTLE_UP, GameSettings.SAS_TOGGLE
+        };
+
+        /// <summary>In the cabin the same keys can walk with FreeIva</summary>
+        private static bool TriesToFly => CameraManager.Instance != null && CameraManager.Instance.currentCameraMode == CameraManager.CameraMode.Flight &&
+                                          !TextInput.IsTypingAnywhere && (FlightKeys.Any(key => key.GetKeyDown(true)) ||
+                                          // The engineer may do that.
+                                          GameSettings.LAUNCH_STAGES.GetKeyDown(true) && !AboardSystem.Singleton.Roles.IsOwn(AboardRole.Engineer));
 
         #endregion
 
@@ -53,7 +72,7 @@ namespace LmpClient.Systems.VesselLockSys
             VesselUnloadEvent.onVesselUnloading.Add(VesselLockEvents.VesselUnloading);
             FlightDriverEvent.onFlightStarted.Add(VesselLockEvents.FlightStarted);
 
-            SetupRoutine(new RoutineDefinition(1000, RoutineExecution.Update, UpdateOnScreenSpectateMessage));
+            SetupRoutine(new RoutineDefinition(0, RoutineExecution.Update, UpdateOnScreenSpectateMessage));
         }
 
         protected override void OnDisabled()
@@ -73,24 +92,28 @@ namespace LmpClient.Systems.VesselLockSys
         #region Update methods
 
         /// <summary>
-        /// Show a message on the screen if we are spectating
+        /// Tells who flies when that is new, and when this player tries to
         /// </summary>
         private void UpdateOnScreenSpectateMessage()
         {
-            if (VesselCommon.IsSpectating)
+            var pilot = VesselCommon.IsSpectating && HighLogic.LoadedSceneIsFlight && FlightGlobals.ActiveVessel ? GetVesselOwner : null;
+            if (string.IsNullOrEmpty(pilot))
             {
-                if (_spectateMessage != null)
-                    _spectateMessage.duration = 0f;
-                _spectateMessage = LunaScreenMsg.PostScreenMessage(SpectatingMessage, 1000 * 2, ScreenMessageStyle.UPPER_CENTER);
+                if (_spectateMessage != null) _spectateMessage.duration = 0f;
+                _spectateMessage = null;
+                _pilot = _toldPilot = null;
+                return;
             }
-            else
-            {
-                if (_spectateMessage != null)
-                {
-                    _spectateMessage.duration = 0f;
-                    _spectateMessage = null;
-                }
-            }
+
+            if (pilot != _pilot) _pilotSince = Time.unscaledTime;
+            _pilot = pilot;
+            // After coming aboard it takes a moment until the game knows who sits where.
+            if (Time.unscaledTime < _pilotSince + 2 || pilot == _toldPilot && !TriesToFly) return;
+            if (_spectateMessage != null) _spectateMessage.duration = 0f;
+            var text = LocalizationContainer.AboardText;
+            _spectateMessage = LunaScreenMsg.PostScreenMessage(string.Format(AboardSystem.Singleton.Others.ContainsKey(pilot) ? text.PilotFliesAsk : text.PilotFlies, pilot),
+                SecondsToRead, ScreenMessageStyle.UPPER_CENTER);
+            _toldPilot = pilot;
         }
 
         #endregion

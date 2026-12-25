@@ -2,8 +2,8 @@
 {
     public class CompatibleDialogText
     {
-        public string Title { get; set; } = "LMP <-> KSP compatibility";
-        public string Text { get; set; } = "This version of LMP is not compatible with your current KSP version.";
-        public string Accept { get; set; } = "Accept";
+        public string Title { get; set; } = "Another version of KSP is needed";
+        public string Text { get; set; } = "Luna Multiplayer does not run with this version of KSP. Install KSP 1.12.5.";
+        public string Accept { get; set; } = "OK";
     }
 }

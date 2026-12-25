@@ -1,4 +1,5 @@
-﻿using LmpCommon.Enums;
+﻿using LmpCommon.Connection;
+using LmpCommon.Enums;
 using Server.Client;
 using Server.Command.Command;
 using Server.Context;
@@ -18,20 +19,20 @@ namespace Server.System
             reason = string.Empty;
             if (string.IsNullOrEmpty(playerName))
             {
-                reason = "Username too short. Min chars: 1";
+                reason = ConnectionProblems.NameTooShort;
                 return false;
             }
 
             if (playerName.Length > GeneralSettings.SettingsStore.MaxUsernameLength)
             {
-                reason = $"Username too long. Max chars: {GeneralSettings.SettingsStore.MaxUsernameLength}";
+                reason = ConnectionProblems.NameTooLong + GeneralSettings.SettingsStore.MaxUsernameLength;
                 return false;
             }
 
             var regex = new Regex(@"^[-_a-zA-Z0-9]+$"); // Regex to only allow alphanumeric, dashes and underscore
             if (!regex.IsMatch(playerName))
             {
-                reason = "Invalid username characters (only A-Z, a-z, numbers, - and _)";
+                reason = ConnectionProblems.NameCharacters;
                 return false;
             }
 
@@ -59,7 +60,7 @@ namespace Server.System
             reason = string.Empty;
             if (ClientRetriever.GetActiveClientCount() >= GeneralSettings.SettingsStore.MaxPlayers)
             {
-                reason = "Server full";
+                reason = ConnectionProblems.ServerFull;
                 HandshakeSystemSender.SendHandshakeReply(client, HandshakeReply.ServerFull, reason);
                 return false;
             }
@@ -71,7 +72,7 @@ namespace Server.System
             reason = string.Empty;
             if (BanPlayerCommand.GetBannedPlayers().Contains(uniqueId))
             {
-                reason = "Banned";
+                reason = ConnectionProblems.Banned;
                 HandshakeSystemSender.SendHandshakeReply(client, HandshakeReply.PlayerBanned, reason);
                 return false;
             }
@@ -83,7 +84,7 @@ namespace Server.System
             reason = string.Empty;
             if (playerName == "Initial" || playerName == GeneralSettings.SettingsStore.ConsoleIdentifier)
             {
-                reason = "Using reserved name";
+                reason = ConnectionProblems.ReservedName;
                 HandshakeSystemSender.SendHandshakeReply(client, HandshakeReply.InvalidPlayername, reason);
                 return false;
             }
@@ -109,7 +110,7 @@ namespace Server.System
                     return true;
                 }
 
-                reason = samePlayer ? "You are still connected from before. Try again in a few seconds" : "Username already taken";
+                reason = samePlayer ? ConnectionProblems.StillConnected : ConnectionProblems.NameTaken;
                 HandshakeSystemSender.SendHandshakeReply(client, HandshakeReply.InvalidPlayername, reason);
                 return false;
             }

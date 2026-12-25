@@ -38,7 +38,7 @@ namespace LmpClient.Localization.Structures
         public string NotVerified { get; set; } = "Update download failed verification.";
         public string InvalidPackage { get; set; } = "Invalid update package.";
         public string NoResult { get; set; } = "The installer ended without a result.";
-        public string ServerIsNewer { get; set; } = "Agencies build mismatch: server is on agencies.{0}, you have agencies.{1}. Update from {2}.";
-        public string ServerIsOlder { get; set; } = "Agencies build mismatch: you have agencies.{1} but the server is on agencies.{0}; the server needs updating.";
+        public string ServerIsNewer { get; set; } = "The server has build {0}, and you have the older build {1}. Get the same one as the host from {2}.";
+        public string ServerIsOlder { get; set; } = "The server has the older build {0}, and you have build {1}. Ask the host to update the server with {2}.";
     }
 }

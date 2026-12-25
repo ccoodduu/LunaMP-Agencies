@@ -1,4 +1,5 @@
-﻿using LmpClient.Systems.CraftLibrary;
+﻿using LmpClient.Localization;
+using LmpClient.Systems.CraftLibrary;
 using LmpClient.Systems.SettingsSys;
 using System;
 using System.Linq;
@@ -19,7 +20,11 @@ namespace LmpClient.Windows.CraftLibrary
 
             GUILayout.BeginVertical();
             _foldersScrollPos = GUILayout.BeginScrollView(_foldersScrollPos);
-            if (!System.CraftInfo.Keys.Any()) _selectedFolder = null;
+            if (!System.CraftInfo.Keys.Any())
+            {
+                _selectedFolder = null;
+                GUILayout.Label(LocalizationContainer.CraftLibraryWindowText.Nothing);
+            }
             else
             {
                 foreach (var folderName in System.CraftInfo.Keys)
@@ -147,6 +152,7 @@ namespace LmpClient.Windows.CraftLibrary
 
             GUILayout.BeginVertical();
             _uploadScrollPos = GUILayout.BeginScrollView(_uploadScrollPos);
+            if (System.OwnCrafts.Count == 0) GUILayout.Label(LocalizationContainer.CraftLibraryWindowText.NoOwnCraft);
             for (var i = 0; i < System.OwnCrafts.Count; i++)
             {
                 DrawUploadCraftEntry(System.OwnCrafts[i]);
@@ -175,10 +181,8 @@ namespace LmpClient.Windows.CraftLibrary
         private static void DrawRefreshAndUploadButton(Action refreshAction, Action uploadAction)
         {
             GUILayout.BeginHorizontal();
-            GUILayout.FlexibleSpace();
-            if (GUILayout.Button(RefreshIcon)) refreshAction.Invoke();
-            if (GUILayout.Button(UploadIcon)) uploadAction.Invoke();
-            GUILayout.FlexibleSpace();
+            if (GUILayout.Button(RefreshIcon, GUILayout.ExpandWidth(false))) refreshAction.Invoke();
+            if (GUILayout.Button(LocalizationContainer.CraftLibraryWindowText.Upload)) uploadAction.Invoke();
             GUILayout.EndHorizontal();
         }
     }

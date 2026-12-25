@@ -1,5 +1,7 @@
 ﻿using LmpClient.Base;
 using LmpClient.Base.Interface;
+using LmpClient.Localization;
+using LmpClient.Systems.Quicksave;
 using LmpClient.Systems.Status;
 using LmpClient.Systems.Warp;
 using LmpCommon.Message.Data.PlayerConnection;
@@ -21,14 +23,23 @@ namespace LmpClient.Systems.PlayerConnection
             switch (msgData.PlayerConnectionMessageType)
             {
                 case PlayerConnectionMessageType.Join:
-                    LunaScreenMsg.PostScreenMessage($"{playerName} has joined the server", 3f, ScreenMessageStyle.UPPER_CENTER);
+                    Tell(string.Format(LocalizationContainer.ConnectionText.Joined, playerName));
                     break;
                 case PlayerConnectionMessageType.Leave:
                     WarpSystem.Singleton.RemovePlayer(playerName);
                     StatusSystem.Singleton.RemovePlayer(playerName);
-                    LunaScreenMsg.PostScreenMessage($"{playerName} has left the server", 3f, ScreenMessageStyle.UPPER_CENTER);
+                    Tell(string.Format(LocalizationContainer.ConnectionText.Left, playerName));
                     break;
             }
+        }
+
+        /// <summary>
+        /// When everybody goes back to a quicksave, all leave and join again, and the window says for whom they wait.
+        /// </summary>
+        private static void Tell(string text)
+        {
+            if (QuicksaveSystem.Singleton.Homecoming.UnderWay || SharedWarp.Enabled && WarpSystem.Singleton.SharedWarp.StandsStill) return;
+            LunaScreenMsg.PostScreenMessage(text, 6f, ScreenMessageStyle.UPPER_CENTER);
         }
     }
 }

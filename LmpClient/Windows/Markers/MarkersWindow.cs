@@ -59,7 +59,7 @@ namespace LmpClient.Windows.Markers
 
         public override void SetStyles()
         {
-            WindowRect = new Rect(50, Screen.height / 2f - WindowHeight / 2, WindowWidth, WindowHeight);
+            WindowRect = new Rect(50, Ui.Height / 2f - WindowHeight / 2, WindowWidth, WindowHeight);
             MoveRect = new Rect(0, 0, int.MaxValue, TitleHeight);
             _textStyle = new GUIStyle(Skin.label) { normal = { textColor = Color.white }, fontStyle = FontStyle.Bold, richText = false };
             _smallStyle = new GUIStyle(Skin.label) { fontSize = 12, normal = { textColor = XKCDColors.KSPNeutralUIGrey }, wordWrap = true, richText = false };
@@ -221,8 +221,7 @@ namespace LmpClient.Windows.Markers
         {
             get
             {
-                var mouse = Input.mousePosition;
-                mouse.y = Screen.height - mouse.y;
+                var mouse = Ui.Mouse;
                 return WindowRect.Contains(mouse);
             }
         }
