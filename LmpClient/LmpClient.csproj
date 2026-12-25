@@ -196,6 +196,7 @@
     <Compile Include="Harmony\ActionGroupList_ToggleGroup.cs" />
     <Compile Include="Harmony\EVAConstructionModeEditor_AttachPart.cs" />
     <Compile Include="Harmony\EVAConstructionModeEditor_DropAttachablePart.cs" />
+    <Compile Include="Harmony\ModuleScienceExperiment_KeepData.cs" />
     <Compile Include="Harmony\ModuleDockingNode_DockToVessel.cs" />
     <Compile Include="Harmony\ModuleGrappleNode_Grapple.cs" />
     <Compile Include="Harmony\ModuleDockingNode_FindNodeApproaches.cs" />
