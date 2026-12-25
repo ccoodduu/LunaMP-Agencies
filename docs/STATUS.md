@@ -2,6 +2,14 @@
 
 Newest first. One entry per work session.
 
+## 2026-12-25 — after the first version
+
+- Build 101 was given to the players as zips, without a release. What comes from here on is for the next build.
+- Speed, measured before and after on one machine: moving a ship of 191 parts of another player costs 160 to 180 instead of 190 to 220 µs per step, and all of LMP with 100
+  vessels 18 instead of 25 ms per second in a flight, 24 to 27 instead of 44 ms at the space center. Plain LunaMultiplayer needs 16 and 34 ms. LMP is 2 to 5 % of
+  a frame, so nobody will see it in the frame rate. A server with 8 bots and 200 vessels takes 11 to 15 % of a processor and does not grow. How to measure
+  again is in [WORKFLOW.md](WORKFLOW.md). Not measured: three players, a graphics card.
+
 ## 2026-12-25 — the first version, and what random play finds
 
 - Random play: the games do ordinary things in a random order and must agree after every step. Its first hour found three faults that players would have
