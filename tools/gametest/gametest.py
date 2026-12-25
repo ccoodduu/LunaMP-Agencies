@@ -8280,6 +8280,48 @@ def first_mun(games):
         ticked(games, "Mun", "ComeHome")
 
 
+def first_mun_by_map(games):
+    """The whole way of the mission "Around the Mun" as its page says, in one flight of the Stork: the launch, an orbit, a maneuver to the Mun, braking there,
+    a maneuver home, and the landing. Nothing is put anywhere by the harness."""
+    pilot, friend = games
+    forget_missions(games)
+
+    def maneuver(body, pe, least, most):
+        plan = pilot.send("plan", body, pe, least, most)
+        print(f"     planned: {plan}", flush=True)
+        if abs(plan["pe"] - pe) > 5:
+            raise AssertionError(f"no maneuver leads {pe} km past {body}")
+        warps_to(games, plan["at"] - 90)
+        flies(pilot, "maneuver", seconds=600)
+
+    def comes_to(body):
+        leaves = pilot.send("flown")["leavesAt"]
+        if leaves is None:
+            raise AssertionError(f"the way does not lead to {body}: {pilot.send('flown')}")
+        warps_to(games, leaves)
+        wait(f"the ship is near {body}", 120, lambda: pilot.send("flown")["body"] == body and not active(pilot)["packed"], pilot)
+
+    with safety_bubble(games, 100):
+        boards(games, "Stork")
+        flies(pilot, "orbit", 80, seconds=TO_ORBIT)
+        maneuver("Mun", 30, 780, 940)
+        comes_to("Mun")
+        ticked(games, "Mun", "MunTogether")
+        makes_experiments(pilot, 1)
+        print(f"     Pe at the Mun is {pilot.send('flown')['pe'] / 1000:.0f} km", flush=True)
+        warps_to(games, pilot.send("flown")["lowAt"] - 120)
+        flies(pilot, "capture", 100, seconds=900)
+        ticked(games, "Mun", "OrbitMun")
+        makes_experiments(pilot, 2)
+        maneuver("Kerbin", 35, 180, 420)
+        comes_to("Kerbin")
+        left = pilot.send("flown")
+        print(f"     Pe at Kerbin is {left['pe'] / 1000:.0f} km, and {left['left']:.0f} m/s are left", flush=True)
+        warps_to_the_air(games)
+        lands(pilot, "fall", seconds=1200)
+        ticked(games, "Mun", "ComeHome")
+
+
 def first_mun_landing(games):
     """The Crane lands on the Mun from a low orbit with the engine, one walks and plants a flag, it starts again with what is left in the tank, and the pod
     comes home as fast as from there."""
@@ -10964,7 +11006,7 @@ SCENARIOS = {f.__name__: f for f in (
     fly_along, fly_along_home, come_aboard, three_fly_along, fly_along_apart, build_and_fly, fly_along_waits, fly_along_left, three_watch,
     warp_on_the_ground, upgrade_under_rocket, goback_before_upgrade,
     ready_numbers, ready_cubes, ready_fall, ready_hop, ready_try, ready_lift, ready_lift_far, first_walk, first_science, first_career, first_missions, first_mistakes,
-    first_orbit, first_station, first_mun, first_mun_landing, mission_pages)}
+    first_orbit, first_station, first_mun, first_mun_by_map, first_mun_landing, mission_pages)}
 
 
 def scenario(name):

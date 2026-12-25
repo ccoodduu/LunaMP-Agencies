@@ -11,7 +11,7 @@ namespace LmpTestHarness
     /// </summary>
     internal static class Autopilot
     {
-        private enum Task { None, Ascend, Circle, Raise, Slow, Fall, Land }
+        private enum Task { None, Ascend, Circle, Raise, Maneuver, Capture, Slow, Fall, Land }
 
         private static Task _task;
         private static string _then;
@@ -25,7 +25,7 @@ namespace LmpTestHarness
         private static string _hottest;
         private static Vector3 _course;
         private static double? _touchedAt, _slowAt;
-        private static double _pressAt;
+        private static double _pressAt, _left;
         private static int _parts;
         private static readonly List<string> Log = new List<string>();
         private static Watch _watch;
@@ -33,7 +33,7 @@ namespace LmpTestHarness
         private static CelestialBody Body => Ship.mainBody;
 
         /// <summary>
-        /// up &lt;km&gt; [&lt;keep burning&gt;] | orbit &lt;km&gt; | raise &lt;km&gt; | home &lt;periapsis in km&gt; [&lt;hands off&gt;] | fall [&lt;km for the parachute&gt;|handsoff] | land | dropto &lt;stage&gt; | still | stop
+        /// up &lt;km&gt; [&lt;keep burning&gt;] | orbit &lt;km&gt; | raise &lt;km&gt; | maneuver | capture &lt;km&gt; | home &lt;periapsis in km&gt; [&lt;hands off&gt;] | fall [&lt;km for the parachute&gt;|handsoff] | land | dropto &lt;stage&gt; | still | stop
         /// </summary>
         public static object Run(string[] args)
         {
@@ -62,6 +62,13 @@ namespace LmpTestHarness
                     break;
                 case "raise":
                     _task = Task.Raise;
+                    break;
+                case "maneuver":
+                    _task = Task.Maneuver;
+                    _left = double.MaxValue;
+                    break;
+                case "capture":
+                    _task = Task.Capture;
                     break;
                 case "home":
                     _steersHome = args.Length < 3;
@@ -105,7 +112,8 @@ namespace LmpTestHarness
                 ["maxHeat"] = Math.Round(_maxHeat, 2), ["hottest"] = _hottest, ["maxOff"] = Math.Round(_maxOff), ["touchedAt"] = _touchedAt == null ? (object)null : Math.Round(_touchedAt.Value, 1), ["slowAt"] = _slowAt == null ? (object)null : Math.Round(_slowAt.Value), ["parts"] = ship.parts.Count,
                 ["airAt"] = Body.atmosphere && orbit.PeA < Body.atmosphereDepth && orbit.ApA > Body.atmosphereDepth
                     ? orbit.GetNextTimeOfRadius(Planetarium.GetUniversalTime(), Body.Radius + Body.atmosphereDepth) : (object)null,
-                ["topAt"] = Planetarium.GetUniversalTime() + orbit.timeToAp,
+                ["leavesAt"] = orbit.patchEndTransition == Orbit.PatchTransitionType.FINAL || orbit.patchEndTransition == Orbit.PatchTransitionType.INITIAL ? (object)null : orbit.UTsoi,
+                ["lowAt"] = Planetarium.GetUniversalTime() + orbit.timeToPe, ["topAt"] = Planetarium.GetUniversalTime() + orbit.timeToAp,
                 ["upright"] = Math.Round(Vector3.Dot(ship.ReferenceTransform.up, ship.upAxis), 2), ["throttle"] = Math.Round(FlightInputHandler.state.mainThrottle, 2),
                 ["crew"] = ship.GetVesselCrew().Select(k => k.name).ToList(),
             };
@@ -134,6 +142,8 @@ namespace LmpTestHarness
                 case Task.Ascend: Ascend(); break;
                 case Task.Circle: Circle(); break;
                 case Task.Raise: Raise(); break;
+                case Task.Maneuver: Maneuver(); break;
+                case Task.Capture: Capture(); break;
                 case Task.Slow: Slow(); break;
                 case Task.Fall: Fall(); break;
                 case Task.Land: Land(); break;
@@ -215,14 +225,12 @@ namespace LmpTestHarness
         private static void Circle()
         {
             var orbit = Ship.orbit;
-            var round = Math.Sqrt(Body.gravParameter / (Body.Radius + orbit.ApA)) - orbit.getOrbitalSpeedAtDistance(Body.Radius + orbit.ApA);
-            var strength = Strength();
-            // Rising again after the top, or falling already, it burns with the nose above the horizon.
+            // A minute before the top, as the mission says. Rising again after the top, or falling already, it burns with the nose above the horizon.
             var nose = Mathf.Clamp((float)(-Ship.verticalSpeed * 0.4), Ship.verticalSpeed > 0 ? 0 : -5, 40);
             Hold(Direction(90 - nose));
             StageWhenEmpty();
             var burning = FlightInputHandler.state.mainThrottle > 0;
-            var isTime = orbit.timeToAp < round / Math.Max(strength, 0.1) / 2 + 2 || orbit.timeToAp > orbit.timeToPe;
+            var isTime = orbit.timeToAp < 60 || orbit.timeToAp > orbit.timeToPe;
             var safe = Body.atmosphere ? Body.atmosphereDepth + 1000 : 8000;
             if (orbit.PeA > safe || OutOfFuel || orbit.ApA > _target * 3)
             {
@@ -231,6 +239,55 @@ namespace LmpTestHarness
             }
 
             if (burning || isTime && Facing(Direction(90 - nose)) < 10) Throttle(orbit.PeA > safe - 20000 ? 0.4f : 1);
+        }
+
+        /// <summary>
+        /// Holds the nose on the blue mark, and burns the one half before the node and the other half after it
+        /// </summary>
+        private static void Maneuver()
+        {
+            var node = Ship.patchedConicSolver.maneuverNodes.FirstOrDefault();
+            if (node == null)
+            {
+                Stop("there is no maneuver");
+                return;
+            }
+
+            var burn = node.GetBurnVector(Ship.orbit);
+            var direction = (Vector3)burn.normalized;
+            Hold(direction);
+            StageWhenEmpty();
+            var burning = FlightInputHandler.state.mainThrottle > 0;
+            // The mark runs away when almost nothing is left.
+            if (OutOfFuel || burn.magnitude < 0.5 || burning && burn.magnitude < 20 && burn.magnitude > _left + 0.5)
+            {
+                node.RemoveSelf();
+                Stop($"flew the maneuver, {burn.magnitude:0.0} m/s of it are missing: Ap {Ship.orbit.ApA / 1000:0} km, Pe {Ship.orbit.PeA / 1000:0} km, {Left()}");
+                return;
+            }
+
+            _left = Math.Min(_left, burn.magnitude);
+            var strength = Math.Max(Strength(), 0.1);
+            if (burning || node.UT - Planetarium.GetUniversalTime() < burn.magnitude / strength / 2 && Facing(direction) < 5) Throttle(Mathf.Clamp((float)(burn.magnitude / strength), 0.05f, 1));
+        }
+
+        /// <summary>
+        /// Brakes around the lowest point until the way closes around the body
+        /// </summary>
+        private static void Capture()
+        {
+            var orbit = Ship.orbit;
+            Hold(-Ship.obt_velocity.normalized);
+            StageWhenEmpty();
+            if (orbit.eccentricity < 1 && orbit.ApA < _target || OutOfFuel)
+            {
+                Stop($"around {Body.name}: Ap {orbit.ApA / 1000:0} km, Pe {orbit.PeA / 1000:0} km, {Left()}");
+                return;
+            }
+
+            var lowest = Body.Radius + orbit.PeA;
+            var needed = Math.Sqrt(Body.gravParameter * (2 / lowest - 1 / orbit.semiMajorAxis)) - Math.Sqrt(Body.gravParameter * (2 / lowest - 2 / (lowest + Body.Radius + _target)));
+            if (FlightInputHandler.state.mainThrottle > 0 || orbit.timeToPe < needed / Math.Max(Strength(), 0.1) / 2 && Facing(-Ship.obt_velocity.normalized) < 5) Throttle(1);
         }
 
         /// <summary>
