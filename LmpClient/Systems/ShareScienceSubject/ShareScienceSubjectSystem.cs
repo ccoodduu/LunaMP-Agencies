@@ -11,11 +11,19 @@ namespace LmpClient.Systems.ShareScienceSubject
 
         private ShareScienceSubjectEvents ShareScienceSubjectEvents { get; } = new ShareScienceSubjectEvents();
 
-        /// <summary>
-        /// KSP makes a new list in every scene.
-        /// </summary>
-        public Dictionary<string, ScienceSubject> ScienceSubjects =>
-            Traverse.Create(ResearchAndDevelopment.Instance).Field("scienceSubjects").GetValue<Dictionary<string, ScienceSubject>>();
+        private static Dictionary<string, ScienceSubject> _scienceSubjects;
+        public Dictionary<string, ScienceSubject> ScienceSubjects
+        {
+            get
+            {
+                if (_scienceSubjects == null)
+                {
+                    _scienceSubjects = Traverse.Create(ResearchAndDevelopment.Instance).Field("scienceSubjects").GetValue<Dictionary<string, ScienceSubject>>();
+                }
+
+                return _scienceSubjects;
+            }
+        }
 
         protected override bool ShareSystemReady => ResearchAndDevelopment.Instance != null;
 
@@ -35,6 +43,8 @@ namespace LmpClient.Systems.ShareScienceSubject
 
             //Always try to remove the event, as when we disconnect from a server the server settings will get the default values
             GameEvents.OnScienceRecieved.Remove(ShareScienceSubjectEvents.ScienceRecieved);
+
+            _scienceSubjects = null;
         }
     }
 }
