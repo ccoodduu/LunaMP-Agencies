@@ -78,6 +78,7 @@ mkdir "%CLIENT_STAGE%\LunaMultiplayer\Localization"
 mkdir "%CLIENT_STAGE%\LunaMultiplayer\PartSync"
 mkdir "%CLIENT_STAGE%\LunaMultiplayer\Icons"
 mkdir "%CLIENT_STAGE%\LunaMultiplayer\Flags"
+mkdir "%CLIENT_STAGE%\LunaMultiplayer\ReadyShips"
 
 xcopy /Y /E "%REPO%\External\Dependencies\Harmony" "%CLIENT_STAGE%\" >nul || goto :fail
 xcopy /Y "%REPO%\LmpClient\bin\Release\*" "%CLIENT_STAGE%\LunaMultiplayer\Plugins\" >nul || goto :fail
@@ -88,6 +89,7 @@ if exist "%REPO%\LmpClient\Localization\XML" xcopy /Y /E "%REPO%\LmpClient\Local
 if exist "%REPO%\LmpClient\ModuleStore\XML" xcopy /Y /E "%REPO%\LmpClient\ModuleStore\XML\*.xml" "%CLIENT_STAGE%\LunaMultiplayer\PartSync\" >nul
 if exist "%REPO%\LmpClient\Resources\Icons" xcopy /Y "%REPO%\LmpClient\Resources\Icons\*" "%CLIENT_STAGE%\LunaMultiplayer\Icons\" >nul
 if exist "%REPO%\LmpClient\Resources\Flags" xcopy /Y "%REPO%\LmpClient\Resources\Flags\*" "%CLIENT_STAGE%\LunaMultiplayer\Flags\" >nul
+if exist "%REPO%\LmpClient\Resources\ReadyShips" xcopy /Y "%REPO%\LmpClient\Resources\ReadyShips\*" "%CLIENT_STAGE%\LunaMultiplayer\ReadyShips\" >nul
 mkdir "%CLIENT_STAGE%\LunaMultiplayer\Updater"
 copy /Y "%HELPER_BIN%\LmpAgenciesUpdater.exe" "%CLIENT_STAGE%\LunaMultiplayer\Updater\" >nul || goto :fail
 copy /Y "%HELPER_BIN%\LmpAgenciesUpdater.exe.config" "%CLIENT_STAGE%\LunaMultiplayer\Updater\" >nul || goto :fail

@@ -1,0 +1,303 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace LmpTestHarness
+{
+    /// <summary>
+    /// Flies the active vessel as a beginner would who does what the first missions say: it holds a direction with SAS, turns the engine on and off, and
+    /// goes to the next stage. Nothing is cheated.
+    /// </summary>
+    internal static class Autopilot
+    {
+        private enum Task { None, Ascend, Circle, Slow, Fall, Land }
+
+        private static Task _task;
+        private static string _then;
+        private static double _target;
+        private static bool _leans;
+        private static bool _stopsEngine;
+        private static bool _steersHome;
+        private static float _stagedAt, _brokeAt;
+        private static double _speedBefore, _maxG, _maxHeat;
+        private static double? _touchedAt;
+        private static int _parts;
+        private static readonly List<string> Log = new List<string>();
+        private static Vessel Ship => FlightGlobals.ActiveVessel;
+        private static CelestialBody Body => Ship.mainBody;
+
+        /// <summary>
+        /// up &lt;km&gt; [&lt;keep burning&gt;] | orbit &lt;km&gt; | home &lt;periapsis in km&gt; [&lt;hands off&gt;] | fall [&lt;hands off&gt;] | land | next (stage) | stop
+        /// </summary>
+        public static object Run(string[] args)
+        {
+            Log.Clear();
+            _maxG = _maxHeat = 0;
+            _touchedAt = null;
+            _stagedAt = _brokeAt = 0;
+            _parts = Ship.parts.Count;
+            _target = args.Length > 1 ? double.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture) * 1000 : 0;
+            _then = null;
+            switch (args[0])
+            {
+                case "up":
+                case "orbit":
+                    _leans = args[0] == "orbit";
+                    _stopsEngine = args.Length < 3;
+                    _task = Task.Ascend;
+                    if (_leans) _then = "circle";
+                    Throttle(1);
+                    Hold(Ship.transform.up);
+                    if (Ship.situation == Vessel.Situations.PRELAUNCH) NextStage("launch");
+                    break;
+                case "home":
+                    _steersHome = args.Length < 3;
+                    _task = Task.Slow;
+                    break;
+                case "fall":
+                    _steersHome = args.Length < 2;
+                    _task = Task.Fall;
+                    break;
+                case "land":
+                    _task = Task.Land;
+                    break;
+                case "next":
+                    NextStage("by hand");
+                    break;
+                default:
+                    Stop("stopped");
+                    break;
+            }
+
+            return null;
+        }
+
+        public static object State()
+        {
+            var ship = Ship;
+            var orbit = ship.orbit;
+            return new Dictionary<string, object>
+            {
+                ["task"] = _task.ToString(), ["log"] = Log.ToList(), ["situation"] = ship.situation.ToString(), ["body"] = Body.name,
+                ["height"] = Math.Round(ship.altitude), ["ap"] = Math.Round(orbit.ApA), ["pe"] = Math.Round(orbit.PeA), ["speed"] = Math.Round(ship.srfSpeed, 1),
+                ["left"] = ship.VesselDeltaV == null ? 0 : Math.Round(ship.VesselDeltaV.TotalDeltaVVac), ["stage"] = ship.currentStage, ["maxG"] = Math.Round(_maxG, 1),
+                ["maxHeat"] = Math.Round(_maxHeat, 2), ["touchedAt"] = _touchedAt == null ? (object)null : Math.Round(_touchedAt.Value, 1), ["parts"] = ship.parts.Count,
+                ["airAt"] = Body.atmosphere && orbit.PeA < Body.atmosphereDepth && orbit.ApA > Body.atmosphereDepth
+                    ? orbit.GetNextTimeOfRadius(Planetarium.GetUniversalTime(), Body.Radius + Body.atmosphereDepth) : (object)null,
+                ["upright"] = Math.Round(Vector3.Dot(ship.ReferenceTransform.up, ship.upAxis), 2), ["throttle"] = Math.Round(FlightInputHandler.state.mainThrottle, 2),
+                ["crew"] = ship.GetVesselCrew().Select(k => k.name).ToList(),
+            };
+        }
+
+        public static void FixedUpdate()
+        {
+            if (_task == Task.None || !HighLogic.LoadedSceneIsFlight || !FlightGlobals.ready || !Ship || Ship.packed) return;
+            _maxG = Math.Max(_maxG, Ship.geeForce);
+            _maxHeat = Math.Max(_maxHeat, Ship.parts.Max(p => p.skinTemperature / p.skinMaxTemp));
+            CountParts();
+            switch (_task)
+            {
+                case Task.Ascend: Ascend(); break;
+                case Task.Circle: Circle(); break;
+                case Task.Slow: Slow(); break;
+                case Task.Fall: Fall(); break;
+                case Task.Land: Land(); break;
+            }
+        }
+
+        private static void Ascend()
+        {
+            var height = Body.atmosphere ? Ship.altitude : Ship.heightFromTerrain;
+            var angle = !_leans ? 0 : Body.atmosphere ? Mathf.Lerp(0, 45, Mathf.InverseLerp(1000, 10000, (float)height)) + Mathf.Lerp(0, 38, Mathf.InverseLerp(10000, 40000, (float)height))
+                : Mathf.Lerp(0, 80, Mathf.InverseLerp(200, 2000, (float)height));
+            Hold(Direction(angle));
+            StageWhenEmpty();
+            var needed = Ship.orbit.ApA < _target;
+            if (_stopsEngine) Throttle(needed ? 1 : 0);
+            if (needed && !OutOfFuel) return;
+            if (Body.atmosphere && Ship.altitude < Body.atmosphereDepth && _leans) return;
+            if (!_leans && _stopsEngine is false && !OutOfFuel) return;
+            if (!_leans && Ship.verticalSpeed > 0) return;
+
+            Say($"{(_leans ? "above the air" : "at the top")}: {Ship.altitude / 1000:0.0} km, Ap {Ship.orbit.ApA / 1000:0} km, {Left()}");
+            _task = _then == "circle" ? Task.Circle : Task.None;
+        }
+
+        private static void Circle()
+        {
+            var orbit = Ship.orbit;
+            var round = Math.Sqrt(Body.gravParameter / (Body.Radius + orbit.ApA)) - orbit.getOrbitalSpeedAtDistance(Body.Radius + orbit.ApA);
+            var strength = Strength();
+            // Rising again after the top, or falling already, it burns with the nose above the horizon.
+            var nose = Mathf.Clamp((float)(-Ship.verticalSpeed * 0.4), Ship.verticalSpeed > 0 ? 0 : -5, 40);
+            Hold(Direction(90 - nose));
+            StageWhenEmpty();
+            var burning = FlightInputHandler.state.mainThrottle > 0;
+            var isTime = orbit.timeToAp < round / Math.Max(strength, 0.1) / 2 + 2 || orbit.timeToAp > orbit.timeToPe;
+            var safe = Body.atmosphere ? Body.atmosphereDepth + 1000 : 8000;
+            if (orbit.PeA > safe || OutOfFuel || orbit.ApA > _target * 3)
+            {
+                Stop($"in an orbit: Ap {orbit.ApA / 1000:0} km, Pe {orbit.PeA / 1000:0} km, {Left()}");
+                return;
+            }
+
+            if (burning || isTime && Facing(Direction(90 - nose)) < 10) Throttle(orbit.PeA > safe - 20000 ? 0.4f : 1);
+        }
+
+        private static void Slow()
+        {
+            Hold(-Ship.obt_velocity.normalized);
+            StageWhenEmpty();
+            if (Facing(-Ship.obt_velocity.normalized) < 5) Throttle(1);
+            if (Ship.orbit.PeA > _target && !OutOfFuel) return;
+            Throttle(0);
+            Say($"slowed down: Pe {Ship.orbit.PeA / 1000:0} km, {Left()}");
+            _task = Task.Fall;
+        }
+
+        /// <summary>
+        /// Drops the tank above the air, turns the heat shield forwards, and opens the parachutes below 250 m/s
+        /// </summary>
+        private static void Fall()
+        {
+            if (Ship.LandedOrSplashed)
+            {
+                if (_touchedAt == null)
+                {
+                    _touchedAt = _speedBefore;
+                    Say($"touched the {(Ship.Splashed ? "water" : "ground")} with {_speedBefore:0.0} m/s");
+                }
+
+                if (Ship.srfSpeed < 0.5) Stop("home");
+                return;
+            }
+
+            _speedBefore = Ship.srfSpeed;
+            var chutesNext = StageWith<ModuleParachute>();
+            if (Ship.currentStage > chutesNext + 1 && Since(ref _stagedAt) > 2 && (Ship.altitude < 140000 || Ship.orbit.PeA < 70000)) NextStage("drops the tank");
+            if (Ship.currentStage <= chutesNext + 1 && Ship.verticalSpeed < 0 && Ship.srfSpeed < 250 && Ship.altitude < 12000 && Ship.currentStage > chutesNext) NextStage("parachutes");
+            if (_steersHome && Ship.currentStage > chutesNext) Hold(-Ship.srf_velocity.normalized);
+            else Ship.ActionGroups.SetGroup(KSPActionGroup.SAS, false);
+        }
+
+        /// <summary>
+        /// Down on a world without air: first the speed along the ground, as far as the engine is not needed against the fall
+        /// </summary>
+        private static void Land()
+        {
+            if (Ship.LandedOrSplashed)
+            {
+                Throttle(0);
+                Hold(Ship.upAxis);
+                if (_touchedAt == null)
+                {
+                    _touchedAt = _speedBefore;
+                    Say($"touched {Body.name} with {_speedBefore:0.0} m/s, {Left()}");
+                }
+
+                if (Ship.srfSpeed < 0.2) Stop("stands");
+                return;
+            }
+
+            _speedBefore = Ship.srfSpeed;
+            Ship.ActionGroups.SetGroup(KSPActionGroup.Gear, true);
+            var up = (Vector3)Ship.upAxis;
+            var along = Vector3.ProjectOnPlane(Ship.srf_velocity, up);
+            var gravity = Body.gravParameter / Math.Pow(Body.Radius + Ship.altitude, 2);
+            var strength = Strength();
+            var height = Math.Max(0, Ship.heightFromTerrain - 6);
+            var sinks = Math.Min(Math.Sqrt(2 * 0.5 * Math.Max(0.1, strength - gravity) * height), Math.Max(2, height / (along.magnitude / (0.8 * strength) + 4)));
+            if (height < 15) sinks = 1.5;
+            var lift = Mathf.Clamp((float)(gravity + (-sinks - Ship.verticalSpeed) * 0.8), 0, (float)strength);
+            var side = Mathf.Min(along.magnitude * 0.5f, Mathf.Sqrt(Mathf.Max(0, (float)(strength * strength) - lift * lift)));
+            if (height < 200) side = Mathf.Min(side, lift * 0.5f);
+            var wanted = up * lift - along.normalized * side;
+            var direction = wanted.magnitude > 0.05f ? wanted.normalized : up;
+            Hold(direction);
+            Throttle(Facing(direction) < 20 ? (float)(wanted.magnitude / Math.Max(strength, 0.1)) : 0);
+        }
+
+        /// <summary>
+        /// To the east, so many degrees from straight up
+        /// </summary>
+        private static Vector3 Direction(float angle)
+        {
+            var up = (Vector3)Ship.upAxis;
+            var east = Vector3.Cross(up, Ship.north).normalized;
+            if (_task == Task.Circle) east = Vector3.ProjectOnPlane(Ship.obt_velocity, up).normalized;
+            return Quaternion.AngleAxis(angle, Vector3.Cross(up, east)) * up;
+        }
+
+        private static float Facing(Vector3 direction) => Vector3.Angle(Ship.ReferenceTransform.up, direction);
+
+        private static void Hold(Vector3 direction)
+        {
+            var pilot = Ship.Autopilot;
+            if (!Ship.ActionGroups[KSPActionGroup.SAS]) Ship.ActionGroups.SetGroup(KSPActionGroup.SAS, true);
+            if (!pilot.Enabled || pilot.Mode != VesselAutopilot.AutopilotMode.StabilityAssist) pilot.Enable(VesselAutopilot.AutopilotMode.StabilityAssist);
+            var now = Ship.ReferenceTransform;
+            pilot.SAS.LockRotation(Quaternion.FromToRotation(now.up, Vector3.RotateTowards(now.up, direction, 0.35f, 0)) * now.rotation);
+        }
+
+        private static void Throttle(float value) => FlightInputHandler.state.mainThrottle = value;
+
+        private static IEnumerable<ModuleEngines> Engines => Ship.FindPartModulesImplementing<ModuleEngines>();
+
+        private static bool OutOfFuel => Engines.All(e => e.EngineIgnited ? e.flameout : e.part.inverseStage >= Ship.currentStage);
+
+        private static double Strength() => Engines.Where(e => e.EngineIgnited && !e.flameout).Sum(e => e.maxThrust * e.thrustPercentage / 100) / Ship.totalMass;
+
+        private static void StageWhenEmpty()
+        {
+            if (OutOfFuel || Since(ref _stagedAt) < 2) return;
+            var empty = Engines.Where(e => e.EngineIgnited && e.flameout).ToArray();
+            if (empty.Length > 0) NextStage($"{empty.Length} empty");
+            else if (Engines.All(e => !e.EngineIgnited)) NextStage("no engine runs");
+        }
+
+        private static int StageWith<T>() where T : PartModule =>
+            Ship.parts.Where(p => p.FindModuleImplementing<T>() != null).Select(p => p.inverseStage).DefaultIfEmpty(-1).Max();
+
+        private static void NextStage(string why)
+        {
+            _stagedAt = Time.time;
+            KSP.UI.Screens.StageManager.ActivateNextStage();
+            _parts = 0;
+            Say($"stage {Ship.currentStage} ({why}) at {Ship.altitude / 1000:0.0} km, {Ship.srfSpeed:0} m/s");
+        }
+
+        private static float Since(ref float moment) => Time.time - moment;
+
+        /// <summary>
+        /// Parts that leave without a stage broke off.
+        /// </summary>
+        private static void CountParts()
+        {
+            if (Since(ref _stagedAt) < 1)
+            {
+                _parts = Ship.parts.Count;
+                return;
+            }
+
+            if (Ship.parts.Count < _parts && Since(ref _brokeAt) > 1)
+            {
+                _brokeAt = Time.time;
+                Say($"LOST {_parts - Ship.parts.Count} parts at {Ship.altitude / 1000:0.0} km, {Ship.srfSpeed:0} m/s");
+            }
+
+            _parts = Ship.parts.Count;
+        }
+
+        private static string Left() => $"{Ship.VesselDeltaV?.TotalDeltaVVac ?? 0:0} m/s left";
+
+        private static void Say(string text) => Log.Add($"{Ship.missionTime:0} s: {text}");
+
+        private static void Stop(string why)
+        {
+            _task = Task.None;
+            if (Ship) Throttle(0);
+            Say(why);
+        }
+    }
+}

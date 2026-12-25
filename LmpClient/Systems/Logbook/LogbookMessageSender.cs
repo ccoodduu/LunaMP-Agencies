@@ -5,6 +5,7 @@ using LmpCommon.Logbook;
 using LmpCommon.Message.Client;
 using LmpCommon.Message.Data.Logbook;
 using LmpCommon.Message.Interface;
+using LmpCommon.Missions;
 using System;
 
 namespace LmpClient.Systems.Logbook
@@ -25,6 +26,15 @@ namespace LmpClient.Systems.Logbook
             change.GoalId = goal;
             change.Text = text;
             SendMessage(change);
+        }
+
+        public void SendTick(MissionId mission, int step, bool done)
+        {
+            var tick = NetworkMain.CliMsgFactory.CreateNewMessageData<LogbookMissionTickMsgData>();
+            tick.Mission = (byte)mission;
+            tick.Step = (byte)step;
+            tick.Done = done;
+            SendMessage(tick);
         }
     }
 }

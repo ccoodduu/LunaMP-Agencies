@@ -20,6 +20,9 @@ namespace LmpClient.Systems.Logbook
                 case LogbookEntriesMsgData entries:
                     System.EntriesReceived(entries);
                     break;
+                case LogbookMissionsMsgData missions:
+                    System.Missions.Received(missions.Ticks);
+                    break;
             }
         }
     }

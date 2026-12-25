@@ -1,0 +1,395 @@
+ship = Grasshopper
+version = 1.12.5
+description = 
+type = VAB
+size = 2.258,3.849827,2.133883
+steamPublishedFileId = 0
+persistentId = 0
+rot = 0,0,0,1
+missionFlag = Squad/Flags/default
+vesselType = Ship
+PART
+{
+	part = mk1pod.v2_4290000064
+	partName = Part
+	persistentId = 0
+	pos = 0,15,0
+	attPos = 0,0,0
+	attPos0 = 0,15,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = -1
+	resPri = 0
+	dstg = 0
+	sidx = -1
+	sqor = -1
+	sepI = -1
+	attm = 0
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = mk1pod.v2_4290000128
+	link = parachuteSingle_4290000192
+	attN = bottom,mk1pod.v2_4290000128_0|-0.4050379|0
+	attN = top,parachuteSingle_4290000192_0|0.6423756|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = mk1pod.v2_4290000128
+	partName = Part
+	persistentId = 0
+	pos = 0,13.95259,0
+	attPos = 0,0,0
+	attPos0 = 0,-1.047413,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = -1
+	resPri = 0
+	dstg = 0
+	sidx = -1
+	sqor = -1
+	sepI = -1
+	attm = 0
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = parachuteRadial_4290000256
+	link = parachuteRadial_4290000320
+	link = solidBooster.sm.v2_4290000384
+	attN = top,mk1pod.v2_4290000064_0|0.6423756|0
+	attN = bottom,solidBooster.sm.v2_4290000384_0|-0.4050379|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = parachuteSingle_4290000192
+	partName = Part
+	persistentId = 0
+	pos = 0,15.65746,0
+	attPos = 0,0,0
+	attPos0 = 0,0.6574567,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 0
+	resPri = 0
+	dstg = 0
+	sidx = 0
+	sqor = 0
+	sepI = -1
+	attm = 0
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	attN = bottom,mk1pod.v2_4290000064_0|-0.01508113|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = parachuteRadial_4290000256
+	partName = Part
+	persistentId = 0
+	pos = 0.504,13.95259,0
+	attPos = 0,0,0
+	attPos0 = 0.504,0,0
+	rot = -0.1020752,0.6997004,0.1020752,0.6997004
+	attRot = 0,0,0,1
+	attRot0 = -0.1020752,0.6997004,0.1020752,0.6997004
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 0
+	resPri = 0
+	dstg = 0
+	sidx = 0
+	sqor = 0
+	sepI = -1
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = parachuteRadial_4290000320
+	srfN = srfAttach,mk1pod.v2_4290000128
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = parachuteRadial_4290000320
+	partName = Part
+	persistentId = 0
+	pos = -0.504,13.95259,-6.17222e-17
+	attPos = 0,0,0
+	attPos0 = -0.504,0,-6.17222e-17
+	rot = 0.1020752,0.6997004,0.1020752,-0.6997004
+	attRot = 0,0,0,1
+	attRot0 = 0.1020752,0.6997004,0.1020752,-0.6997004
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 0
+	resPri = 0
+	dstg = 0
+	sidx = 1
+	sqor = 0
+	sepI = -1
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = parachuteRadial_4290000256
+	srfN = srfAttach,mk1pod.v2_4290000128
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = solidBooster.sm.v2_4290000384
+	partName = Part
+	persistentId = 0
+	pos = 0,12.79005,0
+	attPos = 0,0,0
+	attPos0 = 0,-1.162538,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 1
+	resPri = 0
+	dstg = 0
+	sidx = 0
+	sqor = 1
+	sepI = -1
+	attm = 0
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = basicFin_4290000448
+	link = basicFin_4290000512
+	link = basicFin_4290000576
+	link = basicFin_4290000640
+	attN = top,mk1pod.v2_4290000128_0|0.7575|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = basicFin_4290000448
+	partName = Part
+	persistentId = 0
+	pos = 0.4419417,12.19005,-0.4419417
+	attPos = 0,0,0
+	attPos0 = 0.4419417,-0.6,-0.4419417
+	rot = 0,0.9238795,0,-0.3826834
+	attRot = 0,0,0,1
+	attRot0 = 0,0.9238795,0,-0.3826834
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = -1
+	resPri = 0
+	dstg = 0
+	sidx = -1
+	sqor = -1
+	sepI = -1
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = basicFin_4290000512
+	sym = basicFin_4290000576
+	sym = basicFin_4290000640
+	srfN = srfAttach,solidBooster.sm.v2_4290000384
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = basicFin_4290000512
+	partName = Part
+	persistentId = 0
+	pos = -0.4419417,12.19005,-0.4419417
+	attPos = 0,0,0
+	attPos0 = -0.4419417,-0.6,-0.4419417
+	rot = 0,0.3826834,0,-0.9238795
+	attRot = 0,0,0,1
+	attRot0 = 0,0.3826834,0,-0.9238795
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = -1
+	resPri = 0
+	dstg = 0
+	sidx = -1
+	sqor = -1
+	sepI = -1
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = basicFin_4290000448
+	sym = basicFin_4290000576
+	sym = basicFin_4290000640
+	srfN = srfAttach,solidBooster.sm.v2_4290000384
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = basicFin_4290000576
+	partName = Part
+	persistentId = 0
+	pos = -0.4419417,12.19005,0.4419417
+	attPos = 0,0,0
+	attPos0 = -0.4419417,-0.6,0.4419417
+	rot = 0,-0.3826834,0,-0.9238795
+	attRot = 0,0,0,1
+	attRot0 = 0,-0.3826834,0,-0.9238795
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = -1
+	resPri = 0
+	dstg = 0
+	sidx = -1
+	sqor = -1
+	sepI = -1
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = basicFin_4290000448
+	sym = basicFin_4290000512
+	sym = basicFin_4290000640
+	srfN = srfAttach,solidBooster.sm.v2_4290000384
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = basicFin_4290000640
+	partName = Part
+	persistentId = 0
+	pos = 0.4419417,12.19005,0.4419417
+	attPos = 0,0,0
+	attPos0 = 0.4419417,-0.6,0.4419417
+	rot = 0,-0.9238795,0,-0.3826834
+	attRot = 0,0,0,1
+	attRot0 = 0,-0.9238795,0,-0.3826834
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = -1
+	resPri = 0
+	dstg = 0
+	sidx = -1
+	sqor = -1
+	sepI = -1
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = basicFin_4290000448
+	sym = basicFin_4290000512
+	sym = basicFin_4290000576
+	srfN = srfAttach,solidBooster.sm.v2_4290000384
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}

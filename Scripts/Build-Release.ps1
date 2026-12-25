@@ -151,7 +151,7 @@ function Find-NuGet {
 
 function New-StagingDirs {
     param([string]$ClientStage)
-    $subs = @('Button', 'Plugins', 'Localization', 'PartSync', 'Icons', 'Flags')
+    $subs = @('Button', 'Plugins', 'Localization', 'PartSync', 'Icons', 'Flags', 'ReadyShips')
     foreach ($sub in $subs) {
         New-Item -ItemType Directory -Force -Path (Join-Path $ClientStage $sub) | Out-Null
     }
@@ -311,6 +311,8 @@ try {
                 Copy-Item -Destination (Join-Path $clientStage 'Icons') -Force
             Get-ChildItem (Join-Path $RepoRoot 'LmpClient\Resources\Flags') -File |
                 Copy-Item -Destination (Join-Path $clientStage 'Flags') -Force
+            Get-ChildItem (Join-Path $RepoRoot 'LmpClient\Resources\ReadyShips') -File |
+                Copy-Item -Destination (Join-Path $clientStage 'ReadyShips') -Force
         }
 
         if (-not $SkipServer) {

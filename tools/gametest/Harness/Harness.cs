@@ -81,6 +81,8 @@ namespace LmpTestHarness
             _verbs["iva"] = _ => CameraManager.Instance.SetCameraIVA();
             _verbs["nextkerbal"] = _ => AboardCommands.NextKerbal();
             _verbs["orbit"] = VesselCommands.Orbit;
+            _verbs["orbitmun"] = VesselCommands.OrbitMun;
+            _verbs["frommun"] = VesselCommands.FromMun;
             _verbs["escape"] = _ => VesselCommands.Escape();
             _verbs["fall"] = _ => VesselCommands.Fall();
             _verbs["terminate"] = VesselCommands.Terminate;
@@ -196,6 +198,11 @@ namespace LmpTestHarness
             _verbs["openwindow"] = OpenWindow;
             _verbs["language"] = LanguageCommands.Run;
             _verbs["flight_report"] = MissionCommands.Report;
+            _verbs["missions"] = _ => FirstMissionCommands.State();
+            _verbs["mission"] = FirstMissionCommands.Run;
+            _verbs["shipnumbers"] = _ => FirstMissionCommands.Ship();
+            _verbs["autopilot"] = Autopilot.Run;
+            _verbs["flown"] = _ => Autopilot.State();
             _verbs["flights"] = _ => MissionCommands.Flights();
             _verbs["throttle"] = MissionCommands.Throttle;
             _verbs["drain"] = MissionCommands.Drain;
@@ -241,7 +248,11 @@ namespace LmpTestHarness
             new HarmonyLib.Harmony("LmpTestHarness").PatchAll(typeof(Harness).Assembly);
         }
 
-        public void FixedUpdate() => MotionRecorder.Record();
+        public void FixedUpdate()
+        {
+            MotionRecorder.Record();
+            Autopilot.FixedUpdate();
+        }
 
         public System.Collections.IEnumerator Start()
         {

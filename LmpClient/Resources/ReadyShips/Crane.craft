@@ -1,0 +1,1602 @@
+ship = Crane
+version = 1.12.5
+description = 
+type = VAB
+size = 5.342,25.63748,3.965206
+steamPublishedFileId = 0
+persistentId = 0
+rot = 0,0,0,1
+missionFlag = Squad/Flags/default
+vesselType = Ship
+PART
+{
+	part = mk1-3pod_4290000064
+	partName = Part
+	persistentId = 0
+	pos = 0,15,0
+	attPos = 0,0,0
+	attPos0 = 0,15,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = -1
+	resPri = 0
+	dstg = 0
+	sidx = -1
+	sqor = -1
+	sepI = -1
+	attm = 0
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = parachuteLarge_4290000128
+	link = parachuteRadial_4290000192
+	link = parachuteRadial_4290000256
+	link = HeatShield2_4290000320
+	attN = top,parachuteLarge_4290000128_0|1.19319|0
+	attN = bottom,HeatShield2_4290000320_0|-0.47924|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = parachuteLarge_4290000128
+	partName = Part
+	persistentId = 0
+	pos = 0,16.19525,0
+	attPos = 0,0,0
+	attPos0 = 0,1.195255,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 0
+	resPri = 0
+	dstg = 0
+	sidx = 0
+	sqor = 0
+	sepI = -1
+	attm = 0
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	attN = bottom,mk1-3pod_4290000064_0|-0.0020649|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = parachuteRadial_4290000192
+	partName = Part
+	persistentId = 0
+	pos = 0.6010408,15,-0.6010408
+	attPos = 0,0,0
+	attPos0 = 0.6010408,0,-0.6010408
+	rot = -0.08282785,0.9019799,0.1999641,0.3736123
+	attRot = 0,0,0,1
+	attRot0 = -0.08282785,0.9019799,0.1999641,0.3736123
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 0
+	resPri = 0
+	dstg = 0
+	sidx = 0
+	sqor = 0
+	sepI = -1
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = parachuteRadial_4290000256
+	srfN = srfAttach,mk1-3pod_4290000064
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = parachuteRadial_4290000256
+	partName = Part
+	persistentId = 0
+	pos = -0.6010408,15,0.6010408
+	attPos = 0,0,0
+	attPos0 = -0.6010408,0,0.6010408
+	rot = 0.1999641,0.3736123,0.08282785,-0.9019799
+	attRot = 0,0,0,1
+	attRot0 = 0.1999641,0.3736123,0.08282785,-0.9019799
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 0
+	resPri = 0
+	dstg = 0
+	sidx = 1
+	sqor = 0
+	sepI = -1
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = parachuteRadial_4290000192
+	srfN = srfAttach,mk1-3pod_4290000064
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = HeatShield2_4290000320
+	partName = Part
+	persistentId = 0
+	pos = 0,14.48676,0
+	attPos = 0,0,0
+	attPos0 = 0,-0.51324,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = -1
+	resPri = 0
+	dstg = 0
+	sidx = -1
+	sqor = -1
+	sepI = -1
+	attm = 0
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = Decoupler.2_4290000384
+	attN = top,mk1-3pod_4290000064_0|0.034|0
+	attN = bottom,Decoupler.2_4290000384_0|-0.367|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+	RESOURCE
+	{
+		name = Ablator
+		amount = 200
+		maxAmount = 800
+		flowState = True
+		isTweakable = True
+		hideFlow = False
+		isVisible = True
+		flowMode = Both
+	}
+}
+PART
+{
+	part = Decoupler.2_4290000384
+	partName = Part
+	persistentId = 0
+	pos = 0,14.01976,0
+	attPos = 0,0,0
+	attPos0 = 0,-0.467,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 1
+	resPri = 0
+	dstg = 1
+	sidx = 0
+	sqor = 1
+	sepI = 1
+	attm = 0
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = Rockomax16.BW_4290000448
+	link = ladder1_4290000704
+	attN = top,HeatShield2_4290000320_0|0.1|0
+	attN = bottom,Rockomax16.BW_4290000448_0|-0.1|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = Rockomax16.BW_4290000448
+	partName = Part
+	persistentId = 0
+	pos = 0,12.99976,0
+	attPos = 0,0,0
+	attPos0 = 0,-1.02,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 1
+	resPri = 0
+	dstg = 1
+	sidx = -1
+	sqor = -1
+	sepI = 1
+	attm = 0
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = landingLeg1-2_4290000512
+	link = landingLeg1-2_4290000576
+	link = landingLeg1-2_4290000640
+	link = ladder1_4290000768
+	link = telescopicLadderBay_4290000832
+	link = solarPanels5_4290000896
+	link = solarPanels5_4290000960
+	link = solarPanels5_4290001024
+	link = solarPanels5_4290001088
+	link = batteryPack_4290001152
+	link = batteryPack_4290001216
+	link = batteryPack_4290001280
+	link = batteryPack_4290001344
+	link = liquidEngine3.v2_4290001408
+	attN = top,Decoupler.2_4290000384_0|0.92|0
+	attN = bottom,liquidEngine3.v2_4290001408_0|-0.92|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = landingLeg1-2_4290000512
+	partName = Part
+	persistentId = 0
+	pos = 0,11.91079,1.44913
+	attPos = 0,0,0
+	attPos0 = 0,-1.088966,1.44913
+	rot = -0.3007059,0,0,0.9537169
+	attRot = 0,0,0,1
+	attRot0 = -0.3007059,0,0,0.9537169
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 1
+	resPri = 0
+	dstg = 1
+	sidx = -1
+	sqor = -1
+	sepI = 1
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = landingLeg1-2_4290000576
+	sym = landingLeg1-2_4290000640
+	srfN = srfAttach,Rockomax16.BW_4290000448
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = landingLeg1-2_4290000576
+	partName = Part
+	persistentId = 0
+	pos = 1.254983,11.91079,-0.724565
+	attPos = 0,0,0
+	attPos0 = 1.254983,-1.088966,-0.724565
+	rot = -0.150353,0.8259431,0.260419,0.4768585
+	attRot = 0,0,0,1
+	attRot0 = -0.150353,0.8259431,0.260419,0.4768585
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 1
+	resPri = 0
+	dstg = 1
+	sidx = -1
+	sqor = -1
+	sepI = 1
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = landingLeg1-2_4290000512
+	sym = landingLeg1-2_4290000640
+	srfN = srfAttach,Rockomax16.BW_4290000448
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = landingLeg1-2_4290000640
+	partName = Part
+	persistentId = 0
+	pos = -1.254983,11.91079,-0.724565
+	attPos = 0,0,0
+	attPos0 = -1.254983,-1.088966,-0.724565
+	rot = 0.150353,0.8259431,0.260419,-0.4768585
+	attRot = 0,0,0,1
+	attRot0 = 0.150353,0.8259431,0.260419,-0.4768585
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 1
+	resPri = 0
+	dstg = 1
+	sidx = -1
+	sqor = -1
+	sepI = 1
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = landingLeg1-2_4290000512
+	sym = landingLeg1-2_4290000576
+	srfN = srfAttach,Rockomax16.BW_4290000448
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = ladder1_4290000704
+	partName = Part
+	persistentId = 0
+	pos = 0,13.9608,-1.243109
+	attPos = 0,0,0
+	attPos0 = 0,-0.05895615,-1.243109
+	rot = 0,0.7071068,0,-0.7071068
+	attRot = 0,0,0,1
+	attRot0 = 0,0.7071068,0,-0.7071068
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 1
+	resPri = 0
+	dstg = 1
+	sidx = -1
+	sqor = -1
+	sepI = 1
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	srfN = srfAttach,Decoupler.2_4290000384
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = ladder1_4290000768
+	partName = Part
+	persistentId = 0
+	pos = 0,13.48887,-1.207502
+	attPos = 0,0,0
+	attPos0 = 0,0.4891129,-1.207502
+	rot = 0,0.7071068,0,-0.7071068
+	attRot = 0,0,0,1
+	attRot0 = 0,0.7071068,0,-0.7071068
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 1
+	resPri = 0
+	dstg = 1
+	sidx = -1
+	sqor = -1
+	sepI = 1
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	srfN = srfAttach,Rockomax16.BW_4290000448
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = telescopicLadderBay_4290000832
+	partName = Part
+	persistentId = 0
+	pos = 0,12.93638,-1.211398
+	attPos = 0,0,0
+	attPos0 = 0,-0.06337547,-1.211398
+	rot = 0,0.7071068,0,-0.7071068
+	attRot = 0,0,0,1
+	attRot0 = 0,0.7071068,0,-0.7071068
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 1
+	resPri = 0
+	dstg = 1
+	sidx = -1
+	sqor = -1
+	sepI = 1
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	srfN = srfAttach,Rockomax16.BW_4290000448
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = solarPanels5_4290000896
+	partName = Part
+	persistentId = 0
+	pos = 0.8838835,13.29976,-0.8838835
+	attPos = 0,0,0
+	attPos0 = 0.8838835,0.3,-0.8838835
+	rot = 0,0.3826834,0,-0.9238795
+	attRot = 0,0,0,1
+	attRot0 = 0,0.3826834,0,-0.9238795
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 1
+	resPri = 0
+	dstg = 1
+	sidx = -1
+	sqor = -1
+	sepI = 1
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = solarPanels5_4290000960
+	sym = solarPanels5_4290001024
+	sym = solarPanels5_4290001088
+	srfN = srfAttach,Rockomax16.BW_4290000448
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = solarPanels5_4290000960
+	partName = Part
+	persistentId = 0
+	pos = -0.8838835,13.29976,-0.8838835
+	attPos = 0,0,0
+	attPos0 = -0.8838835,0.3,-0.8838835
+	rot = 0,-0.3826834,0,-0.9238795
+	attRot = 0,0,0,1
+	attRot0 = 0,-0.3826834,0,-0.9238795
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 1
+	resPri = 0
+	dstg = 1
+	sidx = -1
+	sqor = -1
+	sepI = 1
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = solarPanels5_4290000896
+	sym = solarPanels5_4290001024
+	sym = solarPanels5_4290001088
+	srfN = srfAttach,Rockomax16.BW_4290000448
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = solarPanels5_4290001024
+	partName = Part
+	persistentId = 0
+	pos = -0.8838835,13.29976,0.8838835
+	attPos = 0,0,0
+	attPos0 = -0.8838835,0.3,0.8838835
+	rot = 0,-0.9238795,0,-0.3826834
+	attRot = 0,0,0,1
+	attRot0 = 0,-0.9238795,0,-0.3826834
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 1
+	resPri = 0
+	dstg = 1
+	sidx = -1
+	sqor = -1
+	sepI = 1
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = solarPanels5_4290000896
+	sym = solarPanels5_4290000960
+	sym = solarPanels5_4290001088
+	srfN = srfAttach,Rockomax16.BW_4290000448
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = solarPanels5_4290001088
+	partName = Part
+	persistentId = 0
+	pos = 0.8838835,13.29976,0.8838835
+	attPos = 0,0,0
+	attPos0 = 0.8838835,0.3,0.8838835
+	rot = 0,-0.9238795,0,0.3826834
+	attRot = 0,0,0,1
+	attRot0 = 0,-0.9238795,0,0.3826834
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 1
+	resPri = 0
+	dstg = 1
+	sidx = -1
+	sqor = -1
+	sepI = 1
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = solarPanels5_4290000896
+	sym = solarPanels5_4290000960
+	sym = solarPanels5_4290001024
+	srfN = srfAttach,Rockomax16.BW_4290000448
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = batteryPack_4290001152
+	partName = Part
+	persistentId = 0
+	pos = 0.8838835,13.59976,-0.8838835
+	attPos = 0,0,0
+	attPos0 = 0.8838835,0.6,-0.8838835
+	rot = 0,0.9238795,0,0.3826834
+	attRot = 0,0,0,1
+	attRot0 = 0,0.9238795,0,0.3826834
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 1
+	resPri = 0
+	dstg = 1
+	sidx = -1
+	sqor = -1
+	sepI = 1
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = batteryPack_4290001216
+	sym = batteryPack_4290001280
+	sym = batteryPack_4290001344
+	srfN = srfAttach,Rockomax16.BW_4290000448
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = batteryPack_4290001216
+	partName = Part
+	persistentId = 0
+	pos = -0.8838835,13.59976,-0.8838835
+	attPos = 0,0,0
+	attPos0 = -0.8838835,0.6,-0.8838835
+	rot = 0,0.9238795,0,-0.3826834
+	attRot = 0,0,0,1
+	attRot0 = 0,0.9238795,0,-0.3826834
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 1
+	resPri = 0
+	dstg = 1
+	sidx = -1
+	sqor = -1
+	sepI = 1
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = batteryPack_4290001152
+	sym = batteryPack_4290001280
+	sym = batteryPack_4290001344
+	srfN = srfAttach,Rockomax16.BW_4290000448
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = batteryPack_4290001280
+	partName = Part
+	persistentId = 0
+	pos = -0.8838835,13.59976,0.8838835
+	attPos = 0,0,0
+	attPos0 = -0.8838835,0.6,0.8838835
+	rot = 0,0.3826834,0,-0.9238795
+	attRot = 0,0,0,1
+	attRot0 = 0,0.3826834,0,-0.9238795
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 1
+	resPri = 0
+	dstg = 1
+	sidx = -1
+	sqor = -1
+	sepI = 1
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = batteryPack_4290001152
+	sym = batteryPack_4290001216
+	sym = batteryPack_4290001344
+	srfN = srfAttach,Rockomax16.BW_4290000448
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = batteryPack_4290001344
+	partName = Part
+	persistentId = 0
+	pos = 0.8838835,13.59976,0.8838835
+	attPos = 0,0,0
+	attPos0 = 0.8838835,0.6,0.8838835
+	rot = 0,-0.3826834,0,-0.9238795
+	attRot = 0,0,0,1
+	attRot0 = 0,-0.3826834,0,-0.9238795
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 1
+	resPri = 0
+	dstg = 1
+	sidx = -1
+	sqor = -1
+	sepI = 1
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = batteryPack_4290001152
+	sym = batteryPack_4290001216
+	sym = batteryPack_4290001280
+	srfN = srfAttach,Rockomax16.BW_4290000448
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = liquidEngine3.v2_4290001408
+	partName = Part
+	persistentId = 0
+	pos = 0,12.07976,0
+	attPos = 0,0,0
+	attPos0 = 0,-0.92,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 2
+	resPri = 0
+	dstg = 1
+	sidx = 0
+	sqor = 2
+	sepI = 1
+	attm = 0
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = Decoupler.1_4290001472
+	attN = top,Rockomax16.BW_4290000448_0|0|0
+	attN = bottom,Decoupler.1_4290001472_0|-0.83|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = Decoupler.1_4290001472
+	partName = Part
+	persistentId = 0
+	pos = 0,11.19976,0
+	attPos = 0,0,0
+	attPos0 = 0,-0.88,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 2
+	resPri = 0
+	dstg = 2
+	sidx = 1
+	sqor = 2
+	sepI = 2
+	attm = 0
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = largeAdapter2_4290001536
+	attN = top,liquidEngine3.v2_4290001408_0|0.05|0
+	attN = bottom,largeAdapter2_4290001536_0|-0.05|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = largeAdapter2_4290001536
+	partName = Part
+	persistentId = 0
+	pos = 0,10.96054,0
+	attPos = 0,0,0
+	attPos0 = 0,-0.2392163,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 2
+	resPri = 0
+	dstg = 2
+	sidx = -1
+	sqor = -1
+	sepI = 2
+	attm = 0
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = Rockomax32.BW_4290001600
+	attN = top,Decoupler.1_4290001472_0|0.1892163|0
+	attN = bottom,Rockomax32.BW_4290001600_0|-0.1892163|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = Rockomax32.BW_4290001600
+	partName = Part
+	persistentId = 0
+	pos = 0,8.911327,0
+	attPos = 0,0,0
+	attPos0 = 0,-2.049216,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 2
+	resPri = 0
+	dstg = 2
+	sidx = -1
+	sqor = -1
+	sepI = 2
+	attm = 0
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = liquidEngine2-2.v2_4290001664
+	attN = top,largeAdapter2_4290001536_0|1.86|0
+	attN = bottom,liquidEngine2-2.v2_4290001664_0|-1.86|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = liquidEngine2-2.v2_4290001664
+	partName = Part
+	persistentId = 0
+	pos = 0,7.051327,0
+	attPos = 0,0,0
+	attPos0 = 0,-1.86,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 3
+	resPri = 0
+	dstg = 2
+	sidx = 0
+	sqor = 3
+	sepI = 2
+	attm = 0
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = Decoupler.2_4290001728
+	attN = top,Rockomax32.BW_4290001600_0|0|0
+	attN = bottom,Decoupler.2_4290001728_0|-1.5|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = Decoupler.2_4290001728
+	partName = Part
+	persistentId = 0
+	pos = 0,5.451327,0
+	attPos = 0,0,0
+	attPos0 = 0,-1.6,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 3
+	resPri = 0
+	dstg = 3
+	sidx = 1
+	sqor = 3
+	sepI = 3
+	attm = 0
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = Rockomax32.BW_4290001792
+	attN = top,liquidEngine2-2.v2_4290001664_0|0.1|0
+	attN = bottom,Rockomax32.BW_4290001792_0|-0.1|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = Rockomax32.BW_4290001792
+	partName = Part
+	persistentId = 0
+	pos = 0,3.491327,0
+	attPos = 0,0,0
+	attPos0 = 0,-1.96,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 3
+	resPri = 0
+	dstg = 3
+	sidx = -1
+	sqor = -1
+	sepI = 3
+	attm = 0
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = Rockomax32.BW_4290001856
+	link = radialDecoupler1-2_4290002304
+	link = radialDecoupler1-2_4290002368
+	attN = top,Decoupler.2_4290001728_0|1.86|0
+	attN = bottom,Rockomax32.BW_4290001856_0|-1.86|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = Rockomax32.BW_4290001856
+	partName = Part
+	persistentId = 0
+	pos = 0,-0.2286726,0
+	attPos = 0,0,0
+	attPos0 = 0,-3.72,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 3
+	resPri = 0
+	dstg = 3
+	sidx = -1
+	sqor = -1
+	sepI = 3
+	attm = 0
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = Rockomax16.BW_4290001920
+	attN = top,Rockomax32.BW_4290001792_0|1.86|0
+	attN = bottom,Rockomax16.BW_4290001920_0|-1.86|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = Rockomax16.BW_4290001920
+	partName = Part
+	persistentId = 0
+	pos = 0,-3.008673,0
+	attPos = 0,0,0
+	attPos0 = 0,-2.78,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 3
+	resPri = 0
+	dstg = 3
+	sidx = -1
+	sqor = -1
+	sepI = 3
+	attm = 0
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = engineLargeSkipper.v2_4290001984
+	link = R8winglet_4290002048
+	link = R8winglet_4290002112
+	link = R8winglet_4290002176
+	link = R8winglet_4290002240
+	attN = top,Rockomax32.BW_4290001856_0|0.92|0
+	attN = bottom,engineLargeSkipper.v2_4290001984_0|-0.92|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = engineLargeSkipper.v2_4290001984
+	partName = Part
+	persistentId = 0
+	pos = 0,-4.941673,0
+	attPos = 0,0,0
+	attPos0 = 0,-1.933,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 5
+	resPri = 0
+	dstg = 3
+	sidx = 0
+	sqor = 5
+	sepI = 3
+	attm = 0
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	attN = top,Rockomax16.BW_4290001920_0|1.013|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = R8winglet_4290002048
+	partName = Part
+	persistentId = 0
+	pos = 1.266076,-4.383404,-1.266076
+	attPos = 0,0,0
+	attPos0 = 1.266076,-1.374731,-1.266076
+	rot = 0,0.9238795,0,-0.3826834
+	attRot = 0,0,0,1
+	attRot0 = 0,0.9238795,0,-0.3826834
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 3
+	resPri = 0
+	dstg = 3
+	sidx = -1
+	sqor = -1
+	sepI = 3
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = R8winglet_4290002112
+	sym = R8winglet_4290002176
+	sym = R8winglet_4290002240
+	srfN = srfAttach,Rockomax16.BW_4290001920
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = R8winglet_4290002112
+	partName = Part
+	persistentId = 0
+	pos = -1.266076,-4.383404,-1.266076
+	attPos = 0,0,0
+	attPos0 = -1.266076,-1.374731,-1.266076
+	rot = 0,0.3826834,0,-0.9238795
+	attRot = 0,0,0,1
+	attRot0 = 0,0.3826834,0,-0.9238795
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 3
+	resPri = 0
+	dstg = 3
+	sidx = -1
+	sqor = -1
+	sepI = 3
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = R8winglet_4290002048
+	sym = R8winglet_4290002176
+	sym = R8winglet_4290002240
+	srfN = srfAttach,Rockomax16.BW_4290001920
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = R8winglet_4290002176
+	partName = Part
+	persistentId = 0
+	pos = -1.266076,-4.383404,1.266076
+	attPos = 0,0,0
+	attPos0 = -1.266076,-1.374731,1.266076
+	rot = 0,-0.3826834,0,-0.9238795
+	attRot = 0,0,0,1
+	attRot0 = 0,-0.3826834,0,-0.9238795
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 3
+	resPri = 0
+	dstg = 3
+	sidx = -1
+	sqor = -1
+	sepI = 3
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = R8winglet_4290002048
+	sym = R8winglet_4290002112
+	sym = R8winglet_4290002240
+	srfN = srfAttach,Rockomax16.BW_4290001920
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = R8winglet_4290002240
+	partName = Part
+	persistentId = 0
+	pos = 1.266076,-4.383404,1.266076
+	attPos = 0,0,0
+	attPos0 = 1.266076,-1.374731,1.266076
+	rot = 0,-0.9238795,0,-0.3826834
+	attRot = 0,0,0,1
+	attRot0 = 0,-0.9238795,0,-0.3826834
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 3
+	resPri = 0
+	dstg = 3
+	sidx = -1
+	sqor = -1
+	sepI = 3
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = R8winglet_4290002048
+	sym = R8winglet_4290002112
+	sym = R8winglet_4290002176
+	srfN = srfAttach,Rockomax16.BW_4290001920
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = radialDecoupler1-2_4290002304
+	partName = Part
+	persistentId = 0
+	pos = 1.25,1.991327,0
+	attPos = 0,0,0
+	attPos0 = 1.25,-1.5,0
+	rot = 0,1,0,6.123234e-17
+	attRot = 0,0,0,1
+	attRot0 = 0,1,0,6.123234e-17
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 4
+	resPri = 0
+	dstg = 4
+	sidx = 0
+	sqor = 4
+	sepI = 4
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = MassiveBooster_4290002432
+	sym = radialDecoupler1-2_4290002368
+	srfN = srfAttach,Rockomax32.BW_4290001792
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = radialDecoupler1-2_4290002368
+	partName = Part
+	persistentId = 0
+	pos = -1.25,1.991327,-1.530808e-16
+	attPos = 0,0,0
+	attPos0 = -1.25,-1.5,-1.530808e-16
+	rot = 0,1.224647e-16,0,-1
+	attRot = 0,0,0,1
+	attRot0 = 0,1.224647e-16,0,-1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 4
+	resPri = 0
+	dstg = 4
+	sidx = 0
+	sqor = 4
+	sepI = 4
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = MassiveBooster_4290002496
+	sym = radialDecoupler1-2_4290002304
+	srfN = srfAttach,Rockomax32.BW_4290001792
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = MassiveBooster_4290002432
+	partName = Part
+	persistentId = 0
+	pos = 2.046,-2.008673,9.748189e-17
+	attPos = 0,0,0
+	attPos0 = -0.796,-4,0
+	rot = 0,0.7071068,0,0.7071068
+	attRot = 0,0,0,1
+	attRot0 = 0,-0.7071068,0,0.7071068
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 5
+	resPri = 0
+	dstg = 4
+	sidx = 0
+	sqor = 5
+	sepI = 4
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = pointyNoseConeA_4290002560
+	sym = MassiveBooster_4290002496
+	srfN = srfAttach,radialDecoupler1-2_4290002304
+	attN = top,pointyNoseConeA_4290002560_0|7.429159|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = MassiveBooster_4290002496
+	partName = Part
+	persistentId = 0
+	pos = -2.046,-2.008673,-3.480446e-16
+	attPos = 0,0,0
+	attPos0 = -0.796,-4,0
+	rot = 0,0.7071068,0,-0.7071068
+	attRot = 0,0,0,1
+	attRot0 = 0,-0.7071068,0,0.7071068
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 5
+	resPri = 0
+	dstg = 4
+	sidx = 1
+	sqor = 5
+	sepI = 4
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	link = pointyNoseConeA_4290002624
+	sym = MassiveBooster_4290002432
+	srfN = srfAttach,radialDecoupler1-2_4290002368
+	attN = top,pointyNoseConeA_4290002624_0|7.429159|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = pointyNoseConeA_4290002560
+	partName = Part
+	persistentId = 0
+	pos = 2.046,6.045486,9.748189e-17
+	attPos = 0,0,0
+	attPos0 = 0,8.054159,0
+	rot = 0,0.7071068,0,0.7071068
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 4
+	resPri = 0
+	dstg = 4
+	sidx = -1
+	sqor = -1
+	sepI = 4
+	attm = 0
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = pointyNoseConeA_4290002624
+	attN = bottom01,MassiveBooster_4290002432_0|-0.625|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}
+PART
+{
+	part = pointyNoseConeA_4290002624
+	partName = Part
+	persistentId = 0
+	pos = -2.046,6.045486,-3.480446e-16
+	attPos = 0,0,0
+	attPos0 = 0,8.054159,0
+	rot = 0,0.7071068,0,-0.7071068
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Off
+	rigidAttachment = False
+	istg = 4
+	resPri = 0
+	dstg = 4
+	sidx = -1
+	sqor = -1
+	sepI = 4
+	attm = 0
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = pointyNoseConeA_4290002560
+	attN = bottom01,MassiveBooster_4290002496_0|-0.625|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+}

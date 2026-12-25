@@ -22,6 +22,31 @@ namespace LmpTestHarness
         }
 
         /// <summary>
+        /// Around the Mun, so many kilometers high.
+        /// </summary>
+        public static object OrbitMun(string[] args)
+        {
+            var mun = FlightGlobals.Bodies.First(b => b.name == "Mun");
+            FlightGlobals.fetch.SetShipOrbit(mun.flightGlobalsIndex, 0, mun.Radius + Number(args[0]) * 1000, 0, 0, 0, 0, 0);
+            return null;
+        }
+
+        /// <summary>
+        /// On the way back from the Mun, 300 km above Kerbin, with the lowest point of the path so many kilometers high.
+        /// </summary>
+        public static object FromMun(string[] args)
+        {
+            var body = Planetarium.fetch.Home;
+            var low = body.Radius + Number(args[0]) * 1000;
+            var high = 12000000.0;
+            var half = (low + high) / 2;
+            var eccentricity = (high - low) / (high + low);
+            var anomaly = Math.Acos((1 - (body.Radius + 300000) / half) / eccentricity);
+            FlightGlobals.fetch.SetShipOrbit(FlightGlobals.Bodies.IndexOf(body), eccentricity, half, 0, 0, eccentricity * Math.Sin(anomaly) - anomaly, 0, 0);
+            return null;
+        }
+
+        /// <summary>
         /// Fast enough to leave the planet, from just above the atmosphere.
         /// </summary>
         public static object Escape()

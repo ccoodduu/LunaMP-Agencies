@@ -43,6 +43,7 @@ namespace LmpClient.Localization
         public static WarpTogetherText WarpTogetherText = new WarpTogetherText();
         public static AboardText AboardText = new AboardText();
         public static FlyAlongText FlyAlongText = new FlyAlongText();
+        public static FirstMissionText FirstMissionText = new FirstMissionText();
         public static MissionControlWindowText MissionControlWindowText = new MissionControlWindowText();
         public static MarkersWindowText MarkersWindowText = new MarkersWindowText();
         public static BuildingsText BuildingsText = new BuildingsText();
@@ -119,6 +120,7 @@ namespace LmpClient.Localization
             LoadWindowTexts(language, ref WarpTogetherText);
             LoadWindowTexts(language, ref AboardText);
             LoadWindowTexts(language, ref FlyAlongText);
+            LoadWindowTexts(language, ref FirstMissionText);
             LoadWindowTexts(language, ref MissionControlWindowText);
             LoadWindowTexts(language, ref MarkersWindowText);
             LoadWindowTexts(language, ref BuildingsText);

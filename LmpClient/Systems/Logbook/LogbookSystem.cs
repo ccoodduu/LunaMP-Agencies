@@ -26,6 +26,8 @@ namespace LmpClient.Systems.Logbook
         /// </summary>
         public IReadOnlyList<string> Log => _log;
 
+        public FirstMissions Missions { get; } = new FirstMissions();
+
         public override string SystemName { get; } = nameof(LogbookSystem);
 
         protected override void OnEnabled()
@@ -39,6 +41,7 @@ namespace LmpClient.Systems.Logbook
             base.OnDisabled();
             Goals = new Goal[0];
             _log.Clear();
+            Missions.Clear();
         }
 
         public void Add(string text) => MessageSender.SendChange(GoalAction.Add, Guid.NewGuid(), text);

@@ -5,12 +5,13 @@ the steps tick themselves off.
 
 ## What the player sees
 
-The window *Goals* has a page *Missions* beside the page with the own goals and the log. It lists the nine with "2 of 4", and opens the first one that is not finished. An open one shows one or two sentences,
-who does what, the steps, and *Take the ready ship*. When a step is done, everybody of the agency reads so at once.
+The window *Goals* has a page *Missions* beside the page with the own goals and the log. It lists the nine with "2 of 4", and opens the first one that is not finished.
+An open one says what it is good for, who does what, and for each step that is not done what to do in KSP's own words, with the keys that the player has set. Then
+comes *Take the ready ship*. When a step is done, everybody of the agency reads so at once.
 
 | Mission | Steps |
 |---|---|
-| A walk at the space center | both on foot; drive a rover together |
+| A walk at the space center | both on foot; drive the rover of the space center together |
 | First hop | launch with both aboard; 5 km high; home safely |
 | To space and home | launch with both aboard; 70 km high; home safely |
 | Orbit | launch with both aboard; an orbit around Kerbin; home safely |
@@ -22,14 +23,26 @@ who does what, the steps, and *Take the ready ship*. When a step is done, everyb
 
 - The order is a proposal. A flight counts for every mission that it fits, and a player who is alone does all steps that need nobody else.
 - Whoever has no such ship takes the ready one: it opens in the VAB like a saved craft, where the crew is chosen and *Launch* is pressed. The craft that was there is saved first, as for
-  *Fly along*. In a career the page says before that what is missing: technologies, or a bigger launch pad.
+  *Fly along*. In a career the page says before that what is missing: technologies, parts to buy, a better launch pad or VAB, or money.
 - A step can be ticked and unticked by hand, for a flight that the server missed or that somebody wants to do again.
 
 ## The ready ships
 
-Seven craft, made by us from stock parts without a DLC, with seats for two: hop, space, orbit, docking, station, around the Mun, Mun landing. KSP's own craft do not fit: those of a young
-career have one seat. The first three stay below the limits of the first launch pad and VAB (18 t, 30 parts). They are written by a script from a table of parts, which reads the places of
-the nodes from the player's KSP (`tools/craft`), lie in `GameData/LunaMultiplayer/ReadyShips`, and are never copied into a save before somebody takes one.
+Seven craft, made by us from stock parts without a DLC, with seats for two. KSP's own craft do not fit: those of a young career have one seat.
+
+| Ship | For | Tons, parts | m/s, and more than needed | Science for the technologies |
+|---|---|---|---|---|
+| Grasshopper | hop | 3.5, 10 | 570 | 20 |
+| Skylark | space | 9.5, 17 | 2350, 34 % | 45 |
+| Swift | orbit, walk in space | 17.8, 20 | 4500, 30 % | 108 |
+| Gannet | docking, visits to the station | 33.7, 36 | 4990, 31 % | 468 |
+| Nest | station | 33.8, 32 | 4650, 35 % | 423 |
+| Stork | around the Mun | 56.9, 43 | 6300, 28 % | 243 |
+| Crane | Mun landing | 131.3, 41 | 7850, 29 % | about 1260 |
+
+The first three stay below the limits of the first launch pad and VAB (18 t, 30 parts, 20 m), and the others need the second ones (140 t, 255 parts).
+`tools/craft/ships.py` puts them together from a list of parts. It reads the places of the nodes from the player's KSP and writes the files in `LmpClient/Resources/ReadyShips`. They lie in
+`GameData/LunaMultiplayer/ReadyShips`, and nothing gets into a save before somebody saves or launches one. KSP takes the type of a vessel from a part with a name, so a cabin of the Nest has one.
 
 ## Who decides
 

@@ -1,0 +1,163 @@
+"""Writes the ready ships for the first missions (docs/design/first-missions.md) and prints what they can do.
+
+    python3 tools/craft/ships.py <folder of KSP 1.12.5> [--check]
+
+With --check it only compares the files with what it would write. Where the nodes of a part are comes from the player's KSP, so nothing of KSP is in here."""
+import sys
+from pathlib import Path
+
+import parts
+from craft import Craft, Group
+
+FOLDER = Path(__file__).parents[2] / "LmpClient/Resources/ReadyShips"
+POD_LEANS = 16.6  # degrees, the side of the Mk1 pod
+# What a flight takes that is flown well, in m/s in a vacuum
+SPACE, ORBIT, MEET, MUN = 1750, 3450, 350, 1450
+LAND_ON_MUN = 1160
+
+
+def pods(craft, chutes_on_top=True):
+    """Two pods above each other, a seat for each player, and the chutes for both."""
+    upper = craft.root("mk1pod.v2")
+    lower = upper.under("mk1pod.v2")
+    if chutes_on_top:
+        upper.on("top", "parachuteSingle", "bottom", 0)
+    else:
+        upper.around("parachuteRadial", 2, 0.0, 0.504, 0, 0, POD_LEANS)
+    lower.around("parachuteRadial", 2, 0.0, 0.504, 0, 0, POD_LEANS)
+    return upper, lower
+
+
+def row(part, name, count):
+    for _ in range(count):
+        part = part.under(name)
+    return part
+
+
+def boosters(tank, name, count, height, hangs, ignite, drop, decoupler="radialDecoupler", radius=0.625, first=0.0, cone="noseCone"):
+    """Solid boosters beside a tank, each on a decoupler."""
+    held = tank.around(decoupler, count, height, radius, first, drop)
+    group = Group(d.beside(name, hangs, ignite) for d in held)
+    for b in group:
+        b.twins = [other for other in group if other is not b]
+    group.on("top", cone, "bottom01")
+
+
+def grasshopper(craft):
+    _, lower = pods(craft)
+    lower.under("solidBooster.sm.v2", 1).around("basicFin", 4, -0.6, 0.625, 45)
+    return 0
+
+
+def skylark(craft):
+    _, lower = pods(craft)
+    tank = row(lower.under("HeatShield1").under("Decoupler.1", 1), "fuelTankSmall", 5)
+    tank.under("liquidEngine2.v2", 2)
+    tank.around("basicFin", 4, -0.3, 0.625, 45)
+    return SPACE
+
+
+def swift(craft):
+    _, lower = pods(craft)
+    tank = row(lower.under("HeatShield1").under("Decoupler.1", 1), "fuelTank", 2)
+    tank = row(tank.under("liquidEngine3.v2", 2).under("Decoupler.1", 2), "fuelTank", 4)
+    tank.under("liquidEngine.v2", 3)
+    tank.around("winglet", 4, -0.5, 0.625, 45)
+    return ORBIT
+
+
+def gannet(craft):
+    upper, lower = pods(craft, False)
+    upper.on("top", "dockingPort3", "bottom")
+    tank = lower.under("HeatShield1").under("Decoupler.1", 1).under("fuelTank")
+    tank.around("RCSBlock.v2", 4, -0.4, 0.625, 45)
+    tank.around("radialRCSTank", 2, 0.3, 0.625, 0)
+    tank.around("solarPanels5", 2, 0.3, 0.625, 90)
+    tank = row(tank.under("fuelTank").under("liquidEngine3.v2", 2).under("Decoupler.1", 2), "fuelTank", 4)
+    tank.under("liquidEngine.v2", 4)
+    tank.around("winglet", 4, -0.5, 0.625, 45)
+    boosters(tank.parent, "solidBooster1-1", 2, 0.4, 0.4, 4, 3)
+    return ORBIT + MEET
+
+
+def nest(craft):
+    upper = craft.root("mk1pod.v2")
+    upper.on("top", "dockingPort3", "bottom")
+    cabin = row(upper, "MK1CrewCabin", 2)
+    cabin.names = "Station"
+    tank = cabin.under("sasModule").under("fuelTank")
+    tank.around("solarPanels5", 4, 0.3, 0.625, 45)
+    tank.around("batteryPack", 4, -0.3, 0.625, 45)
+    tank = row(tank.under("liquidEngine3.v2", 1).under("Decoupler.1", 1), "fuelTank", 5)
+    tank.under("liquidEngine.v2", 3)
+    tank.around("winglet", 4, -0.5, 0.625, 45)
+    boosters(tank.parent, "solidBooster1-1", 2, 0.4, 1.5, 3, 2)
+    return ORBIT
+
+
+def stork(craft):
+    _, lower = pods(craft)
+    tank = lower.under("HeatShield1").under("Decoupler.1", 1).under("fuelTank")
+    tank.around("batteryPack", 2, 0.5, 0.625, 90)
+    tank.around("solarPanels5", 4, 0.0, 0.625, 45)
+    tank = row(tank.under("fuelTank").under("liquidEngine3.v2", 2).under("Decoupler.1", 2), "fuelTank", 2)
+    tank = row(tank.under("liquidEngine2.v2", 3).under("Decoupler.1", 3), "fuelTank", 5)
+    tank.under("liquidEngine.v2", 5)
+    tank.around("winglet", 4, -0.5, 0.625, 45)
+    boosters(tank.parent.parent, "solidBooster1-1", 4, 0.0, 1.0, 5, 4)
+    return ORBIT + MUN
+
+
+def crane(craft):
+    pod = craft.root("mk1-3pod")
+    pod.on("top", "parachuteLarge", "bottom", 0)
+    pod.around("parachuteRadial", 2, 0.0, 0.85, 45, 0, 25)
+    shield = pod.under("HeatShield2")
+    shield.fuel = {"Ablator": 200.0}
+    decoupler = shield.under("Decoupler.2", 1)
+    tank = decoupler.under("Rockomax16.BW")
+    # The legs and the way down from the hatch are where KSP's own Kerbal X has them.
+    tank.like("landingLeg1-2", 3, [0.0, -1.08896637, 1.44912994], (-0.30070594, 0.0, 0.0, 0.953716934))
+    to_the_hatch = (0.0, 0.70710678, 0.0, -0.70710678)
+    decoupler.like("ladder1", 1, [0.0, -0.0589561462, -1.24310911], to_the_hatch)
+    tank.like("ladder1", 1, [0.0, 0.489112854, -1.20750248], to_the_hatch)
+    tank.like("telescopicLadderBay", 1, [0.0, -0.063375473, -1.21139777], to_the_hatch)
+    tank.around("solarPanels5", 4, 0.3, 1.25, 45)
+    tank.around("batteryPack", 4, 0.6, 1.25, 45)
+    tank = tank.under("liquidEngine3.v2", 2).under("Decoupler.1", 2).under("largeAdapter2").under("Rockomax32.BW")
+    tank = row(tank.under("liquidEngine2-2.v2", 3).under("Decoupler.2", 3), "Rockomax32.BW", 2).under("Rockomax16.BW")
+    tank.under("engineLargeSkipper.v2", 5)
+    tank.around("R8winglet", 4, -1.2, 1.25, 45)
+    boosters(tank.parent.parent, "MassiveBooster", 2, -1.5, 4.0, 5, 4, "radialDecoupler1-2", 1.25, cone="pointyNoseConeA")
+    return ORBIT + MUN + LAND_ON_MUN
+
+
+def main():
+    known = parts.load(sys.argv[1])
+    wrong = []
+    for build in (grasshopper, skylark, swift, gannet, nest, stork, crane):
+        craft = Craft(known, build.__name__.capitalize())
+        needs = build(craft)
+        text = craft.text()
+        file = FOLDER / f"{craft.name}.craft"
+        if "--check" in sys.argv:
+            wrong += [file.name] if not file.exists() or file.read_text() != text else []
+        else:
+            FOLDER.mkdir(exist_ok=True)
+            file.write_text(text, newline="\n")
+        report(craft, needs)
+    if wrong:
+        sys.exit(f"not as this script writes them: {', '.join(wrong)}")
+
+
+def report(craft, needs):
+    stages = [row for row in craft.flights() if row[3]]
+    speed = sum(row[3] for row in stages)
+    print(f"{craft.name}: {len(craft.parts)} parts, {craft.mass():.2f} t, {craft.size():.1f} m, {sum(p.part.seats for p in craft.parts)} seats, "
+          f"{speed:.0f} m/s{f', {speed / needs - 1:+.0%} of {needs}' if needs else ''}; {', '.join(craft.technologies())}")
+    for stage, before, after, speed, weight, seconds in stages:
+        print(f"    stage {stage}: {before:.2f} t to {after:.2f} t, {speed:.0f} m/s, {weight:.2f} g at the sea, {seconds:.0f} s")
+
+
+if __name__ == "__main__":
+    main()

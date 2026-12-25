@@ -11,7 +11,8 @@ using UnityEngine;
 namespace LmpClient.Windows.Logbook
 {
     /// <summary>
-    /// The goals of the agency on top, the mission log below. What a click changes is only shown when the server says so.
+    /// One page has the goals of the agency on top and the mission log below, the other one the missions to begin with. What a click changes is only shown when
+    /// the server says so.
     /// </summary>
     public class LogbookWindow : Window<LogbookWindow>
     {
@@ -27,6 +28,7 @@ namespace LmpClient.Windows.Logbook
         private static string _changedText = string.Empty;
         private static Guid _changing;
         private static bool _typing;
+        private static bool _showsMissions;
 
         private static bool _display;
 
@@ -47,6 +49,7 @@ namespace LmpClient.Windows.Logbook
             MoveRect = new Rect(0, 0, int.MaxValue, TitleHeight);
             _doneStyle = new GUIStyle(Skin.label) { normal = { textColor = XKCDColors.KSPNeutralUIGrey } };
             _headStyle = new GUIStyle(Skin.label) { fontStyle = FontStyle.Bold };
+            MissionsPage.SetStyles(Skin);
         }
 
         protected override void DrawGui()
@@ -59,11 +62,29 @@ namespace LmpClient.Windows.Logbook
         {
             GUILayout.BeginVertical();
             GUI.DragWindow(MoveRect);
-            DrawNewGoal();
-            DrawGoals();
-            DrawLog();
+            DrawPages();
+            if (_showsMissions)
+            {
+                MissionsPage.Draw();
+            }
+            else
+            {
+                DrawNewGoal();
+                DrawGoals();
+                DrawLog();
+            }
+
             GUILayout.EndVertical();
             _typing = GUI.GetNameOfFocusedControl().StartsWith(TextField);
+        }
+
+        private static void DrawPages()
+        {
+            var missions = LocalizationContainer.FirstMissionText;
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Toggle(!_showsMissions, missions.Goals, Skin.button)) _showsMissions = false;
+            if (GUILayout.Toggle(_showsMissions, missions.Page, Skin.button)) _showsMissions = true;
+            GUILayout.EndHorizontal();
         }
 
         private static void DrawNewGoal()
