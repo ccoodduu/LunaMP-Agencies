@@ -676,7 +676,7 @@ namespace LmpTestHarness
         /// <summary>
         /// Opens or closes one of LMP's windows, named without "LmpClient.Windows".
         /// </summary>
-        private static object OpenWindow(string[] args)
+        public static object OpenWindow(string[] args)
         {
             var window = AccessTools.TypeByName("LmpClient.Windows." + args[0]);
             AccessTools.Property(window, "Display").SetValue(AccessTools.Property(window, "Singleton").GetValue(null, null), bool.Parse(args[1]), null);

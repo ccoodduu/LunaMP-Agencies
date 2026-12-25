@@ -9,7 +9,8 @@ Something goes wrong while friends play. Whoever looks for the fault needs the l
   wrong. Holding F8 for two seconds makes the report without the window. KSP and the mods we know leave F8 free.
 - *Make the report* shows whose part has arrived. Then the window says where the zip is (`LunaMultiplayer-reports` in the KSP folder) and opens the folder.
 - The others read on the screen that a report is made, by whom, what their game adds, and that the options turn it off, also while it is being sent. KSP drops
-  messages while a scene loads, so this one comes back until it was there for 20 s, and a line in the chat stays.
+  messages while a scene loads, so this one comes back until it was there for 20 s, and a line in the chat stays. When the game ends before that, for example
+  because it hangs, its next start says it.
 - When KSP did not end properly, its next start offers a report of that session: now, or as soon as the player is on a server again, with the others.
 
 ## What is in it
@@ -18,8 +19,11 @@ Every game and the server make a part of their own, a small zip: the end of the 
 state (scene, vessel, locks, clock, ping, agencies), games also a picture without LMP's own windows, and none while KSP's console is open. After a crash also what
 Unity wrote about it. A file that cannot be read says so, and the others are still there. Nothing goes to the internet.
 
+For the two frames of a picture LMP's windows are transparent, not closed: whoever types in the chat meanwhile would lose the cursor, and the next letters
+would fly the vessel. The game test `report_while_typing` looks at both.
+
 Text files are cleaned where they are made, **before** they leave the computer. `ReportCleaner` looks for passwords, tokens and webhooks by the words before them,
-Steam ids, internet and e-mail addresses, identifiers of players, and the name of the user in paths. Settings that are text are only named, unless they are on a
+Steam ids, internet and e-mail addresses, identifiers of players, names of other computers, and the name of the user in paths. Settings that are text are only named, unless they are on a
 list of harmless ones. **Nobody can promise that this finds everything**: another mod can write anything into the log. So the window and the guide say to look
 into the zip before it goes to somebody unknown.
 

@@ -57,14 +57,16 @@ namespace LmpClient.Systems.Report
                 using (var stream = new MemoryStream())
                 using (var zip = NewZip())
                 {
-                    void Add(string file, Func<IEnumerable<string>> read) => zip.AddEntry(file, (name, content) =>
+                    void Write(string file, Func<string, string> clean, Func<IEnumerable<string>> read) => zip.AddEntry(file, (name, content) =>
                     {
                         var writer = new StreamWriter(content, new UTF8Encoding(false));
-                        foreach (var line in ReportLines.Guard(() => read().Select(cleaner.Clean))) writer.WriteLine(line);
+                        foreach (var line in ReportLines.Clean(read, clean)) writer.WriteLine(line);
                         writer.Flush();
                     });
 
-                    Add(ReportFile.About, About);
+                    void Add(string file, Func<IEnumerable<string>> read) => Write(file, cleaner.Clean, read);
+
+                    Write(ReportFile.About, cleaner.CleanValue, About);
                     Add("settings.txt", () => SettingsText.Describe(SettingsSystem.CurrentSettings, HarmlessTexts));
                     Add("mods.txt", ModSystem.Singleton.ListMods);
                     void AddEnd(string file, string path, int bytes)
@@ -77,8 +79,12 @@ namespace LmpClient.Systems.Report
                     else Add("KSP.log", () => GameLog.Session.Read(false, ReportRules.LogBytes / divisor));
                     if (GameLog.Session?.LastBegan != null)
                         Add("last-KSP.log", () => GameLog.Session.Read(true, (GameLog.Session.LastEndedBadly ? ReportRules.LogBytes : ReportRules.OtherLogBytes) / divisor));
-                    AddEnd("last-Player.log", UnityLogOfCrash(), ReportRules.OtherLogBytes);
-                    AddEnd("last-crash.txt", UnityReportOfCrash(), ReportRules.OtherLogBytes);
+                    if (HasCrashed)
+                    {
+                        Add("last-Player.log", () => LogEnd.Read(UnityLogOfCrash(), ReportRules.OtherLogBytes / divisor));
+                        Add("last-crash.txt", () => LogEnd.Read(UnityReportOfCrash(), ReportRules.OtherLogBytes / divisor));
+                    }
+
                     if (Picture != null) zip.AddEntry("picture.jpg", Picture);
                     zip.Save(stream);
                     return stream.ToArray();
@@ -100,7 +106,7 @@ namespace LmpClient.Systems.Report
         /// <summary>
         /// Empty when there is none
         /// </summary>
-        private static string UnityLogOfCrash() => !HasCrashed || string.IsNullOrEmpty(GameLog.UnityLog) ? ""
+        private static string UnityLogOfCrash() => string.IsNullOrEmpty(GameLog.UnityLog) ? ""
             : CommonUtil.CombinePaths(Path.GetDirectoryName(GameLog.UnityLog), "Player-prev.log");
 
         /// <summary>
@@ -109,7 +115,7 @@ namespace LmpClient.Systems.Report
         private static string UnityReportOfCrash()
         {
             var crashes = CommonUtil.CombinePaths(Path.GetTempPath(), "Squad", "Kerbal Space Program", "Crashes");
-            if (!HasCrashed || !Directory.Exists(crashes)) return "";
+            if (!Directory.Exists(crashes)) return "";
             var last = Directory.GetDirectories(crashes).OrderByDescending(Directory.GetLastWriteTimeUtc).FirstOrDefault();
             return last != null && Directory.GetLastWriteTimeUtc(last) > GameLog.Session.LastBegan.Value.UtcDateTime ? CommonUtil.CombinePaths(last, "error.log") : "";
         }

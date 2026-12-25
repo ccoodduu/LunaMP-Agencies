@@ -11,9 +11,15 @@ namespace LmpClient.Systems.Report
         private const int LongerSide = 1280;
 
         /// <summary>
-        /// Nothing of LMP is drawn, because its windows show the chat, the addresses of servers, and markers and goals that are only for one agency
+        /// Two can be taken at the same time: one for the player and one for the report of somebody else
         /// </summary>
-        public static bool IsBeingTaken { get; private set; }
+        private static int _beingTaken;
+
+        /// <summary>
+        /// Nothing of LMP is visible, because its windows show the chat, the addresses of servers, and markers and goals that are only for one agency.
+        /// The windows are still there: a text field that is not drawn loses the cursor, and the next letters would fly the vessel.
+        /// </summary>
+        public static bool IsBeingTaken => _beingTaken > 0;
 
         /// <summary>
         /// The log in the console is not cleaned.
@@ -39,17 +45,12 @@ namespace LmpClient.Systems.Report
                 yield break;
             }
 
-            // What is said in the chat is also shown for some seconds in the upper left corner.
-            var messages = ScreenMessages.Instance == null || ScreenMessages.Instance.upperLeft == null ? null : ScreenMessages.Instance.upperLeft.gameObject;
-            var showsGui = MainSystem.ToolbarShowGui;
-            IsBeingTaken = true;
-            MainSystem.ToolbarShowGui = false;
-            if (messages != null) messages.SetActive(false);
+            _beingTaken++;
+            ShowMessages(false);
             yield return null;
             yield return new WaitForEndOfFrame();
-            IsBeingTaken = false;
-            MainSystem.ToolbarShowGui = showsGui;
-            if (messages != null) messages.SetActive(true);
+            _beingTaken--;
+            ShowMessages(!IsBeingTaken);
 
             byte[] picture = null;
             try
@@ -62,6 +63,14 @@ namespace LmpClient.Systems.Report
             }
 
             taken(picture);
+        }
+
+        /// <summary>
+        /// What is said in the chat is also shown for some seconds in the upper left corner.
+        /// </summary>
+        private static void ShowMessages(bool shown)
+        {
+            if (ScreenMessages.Instance != null && ScreenMessages.Instance.upperLeft != null) ScreenMessages.Instance.upperLeft.gameObject.SetActive(shown);
         }
 
         private static byte[] Take()

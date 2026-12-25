@@ -40,8 +40,9 @@ namespace LmpClient.Localization.Structures
         public string Silent { get; set; } = "{0}: no log came in time.";
 
         public string YouShare { get; set; } = "{0} makes a report of a problem. Your game adds its log, also of the session before, your mods and settings, and a picture of the screen, without the passwords and addresses that it finds. The options turn this off, also now.";
+        public string YouShared { get; set; } = "Before your game ended the last time, {0} made a report of a problem. Your game added its log, your mods and settings, without the passwords and addresses that it found.";
         public string YouShareNothing { get; set; } = "{0} makes a report of a problem. Your game adds nothing, as you chose in the options.";
         public string Share { get; set; } = "Add my log and a picture of my screen to the reports of others";
-        public string WithoutChat { get; set; } = "Leave the chat out of reports, for everybody";
+        public string WithoutChat { get; set; } = "Leave the chat out of reports, for everybody until the server restarts";
     }
 }

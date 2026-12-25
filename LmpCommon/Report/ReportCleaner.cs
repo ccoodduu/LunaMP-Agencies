@@ -34,7 +34,7 @@ namespace LmpCommon.Report
         /// <summary>
         /// What messages about a mod that does not fit call a token is none.
         /// </summary>
-        private const string Secret = Password + "|secret|(?<!PublicKey|\\bm)token|webhook|api[_-]?key|authorization|credential";
+        private const string Secret = Password + "|secret|(?<!PublicKey|\\bm)token|webhook|api[ _-]?key|authorization|credential";
 
         private const string Value = @"(?:""[^""]{0,300}""|'[^']{0,300}'|(?:Bearer|Basic)\s{1,3}\S+|[^\s,;&<>""')\]}]+)";
 
@@ -47,7 +47,7 @@ namespace LmpCommon.Report
         /// After a password there can also be nothing but a blank, or a word like "is".
         /// </summary>
         private static readonly Regex AfterName = Expression(
-            $@"(?<name>(?:(?:{Secret})\w{{0,20}}|(?<![a-z])pass)[""']?\s{{0,3}}[:=]\s{{0,3}}|(?:{Password})\s{{1,3}}(?:(?:is|was|to|er|var|til|ist|war)\s{{1,3}})?){Value}");
+            $@"(?<name>(?:(?:{Secret})\w{{0,20}}|(?<![a-z])(?:pass|kode))[""']?\s{{0,3}}[:=]\s{{0,3}}|(?:{Password})\s{{1,3}}(?:(?:is|was|to|er|var|til|ist|war)\s{{1,3}})?){Value}");
 
         private static readonly Regex InXml = Expression($@"<(?<name>\w{{0,40}}(?:{Secret})\w{{0,40}})>[^<]+</\k<name>>");
 
@@ -57,7 +57,7 @@ namespace LmpCommon.Report
         /// <summary>
         /// Those of GitHub, GitLab and Slack, and the ones that say who somebody is
         /// </summary>
-        private static readonly Regex KnownToken = Expression(@"\b(?:(?:gh[pousr]_|github_pat_|glpat-|xox[abprs]-)[\w-]{10,}|eyJ[\w-]{5,}\.[\w-]{5,}(?:\.[\w-]*)?)");
+        private static readonly Regex KnownToken = Expression(@"(?<=\bBearer\s{1,3})[^\s,;""'<>]+|\b(?:(?:gh[pousr]_|github_pat_|glpat-|xox[abprs]-)[\w-]{10,}|eyJ[\w-]{5,}\.[\w-]{5,}(?:\.[\w-]*)?)");
 
         /// <summary>
         /// Whoever knows such an address may use it, for example that of a webhook
@@ -72,11 +72,22 @@ namespace LmpCommon.Report
         /// A name on Windows can have blanks, and nobody can tell where it ends when no folder follows. Then a little too much is taken out.
         /// </summary>
         private static readonly Regex UserFolder = Expression(
-            $@"(?<={Slash}(?:Users|Documents and Settings){Slash})(?:(?!%5C|%2F)[^\\/""'<>|:*?,;()\[\]]){{1,64}}|(?<={Slash}home{Slash})[^\\/\s""'<>|:*?,;()\[\]%]{{1,64}}");
+            $@"(?<={Slash}(?:Users|Documents and Settings){Slash})(?:(?:(?!%5C|%2F)(?:[^\\/""'<>|:*?]|'(?=\w))){{1,64}}(?=[\\/]|%5C|%2F)|(?:(?!%5C|%2F)(?:[^\\/""'<>|:*?,;()\[\]]|'(?=\w))){{1,64}})|(?<={Slash}home{Slash})[^\\/\s""'<>|:*?,;()\[\]%]{{1,64}}");
 
         private static readonly Regex SteamFolder = Expression($@"(?<={Slash}userdata{Slash})\d{{3,20}}");
-        private static readonly Regex OtherComputer = Expression(@"(?<![\w:\\])\\\\(?![?.\\])[^\\/\s""'<>|]{1,64}(?=\\)");
-        private static readonly Regex ServerOfCommandLine = Expression(@"(?<=(?:^|\s)-lmp\s{1,3}|via command line to: )[^\s,]+");
+
+        /// <summary>
+        /// \\nas\games, also with other slashes, with each one doubled, and in the long form of Windows
+        /// </summary>
+        private static readonly Regex OtherComputer = Expression(
+            @"(?<slashes>(?<![\w:\\/])(?:[\\/]{2,4}|[\\/]{2,4}\?[\\/]{1,2}UNC[\\/]{1,2})|(?<=\bfile:)[\\/]{2})(?![?.\\/])[^\\/\s""'<>|:]{1,64}(?=[\\/])");
+
+        private static readonly Regex ServerOfCommandLine = Expression(@"(?<=(?:^|\s)-lmp\s{1,3}|via command line to: |Command line address is invalid: )[^\s,]+");
+
+        /// <summary>
+        /// A folder in an address of the web
+        /// </summary>
+        private static readonly Regex EncodedFolder = Expression(@"(?<=%5C|%2F)(?:(?!%5C|%2F)[^\s&""'<>]){1,100}");
 
         /// <summary>
         /// Unity's report of a crash
@@ -96,7 +107,8 @@ namespace LmpCommon.Report
         /// <summary>
         /// Of a player and of a lobby, in all the ways in which Steam writes them
         /// </summary>
-        private static readonly Regex SteamId = Expression(@"(?<!\d)(?:7656119\d{10}|109775\d{12})(?!\d)|\bSTEAM_\d:\d:\d{1,12}|\[U:1:\d{1,12}\]");
+        private static readonly Regex SteamId = Expression(@"(?<!\d)(?:7656119\d{10}|109775\d{12})(?!\d)|\bSTEAM_\d:\d:\d{1,12}|\[U:1:\d{1,12}\]|" +
+                                                               @"(?<=(?:steam_?id\d{0,2}|account_?id)[""']?\s{0,3}[:=]\s{0,3}[""']?)\d{3,20}");
 
         /// <summary>
         /// By this the server recognizes a player on Windows. The same number of digits after a plus or a slash is a version of a program.
@@ -109,6 +121,8 @@ namespace LmpCommon.Report
 
         public bool LeaveOutChat { get; set; }
 
+        private static readonly HashSet<string> OwnWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "LMP", "KSP", "System", "Server" };
+
         private static Regex Expression(string pattern) => new Regex(pattern, Options | RegexOptions.IgnoreCase, LongestTime);
 
         /// <summary>
@@ -116,8 +130,8 @@ namespace LmpCommon.Report
         /// </summary>
         public void Hide(string word, string shown)
         {
-            // Two letters would hit half of the log.
-            if (word != null && word.Trim().Length > 2) _words.Add(new KeyValuePair<string, string>(word.Trim(), shown));
+            // Two letters would hit half of the log, and these words are in every other line. A computer or a user can have such a name.
+            if (word != null && word.Trim().Length > 2 && !OwnWords.Contains(word.Trim())) _words.Add(new KeyValuePair<string, string>(word.Trim(), shown));
         }
 
         /// <summary>
@@ -127,6 +141,7 @@ namespace LmpCommon.Report
         public void HideUser(string name, bool everywhere)
         {
             if (string.IsNullOrEmpty(name) || name.Trim().Length < 3) return;
+            if (OwnWords.Contains(name.Trim())) return;
             _users.Add(name.Trim());
             if (everywhere) Hide(name, User);
         }
@@ -142,6 +157,15 @@ namespace LmpCommon.Report
                 Hide(password, Hidden);
                 return;
             }
+        }
+
+        /// <summary>
+        /// For a line like "clock: 12 s", which a program reads by its first words
+        /// </summary>
+        public string CleanValue(string line)
+        {
+            var value = (line ?? "").IndexOf(": ", StringComparison.Ordinal) + 2;
+            return value < 2 ? Clean(line) : line.Substring(0, value) + Clean(line.Substring(value));
         }
 
         public string Clean(string line)
@@ -175,8 +199,9 @@ namespace LmpCommon.Report
             var seen = Look(line);
             if (seen.Name) line = CleanSecrets(line);
             if (seen.Folder) line = SteamFolder.Replace(UserFolder.Replace(line, User), m => Numbered("Steam id", m.Value));
-            if (seen.Slashes) line = OtherComputer.Replace(line, @"\\<computer>");
+            if (seen.Slashes) line = OtherComputer.Replace(line, "${slashes}<computer>");
             foreach (var user in _users) line = ReplaceFolders(line, user);
+            if (seen.Encoded) line = EncodedFolder.Replace(line, m => IsOfUser(Uri.UnescapeDataString(m.Value)) ? User : m.Value);
             if (seen.Option) line = ServerOfCommandLine.Replace(line, "<server>");
             foreach (var word in _words) line = Replace(line, word.Key, word.Value);
             if (line.IndexOf("run by ", StringComparison.Ordinal) >= 0) line = RunBy.Replace(line, User);
@@ -186,6 +211,8 @@ namespace LmpCommon.Report
             if (seen.SteamId || seen.LongNumber) line = SteamId.Replace(line, m => Numbered("Steam id", m.Value));
             return seen.LongNumber ? PlayerId.Replace(line, m => Numbered("player id", m.Value)) : line;
         }
+
+        private bool IsOfUser(string folder) => _users.Exists(user => Replace(folder, user, "") != folder);
 
         private static string CleanSecrets(string line)
         {
@@ -216,7 +243,7 @@ namespace LmpCommon.Report
 
         private struct Seen
         {
-            public bool Name, Folder, Slashes, Option, At, Dots, Colons, SteamId, LongNumber;
+            public bool Name, Folder, Slashes, Encoded, Option, At, Dots, Colons, SteamId, LongNumber;
         }
 
         /// <summary>
@@ -236,14 +263,17 @@ namespace LmpCommon.Report
                     case '@': seen.At = true; break;
                     case '.': if (i > 0 && i + 1 < line.Length && char.IsDigit(line[i - 1]) && char.IsDigit(line[i + 1])) dots++; break;
                     case ':': colons += i > 0 && line[i - 1] == ':' ? 7 : 1; break;
-                    case '\\': seen.Slashes |= Follows(line, i, @"\\"); break;
+                    case '\\': case '/': seen.Slashes |= i + 1 < line.Length && (line[i + 1] == '\\' || line[i + 1] == '/'); break;
+                    case '%': seen.Encoded |= Follows(line, i, "%5C") || Follows(line, i, "%2F"); break;
                     case '-': seen.Option |= Follows(line, i, "-lmp"); break;
                     case '[': seen.SteamId |= Follows(line, i, "[U:1:"); break;
                     case 'u': case 'U': seen.Folder |= Follows(line, i, "users") || Follows(line, i, "userdata"); break;
                     case 'h': case 'H': seen.Folder |= Follows(line, i, "home"); break;
+                    case 'C': seen.Option |= Follows(line, i, "Command line address"); break;
                     case 'v': seen.Option |= Follows(line, i, "via command line to: "); break;
                     case 'd': case 'D': seen.Folder |= Follows(line, i, "documents and"); break;
-                    case 's': case 'S': seen.SteamId |= Follows(line, i, "steam_"); break;
+                    case 's': case 'S': seen.SteamId |= Follows(line, i, "steam"); break;
+                    case 'a': case 'A': seen.SteamId |= Follows(line, i, "account"); break;
                 }
 
                 if (!seen.Name) seen.Name = MayBeSecret(line, i, c);
@@ -262,7 +292,8 @@ namespace LmpCommon.Report
                 case 's': case 'S': return Follows(line, i, "secret") || Follows(line, i, "sig");
                 case 't': case 'T': return Follows(line, i, "token");
                 case 'w': case 'W': return Follows(line, i, "webhook");
-                case 'k': case 'K': return Follows(line, i, "key") || Follows(line, i, "kodeord") || Follows(line, i, "kennwort");
+                case 'b': case 'B': return Follows(line, i, "bearer");
+                case 'k': case 'K': return Follows(line, i, "key") || Follows(line, i, "kode") || Follows(line, i, "kennwort");
                 case 'a': case 'A': return Follows(line, i, "auth") || Follows(line, i, "adgangskode");
                 case 'c': case 'C': return Follows(line, i, "credential");
                 case 'g': case 'G': return Follows(line, i, "gh") || Follows(line, i, "github_pat_") || Follows(line, i, "glpat-");

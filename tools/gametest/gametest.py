@@ -7797,9 +7797,67 @@ def report(games):
     asker.send("report", "close")
 
 
+def report_while_typing(games):
+    """B writes in the chat in a flight while A makes a report, and then while a picture is taken in every frame: every letter is in the text and none reaches
+    the vessel. The pictures show nothing of LMP's windows. Needs --screenshots B."""
+    asker, player = games
+    if player.headless:
+        raise AssertionError("without graphics there is no window that gets a mouse and keys")
+    chat, written = "Chat.ChatWindow", ""
+    launch(player, "VAB/Jumping Flea.craft", "LaunchPad")
+    player.send("window", True)
+    player.send("draw", True)
+    before = what_keys_change(player)
+    write_in_chat(player, "", "")
+
+    def typed(keys, meanwhile):
+        nonlocal written
+        player.send("report", "state")
+        player.send("type_keys", keys)
+        result = meanwhile()
+        frames = player.send("report", "state")["pictureFramesWhileTyping"]
+        wait("the keys are pressed", 300, lambda: player.send("clicked") == "done", player)
+        written += keys.lower()
+        text, locks = player.send("tour", "field", chat, "_chatInputText"), player.send("tour", "locks")
+        print(f"     {frames} frames with a picture while B typed {len(keys)} letters", flush=True)
+        if not frames:
+            raise AssertionError("no picture was taken while B typed")
+        if text != written or "LMP_TypingLock" not in locks or what_keys_change(player) != before:
+            raise AssertionError(f"the chat has {text!r}, not {written!r}, KSP's controls have the locks {locks}, and the vessel is {what_keys_change(player)}, not {before}")
+        return result
+
+    state, path = typed("Z U " * 40, lambda: make_report(asker, "B types"))
+    if state["step"] != "Ready" or state["missing"]:
+        raise AssertionError(state)
+    _, parts, _, _ = read_report(path, asker.run_dir, "report_typing")
+    (asker.run_dir / "report_typing.jpg").write_bytes(parts[f"game Player{player.name}"].files["picture.jpg"])
+    asker.send("report", "close")
+
+    def many_pictures():
+        player.send("report", "pictures", "80")
+        time.sleep(1)
+
+    typed("Z U " * 5, many_pictures)
+    if not report_state(player, "all pictures are there", 60, lambda s: not s["picturesToCome"])["showsChatLines"]:
+        raise AssertionError("KSP does not show the lines of the chat any more")
+    player.shot("typing", whole_screen=True)
+    for window in (chat, "Options.OptionsWindow", "MissionControl.MissionControlWindow", "Markers.MarkersWindow", "Agency.AgencyWindow"):
+        player.send("openwindow", window, "true")
+        player.send("tour", "move", window.split(".")[1], 200, 100)
+        time.sleep(1)
+        if window.split(".")[1] not in player.send("tour", "windows"):
+            raise AssertionError(f"{window} is not open")
+        player.send("report", "compare", window)
+        on_screen, in_picture = report_state(player, "compares the pictures", 60, lambda s: s["difference"])["difference"]
+        print(f"     {window}: it changes the screen by {on_screen:.4f} and the picture by {in_picture:.4f}", flush=True)
+        if on_screen < 0.02 or in_picture > 0.005:
+            raise AssertionError(f"the picture for the report shows {window}")
+    player.send("draw", False)
+
+
 def report_without_the_other(games):
     """The other game hangs: it still sends its log, and the report says that it hangs. Then it is killed: the report is there without it and says so. When
-    KSP starts again it offers a report of that session, which is made as soon as the player is back, with what the log had until the end. After a
+    KSP starts again it says that the other report has its log, and it offers a report of that session, which is made as soon as the player is back, with what the log had until the end. After a
     proper end there is no such offer. The player who asks only holds F8 down, without any window."""
     asker, other = games
     folder = asker.install / "LunaMultiplayer-reports"
@@ -7819,6 +7877,8 @@ def report_without_the_other(games):
     if state["window"] or not any("The report is ready" in said for said in state["said"]):
         raise AssertionError(f"without the window: {state}")
     _, parts, _, _ = read_report((reports_of(folder) - before).pop(), asker.run_dir, "report_hangs")
+    untold = other.install / "Logs/LMP/untold.txt"
+    shared = untold.read_text()
     part = parts[other_part]
     if "THE GAME STANDS STILL" not in "\n".join(part.about) or float(part.value("last frame").split()[0]) < 6 or "just before it hangs" not in part.text("KSP.log"):
         raise AssertionError(f"the part of a game that hangs: {part.about}")
@@ -7828,6 +7888,9 @@ def report_without_the_other(games):
         join(other)
 
     time.sleep(60)
+    if untold.exists():
+        raise AssertionError("the player was told of the report, and the next start says it again")
+    untold.write_text(shared)  # as if the game had been killed while it hung
     other.send("report", "say", "the last words")
     time.sleep(1)
     asker.send("report", "press")
@@ -7845,6 +7908,8 @@ def report_without_the_other(games):
 
     start_again(other)
     report_state(other, "offers a report of the session before", 30, lambda s: s["window"] and s["step"] == "AfterCrash")
+    report_state(other, "says that its log is in the report of the other", 30, lambda s: any(
+        said.startswith(f"Before your game ended the last time, Player{asker.name} made a report") for said in s["said"]))
     in_both_languages(other, "report_offer", "Report.ReportWindow", close=False)
     other.send("language", "load", "English")
     before = reports_of(other.install / "LunaMultiplayer-reports")
@@ -8530,6 +8595,26 @@ def by_hand(game, verb, *args):
         raise AssertionError("the game has no window for the mouse and the keys")
 
 
+def what_keys_change(player):
+    """The lights with U, the throttle with Z and the engine with the space bar"""
+    vessel = active(player)
+    return {"lights": vessel["lights"], "throttle": player.send("tour", "throttle"), "ignited": any(e["ignited"] for e in vessel["engines"])}
+
+
+def write_in_chat(player, keys, expected):
+    """Clicks into the text field of the chat and presses keys."""
+    chat = "Chat.ChatWindow"
+    player.send("openwindow", chat, "true")
+    time.sleep(1)
+    x, y, width, height = player.send("tour", "windows")["ChatWindow"]
+    by_hand(player, "drag", x + width * 2 // 3, y + height - 25)
+    if keys:
+        by_hand(player, "type_keys", keys)
+    text, locks = player.send("tour", "field", chat, "_chatInputText"), player.send("tour", "locks")
+    if text != expected or "LMP_TypingLock" not in locks:
+        raise AssertionError(f"the chat has {text!r}, not {expected!r}, and KSP's controls have the locks {locks}. The vessel: {what_keys_change(player)}")
+
+
 def typing_and_clicks(games):
     """B writes in the chat in a flight: no letter reaches the vessel. However the text field goes away, the keys fly the vessel again. A click
     on a window does not press KSP's button behind it, and does when the window is gone. Needs --screenshots B --preset sharedbase."""
@@ -8548,20 +8633,10 @@ def typing_and_clicks(games):
         launch(player, "VAB/Jumping Flea.craft", "LaunchPad")
 
     def ship():
-        vessel = active(player)
-        return {"lights": vessel["lights"], "throttle": player.send("tour", "throttle"), "ignited": any(e["ignited"] for e in vessel["engines"])}
+        return what_keys_change(player)
 
     def write(keys, expected):
-        """Clicks into the text field of the chat and presses keys."""
-        player.send("openwindow", chat, "true")
-        time.sleep(1)
-        x, y, width, height = player.send("tour", "windows")["ChatWindow"]
-        by_hand(player, "drag", x + width * 2 // 3, y + height - 25)
-        if keys:
-            by_hand(player, "type_keys", keys)
-        text, locks = player.send("tour", "field", chat, "_chatInputText"), player.send("tour", "locks")
-        if text != expected or "LMP_TypingLock" not in locks:
-            raise AssertionError(f"the chat has {text!r}, not {expected!r}, and KSP's controls have the locks {locks}. The vessel: {ship()}")
+        write_in_chat(player, keys, expected)
 
     def is_free(how):
         """The lock is gone, and the keys fly the vessel."""
@@ -9098,7 +9173,7 @@ SCENARIOS = {f.__name__: f for f in (
     stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, start_parts, career_lasts, random_play,
     random_three, random_career, kk_ground, kk_base, kk_parked, kk_pad_in_use, kk_missing, kk_career, kk_own_base, kk_edited,
     typing_and_clicks, other_mods, speed_alone, speed_station, speed_ground, speed_three, speed_hundred, speed_voice, speed_windows, garbage,
-    ladder_end, report, report_without_the_other)}
+    ladder_end, report, report_without_the_other, report_while_typing)}
 
 
 def scenario(name):

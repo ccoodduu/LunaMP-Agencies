@@ -48,15 +48,17 @@ namespace Server.Reports
                 using var stream = new MemoryStream();
                 using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, true))
                 {
-                    void Add(string file, params Func<IEnumerable<string>>[] parts)
+                    void Write(string file, Func<string, string> clean, params Func<IEnumerable<string>>[] parts)
                     {
                         using var writer = new StreamWriter(zip.CreateEntry(file, CompressionLevel.Optimal).Open(), new UTF8Encoding(false));
-                        foreach (var line in parts.SelectMany(part => ReportLines.Guard(() => part().Select(cleaner.Clean)))) writer.WriteLine(line);
+                        foreach (var line in parts.SelectMany(part => ReportLines.Clean(part, clean))) writer.WriteLine(line);
                     }
+
+                    void Add(string file, Func<IEnumerable<string>> part) => Write(file, cleaner.Clean, part);
 
                     void AddEnd(string file, Func<string> path, int bytes) => Add(file, () => LogEnd.Read(path(), bytes / divisor));
 
-                    Add(ReportFile.About, About, Clock, Players, Agencies, Locks);
+                    Write(ReportFile.About, cleaner.CleanValue, About, Clock, Players, Agencies, Locks);
                     Add("settings.txt", Settings);
                     cleaner.LeaveOutChat = leaveOutChat;
                     AddEnd("server.log", () => LunaLog.LogFilename, ReportRules.LogBytes);

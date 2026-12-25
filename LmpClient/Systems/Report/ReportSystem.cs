@@ -185,8 +185,8 @@ namespace LmpClient.Systems.Report
             Interlocked.Exchange(ref _lastFrame, (long)(Now * 1000));
             try
             {
-                _notice.EveryFrame();
                 TellAboutChat();
+                _notice.EveryFrame();
                 FollowKey();
                 OfferAfterCrash();
                 MakeWhenBack();
@@ -290,6 +290,7 @@ namespace LmpClient.Systems.Report
         {
             if (_offered || HighLogic.LoadedScene != GameScenes.MAINMENU || !SettingsSystem.CurrentSettings.DisclaimerAccepted) return;
             _offered = true;
+            _notice.TellTheRest();
             if (GameLog.Session == null || !GameLog.Session.LastEndedBadly) return;
             Step = ReportStep.AfterCrash;
             ReportWindow.Singleton.Display = true;
@@ -515,7 +516,7 @@ namespace LmpClient.Systems.Report
             }
 
             LunaLog.Log($"[LMP]: {asker} reports a problem. This game adds its part");
-            _notice.Tell(string.Format(Text.YouShare, asker));
+            _notice.Tell(string.Format(Text.YouShare, asker), string.Format(Text.YouShared, asker));
             LongRunTaskFactory.StartNew(() => AddPart(id, serverIsAhead));
         }
 

@@ -1,6 +1,9 @@
 using LmpClient.Systems.Chat;
+using LmpClient.Utilities;
 using LmpCommon.Enums;
+using System;
 using System.Collections.Concurrent;
+using System.IO;
 using UnityEngine;
 
 namespace LmpClient.Systems.Report
@@ -19,10 +22,34 @@ namespace LmpClient.Systems.Report
         private bool _isInChat;
         private ScreenMessage _shown;
 
+        private static string Untold => CommonUtil.CombinePaths(GameLog.Folder, "untold.txt");
+
         /// <summary>
         /// From any thread
         /// </summary>
-        public void Tell(string text) => _waiting.Enqueue(text);
+        /// <param name="later">What the next start says when this game ends before anybody could read the text, for example because it hangs</param>
+        public void Tell(string text, string later = "")
+        {
+            _waiting.Enqueue(text);
+            if (later == "" || GameLog.Session == null) return;
+            try
+            {
+                File.AppendAllText(Untold, later + "\n");
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                LunaLog.LogWarning($"[LMP]: The next start cannot tell of this report: {e.Message}");
+            }
+        }
+
+        /// <summary>
+        /// What nobody could read before the game ended the last time
+        /// </summary>
+        public void TellTheRest()
+        {
+            if (GameLog.Session == null || !File.Exists(Untold)) return;
+            foreach (var text in File.ReadAllLines(Untold)) _waiting.Enqueue(text);
+        }
 
         public void EveryFrame()
         {
@@ -47,7 +74,9 @@ namespace LmpClient.Systems.Report
                 return;
             }
 
-            if (_isInChat || MainSystem.NetworkState <= ClientState.Disconnected) _text = null;
+            if (!_isInChat && MainSystem.NetworkState > ClientState.Disconnected) return;
+            _text = null;
+            if (_waiting.IsEmpty && GameLog.Session != null) File.Delete(Untold);
         }
     }
 }

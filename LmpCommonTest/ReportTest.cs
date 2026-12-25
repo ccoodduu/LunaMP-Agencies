@@ -54,6 +54,15 @@ namespace LmpCommonTest
         [DataRow("<add key=\"Password\" value=\"two words\" />", "<add key=\"Password\" value=\"<hidden>\" />")]
         [DataRow("using ghp_0123456789abcdefABCDEF0123456789abcd", "using <hidden>")]
         [DataRow("Cookie eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJBbm5hIn0.dBjftJeZ4CVP_mB92K27uhbUJU1p1r end", "Cookie <hidden> end")]
+        [DataRow("Cannot open //nas/games/KSP", "Cannot open //<computer>/games/KSP")]
+        [DataRow(@"{""path"": ""\\\\nas\\games""}", @"{""path"": ""\\\\<computer>\\games""}")]
+        [DataRow(@"Cannot open \\?\UNC\nas\games\KSP", @"Cannot open \\?\UNC\<computer>\games\KSP")]
+        [DataRow("file://nas/games/KSP, file:///home/anna/x", "file://<computer>/games/KSP, file:///home/<user>/x")]
+        [DataRow(@"at C:\Users\O'Brien\KSP and 'C:\Users\O'Brien'", @"at C:\Users\<user>\KSP and 'C:\Users\<user>'")]
+        [DataRow("steamid=24691356 AccountID: 24691356, \"steamId3\": 24691356", "steamid=<Steam id 1> AccountID: <Steam id 1>, \"steamId3\": <Steam id 1>")]
+        [DataRow("Header Bearer hunter22", "Header Bearer <hidden>")]
+        [DataRow("api key: hunter22, kode:hunter23, Kode = hunter24", "api key: <hidden>, kode:<hidden>, Kode = <hidden>")]
+        [DataRow("[LMP]: Command line address is invalid: anna.example.net:x", "[LMP]: Command line address is invalid: <server>")]
         public void PrivateThingsAreTakenOut(string line, string expected) => Assert.AreEqual(expected, new ReportCleaner().Clean(line));
 
         /// <summary>
@@ -78,6 +87,8 @@ namespace LmpCommonTest
         [DataRow("[Agency] Connect player=Anna agency=Shared Base")]
         [DataRow("compass: 90, bypass=1, 3 passengers, Signal: 0.95, Keyboard: Danish")]
         [DataRow("Harmony at home: loaded 2/3 of the users")]
+        [DataRow("GET https://example.com/a//b/c 404, // see GameData//Squad/x, fejlkode: 5")]
+        [DataRow(@"Cannot open \\.\pipe\x or \\?\C:\KSP\x")]
         public void WhatHelpsStays(string line) => Assert.AreEqual(line, new ReportCleaner().Clean(line));
 
         [TestMethod]
@@ -105,6 +116,7 @@ namespace LmpCommonTest
         [DataRow(@"D:\Annabel\KSP", @"D:\Annabel\KSP")]
         [DataRow(@"Cannot find D:\Anna Hansen or D:\Games of Anna Hansen, sorry", @"Cannot find D:\<user> or D:\Games of <user>, sorry")]
         [DataRow("Anna flies 2/3 of Anna's craft, stage 1/Anna", "Anna flies 2/3 of Anna's craft, stage 1/Anna")]
+        [DataRow("url=D%3A%5CAnna%20Hansen%5CKSP%5Cx.png", "url=D%3A%5C<user>%5CKSP%5Cx.png")]
         public void FoldersWithTheNameOfTheUserAreTakenOut(string line, string expected)
         {
             var cleaner = new ReportCleaner();
@@ -119,6 +131,25 @@ namespace LmpCommonTest
             cleaner.HideUser("anhan", true);
             cleaner.Hide("FIRMA", "<computer>");
             Assert.AreEqual(@"<computer>\<user> in D:\<user>\x", cleaner.Clean(@"FIRMA\anhan in D:\AnHan.FIRMA\x"));
+        }
+
+        /// <summary>
+        /// Somebody can have such a name on the computer, and tools/report.py reads about.txt by the first words of its lines.
+        /// </summary>
+        [DataTestMethod]
+        [DataRow("server")]
+        [DataRow("SYSTEM")]
+        [DataRow("lmp")]
+        [DataRow("clock")]
+        public void ANameThatIsAlsoOneOfOurWordsLeavesThem(string name)
+        {
+            var cleaner = new ReportCleaner();
+            cleaner.HideUser(name, true);
+            cleaner.Hide(name, "<computer>");
+            foreach (var line in new[] { "clock of the server is ahead by: 0.123 s", "system: Windows 11", "part of: the server", "players:", "" })
+                Assert.AreEqual(line, cleaner.CleanValue(line));
+            foreach (var line in new[] { "[LMP]: Server started", "could not load System.Xml", @"D:\KSP\System\Server\LMP" }) Assert.AreEqual(line, cleaner.Clean(line));
+            Assert.AreEqual(@"error: C:\Users\<user>\x", cleaner.CleanValue($@"error: C:\Users\{name}\x"));
         }
 
         /// <summary>
@@ -139,6 +170,11 @@ namespace LmpCommonTest
         [DataRow("%5C")]
         [DataRow("\\")]
         [DataRow("token ")]
+        [DataRow("Bearer ")]
+        [DataRow("//a")]
+        [DataRow("%5Ca")]
+        [DataRow("C:/Users/a' ")]
+        [DataRow("steamid")]
         public void NoLineTakesLong(string again)
         {
             var line = "[16:08:29][Chat]: Eve: " + string.Concat(Enumerable.Repeat(again, 60000 / again.Length)) + "@ :: password token users";
@@ -377,9 +413,24 @@ namespace LmpCommonTest
         [TestMethod]
         public void AFileThatCannotBeReadSaysSoAndTheOthersAreThere()
         {
-            CollectionAssert.AreEqual(new[] { "one line", "----- could not be read: InvalidOperationException: x -----" }, ReportLines.Guard(Broken).ToArray());
-            CollectionAssert.AreEqual(new[] { "----- could not be read: IOException: y -----" }, ReportLines.Guard(() => throw new IOException("y")).ToArray());
-            CollectionAssert.AreEqual(new[] { "a", "b" }, ReportLines.Guard(() => new[] { "a", "b" }).ToArray());
+            CollectionAssert.AreEqual(new[] { "one line", "----- could not be read: InvalidOperationException: x -----" }, ReportLines.Clean(Broken, line => line).ToArray());
+            CollectionAssert.AreEqual(new[] { "a", "b" }, ReportLines.Clean(() => new[] { "a", "b" }, line => line).ToArray());
+        }
+
+        /// <summary>
+        /// The exception names the whole path of the file.
+        /// </summary>
+        [TestMethod]
+        public void WhyAFileCannotBeReadIsCleanedToo()
+        {
+            var folder = Path.Combine(_folder, "home", "annahansen");
+            Directory.CreateDirectory(folder);
+            var path = Path.Combine(folder, "LMPModControl.xml");
+            using var held = new FileStream(path, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+            var line = ReportLines.Clean(() => LogEnd.Read(path, 1000), new ReportCleaner().Clean).Single();
+            StringAssert.StartsWith(line, "----- could not be read: IOException: ");
+            StringAssert.Contains(line, Path.Combine("<user>", "LMPModControl.xml"));
+            Assert.IsFalse(line.Contains("annahansen"), line);
         }
 
         /// <summary>

@@ -41,7 +41,7 @@ The reports stay in that folder until you delete them.
 LMP's settings, what you were doing, and a picture of KSP's screen without LMP's windows. A message tells you every time, and a line in the chat stays. Your
 game looks for passwords, internet addresses, Steam ids, e-mail addresses and user names in paths, and takes them out before anything leaves your computer. Nobody
 can promise that it finds everything, so look into the zip before you give it to somebody you do not know. This is on unless you turn it off: untick *Add my log
-and a picture of my screen to the reports of others* in the options. With *Leave the chat out of reports, for everybody* no report contains what was written in
+and a picture of my screen to the reports of others* in the options. With *Leave the chat out of reports, for everybody until the server restarts* no report contains what was written in
 the chat. What you write only to your agency is never in one.
 
 The host can also type `/report what went wrong` in the window of the server. That file is in the folder `Reports` of the server.

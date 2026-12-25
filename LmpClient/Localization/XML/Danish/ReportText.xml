@@ -32,7 +32,8 @@
   <Gone>{0}: forbindelsen blev afbrudt, før logfilen var modtaget. Hvis spillet crashede, tilbyder det selv en rapport, næste gang det starter.</Gone>
   <Silent>{0}: der kom ingen logfil i tide.</Silent>
   <YouShare>{0} laver en rapport om et problem. Dit spil tilføjer sin logfil, også fra sessionen før, dine mods og indstillinger og et billede af skærmen, uden de adgangskoder og adresser, det finder. Det kan slås fra i indstillingerne, også nu.</YouShare>
+  <YouShared>Før dit spil sluttede sidste gang, lavede {0} en rapport om et problem. Dit spil tilføjede sin logfil, dine mods og indstillinger, uden de adgangskoder og adresser, det fandt.</YouShared>
   <YouShareNothing>{0} laver en rapport om et problem. Dit spil tilføjer ikke noget, sådan som du har valgt i indstillingerne.</YouShareNothing>
   <Share>Føj min logfil og et billede af min skærm til andres rapporter</Share>
-  <WithoutChat>Hold chatten ude af rapporter, for alle</WithoutChat>
+  <WithoutChat>Hold chatten ude af rapporter, for alle indtil serveren genstarter</WithoutChat>
 </ReportText>
