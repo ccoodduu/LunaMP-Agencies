@@ -9078,6 +9078,30 @@ def by_hand(game, verb, *args):
         raise AssertionError("the game has no window for the mouse and the keys")
 
 
+def hold_key(game, keys, seconds=1.5, types=False):
+    """Holds a key or two, for example Ctrl+Y. The game must have seen them, or it would be no wonder that nothing happens. A text field keeps them to itself."""
+    by_hand(game, "hold_keys", keys, seconds)
+    seen = game.send("held")
+    if not types and seen != keys.replace("Ctrl", "LeftControl").replace("+", " "):
+        raise AssertionError(f"{game.name} was to hold {keys}, and Unity saw {seen!r}")
+
+
+def asked_to_warp(first, second):
+    first.send("rate", 4)
+    wait(f"{second.name} is asked to warp", 10, lambda: second.send("clock")["state"] == "Proposed", second)
+    time.sleep(1)
+
+
+def is_no_answer(game, keys, seconds, letters, why, types=False):
+    """The question to warp is still there after these keys. The letters: whether the buttons name Y and N."""
+    shown = game.send("tour", "answers")
+    hold_key(game, keys, seconds, types)
+    time.sleep(0.5)
+    if game.send("clock")["state"] != "Proposed" or shown != letters:
+        raise AssertionError(f"{why}: the question is {game.send('clock')['state']}, and the buttons name Y and N: {shown}, not {letters}")
+    print(f"     {why}: no answer", flush=True)
+
+
 def what_keys_change(player):
     """The lights with U, the throttle with Z and the engine with the space bar"""
     vessel = active(player)
@@ -9397,8 +9421,9 @@ def tour_flight(games):
 
 
 def mouse_and_keys(games):
-    """The keys Y and N answer a question of another player, but not while somebody types. A window is where the player put it the last time, also on a
-    larger screen, and with KSP's scale of the UI at 125 percent a click still hits what is drawn there. Needs --screenshots B."""
+    """Holding Y or N answers a question of another player. Nothing else does: no tap, no letter in a text field, no Ctrl+Y in the editor, and no N while it
+    moves the vessel. A window is where the player put it the last time, also on a larger screen, and with KSP's scale of the UI at 125 percent a click still
+    hits what is drawn there. Needs --screenshots B."""
     first, second = games
     if second.headless:
         raise AssertionError("without graphics there is no window that gets a mouse and keys")
@@ -9408,13 +9433,11 @@ def mouse_and_keys(games):
         return second.send("tour", "windows")[window]
 
     def question():
-        first.send("rate", 4)
-        wait("B is asked to warp", 10, lambda: second.send("clock")["state"] == "Proposed", second)
-        time.sleep(1)
+        asked_to_warp(first, second)
 
     def declined(what):
         """Without an answer a question ends, too, but then A hears something else."""
-        hears(first, "B pressed N", f"Player{second.name} does not want to {what}", 5)
+        hears(first, "B held N", f"Player{second.name} does not want to {what}", 5)
 
     def into_the_chat(scale=1):
         second.send("openwindow", chat, "true")
@@ -9432,15 +9455,28 @@ def mouse_and_keys(games):
     state, text = second.send("clock")["state"], second.send("tour", "field", chat, "_chatInputText")
     if state != "Proposed" or text != "yn":
         raise AssertionError(f"the chat has {text!r}, and the question is {state}")
-    print("     while B types, Y and N are only letters", flush=True)
+    is_no_answer(second, "N", 1.5, [False, False], "holding N while B types", types=True)
     by_hand(second, "type_keys", "\x1b")
-    by_hand(second, "type_keys", "Y")
+    first.send("rate", 0)  # nobody waits longer than 30 seconds for an answer
+    wait("A takes the question back", 5, lambda: second.send("clock")["state"] == "Idle", second)
+    question()
+    is_no_answer(second, "Y", 0, [True, True], "a tap of Y")
+    is_no_answer(second, "N", 0, [True, True], "a tap of N")
+    is_no_answer(second, "Ctrl+Y", 1.5, [True, True], "Ctrl+Y")
+    hold_key(second, "Y")
     wait("both warp", 10, lambda: all(game.send("clock")["state"] == "Warping" for game in games), second)
     print("     Y accepts", flush=True)
     first.send("rate", 0)
     wait("the warp ends", 20, lambda: second.send("clock")["rate"] == 1, second)
     question()
-    by_hand(second, "type_keys", "N")
+    ship = active(second)["id"]
+    second.send("toggle", ship, "RCS")
+    time.sleep(0.5)
+    is_no_answer(second, "N", 0, [True, False], "a tap of N with RCS")
+    is_no_answer(second, "N", 1.5, [True, False], "holding N with RCS")
+    second.send("toggle", ship, "RCS")
+    time.sleep(0.5)
+    hold_key(second, "N")
     declined("warp now")
     print("     N declines", flush=True)
 
@@ -9449,14 +9485,13 @@ def mouse_and_keys(games):
     first.send("hold", "QUICKLOAD", 1.5)
     wait("B is also asked to go back", 10, lambda: second.send("goback")["missing"] == [f"Player{second.name}"], second)
     time.sleep(1)
-    by_hand(second, "type_keys", "N")
-    declined("warp now")
-    if second.send("goback")["missing"] != [f"Player{second.name}"]:
-        raise AssertionError("one N answered both questions")
-    time.sleep(1)
-    by_hand(second, "type_keys", "N")
+    hold_key(second, "N", 3)
     declined("go back")
-    print("     with two questions each N answers one", flush=True)
+    if second.send("clock")["state"] != "Proposed":
+        raise AssertionError("one N answered both questions")
+    hold_key(second, "N")
+    declined("warp now")
+    print("     with two questions N answers the one that came last, and then the other", flush=True)
     question()
     second.send("hold", "TIME_WARP_INCREASE", 0.1)
     wait("KSP's key for warp accepts too", 10, lambda: second.send("clock")["state"] == "Warping", second)
@@ -9480,30 +9515,71 @@ def mouse_and_keys(games):
     if abs(larger[0] - dragged[0] * (1920 - 320) / (1280 - 320)) > 2 or any(abs(a - b) > 1 for a, b in zip(dragged[:2], place()[:2])):
         raise AssertionError("the window is somewhere else on another screen")
 
-    second.send("tour", "scale", 1.25)
+    scale = second.send("tour", "scale", 1.25)
     time.sleep(1)
-    into_the_chat(1.25)
+    into_the_chat(scale)
     by_hand(second, "type_keys", "Q")
     text = second.send("tour", "field", chat, "_chatInputText")
     second.send("tour", "scale", 1)
     second.send("tour", "forget")
     second.send("openwindow", chat, "false")
-    if text != "ynq":
+    if text != "ynnq":
         raise AssertionError(f"with larger windows the chat has {text!r}")
-    print("     with KSP's UI at 125 percent the mouse and the keys reach the chat", flush=True)
+    print(f"     with KSP's UI at 125 percent, and LMP's at {scale}, the mouse and the keys reach the chat", flush=True)
 
     in_the_vab(first)
     first.send("build", SHIP)
     first.send("flyalong", "invite")
     rides_until(second, "is invited aboard", 10, lambda s: s["questions"])
     time.sleep(1)
-    by_hand(second, "type_keys", "N")
-    hears(first, "B pressed N", "does not come along", 5)
+    hold_key(second, "N")
+    hears(first, "B held N", "does not come along", 5)
     rides_until(first, "can invite again", 10, lambda s: s["canInvite"])
     first.send("flyalong", "invite")
     rides_until(second, "is invited again", 10, lambda s: s["questions"])
     time.sleep(1)
     second.shot("invited", whole_screen=True)
+
+    in_the_vab(second)
+    second.send("partnew", "mk1pod.v2")
+    question()
+    is_no_answer(second, "Ctrl+Y", 1.5, [True, True], "Ctrl+Y in the editor")
+    hold_key(second, "Y")
+    wait("both warp", 10, lambda: all(game.send("clock")["state"] == "Warping" for game in games), second)
+    print("     Y accepts in the editor", flush=True)
+    first.send("rate", 0)
+    wait("the warp ends", 20, lambda: second.send("clock")["rate"] == 1, second)
+    second.send("draw", False)
+
+
+def keys_in_cabin(games):
+    """In the cabin Y leaves the seat with FreeIva, and answers no question. N does, and outside the cabin Y does, too. Needs --screenshots B --mods
+    FreeIva,ModuleManager."""
+    first, second = games
+    if second.headless:
+        raise AssertionError("without graphics there is no window that gets keys")
+    launch(first, "VAB/Jumping Flea.craft", "Runway")
+    launch(second, "VAB/Jumping Flea.craft", "LaunchPad")
+    second.send("draw", True)
+    second.send("iva")
+    time.sleep(2)
+    asked_to_warp(first, second)
+    if not second.send("freeiva", "state")["buckled"]:
+        raise AssertionError("B does not sit")
+    is_no_answer(second, "Y", 1.5, [False, True], "Y in the cabin with FreeIva")
+    if second.send("freeiva", "state")["buckled"]:
+        raise AssertionError("Y did not reach FreeIva")
+    hold_key(second, "N")
+    hears(first, "B held N", f"Player{second.name} does not want to warp now", 5)
+    hold_key(second, "Y", 0)
+    second.send("flightview")
+    time.sleep(2)
+    asked_to_warp(first, second)
+    hold_key(second, "Y")
+    wait("both warp", 10, lambda: all(game.send("clock")["state"] == "Warping" for game in games), second)
+    print("     outside the cabin Y accepts", flush=True)
+    first.send("rate", 0)
+    wait("the warp ends", 20, lambda: second.send("clock")["rate"] == 1, second)
     second.send("draw", False)
 
 
@@ -9523,8 +9599,7 @@ def agency_questions(games):
         return "AgencyQuestionWindow" in second.send("tour", "windows")
 
     def answer(key):
-        second.send("type_keys", key)
-        wait(f"B presses {key}", 180, lambda: second.send("clicked") in ("done", "no window"), second)
+        hold_key(second, key)
         wait("the question is gone", 5, lambda: not is_asked(), second)
 
     first.send("tour", "messages")
@@ -10247,7 +10322,7 @@ SCENARIOS = {f.__name__: f for f in (
     stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, start_parts, breaks_up, career_lasts, random_play,
     random_three, random_career, kk_ground, kk_base, kk_parked, kk_pad_in_use, kk_missing, kk_career, kk_own_base, kk_edited,
     typing_and_clicks, other_mods, speed_alone, speed_station, speed_ground, speed_three, speed_hundred, speed_voice, speed_windows, garbage,
-    ladder_end, tour_menu, tour_ground, tour_flight, tour_windows, mouse_and_keys, agency_questions,
+    ladder_end, tour_menu, tour_ground, tour_flight, tour_windows, mouse_and_keys, keys_in_cabin, agency_questions,
     report, report_without_the_other, report_while_typing,
     fly_along, fly_along_home, come_aboard, three_fly_along, fly_along_apart, build_and_fly, fly_along_waits, fly_along_left, three_watch,
     warp_on_the_ground, upgrade_under_rocket, goback_before_upgrade)}

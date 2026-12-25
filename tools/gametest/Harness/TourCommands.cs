@@ -2,6 +2,7 @@ using HarmonyLib;
 using KSP.UI;
 using KSP.UI.Screens;
 using LmpClient;
+using LmpClient.Base;
 using LmpClient.Systems.SettingsSys;
 using System;
 using System.Collections;
@@ -40,10 +41,10 @@ namespace LmpTestHarness
                 case "size": // of the screen
                     Screen.SetResolution(int.Parse(args[1]), int.Parse(args[2]), false);
                     return null;
-                case "scale": // of KSP's UI, 1 for 100 percent
+                case "scale": // of KSP's UI, 1 for 100 percent. Answers with the one of LMP's windows
                     GameSettings.UI_SCALE = float.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture);
                     UIMasterController.Instance.SetScale(GameSettings.UI_SCALE);
-                    return null;
+                    return Ui.Scale;
                 case "places": // the windows open where they do on the first start
                     foreach (var window in Windows) Traverse.Create(window).Property("Initialized").SetValue(false);
                     return null;
@@ -81,6 +82,9 @@ namespace LmpTestHarness
                     return UIMasterController.Instance.IsUIShowing;
                 case "shield": // whether it keeps clicks from KSP
                     return GameObject.Find("LMP_ClickShield")?.GetComponent<UnityEngine.UI.GraphicRaycaster>().enabled;
+                case "answers": // whether Y and N answer the question on top
+                    var questions = (List<AnswerKeys>)AccessTools.Field(typeof(AnswerKeys), "Open").GetValue(null);
+                    return questions.Count == 0 ? null : new[] { questions[0].WithYes("") != "", questions[0].WithNo("") != "" };
                 case "messages": // that came since the last question
                     var seen = Seen.ToList();
                     Seen.Clear();

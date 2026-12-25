@@ -54,6 +54,14 @@ namespace LmpTestHarness
             return Run(owner, window => Drag(window, Enumerable.Range(0, numbers.Length / 2).Select(i => new Vector2Int(numbers[2 * i], numbers[2 * i + 1])).ToArray()));
         }
 
+        /// <summary>
+        /// Keeps keys down for so many seconds, for example Ctrl+Y. With 0 seconds it is as short as a tap can be
+        /// </summary>
+        public static object Hold(MonoBehaviour owner, string keys, float seconds) => Run(owner, window => Hold(window, keys.Split('+'), seconds));
+
+        /// <summary>What Unity saw of the keys that were held the last time</summary>
+        public static string Held { get; private set; }
+
         /// <summary>Presses keys one after the other, each a letter, a digit, space, enter or escape. Or one function key such as F2</summary>
         public static object Type(MonoBehaviour owner, string keys) => Run(owner, window => Type(window, keys));
 
@@ -104,6 +112,22 @@ namespace LmpTestHarness
                 PostMessage(window, KeyUp, (IntPtr)code, (IntPtr)(int)(scan | 0xC0000000));
                 for (var i = 0; i < FramesPerStep; i++) yield return null;
             }
+        }
+
+        private static IEnumerator Hold(IntPtr window, string[] keys, float seconds)
+        {
+            var codes = keys.Select(key => key == "Ctrl" ? 0x11u : key[0]).ToArray();
+            foreach (var code in codes)
+            {
+                PostMessage(window, KeyDown, (IntPtr)code, (IntPtr)(MapVirtualKey(code, 0) << 16 | 1));
+                yield return null;
+            }
+
+            yield return null;
+            Held = string.Join(" ", new[] { KeyCode.LeftControl, KeyCode.Y, KeyCode.N }.Where(Input.GetKey));
+            for (var began = Time.realtimeSinceStartup; Time.realtimeSinceStartup < began + seconds;) yield return null;
+            foreach (var code in codes.Reverse()) PostMessage(window, KeyUp, (IntPtr)code, (IntPtr)(int)(MapVirtualKey(code, 0) << 16 | 0xC0000001));
+            for (var i = 0; i < FramesPerStep; i++) yield return null;
         }
 
         /// <summary>Both games run at the same time.</summary>

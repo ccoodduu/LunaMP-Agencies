@@ -86,6 +86,7 @@ namespace LmpTestHarness
                 FlightGlobals.ForceSetActiveVessel(vessel);
                 return true;
             };
+            _verbs["flightview"] = _ => { CameraManager.Instance.SetCameraFlight(); return null; };
             _verbs["iva"] = _ => CameraManager.Instance.SetCameraIVA();
             _verbs["nextkerbal"] = _ => AboardCommands.NextKerbal();
             _verbs["orbit"] = VesselCommands.Orbit;
@@ -207,6 +208,8 @@ namespace LmpTestHarness
             _verbs["draw"] = a => { OnlyWindows.Draw(bool.Parse(a[0])); return null; };
             _verbs["dockanswers"] = _ => AgencyCommands.DockAnswers();
             _verbs["drag"] = a => MouseCommands.Drag(this, a);
+            _verbs["hold_keys"] = a => MouseCommands.Hold(this, a[0], float.Parse(a[1], System.Globalization.CultureInfo.InvariantCulture));
+            _verbs["held"] = _ => MouseCommands.Held;
             _verbs["type_keys"] = a => MouseCommands.Type(this, a[0]);
             _verbs["hiddenparts"] = _ => DlcCommands.HiddenParts();
             _verbs["refusedparts"] = _ => DlcCommands.RefusedParts();
