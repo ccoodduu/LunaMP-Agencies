@@ -16,8 +16,9 @@ SPACE, ORBIT, MEET, MUN = 1750, 3450, 350, 1450
 LAND_ON_MUN = 1160
 
 
-def pods(craft, chute_on_top=True):
-    """Two pods above each other, a seat for each player. One parachute is enough for both: with three they came down at 2 m/s."""
+def pods(craft, chute_on_top=False):
+    """Two pods above each other, a seat for each player. The parachute that sits on top is too weak for both, and with it they fall with 289 m/s. KSP opens no
+    parachute at that speed. With two at the sides they are slower and land with 5 m/s."""
     upper = craft.root("mk1pod.v2")
     lower = upper.under("mk1pod.v2")
     if chute_on_top:
@@ -50,7 +51,7 @@ def boosters(tank, name, count, height, hangs, ignite, drop, decoupler="radialDe
 
 
 def grasshopper(craft):
-    _, lower = pods(craft)
+    _, lower = pods(craft, chute_on_top=True)  # the others need more science
     booster = lower.under("solidBooster.v2", 1)
     booster.fuel = {"SolidFuel": 225.0}  # of 375, which would be 25 km high
     booster.around("basicFin", 4, -1.1, 0.625, 45)
@@ -80,7 +81,7 @@ def swift(craft):
 
 
 def gannet(craft):
-    upper, lower = pods(craft, False)
+    upper, lower = pods(craft)
     upper.on("top", "dockingPort3", "bottom")
     tank = lower.under("HeatShield1").under("Decoupler.1", 1).under("fuelTank")
     tank.around("RCSBlock.v2", 4, -0.4, 0.625, 45)
@@ -125,6 +126,7 @@ def stork(craft):
 def crane(craft):
     pod = craft.root("mk1-3pod")
     pod.on("top", "parachuteLarge", "bottom", 0)
+    pod.around("parachuteRadial", 2, 0.4, 0.92, 0, 0, 20.5)  # with the one on top alone it lands with 9 m/s
     shield = pod.under("HeatShield2")
     shield.fuel = {"Ablator": 200.0}
     decoupler = shield.under("Decoupler.2", 1)

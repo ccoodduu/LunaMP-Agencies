@@ -8097,6 +8097,17 @@ def ready_fall(games, ship="Skylark"):
             raise AssertionError(f"not a safe landing: {state}")
 
 
+def ready_hop(games):
+    """The Grasshopper flies up, and the parachute is pressed late, at 3 km."""
+    pilot, _ = games
+    launch(pilot, ready("Grasshopper"), "LaunchPad", 2)
+    print(f"     {flies(pilot, 'up', 5, seconds=120)['height'] / 1000:.1f} km high", flush=True)
+    state = lands(pilot, "fall", 3)
+    print(f"     slow {state['slowAt']} m above the ground, touched down with {state['touchedAt']} m/s", flush=True)
+    if state["slowAt"] < 200:
+        raise AssertionError("too low for a beginner")
+
+
 def ready_try(games, ship="Swift"):
     """One ready ship flies to an orbit and, when it has a parachute, home again. Its name carries the ship: ready_try-Stork."""
     pilot, _ = games
@@ -9777,7 +9788,7 @@ SCENARIOS = {f.__name__: f for f in (
     typing_and_clicks, other_mods, speed_alone, speed_station, speed_ground, speed_three, speed_hundred, speed_voice, speed_windows, garbage,
     ladder_end,
     fly_along, fly_along_home, come_aboard, three_fly_along, fly_along_apart, build_and_fly, fly_along_waits, fly_along_left, three_watch,
-    ready_numbers, ready_cubes, ready_fall, ready_try, ready_lift, ready_lift_far, first_walk, first_missions, first_mistakes, first_orbit, first_station, first_mun, first_mun_landing, mission_pages)}
+    ready_numbers, ready_cubes, ready_fall, ready_hop, ready_try, ready_lift, ready_lift_far, first_walk, first_missions, first_mistakes, first_orbit, first_station, first_mun, first_mun_landing, mission_pages)}
 
 
 def scenario(name):
