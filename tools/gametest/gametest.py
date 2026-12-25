@@ -8426,43 +8426,55 @@ def typing_and_clicks(games):
 
 
 def warp_on_the_ground(games):
-    """Two rockets stand on the launch pad and the runway while their players warp for a short and for a long time, with fast and with slow pictures.
-    Afterwards both still stand where they stood."""
+    """Two rockets stand on the launch pad and the runway while their players warp for a short time, with fast and with slow pictures, and one of the
+    games hangs for some seconds at the beginning, in the middle or at the end. Both rockets stay where they stand, for both players."""
     first, second = games
+    meters = math.pi / 180 * 600000
 
     def on_the_ground():
         launch(first, "VAB/Jumping Flea.craft", "Runway")
         launch(second, "VAB/Jumping Flea.craft", "LaunchPad")
         time.sleep(5)
-        return [active(game) for game in games]
+        return [active(game)["id"] for game in games], [vessels(game) for game in games]
 
-    def moved(vessel, start):
+    def moved(now, start):
         """Meters along the ground and upwards"""
-        meters = math.pi / 180 * 600000
-        return round(math.hypot(vessel["lat"] - start["lat"], vessel["lon"] - start["lon"]) * meters), round(vessel["alt"] - start["alt"])
+        return round(math.hypot(now["lat"] - start["lat"], now["lon"] - start["lon"]) * meters), round(now["alt"] - start["alt"])
 
-    before = on_the_ground()
+    rockets, before = on_the_ground()
     wrong = []
-    for milliseconds, seconds in ((0, 20), (0, 1.5), (40, 20), (40, 1.5)):
+    cases = [("fast pictures", 0, None), ("slow pictures", 40, None)] + [(when, 0, game) for when in ("beginning", "middle", "end") for game in games]
+    for case, milliseconds, hangs in cases:
+        other = first if hangs is second else second
         for game in games:
             game.send("slow", milliseconds)
         first.send("rate", 4)
         wait("B is asked to warp", 10, lambda: second.send("clock")["state"] == "Proposed", second)
         second.send("rate", 1)
-        wait("both warp", 10, lambda: all(game.send("clock")["state"] == "Warping" for game in games), second)
-        time.sleep(seconds)
-        first.send("rate", 0)
-        wait("the warp ends", 20, lambda: all(game.send("clock")["rate"] == 1 for game in games), second)
-        time.sleep(4)
-        after = [active(game) for game in games]
-        far = [moved(vessel, start) for vessel, start in zip(after, before)]
-        print(f"     {seconds} s of warp, {milliseconds} ms more per physics step: meters along the ground and upwards {far}, "
-              f"{[vessel['situation'] for vessel in after]}", flush=True)
+        if case == "beginning":
+            hangs.send("hang", 6)
+        wait("the warp begins", 10, lambda: other.send("clock")["state"] == "Warping", other)
+        time.sleep(0.75)
+        if case == "middle":
+            hangs.send("hang", 6)
+        time.sleep(0.75)
+        other.send("rate", 0)
+        if case == "end":
+            hangs.send("hang", 6)
+        far = {}
+        until = time.time() + 12
+        while time.time() < until:
+            for game, start in zip(games, before):
+                for rocket, name in zip(rockets, ("A's rocket", "B's rocket")):
+                    if rocket in (there := vessels(game)):
+                        far.setdefault(f"{name} for {game.name}", set()).add(moved(there[rocket], start[rocket]))
         for game in games:
             game.send("slow", 0)
-        if any(abs(meters) > 5 for pair in far for meters in pair):
-            wrong.append((seconds, milliseconds, far))
-            before = on_the_ground()
+        worst = {who: max(places, key=lambda place: max(map(abs, place))) for who, places in far.items()}
+        print(f"     {case}{f', {hangs.name} hangs' if hangs else ''}: meters along the ground and upwards {worst}, rate {[game.send('clock')['rate'] for game in games]}", flush=True)
+        if len(worst) < 4 or any(abs(place) > 2 for pair in worst.values() for place in pair):
+            wrong.append((case, hangs and hangs.name, worst))
+            rockets, before = on_the_ground()
     if wrong:
         raise AssertionError(f"rockets moved while they warped on the ground: {wrong}")
 
