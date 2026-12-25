@@ -2,7 +2,7 @@ ship = Grasshopper
 version = 1.12.5
 description = 
 type = VAB
-size = 2.133883,4.938744,2.133883
+size = 2.258,3.949827,2.133883
 steamPublishedFileId = 0
 persistentId = 0
 rot = 0,0,0,1
@@ -34,9 +34,7 @@ PART
 	modMass = 0
 	modSize = 0,0,0
 	link = mk1pod.v2_4290000128
-	link = parachuteSingle_4290000192
 	attN = bottom,mk1pod.v2_4290000128_0|-0.4050379|0
-	attN = top,parachuteSingle_4290000192_0|0.6423756|0
 	EVENTS
 	{
 	}
@@ -136,9 +134,11 @@ PART
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = solidBooster.v2_4290000256
+	link = parachuteRadial_4290000192
+	link = parachuteRadial_4290000256
+	link = Decoupler.1_4290000320
 	attN = top,mk1pod.v2_4290000064_0|0.6423756|0
-	attN = bottom,solidBooster.v2_4290000256_0|-0.4050379|0
+	attN = bottom,Decoupler.1_4290000320_0|-0.4050379|0
 	EVENTS
 	{
 	}
@@ -215,15 +215,15 @@ PART
 }
 PART
 {
-	part = parachuteSingle_4290000192
+	part = parachuteRadial_4290000192
 	partName = Part
 	persistentId = 0
-	pos = 0,15.65746,0
+	pos = 0.504,13.95259,0
 	attPos = 0,0,0
-	attPos0 = 0,0.6574567,0
-	rot = 0,0,0,1
+	attPos0 = 0.504,0,0
+	rot = -0.1020752,0.6997004,0.1020752,0.6997004
 	attRot = 0,0,0,1
-	attRot0 = 0,0,0,1
+	attRot0 = -0.1020752,0.6997004,0.1020752,0.6997004
 	mir = 1,1,1
 	symMethod = Radial
 	autostrutMode = Grandparent
@@ -234,11 +234,12 @@ PART
 	sidx = 0
 	sqor = 0
 	sepI = -1
-	attm = 0
+	attm = 1
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	attN = bottom,mk1pod.v2_4290000064_0|-0.01508113|0
+	sym = parachuteRadial_4290000256
+	srfN = srfAttach,mk1pod.v2_4290000128
 	EVENTS
 	{
 	}
@@ -252,7 +253,6 @@ PART
 	{
 		name = ModuleParachute
 		isEnabled = True
-		deployAltitude = 1500
 	}
 	MODULE
 	{
@@ -277,12 +277,74 @@ PART
 }
 PART
 {
-	part = solidBooster.v2_4290000256
+	part = parachuteRadial_4290000256
 	partName = Part
 	persistentId = 0
-	pos = 0,12.26571,0
+	pos = -0.504,13.95259,-6.17222e-17
 	attPos = 0,0,0
-	attPos0 = 0,-1.686875,0
+	attPos0 = -0.504,0,-6.17222e-17
+	rot = 0.1020752,0.6997004,0.1020752,-0.6997004
+	attRot = 0,0,0,1
+	attRot0 = 0.1020752,0.6997004,0.1020752,-0.6997004
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Grandparent
+	rigidAttachment = False
+	istg = 0
+	resPri = 0
+	dstg = 0
+	sidx = 0
+	sqor = 0
+	sepI = -1
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = parachuteRadial_4290000192
+	srfN = srfAttach,mk1pod.v2_4290000128
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+	MODULE
+	{
+		name = ModuleParachute
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleTestSubject
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleDragModifier
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleDragModifier
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleCargoPart
+		isEnabled = True
+	}
+}
+PART
+{
+	part = Decoupler.1_4290000320
+	partName = Part
+	persistentId = 0
+	pos = 0,13.49755,0
+	attPos = 0,0,0
+	attPos0 = 0,-0.4550379,0
 	rot = 0,0,0,1
 	attRot = 0,0,0,1
 	attRot0 = 0,0,0,1
@@ -292,19 +354,82 @@ PART
 	rigidAttachment = False
 	istg = 1
 	resPri = 0
-	dstg = 0
+	dstg = 1
 	sidx = 0
 	sqor = 1
-	sepI = -1
+	sepI = 1
 	attm = 0
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	link = basicFin_4290000320
-	link = basicFin_4290000384
+	link = solidBooster.sm.v2_4290000384
+	attN = top,mk1pod.v2_4290000128_0|0.05|0
+	attN = bottom,solidBooster.sm.v2_4290000384_0|-0.05|0
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+	MODULE
+	{
+		name = ModuleDecouple
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleToggleCrossfeed
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleTestSubject
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModulePartVariants
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleCargoPart
+		isEnabled = True
+	}
+}
+PART
+{
+	part = solidBooster.sm.v2_4290000384
+	partName = Part
+	persistentId = 0
+	pos = 0,12.69005,0
+	attPos = 0,0,0
+	attPos0 = 0,-0.8075,0
+	rot = 0,0,0,1
+	attRot = 0,0,0,1
+	attRot0 = 0,0,0,1
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Grandparent
+	rigidAttachment = False
+	istg = 2
+	resPri = 0
+	dstg = 1
+	sidx = 0
+	sqor = 2
+	sepI = 1
+	attm = 0
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
 	link = basicFin_4290000448
 	link = basicFin_4290000512
-	attN = top,mk1pod.v2_4290000128_0|1.281837|0
+	link = basicFin_4290000576
+	link = basicFin_4290000640
+	attN = top,Decoupler.1_4290000320_0|0.7575|0
 	EVENTS
 	{
 	}
@@ -317,11 +442,6 @@ PART
 	MODULE
 	{
 		name = ModuleEngines
-		isEnabled = True
-	}
-	MODULE
-	{
-		name = FXModuleAnimateThrottle
 		isEnabled = True
 	}
 	MODULE
@@ -344,110 +464,6 @@ PART
 		name = ModuleJettison
 		isEnabled = True
 	}
-	RESOURCE
-	{
-		name = SolidFuel
-		amount = 225
-		maxAmount = 375
-		flowState = True
-		isTweakable = True
-		hideFlow = False
-		isVisible = True
-		flowMode = Both
-	}
-}
-PART
-{
-	part = basicFin_4290000320
-	partName = Part
-	persistentId = 0
-	pos = 0.4419417,11.16571,-0.4419417
-	attPos = 0,0,0
-	attPos0 = 0.4419417,-1.1,-0.4419417
-	rot = 0,0.9238795,0,-0.3826834
-	attRot = 0,0,0,1
-	attRot0 = 0,0.9238795,0,-0.3826834
-	mir = 1,1,1
-	symMethod = Radial
-	autostrutMode = Grandparent
-	rigidAttachment = False
-	istg = -1
-	resPri = 0
-	dstg = 0
-	sidx = -1
-	sqor = -1
-	sepI = -1
-	attm = 1
-	modCost = 0
-	modMass = 0
-	modSize = 0,0,0
-	sym = basicFin_4290000384
-	sym = basicFin_4290000448
-	sym = basicFin_4290000512
-	srfN = srfAttach,solidBooster.v2_4290000256
-	EVENTS
-	{
-	}
-	ACTIONS
-	{
-	}
-	PARTDATA
-	{
-	}
-	MODULE
-	{
-		name = ModuleLiftingSurface
-		isEnabled = True
-	}
-	MODULE
-	{
-		name = ModuleCargoPart
-		isEnabled = True
-	}
-}
-PART
-{
-	part = basicFin_4290000384
-	partName = Part
-	persistentId = 0
-	pos = -0.4419417,11.16571,-0.4419417
-	attPos = 0,0,0
-	attPos0 = -0.4419417,-1.1,-0.4419417
-	rot = 0,0.3826834,0,-0.9238795
-	attRot = 0,0,0,1
-	attRot0 = 0,0.3826834,0,-0.9238795
-	mir = 1,1,1
-	symMethod = Radial
-	autostrutMode = Grandparent
-	rigidAttachment = False
-	istg = -1
-	resPri = 0
-	dstg = 0
-	sidx = -1
-	sqor = -1
-	sepI = -1
-	attm = 1
-	modCost = 0
-	modMass = 0
-	modSize = 0,0,0
-	sym = basicFin_4290000320
-	sym = basicFin_4290000448
-	sym = basicFin_4290000512
-	srfN = srfAttach,solidBooster.v2_4290000256
-	EVENTS
-	{
-	}
-	ACTIONS
-	{
-	}
-	PARTDATA
-	{
-	}
-	MODULE
-	{
-		name = ModuleLiftingSurface
-		isEnabled = True
-	}
 	MODULE
 	{
 		name = ModuleCargoPart
@@ -459,30 +475,30 @@ PART
 	part = basicFin_4290000448
 	partName = Part
 	persistentId = 0
-	pos = -0.4419417,11.16571,0.4419417
+	pos = 0.4419417,12.29005,-0.4419417
 	attPos = 0,0,0
-	attPos0 = -0.4419417,-1.1,0.4419417
-	rot = 0,-0.3826834,0,-0.9238795
+	attPos0 = 0.4419417,-0.4,-0.4419417
+	rot = 0,0.9238795,0,-0.3826834
 	attRot = 0,0,0,1
-	attRot0 = 0,-0.3826834,0,-0.9238795
+	attRot0 = 0,0.9238795,0,-0.3826834
 	mir = 1,1,1
 	symMethod = Radial
 	autostrutMode = Grandparent
 	rigidAttachment = False
-	istg = -1
+	istg = 1
 	resPri = 0
-	dstg = 0
+	dstg = 1
 	sidx = -1
 	sqor = -1
-	sepI = -1
+	sepI = 1
 	attm = 1
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = basicFin_4290000320
-	sym = basicFin_4290000384
 	sym = basicFin_4290000512
-	srfN = srfAttach,solidBooster.v2_4290000256
+	sym = basicFin_4290000576
+	sym = basicFin_4290000640
+	srfN = srfAttach,solidBooster.sm.v2_4290000384
 	EVENTS
 	{
 	}
@@ -508,9 +524,107 @@ PART
 	part = basicFin_4290000512
 	partName = Part
 	persistentId = 0
-	pos = 0.4419417,11.16571,0.4419417
+	pos = -0.4419417,12.29005,-0.4419417
 	attPos = 0,0,0
-	attPos0 = 0.4419417,-1.1,0.4419417
+	attPos0 = -0.4419417,-0.4,-0.4419417
+	rot = 0,0.3826834,0,-0.9238795
+	attRot = 0,0,0,1
+	attRot0 = 0,0.3826834,0,-0.9238795
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Grandparent
+	rigidAttachment = False
+	istg = 1
+	resPri = 0
+	dstg = 1
+	sidx = -1
+	sqor = -1
+	sepI = 1
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = basicFin_4290000448
+	sym = basicFin_4290000576
+	sym = basicFin_4290000640
+	srfN = srfAttach,solidBooster.sm.v2_4290000384
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+	MODULE
+	{
+		name = ModuleLiftingSurface
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleCargoPart
+		isEnabled = True
+	}
+}
+PART
+{
+	part = basicFin_4290000576
+	partName = Part
+	persistentId = 0
+	pos = -0.4419417,12.29005,0.4419417
+	attPos = 0,0,0
+	attPos0 = -0.4419417,-0.4,0.4419417
+	rot = 0,-0.3826834,0,-0.9238795
+	attRot = 0,0,0,1
+	attRot0 = 0,-0.3826834,0,-0.9238795
+	mir = 1,1,1
+	symMethod = Radial
+	autostrutMode = Grandparent
+	rigidAttachment = False
+	istg = 1
+	resPri = 0
+	dstg = 1
+	sidx = -1
+	sqor = -1
+	sepI = 1
+	attm = 1
+	modCost = 0
+	modMass = 0
+	modSize = 0,0,0
+	sym = basicFin_4290000448
+	sym = basicFin_4290000512
+	sym = basicFin_4290000640
+	srfN = srfAttach,solidBooster.sm.v2_4290000384
+	EVENTS
+	{
+	}
+	ACTIONS
+	{
+	}
+	PARTDATA
+	{
+	}
+	MODULE
+	{
+		name = ModuleLiftingSurface
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleCargoPart
+		isEnabled = True
+	}
+}
+PART
+{
+	part = basicFin_4290000640
+	partName = Part
+	persistentId = 0
+	pos = 0.4419417,12.29005,0.4419417
+	attPos = 0,0,0
+	attPos0 = 0.4419417,-0.4,0.4419417
 	rot = 0,-0.9238795,0,-0.3826834
 	attRot = 0,0,0,1
 	attRot0 = 0,-0.9238795,0,-0.3826834
@@ -518,20 +632,20 @@ PART
 	symMethod = Radial
 	autostrutMode = Grandparent
 	rigidAttachment = False
-	istg = -1
+	istg = 1
 	resPri = 0
-	dstg = 0
+	dstg = 1
 	sidx = -1
 	sqor = -1
-	sepI = -1
+	sepI = 1
 	attm = 1
 	modCost = 0
 	modMass = 0
 	modSize = 0,0,0
-	sym = basicFin_4290000320
-	sym = basicFin_4290000384
 	sym = basicFin_4290000448
-	srfN = srfAttach,solidBooster.v2_4290000256
+	sym = basicFin_4290000512
+	sym = basicFin_4290000576
+	srfN = srfAttach,solidBooster.sm.v2_4290000384
 	EVENTS
 	{
 	}

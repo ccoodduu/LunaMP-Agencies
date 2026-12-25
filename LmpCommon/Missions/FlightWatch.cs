@@ -71,8 +71,11 @@ namespace LmpCommon.Missions
 
         public void Forget(Guid vessel) => _situations.Remove(vessel);
 
+        /// <summary>
+        /// A kerbal who jumps on the Mun is on a suborbital flight for KSP, but that is no walk in space.
+        /// </summary>
         private static Deed OfKerbal(FlightNews news) =>
-            news.IsInSpace ? Deed.GoOutside : news.Body == Moon && news.Situation == "LANDED" ? Deed.WalkOnMun : Deed.None;
+            news.IsInSpace && (news.IsAtKerbin || news.Situation != "SUB_ORBITAL") ? Deed.GoOutside : news.Body == Moon && news.Situation == "LANDED" ? Deed.WalkOnMun : Deed.None;
 
         private static Deed OfCraft(FlightNews news, string before)
         {

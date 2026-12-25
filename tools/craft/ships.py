@@ -16,15 +16,12 @@ SPACE, ORBIT, MEET, MUN = 1750, 3450, 350, 1450
 LAND_ON_MUN = 1160
 
 
-def pods(craft, chute_on_top=False):
+def pods(craft):
     """Two pods above each other, a seat for each player. The parachute that sits on top is too weak for both, and with it they fall with 289 m/s. KSP opens no
     parachute at that speed. With two at the sides they are slower and land with 5 m/s."""
     upper = craft.root("mk1pod.v2")
     lower = upper.under("mk1pod.v2")
-    if chute_on_top:
-        upper.on("top", "parachuteSingle", "bottom", 0)
-    else:
-        lower.around("parachuteRadial", 2, 0.0, 0.504, 0, 0, POD_LEANS)
+    lower.around("parachuteRadial", 2, 0.0, 0.504, 0, 0, POD_LEANS)
     return upper, lower
 
 
@@ -51,10 +48,10 @@ def boosters(tank, name, count, height, hangs, ignite, drop, decoupler="radialDe
 
 
 def grasshopper(craft):
-    _, lower = pods(craft, chute_on_top=True)  # the others need more science
-    booster = lower.under("solidBooster.v2", 1)
-    booster.fuel = {"SolidFuel": 225.0}  # of 375, which would be 25 km high
-    booster.around("basicFin", 4, -1.1, 0.625, 45)
+    _, lower = pods(craft)
+    # It has to leave: with a rocket below them the pods fall with the nose first and 480 m/s.
+    booster = lower.under("Decoupler.1", 1).under("solidBooster.sm.v2", 2)
+    booster.around("basicFin", 4, -0.4, 0.625, 45)
     return 0
 
 

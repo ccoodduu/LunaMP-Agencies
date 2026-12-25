@@ -135,6 +135,7 @@ namespace LmpCommonTest
             Assert.AreEqual("Mun.2", agency.Hears("Crane", "ORBITING", "Mun", 20000));
             Assert.AreEqual("MunLanding.1", agency.Hears("Crane", "LANDED", "Mun"));
             Assert.AreEqual("MunLanding.2", agency.Hears("Bill", "LANDED", "Mun", crew: "Bill", type: "EVA", players: new[] { "Bob" }));
+            Assert.AreEqual("", agency.Hears("Bill", "SUB_ORBITAL", "Mun", 3, crew: "Bill", type: "EVA", players: new[] { "Bob" }), "a jump on the Mun is no walk in space");
             Assert.AreEqual("Hop.3, Space.3, Mun.3, MunLanding.4", agency.Hears("Crane", "LANDED"));
         }
 

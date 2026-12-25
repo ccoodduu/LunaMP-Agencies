@@ -7840,8 +7840,14 @@ def forget_missions(games):
         wait(f"{game.name} has done nothing yet", 10, lambda: not any(game.send("missions")["done"].values()), game)
 
 
+def agency_of(games, player):
+    """Who has the same list of missions. What one player does alone counts for the own agency only."""
+    own = player.send("agency")["id"]
+    return [game for game in games if game.send("agency")["id"] == own]
+
+
 def ticked(games, mission, *deeds, timeout=20):
-    """Both read that these steps are done."""
+    """These players read that the steps are done."""
     for game in games:
         try:
             wait(f"{game.name}: {mission} {deeds}", timeout, lambda: all(deed in game.send("missions")["done"][mission] for deed in deeds), game)
@@ -7993,10 +7999,9 @@ def first_missions(games):
     can be ticked by hand."""
     pilot, friend = games
     forget_missions(games)
-    same = pilot.send("agency")["id"] == friend.send("agency")["id"]
     friend.send("mission", "set", "Walk", 0, "true")
-    ticked(games if same else [friend], "Walk", "BothOnFoot")
-    reads(pilot if same else friend, "Done, 1 of 2")
+    ticked(agency_of(games, friend), "Walk", "BothOnFoot")
+    reads(agency_of(games, friend)[0], "Done, 1 of 2")
     friend.send("mission", "set", "Walk", 0, "false")
     wait("the step is not done any more", 10, lambda: not any(game.send("missions")["done"]["Walk"] for game in games), pilot)
     with safety_bubble(games, 100):
@@ -8048,11 +8053,11 @@ def first_orbit(games):
         own = friend.send("aboard")["own"]
         friend.send("eva", own)
         wait("B is outside", 30, lambda: active(friend)["type"] == "EVA" and not active(friend)["packed"], friend)
-        ticked(games, "SpaceWalk", "GoOutside")
+        ticked(agency_of(games, friend), "SpaceWalk", "GoOutside")
         friend.send("tohatch", ship)
         friend.send("board", ship)
         wait("B is aboard again", 30, lambda: active(friend)["id"] == ship and friend.send("aboard")["own"] == own, friend)
-        ticked(games, "SpaceWalk", "GetIn")
+        ticked(agency_of(games, friend), "SpaceWalk", "GetIn")
         pilot.send("autopilot", "home", 30)
         wait("the ship falls", 300, lambda: pilot.send("flown")["task"] != "Slow", pilot)
         time.sleep(5)
@@ -8061,7 +8066,7 @@ def first_orbit(games):
         if state["touchedAt"] > SOFT or len(state["crew"]) != 2:
             raise AssertionError(f"touched down with {state['touchedAt']} m/s, aboard are {state['crew']}")
         ticked(games, "Orbit", "ComeHome")
-        ticked(games, "SpaceWalk", "ComeHome")
+        ticked(agency_of(games, friend), "SpaceWalk", "ComeHome")
         if left < 200:
             raise AssertionError(f"only {left} m/s are left in the orbit")
 
@@ -8209,10 +8214,10 @@ def first_station(games):
     time.sleep(3)
     flier.send("fall")
     lands(flier, "fall")
-    ticked(games, "Docking", "ComeHome")
+    ticked(agency_of(games, flier), "Docking", "ComeHome")
 
     into_orbit("Nest", 1, 1)
-    ticked(games, "Station", "StationInOrbit")
+    ticked(agency_of(games, pilot), "Station", "StationInOrbit")
     docks(active(pilot)["id"])
     ticked(games, "Station", "DockToStation", "StationTogether")
     station = active(pilot)
@@ -8258,9 +8263,11 @@ def first_mun_landing(games):
         wait("B is outside", 30, lambda: active(friend)["type"] == "EVA" and not active(friend)["packed"], friend)
         walker = active(friend)["id"]
         stand_up(friend, walker, 8)
-        ticked(games, "MunLanding", "WalkOnMun")
+        ticked(agency_of(games, friend), "MunLanding", "WalkOnMun")
+        if any("GoOutside" in game.send("missions")["done"]["SpaceWalk"] for game in games):
+            raise AssertionError("a walk on the Mun counts as one in space")
         friend.send("mission", "plantflag")
-        ticked(games, "MunLanding", "FlagOnMun", timeout=60)
+        ticked(agency_of(games, friend), "MunLanding", "FlagOnMun", timeout=60)
         friend.send("mission", "closewindows")
         time.sleep(3)
         friend.send("tohatch", ship)
