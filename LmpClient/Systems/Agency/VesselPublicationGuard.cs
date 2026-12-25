@@ -66,25 +66,26 @@ namespace LmpClient.Systems.Agency
                 }
             }
         }
-        public static long CaptureEpoch() { lock (gate) return epoch; }
+        // Without the gate: the thread that sends holds it for as long as a large vessel takes, and the Unity thread asks with every message.
+        public static long CaptureEpoch() => Interlocked.Read(ref epoch);
         public static bool Pending { get { lock (gate) return blocked; } }
         public static bool IsCurrent(long value) { lock (gate) return epoch == value && !blocked; }
         public static void Stamp(IMessageBase message, long value) => stamps[message] = value;
         internal static bool Begin(Guid id, Guid parent = default(Guid), Guid child = default(Guid))
         {
-            lock (gate) { if (blocked) return false; epoch++; operation = id; splitParent = parent; splitChild = child; blocked = true; return true; }
+            lock (gate) { if (blocked) return false; Interlocked.Increment(ref epoch); operation = id; splitParent = parent; splitChild = child; blocked = true; return true; }
         }
         internal static bool AdvanceSplit(Guid previous, Guid next, Guid parent, Guid child)
         {
             lock (gate) { if (!blocked || operation != previous || splitChild == Guid.Empty) return false;
-                epoch++; operation = next; splitParent = parent; splitChild = child; return true; }
+                Interlocked.Increment(ref epoch); operation = next; splitParent = parent; splitChild = child; return true; }
         }
         internal static void Complete(Guid id)
         {
-            lock (gate) { if (!blocked || operation != id) return; epoch++; blocked = false; operation = splitParent = splitChild = Guid.Empty; }
+            lock (gate) { if (!blocked || operation != id) return; Interlocked.Increment(ref epoch); blocked = false; operation = splitParent = splitChild = Guid.Empty; }
         }
-        internal static void Reject() { lock (gate) { epoch++; blocked = true; operation = splitParent = splitChild = Guid.Empty; } }
-        public static void ResetSession() { lock (gate) { epoch++; operation = splitParent = splitChild = Guid.Empty; blocked = false; stamps.Clear(); removals.Clear(); removalMessages.Clear(); } }
+        internal static void Reject() { lock (gate) { Interlocked.Increment(ref epoch); blocked = true; operation = splitParent = splitChild = Guid.Empty; } }
+        public static void ResetSession() { lock (gate) { Interlocked.Increment(ref epoch); operation = splitParent = splitChild = Guid.Empty; blocked = false; stamps.Clear(); removals.Clear(); removalMessages.Clear(); } }
         private static bool IsSplitPublication(VesselBaseMsgData data)
         {
             if (splitChild == Guid.Empty || operation == Guid.Empty) return false;

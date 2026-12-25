@@ -5,8 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using System.Threading;
-using System.Threading.Tasks;
 
 namespace Server.System.Scenario
 {
@@ -36,7 +34,7 @@ namespace Server.System.Scenario
         /// </summary>
         public static void WriteContractDataToFile(ShareProgressContractsMsgData contractsMsg)
         {
-            ObserveBackgroundTask(Task.Run(() =>
+            Changes.Add("ContractSystem", () =>
             {
                 try
                 {
@@ -52,7 +50,7 @@ namespace Server.System.Scenario
                 {
                     LunaLog.Error($"Error updating contract scenario data: {e}");
                 }
-            }));
+            });
         }
 
         // Shared by global and agency routes; callers hold their scenario lock.
@@ -90,17 +88,6 @@ namespace Server.System.Scenario
             survivors.AddRange(unidentified);
 
             RebuildContractsParent(contractsParent, nonContractChildren, survivors);
-        }
-
-        private static void ObserveBackgroundTask(Task task)
-        {
-            if (task == null) return;
-
-            var ignored = task.ContinueWith(
-                t => LunaLog.Error($"Background contract update task failed: {t.Exception}"),
-                CancellationToken.None,
-                TaskContinuationOptions.OnlyOnFaulted,
-                TaskScheduler.Default);
         }
 
         /// <summary>

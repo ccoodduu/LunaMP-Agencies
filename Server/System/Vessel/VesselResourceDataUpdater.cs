@@ -2,7 +2,6 @@
 using System;
 using System.Collections.Concurrent;
 using System.Globalization;
-using System.Threading.Tasks;
 
 namespace Server.System.Vessel
 {
@@ -38,7 +37,7 @@ namespace Server.System.Vessel
             {
                 LastResourcesUpdateDictionary.AddOrUpdate(msgData.VesselId, DateTime.Now, (key, existingVal) => DateTime.Now);
 
-                _ = Task.Run(() =>
+                Changes.Add(msgData.VesselId, () =>
                 {
                     lock (global::Server.Agency.AgencyVesselMap.TransactionGate)
                 lock (Semaphore.GetOrAdd(msgData.VesselId, new object()))
@@ -50,7 +49,7 @@ namespace Server.System.Vessel
                             var part = vessel.GetPart(resource.PartFlightId);
                             if (part != null)
                             {
-                                var resourceNode = part.Resources.GetSingle(resource.ResourceName).Value;
+                                var resourceNode = part.Resources.GetSingle(resource.ResourceName)?.Value;
                                 if (resourceNode != null)
                                 {
                                     resourceNode.UpdateValue("amount", resource.Amount.ToString(CultureInfo.InvariantCulture));

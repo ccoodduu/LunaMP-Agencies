@@ -89,6 +89,8 @@ namespace LmpTestHarness
             _verbs["iva"] = _ => CameraManager.Instance.SetCameraIVA();
             _verbs["nextkerbal"] = _ => AboardCommands.NextKerbal();
             _verbs["orbit"] = VesselCommands.Orbit;
+            _verbs["abovepad"] = VesselCommands.AbovePad;
+            _verbs["stage"] = _ => { KSP.UI.Screens.StageManager.ActivateNextStage(); return FlightGlobals.ActiveVessel.currentStage; };
             _verbs["escape"] = _ => VesselCommands.Escape();
             _verbs["fall"] = _ => VesselCommands.Fall();
             _verbs["terminate"] = VesselCommands.Terminate;
@@ -141,9 +143,11 @@ namespace LmpTestHarness
             _verbs["freeiva"] = FreeIvaCommands.Run;
             _verbs["researchall"] = _ => { ResearchAndDevelopment.Instance.CheatTechnology(); return null; };
             _verbs["losepart"] = AtOnceCommands.LosePart;
+            _verbs["explodeandsave"] = AtOnceCommands.ExplodeAndSave;
             _verbs["standupandsitdown"] = AtOnceCommands.StandUpAndSitDown;
             _verbs["walkas"] = AtOnceCommands.WalkAs;
             _verbs["latecouplings"] = SlowNews.SlowCouplings;
+            _verbs["latelocks"] = SlowNews.SlowLocks;
             _verbs["latesplits"] = AtOnceCommands.LateSplits;
             _verbs["standstill"] = AtOnceCommands.StandStill;
             _verbs["park"] = _ => { FlightGlobals.ActiveVessel.ActionGroups.SetGroup(KSPActionGroup.Brakes, true); return null; };
@@ -244,6 +248,12 @@ namespace LmpTestHarness
             _verbs["shot"] = Shot;
             _verbs["screen"] = Screenshot;
             _verbs["world"] = _ => PlayCommands.World();
+            _verbs["hearnews"] = PlayCommands.HearNews;
+            _verbs["tellnews"] = PlayCommands.TellNews;
+            _verbs["rename"] = PlayCommands.Rename;
+            _verbs["storedname"] = PlayCommands.StoredName;
+            _verbs["belowground"] = PlayCommands.BelowGround;
+            _verbs["saydead"] = PlayCommands.SayDead;
             _verbs["leavewithnews"] = _ => PlayCommands.LeaveWithNews();
             _verbs["beginstrategy"] = _ => PlayCommands.BeginStrategy();
             _verbs["experimentalpart"] = PlayCommands.ExperimentalPart;

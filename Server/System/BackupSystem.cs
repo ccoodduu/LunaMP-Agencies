@@ -4,6 +4,9 @@ using Server.Events;
 using Server.Log;
 using Server.RestorePoints;
 using Server.Settings.Structures;
+using Server.System.Scenario;
+using Server.System.Vessel;
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -15,6 +18,7 @@ namespace Server.System
         static BackupSystem() => ExitEvent.ServerClosing += RunBackup;
 
         private static readonly object LockObj = new object();
+        private static readonly TimeSpan PatienceForChanges = TimeSpan.FromSeconds(1);
 
         public static async Task PerformBackupsAsync(CancellationToken token)
         {
@@ -43,6 +47,10 @@ namespace Server.System
         /// </summary>
         internal static void RunBackup(global::System.Action copyFiles)
         {
+            // What came last is stored by other threads, and nobody asks for another backup when the last player leaves.
+            if (!VesselDataUpdater.WaitForChanges(PatienceForChanges) | !ScenarioDataUpdater.WaitForChanges(PatienceForChanges) | !AgencyScenarioUpdater.WaitForChanges(PatienceForChanges))
+                LunaLog.Warning("The last changes take too long, so this backup may not have them");
+
             lock (LockObj)
             {
                 LunaLog.Debug("Performing backups...");

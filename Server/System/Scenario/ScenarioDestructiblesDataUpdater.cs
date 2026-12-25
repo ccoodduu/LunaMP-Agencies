@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Threading.Tasks;
 
 namespace Server.System.Scenario
 {
@@ -10,13 +9,13 @@ namespace Server.System.Scenario
         /// </summary>
         public static void WriteRepairedDestroyedDataToFile(string facilityId, bool intact)
         {
-            _ = Task.Run(() =>
+            Changes.Add("ScenarioDestructibles", () =>
             {
                 lock (Semaphore.GetOrAdd("ScenarioDestructibles", new object()))
                 {
                     if (!ScenarioStoreSystem.CurrentScenarios.TryGetValue("ScenarioDestructibles", out var scenario)) return;
 
-                    var facilityNode = scenario.GetNode(facilityId).Value;
+                    var facilityNode = scenario.GetNode(facilityId)?.Value;
                     facilityNode?.UpdateValue("intact", intact.ToString(CultureInfo.InvariantCulture));
                 }
             });

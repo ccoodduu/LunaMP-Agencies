@@ -59,11 +59,7 @@ namespace LmpClient.Systems.VesselUpdateSys
             foreach (var keyVal in VesselUpdates)
             {
                 while (keyVal.Value.TryPeek(out var update) && VesselPositionSystem.IsDue(keyVal.Key, update.GameTime))
-                {
-                    keyVal.Value.TryDequeue(out update);
-                    update.ProcessVesselUpdate();
-                    keyVal.Value.Recycle(update);
-                }
+                    keyVal.Value.ApplyNext(change => change.ProcessVesselUpdate());
             }
         }
 

@@ -25,6 +25,7 @@
     <Compile Include="..\LmpClient\Localization\Structures\*.cs" LinkBase="Localization" />
     <Compile Include="..\tools\gametest\Harness\Tone.cs" Link="Tone.cs" />
     <Compile Include="..\LmpClient\Systems\AgenciesUpdate\MainThreadQueue.cs" Link="ClientLogic\MainThreadQueue.cs" />
+    <Compile Include="..\LmpClient\Base\CachedConcurrentQueue.cs" Link="ClientLogic\CachedConcurrentQueue.cs" />
     <Compile Include="..\LmpClient\Systems\Agency\ToolingClient.cs" Link="ClientLogic\ToolingClient.cs" />
     <Compile Include="..\LmpClient\Windows\Agency\FrameRefreshGate.cs" Link="ClientLogic\FrameRefreshGate.cs" />
     <Compile Include="..\LmpClient\Systems\Agency\VesselPublicationGuard.cs" Link="ClientLogic\VesselPublicationGuard.cs" />

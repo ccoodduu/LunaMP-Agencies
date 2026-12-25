@@ -13,7 +13,7 @@ namespace LmpClient.Systems.ShareScienceSubject
     {
         public void SendMessage(IMessageData msg)
         {
-            TaskFactory.StartNew(() => NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<ShareProgressCliMsg>(msg)));
+            NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<ShareProgressCliMsg>(msg));
         }
 
         public void SendScienceSubjectMessage(ScienceSubject subject)

@@ -3,6 +3,9 @@
 A scenario of gametest.py, `random_play-<seed>-<steps>`. The seed decides everything, and each step is printed as text. The same text plays it
 again, also with steps left out: `random_play-A.launch.station.LaunchPad.a1,A.orbit.120-B.walk`. A comma ends a step, and what a hyphen joins
 happens at the same time. The name after a launch or an undocking is the one that later steps use for the vessel.
+
+Even seeds begin with the step `bubble`: the server has its default safety bubble of 100 m around the launch sites, as for most players, and both
+may launch from the same launch pad. Odd seeds play without it like the other scenarios, and see more of each other near the launch pad.
 """
 import concurrent.futures
 import itertools
@@ -20,7 +23,8 @@ STANDS = {"PRELAUNCH", "LANDED", "SPLASHED"}
 SAFE_TO_LEAVE = STANDS | {"ORBITING", "ESCAPING"}
 FAULTS_UNTIL_THE_END = 4
 # In every game, in the mod that is broken on purpose, and when a game still sends to a server that just started again
-EXPECTED_EXCEPTIONS = ("XmlTypeConvertorAttribute", "LmpBrokenMod", "Dropping incoming UnconnectedData")
+# And KSP's list of the crew, when the kerbal that a player watches is loaded again
+EXPECTED_EXCEPTIONS = ("XmlTypeConvertorAttribute", "LmpBrokenMod", "Dropping incoming UnconnectedData", "KbApp_VesselCrew.CreateVesselCrewList")
 TOO_MANY_EXCEPTIONS = 20  # KSP throws some of its own. In every frame they are a fault, and those from LMP always
 
 kit = None  # the module gametest
@@ -76,6 +80,7 @@ class View:
         self.on_foot = self.flies and self.ship["type"] == "EVA"
         self.pilot = self.flies and not self.on_foot
         self.passenger = bool(own) and seen["spectating"]
+        self.sits_outside = bool(own) and "kerbalEVA" in " ".join((self.ship["seats"] or {}).values())  # and survives when the craft breaks
         aboard = seen["aboard"] or {}
         self.kerbal, self.others = aboard.get("own"), aboard.get("others", {})
         self.stands = bool(own) and self.ship["situation"] in STANDS
@@ -83,11 +88,14 @@ class View:
         self.at_home = bool(own) and self.ship["body"] == "Kerbin" and abs(self.ship["lat"]) < 0.5 and -75.2 < self.ship["lon"] < -74.2
 
     def free_sites(self):
+        if self.play.bubble:  # nobody loads the craft of the others there
+            return list(SITES)
         return [name for name, places in SITES.items() if name not in self.play.taken_sites and not any(
             v["situation"] in STANDS and kit.meters(v, {"lat": lat, "lon": lon}) < 90 for v in self.play.world["vessels"].values() for lat, lon in places)]
 
     def at_leisure(self):
-        return sum(state == "Available" for state in self.kerbals.values())
+        """Kerbals at home, without a whole crew for each player who leaves in the same step."""
+        return max(0, sum(state == "Available" for state in self.kerbals.values()) - 3 * self.play.leaving)
 
     def near(self, meters, condition=lambda v: True):
         """The vessels on the ground this close to the own one."""
@@ -318,7 +326,7 @@ def sink(play, me, meters):
 
 @options(sink)
 def _(view, dice):
-    return (dice.choice((50, 150)),) if view.pilot and view.stands and "STOWED" in view.ship["parachutes"] else None
+    return (dice.choice((50, 150)),) if view.pilot and view.stands and "STOWED" in view.ship["parachutes"] and not view.sits_outside else None
 
 
 @move(2, upsets=lambda view, args: {view.own})
@@ -332,7 +340,7 @@ def crash(play, me):
 
 @options(crash)
 def _(view, dice):
-    return () if view.pilot and not view.others else None
+    return () if view.pilot and not view.others and not view.sits_outside else None
 
 
 @move(3)
@@ -650,8 +658,7 @@ def stand(play, me, name):
 
 @options(stand)
 def _(view, dice):
-    return (view.play.next_name(view.game),) if view.pilot and view.stands and view.ship["crew"] \
-        and "kerbalEVA" in " ".join(view.ship["seats"].values()) else None
+    return (view.play.next_name(view.game),) if view.pilot and view.stands and view.sits_outside else None
 
 
 @move(3)
@@ -808,6 +815,14 @@ def _(view, dice):
     return ()
 
 
+@move(0, joint=True)
+def bubble(play, me, meters):
+    """Only the first step of some plays."""
+    kit.restart_server(play.online(), SafetyBubbleDistance=meters)
+    play.bubble = float(meters) > 0
+    return Effect()
+
+
 # --- the play ---
 
 class Play:
@@ -819,7 +834,7 @@ class Play:
         self.saved, self.launched = None, {}  # the world at the last quicksave, and before the launch of a vessel
         self.logs, self.exceptions, self.known, self.known_exceptions = {}, {}, set(), set()
         self.world, self.seen, self.views = {"vessels": {}}, {}, {}
-        self.saved_at = 0
+        self.saved_at, self.bubble, self.leaving = 0, False, 0
         self.careers = {}  # of each agency, as a game of it knew it last
         self.taken_sites, self.number, self.dice = [], 0, random.Random(0)
         self.memory, self.trace, self.slowest = {}, [], []
@@ -1125,7 +1140,7 @@ class Play:
 
     def choose(self, dice):
         """The moves of the next step: one of a player, or one of each at the same time."""
-        self.taken_sites = []
+        self.taken_sites, self.leaving = [], 0
         chosen, needed, upset = [], set(), set()
         together = dice.random() < 0.5
         for name in dice.sample(sorted(self.games), len(self.games)):
@@ -1150,8 +1165,9 @@ class Play:
                 continue
             what, args, needs, upsets = dice.choices(possible, [MOVES[p[0]].weight for p in possible])[0]
             needed, upset = needed | needs, upset | upsets
-            if what == "launch":
-                self.taken_sites.append(args[1])
+            if what in ("launch", "rollout"):
+                self.taken_sites.append(args[1] if what == "launch" else "LaunchPad")
+            self.leaving += what in ("launch", "rollout", "walk")
             chosen.append(".".join([name, what, *map(str, args)]))
             if MOVES[what].joint or not together:
                 break
@@ -1240,6 +1256,8 @@ def run(gametest, games, what, server_every=None):
         play.begin()
         for play.number, moves in enumerate(script, 1):
             play.dice = random.Random(f"{seed} {play.number}")
+            if play.number == 1 and not moves and (server_every or seed % 2 == 0):
+                moves = [f"{games[0].name}.bubble.100"]
             if server_every and play.number % server_every == 0:
                 moves = [f"{play.online()[0].name}.server"]
             moves = moves or play.choose(play.dice)

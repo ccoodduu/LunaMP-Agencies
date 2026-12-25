@@ -2,7 +2,6 @@ using LmpCommon.Message.Data.ShareProgress;
 using Server.Log;
 using System;
 using System.Linq;
-using System.Threading.Tasks;
 
 namespace Server.System.Scenario
 {
@@ -13,7 +12,7 @@ namespace Server.System.Scenario
         /// </summary>
         public static void WriteScienceSubjectDataToFile(ScienceSubjectInfo scienceSubject)
         {
-            _ = Task.Run(() =>
+            Changes.Add("ResearchAndDevelopment", () =>
             {
                 try
                 {

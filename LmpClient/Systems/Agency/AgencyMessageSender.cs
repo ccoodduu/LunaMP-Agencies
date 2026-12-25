@@ -15,7 +15,7 @@ namespace LmpClient.Systems.Agency
         public void SendMessage(IMessageData msg)
         {
             LmpClient.Diagnostics.PlaytestDiagnostics.Write("client.agency.send", () => $"subtype={(msg as AgencyBaseMsgData)?.AgencyMessageType} agency={System.MyAgencyId}", traffic: true);
-            TaskFactory.StartNew(() => NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<AgencyCliMsg>(msg)));
+            NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<AgencyCliMsg>(msg));
         }
 
         public void SendCreate(string name)

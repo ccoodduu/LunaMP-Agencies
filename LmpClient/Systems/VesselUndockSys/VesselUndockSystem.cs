@@ -23,7 +23,7 @@ namespace LmpClient.Systems.VesselUndockSys
         #region Base overrides        
 
         /// <summary>
-        /// In a task of its own the message could be handled after the new vessel, which follows it
+        /// In another thread the message could be handled after the new vessel, which follows it and belongs to another system
         /// </summary>
         protected override bool ProcessMessagesInUnityThread => true;
 
@@ -56,11 +56,7 @@ namespace LmpClient.Systems.VesselUndockSys
             foreach (var keyVal in VesselUndocks)
             {
                 while (keyVal.Value.TryPeek(out var update) && VesselPositionSystem.IsDue(keyVal.Key, update.GameTime))
-                {
-                    keyVal.Value.TryDequeue(out update);
-                    update.ProcessUndock();
-                    keyVal.Value.Recycle(update);
-                }
+                    keyVal.Value.ApplyNext(change => change.ProcessUndock());
             }
         }
 

@@ -57,11 +57,7 @@ namespace LmpClient.Systems.VesselPartSyncUiFieldSys
             foreach (var keyVal in VesselPartsUiFieldsSyncs)
             {
                 while (keyVal.Value.TryPeek(out var update) && VesselPositionSystem.IsDue(keyVal.Key, update.GameTime))
-                {
-                    keyVal.Value.TryDequeue(out update);
-                    update.ProcessPartMethodSync();
-                    keyVal.Value.Recycle(update);
-                }
+                    keyVal.Value.ApplyNext(change => change.ProcessPartMethodSync());
             }
         }
 

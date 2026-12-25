@@ -13,7 +13,7 @@ namespace LmpClient.Systems.Chat
     {
         public void SendMessage(IMessageData messageData)
         {
-            TaskFactory.StartNew(() => NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<ChatCliMsg>(messageData)));
+            NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<ChatCliMsg>(messageData));
         }
 
         public void SendChatMsg(string text, bool relay = true)
