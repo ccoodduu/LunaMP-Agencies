@@ -23,7 +23,7 @@ namespace Server.System
         private class Launch
         {
             public readonly Stopwatch SinceFirstPiece = new Stopwatch(), SinceVessel = new Stopwatch();
-            public bool IsPaid;
+            public bool IsPaid, HasVessel;
             private bool _wasDone;
 
             public bool HasBegun => SinceFirstPiece.IsRunning;
@@ -44,6 +44,19 @@ namespace Server.System
         public static void PieceComes(string player)
         {
             if (Launches.TryGetValue(player, out var launch)) launch.SinceFirstPiece.Start();
+        }
+
+        /// <summary>As <see cref="PieceComes"/>, for a vessel that the server does not have yet</summary>
+        public static void VesselComes(string player)
+        {
+            if (Launches.TryGetValue(player, out var launch)) launch.HasVessel = true;
+            PieceComes(player);
+        }
+
+        /// <summary>Whose launch the game refused plays on with another vessel. Then nothing more of that launch comes.</summary>
+        public static void FliesOldVessel(string player)
+        {
+            if (Launches.TryGetValue(player, out var launch) && !launch.HasVessel) Forget(player);
         }
 
         public static void VesselIsThere(string player)
