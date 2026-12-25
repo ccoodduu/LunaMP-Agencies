@@ -174,6 +174,8 @@ namespace LmpTestHarness
 
             var station = UnityEngine.Object.FindObjectOfType<SpaceTracking>();
             AccessTools.Method(typeof(SpaceTracking), "SetVessel").Invoke(station, new object[] { FlightGlobals.Vessels.First(v => v.id == new Guid(args[0])), false });
+            // The tracking station takes one selection in a frame, and the camera would stay with the vessel that is gone.
+            AccessTools.Field(typeof(SpaceTracking), "lastSetVesselFrame").SetValue(station, -1);
             AccessTools.Method(typeof(SpaceTracking), "OnRecoverConfirm").Invoke(station, null);
             return null;
         }

@@ -7610,6 +7610,7 @@ def kk_missing(games):
     put_on_base(active(resident), "B's rocket when A came later")
     for game in games:
         to_tracking_station(game)
+    wait("B finds it in the tracking station", 30, lambda: guest["id"] in vessels(visitor), visitor)
     visitor.send("recover", guest["id"])
     wait("B recovered it", 30, lambda: all(guest["id"] not in vessels(game) for game in games))
 

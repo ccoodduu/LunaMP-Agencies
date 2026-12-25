@@ -3,6 +3,7 @@ using LmpClient.Localization;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
+using LmpClient.Systems.VesselPositionSys;
 using LmpCommon.Agency;
 using System;
 using System.Collections.Generic;
@@ -98,12 +99,20 @@ namespace LmpClient.VesselUtilities
         /// The other way round: a player without the base left a craft there on the bare ground, which is higher or lower than the base. KSP can put it
         /// on the ground of this game, but it only does that when the detail of the terrain differs.
         /// </summary>
-        public static void PutOnBase(Vessel vessel)
+        /// <returns>
+        /// Whether physics may start for the vessel. Until it is ours LMP puts it back again and again to where its pilot left it, which is in the ground here.
+        /// </returns>
+        public static bool PutOnBase(Vessel vessel)
         {
-            if (!vessel.loaded || StandsOnBase(vessel, vessel.heightFromTerrain)) return;
+            if (!vessel.loaded || StandsOnBase(vessel, vessel.heightFromTerrain)) return true;
+            if (!LockSystem.LockQuery.UpdateLockBelongsToPlayer(vessel.id, SettingsSystem.CurrentSettings.PlayerName) ||
+                VesselPositionSystem.Singleton.VesselHavePositionUpdatesQueued(vessel.id)) return false;
 
             vessel.PQSminLevel = 0;
             vessel.skipGroundPositioning = false;
+            //KSP takes the way up out of the ground for a fall through it, and the parts explode
+            foreach (var part in vessel.parts.Where(p => p.collisionEnhancer)) part.collisionEnhancer.framesToSkip = 10;
+            return true;
         }
 
         /// <summary>
