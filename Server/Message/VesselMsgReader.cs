@@ -159,7 +159,7 @@ namespace Server.Message
             try
             {
                 var isNew = !VesselStoreSystem.VesselExists(msgData.VesselId);
-                if (isNew) LaunchesUnderWay.PieceComes(client.PlayerName);
+                if (isNew) LaunchesUnderWay.VesselComes(client.PlayerName);
                 HandleVesselProto(client, message);
                 if (isNew) LaunchesUnderWay.VesselIsThere(client.PlayerName);
             }

@@ -29,6 +29,8 @@ Each open question has the default we work with until it is answered. Answered o
     **Default:** stays so.
 23. **Danish words.** An agency is an "agentur"; funds, science, throttle, warp, quicksave and voice stay English, as KSP has no Danish. The Danish that
     came with LMP is poor in places and was left alone. **Default:** stays so.
+24. **Upgraded buildings with separate bases.** There is one space center, so an upgrade by one group is there for all. With levels of their own, the
+    craft of others would fall through the launch pad. **Default:** common to all.
 
 ## Answered
 
