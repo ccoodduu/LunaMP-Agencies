@@ -7460,7 +7460,7 @@ def typing_and_clicks(games):
             by_hand(player, "type_keys", keys)
         text, locks = player.send("tour", "field", chat, "_chatInputText"), player.send("tour", "locks")
         if text != expected or "LMP_TypingLock" not in locks:
-            raise AssertionError(f"the chat has {text!r}, not {expected!r}, and KSP's controls have the locks {locks}")
+            raise AssertionError(f"the chat has {text!r}, not {expected!r}, and KSP's controls have the locks {locks}. The vessel: {ship()}")
 
     def is_free(how):
         """The lock is gone, and the keys fly the vessel."""
