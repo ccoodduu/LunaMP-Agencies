@@ -7450,6 +7450,11 @@ def reports_of(folder):
     return set(folder.glob("report *.zip"))
 
 
+def session_log(game):
+    """LMP's own copy of the log. KSP keeps the last 20 lines for itself."""
+    return "".join(f.read_text(errors="replace") for f in (game.install / "Logs/LMP").glob("session*.log"))
+
+
 def report_state(game, what, timeout, condition):
     wait(f"{game.name}: {what}", timeout, lambda: condition(game.send("report", "state")), game)
     return game.send("report", "state")
@@ -7499,7 +7504,7 @@ def report(games):
     for game in games:
         game.send("report", "fill", 7)
     for game in games:
-        wait(f"the log of {game.name} is full", 60, lambda: any("[Filled]: done" in f.read_text(errors="replace") for f in (game.install / "Logs/LMP").glob("session*.log")), game)
+        wait(f"the log of {game.name} is full", 60, lambda: "[Filled]: done" in session_log(game), game)
         for text in SECRETS:
             game.send("report", "say", text)
     marks = [(asker, "first mark"), (other, "second mark"), (asker, "third mark")]
@@ -7556,7 +7561,7 @@ def report(games):
     cover, parts, _, _ = read_report(found, asker.run_dir, "report_of_host")
     if set(parts) != {"server", names[asker]} or f"the game of Player{other.name}: missing, the player does not share the log" not in cover:
         raise AssertionError(cover)
-    if "This game adds nothing" not in other.log.read_text(errors="replace"):
+    if "This game adds nothing" not in session_log(other):
         raise AssertionError("the player who shares nothing was asked for the log")
     other.send("report", "share", "true")
 
@@ -7584,11 +7589,11 @@ def report(games):
     other.send("report", "close")
 
     def turns_it_off():
-        wait(f"{asker.name} sends its log", 60, lambda: asker.log.read_text(errors="replace").count("KB for the report") > sent, asker)
+        wait(f"{asker.name} sends its log", 60, lambda: session_log(asker).count("KB for the report") > sent, asker)
         asker.send("report", "share", "false")
 
     time.sleep(max(0, refused + int(seconds[1]) + 1 - time.time()))
-    sent = asker.log.read_text(errors="replace").count("KB for the report")
+    sent = session_log(asker).count("KB for the report")
     if not other.headless:
         other.send("report", "draw", "true")
     state, path = make_report(other, "without the other", 180, meanwhile=turns_it_off)
