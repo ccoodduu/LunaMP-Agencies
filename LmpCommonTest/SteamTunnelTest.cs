@@ -249,7 +249,8 @@ namespace LmpCommonTest
             for (var i = 0; i < messages; i++) CollectionAssert.AreEqual(sent[i], received[i], $"message {i}");
             Assert.IsTrue(steam.Lost > 0);
 
-            // The friend leaves the server. The guest hears it, and its goodbye still reaches the server.
+            // The friend leaves the server. The guest hears it, and its goodbye still reaches the server. Nobody answers a goodbye, so nothing gets lost now.
+            steam.Loss = 0;
             rules.Plays(null, false, false);
             WaitFor("the guest hears it", () => guest.State == SteamGuestState.FriendLeft);
             client.Disconnect("friend left");
@@ -440,7 +441,7 @@ namespace LmpCommonTest
             private readonly ConcurrentDictionary<(ulong, int), ConcurrentQueue<(ulong, byte[])>> _boxes =
                 new ConcurrentDictionary<(ulong, int), ConcurrentQueue<(ulong, byte[])>>();
             public readonly Random Random = new Random(5);
-            public readonly double Loss;
+            public double Loss;
 
             public HashSet<ulong> Strangers { get; } = new HashSet<ulong>();
             public int Lost;
