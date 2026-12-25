@@ -3543,7 +3543,13 @@ def lost_part(games):
     rocket = active(pilot)["id"]
     parts = active(pilot)["parts"]
     wait(f"{watcher.name} sees the rocket", 60, lambda: (v := see(watcher, rocket)) and v["loaded"] and v["parts"] == parts, watcher)
-    time.sleep(5)
+
+    def versions():
+        """KSP writes its log a little later."""
+        time.sleep(5)
+        return watcher.log.read_text(errors="replace").count(f"Reloading vessel {rocket}")
+
+    before = versions()
     for left in (parts - 1, parts - 2, parts - 3):
         pilot.send("explodeandsave", "basicFin")
         started = time.time()
@@ -3553,10 +3559,9 @@ def lost_part(games):
         except TimeoutError as error:
             raise TimeoutError(f"{error}: {pilot.name} has {active(pilot)['parts']} parts, {watcher.name} sees {see(watcher, rocket)['parts']}") from None
         print(f"     {left} parts for both after {time.time() - started:.1f} s", flush=True)
-    before = watcher.log.read_text(errors="replace").count(f"Reloading vessel {rocket}")
-    time.sleep(15)
-    if (after := watcher.log.read_text(errors="replace").count(f"Reloading vessel {rocket}")) != before:
-        raise AssertionError(f"{pilot.name} sent the rocket {after - before} times more without a reason")
+    time.sleep(10)
+    if (sent := versions() - before) != 3:
+        raise AssertionError(f"{watcher.name} got the rocket {sent} times for three losses")
 
 
 def at_once(games):
