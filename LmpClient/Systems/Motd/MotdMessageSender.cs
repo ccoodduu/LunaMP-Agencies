@@ -11,7 +11,7 @@ namespace LmpClient.Systems.Motd
     {
         public void SendMessage(IMessageData msg)
         {
-            TaskFactory.StartNew(() => NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<MotdCliMsg>(msg)));
+            NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<MotdCliMsg>(msg));
         }
 
         public void SendMotdRequest()

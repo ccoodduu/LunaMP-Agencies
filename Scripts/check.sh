@@ -40,7 +40,9 @@ run Tests.build dotnet build Scripts/tests.proj -v q -nologo "-p:TestProjects=\"
 pids=()
 start() {
     local name=$1 project=$2; shift 2
-    run "$name" dotnet test "$project/$project.csproj" -c Release --no-build -v q -nologo --logger "console;verbosity=normal" "$@" & pids+=($!)
+    # MSTest names the folder for the logs of the servers after the second, and removes it at the end. Two parts must not have the same one.
+    run "$name" dotnet test "$project/$project.csproj" -c Release --no-build -v q -nologo --logger "console;verbosity=normal" \
+        --results-directory "$logs/$name" "$@" & pids+=($!)
 }
 for project in "${projects[@]}"; do
     [ "$project" = HeadlessTest ] || start "$project" "$project"

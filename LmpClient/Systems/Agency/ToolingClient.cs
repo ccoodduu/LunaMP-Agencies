@@ -102,7 +102,7 @@ namespace LmpClient.Systems.Agency
                 command.SessionId = economySession; command.Sequence = ++nextSequence;
                 var data = global::LmpClient.Network.NetworkMain.CliMsgFactory.CreateNewMessageData<AgencyEconomyCommandMsgData>();
                 data.Command = command;
-                // Queue under the sequence lock; the general sender schedules tasks that could reorder commands.
+                // Queue under the sequence lock, so that the commands leave in the order of their numbers.
                 global::LmpClient.Network.NetworkSender.QueueOutgoingMessage(global::LmpClient.Network.NetworkMain.CliMsgFactory.CreateNew<LmpCommon.Message.Client.AgencyCliMsg>(data));
                 Diagnostics.PlaytestDiagnostics.Write("client.economy.command", () => $"operation={command.Operation} request={command.RequestId} session={command.SessionId} sequence={command.Sequence} fundsDelta={command.FundsDelta} scienceDelta={command.ScienceDelta}");
                 return command.RequestId;

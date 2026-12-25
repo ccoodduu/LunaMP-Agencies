@@ -58,7 +58,8 @@ namespace LmpClient.Network
         /// </summary>
         public static void QueueOutgoingMessage(IMessageBase message, long? vesselEpoch = null)
         {
-            LmpClient.Systems.Agency.VesselPublicationGuard.Stamp(message, vesselEpoch ?? LmpClient.Systems.Agency.VesselPublicationGuard.CaptureEpoch());
+            if (!(message is IMasterServerMessageBase))
+                LmpClient.Systems.Agency.VesselPublicationGuard.Stamp(message, vesselEpoch ?? LmpClient.Systems.Agency.VesselPublicationGuard.CaptureEpoch());
             OutgoingMessages.Enqueue(message);
         }
 
@@ -68,49 +69,15 @@ namespace LmpClient.Network
         /// </summary>
         private static bool SendNetworkMessage(IMessageBase message)
         {
+            // Not inside of the gate: finding the master servers can take long, and the Unity thread waits there.
+            if (message is IMasterServerMessageBase) return SendToMasterServers(message);
+
             using (LmpClient.Systems.Agency.VesselPublicationGuard.EnterSend(message, out var allowed))
             {
             if (!allowed) { message.Recycle(); return false; }
             message.Data.SentTime = LunaNetworkTime.UtcNow.Ticks;
             try
             {
-                if (message is IMasterServerMessageBase)
-                {
-                    if (NetworkMain.ClientConnection.Status == NetPeerStatus.NotRunning)
-                    {
-                        LunaLog.Log("Starting client to send unconnected message");
-                        NetworkMain.ClientConnection.Start();
-                    }
-                    while (NetworkMain.ClientConnection.Status != NetPeerStatus.Running)
-                    {
-                        LunaLog.Log("Waiting for client to start up to send unconnected message");
-                        // Still trying to start up
-                        Thread.Sleep(50);
-                    }
-
-                    IPEndPoint[] masterServers;
-                    if (string.IsNullOrEmpty(SettingsSystem.CurrentSettings.CustomMasterServer))
-                        masterServers = MasterServerRetriever.MasterServers.GetValues;
-                    else
-                    {
-                        masterServers = new[]
-                        {
-                            LunaNetUtils.CreateEndpointFromString(SettingsSystem.CurrentSettings.CustomMasterServer)
-                        };
-
-                    }
-                    foreach (var masterServer in masterServers)
-                    {
-                        // Don't reuse lidgren messages, it does that on it's own
-                        var lidgrenMsg = NetworkMain.ClientConnection.CreateMessage(message.GetMessageSize());
-
-                        message.Serialize(lidgrenMsg);
-                        NetworkMain.ClientConnection.SendUnconnectedMessage(lidgrenMsg, masterServer);
-                    }
-                    message.Recycle();
-                    return true;
-                }
-
                 if (NetworkMain.ClientConnection == null || NetworkMain.ClientConnection.Status == NetPeerStatus.NotRunning
                     || MainSystem.NetworkState < ClientState.Connected)
                 {
@@ -130,6 +97,52 @@ namespace LmpClient.Network
                 NetworkMain.HandleDisconnectException(e);
                 return false;
             }
+            }
+        }
+
+        private static bool SendToMasterServers(IMessageBase message)
+        {
+            message.Data.SentTime = LunaNetworkTime.UtcNow.Ticks;
+            try
+            {
+                if (NetworkMain.ClientConnection.Status == NetPeerStatus.NotRunning)
+                {
+                    LunaLog.Log("Starting client to send unconnected message");
+                    NetworkMain.ClientConnection.Start();
+                }
+                while (NetworkMain.ClientConnection.Status != NetPeerStatus.Running)
+                {
+                    LunaLog.Log("Waiting for client to start up to send unconnected message");
+                    // Still trying to start up
+                    Thread.Sleep(50);
+                }
+
+                IPEndPoint[] masterServers;
+                if (string.IsNullOrEmpty(SettingsSystem.CurrentSettings.CustomMasterServer))
+                    masterServers = MasterServerRetriever.MasterServers.GetValues;
+                else
+                {
+                    masterServers = new[]
+                    {
+                        LunaNetUtils.CreateEndpointFromString(SettingsSystem.CurrentSettings.CustomMasterServer)
+                    };
+
+                }
+                foreach (var masterServer in masterServers)
+                {
+                    // Don't reuse lidgren messages, it does that on it's own
+                    var lidgrenMsg = NetworkMain.ClientConnection.CreateMessage(message.GetMessageSize());
+
+                    message.Serialize(lidgrenMsg);
+                    NetworkMain.ClientConnection.SendUnconnectedMessage(lidgrenMsg, masterServer);
+                }
+                message.Recycle();
+                return true;
+            }
+            catch (Exception e)
+            {
+                NetworkMain.HandleDisconnectException(e);
+                return false;
             }
         }
     }

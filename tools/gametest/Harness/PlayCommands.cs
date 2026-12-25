@@ -2,10 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
+using LmpClient.Network;
 using LmpClient.Systems.KerbalSys;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.TimeSync;
+using LmpClient.Systems.VesselPositionSys;
 using LmpClient.Systems.VesselProtoSys;
+using LmpCommon.Message.Data.Vessel;
+using LmpCommon.Message.Interface;
 using UnityEngine;
 
 namespace LmpTestHarness
@@ -17,6 +21,101 @@ namespace LmpTestHarness
     {
         /// <summary>Scenarios that begin after others send kerbals home whose vessel an admin removed. Here nobody may be left over.</summary>
         internal static bool CrewIsNotSentHome;
+
+        private static readonly List<float> Heard = new List<float>();
+        private static string _hearsOf;
+
+        /// <summary>From now on this game remembers in which order the news about a kerbal arrive. Without a name it answers that.</summary>
+        internal static object HearNews(string[] args)
+        {
+            if (args.Length == 0) return Heard;
+            Heard.Clear();
+            return _hearsOf = args[0];
+        }
+
+        /// <summary>So much news about a kerbal at once. Its courage is the number, or counts from the third argument. Answers how brave it was.</summary>
+        internal static object TellNews(string[] args)
+        {
+            var kerbal = HighLogic.CurrentGame.CrewRoster[args[0]];
+            var before = kerbal.courage;
+            var first = args.Length > 2 ? float.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture) : 1;
+            for (var i = 0; i < int.Parse(args[1]); i++)
+            {
+                kerbal.courage = first + i;
+                KerbalSystem.Singleton.MessageSender.SendKerbal(kerbal);
+            }
+            return before;
+        }
+
+        private static readonly System.Collections.Concurrent.ConcurrentQueue<string> SentNames = new System.Collections.Concurrent.ConcurrentQueue<string>();
+
+        /// <summary>So many versions of the active vessel at once. The name is the number. Without an argument it answers in which order they left.</summary>
+        internal static object Rename(string[] args)
+        {
+            if (args.Length == 0) return SentNames.ToList();
+            while (SentNames.TryDequeue(out _)) { }
+            for (var i = 1; i <= int.Parse(args[0]); i++)
+            {
+                FlightGlobals.ActiveVessel.vesselName = $"Number {i}";
+                VesselProtoSystem.Singleton.MessageSender.SendVesselMessage(FlightGlobals.ActiveVessel);
+            }
+            return null;
+        }
+
+        /// <summary>The name in the version of a vessel that this game got last. In the space center KSP goes on showing the old one.</summary>
+        internal static object StoredName(string[] args) => FlightGlobals.FindVessel(new Guid(args[0]))?.protoVessel.vesselName;
+
+        [HarmonyPatch(typeof(NetworkSender), nameof(NetworkSender.QueueOutgoingMessage))]
+        private static class SendingNames
+        {
+            private static void Prefix(IMessageBase message)
+            {
+                if (!(message.Data is VesselProtoMsgData vessel)) return;
+                var text = System.Text.Encoding.UTF8.GetString(vessel.Data, 0, Math.Min(vessel.NumBytes, 1000));
+                var name = text.Split('\n').FirstOrDefault(l => l.Trim().StartsWith("name = "));
+                if (name != null) SentNames.Enqueue(name.Trim().Substring(7));
+            }
+        }
+
+        [HarmonyPatch(typeof(KerbalSystem), "LoadKerbal")]
+        private static class HearingNews
+        {
+            private static void Prefix(ConfigNode crewNode)
+            {
+                if (crewNode.GetValue("name") == _hearsOf) Heard.Add(float.Parse(crewNode.GetValue("brave"), System.Globalization.CultureInfo.InvariantCulture));
+            }
+        }
+
+        /// <summary>KSP only says that a vessel crashed, not where it thought that vessel and ground were.</summary>
+        [HarmonyPatch(typeof(Vessel), nameof(Vessel.MurderCrew))]
+        private static class Destroyed
+        {
+            private static void Prefix(Vessel __instance) => Debug.Log($"[Harness]: KSP destroys {__instance.vesselName} {__instance.id}, {__instance.situation}, " +
+                $"landed {__instance.Landed}, loaded {__instance.loaded}, packed {__instance.packed}, altitude {__instance.altitude:0.00}, ground {__instance.terrainAltitude:0.00}, " +
+                $"above it {__instance.heightFromTerrain:0.00}, orbit {__instance.orbit.altitude:0.00} {__instance.orbitDriver.updateMode}, " +
+                $"locks {string.Join(", ", LockSystem.LockQuery.GetAllLocks().Where(l => l.VesselId == __instance.id).Select(l => $"{l.Type} {l.PlayerName}"))}");
+        }
+
+        /// <summary>For a moment KSP thinks that this vessel is below the ground, and looks whether it has crashed.</summary>
+        internal static object BelowGround(string[] args)
+        {
+            var vessel = FlightGlobals.FindVessel(new Guid(args[0]));
+            VesselPositionSystem.Singleton.RemoveVessel(vessel.id); // before the first position arrives
+            vessel.Landed = vessel.Splashed = false;
+            vessel.terrainAltitude = vessel.altitude + 10;
+            var locks = LockSystem.LockQuery.GetAllLocks().Where(l => l.VesselId == vessel.id).Select(l => l.ToString()).ToList();
+            vessel.CheckKill();
+            return locks;
+        }
+
+        /// <summary>This game says to everybody that a kerbal is dead, as it did by mistake.</summary>
+        internal static object SayDead(string[] args)
+        {
+            var kerbal = HighLogic.CurrentGame.CrewRoster[args[0]];
+            KerbalSystem.Singleton.SetKerbalStatusWithoutTriggeringEvent(kerbal, ProtoCrewMember.RosterStatus.Dead);
+            KerbalSystem.Singleton.MessageSender.SendKerbal(kerbal);
+            return null;
+        }
 
         private static bool _leavesWithNews;
 

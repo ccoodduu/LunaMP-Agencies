@@ -146,6 +146,7 @@ namespace LmpTestHarness
             _verbs["standupandsitdown"] = AtOnceCommands.StandUpAndSitDown;
             _verbs["walkas"] = AtOnceCommands.WalkAs;
             _verbs["latecouplings"] = SlowNews.SlowCouplings;
+            _verbs["latelocks"] = SlowNews.SlowLocks;
             _verbs["latesplits"] = AtOnceCommands.LateSplits;
             _verbs["standstill"] = AtOnceCommands.StandStill;
             _verbs["park"] = _ => { FlightGlobals.ActiveVessel.ActionGroups.SetGroup(KSPActionGroup.Brakes, true); return null; };
@@ -245,6 +246,12 @@ namespace LmpTestHarness
             _verbs["shot"] = Shot;
             _verbs["screen"] = Screenshot;
             _verbs["world"] = _ => PlayCommands.World();
+            _verbs["hearnews"] = PlayCommands.HearNews;
+            _verbs["tellnews"] = PlayCommands.TellNews;
+            _verbs["rename"] = PlayCommands.Rename;
+            _verbs["storedname"] = PlayCommands.StoredName;
+            _verbs["belowground"] = PlayCommands.BelowGround;
+            _verbs["saydead"] = PlayCommands.SayDead;
             _verbs["leavewithnews"] = _ => PlayCommands.LeaveWithNews();
             _verbs["beginstrategy"] = _ => PlayCommands.BeginStrategy();
             _verbs["experimentalpart"] = PlayCommands.ExperimentalPart;

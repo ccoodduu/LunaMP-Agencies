@@ -34,6 +34,7 @@ namespace LmpClient.Systems.VesselProtoSys
                 return;
             }
 
+            System.HasArrived(msgData.VesselId);
             if (!System.VesselProtos.ContainsKey(msgData.VesselId))
             {
                 System.VesselProtos.TryAdd(msgData.VesselId, new VesselProtoQueue());

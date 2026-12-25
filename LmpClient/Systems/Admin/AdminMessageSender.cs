@@ -11,7 +11,7 @@ namespace LmpClient.Systems.Admin
     {
         public void SendMessage(IMessageData msg)
         {
-            TaskFactory.StartNew(() => NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<AdminCliMsg>(msg)));
+            NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<AdminCliMsg>(msg));
         }
 
         public void SendBanPlayerMsg(string playerName, string reason)

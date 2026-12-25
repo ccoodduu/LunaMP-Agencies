@@ -10,7 +10,7 @@ namespace LmpClient.Systems.ModApi
     {
         public void SendMessage(IMessageData msg)
         {
-            TaskFactory.StartNew(() => NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<ModCliMsg>(msg)));
+            NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<ModCliMsg>(msg));
         }
     }
 }

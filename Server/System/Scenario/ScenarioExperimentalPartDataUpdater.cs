@@ -1,7 +1,6 @@
 using LmpCommon.Message.Data.ShareProgress;
 using LunaConfigNode.CfgNode;
 using System.Linq;
-using System.Threading.Tasks;
 
 namespace Server.System.Scenario
 {
@@ -12,7 +11,7 @@ namespace Server.System.Scenario
         /// </summary>
         public static void WritePartPurchaseDataToFile(ShareProgressPartPurchaseMsgData partPurchaseMsg)
         {
-            _ = Task.Run(() =>
+            Changes.Add("ResearchAndDevelopment", () =>
             {
                 lock (Semaphore.GetOrAdd("ResearchAndDevelopment", new object()))
                 {
