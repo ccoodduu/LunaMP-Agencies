@@ -370,10 +370,12 @@ class Server:
         text = path.read_text(encoding="utf-8-sig")
         path.write_text(text.replace("<AllowedParts>", f"<AllowedParts><string>{part}</string>"))
 
-    def kerbals(self, folder="Kerbals"):
-        """The state of every kerbal in the files of the server."""
+    def kerbals(self, agency=""):
+        """The state of every kerbal in the files of the server. An agency can have kerbals of its own."""
+        universe = self.data / "Universe"
+        own = [f for f in universe.glob("Agencies/*/Kerbals") if f.parent.name.replace("-", "") == agency.replace("-", "")]
         return {f.stem: re.search(r"^\s*state = (\w+)", f.read_text(errors="replace"), re.M)[1]
-                for f in (self.data / "Universe" / folder).glob("*.txt")}
+                for f in (own or [universe / "Kerbals"])[0].glob("*.txt")}
 
     def stop(self):
         self.process.kill()
@@ -673,12 +675,21 @@ def looks_the_same(owner, watcher, kerbal, what, **expected):
 
 
 def same_place(owner, watcher, kerbal):
-    """Taking a picture stops the game of the watcher for seconds, and then it goes through all positions it missed."""
+    """Taking a picture stops the game of the watcher for seconds, and then it goes through all positions it missed. The ground itself is not
+    equally high in two games, because KSP rounds the place of the planet, and what counts is that the kerbal stands on it in both."""
     started = time.time()
+
+    def grounds():
+        return [game.send("ground", kerbal) for game in (owner, watcher)]
 
     def same():
         mine, theirs = see(owner, kerbal), see(watcher, kerbal)
-        return meters(mine, theirs) < 0.1 and abs(mine["alt"] - theirs["alt"]) < 0.1
+        if meters(mine, theirs) >= 0.1:
+            return False
+        if abs(mine["alt"] - theirs["alt"]) < 0.1:
+            return True
+        mine, theirs = grounds()
+        return mine["ground"] is not None and mine["ground"] == theirs["ground"] and abs(mine["above"] - theirs["above"]) < 0.1
 
     try:
         wait("both see the kerbal at the same place", 60, same, watcher)
@@ -687,6 +698,10 @@ def same_place(owner, watcher, kerbal):
         raise TimeoutError(f"{error}: {seen}") from None
     if time.time() - started > 5:
         print(f"     {watcher.name} saw the kerbal at the right place after {time.time() - started:.0f} s")
+    mine, theirs = grounds()
+    if mine["ground"] is not None and mine["ground"] == theirs["ground"]:
+        height = theirs["drawn"] - theirs["above"] - (mine["drawn"] - mine["above"])
+        print(f"     the ground is {height:+.2f} m higher in {watcher.name}'s game, and the kerbal is {theirs['above'] - mine['above']:+.2f} m higher above it")
 
 
 def movements(game, kerbal):
@@ -1392,7 +1407,81 @@ def claw_slow_line(games):
         games[1].send("latecouplings", 0)
 
 
-def claw(games, owned=False):
+def claw_and_hang(games):
+    """As claw_agencies, and the game of the pilot hangs for some seconds right after the claw lets go. Then LMP sets its clock forward."""
+    restart_server(games, AgencyVesselOwnership="true")
+    claw(games, owned=True, hang=[4.5])
+
+
+def hang_beside(games):
+    """The games of two players whose stations are close to each other in orbit hang for some seconds, so LMP sets their clocks forward. Both
+    stations stay whole and where they are. They are owned, so that the ports do not dock."""
+    host, guest = games
+    restart_server(games, AgencyVesselOwnership="true")
+    to_orbit(host, 120)
+    to_orbit(guest, 120)
+    rendezvous(host, guest)
+    target, own = active(host)["id"], active(guest)["id"]
+    before = agree(games, "both see two vessels", 20, two_vessels)
+
+    def hang(game, case):
+        meters = guest.send("distance", target)
+        game.send("hang", 4.5)
+        started = time.time()
+        wait("the clocks agree", 20, lambda: abs(games[0].send("clock")["difference"] - games[1].send("clock")["difference"]) < 0.1)
+        print(f"     {game.name} hangs {case}: the clocks agree after {time.time() - started:.1f} s, ", end="")
+        time.sleep(3)
+        apart = [host.send("distance", own), guest.send("distance", target)]
+        debris = [g.send("debris") for g in games]
+        print(f"{meters:.1f} m apart before, {[round(m, 1) for m in apart]} after, debris: {debris}", flush=True)
+        after = agree(games, "both see two vessels", 20, two_vessels)
+        if after != before or any(debris) or max(abs(m - meters) for m in apart) > 3:
+            raise AssertionError(f"{before} became {after}")
+
+    for meters in (50, 25, -25):
+        guest.send("ahead", target, meters)
+        time.sleep(3)
+        for game in games:
+            hang(game, f"{meters} m in front")
+    for case, gap, speed in (("during an approach", 0.4, 0.15), ("while the ports touch", 0, 0.02)):
+        for game in games:
+            line_up(guest, target)
+            guest.send("approach", target, gap, speed)
+            time.sleep(1)
+            hang(game, case)
+
+
+def watch_beside(games):
+    """B's station is 30 m behind A's in orbit, and the clock of B is a bit off. B switches to A's station to watch it. B's own station stays
+    whole and where it is for both."""
+    pilot, watcher = games
+    to_orbit(pilot, 120)
+    to_orbit(watcher, 120)
+    rendezvous(pilot, watcher)
+    target, own = active(pilot)["id"], active(watcher)["id"]
+    before = agree(games, "both see two vessels", 20, two_vessels)
+    for off in (-0.02, 0.02, -0.3, 0.3):
+        watcher.send("ahead", target, -30)
+        time.sleep(4)
+        watcher.send("behind", off)
+        wait("B watches", 10, lambda: watcher.send("switch", target), watcher)
+        seen = {game.name: [] for game in games}
+        until = time.time() + 4
+        while time.time() < until:
+            for game in games:
+                seen[game.name] += [round(meters, 1) for meters in game.send("distances")["pairs"].values()]
+        debris = [game.send("debris") for game in games]
+        for name, meters in seen.items():
+            print(f"     the clock of B is {off * 1000:.0f} ms off: for {name} {min(meters)} to {max(meters)} m apart, debris: {debris}", flush=True)
+        after = agree(games, "both see two vessels", 20, two_vessels)
+        if after != before or any(debris) or any(abs(m - 30) > 3 for meters in seen.values() for m in meters):
+            raise AssertionError(f"{before} became {after}")
+        watcher.send("behind", 0)
+        wait("B may leave", 10, lambda: watcher.send("switch", own), watcher)
+        wait("B flies the own station", 20, lambda: all(vessels(game)[own]["control"] == f"Player{watcher.name}" for game in games))
+
+
+def claw(games, owned=False, hang=()):
     """A grabs B's vessel with a claw and lets it go again. A's vessel is the one that remains, then B's, and at last nobody controls
     B's vessel. The claw holds the cabin or a docking port."""
     grabber, other = games
@@ -1440,7 +1529,7 @@ def claw(games, owned=False):
         wait(f"{flies.name} flies it", 15, lambda: all(vessels(game)[remains]["control"] == f"Player{flies.name}" for game in games))
         time.sleep(3)
 
-        flies.send("release")
+        flies.send("release", *hang)
         # KSP does not know the port of a grabbed part as docked, and the others must not either.
         for game in games:
             ports_are(game, {"Ready"})
@@ -4572,10 +4661,13 @@ def burns_up(games):
     wait("KSP destroys the falling craft", 240, lambda: craft not in vessels(pilot), pilot)
     print(f"     it burned up {time.time() - started:.0f} s after the next launch")
 
-    def states():
-        return [{name: known[name] for name in dead + flying} for known in (server.kerbals(), *(game.send("agency")["kerbals"] for game in games))]
+    agency = pilot.send("agency")["id"]
+    members = [game for game in games if game.send("agency")["id"] == agency]  # the others do not list its kerbals
 
-    expected = [{**dict.fromkeys(dead, "Dead"), **dict.fromkeys(flying, "Assigned")}] * 3
+    def states():
+        return [{name: known.get(name) for name in dead + flying} for known in (server.kerbals(agency), *(game.send("agency")["kerbals"] for game in members))]
+
+    expected = [{**dict.fromkeys(dead, "Dead"), **dict.fromkeys(flying, "Assigned")}] * (1 + len(members))
     try:
         wait("everybody knows that the crew is dead", 15, lambda: states() == expected)
         restart_server(games)
@@ -4596,7 +4688,7 @@ def guests(games):
     to_orbit(host, 120)
     to_orbit(guest, 120)
     station, crew = active(host)["id"], active(guest)["crew"]
-    agency = guest.send("agency")["id"].replace("-", "")
+    agency = guest.send("agency")["id"]
     rendezvous(host, guest)
     set_type(games, active(guest)["id"], "Lander")
     dock(guest, station, host)
@@ -4612,8 +4704,7 @@ def guests(games):
     seen = {}
 
     def missing():
-        roster = next(f for f in (server.data / "Universe/Agencies").glob("*/Kerbals") if f.parent.name.replace("-", "") == agency)
-        seen.update({"server": server.kerbals(roster.relative_to(server.data / "Universe")), guest.name: guest.send("agency")["kerbals"]})
+        seen.update({"server": server.kerbals(agency), guest.name: guest.send("agency")["kerbals"]})
         return all(states.get(name) == "Missing" for states in seen.values() for name in crew)
 
     try:
@@ -7881,32 +7972,30 @@ def launch_together(games):
 
 
 def news_of_crew(games):
-    """A launches, and B's game is just loading the space center when A's crew leaves. B knows it afterwards, too, and that they are back after
-    A recovered them. KSP reads all kerbals from the save at the end of loading, so B's game showed them at home, and B could launch them again."""
+    """A launches. The news about A's crew reaches B's game right after B left a flight, when the game is saved and the old scene still runs.
+    B knows it afterwards, too, and also that they are back after A recovered them. KSP reads all kerbals from the save at the end of loading,
+    so B's game showed them at home."""
     a, b = games
-    flea, late = "VAB/Jumping Flea.craft", []
-    launch(b, flea, "Runway")
-    rocket = active(b)["id"]
-    for pause in (0.7, 1.4, 2.1, 2.8):
-        to_space_center(a)
-        if b.send("status")["scene"] != "FLIGHT":
-            fly(b, rocket)
-        a.send("launch", flea, "LaunchPad")
-        time.sleep(pause)
-        b.send("scene", "SPACECENTER")
-        b.until("space center", 60, in_space_center)
-        a.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
-        time.sleep(5)
-        kerbal, = active(a)["crew"]
-        states = [server.kerbals()[kerbal]] + [game.send("agency")["kerbals"][kerbal] for game in games]
-        print(f"     B left {pause} s after A's click: {kerbal} is {states}", flush=True)
-        if set(states) != {"Assigned"}:
-            late.append((pause, kerbal, states))
-        a.send("recover")
-        a.until("space center", 60, in_space_center)
-        wait(f"{kerbal} is at home for all", 20, lambda: {server.kerbals()[kerbal], *(game.send("agency")["kerbals"][kerbal] for game in games)} == {"Available"})
-    if late:
-        raise AssertionError(f"B's game does not know where the crew is: {late}")
+    launch(b, "VAB/Jumping Flea.craft", "Runway")
+    to_space_center(a)
+    time.sleep(5)
+    b.send("leavewithnews")
+    a.send("launch", "VAB/Jumping Flea.craft", "LaunchPad")
+    a.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+    b.until("space center", 60, in_space_center)
+    time.sleep(8)
+    kerbal, = active(a)["crew"]
+
+    def states():
+        return [server.kerbals(a.send("agency")["id"])[kerbal]] + [game.send("agency")["kerbals"][kerbal] for game in games]
+
+    seen = states()
+    print(f"     {kerbal} is {seen} for the server, A and B")
+    if set(seen) != {"Assigned"}:
+        raise AssertionError(f"B's game does not know where {kerbal} is: {seen}")
+    a.send("recover")
+    a.until("space center", 60, in_space_center)
+    wait(f"{kerbal} is at home for all", 20, lambda: set(states()) == {"Available"})
 
 
 @in_new_universe
@@ -8002,8 +8091,8 @@ def random_three(games, what="1-25"):
 
 
 SCENARIOS = {f.__name__: f for f in (
-    connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, claw_slow_line, dock_slow_line,
-    rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
+    connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, claw_slow_line, claw_and_hang, dock_slow_line,
+    hang_beside, watch_beside, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
     seat_and_gone, action_groups, aboard, copilot, board, split, delay, repack, walk_unpaid, gestures, rover, paid_seat, at_once,
     mun, missing_part, fairings, hidden_craft, regroup, presets, same_mods, guests, burns_up, three_meet, three_on_foot, three_warp,
     three_docking, three_aboard, three_agencies, two_against_one, shared_milestones, late_meeting, assemblies, fast, goback,

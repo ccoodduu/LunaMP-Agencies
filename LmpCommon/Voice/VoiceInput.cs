@@ -124,7 +124,7 @@ namespace LmpCommon.Voice
             switch (_microphone.Open(_name))
             {
                 case MicrophoneAnswer.Opened:
-                    _recorder = _startRecorder(_microphone.Rate);
+                    StartRecorder();
                     _position = _microphone.Position;
                     _movedAt = now;
                     _works = false;
@@ -139,6 +139,19 @@ namespace LmpCommon.Voice
                     IsSilent();
                     WaitLonger(now);
                     break;
+            }
+        }
+
+        private void StartRecorder()
+        {
+            try
+            {
+                _recorder = _startRecorder(_microphone.Rate);
+            }
+            finally
+            {
+                // Otherwise the computer would go on recording although voice is off.
+                if (_recorder == null) _microphone.Close();
             }
         }
 

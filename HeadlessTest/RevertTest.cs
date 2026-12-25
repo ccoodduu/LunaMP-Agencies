@@ -6,6 +6,7 @@ using LmpCommon.Quicksave;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Server.Settings.Definition;
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -158,6 +159,34 @@ public class RevertTest
         Assert.AreEqual(0, Points(server, "launch of Fifth").Length, "a save with a piece of the launch is no use");
         bob.Quicksave(QuicksaveAction.Revert, 5);
         await NoticeAsync(bob, QuicksaveNotice.NoLaunch, token);
+    }
+
+    /// <summary>The server hears of every launch, also when the game refuses it a moment later, for example because of a locked part.</summary>
+    [TestMethod]
+    public async Task NobodyWaitsForALaunchThatTheGameRefusedAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+        var token = deadline.Token;
+        await using var server = await ServerProcess.StartAsync(TestContext, token, preset: "sharedbase");
+        await using var anna = Bot("Anna");
+        await using var bob = Bot("Bob");
+        await JoinAsync(anna, server, token);
+        await JoinAsync(bob, server, token);
+        var walker = Guid.NewGuid();
+        anna.UploadVessel(walker, AgencyVesselOwnershipTest.FixtureVessel(walker, "Jeb Kerman", 1001));
+        await bob.WaitForAsync<VesselProtoSnapshot>(s => s.VesselId == walker, token);
+
+        anna.Quicksave(QuicksaveAction.Launch, 1, "Refused");
+        while (Points(server, "launch of Refused").Length == 0) await Task.Delay(20, token);
+        anna.AcquireControl(walker);
+        await bob.WaitForAsync<ControlSnapshot>(s => s.VesselId == walker && s.Player == "Anna", token);
+        anna.SendKerbal("Jeb Kerman", Kerbal("Assigned"));
+        await bob.WaitForAsync<KerbalProtoSnapshot>(s => s.Kerbal.ConfigNodeText.Contains("Assigned"), token);
+
+        var asked = Stopwatch.StartNew();
+        bob.Quicksave(QuicksaveAction.Save);
+        while (Points(server, "quicksave by Bob").Length == 0) await Task.Delay(20, token);
+        Assert.IsTrue(asked.Elapsed < TimeSpan.FromSeconds(9), $"the quicksave took {asked.Elapsed.TotalSeconds:0} s"); // 3 for the places, and 20 for a launch
     }
 
     /// <summary>
