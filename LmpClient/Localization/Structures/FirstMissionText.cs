@@ -38,7 +38,7 @@ namespace LmpClient.Localization.Structures
         public string LaunchTogetherHow { get; set; } = "One of you takes the ready ship and presses Launch. The other one presses \"Fly along\" beside the name of the first in the window LunaMultiplayer. When both are aboard, press {1}, which keeps the ship straight (SAS), and then {0}.";
         public string High { get; set; } = "5 km high";
         public string HighHow { get; set; } = "The rocket burns for about fifteen seconds. After that you fly on by yourselves. Look at the height at the top of the screen.";
-        public string HopHome { get; set; } = "When you fall, are slower than 250 m/s and about 4 km high, press {0} for the parachute. On the ground, move the mouse to the height at the top and press Recover Vessel.";
+        public string HopHome { get; set; } = "When you fall again, press {0} for the parachute. It opens by itself as soon as it is safe. On the ground, move the mouse to the height at the top and press Recover Vessel.";
         public string Space { get; set; } = "To space and home";
         public string SpaceWhat { get; set; } = "The air ends 70 km up, and space begins. This is the shortest way there and home again.";
         public string SpaceWho { get; set; } = "One of you flies. The other one watches the map and says when the engine must stop.";
@@ -46,13 +46,13 @@ namespace LmpClient.Localization.Structures
         public string VeryHighHow { get; set; } = "Press {2} for full throttle, {1} for SAS and then {0}. Fly straight up.";
         public string SpaceTogether { get; set; } = "In space with both aboard";
         public string SpaceTogetherHow { get; set; } = "Open the map with {4}. Ap is the highest point of your path. When it says about 80 km, turn off the engine with {3}. You fly on up by yourselves.";
-        public string SpaceHome { get; set; } = "While you are still high up, press {0}: the tank drops off. Turn the wide end of the ship down, because the heat shield is there. When you are slower than 250 m/s and about 4 km high, press {0} again for the parachute, and Recover Vessel on the ground.";
+        public string SpaceHome { get; set; } = "While you are still high up, press {0}: the tank drops off. Turn the wide end of the ship down, because the heat shield is there. About 10 km above the ground press {0} again for the parachute. It opens by itself as soon as it is safe. On the ground, Recover Vessel.";
         public string Orbit { get; set; } = "Once around Kerbin";
         public string OrbitWhat { get; set; } = "In an orbit you go around Kerbin again and again without an engine. Every longer journey begins there.";
         public string OrbitWho { get; set; } = "One of you flies. The other one reads out Ap and Pe from the map, the highest and the lowest point.";
         public string OrbitTogether { get; set; } = "In an orbit with both aboard";
         public string OrbitTogetherHow { get; set; } = "Launch as before. At 100 m/s lean about 10 degrees to the east with {5}. From then on keep the nose on the yellow circle of the ball at the bottom (a trained pilot does that with the button Prograde), and the ship leans over more and more. When an engine is empty, press {0}. If you come close to Ap too early, hold the nose above the circle. Stop with {3} when Ap says 80 km. Just before you are up there, point at the horizon in the east and press {2} until Pe says 70 km too.";
-        public string OrbitHome { get; set; } = "Turn the ship around, so that the engine points where you fly, and brake until Pe says 30 km. Press {0} to drop the tank and turn the heat shield forwards. When you are slower than 250 m/s and about 4 km high, press {0} for the parachute, and Recover Vessel on the ground.";
+        public string OrbitHome { get; set; } = "Turn the ship around, so that the engine points where you fly, and brake until Pe says 30 km. Press {0} to drop the tank and turn the heat shield forwards. About 10 km above the ground press {0} for the parachute. It opens by itself as soon as it is safe. On the ground, Recover Vessel.";
         public string SpaceWalk { get; set; } = "A walk in space";
         public string SpaceWalkWhat { get; set; } = "One of you leaves the ship and floats beside it, high above Kerbin.";
         public string SpaceWalkWho { get; set; } = "One goes outside. The other one stays at the controls and leaves the ship alone meanwhile.";
@@ -88,7 +88,7 @@ namespace LmpClient.Localization.Structures
         public string MunTogetherHow { get; set; } = "From an orbit around Kerbin: open the map with {4}, click your path and press Add Maneuver. Pull the green handle until the path reaches the Mun, and move the whole node until you meet it. Burn along the blue mark. In a career Mission Control and the Tracking Station must be better first.";
         public string OrbitMun { get; set; } = "An orbit around the Mun";
         public string OrbitMunHow { get; set; } = "When you are closest to the Mun, point the engine where you fly and brake until the path closes around it.";
-        public string MunHome { get; set; } = "Burn forwards until the path leads back to Kerbin with a Pe of 35 km. Drop the tank with {0} before the air begins, turn the heat shield forwards, and press {0} for the parachute at 4 km and below 250 m/s.";
+        public string MunHome { get; set; } = "Burn forwards until the path leads back to Kerbin with a Pe of 35 km. Drop the tank with {0} before the air begins, turn the heat shield forwards, and press {0} for the parachute about 10 km above the ground.";
         public string MunLanding { get; set; } = "Landing on the Mun";
         public string MunLandingWhat { get; set; } = "The big goal: two kerbals walk on the Mun and come home again.";
         public string MunLandingWho { get; set; } = "One of you lands. The other one reads out the height and the speed. Then you both get out.";

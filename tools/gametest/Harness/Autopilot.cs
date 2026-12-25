@@ -24,7 +24,8 @@ namespace LmpTestHarness
         private static double _speedBefore, _maxG, _maxHeat, _maxOff;
         private static string _hottest;
         private static Vector3 _course;
-        private static double? _touchedAt;
+        private static double? _touchedAt, _slowAt;
+        private static double _pressAt;
         private static int _parts;
         private static readonly List<string> Log = new List<string>();
         private static Watch _watch;
@@ -32,18 +33,19 @@ namespace LmpTestHarness
         private static CelestialBody Body => Ship.mainBody;
 
         /// <summary>
-        /// up &lt;km&gt; [&lt;keep burning&gt;] | orbit &lt;km&gt; | home &lt;periapsis in km&gt; [&lt;hands off&gt;] | fall [&lt;hands off&gt;] | land | dropto &lt;stage&gt; | still | stop
+        /// up &lt;km&gt; [&lt;keep burning&gt;] | orbit &lt;km&gt; | home &lt;periapsis in km&gt; [&lt;hands off&gt;] | fall [&lt;km for the parachute&gt;|handsoff] | land | dropto &lt;stage&gt; | still | stop
         /// </summary>
         public static object Run(string[] args)
         {
             Log.Clear();
             _maxG = _maxHeat = _maxOff = 0;
             _toldAt = 0;
-            _touchedAt = null;
+            _touchedAt = _slowAt = null;
             _stagedAt = _brokeAt = _swayedAt = 0;
             _parts = Ship.parts.Count;
             _watch = _watch ?? new Watch();
             _target = args.Length > 1 && double.TryParse(args[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var km) ? km * 1000 : 0;
+            _pressAt = args[0] == "fall" && _target > 0 ? _target : 10000;
             _then = null;
             switch (args[0])
             {
@@ -63,7 +65,7 @@ namespace LmpTestHarness
                     _task = Task.Slow;
                     break;
                 case "fall":
-                    _steersHome = args.Length < 2;
+                    _steersHome = !args.Contains("handsoff");
                     _task = Task.Fall;
                     break;
                 case "land":
@@ -97,7 +99,7 @@ namespace LmpTestHarness
                 ["task"] = _task.ToString(), ["log"] = Log.ToList(), ["situation"] = ship.situation.ToString(), ["sas"] = ship.Autopilot.CanSetMode(VesselAutopilot.AutopilotMode.StabilityAssist), ["body"] = Body.name,
                 ["height"] = Math.Round(ship.altitude), ["ap"] = Math.Round(orbit.ApA), ["pe"] = Math.Round(orbit.PeA), ["speed"] = Math.Round(ship.srfSpeed, 1),
                 ["left"] = ship.VesselDeltaV == null ? 0 : Math.Round(ship.VesselDeltaV.TotalDeltaVVac), ["stage"] = ship.currentStage, ["maxG"] = Math.Round(_maxG, 1),
-                ["maxHeat"] = Math.Round(_maxHeat, 2), ["hottest"] = _hottest, ["maxOff"] = Math.Round(_maxOff), ["touchedAt"] = _touchedAt == null ? (object)null : Math.Round(_touchedAt.Value, 1), ["parts"] = ship.parts.Count,
+                ["maxHeat"] = Math.Round(_maxHeat, 2), ["hottest"] = _hottest, ["maxOff"] = Math.Round(_maxOff), ["touchedAt"] = _touchedAt == null ? (object)null : Math.Round(_touchedAt.Value, 1), ["slowAt"] = _slowAt == null ? (object)null : Math.Round(_slowAt.Value), ["parts"] = ship.parts.Count,
                 ["airAt"] = Body.atmosphere && orbit.PeA < Body.atmosphereDepth && orbit.ApA > Body.atmosphereDepth
                     ? orbit.GetNextTimeOfRadius(Planetarium.GetUniversalTime(), Body.Radius + Body.atmosphereDepth) : (object)null,
                 ["upright"] = Math.Round(Vector3.Dot(ship.ReferenceTransform.up, ship.upAxis), 2), ["throttle"] = Math.Round(FlightInputHandler.state.mainThrottle, 2),
@@ -238,7 +240,7 @@ namespace LmpTestHarness
         }
 
         /// <summary>
-        /// Drops the tank above the air, turns the heat shield forwards, and opens the parachutes below 250 m/s and 4 km
+        /// Drops the tank above the air, turns the heat shield forwards, and presses for the parachutes while it falls. KSP opens them as soon as it is safe
         /// </summary>
         private static void Fall()
         {
@@ -257,7 +259,13 @@ namespace LmpTestHarness
             _speedBefore = Ship.srfSpeed;
             var chutesNext = StageWith<ModuleParachute>();
             if (Ship.currentStage > chutesNext + 1 && Since(ref _stagedAt) > 2 && (Ship.altitude < 140000 || Ship.orbit.PeA < 70000)) NextStage("drops the tank");
-            if (Ship.currentStage <= chutesNext + 1 && Ship.verticalSpeed < 0 && Ship.srfSpeed < 250 && Ship.altitude < 4000 && Ship.currentStage > chutesNext) NextStage("parachutes");
+            if (Ship.currentStage <= chutesNext + 1 && Ship.verticalSpeed < 0 && Ship.altitude < _pressAt && Ship.currentStage > chutesNext) NextStage("parachutes");
+            if (_slowAt == null && Ship.currentStage <= chutesNext && Ship.srfSpeed < 15)
+            {
+                _slowAt = Ship.heightFromTerrain;
+                Say($"slower than 15 m/s, {_slowAt:0} m above the ground");
+            }
+
             if (_steersHome && Ship.currentStage > chutesNext) Hold(-Ship.srf_velocity.normalized);
             else Ship.ActionGroups.SetGroup(KSPActionGroup.SAS, false);
         }

@@ -155,7 +155,7 @@ PART
 	{
 		name = ModuleParachute
 		isEnabled = True
-		deployAltitude = 500
+		deployAltitude = 1500
 	}
 	MODULE
 	{

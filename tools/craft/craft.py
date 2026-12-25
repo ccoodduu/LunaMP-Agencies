@@ -232,8 +232,8 @@ class Craft:
             # KSP prepares a module only when it has a node here. Without one a docking port never finds another. The scenario ready_numbers compares them with
             # what the editor of KSP writes for the same ship.
             for module in p.part.saved_modules:
-                # Fully open at 1000 m a pod would hang there for minutes. The log of trips is read without a look whether it is there.
-                settings = {"ModuleParachute": ["\t\tdeployAltitude = 500"], "ModuleTripLogger": ["\t\tLog", "\t\t{", "\t\t\tflight = 0", "\t\t}"]}.get(module, [])
+                # Two pods fall with 245 m/s and need 900 m to slow down, so KSP's 1000 m are too low. The log of trips is read without a look whether it is there.
+                settings = {"ModuleParachute": ["\t\tdeployAltitude = 1500"], "ModuleTripLogger": ["\t\tLog", "\t\t{", "\t\t\tflight = 0", "\t\t}"]}.get(module, [])
                 lines += ["\tMODULE", "\t{", f"\t\tname = {module}", "\t\tisEnabled = True", *settings, "\t}"]
             if p.names:  # KSP takes the type of a vessel from here, and not from the head of the file
                 lines += ["\tVESSELNAMING", "\t{", f"\t\tname = {self.name}", f"\t\ttype = {p.names}", "\t\tpriority = 10", "\t}"]

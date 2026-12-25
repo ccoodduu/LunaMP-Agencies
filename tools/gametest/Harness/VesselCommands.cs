@@ -270,6 +270,17 @@ namespace LmpTestHarness
         }
 
         /// <summary>
+        /// So many meters higher, without speed
+        /// </summary>
+        public static object Raise(string[] args)
+        {
+            var vessel = FlightGlobals.ActiveVessel;
+            vessel.SetPosition(vessel.transform.position + (Vector3)vessel.upAxis * (float)Number(args[0]));
+            SetVelocity(vessel, Vector3.zero);
+            return null;
+        }
+
+        /// <summary>
         /// Lifts the active vessel by the given meters and lets it sink on its parachutes, open from the start.
         /// </summary>
         public static object Sink(string[] args)

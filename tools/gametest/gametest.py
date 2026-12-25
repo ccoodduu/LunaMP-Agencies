@@ -7821,6 +7821,7 @@ def three_watch(games):
 # The Swift has the least to spare, 27 %, because the first launch pad carries no more than 18 t.
 READY_SHIPS = {"Grasshopper": (2, 0), "Skylark": (2, 1750), "Swift": (2, 3450), "Gannet": (2, 3800), "Nest": (5, 3450), "Stork": (2, 4900), "Crane": (3, 6060)}
 SOFT = 8  # m/s
+TO_ORBIT = 1200  # a flat way up reaches its top only after 750 seconds
 
 
 def ready(ship):
@@ -8042,7 +8043,7 @@ def first_orbit(games):
     forget_missions(games)
     with safety_bubble(games, 100):
         ship = boards(games, "Swift")
-        left = flies(pilot, "orbit", 80, seconds=900)["left"]
+        left = flies(pilot, "orbit", 80, seconds=TO_ORBIT)["left"]
         ticked(games, "Orbit", "OrbitTogether")
         own = friend.send("aboard")["own"]
         friend.send("eva", own)
@@ -8076,11 +8077,31 @@ def ready_cubes(games):
             print(line, flush=True)
 
 
+def ready_fall(games, ship="Skylark"):
+    """What comes home of a ready ship falls from 12 km, with the button for the parachute pressed late and then early. Its name carries the ship: ready_fall-Crane."""
+    pilot, _ = games
+    lowest = {"Grasshopper": None}.get(ship, 1)
+    for press in (3, 10):
+        launch(pilot, ready(ship), "LaunchPad", 2)
+        if lowest is not None:
+            drops_to(pilot, lowest)
+        pilot.send("raise", 12000)
+        time.sleep(1)
+        pilot.send("autopilot", "fall", press)
+        wait("the parachute slows the ship down", 300, lambda: pilot.send("flown")["slowAt"] or not pilot.send("flown")["parts"], pilot)
+        state = pilot.send("flown") if press == 3 else flown(pilot, ["fall"], 900)
+        print(f"     {ship}, pressed at {press} km: slow {state['slowAt']} m above the ground, touched down with {state['touchedAt']} m/s, at most {state['maxG']} g", flush=True)
+        for line in state["log"] if press == 3 else []:
+            print(f"       {line}", flush=True)
+        if not state["slowAt"] or state["slowAt"] < 200 or press == 10 and state["touchedAt"] > SOFT:
+            raise AssertionError(f"not a safe landing: {state}")
+
+
 def ready_try(games, ship="Swift"):
     """One ready ship flies to an orbit and, when it has a parachute, home again. Its name carries the ship: ready_try-Stork."""
     pilot, _ = games
     launch(pilot, ready(ship), "LaunchPad", 1 if ship == "Nest" else 2)
-    state = flies(pilot, "orbit", 100 if ship == "Nest" else 80, seconds=700)
+    state = flies(pilot, "orbit", 100 if ship == "Nest" else 80, seconds=TO_ORBIT)
     print(f"     {ship} is {state['situation']}: Ap {state['ap'] / 1000:.0f} km, Pe {state['pe'] / 1000:.0f} km, {state['left']:.0f} m/s left", flush=True)
     if state["pe"] < 70000:
         raise AssertionError(f"no orbit: {state}")
@@ -8105,7 +8126,7 @@ def lifts(games, ships):
     for ship in ships:
         launch(pilot, ready(ship), "LaunchPad", 1)
         try:
-            state = flies(pilot, "orbit", 100 if ship == "Nest" else 80, seconds=700)
+            state = flies(pilot, "orbit", 100 if ship == "Nest" else 80, seconds=TO_ORBIT)
             print(f"     {ship} is {state['situation']}: Ap {state['ap'] / 1000:.0f} km, Pe {state['pe'] / 1000:.0f} km, {state['left']:.0f} m/s left, needs {needs[ship]}", flush=True)
             if state["pe"] < 70000 or state["left"] < max(100, needs[ship] * 1.2):
                 wrong.append(f"{ship}: {state}")
@@ -8234,7 +8255,7 @@ def first_mun_landing(games):
         friend.send("tohatch", ship)
         friend.send("board", ship)
         wait("B is aboard again", 30, lambda: active(friend)["id"] == ship and friend.send("aboard")["own"] == own, friend)
-        left = flies(pilot, "orbit", 15, seconds=900)["left"]
+        left = flies(pilot, "orbit", 15, seconds=TO_ORBIT)["left"]
         print(f"     the lander had {before:.0f} m/s in the low orbit, and has {left:.0f} after landing and starting. The way home takes 310", flush=True)
         if left < 400:
             raise AssertionError(f"only {left} m/s are left for the way home")
@@ -9756,7 +9777,7 @@ SCENARIOS = {f.__name__: f for f in (
     typing_and_clicks, other_mods, speed_alone, speed_station, speed_ground, speed_three, speed_hundred, speed_voice, speed_windows, garbage,
     ladder_end,
     fly_along, fly_along_home, come_aboard, three_fly_along, fly_along_apart, build_and_fly, fly_along_waits, fly_along_left, three_watch,
-    ready_numbers, ready_cubes, ready_try, ready_lift, ready_lift_far, first_walk, first_missions, first_mistakes, first_orbit, first_station, first_mun, first_mun_landing, mission_pages)}
+    ready_numbers, ready_cubes, ready_fall, ready_try, ready_lift, ready_lift_far, first_walk, first_missions, first_mistakes, first_orbit, first_station, first_mun, first_mun_landing, mission_pages)}
 
 
 def scenario(name):
