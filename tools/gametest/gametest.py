@@ -7464,7 +7464,8 @@ def read_report(path, run_dir, label):
     """The cover of a report, its parts by name and what tools/report.py says about it"""
     sys.path.insert(0, str(REPO / "tools"))
     import report
-    shutil.copy2(path, run_dir / f"{label}.zip")
+    (run_dir / "reports").mkdir(exist_ok=True)  # too large for remote.py
+    shutil.copy2(path, run_dir / "reports" / f"{label}.zip")
     cover, parts, timeline = report.open_report(path)
     overview = "\n".join(report.overview(cover, parts, timeline))
     (run_dir / f"{label}.txt").write_text(overview)
@@ -7620,8 +7621,12 @@ def report(games):
     if set(parts) != {"server", *names.values()} or "what went wrong: Where is it?" not in cover:
         raise AssertionError(cover)
     expect_no_secrets(games, parts)
-    if "[Chat]: <left out>" not in parts["server"].text("server.log") or any("nobody else reads this" in part.text(f) for part in parts.values() for f in part.files):
-        raise AssertionError("the chat is in the report")
+    if "[Chat]: <left out>" not in parts["server"].text("server.log"):
+        raise AssertionError("the server does not know that somebody does not want chat in reports")
+    # The harness writes down what it is told to say.
+    if said := [f"{part.name} {f}: {line}" for part in parts.values() for f in part.files for line in part.text(f).splitlines()
+                if "nobody else reads this" in line and "[Harness]" not in line]:
+        raise AssertionError(f"the chat is in the report: {said}")
     asker.send("report", "withoutchat", "false")
     asker.send("report", "close")
 
