@@ -8987,6 +8987,39 @@ def upgrade_under_rocket(games):
         raise AssertionError("; ".join(faults))
 
 
+def goback_before_upgrade(games):
+    """B's rocket stands on the launch pad at a restore point. When it is gone, A upgrades the launch pad and B launches another rocket. The host
+    goes back: the launch pad has its old level for both, and the first rocket stands on it in one piece. Needs --preset
+    sharedbase."""
+    upgrader, pilot = games
+    server.command(f"/setagencyfunds {upgrader.send('agency')['id']} 5000000")
+    launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad")
+    rocket = active(pilot)
+    time.sleep(3)
+    server.command("/savepoint before the upgrade", "Restore point before the upgrade saved")
+    for game in games:
+        to_space_center(game)
+    server.clear()
+    time.sleep(4)
+    if refused := upgrader.send("upgrade", "LaunchPad"):
+        raise AssertionError(f"no upgrade: {refused}")
+    time.sleep(2)
+    launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad")
+    higher = active(pilot)["alt"]
+    server.command("/goback before the upgrade", "All systems up and running")
+    come_back(games)
+    levels = [game.send("levelof", "LaunchPad") for game in games]
+    fly(pilot, rocket["id"])
+    time.sleep(5)
+    walk_from_space_center([upgrader])
+    time.sleep(8)
+    now = [vessels(game).get(rocket["id"]) for game in games]
+    print(f"     the rocket stood at {rocket['alt']:.1f} m, the one on the upgraded launch pad at {higher:.1f} m. Back again: levels {levels}, "
+          f"{[(round(v['alt'], 1), v['parts'], v['situation']) if v else 'gone' for v in now]}", flush=True)
+    if any(level["shown"] or level["stored"] for level in levels) or any(not v or v["parts"] != rocket["parts"] or abs(v["alt"] - rocket["alt"]) > 0.5 for v in now):
+        raise AssertionError("the rocket does not stand on the launch pad of the restore point")
+
+
 def warp_on_the_ground(games):
     """Two rockets stand on the launch pad and the runway while their players warp for a short time, with fast and with slow pictures, and one of the
     games hangs for some seconds at the beginning, in the middle or at the end. Both rockets stay where they stand, for both players."""
@@ -9457,7 +9490,7 @@ SCENARIOS = {f.__name__: f for f in (
     stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, start_parts, career_lasts, random_play,
     random_three, random_career, kk_ground, kk_base, kk_parked, kk_pad_in_use, kk_missing, kk_career, kk_own_base, kk_edited,
     typing_and_clicks, other_mods, speed_alone, speed_station, speed_ground, speed_three, speed_hundred, speed_voice, speed_windows, garbage,
-    ladder_end, warp_on_the_ground, upgrade_under_rocket,
+    ladder_end, warp_on_the_ground, upgrade_under_rocket, goback_before_upgrade,
     fly_along, fly_along_home, come_aboard, three_fly_along, fly_along_apart, build_and_fly, fly_along_waits, fly_along_left, three_watch)}
 
 
