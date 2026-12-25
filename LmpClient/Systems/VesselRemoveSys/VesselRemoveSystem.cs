@@ -2,6 +2,9 @@
 using LmpClient.Base;
 using LmpClient.Events;
 using LmpClient.Localization;
+using LmpClient.Systems.Lock;
+using LmpClient.Systems.SettingsSys;
+using LmpClient.Systems.VesselProtoSys;
 using LmpClient.Utilities;
 using LmpClient.VesselUtilities;
 using LmpCommon.Time;
@@ -94,6 +97,26 @@ namespace LmpClient.Systems.VesselRemoveSys
             _boarding.Clear();
             _removedWhileLoading.Clear();
             _isLoadingScene = false;
+        }
+
+        /// <summary>
+        /// Whether it is this game that destroys a vessel and says so. When nobody has the locks of the vessel, as while all players are in the space
+        /// center, every game does what KSP does. But somebody may have them of whom this game has not heard yet: when the vessel has just come,
+        /// or when another player has a kerbal in it
+        /// </summary>
+        public static bool DecidesAbout(Vessel vessel)
+        {
+            var locks = LockSystem.LockQuery;
+            var me = SettingsSystem.CurrentSettings.PlayerName;
+            if (locks.UpdateLockExists(vessel.id) || locks.UnloadedUpdateLockExists(vessel.id))
+                return locks.UpdateLockBelongsToPlayer(vessel.id, me) || locks.UnloadedUpdateLockBelongsToPlayer(vessel.id, me);
+
+            if (VesselProtoSystem.Singleton.HasJustArrived(vessel.id)) return false;
+
+            foreach (var kerbal in vessel.GetVesselCrew())
+                if (locks.KerbalLockExists(kerbal.name) && !locks.KerbalLockBelongsToPlayer(kerbal.name, me)) return false;
+
+            return true;
         }
 
         /// <summary>

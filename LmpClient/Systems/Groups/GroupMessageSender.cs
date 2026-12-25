@@ -10,7 +10,7 @@ namespace LmpClient.Systems.Groups
     {
         public void SendMessage(IMessageData msg)
         {
-            TaskFactory.StartNew(() => NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<GroupCliMsg>(msg)));
+            NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<GroupCliMsg>(msg));
         }
     }
 }

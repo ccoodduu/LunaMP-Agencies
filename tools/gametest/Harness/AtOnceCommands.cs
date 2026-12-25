@@ -32,6 +32,16 @@ namespace LmpTestHarness
         }
 
         /// <summary>
+        /// A part of our vessel explodes, and KSP saves the game right after that, as it does now and then.
+        /// </summary>
+        public static object ExplodeAndSave(string[] args)
+        {
+            FlightGlobals.ActiveVessel.parts.First(p => p.partInfo.name.StartsWith(args[0])).explode();
+            MainSystem.Singleton.StartCoroutine(Later(2, () => GamePersistence.SaveGame("persistent", HighLogic.SaveFolder, SaveMode.OVERWRITE)));
+            return null;
+        }
+
+        /// <summary>
         /// Our kerbal leaves the seat and sits down again a moment later.
         /// </summary>
         public static object StandUpAndSitDown(string[] args)

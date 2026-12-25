@@ -6,6 +6,7 @@ using LmpClient.Systems.TimeSync;
 using LmpClient.Systems.VesselRemoveSys;
 using LmpClient.Utilities;
 using LmpClient.VesselUtilities;
+using LmpCommon;
 using LmpCommon.Message.Client;
 using LmpCommon.Message.Data.Vessel;
 using LmpCommon.Message.Interface;
@@ -21,6 +22,11 @@ namespace LmpClient.Systems.VesselProtoSys
         private static readonly byte[] VesselSerializedBytes = new byte[10 * 1024 * 1000];
 
         private static readonly object VesselArraySyncLock = new object();
+
+        /// <summary>
+        /// The last definition of a vessel has to be the last one that is sent
+        /// </summary>
+        private static readonly InOrder<Action> BeingPrepared = new InOrder<Action>(prepare => prepare(), e => LunaLog.LogError($"[LMP]: Could not send a vessel: {e}"));
 
         public void SendMessage(IMessageData msg)
         {
@@ -47,6 +53,7 @@ namespace LmpClient.Systems.VesselProtoSys
             if (vessel.orbitDriver.Ready())
             {
                 vessel.protoVessel = vessel.BackupVessel();
+                VesselProtoSystem.WasSent(vessel);
                 SendVesselMessage(vessel.protoVessel, forceReload, reason);
             }
             else
@@ -68,7 +75,10 @@ namespace LmpClient.Systems.VesselProtoSys
                 VesselRemoveSystem.Singleton.VesselWillBeKilled(vessel.id)) return;
 
             vessel.protoVessel = vessel.BackupVessel();
+            VesselProtoSystem.WasSent(vessel);
             var cargo = LmpClient.Systems.Agency.ToolingClient.Enabled ? LmpClient.Systems.Agency.ToolingManifestBuilder.CaptureCargo(vessel.protoVessel) : null;
+            //Older ones may still wait
+            if (!BeingPrepared.WaitForAll(TimeSpan.FromSeconds(5))) LunaLog.LogWarning($"[LMP]: {vessel.vesselName} is sent before older versions of it");
             PrepareAndSendProtoVessel(vessel.protoVessel, false, reason, LmpClient.Systems.Agency.VesselPublicationGuard.CaptureEpoch(), cargo);
         }
 
@@ -81,8 +91,7 @@ namespace LmpClient.Systems.VesselProtoSys
             //TODO: Check if this works fine with the new unity version as it used to crash....
             var epoch = LmpClient.Systems.Agency.VesselPublicationGuard.CaptureEpoch();
             var cargo = LmpClient.Systems.Agency.ToolingClient.Enabled ? LmpClient.Systems.Agency.ToolingManifestBuilder.CaptureCargo(protoVessel) : null;
-            TaskFactory.StartNew(() => PrepareAndSendProtoVessel(protoVessel, forceReload, reason, epoch, cargo));
-            //PrepareAndSendProtoVessel(protoVessel);
+            BeingPrepared.Add(() => PrepareAndSendProtoVessel(protoVessel, forceReload, reason, epoch, cargo));
         }
 
         /// <summary>

@@ -72,16 +72,6 @@ def load(ksp):
     return {part.name: part for path in (Path(ksp) / "GameData/Squad/Parts").rglob("*.cfg") for part in map(Part, nodes(read(path), "PART"))}
 
 
-def known_nodes(ksp):
-    """Where the nodes of the parts are in KSP's own craft, to compare with: {(part, node): [x, y, z]}."""
-    known = {}
-    for path in Path(ksp).glob("Ships/*/*.craft"):
-        for config in nodes(read(path), "PART"):
-            name = value(config, "part").rsplit("_", 1)[0]
-            for key, text in config:
-                if key == "attN" and "|" in str(text):
-                    node, rest = text.split(",", 1)
-                    place = rest.split("_")[-1].split("|")
-                    if len(place) >= 3:
-                        known[name, node] = [float(n) for n in place[:3]]
-    return known
+def saved_modules(ksp):
+    """The modules that KSP's own craft have a node for."""
+    return {value(module, "name") for path in Path(ksp).glob("Ships/*/*.craft") for part in nodes(read(path), "PART") for module in nodes(part, "MODULE")}

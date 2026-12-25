@@ -147,10 +147,10 @@ def crane(craft):
 
 
 def main():
-    known = parts.load(sys.argv[1])
+    known, saved_modules = parts.load(sys.argv[1]), parts.saved_modules(sys.argv[1])
     wrong = []
     for build in (grasshopper, skylark, swift, gannet, nest, stork, crane):
-        craft = Craft(known, build.__name__.capitalize())
+        craft = Craft(known, build.__name__.capitalize(), saved_modules)
         needs = build(craft)
         text = craft.text()
         file = FOLDER / f"{craft.name}.craft"

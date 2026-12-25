@@ -1,6 +1,7 @@
 ﻿using HarmonyLib;
 using LmpClient.Extensions;
 using LmpClient.Systems.VesselPositionSys;
+using LmpClient.Systems.VesselRemoveSys;
 using LmpClient.Systems.Warp;
 using LmpCommon.Enums;
 
@@ -25,6 +26,10 @@ namespace LmpClient.Harmony
                 return false;
 
             if (__instance.IsImmortal())
+                return false;
+
+            //KSP does nothing with a vessel on the ground, so do not look at the crew of each one there
+            if (__instance != FlightGlobals.ActiveVessel && !__instance.LandedOrSplashed && !VesselRemoveSystem.DecidesAbout(__instance))
                 return false;
 
             //The vessel have updates queued as it was left there by a player in a future subspace

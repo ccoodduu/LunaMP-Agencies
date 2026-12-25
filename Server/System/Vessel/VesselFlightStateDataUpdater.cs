@@ -2,7 +2,6 @@
 using System;
 using System.Collections.Concurrent;
 using System.Globalization;
-using System.Threading.Tasks;
 
 namespace Server.System.Vessel
 {
@@ -37,7 +36,7 @@ namespace Server.System.Vessel
             {
                 LastFlightStateUpdateDictionary.AddOrUpdate(msgData.VesselId, DateTime.Now, (key, existingVal) => DateTime.Now);
 
-                _ = Task.Run(() =>
+                Changes.Add(msgData.VesselId, () =>
                 {
                     lock (global::Server.Agency.AgencyVesselMap.TransactionGate)
                 lock (Semaphore.GetOrAdd(msgData.VesselId, new object()))

@@ -11,7 +11,7 @@ namespace LmpClient.Systems.Facility
     {
         public void SendMessage(IMessageData msg)
         {
-            TaskFactory.StartNew(() => NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<FacilityCliMsg>(msg)));
+            NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<FacilityCliMsg>(msg));
         }
 
         public void SendFacilityCollapseMsg(string objectId)

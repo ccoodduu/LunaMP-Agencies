@@ -13,12 +13,12 @@ namespace LmpClient.Systems.Flag
     {
         public void SendMessage(IMessageData msg)
         {
-            TaskFactory.StartNew(() => NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<FlagCliMsg>(msg)));
+            NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<FlagCliMsg>(msg));
         }
 
         public void SendFlagsRequest()
         {
-            TaskFactory.StartNew(() => NetworkSender.QueueOutgoingMessage(NetworkMain.CliMsgFactory.CreateNew<FlagCliMsg, FlagListRequestMsgData>()));
+            NetworkSender.QueueOutgoingMessage(NetworkMain.CliMsgFactory.CreateNew<FlagCliMsg, FlagListRequestMsgData>());
         }
 
         public FlagDataMsgData GetFlagMessageData(string flagName, byte[] flagData)

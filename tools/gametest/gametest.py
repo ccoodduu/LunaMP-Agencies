@@ -3534,6 +3534,36 @@ def paid_seat(games):
         restart_server(games, AgencyTooling="false")
 
 
+def lost_part(games):
+    """Three times a fin of A's rocket explodes right before KSP saves the game. The save renews the state with which A's game compares its parts. B sees each
+    loss within a few seconds, and A sends the rocket once for it."""
+    pilot, watcher = games
+    launch(watcher, "VAB/Jumping Flea.craft", "Runway")
+    launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad")
+    rocket = active(pilot)["id"]
+    parts = active(pilot)["parts"]
+    wait(f"{watcher.name} sees the rocket", 60, lambda: (v := see(watcher, rocket)) and v["loaded"] and v["parts"] == parts, watcher)
+
+    def versions():
+        """KSP writes its log a little later."""
+        time.sleep(5)
+        return watcher.log.read_text(errors="replace").count(f"Reloading vessel {rocket}")
+
+    before = versions()
+    for left in (parts - 1, parts - 2, parts - 3):
+        pilot.send("explodeandsave", "basicFin")
+        started = time.time()
+        wait(f"{pilot.name} has lost a fin", 5, lambda: active(pilot)["parts"] == left, pilot)
+        try:
+            wait(f"{watcher.name} sees that a fin is gone", 10, lambda: see(watcher, rocket)["parts"] == left, watcher)
+        except TimeoutError as error:
+            raise TimeoutError(f"{error}: {pilot.name} has {active(pilot)['parts']} parts, {watcher.name} sees {see(watcher, rocket)['parts']}") from None
+        print(f"     {left} parts for both after {time.time() - started:.1f} s", flush=True)
+    time.sleep(10)
+    if (sent := versions() - before) != 3:
+        raise AssertionError(f"{watcher.name} got the rocket {sent} times for three losses")
+
+
 def at_once(games):
     """A loses a booster that is destroyed at once, and A's kerbal gets up from a seat and sits down again at once. B's clock is behind. B
     must not keep the booster, or have the kerbal twice."""
@@ -9363,6 +9393,181 @@ def news_of_crew(games):
 
 
 @in_new_universe
+def outside_alone(games):
+    """A climbs out on the launch pad while B is in the space center. B's game does not know yet who has the kerbal, and thinks for a moment
+    that it is below the ground. Only A's game knows where it really is, but B's destroyed the kerbal and reported it as dead to everybody.
+    Then B says so on purpose, and the kerbal is alive for all as soon as it is aboard again. At last nobody flies, and B's game thinks the same of
+    the craft, which nobody has any more. Then it is gone, as in KSP alone."""
+    a, b = games
+    crew = launch(a, "VAB/Space Station Core.craft", "LaunchPad")
+    station, kerbal, agency = active(a)["id"], crew[0], a.send("agency")["id"]
+    to_space_center(b)
+    time.sleep(3)
+
+    def states(name=kerbal):
+        return [server.kerbals(agency)[name]] + [game.send("agency")["kerbals"].get(name) for game in games]
+
+    def there(vessel):
+        return [vessel in game.send("world")["vessels"] for game in games]
+
+    b.send("latelocks", 10)
+    try:
+        outside = a.send("eva", kerbal)
+        wait("B has the kerbal", 10, lambda: outside in b.send("world")["vessels"], b)
+        locks = b.send("belowground", outside)
+    finally:
+        time.sleep(12)
+        b.send("latelocks", 0)
+    print(f"     B knew these locks: {locks}. {kerbal} is {states()} for the server, A and B, and {there(outside)} there for A and B")
+    if locks:
+        raise AssertionError("B knew who has the kerbal, so this proves nothing")
+    if set(states()) != {"Assigned"} or not all(there(outside)):
+        raise AssertionError(f"{kerbal} stands outside and is {states()} for the server, A and B, there for A and B: {there(outside)}")
+
+    b.send("saydead", kerbal)
+    wait("the server believes it", 10, lambda: states()[0] == "Dead")
+    a.send("stand", 6, 0, station)
+    time.sleep(1)
+    a.send("board", station)
+    wait("the kerbal is aboard", 30, lambda: active(a)["id"] == station, a)
+    try:
+        wait("the kerbal is alive for all", 20, lambda: set(states()) == {"Assigned"})
+    except TimeoutError as error:
+        raise TimeoutError(f"{error}: {states()}") from None
+
+    to_space_center(a)
+    time.sleep(3)
+    locks = b.send("belowground", station)
+    if locks:
+        raise AssertionError(f"somebody still has the craft: {locks}")
+    wait("the craft that nobody has is gone for all, and its crew dead", 20,
+         lambda: not any(there(station)) and {state for name in crew for state in states(name)} == {"Dead"})
+    print(f"     the craft that nobody had is gone for all, and {crew} are dead")
+
+
+@in_new_universe
+def falls_alone(games):
+    """Both leave a craft of A that falls into the atmosphere, and wait in the space center. Nobody has its locks there. As in KSP alone the craft
+    burns up and its crew is dead, once, and for everybody, also after the server started again."""
+    a, b = games
+    crew = launch(a, "VAB/Jumping Flea.craft", "LaunchPad")
+    craft, agency = active(a)["id"], a.send("agency")["id"]
+    wait("B has the craft", 30, lambda: craft in b.send("world")["vessels"], b)
+    a.send("fall")
+    to_space_center(a)
+    left = time.time()
+    time.sleep(3)
+    locks = [lock for game in games for lock in game.send("world")["locks"] if craft in lock]
+    if locks:
+        raise AssertionError(f"somebody still has the craft: {locks}")
+    wait("the falling craft is gone for all", 300, lambda: not any(craft in game.send("world")["vessels"] for game in games))
+    print(f"     nobody had it, and it burned up {time.time() - left:.0f} s later")
+
+    def states():
+        return [server.kerbals(agency)[crew[0]]] + [game.send("agency")["kerbals"].get(crew[0]) for game in games]
+
+    lost = lambda: len(re.findall(rf"Mission log: .* lost {crew[0]}", server.log.read_text(errors="replace")))
+    try:
+        wait("the crew is dead for all", 20, lambda: set(states()) == {"Dead"} and lost())
+        restart_server(games)
+        time.sleep(5)
+        if set(states()) != {"Dead"} or lost() != 1 or any(craft in game.send("world")["vessels"] for game in games):
+            raise AssertionError("the craft or its crew is back, or it was lost twice")
+    except (TimeoutError, AssertionError) as error:
+        raise AssertionError(f"{error}: {crew[0]} is {states()} for the server, A and B, and was lost {lost()} times") from None
+
+
+def news_in_order(games):
+    """A tells a lot of news about one kerbal at once, and B and the server hear it in the same order. Then A sends 100
+    versions of a craft at once. They leave in that order, and B and the server have the last one. When a kerbal leaves a craft, KSP makes it available and then
+    assigned again. Sometimes B heard that the other way round, and the kerbal outside was at home in B's game."""
+    a, b = games
+    kerbal, count = "Bill Kerman", 500
+    agency = a.send("agency")["id"]
+    folder = next((f for f in (server.data / "Universe/Agencies").glob("*/Kerbals") if f.parent.name.replace("-", "") == agency.replace("-", "")),
+                  server.data / "Universe/Kerbals")
+    b.send("hearnews", kerbal)
+    courage = a.send("tellnews", kerbal, count)
+    try:
+        wait("B hears everything", 30, lambda: len(b.send("hearnews")) >= count, b)
+        heard = [int(number) for number in b.send("hearnews")]
+        late = sum(number < before for before, number in zip(heard, heard[1:]))
+        stored = int(float(re.search(r"^\s*brave = (\S+)", (folder / f"{kerbal}.txt").read_text(), re.M)[1]))
+    finally:
+        a.send("tellnews", kerbal, 1, courage)
+    print(f"     B heard {len(heard)} news, {late} of them after a newer one. The last one is {heard[-1]} for B and {stored} for the server")
+
+    launch(a, "VAB/Jumping Flea.craft", "LaunchPad")
+    craft, versions = active(a)["id"], 100
+    wait("B has the craft", 30, lambda: craft in b.send("world")["vessels"], b)
+    a.send("rename", versions)
+    wait("all versions are sent", 60, lambda: f"Number {versions}" in a.send("rename") and sum(n.startswith("Number") for n in a.send("rename")) >= versions, a)
+    time.sleep(5)
+    numbers = [int(name.split()[1]) for name in a.send("rename") if name.startswith("Number")]
+    server.command("/backup now", "Manual backup completed")
+    stored_craft = re.search(r"^name = (.*?)\s*$", (server.data / f"Universe/Vessels/{craft}.txt").read_text(errors="replace"), re.M)[1]
+    older = sum(number < before for before, number in zip(numbers, numbers[1:]))
+    names = [b.send("storedname", craft), stored_craft]
+    print(f"     A sent {len(numbers)} versions of a craft, {older} of them after a newer one. The last one is {names[0]} for B and {names[1]} for the server")
+    if late or heard[-1] != count or stored != count or older or set(names) != {f"Number {versions}"}:
+        raise AssertionError(f"{late} news and {older} versions of a craft came after a newer one. The last ones are {heard[-1]} and {stored} instead of {count}, and {names}")
+
+
+@in_new_universe
+
+
+@in_new_universe
+def start_parts(games):
+    """An agency still has the parts that every agency begins with after its first own technology: that of a new player, one that is founded
+    later, after joining again, after a restart of the server, and where parts cost money. For --game-mode Science, --preset bases and
+    --preset sharedbase."""
+    parts, faults = ("mk1pod.v2", "solidBooster.sm.v2", "parachuteSingle", "evaJetpack"), []
+
+    def check(what, *players):
+        for game in players:
+            known, locked = game.send("world")["career"]["technologies"], game.send("partslocked", *parts)
+            print(f"     {what}: {game.name} has {known}, locked parts {locked}", flush=True)
+            if "start" not in known or locked:
+                faults.append(f"{what} {game.name} lacks {locked or 'nothing'} and has {known}")
+
+    def research(game):
+        server.command(f"/setagencyscience {game.send('agency')['id']} 100")
+        time.sleep(2)
+        game.send("openresearch")
+        buildings_until(game, "R&D opens", 15, lambda s: s["here"] == "Research" and s["screens"])
+        time.sleep(1)
+        print(f"     {game.name} researches {game.send('study')[0]}")
+        game.send("leavebuilding")
+        buildings_until(game, "R&D is closed", 15, lambda s: s["here"] == "None" and not s["screens"])
+        time.sleep(1)
+        game.send("disconnect")
+        join(game)
+
+    a, b = games
+    check("at first", a, b)
+    research(b)
+    check("after the first technology", b)
+    try:
+        launch(b, "VAB/Jumping Flea.craft", "LaunchPad")
+    except RuntimeError as error:
+        faults.append(f"{b.name} cannot launch a craft of these parts: {error}")
+    a.send("createagency", "Founded later")
+    comes_back(a)
+    research(a)
+    check("in an agency that was founded later", a)
+    restart_server(games)
+    check("after a restart of the server", a, b)
+    if a.send("agency")["funds"] is not None:
+        config = server.config()
+        config["GameplaySettings.xml"] = config["GameplaySettings.xml"].replace(b"<BypassEntryPurchaseAfterResearch>true<", b"<BypassEntryPurchaseAfterResearch>false<")
+        restart_server(games, new_universe=True, config=config)
+        check("where parts cost money", a, b)
+        research(b)
+        check("where parts cost money, after the first technology", b)
+    if faults:
+        raise AssertionError("; ".join(faults))
+
+
 def career_lasts(games):
     """In one shared career A upgrades all buildings and begins a strategy, B researches something and gives back the part of a contract, and B's
     rocket stands on the upgraded launch pad. A joins again, B gets another part, and then the server starts again. Both games still have the
@@ -9462,7 +9667,7 @@ def random_career(games, what="1-160"):
 
 
 SCENARIOS = {f.__name__: f for f in (
-    stages_out_of_sight,
+    stages_out_of_sight, lost_part,
     connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, claw_slow_line, claw_and_hang, dock_slow_line,
     hang_beside, watch_beside, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
     seat_and_gone, action_groups, aboard, copilot, board, split, delay, repack, walk_unpaid, gestures, rover, paid_seat, at_once,
@@ -9473,7 +9678,10 @@ SCENARIOS = {f.__name__: f for f in (
     mission_control, build_together, build_large, own_sites, pad_in_use, pad_is_free_again, host_updates, voice, voice_aboard, voice_agencies, hatch,
     three_hatch, experiments, board_docked, board_docked_to, board_refused, board_dropped, roles, revert_to_editor,
     revert_to_launch, revert_beside, revert_with_tooling, doors, buildings, buildings_unpaid, leave_buildings, while_in_vab,
-    stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, career_lasts, random_play,
+    stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, outside_alone, falls_alone, news_in_order, career_lasts, random_play,
+
+
+    stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, start_parts, career_lasts, random_play,
     random_three, random_career, kk_ground, kk_base, kk_parked, kk_pad_in_use, kk_missing, kk_career, kk_own_base, kk_edited,
     typing_and_clicks, other_mods, speed_alone, speed_station, speed_ground, speed_three, speed_hundred, speed_voice, speed_windows, garbage,
     ladder_end,

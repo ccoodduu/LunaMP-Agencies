@@ -61,6 +61,8 @@ namespace LmpCommonTest
                 var links = Regex.Matches(craft, @"^\tlink = (\S+)$", RegexOptions.Multiline).Select(m => m.Groups[1].Value).ToArray();
                 Assert.AreEqual(parts.Length, parts.Distinct().Count(), ship);
                 CollectionAssert.AreEquivalent(parts.Skip(1).ToArray(), links, $"{ship}: every part except the first one hangs on exactly one other");
+                // Without its node KSP does not prepare the module, and the port finds no other when somebody launches the file as it is.
+                Assert.AreEqual(parts.Count(p => p.StartsWith("dockingPort")), Regex.Matches(craft, "name = ModuleDockingNode$", RegexOptions.Multiline).Count, ship);
             }
         }
     }

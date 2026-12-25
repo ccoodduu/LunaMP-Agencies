@@ -1,7 +1,7 @@
 """Puts parts together to a craft: where each part is, how it is staged, what each stage can do, and the file that KSP reads."""
 import math
 
-from parts import DENSITY
+from parts import DENSITY, value
 
 G0 = 9.80665
 
@@ -100,8 +100,8 @@ class Group(list):
 
 
 class Craft:
-    def __init__(self, known, name):
-        self.known, self.name, self.parts = known, name, []
+    def __init__(self, known, name, saved_modules=()):
+        self.known, self.name, self.saved_modules, self.parts = known, name, saved_modules, []
 
     def root(self, name, height=15.0):
         return Placed(self, self.known[name], None, [0.0, height, 0.0])
@@ -228,6 +228,10 @@ class Craft:
                 x, y, z = p.part.stack[node]
                 lines.append(f"\tattN = {node},{name(other)}_{number((x,))}|{number((y,))}|{number((z,))}")
             lines += ["\tEVENTS", "\t{", "\t}", "\tACTIONS", "\t{", "\t}", "\tPARTDATA", "\t{", "\t}"]
+            # KSP prepares a module only when it has a node here. Without one a docking port never finds another.
+            for module in p.part.modules:
+                if (module_name := value(module, "name")) in self.saved_modules:
+                    lines += ["\tMODULE", "\t{", f"\t\tname = {module_name}", "\t\tisEnabled = True", "\t}"]
             if p.names:  # KSP takes the type of a vessel from here, and not from the head of the file
                 lines += ["\tVESSELNAMING", "\t{", f"\t\tname = {self.name}", f"\t\ttype = {p.names}", "\t\tpriority = 10", "\t}"]
             for resource, amount in (p.fuel or {}).items():

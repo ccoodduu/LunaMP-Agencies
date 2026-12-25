@@ -14,13 +14,13 @@ namespace LmpClient.Systems.Scenario
     {
         public void SendMessage(IMessageData msg)
         {
-            TaskFactory.StartNew(() => NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<ScenarioCliMsg>(msg)));
+            NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<ScenarioCliMsg>(msg));
         }
 
         public void SendScenariosRequest()
         {
             ScenarioSyncDiagnostics.RequestSent();
-            TaskFactory.StartNew(() => NetworkSender.QueueOutgoingMessage(NetworkMain.CliMsgFactory.CreateNew<ScenarioCliMsg, ScenarioRequestMsgData>()));
+            NetworkSender.QueueOutgoingMessage(NetworkMain.CliMsgFactory.CreateNew<ScenarioCliMsg, ScenarioRequestMsgData>());
         }
 
         public void SendScenarioModuleData(List<string> scenarioNames, List<byte[]> scenarioData)

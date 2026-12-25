@@ -46,6 +46,56 @@ PART
 	PARTDATA
 	{
 	}
+	MODULE
+	{
+		name = ModuleCommand
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleReactionWheel
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleColorChanger
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleScienceExperiment
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleScienceContainer
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleConductionMultiplier
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleDataTransmitter
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleLiftingSurface
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = FlagDecal
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModulePartVariants
+		isEnabled = True
+	}
 }
 PART
 {
@@ -81,6 +131,11 @@ PART
 	}
 	PARTDATA
 	{
+	}
+	MODULE
+	{
+		name = ModuleDockingNode
+		isEnabled = True
 	}
 }
 PART
@@ -120,6 +175,26 @@ PART
 	PARTDATA
 	{
 	}
+	MODULE
+	{
+		name = ModuleScienceExperiment
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleScienceContainer
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleDataTransmitter
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleColorChanger
+		isEnabled = True
+	}
 }
 PART
 {
@@ -157,6 +232,26 @@ PART
 	}
 	PARTDATA
 	{
+	}
+	MODULE
+	{
+		name = ModuleScienceExperiment
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleScienceContainer
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleDataTransmitter
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleColorChanger
+		isEnabled = True
 	}
 	VESSELNAMING
 	{
@@ -201,6 +296,11 @@ PART
 	}
 	PARTDATA
 	{
+	}
+	MODULE
+	{
+		name = ModuleReactionWheel
+		isEnabled = True
 	}
 }
 PART
@@ -248,6 +348,11 @@ PART
 	PARTDATA
 	{
 	}
+	MODULE
+	{
+		name = ModulePartVariants
+		isEnabled = True
+	}
 }
 PART
 {
@@ -286,6 +391,11 @@ PART
 	}
 	PARTDATA
 	{
+	}
+	MODULE
+	{
+		name = ModuleDeployableSolarPanel
+		isEnabled = True
 	}
 }
 PART
@@ -326,6 +436,11 @@ PART
 	PARTDATA
 	{
 	}
+	MODULE
+	{
+		name = ModuleDeployableSolarPanel
+		isEnabled = True
+	}
 }
 PART
 {
@@ -365,6 +480,11 @@ PART
 	PARTDATA
 	{
 	}
+	MODULE
+	{
+		name = ModuleDeployableSolarPanel
+		isEnabled = True
+	}
 }
 PART
 {
@@ -403,6 +523,11 @@ PART
 	}
 	PARTDATA
 	{
+	}
+	MODULE
+	{
+		name = ModuleDeployableSolarPanel
+		isEnabled = True
 	}
 }
 PART
@@ -598,6 +723,41 @@ PART
 	PARTDATA
 	{
 	}
+	MODULE
+	{
+		name = ModuleEngines
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleGimbal
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleJettison
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleTestSubject
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleSurfaceFX
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModulePartVariants
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = FXModuleAnimateThrottle
+		isEnabled = True
+	}
 }
 PART
 {
@@ -635,6 +795,26 @@ PART
 	}
 	PARTDATA
 	{
+	}
+	MODULE
+	{
+		name = ModuleDecouple
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleToggleCrossfeed
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleTestSubject
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModulePartVariants
+		isEnabled = True
 	}
 }
 PART
@@ -674,6 +854,11 @@ PART
 	PARTDATA
 	{
 	}
+	MODULE
+	{
+		name = ModulePartVariants
+		isEnabled = True
+	}
 }
 PART
 {
@@ -712,6 +897,11 @@ PART
 	PARTDATA
 	{
 	}
+	MODULE
+	{
+		name = ModulePartVariants
+		isEnabled = True
+	}
 }
 PART
 {
@@ -749,6 +939,11 @@ PART
 	}
 	PARTDATA
 	{
+	}
+	MODULE
+	{
+		name = ModulePartVariants
+		isEnabled = True
 	}
 }
 PART
@@ -789,6 +984,11 @@ PART
 	}
 	PARTDATA
 	{
+	}
+	MODULE
+	{
+		name = ModulePartVariants
+		isEnabled = True
 	}
 }
 PART
@@ -832,6 +1032,11 @@ PART
 	PARTDATA
 	{
 	}
+	MODULE
+	{
+		name = ModulePartVariants
+		isEnabled = True
+	}
 }
 PART
 {
@@ -867,6 +1072,51 @@ PART
 	}
 	PARTDATA
 	{
+	}
+	MODULE
+	{
+		name = FXModuleLookAtConstraint
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModulePartVariants
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleEngines
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleJettison
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleGimbal
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = FXModuleAnimateThrottle
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleAlternator
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleSurfaceFX
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleTestSubject
+		isEnabled = True
 	}
 }
 PART
@@ -907,6 +1157,11 @@ PART
 	PARTDATA
 	{
 	}
+	MODULE
+	{
+		name = ModuleControlSurface
+		isEnabled = True
+	}
 }
 PART
 {
@@ -945,6 +1200,11 @@ PART
 	}
 	PARTDATA
 	{
+	}
+	MODULE
+	{
+		name = ModuleControlSurface
+		isEnabled = True
 	}
 }
 PART
@@ -985,6 +1245,11 @@ PART
 	PARTDATA
 	{
 	}
+	MODULE
+	{
+		name = ModuleControlSurface
+		isEnabled = True
+	}
 }
 PART
 {
@@ -1024,6 +1289,11 @@ PART
 	PARTDATA
 	{
 	}
+	MODULE
+	{
+		name = ModuleControlSurface
+		isEnabled = True
+	}
 }
 PART
 {
@@ -1062,6 +1332,21 @@ PART
 	PARTDATA
 	{
 	}
+	MODULE
+	{
+		name = ModuleAnchoredDecoupler
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleToggleCrossfeed
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleTestSubject
+		isEnabled = True
+	}
 }
 PART
 {
@@ -1099,6 +1384,21 @@ PART
 	}
 	PARTDATA
 	{
+	}
+	MODULE
+	{
+		name = ModuleAnchoredDecoupler
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleToggleCrossfeed
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleTestSubject
+		isEnabled = True
 	}
 }
 PART
@@ -1139,6 +1439,26 @@ PART
 	PARTDATA
 	{
 	}
+	MODULE
+	{
+		name = ModuleEngines
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = FXModuleAnimateThrottle
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleTestSubject
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleSurfaceFX
+		isEnabled = True
+	}
 }
 PART
 {
@@ -1178,6 +1498,26 @@ PART
 	PARTDATA
 	{
 	}
+	MODULE
+	{
+		name = ModuleEngines
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = FXModuleAnimateThrottle
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleTestSubject
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleSurfaceFX
+		isEnabled = True
+	}
 }
 PART
 {
@@ -1215,6 +1555,11 @@ PART
 	PARTDATA
 	{
 	}
+	MODULE
+	{
+		name = ModulePartVariants
+		isEnabled = True
+	}
 }
 PART
 {
@@ -1251,5 +1596,10 @@ PART
 	}
 	PARTDATA
 	{
+	}
+	MODULE
+	{
+		name = ModulePartVariants
+		isEnabled = True
 	}
 }
