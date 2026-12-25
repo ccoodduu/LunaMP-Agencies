@@ -78,7 +78,7 @@ namespace LmpTestHarness
                 case "ui": // of KSP, which F2 hides
                     return UIMasterController.Instance.IsUIShowing;
                 case "shield": // whether it keeps clicks from KSP
-                    return UnityEngine.EventSystems.EventSystem.current?.IsPointerOverGameObject();
+                    return GameObject.Find("LMP_ClickShield")?.GetComponent<UnityEngine.UI.GraphicRaycaster>().enabled;
                 case "messages": // that came since the last question
                     var seen = Seen.ToList();
                     Seen.Clear();

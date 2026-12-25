@@ -7570,14 +7570,16 @@ def typing_and_clicks(games):
     player.send("tour", "move", "StatusWindow", 975, y - 150)
     time.sleep(1)
     click(x, y, True, "a click on the window in front of the button does not")
+    if not player.send("tour", "shield"):
+        note("something else than the shield kept the click from KSP")
     player.send("window", False)
     time.sleep(1)
     click(x, y, True, "it does when the window is gone and the mouse has not moved")
     to_space_center(player)
     player.send("window", False)
     time.sleep(1)
-    if player.send("tour", "shield") is False:
-        note("the mouse is not over KSP's button in the space center")
+    if player.send("tour", "shield"):
+        note("the shield stays without a window")
     x, y, _ = player.send("tour", "button")
     click(x, y, True, "and in the next scene")
     player.send("tour", "places")
