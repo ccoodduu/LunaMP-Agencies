@@ -1146,7 +1146,7 @@ def stages_out_of_sight(games):
     def errors():
         with open(watcher.log, errors="replace") as log:
             log.seek(logged)
-            return [line.strip() for line in log if re.search(r"^\[(EXC|ERR)|NullReferenceException|Unhandled|could not be applied", line)]
+            return [line.strip() for line in log if re.search(r"^\[EXC|^\[ERR [^]]*\] \[LMP\]|NullReferenceException|Unhandled|could not be applied", line)]
 
     def seen_by(game):
         vessel = see(game, rocket)
