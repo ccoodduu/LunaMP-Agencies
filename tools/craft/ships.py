@@ -112,7 +112,6 @@ def nest(craft):
     cabin = row(upper, "MK1CrewCabin", 2)
     cabin.names = "Station"
     tank = cabin.under("sasModule").under("fuelTank")
-    tank.around("solarPanels5", 4, 0.3, 0.625, 45)
     tank.around("batteryPack", 4, -0.3, 0.625, 45)
     tank = row(tank.under("liquidEngine3.v2", 1).under("Decoupler.1", 1), "fuelTank", 5)
     tank.under("liquidEngine2.v2", 3)

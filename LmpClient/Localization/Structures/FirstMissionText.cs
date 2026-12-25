@@ -114,7 +114,7 @@ namespace LmpClient.Localization.Structures
         public string SkylarkAbout { get; set; } = "Two pods with a heat shield, and one engine that can be turned off. It reaches space and has fuel to spare.";
         public string SwiftAbout { get; set; } = "Two pods with a heat shield on two stages, and two small boosters. It reaches an orbit and has fuel for the way home.";
         public string GannetAbout { get; set; } = "Like the Swift, with a docking port at the front, small thrusters (RCS) and stronger boosters.";
-        public string NestAbout { get; set; } = "A station with a docking port, two cabins and solar panels. Five kerbals fit in. It cannot land.";
+        public string NestAbout { get; set; } = "A station with a docking port, two cabins and batteries. Five kerbals fit in. It cannot land.";
         public string StorkAbout { get; set; } = "Two pods with a heat shield on three stages and four boosters. It flies around the Mun and home.";
         public string CraneAbout { get; set; } = "A pod for three with a lander, legs and a ladder. It lands on the Mun, starts again and flies home.";
 

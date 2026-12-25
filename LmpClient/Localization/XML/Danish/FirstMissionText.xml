@@ -107,7 +107,7 @@
   <SkylarkAbout>To kapsler med varmeskjold og én motor, der kan slukkes. Det når rummet og har brændstof til overs.</SkylarkAbout>
   <SwiftAbout>To kapsler med varmeskjold på to trin og to små hjælperaketter. Det når et kredsløb og har brændstof til vejen hjem.</SwiftAbout>
   <GannetAbout>Som Swift, med dokkeport foran, små styreraketter (RCS) og stærkere hjælperaketter.</GannetAbout>
-  <NestAbout>En rumstation med dokkeport, to kabiner og solpaneler. Der er plads til fem kerbaler. Den kan ikke lande.</NestAbout>
+  <NestAbout>En rumstation med dokkeport, to kabiner og batterier. Der er plads til fem kerbaler. Den kan ikke lande.</NestAbout>
   <StorkAbout>To kapsler med varmeskjold på tre trin og fire hjælperaketter. Det flyver rundt om Mun og hjem.</StorkAbout>
   <CraneAbout>En kapsel til tre med landingsben og stige. Det lander på Mun, letter igen og flyver hjem.</CraneAbout>
 </FirstMissionText>
