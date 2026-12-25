@@ -44,7 +44,8 @@ namespace LmpTestHarness
             _verbs["assemblies"] = AssemblyCommands.ListWhileMaking;
             _verbs["speed"] = SpeedCommands.Run;
             _verbs["partspeed"] = SpeedCommands.SpeedOfParts;
-            _verbs["localgame"] = _ => SpeedCommands.StartLocalGame();
+            _verbs["localgame"] = _ => { Held.Clear(); return SpeedCommands.StartLocalGame(); };
+            _verbs["boardatend"] = a => { BoardAtEnd(bool.Parse(a[0])); return null; };
             _verbs["patches"] = _ => PatchCommands.Shared();
             _verbs["patchowners"] = _ => PatchCommands.Owners();
             _verbs["stopcalculations"] = _ => ThreadCommands.StopCalculations();
@@ -663,6 +664,17 @@ namespace LmpTestHarness
             var eva = FlightGlobals.ActiveVessel.evaController;
             eva.fsm.RunEvent(eva.On_ladderEndReached);
             return new Dictionary<string, object> { ["state"] = eva.fsm.currentStateName, ["hatch"] = (Part)AccessTools.Field(typeof(KerbalEVA), "currentAirlockPart").GetValue(eva) != null };
+        }
+
+        /// <summary>
+        /// Whether LMP lets a kerbal board at the end of a ladder, for the next one that goes outside.
+        /// </summary>
+        private static void BoardAtEnd(bool isPossible)
+        {
+            var setup = AccessTools.Method(typeof(KerbalEVA), "SetupFSM");
+            var patch = AccessTools.Method(AccessTools.TypeByName("LmpClient.Harmony.KerbalEVA_SetupFSM"), "PostfixSetupFSM");
+            LmpClient.Base.HarmonyPatcher.HarmonyInstance.Unpatch(setup, patch);
+            if (isPossible) LmpClient.Base.HarmonyPatcher.HarmonyInstance.Patch(setup, postfix: new HarmonyMethod(patch));
         }
 
         /// <summary>

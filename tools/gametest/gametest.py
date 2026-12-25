@@ -4162,7 +4162,7 @@ def hatch(games):
 
 def ladder_end(games):
     """A kerbal can board where its ladder ends, too. KSP only offers it in the middle of a ladder, and with ReStock a kerbal that comes out of the
-    hatch of the Mk2 lander can is often at the end at once: then the key to board did nothing. Says how KSP alone behaves, without a server."""
+    hatch of the Mk2 lander can is often at the end at once: then the key to board did nothing. KSP alone, without a server, still does nothing."""
     walker = games[0]
 
     def boards():
@@ -4184,20 +4184,26 @@ def ladder_end(games):
     connected = boards()
     walker.send("disconnect")
     main_menu(walker)
-    walker.send("localgame")
-    walker.until("the space center of KSP itself", 60, lambda s: s["scene"] == "SPACECENTER" and s["sceneAge"] > 3)
-    walker.send("launch", "VAB/Jumping Flea.craft", "LaunchPad")
-    walker.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
-    wait("the vessel is on the ground", 60, lambda: not active(walker)["packed"], walker)
-    time.sleep(2)
-    alone = boards()
-    walker.send("scene", "MAINMENU")
+    walker.send("boardatend", False)
+    try:
+        walker.send("localgame")
+        walker.until("the space center of KSP itself", 60, lambda s: s["scene"] == "SPACECENTER" and s["sceneAge"] > 3)
+        walker.send("launch", "VAB/Jumping Flea.craft", "LaunchPad")
+        walker.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+        wait("the vessel is on the ground", 60, lambda: not active(walker)["packed"], walker)
+        time.sleep(2)
+        alone = boards()
+    finally:
+        walker.send("boardatend", True)
+        walker.send("scene", "MAINMENU")
     walker.until("main menu", 60, lambda s: s["scene"] == "MAINMENU")
     time.sleep(3)
     join(walker)
-    print(f"     the kerbal boards at the end of the ladder: {connected}, without a server: {alone}")
-    if not connected or not alone:
+    print(f"     the kerbal boards at the end of the ladder: {connected}, in KSP alone: {alone}")
+    if not connected:
         raise AssertionError("the key to board does nothing at the end of a ladder")
+    if alone:
+        raise AssertionError("KSP alone does it, too, so LMP need not")
 
 
 @players(3)
