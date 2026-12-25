@@ -25,6 +25,12 @@ namespace LmpCommon.Message.Data.Vessel
         public float[] SrfRelRotation = new float[4];
         public double[] Orbit = new double[8];
 
+        /// <summary>
+        /// The orbit is that of this point, seen from the root part. It moves by meters when a vessel docks or splits, and the others hear of
+        /// that a bit later. NaN from a version that does not send it.
+        /// </summary>
+        public float[] CenterOfMass = new float[3];
+
         public override string ClassName { get; } = nameof(VesselPositionMsgData);
 
         internal override void InternalSerialize(NetOutgoingMessage lidgrenMsg)
@@ -55,6 +61,9 @@ namespace LmpCommon.Message.Data.Vessel
                 lidgrenMsg.Write(Orbit[i]);
 
             lidgrenMsg.Write(BodyName);
+
+            for (var i = 0; i < 3; i++)
+                lidgrenMsg.Write(CenterOfMass[i]);
         }
 
         internal override void InternalDeserialize(NetIncomingMessage lidgrenMsg)
@@ -86,12 +95,15 @@ namespace LmpCommon.Message.Data.Vessel
 
             if (lidgrenMsg.Position < lidgrenMsg.LengthBits)
                 BodyName = lidgrenMsg.ReadString();
+
+            for (var i = 0; i < 3; i++)
+                CenterOfMass[i] = lidgrenMsg.LengthBits - lidgrenMsg.Position >= 32 ? lidgrenMsg.ReadFloat() : float.NaN;
         }
 
         internal override int InternalGetMessageSize()
         {
             return base.InternalGetMessageSize() + BodyName.GetByteCount() + sizeof(int) * 2 + sizeof(float) * 2 + sizeof(bool) * 3 + sizeof(double) * 3 * 3 +
-                sizeof(float) * 4 * 1 + sizeof(double) * 8;
+                sizeof(float) * 4 * 1 + sizeof(double) * 8 + sizeof(float) * 3;
         }
     }
 }
