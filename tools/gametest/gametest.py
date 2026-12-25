@@ -8435,6 +8435,7 @@ def warp_on_the_ground(games):
         launch(first, "VAB/Jumping Flea.craft", "Runway")
         launch(second, "VAB/Jumping Flea.craft", "LaunchPad")
         time.sleep(5)
+        second.shot("ground")  # with graphics the buildings must have their levels before that, or the launch pad sinks here
         return [active(game)["id"] for game in games], [vessels(game) for game in games]
 
     def moved(now, start):
