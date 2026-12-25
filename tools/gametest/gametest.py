@@ -8879,9 +8879,10 @@ def typing_and_clicks(games):
 
 
 def upgrade_under_rocket(games):
-    """A upgrades buildings in the space center while B's rocket or kerbal is there. KSP refuses that while it knows of them. An upgrade that comes
-    while B's launch loads does not move the launch pad under the rocket, and the next scenes have the new pad and the rocket on it, also after a
-    warp and after going back to a quicksave. A flight far away hears of an upgrade too. Needs --preset sharedbase."""
+    """A upgrades buildings in the space center while B's rocket or kerbal is there. KSP refuses that while it knows of the rocket, and LMP while
+    B's launch loads: the new launch pad came up through the rocket. B's rocket stands there in one piece, also after a warp and when B left and
+    came back. When it is gone the upgrade works, and the next rocket stands on the new launch pad. A flight in orbit hears of an upgrade too.
+    Needs --preset sharedbase."""
     upgrader, pilot = games
     faults = []
     server.command(f"/setagencyfunds {upgrader.send('agency')['id']} 5000000")
@@ -8894,7 +8895,7 @@ def upgrade_under_rocket(games):
     def upgrade(building, what):
         refused = upgrader.send("upgrade", building)
         time.sleep(3)
-        print(f"     {what}: {'KSP refuses: ' + ' '.join(refused.split()) if refused else 'upgraded'}, {building} {levels(building)}", flush=True)
+        print(f"     {what}: {'refused: ' + ' '.join(refused.split()) if refused else 'upgraded'}, {building} {levels(building)}", flush=True)
         return refused
 
     def rocket_stands(rocket, parts, what, seconds):
@@ -8953,8 +8954,10 @@ def upgrade_under_rocket(games):
     fresh()
 
     pilot.send("launch", "VAB/Jumping Flea.craft", "LaunchPad")
-    if upgrade("LaunchPad", "B's launch loads"):
-        faults.append("the launch pad could not be upgraded, so the rest proves nothing")
+    time.sleep(1)
+    refused = upgrade("LaunchPad", "B's launch loads")
+    if f"Player{pilot.name}" not in (refused or ""):
+        faults.append(f"the launch pad could be upgraded while B's launch loads, or A does not read why not: {refused}")
     pilot.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
     wait("the rocket is on the ground", 60, lambda: not active(pilot)["packed"], pilot)
     rocket, parts = active(pilot)["id"], active(pilot)["parts"]
@@ -8975,6 +8978,11 @@ def upgrade_under_rocket(games):
     print(f"     levels {levels('LaunchPad')}", flush=True)
     fly(pilot, rocket)
     rocket_stands(rocket, parts, "B left and came back", 10)
+    fresh()
+    if upgrade("LaunchPad", "the rocket is gone"):
+        faults.append("the launch pad cannot be upgraded without a rocket on it")
+    launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad")
+    rocket_stands(active(pilot)["id"], active(pilot)["parts"], "the next launch", 5)
     if faults:
         raise AssertionError("; ".join(faults))
 
