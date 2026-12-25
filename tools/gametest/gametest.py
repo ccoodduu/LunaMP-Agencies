@@ -7924,9 +7924,10 @@ def warps_to_the_air(games):
 
 def ready_numbers(games):
     """A takes each ready ship from the page into the VAB. KSP's own numbers say that it has the seats, the delta-v with a margin, something to steer with
-    and its stages in order. In sandbox nothing is missing for it. The craft that was in the VAB is saved before."""
+    and its stages in order, and its file has the same modules as the one that KSP would save. In sandbox nothing is missing for it. The craft that was in the VAB is saved before."""
     player, _ = games
     wrong = []
+    logged = player.log.stat().st_size
 
     def numbers():
         try:
@@ -7954,9 +7955,20 @@ def ready_numbers(games):
         if now["parts"] != file.count("\nPART") or now["unattached"] or now["seats"] != seats or now["speed"] < needs * 1.2 or not now["torque"] or \
                 not now["description"] or (now["chutes"] == 0) != (ship == "Nest"):
             wrong.append((ship, now))
+        ours = {part.split("\n", 1)[0]: re.findall(r"MODULE\n\t\{\n\t\tname = (\w+)", part) for part in file.split("\tpart = ")[1:]}
+        theirs = {part["part"]: part["modules"] for part in player.send("shipmodules")}
+        other = {part.rsplit("_", 1)[0]: (sorted(set(modules) - set(ours.get(part, []))), sorted(set(ours.get(part, [])) - set(modules)))
+                 for part, modules in theirs.items() if ours.get(part) != modules}
+        if other:
+            wrong.append((ship, f"KSP writes other modules (missing here, only here): {other}"))
         if before and not (saved := player.install / "saves/LunaMultiplayer/Ships/VAB" / f"Unfinished {before}.craft").exists():
             wrong.append((ship, f"{saved.name} is not there"))
         before = ship
+    time.sleep(3)
+    with open(player.log, errors="replace") as log:
+        log.seek(logged)
+        if errors := [line.strip() for line in log if re.search(r"^\[EXC|Exception", line)]:
+            wrong.append(errors[:5])
     if wrong:
         raise AssertionError(f"{wrong}")
 

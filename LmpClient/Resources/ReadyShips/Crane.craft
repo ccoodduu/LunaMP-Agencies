@@ -101,6 +101,20 @@ PART
 		name = ModuleRCSFX
 		isEnabled = True
 	}
+	MODULE
+	{
+		name = ModuleInventoryPart
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleTripLogger
+		isEnabled = True
+		Log
+		{
+			flight = 0
+		}
+	}
 }
 PART
 {
@@ -156,6 +170,11 @@ PART
 	MODULE
 	{
 		name = ModuleDragModifier
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleCargoPart
 		isEnabled = True
 	}
 }
@@ -226,6 +245,11 @@ PART
 		name = ModuleLiftingSurface
 		isEnabled = True
 	}
+	MODULE
+	{
+		name = ModuleCargoPart
+		isEnabled = True
+	}
 	RESOURCE
 	{
 		name = Ablator
@@ -294,6 +318,11 @@ PART
 	MODULE
 	{
 		name = ModulePartVariants
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleCargoPart
 		isEnabled = True
 	}
 }
@@ -420,6 +449,11 @@ PART
 		name = ModuleWheelDamage
 		isEnabled = True
 	}
+	MODULE
+	{
+		name = ModuleCargoPart
+		isEnabled = True
+	}
 }
 PART
 {
@@ -486,6 +520,11 @@ PART
 	MODULE
 	{
 		name = ModuleWheelDamage
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleCargoPart
 		isEnabled = True
 	}
 }
@@ -556,6 +595,11 @@ PART
 		name = ModuleWheelDamage
 		isEnabled = True
 	}
+	MODULE
+	{
+		name = ModuleCargoPart
+		isEnabled = True
+	}
 }
 PART
 {
@@ -592,6 +636,11 @@ PART
 	PARTDATA
 	{
 	}
+	MODULE
+	{
+		name = ModuleCargoPart
+		isEnabled = True
+	}
 }
 PART
 {
@@ -627,6 +676,11 @@ PART
 	}
 	PARTDATA
 	{
+	}
+	MODULE
+	{
+		name = ModuleCargoPart
+		isEnabled = True
 	}
 }
 PART
@@ -667,6 +721,11 @@ PART
 	MODULE
 	{
 		name = RetractableLadder
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleCargoPart
 		isEnabled = True
 	}
 }
@@ -713,6 +772,11 @@ PART
 		name = ModuleDeployableSolarPanel
 		isEnabled = True
 	}
+	MODULE
+	{
+		name = ModuleCargoPart
+		isEnabled = True
+	}
 }
 PART
 {
@@ -755,6 +819,11 @@ PART
 	MODULE
 	{
 		name = ModuleDeployableSolarPanel
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleCargoPart
 		isEnabled = True
 	}
 }
@@ -801,6 +870,11 @@ PART
 		name = ModuleDeployableSolarPanel
 		isEnabled = True
 	}
+	MODULE
+	{
+		name = ModuleCargoPart
+		isEnabled = True
+	}
 }
 PART
 {
@@ -845,6 +919,11 @@ PART
 		name = ModuleDeployableSolarPanel
 		isEnabled = True
 	}
+	MODULE
+	{
+		name = ModuleCargoPart
+		isEnabled = True
+	}
 }
 PART
 {
@@ -883,6 +962,11 @@ PART
 	}
 	PARTDATA
 	{
+	}
+	MODULE
+	{
+		name = ModuleCargoPart
+		isEnabled = True
 	}
 }
 PART
@@ -923,6 +1007,11 @@ PART
 	PARTDATA
 	{
 	}
+	MODULE
+	{
+		name = ModuleCargoPart
+		isEnabled = True
+	}
 }
 PART
 {
@@ -962,6 +1051,11 @@ PART
 	PARTDATA
 	{
 	}
+	MODULE
+	{
+		name = ModuleCargoPart
+		isEnabled = True
+	}
 }
 PART
 {
@@ -1000,6 +1094,11 @@ PART
 	}
 	PARTDATA
 	{
+	}
+	MODULE
+	{
+		name = ModuleCargoPart
+		isEnabled = True
 	}
 }
 PART
@@ -1074,6 +1173,11 @@ PART
 		name = FXModuleAnimateThrottle
 		isEnabled = True
 	}
+	MODULE
+	{
+		name = ModuleCargoPart
+		isEnabled = True
+	}
 }
 PART
 {
@@ -1132,6 +1236,11 @@ PART
 		name = ModulePartVariants
 		isEnabled = True
 	}
+	MODULE
+	{
+		name = ModuleCargoPart
+		isEnabled = True
+	}
 }
 PART
 {
@@ -1173,6 +1282,11 @@ PART
 	MODULE
 	{
 		name = ModulePartVariants
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleCargoPart
 		isEnabled = True
 	}
 }
@@ -1306,6 +1420,11 @@ PART
 		name = ModulePartVariants
 		isEnabled = True
 	}
+	MODULE
+	{
+		name = ModuleCargoPart
+		isEnabled = True
+	}
 }
 PART
 {
@@ -1362,6 +1481,11 @@ PART
 	MODULE
 	{
 		name = ModulePartVariants
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleCargoPart
 		isEnabled = True
 	}
 }
@@ -1619,6 +1743,11 @@ PART
 		name = ModuleControlSurface
 		isEnabled = True
 	}
+	MODULE
+	{
+		name = ModuleCargoPart
+		isEnabled = True
+	}
 }
 PART
 {
@@ -1661,6 +1790,11 @@ PART
 	MODULE
 	{
 		name = ModuleControlSurface
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleCargoPart
 		isEnabled = True
 	}
 }
@@ -1707,6 +1841,11 @@ PART
 		name = ModuleControlSurface
 		isEnabled = True
 	}
+	MODULE
+	{
+		name = ModuleCargoPart
+		isEnabled = True
+	}
 }
 PART
 {
@@ -1749,6 +1888,11 @@ PART
 	MODULE
 	{
 		name = ModuleControlSurface
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleCargoPart
 		isEnabled = True
 	}
 }
@@ -1804,6 +1948,11 @@ PART
 		name = ModuleTestSubject
 		isEnabled = True
 	}
+	MODULE
+	{
+		name = ModuleCargoPart
+		isEnabled = True
+	}
 }
 PART
 {
@@ -1855,6 +2004,11 @@ PART
 	MODULE
 	{
 		name = ModuleTestSubject
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleCargoPart
 		isEnabled = True
 	}
 }
@@ -2032,6 +2186,11 @@ PART
 		name = ModulePartVariants
 		isEnabled = True
 	}
+	MODULE
+	{
+		name = ModuleCargoPart
+		isEnabled = True
+	}
 }
 PART
 {
@@ -2077,6 +2236,11 @@ PART
 	MODULE
 	{
 		name = ModulePartVariants
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleCargoPart
 		isEnabled = True
 	}
 }

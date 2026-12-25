@@ -62,3 +62,5 @@ it has passed, and note the result in STATUS.md.
     right, nothing floats or flickers, the frame rate stays, and the ground has the colour of its surroundings. The other group reads whose base it is. Then
     one PC without KK: it parks beside a base and leaves while the other one is near; the craft stands in the ground there until the other one has been at
     the space center, and is whole afterwards.
+27. **Fly along.** One player builds a rocket with two seats and presses *Invite aboard*. The other one comes from the tracking station, then from an own flight, then on foot. Is it
+    always clear what happens and why, also when the answer is no? Are the buttons where one looks for them?

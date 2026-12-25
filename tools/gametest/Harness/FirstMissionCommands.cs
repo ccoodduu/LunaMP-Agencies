@@ -58,6 +58,12 @@ namespace LmpTestHarness
         }
 
         /// <summary>
+        /// The modules that KSP's editor writes into the file of its craft, part by part
+        /// </summary>
+        public static object Modules() => EditorLogic.fetch.ship.SaveShip().GetNodes("PART")
+            .Select(p => new Dictionary<string, object> { ["part"] = p.GetValue("part"), ["modules"] = p.GetNodes("MODULE").Select(m => m.GetValue("name")).ToList() }).ToList();
+
+        /// <summary>
         /// KSP's own numbers of the craft in the editor or of the active vessel
         /// </summary>
         public static object Ship()

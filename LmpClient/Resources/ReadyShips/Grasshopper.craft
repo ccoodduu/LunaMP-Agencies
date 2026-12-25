@@ -96,6 +96,20 @@ PART
 		name = ModulePartVariants
 		isEnabled = True
 	}
+	MODULE
+	{
+		name = ModuleInventoryPart
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleTripLogger
+		isEnabled = True
+		Log
+		{
+			flight = 0
+		}
+	}
 }
 PART
 {
@@ -184,6 +198,20 @@ PART
 		name = ModulePartVariants
 		isEnabled = True
 	}
+	MODULE
+	{
+		name = ModuleInventoryPart
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleTripLogger
+		isEnabled = True
+		Log
+		{
+			flight = 0
+		}
+	}
 }
 PART
 {
@@ -239,6 +267,11 @@ PART
 	MODULE
 	{
 		name = ModuleDragModifier
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleCargoPart
 		isEnabled = True
 	}
 }
@@ -366,6 +399,11 @@ PART
 		name = ModuleLiftingSurface
 		isEnabled = True
 	}
+	MODULE
+	{
+		name = ModuleCargoPart
+		isEnabled = True
+	}
 }
 PART
 {
@@ -408,6 +446,11 @@ PART
 	MODULE
 	{
 		name = ModuleLiftingSurface
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleCargoPart
 		isEnabled = True
 	}
 }
@@ -454,6 +497,11 @@ PART
 		name = ModuleLiftingSurface
 		isEnabled = True
 	}
+	MODULE
+	{
+		name = ModuleCargoPart
+		isEnabled = True
+	}
 }
 PART
 {
@@ -496,6 +544,11 @@ PART
 	MODULE
 	{
 		name = ModuleLiftingSurface
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleCargoPart
 		isEnabled = True
 	}
 }

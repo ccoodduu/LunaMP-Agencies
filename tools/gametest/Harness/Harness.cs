@@ -221,6 +221,7 @@ namespace LmpTestHarness
             _verbs["missions"] = _ => FirstMissionCommands.State();
             _verbs["mission"] = FirstMissionCommands.Run;
             _verbs["shipnumbers"] = _ => FirstMissionCommands.Ship();
+            _verbs["shipmodules"] = _ => FirstMissionCommands.Modules();
             _verbs["autopilot"] = Autopilot.Run;
             _verbs["flown"] = _ => Autopilot.State();
             _verbs["flights"] = _ => MissionCommands.Flights();

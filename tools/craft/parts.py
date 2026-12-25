@@ -55,6 +55,14 @@ class Part:
         return next((m for m in self.modules if value(m, "name") in names), None)
 
     @property
+    def saved_modules(self):
+        """What KSP's editor writes a node for: every module. A part with an inventory is no cargo itself, and one that makes a vessel keeps a log of its trips."""
+        names = [value(m, "name") for m in self.modules]
+        if "ModuleInventoryPart" in names:
+            names = [name for name in names if name != "ModuleCargoPart"]
+        return names + ["ModuleTripLogger"] * (value(self.config, "vesselType", "Debris") not in ("Debris", "SpaceObject", "Unknown"))
+
+    @property
     def wet(self):
         return self.mass + sum(DENSITY.get(name, 0) * amount for name, amount in self.resources.items())
 
@@ -70,8 +78,3 @@ class Part:
 
 def load(ksp):
     return {part.name: part for path in (Path(ksp) / "GameData/Squad/Parts").rglob("*.cfg") for part in map(Part, nodes(read(path), "PART"))}
-
-
-def saved_modules(ksp):
-    """The modules that KSP's own craft have a node for."""
-    return {value(module, "name") for path in Path(ksp).glob("Ships/*/*.craft") for part in nodes(read(path), "PART") for module in nodes(part, "MODULE")}
