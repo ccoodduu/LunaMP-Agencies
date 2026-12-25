@@ -94,7 +94,8 @@ class View:
             v["situation"] in STANDS and kit.meters(v, {"lat": lat, "lon": lon}) < 90 for v in self.play.world["vessels"].values() for lat, lon in places)]
 
     def at_leisure(self):
-        return sum(state == "Available" for state in self.kerbals.values())
+        """Kerbals at home, without a whole crew for each player who leaves in the same step."""
+        return max(0, sum(state == "Available" for state in self.kerbals.values()) - 3 * self.play.leaving)
 
     def near(self, meters, condition=lambda v: True):
         """The vessels on the ground this close to the own one."""
@@ -833,7 +834,7 @@ class Play:
         self.saved, self.launched = None, {}  # the world at the last quicksave, and before the launch of a vessel
         self.logs, self.exceptions, self.known, self.known_exceptions = {}, {}, set(), set()
         self.world, self.seen, self.views = {"vessels": {}}, {}, {}
-        self.saved_at, self.bubble = 0, False
+        self.saved_at, self.bubble, self.leaving = 0, False, 0
         self.careers = {}  # of each agency, as a game of it knew it last
         self.taken_sites, self.number, self.dice = [], 0, random.Random(0)
         self.memory, self.trace, self.slowest = {}, [], []
@@ -1139,7 +1140,7 @@ class Play:
 
     def choose(self, dice):
         """The moves of the next step: one of a player, or one of each at the same time."""
-        self.taken_sites = []
+        self.taken_sites, self.leaving = [], 0
         chosen, needed, upset = [], set(), set()
         together = dice.random() < 0.5
         for name in dice.sample(sorted(self.games), len(self.games)):
@@ -1166,6 +1167,7 @@ class Play:
             needed, upset = needed | needs, upset | upsets
             if what in ("launch", "rollout"):
                 self.taken_sites.append(args[1] if what == "launch" else "LaunchPad")
+            self.leaving += what in ("launch", "rollout", "walk")
             chosen.append(".".join([name, what, *map(str, args)]))
             if MOVES[what].joint or not together:
                 break

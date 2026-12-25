@@ -7549,6 +7549,25 @@ def news_of_crew(games):
     wait(f"{kerbal} is at home for all", 20, lambda: set(states()) == {"Available"})
 
 
+def news_in_order(games):
+    """A tells a lot of news about one kerbal at once, and B and the server hear it in the same order. When a kerbal leaves a craft, KSP makes
+    it available and then assigned again. Sometimes B heard that the other way round, and the kerbal outside was at home in B's game."""
+    a, b = games
+    kerbal, count = "Bill Kerman", 500
+    b.send("hearnews", kerbal)
+    a.send("tellnews", kerbal, count)
+    wait("B hears everything", 30, lambda: len(b.send("hearnews")) >= count, b)
+    heard = [int(number) for number in b.send("hearnews")]
+    late = sum(number < before for before, number in zip(heard, heard[1:]))
+    agency = a.send("agency")["id"]
+    folder = next((f for f in (server.data / "Universe/Agencies").glob("*/Kerbals") if f.parent.name.replace("-", "") == agency.replace("-", "")),
+                  server.data / "Universe/Kerbals")
+    stored = int(float(re.search(r"^\s*brave = (\S+)", (folder / f"{kerbal}.txt").read_text(), re.M)[1]))
+    print(f"     B heard {len(heard)} news, {late} of them after a newer one. The last one is {heard[-1]} for B and {stored} for the server")
+    if late or heard[-1] != count or stored != count:
+        raise AssertionError(f"{late} news came after a newer one, and the last one is {heard[-1]} and {stored} instead of {count}")
+
+
 @in_new_universe
 def career_lasts(games):
     """In one shared career A upgrades all buildings and begins a strategy, B researches something and gives back the part of a contract, and B's
@@ -7659,7 +7678,7 @@ SCENARIOS = {f.__name__: f for f in (
     mission_control, build_together, build_large, own_sites, pad_in_use, pad_is_free_again, host_updates, voice, voice_aboard, voice_agencies, hatch,
     three_hatch, experiments, board_docked, board_docked_to, board_refused, board_dropped, roles, revert_to_editor,
     revert_to_launch, revert_beside, revert_with_tooling, doors, buildings, buildings_unpaid, leave_buildings, while_in_vab,
-    stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, career_lasts, random_play, random_three, random_career)}
+    stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, news_in_order, career_lasts, random_play, random_three, random_career)}
 
 
 def scenario(name):

@@ -18,6 +18,38 @@ namespace LmpTestHarness
         /// <summary>Scenarios that begin after others send kerbals home whose vessel an admin removed. Here nobody may be left over.</summary>
         internal static bool CrewIsNotSentHome;
 
+        private static readonly List<float> Heard = new List<float>();
+        private static string _hearsOf;
+
+        /// <summary>From now on this game remembers in which order the news about a kerbal arrive. Without a name it answers that.</summary>
+        internal static object HearNews(string[] args)
+        {
+            if (args.Length == 0) return Heard;
+            Heard.Clear();
+            return _hearsOf = args[0];
+        }
+
+        /// <summary>So much news about a kerbal at once. Its courage is the number.</summary>
+        internal static object TellNews(string[] args)
+        {
+            var kerbal = HighLogic.CurrentGame.CrewRoster[args[0]];
+            for (var i = 1; i <= int.Parse(args[1]); i++)
+            {
+                kerbal.courage = i;
+                KerbalSystem.Singleton.MessageSender.SendKerbal(kerbal);
+            }
+            return null;
+        }
+
+        [HarmonyPatch(typeof(KerbalSystem), "LoadKerbal")]
+        private static class HearingNews
+        {
+            private static void Prefix(ConfigNode crewNode)
+            {
+                if (crewNode.GetValue("name") == _hearsOf) Heard.Add(float.Parse(crewNode.GetValue("brave"), System.Globalization.CultureInfo.InvariantCulture));
+            }
+        }
+
         private static bool _leavesWithNews;
 
         /// <summary>This game goes to the space center in the moment when it would read the next news about a kerbal: the old scene still runs, but its game is saved.</summary>
