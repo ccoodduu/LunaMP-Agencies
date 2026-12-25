@@ -32,7 +32,7 @@ Seven craft, made by us from stock parts without a DLC, with seats for two. KSP'
 
 | Ship | For | Tons, parts | m/s, and more than needed | Science for the technologies |
 |---|---|---|---|---|
-| Grasshopper | hop | 3.5, 10 | 590, 9 km high | 20 |
+| Grasshopper | hop | 3.5, 10 | 590, 6 km high | 20 |
 | Skylark | space | 9.4, 16 | 2390, 36 % | 45 |
 | Swift | orbit, walk in space | 17.4, 24 | 4300, 25 % | 108 |
 | Gannet | docking, visits to the station | 36.2, 35 | 5340, 41 % | 468 |

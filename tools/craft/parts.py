@@ -56,11 +56,8 @@ class Part:
 
     @property
     def saved_modules(self):
-        """What KSP's editor writes a node for: every module. A part with an inventory is no cargo itself, and one that makes a vessel keeps a log of its trips."""
-        names = [value(m, "name") for m in self.modules]
-        if "ModuleInventoryPart" in names:
-            names = [name for name in names if name != "ModuleCargoPart"]
-        return names + ["ModuleTripLogger"] * (value(self.config, "vesselType", "Debris") not in ("Debris", "SpaceObject", "Unknown"))
+        """What KSP's editor writes a node for: every module. A part that makes a vessel keeps a log of its trips too."""
+        return [value(m, "name") for m in self.modules] + ["ModuleTripLogger"] * (value(self.config, "vesselType", "Debris") not in ("Debris", "SpaceObject", "Unknown"))
 
     @property
     def wet(self):

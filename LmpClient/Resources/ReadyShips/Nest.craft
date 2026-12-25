@@ -98,6 +98,11 @@ PART
 	}
 	MODULE
 	{
+		name = ModuleCargoPart
+		isEnabled = True
+	}
+	MODULE
+	{
 		name = ModuleInventoryPart
 		isEnabled = True
 	}
@@ -216,6 +221,11 @@ PART
 	}
 	MODULE
 	{
+		name = ModuleCargoPart
+		isEnabled = True
+	}
+	MODULE
+	{
 		name = ModuleInventoryPart
 		isEnabled = True
 	}
@@ -284,6 +294,11 @@ PART
 	MODULE
 	{
 		name = ModuleColorChanger
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleCargoPart
 		isEnabled = True
 	}
 	MODULE

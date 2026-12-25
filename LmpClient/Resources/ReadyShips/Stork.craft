@@ -96,6 +96,11 @@ PART
 	}
 	MODULE
 	{
+		name = ModuleCargoPart
+		isEnabled = True
+	}
+	MODULE
+	{
 		name = ModuleInventoryPart
 		isEnabled = True
 	}
@@ -218,6 +223,11 @@ PART
 	MODULE
 	{
 		name = ModulePartVariants
+		isEnabled = True
+	}
+	MODULE
+	{
+		name = ModuleCargoPart
 		isEnabled = True
 	}
 	MODULE
