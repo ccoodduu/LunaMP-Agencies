@@ -730,6 +730,34 @@ def outdated(mine, theirs, seconds):
         clip == same and start <= at + took - seconds <= start + length for start, same, length in mine)]
 
 
+def jump_spots(games):
+    owner = games[0]
+    launch(owner, "VAB/Jumping Flea.craft", "LaunchPad")
+    rocket = active(owner)["id"]
+    kerbal = owner.send("eva")
+    time.sleep(3)
+    stand_up(owner, kerbal, 6)
+    spots = [(2.32, 0.44), (2.32, 0.44), (2.32, 0.0), (2.0, 0.44), (2.6, 0.44), (3.0, 0.4), (1.7, 0.3), (6, 0), (-2.32, 0.44), (0.4, 2.3), (0.4, -2.3), (4, 4)]
+
+    def jump(when, north, east):
+        owner.send("stand", north, east, rocket)
+        time.sleep(2.5)
+        before = see(owner, kerbal)
+        owner.send("hold", "EVA_Jump", 0.1)
+        time.sleep(4)
+        after = see(owner, kerbal)
+        print(f"     {when} {north} {east}: {before['eva']['state']} -> {after['eva']['state']}, {after['situation'] if 'situation' in after else ''}", flush=True)
+        return not (after["eva"]["state"] or "").startswith("Idle (Grounded)")
+
+    stuck = [spot for spot in spots if jump("with server", *spot)]
+    print("     stuck:", stuck, flush=True)
+    server.stop()
+    time.sleep(5)
+    print("     lmp:", owner.send("status")["lmp"], flush=True)
+    for spot in (stuck or spots[:3]) * 2:
+        jump("without server", *spot)
+
+
 def evamoves(games):
     """A's kerbal does what a kerbal can do at a launch pad. B's kerbal stands on the road to the pad and sees the same.
     Then B takes over the kerbal, and A sees it walk."""
@@ -7638,6 +7666,7 @@ def random_three(games, what="1-25"):
 
 
 SCENARIOS = {f.__name__: f for f in (
+    jump_spots,
     connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, claw_slow_line, claw_and_hang, dock_slow_line,
     hang_beside, watch_beside, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
     seat_and_gone, action_groups, aboard, copilot, board, split, delay, repack, walk_unpaid, gestures, rover, paid_seat, at_once,
