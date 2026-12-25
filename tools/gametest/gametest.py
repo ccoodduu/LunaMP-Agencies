@@ -7864,6 +7864,23 @@ def first_walk(games):
         ticked(games, "Walk", "BothOnFoot", "DriveTogether")
 
 
+def mission_pages(games):
+    """The page of the missions in both languages, each mission opened, in a young career. Needs --screenshots B --preset sharedbase."""
+    first, second = games
+    forget_missions(games)
+    first.send("mission", "set", "Hop", 0, "true")
+    ticked(games, "Hop", "LaunchTogether")
+    for ship, missing in second.send("missions")["missing"].items():
+        print(f"     {ship}: {missing}")
+    for mission in second.send("missions")["steps"]:
+        print(f"     {mission}: {' | '.join(second.send('mission', 'how', mission))}", flush=True)
+        second.send("mission", "open", mission)
+        in_both_languages(second, f"mission_{mission.lower()}", "Logbook.LogbookWindow", close=False)
+    second.send("openwindow", "Logbook.LogbookWindow", "false")
+    second.send("language", "load", "English")
+    forget_missions(games)
+
+
 def fly_along_apart(games):
     """Two agencies: B can watch the flight of A as from the tracking station, but is no kerbal, gets no invitation, and changes nothing aboard. Needs
     --preset bases."""
@@ -8345,7 +8362,7 @@ SCENARIOS = {f.__name__: f for f in (
     revert_to_launch, revert_beside, revert_with_tooling, doors, buildings, buildings_unpaid, leave_buildings, while_in_vab,
     stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, career_lasts, random_play, random_three,
     fly_along, fly_along_home, come_aboard, three_fly_along, fly_along_apart, build_and_fly, fly_along_waits, fly_along_left, three_watch,
-    ready_numbers, ready_lift, first_walk, first_missions, first_mistakes, first_orbit, first_station, first_mun, first_mun_landing)}
+    ready_numbers, ready_lift, first_walk, first_missions, first_mistakes, first_orbit, first_station, first_mun, first_mun_landing, mission_pages)}
 
 
 def scenario(name):

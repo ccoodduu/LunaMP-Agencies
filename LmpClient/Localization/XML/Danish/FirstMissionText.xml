@@ -27,7 +27,7 @@
   <Hop>Det første hop</Hop>
   <HopWhat>Jeres første flyvetur sammen: op med en raket og ned i faldskærm.</HopWhat>
   <HopWho>Den ene flyver. Den anden læser højden og farten højt.</HopWho>
-  <LaunchTogether>Let med begge om bord</LaunchTogether>
+  <LaunchTogether>Start med begge om bord</LaunchTogether>
   <LaunchTogetherHow>Den ene tager det færdige skib og trykker Launch. Den anden trykker "Flyv med" ved siden af den førstes navn i vinduet LunaMultiplayer. Når I begge er om bord, så tryk {1}, der holder skibet lige (SAS), og derefter {0}.</LaunchTogetherHow>
   <High>5 km op</High>
   <HighHow>Raketten brænder i cirka ni sekunder. Bagefter flyver I videre af jer selv. Hold øje med højden øverst på skærmen.</HighHow>
@@ -44,7 +44,7 @@
   <OrbitWhat>I et kredsløb flyver I rundt om Kerbin igen og igen uden motor. Alle længere rejser begynder dér.</OrbitWhat>
   <OrbitWho>Den ene flyver. Den anden læser Ap og Pe højt fra kortet, det højeste og det laveste punkt.</OrbitWho>
   <OrbitTogether>I kredsløb med begge om bord</OrbitTogether>
-  <OrbitTogetherHow>Let som før. Fra 1 km læner I jer mod øst med {5}, halvvejs ved 10 km og næsten vandret ved 40 km. Når en motor er tom, så tryk {0}. Stop med {3}, når Ap siger 80 km. Lige før I er deroppe, så peg mod horisonten i øst og tryk {2}, til Pe også siger 70 km.</OrbitTogetherHow>
+  <OrbitTogetherHow>Start som før. Fra 1 km læner I jer mod øst med {5}, halvvejs ved 10 km og næsten vandret ved 40 km. Når en motor er tom, så tryk {0}. Stop med {3}, når Ap siger 80 km. Lige før I er deroppe, så peg mod horisonten i øst og tryk {2}, til Pe også siger 70 km.</OrbitTogetherHow>
   <OrbitHome>Vend skibet, så motoren peger dén vej, I flyver, og brems, til Pe siger 30 km. Tryk {0}, så tanken falder af, og vend varmeskjoldet fremad. Når I er langsommere end 250 m/s, så tryk {0} for at åbne faldskærmene, og Recover Vessel når I er landet.</OrbitHome>
   <SpaceWalk>En rumvandring</SpaceWalk>
   <SpaceWalkWhat>En af jer går udenfor og svæver ved siden af skibet, højt over Kerbin.</SpaceWalkWhat>
@@ -91,7 +91,7 @@
   <WalkOnMunHow>Klik på stigen med højre museknap og tryk Extend Ladder. Tryk så EVA ved billedet af jeres kerbal. {6} tænder jetpacken.</WalkOnMunHow>
   <FlagOnMun>Plant et flag</FlagOnMun>
   <FlagOnMunHow>Stå stille, klik på jeres egen kerbal med højre museknap og tryk Plant Flag.</FlagOnMunHow>
-  <MunLandingHome>Gå ind med {8}. Let, læn jer mod øst og flyv op i et kredsløb, og så hjem som efter turen rundt om Mun.</MunLandingHome>
+  <MunLandingHome>Gå ind med {8}. Start, læn jer mod øst og flyv op i et kredsløb, og så hjem som efter turen rundt om Mun.</MunLandingHome>
   <ComeHome>Godt hjem</ComeHome>
   <GrasshopperAbout>To kapsler, en raket og tre faldskærme. Det flyver nogle kilometer op og kommer blødt ned.</GrasshopperAbout>
   <SkylarkAbout>To kapsler med varmeskjold og én motor, der kan slukkes. Det når rummet og har brændstof til overs.</SkylarkAbout>

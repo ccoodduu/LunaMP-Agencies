@@ -111,7 +111,7 @@ def stork(craft):
 def crane(craft):
     pod = craft.root("mk1-3pod")
     pod.on("top", "parachuteLarge", "bottom", 0)
-    pod.around("parachuteRadial", 2, 0.0, 0.85, 45, 0, 25)
+    pod.around("parachuteRadial", 2, 0.6, 0.87, 45, 0, 30)
     shield = pod.under("HeatShield2")
     shield.fuel = {"Ablator": 200.0}
     decoupler = shield.under("Decoupler.2", 1)
