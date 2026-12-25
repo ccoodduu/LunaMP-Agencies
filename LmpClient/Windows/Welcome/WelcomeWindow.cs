@@ -52,12 +52,12 @@ namespace LmpClient.Windows.Welcome
             GUI.DragWindow(MoveRect);
             DrawGroup();
             GUILayout.Label(Text.Who, _text);
-            GUILayout.Label(string.Format(Text.Walk, GameSettings.EVA_Use.name), _text);
+            GUILayout.Label(string.Format(Text.Walk, KeyNames.Of(GameSettings.EVA_Use)), _text);
             GUILayout.Label(Text.Build, _text);
-            GUILayout.Label(string.Format(Text.Warp, GameSettings.TIME_WARP_INCREASE.name, GameSettings.TIME_WARP_DECREASE.name), _text);
+            GUILayout.Label(string.Format(Text.Warp, KeyNames.Of(GameSettings.TIME_WARP_INCREASE), KeyNames.Of(GameSettings.TIME_WARP_DECREASE)), _text);
             GUILayout.Label(string.Format(Text.Answer, AnswerKeys.Yes, AnswerKeys.No), _text);
-            GUILayout.Label(string.Format(Text.Save, GameSettings.QUICKSAVE.name, GameSettings.QUICKLOAD.name), _text);
-            GUILayout.Label(string.Format(Text.Talk, VoiceSystem.Key), _text);
+            GUILayout.Label(string.Format(Text.Save, KeyNames.Of(GameSettings.QUICKSAVE), KeyNames.Of(GameSettings.QUICKLOAD)), _text);
+            GUILayout.Label(string.Format(Text.Talk, KeyNames.Of(VoiceSystem.Key)), _text);
             GUILayout.Label(Text.Again, _text);
             if (GUILayout.Button(Text.Start)) Display = false;
             GUILayout.EndVertical();

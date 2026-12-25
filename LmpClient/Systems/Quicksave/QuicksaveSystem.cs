@@ -92,7 +92,7 @@ namespace LmpClient.Systems.Quicksave
             if (GameSettings.QUICKLOAD.GetKeyDown())
             {
                 _pressedAt = Time.realtimeSinceStartup;
-                Show(string.Format(Text.HoldKey, GameSettings.QUICKLOAD.name), HoldSeconds);
+                Show(string.Format(Text.HoldKey, KeyNames.Of(GameSettings.QUICKLOAD)), HoldSeconds);
             }
 
             if (!GameSettings.QUICKLOAD.GetKey()) _pressedAt = null;
@@ -142,7 +142,7 @@ namespace LmpClient.Systems.Quicksave
             switch (state.Notice)
             {
                 case QuicksaveNotice.Saved:
-                    Show(string.Format(players == Me ? Text.YouSaved : Text.Saved, players, GameSettings.QUICKLOAD.name), 5);
+                    Show(string.Format(players == Me ? Text.YouSaved : Text.Saved, players, KeyNames.Of(GameSettings.QUICKLOAD)), 5);
                     break;
                 case QuicksaveNotice.NotSaved:
                     Show(Text.NotSaved, 5);
@@ -151,7 +151,7 @@ namespace LmpClient.Systems.Quicksave
                     Show(Text.TooSoon, 3);
                     break;
                 case QuicksaveNotice.NoQuicksave:
-                    Show(string.Format(Text.NoQuicksave, GameSettings.QUICKSAVE.name), 5);
+                    Show(string.Format(Text.NoQuicksave, KeyNames.Of(GameSettings.QUICKSAVE)), 5);
                     break;
                 case QuicksaveNotice.Declined:
                     Show(string.Format(Text.Declined, players), 5);

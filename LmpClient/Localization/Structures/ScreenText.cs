@@ -43,5 +43,7 @@
         public string VesselNotShown { get; set; } = "\"{0}\" is not shown here, because you do not have its part {1}.";
         public string ResourceMissing { get; set; } = "\"{0}\" has a resource that you do not have: {1}.";
         public string NoCheats { get; set; } = "Cheats are off on this server.";
+        public string LeftKey { get; set; } = "left {0}";
+        public string RightKey { get; set; } = "right {0}";
     }
 }

@@ -1,4 +1,5 @@
 ﻿using HarmonyLib;
+using LmpClient.Base;
 using LmpClient.Localization;
 using LmpCommon.Enums;
 
@@ -18,7 +19,7 @@ namespace LmpClient.Harmony
         {
             if (MainSystem.NetworkState < ClientState.Connected) return true;
 
-            LunaScreenMsg.PostScreenMessage(string.Format(LocalizationContainer.ScreenText.CannotLoadGames, GameSettings.QUICKSAVE.name, GameSettings.QUICKLOAD.name), 8f, ScreenMessageStyle.UPPER_CENTER);
+            LunaScreenMsg.PostScreenMessage(string.Format(LocalizationContainer.ScreenText.CannotLoadGames, KeyNames.Of(GameSettings.QUICKSAVE), KeyNames.Of(GameSettings.QUICKLOAD)), 8f, ScreenMessageStyle.UPPER_CENTER);
 
             return false;
         }

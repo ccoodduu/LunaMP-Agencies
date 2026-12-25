@@ -103,7 +103,7 @@ namespace LmpClient.Windows.Voice
             Set((int)Settings.VoiceMode, GUILayout.Toolbar((int)Settings.VoiceMode, new[] { Text.HoldKey, Text.OpenMicrophone }), v => Settings.VoiceMode = (VoiceMode)v);
             if (Settings.VoiceMode == VoiceMode.HoldKey)
             {
-                if (GUILayout.Button(_choosesKey ? Text.PressKey : string.Format(Text.Key, VoiceSystem.Key))) _choosesKey = !_choosesKey;
+                if (GUILayout.Button(_choosesKey ? Text.PressKey : string.Format(Text.Key, KeyNames.Of(VoiceSystem.Key)))) _choosesKey = !_choosesKey;
             }
             else
             {
