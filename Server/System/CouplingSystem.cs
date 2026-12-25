@@ -57,6 +57,8 @@ namespace Server.System
         /// </summary>
         private static readonly ConcurrentDictionary<Guid, ClientStructure> SplitOff = new ConcurrentDictionary<Guid, ClientStructure>();
 
+        private static readonly ConcurrentDictionary<Guid, byte> OlderThanSplit = new ConcurrentDictionary<Guid, byte>();
+
         /// <summary>
         /// This vessel is part of another one, which has not arrived yet
         /// </summary>
@@ -87,7 +89,8 @@ namespace Server.System
             Recent[begun.Weak] = begun;
 
             // One of the players may have sent the merged vessel before the other one's message came.
-            foreach (var vessel in VesselStoreSystem.CurrentVessels.Where(v => v.Key == data.VesselId)) VesselStored(vessel.Key, vessel.Value);
+            if (!OlderThanSplit.ContainsKey(data.VesselId))
+                foreach (var vessel in VesselStoreSystem.CurrentVessels.Where(v => v.Key == data.VesselId)) VesselStored(vessel.Key, vessel.Value);
             if (Open.TryGetValue(data.CoupledVesselId, out var coupling)) Task.Run(() => WaitForMergedVessel(coupling));
         }
 
@@ -113,6 +116,7 @@ namespace Server.System
         /// </summary>
         public static void VesselSplit(ClientStructure client, Guid vesselId, Guid newVesselId)
         {
+            OlderThanSplit[vesselId] = 0;
             if (!VesselStoreSystem.VesselExists(newVesselId)) SplitOff[newVesselId] = client;
             foreach (var coupling in Recent.Values.Where(c => c.Dominant == vesselId)) coupling.HasSplit = true;
             Open.TryRemove(newVesselId, out _);
@@ -166,10 +170,12 @@ namespace Server.System
         public static void VesselStored(Guid vesselId, Vessel.Classes.Vessel vessel)
         {
             SplitOff.TryRemove(vesselId, out _);
+            OlderThanSplit.TryRemove(vesselId, out _);
             if (Open.IsEmpty) return;
             foreach (var coupling in Open.Values.Where(c => c.Weak != vesselId && AgencyVesselMap.PartIds(vessel).Contains(c.WeakPart)))
             {
                 if (!Open.TryRemove(coupling.Weak, out _)) continue;
+                if (vesselId != coupling.Dominant) coupling.HasSplit = true;
                 if (coupling.Merged == null) MergedVesselCame(coupling, vessel.ToString());
 
                 LunaLog.Debug($"Removing weak coupled vessel {coupling.Weak}");
