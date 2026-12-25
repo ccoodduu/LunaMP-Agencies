@@ -8442,6 +8442,62 @@ def news_of_crew(games):
     wait(f"{kerbal} is at home for all", 20, lambda: set(states()) == {"Available"})
 
 
+@in_new_universe
+def outside_alone(games):
+    """A climbs out on the launch pad while B is in the space center. B's game does not know yet who has the kerbal, and thinks for a moment
+    that it is below the ground. Only A's game knows where it really is, but B's destroyed the kerbal and reported it as dead to everybody.
+    Then B says so on purpose, and the kerbal is alive for all as soon as it is aboard again. At last nobody flies: the craft stays although B's
+    game thinks the same of it, until B opens the tracking station and so gets its lock."""
+    a, b = games
+    crew = launch(a, "VAB/Space Station Core.craft", "LaunchPad")
+    station, kerbal, agency = active(a)["id"], crew[0], a.send("agency")["id"]
+    to_space_center(b)
+    time.sleep(3)
+
+    def states(name=kerbal):
+        return [server.kerbals(agency)[name]] + [game.send("agency")["kerbals"].get(name) for game in games]
+
+    def there(vessel):
+        return [vessel in game.send("world")["vessels"] for game in games]
+
+    b.send("latelocks", 10)
+    try:
+        outside = a.send("eva", kerbal)
+        wait("B has the kerbal", 10, lambda: outside in b.send("world")["vessels"], b)
+        locks = b.send("belowground", outside)
+    finally:
+        time.sleep(12)
+        b.send("latelocks", 0)
+    print(f"     B knew these locks: {locks}. {kerbal} is {states()} for the server, A and B, and {there(outside)} there for A and B")
+    if locks:
+        raise AssertionError("B knew who has the kerbal, so this proves nothing")
+    if set(states()) != {"Assigned"} or not all(there(outside)):
+        raise AssertionError(f"{kerbal} stands outside and is {states()} for the server, A and B, there for A and B: {there(outside)}")
+
+    b.send("saydead", kerbal)
+    wait("the server believes it", 10, lambda: states()[0] == "Dead")
+    a.send("stand", 6, 0, station)
+    time.sleep(1)
+    a.send("board", station)
+    wait("the kerbal is aboard", 30, lambda: active(a)["id"] == station, a)
+    try:
+        wait("the kerbal is alive for all", 20, lambda: set(states()) == {"Assigned"})
+    except TimeoutError as error:
+        raise TimeoutError(f"{error}: {states()}") from None
+
+    to_space_center(a)
+    time.sleep(3)
+    locks = b.send("belowground", station)
+    time.sleep(5)
+    print(f"     nobody flies, locks {locks}: the craft is {there(station)} there for A and B, its crew {[states(name) for name in crew]}")
+    if locks or not all(there(station)) or any(set(states(name)) != {"Assigned"} for name in crew):
+        raise AssertionError("a craft that nobody flies is gone, or somebody still had its lock")
+    to_tracking_station(b)
+    wait("B has the lock of the craft", 20, lambda: any(lock.startswith(f"UnloadedUpdate - {station}") for lock in b.send("world")["locks"]), b)
+    b.send("belowground", station)
+    wait("the craft is gone for all, and its crew dead", 20, lambda: not any(there(station)) and {state for name in crew for state in states(name)} == {"Dead"})
+
+
 def news_in_order(games):
     """A tells a lot of news about one kerbal at once, and B and the server hear it in the same order. Then A sends 100
     versions of a craft at once. They leave in that order, and B and the server have the last one. When a kerbal leaves a craft, KSP makes it available and then
@@ -8588,7 +8644,7 @@ SCENARIOS = {f.__name__: f for f in (
     mission_control, build_together, build_large, own_sites, pad_in_use, pad_is_free_again, host_updates, voice, voice_aboard, voice_agencies, hatch,
     three_hatch, experiments, board_docked, board_docked_to, board_refused, board_dropped, roles, revert_to_editor,
     revert_to_launch, revert_beside, revert_with_tooling, doors, buildings, buildings_unpaid, leave_buildings, while_in_vab,
-    stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, news_in_order, career_lasts, random_play,
+    stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, outside_alone, news_in_order, career_lasts, random_play,
     random_three, random_career, kk_ground, kk_base, kk_parked, kk_pad_in_use, kk_missing, kk_career, kk_own_base, kk_edited,
     typing_and_clicks, other_mods, speed_alone, speed_station, speed_ground, speed_three, speed_hundred, speed_voice, speed_windows, garbage,
     ladder_end)}

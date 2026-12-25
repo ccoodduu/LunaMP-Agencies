@@ -6,6 +6,7 @@ using LmpClient.Network;
 using LmpClient.Systems.KerbalSys;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.TimeSync;
+using LmpClient.Systems.VesselPositionSys;
 using LmpClient.Systems.VesselProtoSys;
 using LmpCommon.Message.Data.Vessel;
 using LmpCommon.Message.Interface;
@@ -83,6 +84,37 @@ namespace LmpTestHarness
             {
                 if (crewNode.GetValue("name") == _hearsOf) Heard.Add(float.Parse(crewNode.GetValue("brave"), System.Globalization.CultureInfo.InvariantCulture));
             }
+        }
+
+        /// <summary>KSP only says that a vessel crashed, not where it thought that vessel and ground were.</summary>
+        [HarmonyPatch(typeof(Vessel), nameof(Vessel.MurderCrew))]
+        private static class Destroyed
+        {
+            private static void Prefix(Vessel __instance) => Debug.Log($"[Harness]: KSP destroys {__instance.vesselName} {__instance.id}, {__instance.situation}, " +
+                $"landed {__instance.Landed}, loaded {__instance.loaded}, packed {__instance.packed}, altitude {__instance.altitude:0.00}, ground {__instance.terrainAltitude:0.00}, " +
+                $"above it {__instance.heightFromTerrain:0.00}, orbit {__instance.orbit.altitude:0.00} {__instance.orbitDriver.updateMode}, " +
+                $"locks {string.Join(", ", LockSystem.LockQuery.GetAllLocks().Where(l => l.VesselId == __instance.id).Select(l => $"{l.Type} {l.PlayerName}"))}");
+        }
+
+        /// <summary>For a moment KSP thinks that this vessel is below the ground, and looks whether it has crashed.</summary>
+        internal static object BelowGround(string[] args)
+        {
+            var vessel = FlightGlobals.FindVessel(new Guid(args[0]));
+            VesselPositionSystem.Singleton.RemoveVessel(vessel.id); // before the first position arrives
+            vessel.Landed = vessel.Splashed = false;
+            vessel.terrainAltitude = vessel.altitude + 10;
+            var locks = LockSystem.LockQuery.GetAllLocks().Where(l => l.VesselId == vessel.id).Select(l => l.ToString()).ToList();
+            vessel.CheckKill();
+            return locks;
+        }
+
+        /// <summary>This game says to everybody that a kerbal is dead, as it did by mistake.</summary>
+        internal static object SayDead(string[] args)
+        {
+            var kerbal = HighLogic.CurrentGame.CrewRoster[args[0]];
+            KerbalSystem.Singleton.SetKerbalStatusWithoutTriggeringEvent(kerbal, ProtoCrewMember.RosterStatus.Dead);
+            KerbalSystem.Singleton.MessageSender.SendKerbal(kerbal);
+            return null;
         }
 
         private static bool _leavesWithNews;
