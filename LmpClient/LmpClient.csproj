@@ -610,6 +610,9 @@
     <Compile Include="Base\StyleLibrary.cs" />
     <Compile Include="Base\SubSystem.cs" />
     <Compile Include="Base\SystemBase.cs" />
+    <Compile Include="Base\ClickShield.cs" />
+    <Compile Include="Base\OpenWindows.cs" />
+    <Compile Include="Base\TextInput.cs" />
     <Compile Include="Base\Window.cs" />
     <Compile Include="Base\SystemWindow.cs" />
     <Compile Include="Base\WindowLock.cs" />

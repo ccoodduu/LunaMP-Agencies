@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Linq;
+using LmpClient.Base;
 using LmpClient.Localization;
 using LmpClient.Localization.Structures;
 using LmpClient.Systems.Agency;
@@ -183,7 +184,7 @@ namespace LmpClient.Windows.Agency
                 return;
             }
             GUILayout.Label(TradeText.ChooseBuyer, tradeHeading);
-            tradeSearch = GUILayout.TextField(tradeSearch, 80);
+            tradeSearch = TextInput.Field(tradeSearch, 80);
             tradeBuyerScroll = GUILayout.BeginScrollView(tradeBuyerScroll, GUILayout.Height(90));
             foreach (var agency in AgencySystem.Singleton.KnownAgencies.Values.Where(a => a.Id != tradeAgency && (a.Name ?? "").IndexOf(tradeSearch, StringComparison.OrdinalIgnoreCase) >= 0).OrderBy(a => a.Name))
             {
@@ -308,7 +309,7 @@ namespace LmpClient.Windows.Agency
             {
                 GUILayout.BeginHorizontal();
                 GUILayout.Label(TradeText.Units, GUILayout.Width(48));
-                tradeStockUnits = GUILayout.TextField(tradeStockUnits ?? "1", 4, GUILayout.Width(56));
+                tradeStockUnits = TextInput.Field(tradeStockUnits ?? "1", 4, GUILayout.Width(56));
                 StockUi.Digits(tradeStockUnits, out tradeStockUnits);
                 GUILayout.Label(string.Format(TradeText.OfAvailable, stockAvailable), GUILayout.Width(60));
                 GUILayout.EndHorizontal();
@@ -347,8 +348,8 @@ namespace LmpClient.Windows.Agency
 
         private static void AmountInputs(ref string funds, ref string science)
         {
-            GUILayout.BeginHorizontal(); GUILayout.Label(TradeText.Funds, GUILayout.Width(48)); funds = GUILayout.TextField(funds, 20);
-            GUILayout.Label(TradeText.Science, GUILayout.Width(58)); science = GUILayout.TextField(science, 20); GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal(); GUILayout.Label(TradeText.Funds, GUILayout.Width(48)); funds = TextInput.Field(funds, 20);
+            GUILayout.Label(TradeText.Science, GUILayout.Width(58)); science = TextInput.Field(science, 20); GUILayout.EndHorizontal();
         }
         private static double ParseTradeAmount(string text)
         {
