@@ -4,6 +4,7 @@ using LmpClient.Localization.Structures;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.Voice;
+using LmpClient.Systems.Warp;
 using LmpCommon.Enums;
 using System.Linq;
 using UnityEngine;
@@ -55,7 +56,7 @@ namespace LmpClient.Windows.Welcome
             GUILayout.Label(string.Format(Text.Walk, KeyNames.Of(GameSettings.EVA_Use)), _text);
             GUILayout.Label(Text.Build, _text);
             GUILayout.Label(Text.FlyAlong, _text);
-            GUILayout.Label(string.Format(Text.Warp, KeyNames.Of(GameSettings.TIME_WARP_INCREASE), KeyNames.Of(GameSettings.TIME_WARP_DECREASE)), _text);
+            if (SharedWarp.Enabled) GUILayout.Label(string.Format(Text.Warp, KeyNames.Of(GameSettings.TIME_WARP_INCREASE), KeyNames.Of(GameSettings.TIME_WARP_DECREASE)), _text);
             GUILayout.Label(string.Format(Text.Answer, AnswerKeys.Yes, AnswerKeys.No), _text);
             GUILayout.Label(string.Format(Text.Save, KeyNames.Of(GameSettings.QUICKSAVE), KeyNames.Of(GameSettings.QUICKLOAD)), _text);
             GUILayout.Label(string.Format(Text.Talk, KeyNames.Of(VoiceSystem.Key)), _text);

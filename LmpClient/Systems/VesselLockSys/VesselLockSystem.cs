@@ -5,6 +5,7 @@ using LmpClient.Systems.Aboard;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.VesselUtilities;
+using LmpCommon.Aboard;
 using LmpCommon.Locks;
 using System;
 using System.Linq;
@@ -45,12 +46,14 @@ namespace LmpClient.Systems.VesselLockSys
         private static KeyBinding[] FlightKeys => new[]
         {
             GameSettings.PITCH_DOWN, GameSettings.PITCH_UP, GameSettings.YAW_LEFT, GameSettings.YAW_RIGHT, GameSettings.ROLL_LEFT, GameSettings.ROLL_RIGHT,
-            GameSettings.THROTTLE_UP, GameSettings.LAUNCH_STAGES, GameSettings.SAS_TOGGLE
+            GameSettings.THROTTLE_UP, GameSettings.SAS_TOGGLE
         };
 
         /// <summary>In the cabin the same keys can walk with FreeIva</summary>
         private static bool TriesToFly => CameraManager.Instance != null && CameraManager.Instance.currentCameraMode == CameraManager.CameraMode.Flight &&
-                                          !TextInput.IsTypingAnywhere && FlightKeys.Any(key => key.GetKeyDown(true));
+                                          !TextInput.IsTypingAnywhere && (FlightKeys.Any(key => key.GetKeyDown(true)) ||
+                                          // The engineer may do that.
+                                          GameSettings.LAUNCH_STAGES.GetKeyDown(true) && !AboardSystem.Singleton.Roles.IsOwn(AboardRole.Engineer));
 
         #endregion
 

@@ -33,6 +33,7 @@ namespace LmpCommon.Windows
 
             // A pixel of another window is worse than one of KSP, because both would be hard to read. Any of the two is worse than a long way.
             float Covers(Area place) => windows.Sum(place.Overlap) * 3 + ksp.Sum(place.Overlap);
+            if (Covers(wanted) == 0) return wanted;
             float Way(Area place) => Math.Abs(place.X - wanted.X) + Math.Abs(place.Y - wanted.Y);
 
             var places = from x in Steps(screenWidth - wanted.Width)

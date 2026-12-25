@@ -121,12 +121,12 @@ namespace LmpClient.Base
 
         public void OnGui()
         {
-            if (!Initialized)
+            //Some windows take their size from the screen.
+            if (!Initialized || _screen != ScreenSize)
             {
                 InitializeStyles();
                 GUI.skin = Skin;
 
-                //We only set the styles once so we shouldn't worry so much about the memory footprint...
                 SetStyles();
                 _wantedPlace = WindowRect;
                 _screen = ScreenSize;
@@ -146,7 +146,7 @@ namespace LmpClient.Base
 
             if (!_isOpen) _openedAt = Time.frameCount;
             // Only after the first time it is known how large it is.
-            if (!_isOpen || _screen != ScreenSize || _openedAt == Time.frameCount - 1 && Event.current.type == EventType.Layout) FindPlace();
+            if (!_isOpen || _openedAt == Time.frameCount - 1 && Event.current.type == EventType.Layout) FindPlace();
             _isOpen = true;
 
             //Use our standard skin for rendering.
@@ -274,13 +274,6 @@ namespace LmpClient.Base
         private void FindPlace()
         {
             var screen = ScreenSize;
-            if (_screen != screen)
-            {
-                _wantedPlace.x = WindowPlaces.Position(WindowPlaces.Share(_wantedPlace.x, _wantedPlace.width, _screen.x), _wantedPlace.width, screen.x);
-                _wantedPlace.y = WindowPlaces.Position(WindowPlaces.Share(_wantedPlace.y, _wantedPlace.height, _screen.y), _wantedPlace.height, screen.y);
-                _screen = screen;
-            }
-
             var chosen = SettingsSystem.CurrentSettings.WindowPlaces.FirstOrDefault(p => p.Name == WindowName);
             if (chosen == null && !MakesRoom)
             {

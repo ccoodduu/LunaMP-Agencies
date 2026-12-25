@@ -7,8 +7,11 @@ namespace LmpClient.Base
     /// </summary>
     public static class Ui
     {
-        /// <summary>0 before KSP has read its settings</summary>
-        public static float Scale => GameSettings.UI_SCALE < 0.5f ? 1 : GameSettings.UI_SCALE;
+        /// <summary>The highest windows need this much</summary>
+        private const float LeastHeight = 600;
+
+        /// <summary>KSP has 0 before it has read its settings</summary>
+        public static float Scale => GameSettings.UI_SCALE < 0.5f ? 1 : Mathf.Min(GameSettings.UI_SCALE, Mathf.Max(1, Screen.height / LeastHeight));
 
         public static float Width => Screen.width / Scale;
 
