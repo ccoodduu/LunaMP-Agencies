@@ -2,7 +2,6 @@
 using LmpCommon.Message.Data.Vessel;
 using System;
 using System.Globalization;
-using System.Threading.Tasks;
 
 namespace Server.System.Vessel
 {
@@ -24,7 +23,7 @@ namespace Server.System.Vessel
             if (VesselContext.RemovedVessels.ContainsKey(msgData.VesselId)) return;
 
             //Sync part changes ALWAYS and ignore the rate they arrive
-            _ = Task.Run(() =>
+            Changes.Add(msgData.VesselId, () =>
             {
                 lock (global::Server.Agency.AgencyVesselMap.TransactionGate)
                 lock (Semaphore.GetOrAdd(msgData.VesselId, new object()))

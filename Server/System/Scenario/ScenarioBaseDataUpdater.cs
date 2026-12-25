@@ -4,7 +4,6 @@ using Server.Log;
 using System;
 using System.Collections.Concurrent;
 using System.Text;
-using System.Threading.Tasks;
 
 namespace Server.System.Scenario
 {
@@ -16,6 +15,11 @@ namespace Server.System.Scenario
         /// To not overwrite our own data we use a lock
         /// </summary>
         private static readonly ConcurrentDictionary<string, object> Semaphore = new ConcurrentDictionary<string, object>();
+
+        private static readonly ChangesInOrder<string> Changes = new ChangesInOrder<string>("a scenario");
+
+        /// <summary>Returns when everything about this scenario is stored that came before</summary>
+        internal static void WaitForChanges(string scenarioModule) => Changes.WaitForAll(scenarioModule);
 
         #endregion
 
@@ -46,7 +50,7 @@ namespace Server.System.Scenario
         /// </summary>
         public static void RawConfigNodeInsertOrUpdate(string scenarioModule, string scenarioAsConfigNode)
         {
-            _ = Task.Run(() =>
+            Changes.Add(scenarioModule, () =>
             {
                 try
                 {
