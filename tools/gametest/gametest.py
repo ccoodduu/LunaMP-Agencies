@@ -8425,6 +8425,28 @@ def typing_and_clicks(games):
         raise AssertionError("; ".join(wrong))
 
 
+def upgrade_under_rocket(games):
+    """A upgrades the launch pad of the agency while B's rocket stands on it. Needs --preset sharedbase."""
+    first, second = games
+    launch(second, "VAB/Jumping Flea.craft", "LaunchPad")
+    rocket = active(second)["id"]
+    walker = walk_from_space_center([first])[first.name]["id"]
+    time.sleep(6)
+    start = active(second)
+    first.send("upgradeall", "now")
+    heights = {game.name: [] for game in games}
+    until = time.time() + 20
+    while time.time() < until:
+        for game in games:
+            there = vessels(game).get(rocket)
+            place = (round(there["alt"], 1), there["parts"], there["situation"]) if there else "gone"
+            if not heights[game.name] or heights[game.name][-1] != place:
+                heights[game.name].append(place)
+    print(f"     B's rocket stood at {start['alt']:.1f} m with {start['parts']} parts. After the upgrade: {heights}", flush=True)
+    if any(places[-1] == "gone" or places[-1][1] != start["parts"] or abs(places[-1][0] - start["alt"]) > 6 for places in heights.values()):
+        raise AssertionError("the rocket did not stay on the launch pad")
+
+
 def warp_on_the_ground(games):
     """Two rockets stand on the launch pad and the runway while their players warp for a short time, with fast and with slow pictures, and one of the
     games hangs for some seconds at the beginning, in the middle or at the end. Both rockets stay where they stand, for both players."""
@@ -8895,7 +8917,7 @@ SCENARIOS = {f.__name__: f for f in (
     stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, start_parts, career_lasts, random_play,
     random_three, random_career, kk_ground, kk_base, kk_parked, kk_pad_in_use, kk_missing, kk_career, kk_own_base, kk_edited,
     typing_and_clicks, other_mods, speed_alone, speed_station, speed_ground, speed_three, speed_hundred, speed_voice, speed_windows, garbage,
-    ladder_end, warp_on_the_ground)}
+    ladder_end, warp_on_the_ground, upgrade_under_rocket)}
 
 
 def scenario(name):
