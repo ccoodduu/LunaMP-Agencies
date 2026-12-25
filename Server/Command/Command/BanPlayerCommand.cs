@@ -19,8 +19,7 @@ namespace Server.Command.Command
 
         public override bool Execute(string commandArgs)
         {
-            CommandSystemHelperMethods.SplitCommand(commandArgs, out var playerName, out var reason);
-            reason = string.IsNullOrEmpty(reason) ? "No reason specified" : reason;
+            CommandSystemHelperMethods.SplitNameAndText(commandArgs, out var playerName, out var reason);
 
             if (!string.IsNullOrEmpty(playerName))
             {
@@ -30,7 +29,7 @@ namespace Server.Command.Command
                 {
                     MessageQueuer.SendConnectionEnd(player, ConnectionProblems.KickedAndBanned + reason);
                     Add(player.UniqueIdentifier);
-                    LunaLog.Normal($"Player '{playerName}' was banned from the server: {reason}");
+                    LunaLog.Normal($"Player '{playerName}' was banned from the server{(reason == "" ? "" : ": " + reason)}");
                     return true;
                 }
                 else

@@ -1,4 +1,5 @@
-﻿using LmpCommon.Time;
+﻿using LmpCommon.Connection;
+using LmpCommon.Time;
 using Server.Command.Command;
 using Server.Context;
 using Server.Log;
@@ -50,7 +51,7 @@ namespace Server.Client
             catch (Exception e)
             {
                 LunaLog.Error($"Fatal error thrown, exception: {e}");
-                ServerContext.Shutdown("Fatal error server side");
+                ServerContext.Shutdown(ConnectionProblems.ServerCrashed);
             }
 
             try

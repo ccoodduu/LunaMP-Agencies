@@ -1,3 +1,4 @@
+using LmpCommon.Connection;
 using Server.Diagnostics;
 using Lidgren.Network;
 using LmpCommon;
@@ -76,7 +77,7 @@ namespace Server.Server
             if (message.VersionMismatch)
             {
                 PlaytestDiagnostics.Write("receive.reject", () => $"{PlaytestDiagnostics.Client(client)} type={message.MessageType} reason=version-mismatch");
-                MessageQueuer.SendConnectionEnd(client, $"Version mismatch: Your version ({message.Data.MajorVersion}.{message.Data.MinorVersion}.{message.Data.BuildVersion}) " +
+                MessageQueuer.SendConnectionEnd(client, $"{ConnectionProblems.OtherVersion}Your version ({message.Data.MajorVersion}.{message.Data.MinorVersion}.{message.Data.BuildVersion}) " +
                                                         $"does not match the server version: {LmpVersioning.CurrentVersion}.");
                 return;
             }

@@ -40,11 +40,18 @@ namespace LmpClient.Network
                 case ConnectionProblem.NameReserved: return string.Format(Text.NameReserved, name);
                 case ConnectionProblem.NameTooLong: return string.Format(Text.NameTooLong, name, detail);
                 case ConnectionProblem.StillConnected: return Text.StillConnected;
-                case ConnectionProblem.Banned: return Text.Banned;
-                case ConnectionProblem.Kicked: return string.Format(Text.Kicked, detail);
+                case ConnectionProblem.Banned: return detail == "" ? Text.Banned : string.Format(Text.BannedBecause, detail);
+                case ConnectionProblem.Kicked: return detail == "" ? Text.Kicked : string.Format(Text.KickedBecause, detail);
                 case ConnectionProblem.OtherVersion: return Text.OtherVersion;
                 case ConnectionProblem.ConnectionLost: return Text.ConnectionLost;
                 case ConnectionProblem.ServerStopped: return Text.ServerStopped;
+                case ConnectionProblem.ServerRestarts: return Text.ServerRestarts;
+                case ConnectionProblem.OtherMods: return Text.OtherMods;
+                case ConnectionProblem.AgencyJoined: return string.Format(Text.AgencyJoined, detail);
+                case ConnectionProblem.MovedToAgency: return string.Format(Text.MovedToAgency, detail);
+                case ConnectionProblem.AgencyLeft: return string.Format(Text.AgencyLeft, detail);
+                case ConnectionProblem.AgencyKickedYou: return string.Format(Text.AgencyKickedYou, detail);
+                case ConnectionProblem.AgencyDissolved: return string.Format(Text.AgencyDissolved, detail);
                 default: return WithoutPrefix(reason);
             }
         }

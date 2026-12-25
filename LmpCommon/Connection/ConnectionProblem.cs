@@ -23,5 +23,14 @@ namespace LmpCommon.Connection
         OtherVersion,
         ConnectionLost,
         ServerStopped,
+        ServerRestarts,
+        /// <summary>The host changed which mods everybody needs</summary>
+        OtherMods,
+        AgencyJoined,
+        /// <summary>By the host</summary>
+        MovedToAgency,
+        AgencyLeft,
+        AgencyKickedYou,
+        AgencyDissolved,
     }
 }

@@ -1,4 +1,5 @@
 ﻿using LmpCommon.Agency;
+using LmpCommon.Connection;
 using LmpCommon.Enums;
 using LmpCommon.Message.Data.Handshake;
 using LmpCommon.Message.Data.PlayerConnection;
@@ -100,12 +101,12 @@ namespace Server.System
 
             if (clientBuild > AgenciesBuild.Number)
             {
-                reason = $"Agencies build mismatch: you have agencies.{clientBuild} but the server is on agencies.{AgenciesBuild.Number}; the server needs updating.";
+                reason = $"{ConnectionProblems.OtherBuild}you have agencies.{clientBuild} but the server is on agencies.{AgenciesBuild.Number}; the server needs updating.";
             }
             else
             {
                 var have = clientBuild == 0 ? "agencies.1 or older" : "agencies." + clientBuild;
-                reason = $"Agencies build mismatch: server is on agencies.{AgenciesBuild.Number}, you have {have}. Update from {AgenciesBuild.ReleasesPage}.";
+                reason = $"{ConnectionProblems.OtherBuild}server is on agencies.{AgenciesBuild.Number}, you have {have}. Update from {AgenciesBuild.ReleasesPage}.";
             }
 
             return false;

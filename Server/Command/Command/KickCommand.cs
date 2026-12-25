@@ -11,8 +11,7 @@ namespace Server.Command.Command
     {
         public override bool Execute(string commandArgs)
         {
-            CommandSystemHelperMethods.SplitCommand(commandArgs, out var playerName, out var reason);
-            reason = string.IsNullOrEmpty(reason) ? "No reason specified" : reason;
+            CommandSystemHelperMethods.SplitNameAndText(commandArgs, out var playerName, out var reason);
 
             if (playerName != "")
             {

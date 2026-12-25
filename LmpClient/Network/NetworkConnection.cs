@@ -46,6 +46,7 @@ namespace LmpClient.Network
                     }
 
                     ConnectionWords.Ended(reason);
+                    LunaScreenMsg.ForgetWaiting();
 
                     NetworkMain.ClientConnection.Disconnect(reason);
                     NetworkMain.ClientConnection.Shutdown(reason);

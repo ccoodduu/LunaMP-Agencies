@@ -1,4 +1,5 @@
-﻿using Server.Command.Command.Base;
+﻿using LmpCommon.Connection;
+using Server.Command.Command.Base;
 using Server.Log;
 
 namespace Server.Command.Command
@@ -15,7 +16,7 @@ namespace Server.Command.Command
             }
 
             //Restart server
-            _ = MainServer.RestartAsync("Server is restarting");
+            _ = MainServer.RestartAsync(ConnectionProblems.ServerRestarts);
             return true;
         }
     }
