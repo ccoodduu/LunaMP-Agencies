@@ -129,7 +129,7 @@ namespace LmpClient.Windows.Connection
             }
             GUI.enabled = true;
             GUILayout.EndHorizontal();
-            if (Settings.PlayerName == "" || Settings.PlayerName == new SettingStructure().PlayerName) GUILayout.Label(Text.ChooseName, StatusStyle);
+            if (Settings.PlayerName == "" || Settings.PlayerName == SettingStructure.FirstName) GUILayout.Label(Text.ChooseName, StatusStyle);
             else if (!ConnectionProblems.IsNameAllowed(Settings.PlayerName)) GUILayout.Label(Text.WrongName, StatusStyle);
         }
     }

@@ -14,7 +14,9 @@ namespace LmpClient.Systems.SettingsSys
         public bool VerboseDiagnostics { get; set; } = false;
 
         public string Language { get; set; } = "English";
-        public string PlayerName { get; set; } = "Player";
+        /// <summary>Everybody has this name after the installation, and a server takes each name only once</summary>
+        public const string FirstName = "Player";
+        public string PlayerName { get; set; } = FirstName;
         public int ConnectionTries { get; set; } = 3;
         public int InitialConnectionMsTimeout { get; set; } = 5000;
         public int SendReceiveMsInterval { get; set; } = 3;
