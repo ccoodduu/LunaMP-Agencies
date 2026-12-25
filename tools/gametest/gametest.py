@@ -7440,7 +7440,12 @@ def typing_and_clicks(games):
     player = games[1]
     if player.headless:
         raise AssertionError("without graphics there is no window that gets a mouse and keys")
-    chat = "Chat.ChatWindow"
+    chat, wrong = "Chat.ChatWindow", []
+
+    def note(text):
+        """Goes on after a mistake, so that one run shows them all."""
+        wrong.append(text)
+        print(f"     WRONG: {text}", flush=True)
 
     def fly():
         player.send("forgeteditor")
@@ -7467,14 +7472,16 @@ def typing_and_clicks(games):
         try:
             wait("the lock goes away", 5, lambda: "LMP_TypingLock" not in player.send("tour", "locks"), player)
         except TimeoutError as error:
-            raise TimeoutError(f"{how}: {error}, {player.send('tour', 'locks')}") from None
+            note(f"{how}: {error}, {player.send('tour', 'locks')}")
+            return
         if player.send("status")["scene"] == "FLIGHT":
             before = ship()
             by_hand(player, "type_keys", "UZ")
             after = ship()
             by_hand(player, "type_keys", "X")
             if after["lights"] == before["lights"] or after["throttle"] < 0.99 or ship()["throttle"] > 0.01:
-                raise AssertionError(f"{how}: the keys do not fly the vessel: {before}, {after}, {ship()}")
+                note(f"{how}: the keys do not fly the vessel: {before}, {after}, {ship()}")
+                return
         print(f"     {how}: the keys belong to KSP again", flush=True)
 
     def close():
@@ -7492,7 +7499,7 @@ def typing_and_clicks(games):
     print(f"     z, space and u are in the chat, and the vessel is as before: {before}", flush=True)
     by_hand(player, "type_keys", "\r")
     if player.send("tour", "field", chat, "_chatInputText"):
-        raise AssertionError("enter did not send the line")
+        note("enter did not send the line")
     is_free("the line was sent")
 
     write("A", "a")
@@ -7504,7 +7511,8 @@ def typing_and_clicks(games):
     write("B", "ab")
     by_hand(player, "type_keys", "\x1b")
     if player.send("tour", "paused"):
-        raise AssertionError("the escape that leaves the text also opened KSP's menu")
+        note("the escape that leaves the text also opened KSP's menu")
+        by_hand(player, "type_keys", "\x1b")
     is_free("escape")
     write("C", "abc")
     by_hand(player, "drag", 700, 300)
@@ -7516,7 +7524,11 @@ def typing_and_clicks(games):
     by_hand(player, "type_keys", "F2")
     by_hand(player, "drag", 700, 300)
     is_free("F2 and a click")
-    by_hand(player, "type_keys", "F2")
+    if not player.send("tour", "ui"):
+        print("     KSP's UI is hidden and comes back", flush=True)
+        by_hand(player, "type_keys", "F2")
+        if not player.send("tour", "ui"):
+            note("KSP's UI stays hidden")
     write("E", "abcde")
     press_revert(player, games, "launch")
     player.send("draw", True)
@@ -7544,8 +7556,10 @@ def typing_and_clicks(games):
     def click(x, y, expected, what):
         by_hand(player, "drag", x, y)
         if shows() != expected:
-            raise AssertionError(f"{what}: LMP's window is {'open' if shows() else 'closed'}")
-        print(f"     {what}", flush=True)
+            note(f"{what}: LMP's window is {'open' if shows() else 'closed'}")
+            player.send("window", expected)
+        else:
+            print(f"     {what}", flush=True)
 
     player.send("tour", "move", "StatusWindow", 300, 150)
     time.sleep(1)
@@ -7562,11 +7576,13 @@ def typing_and_clicks(games):
     player.send("window", False)
     time.sleep(1)
     if player.send("tour", "shield") is False:
-        raise AssertionError("the mouse is not over KSP's button in the space center")
+        note("the mouse is not over KSP's button in the space center")
     x, y, _ = player.send("tour", "button")
     click(x, y, True, "and in the next scene")
     player.send("tour", "places")
     player.send("draw", False)
+    if wrong:
+        raise AssertionError("; ".join(wrong))
 
 
 @in_new_universe
