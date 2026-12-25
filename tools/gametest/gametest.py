@@ -1132,66 +1132,65 @@ def transfer(pilot, games, seats):
 
 
 def stages_out_of_sight(games):
-    """B stands on foot at the launch pad. A's rocket flies past, and out of B's sight it drops its boosters, starts the upper engine, which turns its nozzle,
-    drops that one too and opens the parachute. KSP has destroyed the parts of a vessel out of sight, but its saved state still leads to them. B stays on the
-    server without an exception, and sees everything as it is whenever the rocket is back."""
+    """B stands on foot at the launch pad and sees A's rocket there. Out of B's sight it starts its engines, whose nozzles turn, drops the boosters, starts the
+    upper stage, drops that one too and opens the parachute. KSP has destroyed the parts of a vessel out of sight, but its saved state still leads to them. B
+    stays on the server without an exception, and sees everything as it is whenever the rocket is back."""
     pilot, watcher = games
-    with safety_bubble(games, 100):
-        launch(pilot, "VAB/Kerbal X.craft", "LaunchPad", 1)
-        rocket = active(pilot)["id"]
-        to_space_center(watcher)
-        watcher.send("walk")
-        watcher.until("walks around", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
-        logged = watcher.log.stat().st_size
+    launch(pilot, "VAB/Kerbal X.craft", "LaunchPad", 1)
+    rocket = active(pilot)["id"]
+    to_space_center(watcher)
+    watcher.send("walk")
+    watcher.until("walks around", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+    logged = watcher.log.stat().st_size
 
-        def seen_by(game):
-            vessel = see(game, rocket)
-            return vessel and vessel["loaded"] and {"parts": vessel["parts"], "engines": sorted(e["ignited"] for e in vessel["engines"]), "lights": vessel["lights"],
-                                                    "parachutes": [p != "STOWED" for p in vessel["parachutes"]]}
+    def errors():
+        with open(watcher.log, errors="replace") as log:
+            log.seek(logged)
+            return [line.strip() for line in log if re.search(r"^\[(EXC|ERR)|NullReferenceException|Unhandled|could not be applied", line)]
 
-        def comes_by(what):
-            """It falls for 20 seconds before it is on the ground."""
-            for _ in range(4):
-                pilot.send("abovepad", 2000)
-                try:
-                    wait(f"{watcher.name} sees the rocket as it is", 13, lambda: (own := seen_by(pilot)) and seen_by(watcher) == own, watcher)
-                    print(f"     {what}: {seen_by(watcher)}", flush=True)
-                    return
-                except TimeoutError as error:
-                    last = f"{error}: {pilot.name} has {seen_by(pilot)}, {watcher.name} sees {seen_by(watcher)}"
-            raise AssertionError(f"{what}: {last}")
+    def seen_by(game):
+        vessel = see(game, rocket)
+        return vessel and vessel["loaded"] and {"parts": vessel["parts"], "engines": sorted(e["ignited"] for e in vessel["engines"]), "lights": vessel["lights"],
+                                                "parachutes": [p != "STOWED" for p in vessel["parachutes"]]}
 
-        def flies_away():
-            pilot.send("orbit", 120)
-            wait("the rocket is in orbit", 30, lambda: active(pilot)["situation"] == "ORBITING" and not active(pilot)["packed"], pilot)
-            wait(f"{watcher.name} does not see it any more", 30, lambda: not see(watcher, rocket)["loaded"], watcher)
+    def sees_it_as_it_is(what, above=None):
+        """In the air it falls for 20 seconds before it is on the ground."""
+        for _ in range(4 if above else 1):
+            if above:
+                pilot.send("abovepad", above)
+            try:
+                wait(f"{watcher.name} sees the rocket as it is", 13, lambda: (own := seen_by(pilot)) and seen_by(watcher) == own, watcher)
+                print(f"     {what}: {seen_by(watcher)}", flush=True)
+                return
+            except TimeoutError as error:
+                last = f"{error}: {pilot.name} has {seen_by(pilot)}, {watcher.name} sees {seen_by(watcher)}"
+        raise AssertionError(f"{what}: {last}")
 
-        def stages(count):
-            for _ in range(count):
-                print(f"     stage {pilot.send('stage')}", flush=True)
-                time.sleep(3)
-                if (now := watcher.send("status"))["lmp"] != "Running" or now["scene"] != "FLIGHT":
-                    raise AssertionError(f"{watcher.name} was thrown out: {errors() or now}")
+    def flies_away():
+        pilot.send("orbit", 120)
+        wait("the rocket is in orbit", 30, lambda: active(pilot)["situation"] == "ORBITING" and not active(pilot)["packed"], pilot)
+        wait(f"{watcher.name} does not see it any more", 30, lambda: not see(watcher, rocket)["loaded"], watcher)
 
-        def errors():
-            with open(watcher.log, errors="replace") as log:
-                log.seek(logged)
-                return [line.strip() for line in log if "Exception" in line or "could not be applied" in line]
+    def stages(count):
+        for _ in range(count):
+            print(f"     stage {pilot.send('stage')}", flush=True)
+            time.sleep(3)
+            if (now := watcher.send("status"))["lmp"] != "Running" or now["scene"] != "FLIGHT":
+                raise AssertionError(f"{watcher.name} was thrown out: {now}, {errors()}")
 
-        pilot.send("throttle", 0)
-        stages(1)
-        comes_by("all engines run")
-        flies_away()
-        stages(5)
-        for group in ("Light", "Gear", "RCS"):
-            pilot.send("toggle", rocket, group)
-        time.sleep(3)
-        comes_by("only the upper stage, and its engine runs")
-        flies_away()
-        stages(2)
-        comes_by("the pod with its parachute")
-        if errors():
-            raise AssertionError(f"{watcher.name} logged {errors()}")
+    pilot.send("throttle", 0)
+    sees_it_as_it_is("on the launch pad")
+    flies_away()
+    stages(6)
+    for group in ("Light", "Gear", "RCS"):
+        pilot.send("toggle", rocket, group)
+    time.sleep(3)
+    sees_it_as_it_is("only the upper stage, and its engine runs", 2000)
+    flies_away()
+    stages(2)
+    sees_it_as_it_is("the pod with its parachute", 2000)
+    if errors():
+        raise AssertionError(f"{watcher.name} logged {errors()}")
 
 
 def docking(games):
