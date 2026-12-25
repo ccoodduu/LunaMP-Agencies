@@ -70,7 +70,7 @@ namespace LmpClient.Localization.Structures
         public string DockHow { get; set; } = "On the map, click the other ship and press Set as Target. Fly there. From 100 m on, not faster than 1 m/s: {6} turns on the small thrusters (RCS). Point the docking ports at each other and touch.";
         public string ChangeShip { get; set; } = "A kerbal changes over";
         public string ChangeShipHow { get; set; } = "Click the hatch of a kerbal, press Transfer, and click a free seat in the other ship.";
-        public string DockingHome { get; set; } = "Click a docking port with the right mouse button and press Undock. Then fly home as after the first orbit.";
+        public string DockingHome { get; set; } = "Click a docking port with the right mouse button and press Undock. Back away 20 m: from there on each of you flies the ship with the own kerbal. Fly home as after the first orbit.";
         public string Station { get; set; } = "A small station";
         public string StationWhat { get; set; } = "A station stays in orbit, and you can visit it as often as you like.";
         public string StationWho { get; set; } = "One of you takes the station up. The other one follows with the ready ship of \"Two ships dock\".";

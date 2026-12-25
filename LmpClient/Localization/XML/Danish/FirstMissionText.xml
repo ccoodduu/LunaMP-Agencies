@@ -63,7 +63,7 @@
   <DockHow>Klik på det andet skib på kortet og tryk Set as Target. Flyv derhen. Fra 100 m højst 1 m/s: {6} tænder de små styreraketter (RCS). Ret dokkeportene mod hinanden, og rør ved det andet skib.</DockHow>
   <ChangeShip>En kerbal skifter skib</ChangeShip>
   <ChangeShipHow>Klik på lugen ved en kerbal, tryk Transfer, og klik på en ledig plads i det andet skib.</ChangeShipHow>
-  <DockingHome>Klik på en dokkeport med højre museknap og tryk Undock. Flyv så hjem som efter det første kredsløb.</DockingHome>
+  <DockingHome>Klik på en dokkeport med højre museknap og tryk Undock. Bak 20 m væk: derfra flyver I hver det skib, jeres egen kerbal sidder i. Flyv hjem som efter det første kredsløb.</DockingHome>
   <Station>En lille rumstation</Station>
   <StationWhat>En rumstation bliver i kredsløb, og I kan besøge den, så tit I vil.</StationWhat>
   <StationWho>Den ene flyver stationen op. Den anden følger efter med det færdige skib fra "To skibe dokker".</StationWho>

@@ -8163,12 +8163,17 @@ def first_station(games):
         return {game.name: (game.send("aboard")["own"], active(game)["id"], {v["id"]: v["crew"] for v in vessels(game).values() if v["type"] != "Debris"}) for game in games}
 
     print(f"     before undocking: {who_is_where()}", flush=True)
+    known, docked = set(vessels(flier)), active(flier)["id"]
     flier.send("undock")
+    wait("both see the ship that undocked", 30, lambda: all(len(set(vessels(game)) - known) == 1 for game in games))
+    here = active(flier)["id"]
+    other, = ({docked} | set(vessels(flier)) - known) - {here}
+    # The friend follows the own kerbal only when the ships are 20 m apart.
+    flier.send("retreat", other, 60)
     try:
-        wait("two ships again, and everybody is in the own one", 30, lambda: len({active(game)["id"] for game in games}) == 2)
+        wait("everybody is in the own ship", 30, lambda: {active(game)["id"] for game in games} == {here, other})
     except TimeoutError as error:
         raise TimeoutError(f"{error}: {who_is_where()}, ships were {ships}") from None
-    flier.send("retreat", next(active(game)["id"] for game in games if game is not flier), 60)
     time.sleep(3)
     flier.send("fall")
     lands(flier, "fall")
