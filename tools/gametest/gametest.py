@@ -9547,6 +9547,7 @@ def mouse_and_keys(games):
 
     in_the_vab(second)
     second.send("partnew", "mk1pod.v2")
+    to_space_center(first)  # nobody asks for a warp from the editor
     question()
     is_no_answer(second, "Ctrl+Y", 1.5, [True, True], "Ctrl+Y in the editor")
     hold_key(second, "Y")
