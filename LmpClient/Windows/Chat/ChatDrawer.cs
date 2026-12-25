@@ -1,4 +1,5 @@
-﻿using LmpClient.Localization;
+﻿using LmpClient.Base;
+using LmpClient.Localization;
 using LmpClient.Systems.Chat;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.PlayerColorSys;
@@ -101,10 +102,12 @@ namespace LmpClient.Windows.Chat
                 }
 
                 _chatInputText = string.Empty;
+                //The pilot goes on flying. Everywhere else one can write the next line at once.
+                if (HighLogic.LoadedSceneIsFlight) TextInput.Leave();
             }
             else
             {
-                _chatInputText = GUILayout.TextArea(_chatInputText);
+                _chatInputText = TextInput.Area(_chatInputText);
             }
 
             if (_chatInputText.Length > ChatMsgData.LongestText) _chatInputText = _chatInputText.Substring(0, ChatMsgData.LongestText);

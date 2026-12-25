@@ -8130,6 +8130,167 @@ def kk_own_base(games):
             raise AssertionError(f"wrong launch sites for {game.name}: {offered[game.name]}")
 
 
+def by_hand(game, verb, *args):
+    """Moves the mouse or presses keys in the window of the game, and waits until it is done."""
+    game.send(verb, *args)
+    wait(f"{game.name} is done with {verb}", 180, lambda: game.send("clicked") in ("done", "no window"), game)
+    if game.send("clicked") != "done":
+        raise AssertionError("the game has no window for the mouse and the keys")
+
+
+def typing_and_clicks(games):
+    """B writes in the chat in a flight: no letter reaches the vessel. However the text field goes away, the keys fly the vessel again. A click
+    on a window does not press KSP's button behind it, and does when the window is gone. Needs --screenshots B --preset sharedbase."""
+    player = games[1]
+    if player.headless:
+        raise AssertionError("without graphics there is no window that gets a mouse and keys")
+    chat, wrong = "Chat.ChatWindow", []
+
+    def note(text):
+        """Goes on after a mistake, so that one run shows them all."""
+        wrong.append(text)
+        print(f"     WRONG: {text}", flush=True)
+
+    def fly():
+        player.send("forgeteditor")
+        launch(player, "VAB/Jumping Flea.craft", "LaunchPad")
+
+    def ship():
+        vessel = active(player)
+        return {"lights": vessel["lights"], "throttle": player.send("tour", "throttle"), "ignited": any(e["ignited"] for e in vessel["engines"])}
+
+    def write(keys, expected):
+        """Clicks into the text field of the chat and presses keys."""
+        player.send("openwindow", chat, "true")
+        time.sleep(1)
+        x, y, width, height = player.send("tour", "windows")["ChatWindow"]
+        by_hand(player, "drag", x + width * 2 // 3, y + height - 25)
+        if keys:
+            by_hand(player, "type_keys", keys)
+        text, locks = player.send("tour", "field", chat, "_chatInputText"), player.send("tour", "locks")
+        if text != expected or "LMP_TypingLock" not in locks:
+            raise AssertionError(f"the chat has {text!r}, not {expected!r}, and KSP's controls have the locks {locks}. The vessel: {ship()}")
+
+    def is_free(how):
+        """The lock is gone, and the keys fly the vessel."""
+        try:
+            wait("the lock goes away", 5, lambda: "LMP_TypingLock" not in player.send("tour", "locks"), player)
+        except TimeoutError as error:
+            note(f"{how}: {error}, {player.send('tour', 'locks')}")
+            return
+        if player.send("status")["scene"] == "FLIGHT":
+            before = ship()
+            by_hand(player, "type_keys", "UZ")
+            after = ship()
+            by_hand(player, "type_keys", "X")
+            if after["lights"] == before["lights"] or after["throttle"] < 0.99 or ship()["throttle"] > 0.01:
+                note(f"{how}: the keys do not fly the vessel: {before}, {after}, {ship()}")
+                return
+        print(f"     {how}: the keys belong to KSP again", flush=True)
+
+    def close():
+        player.send("openwindow", chat, "false")
+        time.sleep(1)
+
+    player.send("window", True)
+    fly()
+    player.send("draw", True)
+    is_free("before")
+    before = ship()
+    write("Z U ", "z u ")
+    if ship() != before:
+        raise AssertionError(f"the letters reached the vessel: {before}, {ship()}")
+    print(f"     z, space and u are in the chat, and the vessel is as before: {before}", flush=True)
+    by_hand(player, "type_keys", "\r")
+    if player.send("tour", "field", chat, "_chatInputText"):
+        note("enter did not send the line")
+    is_free("the line was sent")
+
+    write("A", "a")
+    close()
+    is_free("the window was closed")
+    player.send("openwindow", chat, "true")
+    time.sleep(1)
+    is_free("the window is open again")
+    write("B", "ab")
+    by_hand(player, "type_keys", "\x1b")
+    if player.send("tour", "paused"):
+        note("the escape that leaves the text also opened KSP's menu")
+        by_hand(player, "type_keys", "\x1b")
+    is_free("escape")
+    write("C", "abc")
+    by_hand(player, "drag", 700, 300)
+    is_free("a click beside the window")
+    write("", "abc")
+    by_hand(player, "drag", 330, 300)
+    is_free("a click on another part of the window")
+    write("D", "abcd")
+    by_hand(player, "type_keys", "F2")
+    by_hand(player, "drag", 700, 300)
+    is_free("F2 and a click")
+    if not player.send("tour", "ui"):
+        print("     KSP's UI is hidden and comes back", flush=True)
+        by_hand(player, "type_keys", "F2")
+        if not player.send("tour", "ui"):
+            note("KSP's UI stays hidden")
+    write("E", "abcde")
+    press_revert(player, games, "launch")
+    player.send("draw", True)
+    wait("B is on the launch pad again", 30, lambda: not active(player)["packed"], player)
+    is_free("a revert to the launch")
+
+    write("F", "abcdef")
+    player.send("scene", "SPACECENTER")
+    player.until("space center", 60, in_space_center)
+    is_free("the space center")
+    fly()
+    is_free("the next flight")
+    write("G", "abcdefg")
+    player.send("disconnect")
+    main_menu(player)
+    is_free("disconnected")
+    join(player)
+    fly()
+    is_free("joined again and in a flight")
+    close()
+
+    def shows():
+        return player.send("tour", "button")[2] == 1
+
+    def click(x, y, expected, what):
+        by_hand(player, "drag", x, y)
+        if shows() != expected:
+            note(f"{what}: LMP's window is {'open' if shows() else 'closed'}")
+            player.send("window", expected)
+        else:
+            print(f"     {what}", flush=True)
+
+    player.send("tour", "move", "StatusWindow", 300, 150)
+    time.sleep(1)
+    x, y, _ = player.send("tour", "button")
+    click(x, y, False, "a click on KSP's button closes the window")
+    click(x, y, True, "and opens it")
+    player.send("tour", "move", "StatusWindow", 975, y - 150)
+    time.sleep(1)
+    click(x, y, True, "a click on the window in front of the button does not")
+    if not player.send("tour", "shield"):
+        note("something else than the shield kept the click from KSP")
+    player.send("window", False)
+    time.sleep(1)
+    click(x, y, True, "it does when the window is gone and the mouse has not moved")
+    to_space_center(player)
+    player.send("window", False)
+    time.sleep(1)
+    if player.send("tour", "shield"):
+        note("the shield stays without a window")
+    x, y, _ = player.send("tour", "button")
+    click(x, y, True, "and in the next scene")
+    player.send("tour", "places")
+    player.send("draw", False)
+    if wrong:
+        raise AssertionError("; ".join(wrong))
+
+
 @in_new_universe
 def launch_together(games):
     """A and B click on launch at the same moment, and KSP gives both the same kerbal. One of them gets another kerbal. When only one is left at
@@ -8365,7 +8526,7 @@ SCENARIOS = {f.__name__: f for f in (
     revert_to_launch, revert_beside, revert_with_tooling, doors, buildings, buildings_unpaid, leave_buildings, while_in_vab,
     stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, career_lasts, random_play,
     random_three, random_career, kk_ground, kk_base, kk_parked, kk_pad_in_use, kk_missing, kk_career, kk_own_base, kk_edited,
-    report, report_without_the_other)}
+    typing_and_clicks, report, report_without_the_other)}
 
 
 def scenario(name):

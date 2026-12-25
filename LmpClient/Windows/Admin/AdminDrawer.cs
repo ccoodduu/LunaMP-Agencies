@@ -1,3 +1,4 @@
+using LmpClient.Base;
 using LmpClient.Localization;
 using LmpClient.Localization.Structures;
 using LmpClient.Systems.Admin;
@@ -44,7 +45,7 @@ namespace LmpClient.Windows.Admin
 
             GUILayout.BeginHorizontal();
             GUILayout.Label(Text.Password);
-            AdminSystem.Singleton.AdminPassword = GUILayout.PasswordField(AdminSystem.Singleton.AdminPassword, '*', 30, GUILayout.Width(200)); // Max 32 characters
+            AdminSystem.Singleton.AdminPassword = TextInput.Password(AdminSystem.Singleton.AdminPassword, GUILayout.Width(200)); // Max 32 characters
             GUILayout.EndHorizontal();
             GUILayout.Space(5);
 
@@ -127,7 +128,7 @@ namespace LmpClient.Windows.Admin
             GUILayout.BeginHorizontal();
             if (GUILayout.Button(Text.Delete) && IsPasswordSet())
                 SendAdmin(AgencyAdminOp.Delete, sel.Id, "", 0);
-            _adminRenameText = GUILayout.TextField(_adminRenameText ?? string.Empty, GUILayout.Width(160));
+            _adminRenameText = TextInput.Field(_adminRenameText ?? string.Empty, GUILayout.Width(160));
             if (GUILayout.Button(Text.Rename) && IsPasswordSet() && !string.IsNullOrWhiteSpace(_adminRenameText))
             {
                 SendAdmin(AgencyAdminOp.Rename, sel.Id, _adminRenameText.Trim(), 0);
@@ -166,35 +167,35 @@ namespace LmpClient.Windows.Admin
 
             GUILayout.BeginHorizontal();
             GUILayout.Label(Text.Funds, GUILayout.Width(60));
-            _cheatFundsText = GUILayout.TextField(_cheatFundsText ?? string.Empty, GUILayout.Width(120));
+            _cheatFundsText = TextInput.Field(_cheatFundsText ?? string.Empty, GUILayout.Width(120));
             if (GUILayout.Button(Text.SetFunds) && IsPasswordSet() && double.TryParse(_cheatFundsText, out var f))
                 SendAdmin(AgencyAdminOp.SetFunds, sel.Id, "", f);
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
             GUILayout.Label(Text.Science, GUILayout.Width(60));
-            _cheatScienceText = GUILayout.TextField(_cheatScienceText ?? string.Empty, GUILayout.Width(120));
+            _cheatScienceText = TextInput.Field(_cheatScienceText ?? string.Empty, GUILayout.Width(120));
             if (GUILayout.Button(Text.SetScience) && IsPasswordSet() && double.TryParse(_cheatScienceText, out var s))
                 SendAdmin(AgencyAdminOp.SetScience, sel.Id, "", s);
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
             GUILayout.Label(Text.Reputation, GUILayout.Width(60));
-            _cheatRepText = GUILayout.TextField(_cheatRepText ?? string.Empty, GUILayout.Width(120));
+            _cheatRepText = TextInput.Field(_cheatRepText ?? string.Empty, GUILayout.Width(120));
             if (GUILayout.Button(Text.SetReputation) && IsPasswordSet() && double.TryParse(_cheatRepText, out var r))
                 SendAdmin(AgencyAdminOp.SetReputation, sel.Id, "", r);
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
             GUILayout.Label(Text.TechId, GUILayout.Width(60));
-            _cheatTechText = GUILayout.TextField(_cheatTechText ?? string.Empty, GUILayout.Width(200));
+            _cheatTechText = TextInput.Field(_cheatTechText ?? string.Empty, GUILayout.Width(200));
             if (GUILayout.Button(Text.UnlockTech) && IsPasswordSet() && !string.IsNullOrWhiteSpace(_cheatTechText))
                 SendAdmin(AgencyAdminOp.UnlockTechNode, sel.Id, _cheatTechText.Trim(), 0);
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
             GUILayout.Label(Text.Contract, GUILayout.Width(60));
-            _cheatContractText = GUILayout.TextField(_cheatContractText ?? string.Empty, GUILayout.Width(200));
+            _cheatContractText = TextInput.Field(_cheatContractText ?? string.Empty, GUILayout.Width(200));
             if (GUILayout.Button(Text.Complete) && IsPasswordSet() && !string.IsNullOrWhiteSpace(_cheatContractText))
                 SendAdmin(AgencyAdminOp.CompleteContract, sel.Id, _cheatContractText.Trim(), 0);
             if (GUILayout.Button(Text.Cancel) && IsPasswordSet() && !string.IsNullOrWhiteSpace(_cheatContractText))
@@ -242,7 +243,7 @@ namespace LmpClient.Windows.Admin
 
             GUILayout.BeginHorizontal();
             GUILayout.Label(LocalizationContainer.AdminWindowText.Reason, LabelOptions);
-            _reason = GUILayout.TextField(_reason, 255, GUILayout.Width(255));
+            _reason = TextInput.Field(_reason, 255, GUILayout.Width(255));
             GUILayout.EndHorizontal();
             GUILayout.Space(20);
 

@@ -1,3 +1,4 @@
+using LmpClient.Base;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.SettingsSys;
 using LmpCommon.Agency;
@@ -80,7 +81,7 @@ namespace LmpClient.Windows.Agency
             GUILayout.Label(Text.OwnershipMeans, _vesselText);
             GUILayout.BeginHorizontal();
             GUILayout.Label(Text.Search, GUILayout.Width(48));
-            _vesselSearch = GUILayout.TextField(_vesselSearch);
+            _vesselSearch = TextInput.Field(_vesselSearch);
             GUILayout.EndHorizontal();
             var compact = Screen.width < 620;
             if (compact) GUILayout.BeginVertical(); else GUILayout.BeginHorizontal();

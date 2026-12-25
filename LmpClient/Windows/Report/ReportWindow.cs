@@ -15,10 +15,9 @@ namespace LmpClient.Windows.Report
     public class ReportWindow : Window<ReportWindow>
     {
         private const float WindowWidth = 420, WindowHeight = 150, TextHeight = 70;
-        private const string LockName = "LMP_ReportLock", TextField = "LMP_Report";
+        private const string LockName = "LMP_ReportLock";
 
         private static GUIStyle _smallStyle;
-        private static bool _typing;
 
         private static ReportText Text => LocalizationContainer.ReportText;
         private static ReportSystem Reports => ReportSystem.Singleton;
@@ -56,14 +55,13 @@ namespace LmpClient.Windows.Report
             }
 
             GUILayout.EndVertical();
-            _typing = GUI.GetNameOfFocusedControl().StartsWith(TextField);
         }
 
         private static void DrawText(string question)
         {
             GUILayout.Label(question);
-            GUI.SetNextControlName(TextField);
-            Typed = GUILayout.TextArea(Typed, ReportRules.TextLength, GUILayout.Height(TextHeight));
+            Typed = TextInput.Area(Typed, GUILayout.Height(TextHeight));
+            if (Typed.Length > ReportRules.TextLength) Typed = Typed.Substring(0, ReportRules.TextLength);
             GUILayout.Label(Text.WhatIsInIt, _smallStyle);
         }
 
@@ -113,8 +111,7 @@ namespace LmpClient.Windows.Report
             else
             {
                 GUILayout.Label(Text.Ready);
-                GUI.SetNextControlName(TextField + "File");
-                GUILayout.TextArea(Reports.File, GUILayout.MaxWidth(WindowWidth));
+                TextInput.Area(Reports.File, GUILayout.MaxWidth(WindowWidth));
                 if (Reports.StaysOnServer) GUILayout.Label(string.IsNullOrEmpty(Reports.FileOnServer) ? Text.NotOnServer : string.Format(Text.StaysOnServer, Reports.FileOnServer));
                 foreach (var missing in Reports.Missing) GUILayout.Label(missing, _smallStyle);
                 GUILayout.Label(Text.StaysInFolder, _smallStyle);
@@ -141,20 +138,14 @@ namespace LmpClient.Windows.Report
         }
 
         /// <summary>
-        /// While somebody types, a letter must not steer the vessel. Outside of a flight a click must not go through the window.
+        /// Outside of a flight a click must not go through the window. <see cref="TextInput"/> looks after the keys.
         /// </summary>
         public override void CheckWindowLock()
         {
             var overWindow = Display && WindowRect.Contains(new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y));
-            if (_typing && !overWindow && Event.current.type == EventType.MouseDown) GUI.FocusControl(null);
-            WindowLock.Set(LockName, !Display ? ControlTypes.None : _typing ? WindowLock.Typing :
-                !HighLogic.LoadedSceneIsFlight && overWindow ? WindowLock.Hovering : ControlTypes.None);
+            WindowLock.Set(LockName, !HighLogic.LoadedSceneIsFlight && overWindow ? WindowLock.Hovering : ControlTypes.None);
         }
 
-        public override void RemoveWindowLock()
-        {
-            _typing = false;
-            WindowLock.Set(LockName, ControlTypes.None);
-        }
+        public override void RemoveWindowLock() => WindowLock.Set(LockName, ControlTypes.None);
     }
 }

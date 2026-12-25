@@ -1,3 +1,4 @@
+using LmpClient.Base;
 using LmpClient.Localization;
 using LmpClient.Localization.Structures;
 using LmpClient.Systems.Agency;
@@ -160,7 +161,7 @@ namespace LmpClient.Windows.Agency
                 GUILayout.Space(6);
                 GUILayout.Label(Text.RenameAgency);
                 GUILayout.BeginHorizontal();
-                _renameName = GUILayout.TextField(_renameName ?? string.Empty);
+                _renameName = TextInput.Field(_renameName ?? string.Empty);
                 if (GUILayout.Button(Text.Rename, GUILayout.Width(80)) && !string.IsNullOrWhiteSpace(_renameName))
                 {
                     AgencySystem.Singleton.MessageSender.SendRename(mine.Id, _renameName.Trim());
@@ -207,7 +208,7 @@ namespace LmpClient.Windows.Agency
 
             GUILayout.BeginHorizontal();
             GUILayout.Label(Text.Amount, GUILayout.Width(60));
-            _transferAmountText = GUILayout.TextField(_transferAmountText ?? string.Empty, GUILayout.Width(120));
+            _transferAmountText = TextInput.Field(_transferAmountText ?? string.Empty, GUILayout.Width(120));
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
@@ -271,7 +272,7 @@ namespace LmpClient.Windows.Agency
             GUILayout.Label(Text.CreateLeaves);
             GUILayout.Space(4);
             GUILayout.Label(Text.AgencyName);
-            _createName = GUILayout.TextField(_createName ?? string.Empty);
+            _createName = TextInput.Field(_createName ?? string.Empty);
 
             GUILayout.Space(4);
             if (GUILayout.Button(Text.Create))
