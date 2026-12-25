@@ -8051,6 +8051,25 @@ def first_orbit(games):
             raise AssertionError(f"only {left} m/s are left in the orbit")
 
 
+def ready_try(games, ship="Swift"):
+    """One ready ship flies to an orbit and, when it has a parachute, home again. Its name carries the ship: ready_try-Stork."""
+    pilot, _ = games
+    launch(pilot, ready(ship), "LaunchPad", 1 if ship == "Nest" else 2)
+    state = flies(pilot, "orbit", 100 if ship == "Nest" else 80, seconds=700)
+    print(f"     {ship} is {state['situation']}: Ap {state['ap'] / 1000:.0f} km, Pe {state['pe'] / 1000:.0f} km, {state['left']:.0f} m/s left", flush=True)
+    if state["pe"] < 70000:
+        raise AssertionError(f"no orbit: {state}")
+    if ship == "Nest":
+        return
+    pilot.send("autopilot", "home", 30)
+    wait("the ship falls", 300, lambda: pilot.send("flown")["task"] != "Slow", pilot)
+    time.sleep(5)
+    warps_to_the_air([pilot])
+    state = flown(pilot, ["home"], 900)
+    if state["touchedAt"] > SOFT or len(state["crew"]) != 2:
+        raise AssertionError(f"touched down with {state['touchedAt']} m/s, aboard are {state['crew']}")
+
+
 def lifts(games, ships):
     """A flies the ships to an orbit, one after the other, and each keeps the fuel for the rest of its mission: to meet another ship, to the Mun, to land there.
     B stands on the runway, sees each start and fly out of sight, and stays on the server when the engines of the upper stages start."""
@@ -9707,7 +9726,7 @@ SCENARIOS = {f.__name__: f for f in (
     typing_and_clicks, other_mods, speed_alone, speed_station, speed_ground, speed_three, speed_hundred, speed_voice, speed_windows, garbage,
     ladder_end,
     fly_along, fly_along_home, come_aboard, three_fly_along, fly_along_apart, build_and_fly, fly_along_waits, fly_along_left, three_watch,
-    ready_numbers, ready_lift, ready_lift_far, first_walk, first_missions, first_mistakes, first_orbit, first_station, first_mun, first_mun_landing, mission_pages)}
+    ready_numbers, ready_try, ready_lift, ready_lift_far, first_walk, first_missions, first_mistakes, first_orbit, first_station, first_mun, first_mun_landing, mission_pages)}
 
 
 def scenario(name):
