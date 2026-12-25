@@ -26,7 +26,7 @@ namespace LmpTestHarness
         };
 
         /// <summary>
-        /// set &lt;mission&gt; &lt;step&gt; &lt;true or false&gt; | take &lt;ship&gt; | open &lt;mission&gt; (the page) | how &lt;mission&gt; | plantflag | closewindows
+        /// set &lt;mission&gt; &lt;step&gt; &lt;true or false&gt; | take &lt;ship&gt; | open &lt;mission&gt; (the page) | how &lt;mission&gt; | plantflag | nameflag
         /// </summary>
         public static object Run(string[] args)
         {
@@ -42,9 +42,13 @@ namespace LmpTestHarness
                 case "plantflag":
                     FlightGlobals.ActiveVessel.evaController.PlantFlag();
                     return null;
-                case "closewindows":
-                    PopupDialog.ClearPopUps();
-                    return null;
+                case "nameflag":
+                    // The last button of the window that asks for the name. Before that KSP does not call the flag planted. The window is there when the kerbal has finished.
+                    var window = FlightGlobals.VesselsLoaded.SelectMany(v => v.FindPartModulesImplementing<FlagSite>())
+                        .Select(f => Traverse.Create(f).Field("SiteRenameDialog").GetValue<PopupDialog>()).FirstOrDefault(d => d != null);
+                    if (window == null) return false;
+                    window.dialogToDisplay.Options.OfType<DialogGUIButton>().Last().OptionSelected();
+                    return true;
                 case "how":
                     return Enumerable.Range(0, Mission().Steps.Length).Select(i => FirstMissions.How(Mission(), i)).ToList();
                 case "open":

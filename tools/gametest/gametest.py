@@ -8267,9 +8267,8 @@ def first_mun_landing(games):
         if any("GoOutside" in game.send("missions")["done"]["SpaceWalk"] for game in games):
             raise AssertionError("a walk on the Mun counts as one in space")
         friend.send("mission", "plantflag")
-        ticked(agency_of(games, friend), "MunLanding", "FlagOnMun", timeout=60)
-        friend.send("mission", "closewindows")
-        time.sleep(3)
+        wait("B gives the flag its name", 60, lambda: friend.send("mission", "nameflag"), friend)
+        ticked(agency_of(games, friend), "MunLanding", "FlagOnMun")
         friend.send("tohatch", ship)
         friend.send("board", ship)
         wait("B is aboard again", 30, lambda: active(friend)["id"] == ship and friend.send("aboard")["own"] == own, friend)
