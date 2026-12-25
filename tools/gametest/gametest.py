@@ -8431,7 +8431,6 @@ def tour_flight(games):
     station_with_both(games, crew=2)
     says(second, "came aboard")
     second.shot("aboard", whole_screen=True)
-    first.send("maneuver", "add", 600, 0, 0, 50)
     second.send("map", "true", 900)
     time.sleep(2)
     second.shot("map", whole_screen=True)

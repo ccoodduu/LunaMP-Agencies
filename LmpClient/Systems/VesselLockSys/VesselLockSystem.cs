@@ -8,6 +8,7 @@ using LmpClient.VesselUtilities;
 using LmpCommon.Locks;
 using System;
 using System.Linq;
+using UnityEngine;
 
 namespace LmpClient.Systems.VesselLockSys
 {
@@ -31,7 +32,8 @@ namespace LmpClient.Systems.VesselLockSys
         private const float SecondsToRead = 8;
 
         private ScreenMessage _spectateMessage;
-        private string _toldPilot;
+        private string _pilot, _toldPilot;
+        private float _pilotSince;
 
         private string GetVesselOwner => VesselCommon.IsSpectating ?
             LockSystem.LockQuery.GetControlLockOwner(FlightGlobals.ActiveVessel.id) :
@@ -96,11 +98,14 @@ namespace LmpClient.Systems.VesselLockSys
             {
                 if (_spectateMessage != null) _spectateMessage.duration = 0f;
                 _spectateMessage = null;
-                _toldPilot = null;
+                _pilot = _toldPilot = null;
                 return;
             }
 
-            if (pilot == _toldPilot && !TriesToFly) return;
+            if (pilot != _pilot) _pilotSince = Time.unscaledTime;
+            _pilot = pilot;
+            // After coming aboard it takes a moment until the game knows who sits where.
+            if (Time.unscaledTime < _pilotSince + 2 || pilot == _toldPilot && !TriesToFly) return;
             if (_spectateMessage != null) _spectateMessage.duration = 0f;
             var text = LocalizationContainer.AboardText;
             _spectateMessage = LunaScreenMsg.PostScreenMessage(string.Format(AboardSystem.Singleton.Others.ContainsKey(pilot) ? text.PilotFliesAsk : text.PilotFlies, pilot),

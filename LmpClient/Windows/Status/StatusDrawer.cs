@@ -95,7 +95,7 @@ namespace LmpClient.Windows.Status
         {
             GUILayout.BeginHorizontal();
             ChatWindow.Singleton.Display = GUILayout.Toggle(ChatWindow.Singleton.Display,
-                new GUIContent(Text.Chat, (ChatSystem.Singleton.NewMessageReceived && Flash ? ChatRedIcon : ChatIcon).image, Text.ChatTooltip), ToggleButtonStyle);
+                new GUIContent(Text.Chat, Text.ChatTooltip), ChatSystem.Singleton.NewMessageReceived && Flash ? RedFontButtonStyle : ToggleButtonStyle);
             MarkersWindow.Singleton.Display = GUILayout.Toggle(MarkersWindow.Singleton.Display,
                 new GUIContent(LocalizationContainer.MarkersWindowText.Button, LocalizationContainer.MarkersWindowText.ButtonTooltip), ToggleButtonStyle);
             MissionControlWindow.Singleton.Display = GUILayout.Toggle(MissionControlWindow.Singleton.Display,
