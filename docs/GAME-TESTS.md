@@ -45,7 +45,7 @@ it has passed, and note the result in STATUS.md.
     while talking: the others hear nothing, and the sign says so. Forbid the microphone in Windows' privacy settings: the window says it. Talk for some
     minutes in a large game with mods: no jerks every few seconds.
 20. **From a spacewalk through a hatch with FreeIva.** Climb to a hatch, open it and go in, while the other player flies the vessel. No black screen, no
-    jump, the other one sees the kerbal come in; and out again.
+    jump, the other one sees the kerbal come in; and out again. The same with ReStock and a Mk2 lander can: the key to board works at the top of the ladder.
 21. **Roles aboard.** Two players in one ship. The pilot makes the other one the engineer in the status window: the other one presses Space, gear, lights and an
     action group, opens a part menu from outside and pumps fuel; the pilot sees all of it. Then the other one is the navigator and plans a maneuver. The
     pilot takes the role back.

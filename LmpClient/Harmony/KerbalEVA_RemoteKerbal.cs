@@ -19,6 +19,8 @@ namespace LmpClient.Harmony
         private static bool PrefixUpdate(KerbalEVA __instance)
         {
             if (!__instance.Ready || !__instance.vessel) return true;
+            // The flight ends, for example because the connection is lost, and KSP cannot tell where up is.
+            if (!FlightGlobals.ActiveVessel) return !RemoteKerbal.Shows(__instance);
 
             var movedByOther = __instance.vessel.isEVA && __instance.vessel.IsImmortal();
             if (movedByOther != RemoteKerbal.Shows(__instance))

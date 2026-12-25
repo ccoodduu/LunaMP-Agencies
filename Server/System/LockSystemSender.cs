@@ -73,6 +73,8 @@ namespace Server.System
             global::Server.Diagnostics.PlaytestDiagnostics.Write("lock.acquire", () => $"{clientSummary} vessel={lockDefinition.VesselId} type={lockDefinition.Type} acquired={acquired} repeated={repeatedAcquire} force={force}");
             if (acquired)
             {
+                if (lockDefinition.Type == LockType.Control && VesselStoreSystem.VesselExists(lockDefinition.VesselId)) LaunchesUnderWay.FliesOldVessel(lockDefinition.PlayerName);
+
                 //A player controls one vessel, so this lock replaced the others. Their release may never come, so tell the other players
                 foreach (var replaced in repeatedAcquire ? new LockDefinition[0] : otherControlLocks)
                 {
