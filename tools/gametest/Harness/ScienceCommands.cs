@@ -10,6 +10,18 @@ namespace LmpTestHarness
     /// </summary>
     internal static class ScienceCommands
     {
+        private static bool _listens;
+        private static readonly Listen Listener = new Listen();
+
+        /// <summary>KSP's events do not take a static method.</summary>
+        private class Listen
+        {
+            public readonly List<string> Seen = new List<string>();
+
+            public void Recovered(ProtoVessel vessel, KSP.UI.Screens.MissionRecoveryDialog dialog, float score) => Seen.Add($"{vessel.vesselName}, dialog {dialog != null}: " +
+                string.Join("; ", vessel.protoPartSnapshots.SelectMany(p => p.modules).SelectMany(m => m.moduleValues.GetNodes("ScienceData")).Select(d => d.GetValue("subjectID")).ToArray()));
+        }
+
         private static ModuleScienceExperiment Report => FlightGlobals.ActiveVessel.FindPartModulesImplementing<ModuleScienceExperiment>().First(e => e.experimentID == "evaReport");
 
         /// <summary>
@@ -17,7 +29,15 @@ namespace LmpTestHarness
         /// </summary>
         public static object State()
         {
+            if (!_listens)
+            {
+                _listens = true;
+                GameEvents.onVesselRecoveryProcessing.Add(Listener.Recovered);
+            }
+
             var state = new Dictionary<string, object> { ["science"] = ResearchAndDevelopment.Instance ? Math.Round(ResearchAndDevelopment.Instance.Science, 2) : (object)null };
+            state["subjects"] = ResearchAndDevelopment.GetSubjects()?.Select(s => $"{s.id} {s.science}").ToList();
+            state["recovered"] = Listener.Seen.ToList();
             if (!HighLogic.LoadedSceneIsFlight || FlightGlobals.ActiveVessel?.isEVA != true) return state;
             var kerbal = FlightGlobals.ActiveVessel;
             state["place"] = string.IsNullOrEmpty(kerbal.landedAt) ? ScienceUtil.GetExperimentBiome(kerbal.mainBody, kerbal.latitude, kerbal.longitude) : Vessel.GetLandedAtString(kerbal.landedAt);

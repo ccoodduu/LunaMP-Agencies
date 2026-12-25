@@ -8300,21 +8300,22 @@ def first_science(games):
     """Tries out what a kerbal on foot can bring home."""
     walker, friend = games
     print(f"     {[game.send('reports') for game in games]}", flush=True)
-    walk_from_space_center(games)
-    for building in ("VehicleAssembly", "MissionControl", "TrackingStation"):
-        go_to_door(walker, building)
-        print(f"     {building}: {walker.send('reports')}", flush=True)
-        try:
-            walker.send("evareport")
-            wait("the report is there", 10, lambda: walker.send("reports")["asks"], walker)
-            walker.send("keepreport")
-        except Exception as error:
-            print(f"     {error}", flush=True)
+    kerbals = walk_from_space_center(games)
+    for game, building in ((walker, "VehicleAssembly"), (friend, "MissionControl")):
+        go_to_door(game, building)
+        game.send("evareport")
+        wait("the report is there", 10, lambda: game.send("reports")["asks"], game)
+        game.send("keepreport")
         time.sleep(1)
-        print(f"     {building}: {walker.send('reports')}", flush=True)
+        print(f"     {building}: {game.send('reports')}", flush=True)
     walker.send("recover")
+    time.sleep(15)
+    print(f"     recovered in the flight, {walker.send('status')['scene']}: {[game.send('reports') for game in games]}", flush=True)
+    to_space_center(friend)
+    time.sleep(3)
+    friend.send("recover", kerbals[friend.name]["id"])
     time.sleep(10)
-    print(f"     {[game.send('reports') for game in games]}, {walker.send('status')['scene']}", flush=True)
+    print(f"     recovered from {friend.send('status')['scene']}: {[game.send('reports') for game in games]}", flush=True)
 
 
 def mission_pages(games):
