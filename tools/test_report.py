@@ -10,7 +10,7 @@ import report
 
 def packed(files):
     stream = io.BytesIO()
-    with zipfile.ZipFile(stream, "w") as archive:
+    with zipfile.ZipFile(stream, "w", zipfile.ZIP_DEFLATED) as archive:
         for name, content in files.items():
             archive.writestr(name, content)
     return stream.getvalue()
@@ -57,8 +57,15 @@ class ReportTest(unittest.TestCase):
         self.assertNotIn("BUILDS DIFFER", text)
 
     def test_nothing_is_written_beside_the_folder(self):
-        files = report.read(zipfile.ZipFile(io.BytesIO(packed({"../../evil.txt": "x", "..\\worse.txt": "x", "/etc/passwd": "x"}))))
+        files = report.read(zipfile.ZipFile(io.BytesIO(packed({"../../evil.txt": "x", "..\\worse.txt": "x", "/etc/passwd": "x"}))), [100])
         self.assertEqual({"evil.txt", "worse.txt", "passwd"}, set(files))
+
+    def test_a_zip_that_would_fill_the_disk_is_not_unpacked(self):
+        half = b"0" * (report.MOST // 8)
+        self.path.write_bytes(packed({f"game {i}.zip": packed({f"{n}.txt": half for n in range(3)}) for i in range(4)}))
+        self.assertLess(self.path.stat().st_size, 2 << 20)
+        with self.assertRaises(report.TooLarge):
+            report.open_report(self.path)
 
 
 if __name__ == "__main__":

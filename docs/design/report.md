@@ -8,15 +8,20 @@ Something goes wrong while friends play. Whoever looks for the fault needs the l
 - **F8**, or *Report a problem* in the status window and the options. The game takes a picture first, then a window opens for a sentence about what went
   wrong. Holding F8 for two seconds makes the report without the window. KSP and the mods we know leave F8 free.
 - *Make the report* shows whose part has arrived. Then the window says where the zip is (`LunaMultiplayer-reports` in the KSP folder) and opens the folder.
-- The others read on the screen that a report is made, by whom, what their game adds, and that the options turn it off.
+- The others read on the screen that a report is made, by whom, what their game adds, and that the options turn it off, also while it is being sent. KSP drops
+  messages while a scene loads, so this one comes back until it was there for 20 s, and a line in the chat stays.
 - When KSP did not end properly, its next start offers a report of that session: now, or as soon as the player is on a server again, with the others.
 
 ## What is in it
 
 Every game and the server make a part of their own, a small zip: the end of the log (5 MB, and its beginning), the session before, versions, mods, settings and
-state (scene, vessel, locks, clock, ping, agencies), games also a picture. After a crash also what Unity wrote about it. Text files are cleaned where they
-are made, **before** they leave the computer: no passwords, tokens, webhooks, Steam ids, internet addresses, identifiers of players, e-mail addresses, and no user
-names in paths. Settings that are text are only named, unless they are on a list of harmless ones. Nothing goes to the internet.
+state (scene, vessel, locks, clock, ping, agencies), games also a picture without LMP's own windows, and none while KSP's console is open. After a crash also what
+Unity wrote about it. A file that cannot be read says so, and the others are still there. Nothing goes to the internet.
+
+Text files are cleaned where they are made, **before** they leave the computer. `ReportCleaner` looks for passwords, tokens and webhooks by the words before them,
+Steam ids, internet and e-mail addresses, identifiers of players, and the name of the user in paths. Settings that are text are only named, unless they are on a
+list of harmless ones. **Nobody can promise that this finds everything**: another mod can write anything into the log. So the window and the guide say to look
+into the zip before it goes to somebody unknown.
 
 LMP writes a copy of KSP's log to `Logs/LMP/session*.log`, beside the main loop, since KSP empties its own at every start and holds back the last 20 lines.
 
@@ -33,11 +38,11 @@ LMP writes a copy of KSP's log to `Logs/LMP/session*.log`, beside the main loop,
 | Message | From | What |
 |---|---|---|
 | Begin | Asker | What went wrong |
-| Refused | Server | One is being made, or one was made a moment ago: seconds to wait |
+| Refused | Server | One is being made, or one was made a moment ago and so many seconds are left |
 | Request | Server, to all | Number of the report, who asks, the server's clock, whether chat is left out, whose parts will come |
-| Part | Game to server, server to asker | Whose, number, count and up to 4 KB of the zip; or: does not share, is gone |
+| Part | Game to server, server to asker | Whose, number, count and up to 4 KB of the zip; or: does not share, is gone, failed |
 | Stored | Server, to the asker | The file on the server, where craft are hidden |
-| Chat | Game, when it connects and when the choice changes | Whether chat may be in reports |
+| Without chat | Game, when it is connected and the player chose so | No report has chat until the server ends |
 
 A game sends 80 KB/s from a thread of its own, so 1 MB takes 13 s. It answers without the main loop: a game that hangs still sends its log after 10 s, and
 says for how long it has been standing still. The receiver waits until all parts are there, at most 30 s for the next piece of a player and 3 minutes in all.
@@ -51,4 +56,4 @@ Logs have the time of each computer. The request carries the server's clock; a g
 
 ## A player who joins later, or has no such mod
 
-Who joins while a report is made is not asked. All have the same build, so everybody knows the messages. Without a server the report has only the own part.
+Who is still joining is asked, because a join that hangs is a problem to report, and is told as soon as there is a scene. Who comes later is not asked. All have the same build, so everybody knows the messages. Without a server the report has only the own part.

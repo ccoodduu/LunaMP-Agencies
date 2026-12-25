@@ -1,3 +1,6 @@
+using HarmonyLib;
+using KSP.UI.Screens.DebugToolbar;
+using LmpClient.Systems.Chat;
 using LmpClient.Systems.Report;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Windows.Report;
@@ -17,6 +20,15 @@ namespace LmpTestHarness
         private static float _longestFrame;
 
         public static void Watch() => _longestFrame = Mathf.Max(_longestFrame, Time.unscaledDeltaTime);
+
+        private static ReportNotice Notice => (ReportNotice)AccessTools.Field(typeof(ReportSystem), "_notice").GetValue(ReportSystem.Singleton);
+
+        private static void ShowConsole(bool shows)
+        {
+            var console = (DebugScreen)AccessTools.Field(typeof(DebugScreenSpawner), "screen").GetValue(DebugScreenSpawner.Instance);
+            if (shows) console.Show();
+            else console.Hide();
+        }
 
         /// <summary>
         /// So many megabytes of different lines, as after a long evening
@@ -51,6 +63,11 @@ namespace LmpTestHarness
                 case "whenback": system.WhenBack(text); ReportWindow.Singleton.Display = false; break;
                 case "close": ReportWindow.Singleton.Display = false; break;
                 case "share": SettingsSystem.CurrentSettings.ShareReports = bool.Parse(text); break;
+                case "withoutchat": SettingsSystem.CurrentSettings.ReportsWithoutChat = bool.Parse(text); break;
+                case "chat": ChatSystem.Singleton.MessageSender.SendChatMsg(text); break;
+                case "tell": Notice.Tell(text); break;
+                case "loadandtell": HighLogic.LoadScene(GameScenes.TRACKSTATION); Notice.Tell(text); break;
+                case "console": ShowConsole(bool.Parse(text)); break;
                 case "say": Debug.Log(text); break;
                 case "fill": new Thread(() => Fill(int.Parse(text))) { IsBackground = true }.Start(); break;
                 case "fail": Debug.LogException(new System.InvalidOperationException(text)); break;
@@ -69,6 +86,8 @@ namespace LmpTestHarness
                 ["missing"] = system.Missing,
                 ["progress"] = system.Progress.ToDictionary(p => p.Key == "" ? "server" : p.Key, p => p.Value),
                 ["longestFrame"] = longest,
+                ["picture"] = ((byte[])AccessTools.Field(typeof(ReportSystem), "_picture").GetValue(system))?.Length ?? 0,
+                ["chat"] = ChatSystem.Singleton.Enabled ? ChatSystem.Singleton.ChatMessages.Select(m => m.Item3).ToArray() : new string[0],
                 ["said"] = ScreenMessages.Instance.ActiveMessages.Select(m => m.message).ToArray(),
             };
         }

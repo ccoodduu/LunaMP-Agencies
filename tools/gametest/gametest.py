@@ -7488,9 +7488,10 @@ def make_report(asker, text, seconds_to_draw=10, meanwhile=lambda: None):
 
 
 def report(games):
-    """A presses F8 and gets one file with the logs of both games and of the server from this moment, without secrets, in the right order. A second report
-    at once is refused. Who switched the sharing off adds nothing. With hidden craft the logs of the others stay on the server. The games go on
-    meanwhile."""
+    """A presses F8 and gets one file with the logs of both games and of the server from this moment, without secrets, in the right order, and neither game
+    stands still. A second report at once is refused. Who switches the sharing off adds nothing, also while the log is being sent. With hidden craft the
+    logs of the others stay on the server. Who joins and does not want chat in reports keeps it out for all. The player is told of a report also when a
+    scene loads. No picture shows KSP's console."""
     asker, other = games
     in_both_languages(other, "report_question", "Report.ReportWindow")
     other.send("language", "load", "English")
@@ -7517,7 +7518,7 @@ def report(games):
     state, path = make_report(asker, "The rocket is gone", meanwhile=other_is_told)
     frames = state["longestFrame"], other.send("report", "state")["longestFrame"]
     print(f"     ready after {time.time() - started:.1f} s, longest frame {frames[0]:.2f} s and {frames[1]:.2f} s", flush=True)
-    if state["step"] != "Ready" or state["missing"]:
+    if state["step"] != "Ready" or state["missing"] or max(frames) > 0.5:
         raise AssertionError(state)
     cover, parts, timeline, overview = read_report(path, asker.run_dir, "report")
     names = {g: f"game Player{g.name}" for g in games}
@@ -7546,12 +7547,51 @@ def report(games):
     state, path = make_report(asker, "again")
     if state["step"] != "Asking" or path or not (seconds := re.search(r"in (\d+) s", state["notice"])):
         raise AssertionError(f"a second report at once: {state}")
-    time.sleep(int(seconds[1]) + 1)
+    refused = time.time()
     asker.send("report", "close")
-    asker.send("report", "share", "false")
+
+    other.send("report", "share", "false")
+    server.command("/report the host looks", " is ready: ")
+    found = max((server.data / "Reports").glob("report *.zip"), key=lambda f: f.name)
+    cover, parts, _, _ = read_report(found, asker.run_dir, "report_of_host")
+    if set(parts) != {"server", names[asker]} or f"the game of Player{other.name}: missing, the player does not share the log" not in cover:
+        raise AssertionError(cover)
+    if "This game adds nothing" not in other.log.read_text(errors="replace"):
+        raise AssertionError("the player who shares nothing was asked for the log")
+    other.send("report", "share", "true")
+
+    def told_after(what, text, timeout=60):
+        told = report_state(other, what, timeout, lambda s: text in s["said"])
+        if sum(text in line for line in told["chat"]) != 1:
+            raise AssertionError(f"no line in the chat stays: {told['chat']}")
+
+    time.sleep(20)  # until the notice of the host's report is gone
+    other.send("report", "loadandtell", "told while a scene loads")
+    told_after("is told when the scene is there", "told while a scene loads")
+    other.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION")
+    time.sleep(20)
+    other.send("report", "tell", "told just before a scene loads")
+    told_after("is told", "told just before a scene loads", 10)
+    other.send("scene", "SPACECENTER")
+    other.until("space center", 60, in_space_center)
+    told_after("is told again", "told just before a scene loads", 10)
+
+    other.send("report", "console", "true")
+    other.send("report", "press")
+    if report_state(other, "the window opens at once", 60, lambda s: s["window"])["picture"]:
+        raise AssertionError("the picture shows the console")
+    other.send("report", "console", "false")
+    other.send("report", "close")
+
+    def turns_it_off():
+        wait(f"{asker.name} sends its log", 60, lambda: asker.log.read_text(errors="replace").count("KB for the report") > sent, asker)
+        asker.send("report", "share", "false")
+
+    time.sleep(max(0, refused + int(seconds[1]) + 1 - time.time()))
+    sent = asker.log.read_text(errors="replace").count("KB for the report")
     if not other.headless:
         other.send("report", "draw", "true")
-    state, path = make_report(other, "without the other", 180)
+    state, path = make_report(other, "without the other", 180, meanwhile=turns_it_off)
     if not other.headless:
         other.send("report", "draw", "false")
     asker.send("report", "share", "true")
@@ -7560,12 +7600,13 @@ def report(games):
     other.send("language", "load", "English")
     if set(parts) != {"server", names[other]} or state["missing"] != [f"Player{asker.name} does not share the log."]:
         raise AssertionError(state)
-    if "This game adds nothing" not in asker.log.read_text(errors="replace"):
-        raise AssertionError("the player who shares nothing was asked for the log")
     if not other.headless and len(parts[names[other]].files.get("picture.jpg", b"")) < 20_000:
         raise AssertionError("no picture of the screen")
     other.send("report", "close")
+    asker.send("report", "withoutchat", "true")
     restart_server(games, AgencyHideCraft="true")
+    asker.send("report", "chat", "nobody else reads this")
+    report_state(other, "reads the chat", 10, lambda s: any("nobody else reads this" in line for line in s["chat"]))
     state, path = make_report(asker, "Where is it?")
     _, parts, _, _ = read_report(path, asker.run_dir, "report_hidden_own")
     if set(parts) != {names[asker]} or not state["fileOnServer"]:
@@ -7574,6 +7615,9 @@ def report(games):
     if set(parts) != {"server", *names.values()} or "what went wrong: Where is it?" not in cover:
         raise AssertionError(cover)
     expect_no_secrets(games, parts)
+    if "[Chat]: <left out>" not in parts["server"].text("server.log") or any("nobody else reads this" in part.text(f) for part in parts.values() for f in part.files):
+        raise AssertionError("the chat is in the report")
+    asker.send("report", "withoutchat", "false")
     asker.send("report", "close")
 
 

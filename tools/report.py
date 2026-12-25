@@ -16,7 +16,7 @@ import zipfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-LARGEST_FILE = 64 << 20  # a part comes from another computer and could be made to fill the disk
+MOST = 256 << 20  # of everything together: a part comes from another computer, and a small zip can be made to fill the disk
 PAUSE = 5  # a game writes a line every second, so it stood still when there is none for longer
 HALF_DAY = timedelta(hours=12)
 BEFORE = ", session before"
@@ -29,19 +29,22 @@ NOISE = re.compile(r"\[HEARTBEAT\]|\[LMP-DIAG\]|^Load\(|CommNet_|^\[Harness\]")
 Entry = collections.namedtuple("Entry", "time source kind text")
 
 
-def read(archive):
-    """The files of a zip, by name. Names that lead out of the folder and files that are far too large are left out."""
+class TooLarge(Exception):
+    pass
+
+
+def read(archive, room):
+    """The files of a zip, by name. A name cannot lead out of the folder. `room` is a list with the bytes that are left for the whole report."""
     files = {}
     for info in archive.infolist():
         name = Path(info.filename.replace("\\", "/")).name
         if not name or info.is_dir():
             continue
         with archive.open(info) as file:
-            content = file.read(LARGEST_FILE + 1)
-        if len(content) > LARGEST_FILE:
-            print(f"left out, more than {LARGEST_FILE >> 20} MB: {name}", file=sys.stderr)
-        else:
-            files[name] = content
+            files[name] = file.read(room[0] + 1)
+        room[0] -= len(files[name])
+        if room[0] < 0:
+            raise TooLarge(f"This report has more than {MOST >> 20} MB. No game makes one like that, so it was not unpacked.")
     return files
 
 
@@ -166,13 +169,14 @@ def write_line(entry):
 
 def open_report(path):
     """The cover, the parts and their common time line"""
+    room = [MOST]
     with zipfile.ZipFile(path) as archive:
-        files = read(archive)
+        files = read(archive, room)
     parts = []
     for name, content in sorted(files.items()):
         if name.endswith(".zip"):
             with zipfile.ZipFile(io.BytesIO(content)) as archive:
-                parts.append(Part(name[:-4], read(archive)))
+                parts.append(Part(name[:-4], read(archive, room)))
     timeline = []
     for part in parts:
         if not part.made:
@@ -188,7 +192,10 @@ def main():
     parser.add_argument("--minutes", type=float, default=0, help="also print so much of the end of the time line")
     parser.add_argument("--out", type=Path, help="the folder to unpack into")
     args = parser.parse_args()
-    cover, parts, timeline = open_report(args.report)
+    try:
+        cover, parts, timeline = open_report(args.report)
+    except TooLarge as error:
+        sys.exit(str(error))
     folder = args.out or args.report.with_suffix("")
     for part in parts:
         (folder / part.name).mkdir(parents=True, exist_ok=True)

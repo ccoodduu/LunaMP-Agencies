@@ -35,11 +35,14 @@ more, hold F8 for two seconds instead. *Report a problem* in LMP's window and in
 
 If KSP crashed, start it again. It offers to make a report of what happened: best when you are back on the server, so that the logs of the others are in it.
 
-**What your game adds when somebody else makes a report:** the end of its log, the log of the session before, your mods, LMP's settings, what you were
-doing, and a picture of KSP's screen. A message tells you every time. Passwords, internet addresses, Steam ids, e-mail addresses and user names in paths are
-taken out before anything leaves your computer. This is on unless you turn it off: untick *Add my log and a picture of my screen to the reports of others* in
-the options. With *Leave the chat out of reports, for everybody* no report contains what was written in the chat. What you write only to your agency is never
-in one.
+The reports stay in that folder until you delete them.
+
+**What your game adds when somebody else makes a report:** the end of its log and of the log of the session before, also when you played alone then, your mods,
+LMP's settings, what you were doing, and a picture of KSP's screen without LMP's windows. A message tells you every time, and a line in the chat stays. Your
+game looks for passwords, internet addresses, Steam ids, e-mail addresses and user names in paths, and takes them out before anything leaves your computer. Nobody
+can promise that it finds everything, so look into the zip before you give it to somebody you do not know. This is on unless you turn it off: untick *Add my log
+and a picture of my screen to the reports of others* in the options. With *Leave the chat out of reports, for everybody* no report contains what was written in
+the chat. What you write only to your agency is never in one.
 
 The host can also type `/report what went wrong` in the window of the server. That file is in the folder `Reports` of the server.
 
