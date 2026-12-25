@@ -241,7 +241,7 @@ namespace LmpClient.Systems.Quicksave
         }
 
         /// <summary>It gets a file of its own. The one that KSP saves by itself is overwritten by the next launch.</summary>
-        private static void SaveUnfinishedCraft()
+        internal static void SaveUnfinishedCraft()
         {
             var craft = HighLogic.LoadedSceneIsEditor ? CraftInEditor() : KscBuildingSystem.Singleton.UnfinishedCraft;
             if (craft == null) return;
@@ -251,7 +251,7 @@ namespace LmpClient.Systems.Quicksave
             QuicksaveSystem.Show(string.Format(LocalizationContainer.GoBackText.CraftSaved, name), 10);
         }
 
-        private static ConfigNode CraftInEditor()
+        internal static ConfigNode CraftInEditor()
         {
             var editor = EditorLogic.fetch;
             if (!editor || editor.ship == null || editor.ship.parts.Count == 0) return null;

@@ -162,6 +162,8 @@ namespace LmpTestHarness
             _verbs["look"] = Look;
             _verbs["aboard"] = _ => AboardCommands.Aboard();
             _verbs["control"] = AboardCommands.Control;
+            _verbs["flyalong"] = RideCommands.Run;
+            _verbs["rides"] = _ => RideCommands.State();
             _verbs["tohatch"] = AboardCommands.ToHatch;
             _verbs["menu"] = RoleCommands.Menu;
             _verbs["upgradeall"] = AgencyCommands.UpgradeBuildings;
@@ -193,7 +195,7 @@ namespace LmpTestHarness
             _verbs["createagency"] = AgencyCommands.Create;
             _verbs["joinagency"] = AgencyCommands.Join;
             _verbs["acceptjoin"] = _ => AgencyCommands.AcceptJoin();
-            _verbs["editor"] = _ => DlcCommands.Editor();
+            _verbs["editor"] = DlcCommands.Editor;
             EditorCommands.Register(_verbs);
             KkCommands.Register(_verbs);
             _verbs["click"] = a => MouseCommands.Click(this, string.Join(" ", a));
@@ -298,6 +300,7 @@ namespace LmpTestHarness
         {
             EvaRecorder.Record();
             SlowNews.Update();
+            RideCommands.Update();
             OnlyWindows.Update();
             ClockCommands.HangIfAsked();
 #if VOICE
@@ -340,7 +343,7 @@ namespace LmpTestHarness
 
         /// <summary>The script asks these again and again, so the log does not tell when.</summary>
         private static readonly HashSet<string> Questions = new HashSet<string> { "dump", "status", "clock", "ports", "seated", "distance", "distances",
-            "tracked", "aboard", "agency", "ground", "logbook", "freeiva", "acceptdocking", "world" };
+            "tracked", "aboard", "rides", "agency", "ground", "logbook", "freeiva", "acceptdocking", "world" };
 
         private static Dictionary<string, object> Status() => new Dictionary<string, object>
         {
@@ -431,13 +434,13 @@ namespace LmpTestHarness
         }
 
         /// <summary>
-        /// Saves like KSP's buttons do. The next scene loads the saved game, so without it old vessels come back.
+        /// Saves like KSP's buttons do. The next scene loads the saved game, so without it old vessels come back, and kerbals are where they were.
         /// </summary>
         internal static object LoadScene(string[] args)
         {
             Held.Clear(); // KSP takes a kerbal aboard when the key is let go, and would do so with the next one
             if (HighLogic.LoadedSceneIsFlight) AccessTools.Method(typeof(FlightGlobals), "ClearpersistentIdDictionaries").Invoke(null, null);
-            if (HighLogic.LoadedSceneIsFlight || HighLogic.LoadedScene == GameScenes.SPACECENTER || HighLogic.LoadedScene == GameScenes.TRACKSTATION)
+            if (HighLogic.LoadedSceneIsGame)
             {
                 GamePersistence.SaveGame(HighLogic.CurrentGame.Updated(), "persistent", HighLogic.SaveFolder, SaveMode.OVERWRITE);
             }

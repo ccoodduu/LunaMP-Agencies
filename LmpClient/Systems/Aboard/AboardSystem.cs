@@ -35,6 +35,11 @@ namespace LmpClient.Systems.Aboard
         private const float WaitForKerbal = 3f;
 
         /// <summary>
+        /// How long the kerbal who is to be ours may need to take a seat after we are aboard
+        /// </summary>
+        private const float WaitForSeat = 5f;
+
+        /// <summary>
         /// How long the kerbal on EVA of a player who left our vessel may take to arrive
         /// </summary>
         private const float WaitForEva = 2f;
@@ -113,9 +118,32 @@ namespace LmpClient.Systems.Aboard
         }
 
         /// <summary>
-        /// The kerbal that this player was at the time of a quicksave. Counts for the next vessel.
+        /// The kerbal that this player was at the time of a quicksave, or that the pilot promised. Counts for the next vessel.
         /// </summary>
-        public string KerbalToBeAgain { private get; set; }
+        public string KerbalToBeAgain
+        {
+            set
+            {
+                _kerbalToBe = value;
+                _waitsForSeatSince = null;
+                if (value != null) _watched = Guid.Empty;
+            }
+        }
+
+        private string _kerbalToBe;
+        private float? _waitsForSeatSince;
+
+        /// <summary>
+        /// The vessel where this player only watches, and until when. The free kerbals there can be promised to friends who still load the flight
+        /// </summary>
+        private Guid _watched;
+        private float _watchesUntil;
+
+        public void OnlyWatch(Guid vesselId)
+        {
+            _watched = vesselId;
+            _watchesUntil = Time.realtimeSinceStartup + RidePolicy.KeepSeat;
+        }
 
         /// <summary>
         /// Null when the player cannot leave the seat
@@ -152,6 +180,8 @@ namespace LmpClient.Systems.Aboard
             GameEvents.onAttemptEva.Add(AttemptEva);
             GameEvents.onAttemptTransfer.Add(AttemptTransfer);
             GameEvents.onGameSceneLoadRequested.Add(SceneEnds);
+            GameEvents.onLevelWasLoadedGUIReady.Add(FlyAlong.SceneBegins);
+            GameEvents.onFlightReady.Add(FlyAlong.FlightReady);
             SetupRoutine(new RoutineDefinition(500, RoutineExecution.Update, TakeKerbal));
             SetupRoutine(new RoutineDefinition(100, RoutineExecution.Update, ReportPlace));
             SetupRoutine(new RoutineDefinition(0, RoutineExecution.LateUpdate, ShowOthers));
@@ -161,6 +191,7 @@ namespace LmpClient.Systems.Aboard
             SetupRoutine(new RoutineDefinition(0, RoutineExecution.Update, UpdateRequests));
             SetupRoutine(new RoutineDefinition(100, RoutineExecution.Update, SendOrders));
             SetupRoutine(new RoutineDefinition(500, RoutineExecution.Update, UpdateTarget));
+            SetupRoutine(new RoutineDefinition(250, RoutineExecution.Update, UpdateRides));
         }
 
         protected override void OnDisabled()
@@ -169,6 +200,8 @@ namespace LmpClient.Systems.Aboard
             GameEvents.onAttemptEva.Remove(AttemptEva);
             GameEvents.onAttemptTransfer.Remove(AttemptTransfer);
             GameEvents.onGameSceneLoadRequested.Remove(SceneEnds);
+            GameEvents.onLevelWasLoadedGUIReady.Remove(FlyAlong.SceneBegins);
+            GameEvents.onFlightReady.Remove(FlyAlong.FlightReady);
             _others.Clear();
             _bodies.Clear();
             _leaving.Clear();
@@ -179,6 +212,8 @@ namespace LmpClient.Systems.Aboard
             Orders.Clear();
             Target.Clear();
             Props.Clear();
+            FlyAlong.Clear();
+            Boarding.Clear();
             _reported = false;
             _afterRebuild = null;
             _tellOthers = null;
@@ -217,6 +252,11 @@ namespace LmpClient.Systems.Aboard
 
         public bool AnyOtherPlayerIsCrew => CurrentVessel != null && CurrentVessel.GetVesselCrew().Any(k => !IsFree(k.name));
 
+        /// <summary>
+        /// Which player left as which kerbal
+        /// </summary>
+        public AvatarMemory Memory => _memory;
+
         public void Remember(AboardMemoryMsgData memory)
         {
             for (var i = 0; i < memory.Kerbals.Length; i++) _memory.Remember(memory.Kerbals[i], memory.Players[i]);
@@ -234,9 +274,18 @@ namespace LmpClient.Systems.Aboard
             var vessel = CurrentVessel;
             if (vessel == null) return;
             if (KerbalIsAway(vessel, own)) return;
+            if (own == null || !IsCrew(vessel, own))
+            {
+                if (KerbalIsToCome(vessel)) return;
+                if (vessel.id == _watched && VesselCommon.IsSpectating && Time.realtimeSinceStartup < _watchesUntil)
+                {
+                    if (own != null) LockSystem.Singleton.ReleaseAvatarLock();
+                    return;
+                }
+            }
 
             var camera = KerbalOfCamera?.protoCrewMember.name;
-            var wanted = AvatarPolicy.Choose(vessel.GetVesselCrew().Select(k => k.name).Where(MayBe), camera != null && IsFree(camera) ? camera : own ?? KerbalToBeAgain,
+            var wanted = AvatarPolicy.Choose(vessel.GetVesselCrew().Select(k => k.name).Where(MayBe), camera != null && IsFree(camera) ? camera : own ?? _kerbalToBe,
                 Me, LockSystem.LockQuery.GetAvatarPlayer, _memory);
             KerbalToBeAgain = null;
             if (wanted == null)
@@ -253,6 +302,17 @@ namespace LmpClient.Systems.Aboard
             {
                 CameraManager.Instance.SetCameraIVA(OwnBody, true);
             }
+        }
+
+        /// <summary>
+        /// Another kerbal could be free, but ours is about to take a seat
+        /// </summary>
+        private bool KerbalIsToCome(Vessel vessel)
+        {
+            if (_kerbalToBe == null || IsCrew(vessel, _kerbalToBe)) return false;
+
+            _waitsForSeatSince = _waitsForSeatSince ?? Time.realtimeSinceStartup;
+            return Time.realtimeSinceStartup < _waitsForSeatSince + WaitForSeat;
         }
 
         /// <summary>
@@ -402,7 +462,11 @@ namespace LmpClient.Systems.Aboard
             tellOthers();
         }
 
-        private void SceneEnds(GameScenes next) => TellWhoCameIn();
+        private void SceneEnds(GameScenes next)
+        {
+            TellWhoCameIn();
+            FlyAlong.SceneEnds(next);
+        }
 
         /// <summary>
         /// The own kerbal climbed into one of these vessels so short ago that not every game knew it when they docked
@@ -597,6 +661,19 @@ namespace LmpClient.Systems.Aboard
         private void ShowProps()
         {
             if (CurrentVessel != null && !_propsFailed) _propsFailed = !WithWalker(w => Props.Show(CurrentVessel, w));
+        }
+
+        #endregion
+
+        #region Friends who come aboard
+
+        public FlyAlong FlyAlong { get; } = new FlyAlong();
+        public Boarding Boarding { get; } = new Boarding();
+
+        private void UpdateRides()
+        {
+            FlyAlong.Update();
+            Boarding.Update();
         }
 
         #endregion

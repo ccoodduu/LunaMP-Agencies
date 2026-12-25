@@ -2,6 +2,14 @@
 
 Newest first. One entry per work session.
 
+## 2026-12-25 — for build 103
+
+- *Fly along* ([design](design/fly-along.md)): a button beside each player who flies takes one aboard with one click, from the overview, the tracking station, the editor or on
+  foot. Before the launch a kerbal of one's own gets a free seat; after it only a kerbal aboard whom no player has, or one watches. Who still builds takes a waiting friend
+  along at the launch, the pilot can invite the others, and can choose to be asked. The game asks before it leaves an own flight or a craft in the editor.
+  `fly_along`, `fly_along_home`, `fly_along_left`, `fly_along_waits`, `fly_along_apart`, `come_aboard`, `three_fly_along`, `three_watch` and `build_and_fly` pass, the first ones also
+  at 80 and 200 ms. A review found one fault that could cost a crew, and eight smaller ones, all fixed. Not proven: the buttons with a mouse on a real screen.
+
 ## 2026-12-25 — build 102
 
 Build 102 replaces 101 a few hours later, because the players could have met the first of these faults on their first evening.
