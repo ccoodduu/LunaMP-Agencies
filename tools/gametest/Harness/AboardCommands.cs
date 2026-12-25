@@ -181,6 +181,7 @@ namespace LmpTestHarness
                     question.Dismiss();
                     break;
                 case "questions": return questions.Select(q => q.dialogToDisplay.message).ToList();
+                case "buttons": return questions.Select(q => q.dialogToDisplay.Options.OfType<DialogGUIButton>().Select(b => b.GetString()).ToList()).ToList();
             }
 
             return new Dictionary<string, object>

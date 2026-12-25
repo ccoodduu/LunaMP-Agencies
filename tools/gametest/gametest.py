@@ -5310,6 +5310,11 @@ def three_aboard(games):
     b.send("control", "ask")
     c.send("control", "ask")
     wait("A sees both questions", 10, lambda: questions(a) == [f"Player{name} asks for the controls." for name in "BC"], a)
+    time.sleep(0.5)
+    of_b, of_c = a.send("control", "buttons")
+    print(f"     A has the buttons {of_b} for B, and {of_c} for C, who asked last and is on top")
+    if of_b != ["Give", "Keep"] or of_c[1] != "Keep (hold N)":
+        raise AssertionError("the keys do not belong to the question on top")
     a.send("control", "press", "Give", "PlayerC")
     wait("C flies", 10, lambda: flies(c))
     wait("A is not asked any more", 10, lambda: not questions(a), a)
