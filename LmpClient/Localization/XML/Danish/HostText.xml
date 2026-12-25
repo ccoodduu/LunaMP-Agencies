@@ -18,7 +18,7 @@
   <Start>Start</Start>
   <Starting>Serveren starter...</Starting>
   <Stopping>Serveren gemmer og lukker...</Stopping>
-  <Running>Serveren kører. Den lukker, når du afslutter KSP.</Running>
+  <Running>Serveren kører, til du afslutter KSP. Venner kommer med gennem Steam eller med din internetadresse og porten {0}.</Running>
   <RunsByItself>Der kører en server i {0}. Dette spil har ikke startet den, så stop den i dens eget vindue.</RunsByItself>
   <Join>Join</Join>
   <Stop>Stop</Stop>

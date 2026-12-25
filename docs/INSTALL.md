@@ -8,12 +8,13 @@ Everybody needs Kerbal Space Program 1.12.5 and the same client zip. One person 
    differ. FreeIva is only needed for those who want to leave their seat inside a vessel.
 2. Unpack the client zip into the KSP folder, so that `GameData/LunaMultiplayer` and `GameData/000_Harmony` exist there. If
    another mod brought `000_Harmony` already, keep one copy: KSP refuses to start with two.
-3. Start KSP, wait for the main menu, and enter a player name in LMP's window. Choose *Servers*, add the address and port that
-   the host gave you, and connect. The first connection after each start takes a little longer.
+3. Start KSP, wait for the main menu, and write your name in LMP's window. Press *Add a server*, write the address and port that
+   the host gave you, and press *Connect*. The first connection after each start takes a little longer. The first time, a window tells you
+   what you can do together; the button *Help* shows it again.
 
 If you have KSP on Steam, you can join a Steam friend who plays, without an address and without open ports: *Join game* in Steam's friend
 list, or *Join* beside the name in LMP's window. While playing, *Invite friends* is in LMP's window. The friend has to stay on the
-server, because your connection may go through their game. *Settings* > *General settings* says who may join through yours: friends,
+server, because your connection may go through their game. *Settings* > *General* says who may join through yours: friends,
 only those you invited, or nobody. Whoever joins through you can find out your internet address, and you theirs.
 
 To talk with each other in the game, press *Voice* in LMP's window and tick *Talk with the others*. From then on the microphone is open, and

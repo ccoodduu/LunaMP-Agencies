@@ -106,7 +106,7 @@ namespace LmpClient.Windows.Hosting
 
         private static void DrawRunning()
         {
-            GUILayout.Label(System.CanStop ? Text.Running : string.Format(Text.RunsByItself, System.Folder.Location));
+            GUILayout.Label(System.CanStop ? string.Format(Text.Running, System.Server.Port) : string.Format(Text.RunsByItself, System.Folder.Location));
             GUILayout.BeginHorizontal();
             if (MainSystem.NetworkState <= ClientState.Disconnected && GUILayout.Button(Text.Join)) System.Join();
             if (System.CanStop && GUILayout.Button(Text.Stop)) System.Stop();
