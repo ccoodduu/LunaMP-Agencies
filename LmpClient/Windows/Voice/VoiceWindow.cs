@@ -22,7 +22,7 @@ namespace LmpClient.Windows.Voice
         private const float LoudestVolume = 2;
         private const float LowestThreshold = -70;
         private const float HighestThreshold = -10;
-        private const string LockName = "LMP_VoiceLock";
+        private const string KeyLock = "LMP_VoiceKeyLock";
 
         private static GUIStyle _text;
         private static bool _choosesKey;
@@ -43,7 +43,7 @@ namespace LmpClient.Windows.Voice
 
         public override void SetStyles()
         {
-            WindowRect = new Rect(Screen.width / 2f - WindowWidth / 2, Screen.height * 0.2f, WindowWidth, 0);
+            WindowRect = new Rect(Ui.Width / 2f - WindowWidth / 2, Ui.Height * 0.2f, WindowWidth, 0);
             MoveRect = new Rect(0, 0, int.MaxValue, TitleHeight);
             _text = new GUIStyle(Skin.label) { wordWrap = true };
         }
@@ -58,6 +58,15 @@ namespace LmpClient.Windows.Voice
         {
             base.Update();
             if (Display && _choosesKey) ChooseKey();
+        }
+
+        /// <summary>
+        /// While the player chooses a key, it must do nothing else.
+        /// </summary>
+        public override void CheckWindowLock()
+        {
+            base.CheckWindowLock();
+            WindowLock.Set(KeyLock, Display && _choosesKey ? WindowLock.Hovering : ControlTypes.None);
         }
 
         protected override void DrawGui()
@@ -170,28 +179,5 @@ namespace LmpClient.Windows.Voice
             }
         }
 
-        /// <summary>
-        /// In the space center a click must not go through the window. While the player chooses a key, it must do nothing else.
-        /// </summary>
-        public override void CheckWindowLock()
-        {
-            var mouse = Input.mousePosition;
-            mouse.y = Screen.height - mouse.y;
-            var needed = Display && MainSystem.NetworkState >= ClientState.Running &&
-                         (_choosesKey || !HighLogic.LoadedSceneIsFlight && WindowRect.Contains(mouse));
-            if (needed && !IsWindowLocked)
-            {
-                InputLockManager.SetControlLock(ControlTypes.ALLBUTCAMERAS, LockName);
-                IsWindowLocked = true;
-            }
-            else if (!needed) RemoveWindowLock();
-        }
-
-        public override void RemoveWindowLock()
-        {
-            if (!IsWindowLocked) return;
-            IsWindowLocked = false;
-            InputLockManager.RemoveControlLock(LockName);
-        }
     }
 }

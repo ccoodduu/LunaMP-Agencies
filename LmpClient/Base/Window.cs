@@ -80,7 +80,6 @@ namespace LmpClient.Base
 
 
         public bool Initialized { get; set; }
-        public bool IsWindowLocked { get; set; }
 
         /// <summary>Whether it was drawn in the last frame, and on a screen of which size</summary>
         private bool _isOpen;
@@ -90,7 +89,7 @@ namespace LmpClient.Base
         private Rect _wantedPlace;
         private Rect _placeBeforeDrag;
 
-        private static Vector2 ScreenSize => new Vector2(Screen.width, Screen.height);
+        private static Vector2 ScreenSize => new Vector2(Ui.Width, Ui.Height);
 
         #endregion
 
@@ -107,8 +106,8 @@ namespace LmpClient.Base
 
                 if (ResizingWindow)
                 {
-                    WindowRect.width = Input.mousePosition.x - WindowRect.x + 10;
-                    WindowRect.height = Screen.height - Input.mousePosition.y - WindowRect.y + 10;
+                    WindowRect.width = Ui.Mouse.x - WindowRect.x + 10;
+                    WindowRect.height = Ui.Mouse.y - WindowRect.y + 10;
                 }
             }
 
@@ -150,21 +149,24 @@ namespace LmpClient.Base
             //Use our standard skin for rendering.
             GUI.skin = Skin;
 
+            var matrix = GUI.matrix;
+            GUI.matrix = Ui.Matrix;
             //Delegate to children
             DrawGui();
+            GUI.matrix = matrix;
         }
 
         protected abstract void DrawGui();
 
-        public virtual void CheckWindowLock()
-        {
-            //Implement your own code
-        }
+        private readonly string _lockName = "LMP_" + typeof(T).Name;
 
-        public virtual void RemoveWindowLock()
-        {
-            //Implement your own code
-        }
+        /// <summary>
+        /// Outside of a flight a key does nothing while the mouse is over the window. In a flight the vessel can still be steered, and <see cref="TextInput"/> has its own lock.
+        /// </summary>
+        public virtual void CheckWindowLock() => WindowLock.Set(_lockName, Display && MainSystem.NetworkState >= ClientState.Running &&
+            !HighLogic.LoadedSceneIsFlight && WindowRect.Contains(Ui.Mouse) ? WindowLock.Hovering : ControlTypes.None);
+
+        public virtual void RemoveWindowLock() => WindowLock.Set(_lockName, ControlTypes.None);
 
         /// <summary>
         /// Define here the style and components of your window
@@ -261,7 +263,7 @@ namespace LmpClient.Base
         /// <summary>
         /// A question of another player is in the middle, below KSP's messages and above the vessel.
         /// </summary>
-        protected static Rect PlaceOfQuestion(float width, float height) => new Rect((Screen.width - width) / 2, Screen.height * 0.28f, width, height);
+        protected static Rect PlaceOfQuestion(float width, float height) => new Rect((Ui.Width - width) / 2, Ui.Height * 0.28f, width, height);
 
         /// <summary>
         /// Where the player put it the last time, or a free place
@@ -296,8 +298,8 @@ namespace LmpClient.Base
             var places = SettingsSystem.CurrentSettings.WindowPlaces;
             var place = places.FirstOrDefault(p => p.Name == WindowName);
             if (place == null) places.Add(place = new WindowPlace { Name = WindowName });
-            place.X = WindowPlaces.Share(WindowRect.x, WindowRect.width, Screen.width);
-            place.Y = WindowPlaces.Share(WindowRect.y, WindowRect.height, Screen.height);
+            place.X = WindowPlaces.Share(WindowRect.x, WindowRect.width, Ui.Width);
+            place.Y = WindowPlaces.Share(WindowRect.y, WindowRect.height, Ui.Height);
             place.Width = WindowRect.width;
             place.Height = WindowRect.height;
             SettingsSystem.SaveSettings();
@@ -313,12 +315,12 @@ namespace LmpClient.Base
             if (Input.GetMouseButton(0))
             {
                 //While the player drags it, 3/4 of it may leave the screen sideways, but not the title bar
-                inputRect.x = Mathf.Clamp(inputRect.x, -3 / 4f * inputRect.width, Screen.width - 1 / 4f * inputRect.width);
-                inputRect.y = Mathf.Clamp(inputRect.y, 0, Screen.height - 20);
+                inputRect.x = Mathf.Clamp(inputRect.x, -3 / 4f * inputRect.width, Ui.Width - 1 / 4f * inputRect.width);
+                inputRect.y = Mathf.Clamp(inputRect.y, 0, Ui.Height - 20);
             }
             else
             {
-                var inside = WindowPlaces.Inside(AreaOf(inputRect), Screen.width, Screen.height);
+                var inside = WindowPlaces.Inside(AreaOf(inputRect), Ui.Width, Ui.Height);
                 inputRect.position = new Vector2(inside.X, inside.Y);
             }
 

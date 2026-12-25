@@ -20,7 +20,7 @@ namespace LmpClient.Base
             {
                 // While a scene loads nothing is drawn.
                 if (_frame < Time.frameCount - 1) return false;
-                var mouse = new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y);
+                var mouse = Ui.Mouse;
                 return All.Any(w => w.Item2.Contains(mouse));
             }
         }

@@ -56,8 +56,8 @@ namespace LmpClient.Windows.ServerList
             ["Ping6"] = s => s.Ping6 == int.MaxValue,
         };
 
-        protected float WindowHeight = Screen.height * 0.95f;
-        protected float WindowWidth = Screen.width * 0.95f;
+        protected float WindowHeight => Ui.Height * 0.95f;
+        protected float WindowWidth => Ui.Width * 0.95f;
         protected float ServerDetailWindowHeight = 50;
         protected float ServerDetailWindowWidth = 350;
 
@@ -98,8 +98,8 @@ namespace LmpClient.Windows.ServerList
 
         public override void SetStyles()
         {
-            WindowRect = new Rect(Screen.width * 0.025f, Screen.height * 0.025f, WindowWidth, WindowHeight);
-            _serverDetailWindowRect = new Rect(Screen.width * 0.025f, Screen.height * 0.025f, WindowWidth, WindowHeight);
+            WindowRect = new Rect(Ui.Width * 0.025f, Ui.Height * 0.025f, WindowWidth, WindowHeight);
+            _serverDetailWindowRect = new Rect(Ui.Width * 0.025f, Ui.Height * 0.025f, WindowWidth, WindowHeight);
             MoveRect = new Rect(0, 0, int.MaxValue, TitleHeight);
 
             _headerServerLine = new GUIStyle

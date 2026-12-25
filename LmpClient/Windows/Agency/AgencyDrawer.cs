@@ -46,7 +46,7 @@ namespace LmpClient.Windows.Agency
             DrainStatusQueue();
             DrawStatusBanner();
 
-            _tab = GUILayout.SelectionGrid(_tab, _tabLabels, Screen.width < 620 ? 3 : 4);
+            _tab = GUILayout.SelectionGrid(_tab, _tabLabels, Ui.Width < 620 ? 3 : 4);
             GUILayout.Space(6);
 
             switch (_tab)

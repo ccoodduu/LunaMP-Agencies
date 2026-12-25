@@ -102,7 +102,7 @@ namespace LmpClient.Windows.Debug
 
         public override void SetStyles()
         {
-            WindowRect = new Rect(Screen.width - (WindowWidth + 50), Screen.height / 2f - WindowHeight / 2f, WindowWidth,
+            WindowRect = new Rect(Ui.Width - (WindowWidth + 50), Ui.Height / 2f - WindowHeight / 2f, WindowWidth,
                 WindowHeight);
             MoveRect = new Rect(0, 0, int.MaxValue, TitleHeight);
 
@@ -116,41 +116,5 @@ namespace LmpClient.Windows.Debug
             TextAreaOptions[0] = GUILayout.ExpandWidth(true);
         }
 
-        public override void RemoveWindowLock()
-        {
-            if (IsWindowLocked)
-            {
-                IsWindowLocked = false;
-                InputLockManager.RemoveControlLock("LMP_DebugLock");
-            }
-        }
-
-        public override void CheckWindowLock()
-        {
-            if (Display)
-            {
-                if (MainSystem.NetworkState < ClientState.Running || HighLogic.LoadedSceneIsFlight)
-                {
-                    RemoveWindowLock();
-                    return;
-                }
-
-                Vector2 mousePos = Input.mousePosition;
-                mousePos.y = Screen.height - mousePos.y;
-
-                var shouldLock = WindowRect.Contains(mousePos);
-
-                if (shouldLock && !IsWindowLocked)
-                {
-                    InputLockManager.SetControlLock(ControlTypes.ALLBUTCAMERAS, "LMP_DebugLock");
-                    IsWindowLocked = true;
-                }
-                if (!shouldLock && IsWindowLocked)
-                    RemoveWindowLock();
-            }
-
-            if (!Display && IsWindowLocked)
-                RemoveWindowLock();
-        }
     }
 }

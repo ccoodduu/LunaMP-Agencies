@@ -46,7 +46,7 @@ namespace LmpClient.Windows.Connection
 
         public override void SetStyles()
         {
-            WindowRect = new Rect(Screen.width * 0.9f - WindowWidth, Screen.height / 2f - WindowHeight / 2f, WindowWidth, WindowHeight);
+            WindowRect = new Rect(Ui.Width * 0.9f - WindowWidth, Ui.Height / 2f - WindowHeight / 2f, WindowWidth, WindowHeight);
             MoveRect = new Rect(0, 0, int.MaxValue, TitleHeight);
 
             StatusStyle = new GUIStyle(GUI.skin.label) { normal = { textColor = Color.yellow }, wordWrap = true };

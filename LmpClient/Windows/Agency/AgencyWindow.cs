@@ -56,10 +56,10 @@ namespace LmpClient.Windows.Agency
 
         public override void SetStyles()
         {
-            var width = Mathf.Min(WindowWidth, Mathf.Max(320, Screen.width - 32));
-            var height = Mathf.Min(WindowHeight, Mathf.Max(260, Screen.height - 32));
-            WindowRect = new Rect(Screen.width * 0.5f - width * 0.5f,
-                                  Screen.height * 0.5f - height * 0.5f,
+            var width = Mathf.Min(WindowWidth, Mathf.Max(320, Ui.Width - 32));
+            var height = Mathf.Min(WindowHeight, Mathf.Max(260, Ui.Height - 32));
+            WindowRect = new Rect(Ui.Width * 0.5f - width * 0.5f,
+                                  Ui.Height * 0.5f - height * 0.5f,
                                   width, height);
             MoveRect = new Rect(0, 0, int.MaxValue, TitleHeight);
 

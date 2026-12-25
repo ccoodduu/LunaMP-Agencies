@@ -78,8 +78,8 @@ namespace LmpClient.Windows.Screenshots
 
             if (ResizingWindow)
             {
-                _imageWindowRect.width = Input.mousePosition.x - _imageWindowRect.x + 10;
-                _imageWindowRect.height = Screen.height - Input.mousePosition.y - _imageWindowRect.y + 10;
+                _imageWindowRect.width = Ui.Mouse.x - _imageWindowRect.x + 10;
+                _imageWindowRect.height = Ui.Mouse.y - _imageWindowRect.y + 10;
             }
         }
 
@@ -103,9 +103,9 @@ namespace LmpClient.Windows.Screenshots
 
         public override void SetStyles()
         {
-            WindowRect = new Rect(50, Screen.height / 2f - FoldersWindowHeight / 2f, FoldersWindowWidth, FoldersWindowHeight);
-            _libraryWindowRect = new Rect(Screen.width / 2f - LibraryWindowWidth / 2f, Screen.height / 2f - LibraryWindowHeight / 2f, LibraryWindowWidth, LibraryWindowHeight);
-            _imageWindowRect = new Rect(Screen.width / 2f - ImageWindowWidth, Screen.height / 2f - ImageWindowHeight / 2f, ImageWindowWidth, ImageWindowHeight);
+            WindowRect = new Rect(50, Ui.Height / 2f - FoldersWindowHeight / 2f, FoldersWindowWidth, FoldersWindowHeight);
+            _libraryWindowRect = new Rect(Ui.Width / 2f - LibraryWindowWidth / 2f, Ui.Height / 2f - LibraryWindowHeight / 2f, LibraryWindowWidth, LibraryWindowHeight);
+            _imageWindowRect = new Rect(Ui.Width / 2f - ImageWindowWidth, Ui.Height / 2f - ImageWindowHeight / 2f, ImageWindowWidth, ImageWindowHeight);
 
             MoveRect = new Rect(0, 0, int.MaxValue, TitleHeight);
 
@@ -120,45 +120,6 @@ namespace LmpClient.Windows.Screenshots
             _libraryLayoutOptions[1] = GUILayout.MaxWidth(LibraryWindowWidth);
             _libraryLayoutOptions[2] = GUILayout.MinHeight(LibraryWindowHeight);
             _libraryLayoutOptions[3] = GUILayout.MaxHeight(LibraryWindowHeight);
-        }
-
-        public override void RemoveWindowLock()
-        {
-            if (IsWindowLocked)
-            {
-                IsWindowLocked = false;
-                InputLockManager.RemoveControlLock("LMP_ScreenshotLock");
-            }
-        }
-
-        public override void CheckWindowLock()
-        {
-            if (Display)
-            {
-                if (MainSystem.NetworkState < ClientState.Running || HighLogic.LoadedSceneIsFlight)
-                {
-                    RemoveWindowLock();
-                    return;
-                }
-
-                Vector2 mousePos = Input.mousePosition;
-                mousePos.y = Screen.height - mousePos.y;
-
-                var shouldLock = WindowRect.Contains(mousePos)
-                                 || !string.IsNullOrEmpty(_selectedFolder) && _libraryWindowRect.Contains(mousePos)
-                                 || _selectedImage > 0 && _imageWindowRect.Contains(mousePos);
-
-                if (shouldLock && !IsWindowLocked)
-                {
-                    InputLockManager.SetControlLock(ControlTypes.ALLBUTCAMERAS, "LMP_ScreenshotLock");
-                    IsWindowLocked = true;
-                }
-                if (!shouldLock && IsWindowLocked)
-                    RemoveWindowLock();
-            }
-
-            if (!Display && IsWindowLocked)
-                RemoveWindowLock();
         }
 
         protected override void NetworkEventHandler(ClientState data)

@@ -34,7 +34,7 @@ namespace LmpClient.Windows.BannedParts
 
         public override void SetStyles()
         {
-            WindowRect = new Rect(Screen.width / 2f - WindowWidth / 2f, Screen.height / 2f - WindowHeight / 2f, WindowWidth, WindowHeight);
+            WindowRect = new Rect(Ui.Width / 2f - WindowWidth / 2f, Ui.Height / 2f - WindowHeight / 2f, WindowWidth, WindowHeight);
             MoveRect = new Rect(0, 0, int.MaxValue, TitleHeight);
 
             LayoutOptions = new GUILayoutOption[4];

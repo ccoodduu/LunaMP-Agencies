@@ -24,7 +24,7 @@ namespace LmpClient.Windows.Welcome
 
         public override void SetStyles()
         {
-            WindowRect = new Rect((Screen.width - WindowWidth) / 2 - 100, (Screen.height - WindowHeight) / 2, WindowWidth, WindowHeight);
+            WindowRect = new Rect((Ui.Width - WindowWidth) / 2 - 100, (Ui.Height - WindowHeight) / 2, WindowWidth, WindowHeight);
             MoveRect = new Rect(0, 0, int.MaxValue, TitleHeight);
             _text = new GUIStyle(Skin.label) { wordWrap = true, normal = { textColor = Color.white }, margin = new RectOffset(4, 4, 4, 8) };
         }

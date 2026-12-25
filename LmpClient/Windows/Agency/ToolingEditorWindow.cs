@@ -27,7 +27,7 @@ namespace LmpClient.Windows.Agency
         }
         public override void SetStyles()
         {
-            WindowRect = new Rect(Mathf.Max(8, Screen.width - 360), 90, Mathf.Min(340, Screen.width - 16), 360);
+            WindowRect = new Rect(Mathf.Max(8, Ui.Width - 360), 90, Mathf.Min(340, Ui.Width - 16), 360);
             MoveRect = new Rect(0, 0, int.MaxValue, TitleHeight);
         }
         protected override void DrawGui()
@@ -38,8 +38,8 @@ namespace LmpClient.Windows.Agency
                 heading = new GUIStyle(text) { fontStyle = FontStyle.Bold, fontSize = 14 };
                 button = new GUIStyle(GUI.skin.button) { wordWrap = true };
             }
-            WindowRect.width = Mathf.Min(340, Screen.width - 16);
-            WindowRect.height = Mathf.Min(compact ? (ToolingClient.EditorVoucher != null || ToolingClient.EditorStock != null ? 150 : 112) : 420, Screen.height - 32);
+            WindowRect.width = Mathf.Min(340, Ui.Width - 16);
+            WindowRect.height = Mathf.Min(compact ? (ToolingClient.EditorVoucher != null || ToolingClient.EditorStock != null ? 150 : 112) : 420, Ui.Height - 32);
             WindowRect = FixWindowPos(GUILayout.Window(6812 + MainSystem.WindowOffset, WindowRect, DrawContent, ToolingText.WindowTitle,
                 GUILayout.Width(WindowRect.width), GUILayout.Height(WindowRect.height)));
         }
@@ -150,20 +150,6 @@ namespace LmpClient.Windows.Agency
         private void CostRow(string label, double amount)
         {
             GUILayout.Label(string.Format(label, Money(amount)), text, GUILayout.Width(Mathf.Max(180, WindowRect.width - 50)));
-        }
-        public override void CheckWindowLock()
-        {
-            var point = new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y);
-            if (Display && WindowRect.Contains(point))
-            {
-                if (!IsWindowLocked) { InputLockManager.SetControlLock(ControlTypes.ALLBUTCAMERAS, "LMP_Tooling"); IsWindowLocked = true; }
-            }
-            else RemoveWindowLock();
-        }
-        public override void RemoveWindowLock()
-        {
-            if (!IsWindowLocked) return;
-            InputLockManager.RemoveControlLock("LMP_Tooling"); IsWindowLocked = false;
         }
     }
 }
