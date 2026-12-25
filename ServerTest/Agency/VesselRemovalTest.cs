@@ -42,7 +42,7 @@ namespace ServerTest.Agency
 
         internal static void Prefix(Guid id, string prefix) => VesselStoreSystem.CurrentVessels[id] = new Server.System.Vessel.Classes.Vessel(prefix + VesselStoreSystem.CurrentVessels[id]);
 
-        private sealed class StockMode : IDisposable
+        internal sealed class StockMode : IDisposable
         {
             private readonly bool tooling = GeneralSettings.SettingsStore.AgencyTooling, trade = GeneralSettings.SettingsStore.AgencyTrade, ownership = GeneralSettings.SettingsStore.AgencyVesselOwnership,
                 hide = GeneralSettings.SettingsStore.AgencyHideCraft, commnet = GeneralSettings.SettingsStore.AgencyCommNetOptIn;
@@ -59,7 +59,7 @@ namespace ServerTest.Agency
             }
         }
 
-        private static void RemoveAsClient(ClientStructure client, Guid id, bool killList, bool killOnReceive = false)
+        internal static void RemoveAsClient(ClientStructure client, Guid id, bool killList, bool killOnReceive = false)
         {
             var factory = new ClientMessageFactory();
             var data = factory.CreateNewMessageData<VesselRemoveMsgData>();
@@ -67,8 +67,8 @@ namespace ServerTest.Agency
             new Server.Message.VesselMsgReader().HandleMessage(client, factory.CreateNew<VesselCliMsg>(data));
         }
 
-        private static T[] Received<T>(ClientStructure client) where T : class => client.SendMessageQueue.Select(m => m.Data).OfType<T>().ToArray();
-        private static void Drain(ClientStructure client) { while (client.SendMessageQueue.TryDequeue(out _)) { } }
+        internal static T[] Received<T>(ClientStructure client) where T : class => client.SendMessageQueue.Select(m => m.Data).OfType<T>().ToArray();
+        internal static void Drain(ClientStructure client) { while (client.SendMessageQueue.TryDequeue(out _)) { } }
         private static byte[] OwnershipBytes() => File.Exists(AgencyVesselMap.OwnershipFilePath) ? File.ReadAllBytes(AgencyVesselMap.OwnershipFilePath) : new byte[0];
 
         // One launch with two parts; the second part is split off as debris of the same paid launch.

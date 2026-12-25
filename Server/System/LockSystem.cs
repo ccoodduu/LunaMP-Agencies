@@ -64,6 +64,7 @@ namespace Server.System
         {
             repeatedAcquire = false;
             if (IsAgencyContractLock(lockDef.Type)) return AcquireAgencyContractLock(lockDef.PlayerName, force, out repeatedAcquire);
+            if (VesselContext.IsGone(lockDef.VesselId)) return false;
             if (lockDef.Type == LockType.Control && global::Server.Agency.VesselOwnershipSystem.Enabled && !global::Server.Agency.VesselOwnershipSystem.CanControl(ClientRetriever.GetClientByName(lockDef.PlayerName), lockDef.VesselId)) return false;
 
             //Player tried to acquire a lock that they already own
