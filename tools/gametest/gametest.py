@@ -4574,10 +4574,13 @@ def burns_up(games):
     wait("KSP destroys the falling craft", 240, lambda: craft not in vessels(pilot), pilot)
     print(f"     it burned up {time.time() - started:.0f} s after the next launch")
 
-    def states():
-        return [{name: known.get(name) for name in dead + flying} for known in (server.kerbals(pilot.send("agency")["id"]), *(game.send("agency")["kerbals"] for game in games))]
+    agency = pilot.send("agency")["id"]
+    members = [game for game in games if game.send("agency")["id"] == agency]  # the others do not list its kerbals
 
-    expected = [{**dict.fromkeys(dead, "Dead"), **dict.fromkeys(flying, "Assigned")}] * 3
+    def states():
+        return [{name: known.get(name) for name in dead + flying} for known in (server.kerbals(agency), *(game.send("agency")["kerbals"] for game in members))]
+
+    expected = [{**dict.fromkeys(dead, "Dead"), **dict.fromkeys(flying, "Assigned")}] * (1 + len(members))
     try:
         wait("everybody knows that the crew is dead", 15, lambda: states() == expected)
         restart_server(games)

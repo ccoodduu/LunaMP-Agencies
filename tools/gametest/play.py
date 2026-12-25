@@ -312,7 +312,7 @@ def sink(play, me, meters):
     if not broken(kit.vessels(me)):
         return Effect(changed=[own])
     kit.to_space_center(me)
-    return Effect(gone=[own], lost=crew)
+    return Effect(gone=[own, *own_rover(play, me)], lost=crew)
 
 
 @options(sink)
@@ -326,7 +326,7 @@ def crash(play, me):
     me.send("crash", *play.dice.choice(((), ("hits the ground",))))
     time.sleep(2)
     kit.to_space_center(me)
-    return Effect(gone=[own], lost=crew)
+    return Effect(gone=[own, *own_rover(play, me)], lost=crew)
 
 
 @options(crash)
@@ -337,12 +337,12 @@ def _(view, dice):
 @move(6)
 def leave(play, me):
     kit.to_space_center(me)
-    return Effect(gone=[kit_rover(play, me)] if kit_rover(play, me) else ())
+    return Effect(gone=own_rover(play, me))
 
 
-def kit_rover(play, me):
+def own_rover(play, me):
     """LMP takes the rover of a player who is in the space center away."""
-    return next((i for i, v in play.world["vessels"].items() if v["name"] == f"Rover of Player{me.name}"), None)
+    return [i for i, v in play.world["vessels"].items() if v["name"] == f"Rover of Player{me.name}"]
 
 
 @options(leave)
@@ -355,7 +355,7 @@ def recover(play, me):
     own = kit.active(me)["id"]
     me.send("recover")
     me.until("space center", 60, kit.in_space_center)
-    return Effect(gone=[own])
+    return Effect(gone=[own, *own_rover(play, me)])
 
 
 @options(recover)
@@ -590,14 +590,14 @@ def _(view, dice):
 def bring(play, me, name):
     """The rover that LMP puts beside a kerbal at the space center."""
     before = me.send("world")["vessels"]
-    old = kit_rover(play, me)
+    old = own_rover(play, me)
     me.send("rover")
     time.sleep(5)
     after = me.send("world")["vessels"]
     new = [i for i in after if i not in before and after[i]["type"] == "Rover"]
     if not new:
         raise Refused("no rover")
-    return Effect(new={name: new[0]}, gone=[old] if old else [])
+    return Effect(new={name: new[0]}, gone=old)
 
 
 @options(bring)
