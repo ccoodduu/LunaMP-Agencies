@@ -217,6 +217,7 @@
     <Compile Include="Harmony\FlightDriver_Start.cs" />
     <Compile Include="Harmony\HighLogic_LoadScene.cs" />
     <Compile Include="Harmony\FloatingOrigin_SetOffset.cs" />
+    <Compile Include="Harmony\GUI_CallWindowDelegate.cs" />
     <Compile Include="Harmony\CollisionEnhancer_FixedUpdate.cs" />
     <Compile Include="Harmony\OrbitDriver_TrackRigidbody.cs" />
     <Compile Include="Harmony\OrbitDriver_UpdateFromParameters.cs" />
