@@ -101,6 +101,8 @@ namespace LmpClient.Windows.Chat
                 }
 
                 _chatInputText = string.Empty;
+                //The pilot goes on flying. Everywhere else one can write the next line at once.
+                if (HighLogic.LoadedSceneIsFlight) TextInput.Leave();
             }
             else
             {

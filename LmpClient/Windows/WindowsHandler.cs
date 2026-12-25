@@ -42,8 +42,6 @@ namespace LmpClient.Windows
 
         public static void Update()
         {
-            ClickShield.Update();
-            TextInput.Update();
             for (var i = 0; i < Windows.Length; i++)
             {
                 try
@@ -75,7 +73,6 @@ namespace LmpClient.Windows
                     MainSystem.Singleton.HandleException(e, "WindowsHandler-OnGui");
                 }
             }
-            TextInput.EndWindows(OpenWindows.MouseIsOver);
         }
     }
 }

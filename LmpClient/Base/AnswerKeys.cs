@@ -32,7 +32,7 @@ namespace LmpClient.Base
             }
 
             if (_askedAt == null) _askedAt = Time.realtimeSinceStartup;
-            if (Time.realtimeSinceStartup < _askedAt + ReadingTime || _usedInFrame == Time.frameCount || TextInput.IsTyping) return null;
+            if (Time.realtimeSinceStartup < _askedAt + ReadingTime || _usedInFrame == Time.frameCount || TextInput.IsTypingAnywhere) return null;
 
             var yes = Input.GetKeyDown(Yes);
             if (!yes && !Input.GetKeyDown(No)) return null;

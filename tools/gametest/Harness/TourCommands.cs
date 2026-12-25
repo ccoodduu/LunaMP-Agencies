@@ -40,6 +40,10 @@ namespace LmpTestHarness
                 case "size": // of the screen
                     Screen.SetResolution(int.Parse(args[1]), int.Parse(args[2]), false);
                     return null;
+                case "scale": // of KSP's UI, 1 for 100 percent
+                    GameSettings.UI_SCALE = float.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture);
+                    UIMasterController.Instance.SetScale(GameSettings.UI_SCALE);
+                    return null;
                 case "places": // the windows open where they do on the first start
                     foreach (var window in Windows) Traverse.Create(window).Property("Initialized").SetValue(false);
                     return null;
@@ -65,6 +69,14 @@ namespace LmpTestHarness
                     ((RectTransform)button.transform).GetWorldCorners(corners);
                     var middle = RectTransformUtility.WorldToScreenPoint(UIMasterController.Instance.appCanvas.worldCamera, (corners[0] + corners[2]) / 2);
                     return new[] { (int)middle.x, Screen.height - (int)middle.y, MainSystem.ToolbarShowGui ? 1 : 0 };
+                case "locks": // of KSP's controls, by name
+                    return InputLockManager.lockStack.Keys.ToList();
+                case "throttle":
+                    return FlightInputHandler.state.mainThrottle;
+                case "paused": // by KSP's menu
+                    return PauseMenu.exists && PauseMenu.isOpen;
+                case "shield": // whether it keeps clicks from KSP
+                    return UnityEngine.EventSystems.EventSystem.current?.IsPointerOverGameObject();
                 case "messages": // that came since the last question
                     var seen = Seen.ToList();
                     Seen.Clear();

@@ -54,7 +54,7 @@ namespace LmpTestHarness
             return Run(owner, window => Drag(window, Enumerable.Range(0, numbers.Length / 2).Select(i => new Vector2Int(numbers[2 * i], numbers[2 * i + 1])).ToArray()));
         }
 
-        /// <summary>Presses keys one after the other, each a letter or digit</summary>
+        /// <summary>Presses keys one after the other, each a letter, a digit, space, enter or escape. Or one function key such as F2</summary>
         public static object Type(MonoBehaviour owner, string keys) => Run(owner, window => Type(window, keys));
 
         private static object Run(MonoBehaviour owner, Func<IntPtr, IEnumerator> action)
@@ -67,12 +67,12 @@ namespace LmpTestHarness
         private static IEnumerator Draw(Func<IntPtr, IEnumerator> action)
         {
             var window = OwnWindow();
-            var interval = OnDemandRendering.renderFrameInterval;
-            OnDemandRendering.renderFrameInterval = 1;
+            var wereDrawn = OnlyWindows.AreDrawn;
+            OnlyWindows.Draw(true);
             for (var i = 0; i < FramesPerStep; i++) yield return null;
             if (window != IntPtr.Zero) yield return action(window);
+            OnlyWindows.Draw(wereDrawn);
             State = window == IntPtr.Zero ? "no window" : "done";
-            OnDemandRendering.renderFrameInterval = interval;
         }
 
         private static IEnumerator Drag(IntPtr window, Vector2Int[] places)
@@ -94,12 +94,14 @@ namespace LmpTestHarness
 
         private static IEnumerator Type(IntPtr window, string keys)
         {
-            foreach (var key in keys.ToUpperInvariant())
+            var isFunctionKey = keys.Length > 1 && keys[0] == 'F' && keys.Skip(1).All(char.IsDigit);
+            var codes = isFunctionKey ? new[] { (uint)(0x6F + int.Parse(keys.Substring(1))) } : keys.ToUpperInvariant().Select(k => (uint)k).ToArray();
+            foreach (var code in codes)
             {
-                var scan = MapVirtualKey(key, 0) << 16 | 1;
-                PostMessage(window, KeyDown, (IntPtr)key, (IntPtr)scan);
+                var scan = MapVirtualKey(code, 0) << 16 | 1;
+                PostMessage(window, KeyDown, (IntPtr)code, (IntPtr)scan);
                 for (var i = 0; i < FramesPerStep; i++) yield return null;
-                PostMessage(window, KeyUp, (IntPtr)key, (IntPtr)(int)(scan | 0xC0000000));
+                PostMessage(window, KeyUp, (IntPtr)code, (IntPtr)(int)(scan | 0xC0000000));
                 for (var i = 0; i < FramesPerStep; i++) yield return null;
             }
         }

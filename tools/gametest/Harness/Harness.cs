@@ -184,7 +184,7 @@ namespace LmpTestHarness
             EditorCommands.Register(_verbs);
             _verbs["click"] = a => MouseCommands.Click(this, string.Join(" ", a));
             _verbs["clicked"] = _ => MouseCommands.State;
-            _verbs["draw"] = a => UnityEngine.Rendering.OnDemandRendering.renderFrameInterval = bool.Parse(a[0]) || !OnlyScreenshots ? 1 : int.MaxValue;
+            _verbs["draw"] = a => { OnlyWindows.Draw(bool.Parse(a[0])); return null; };
             _verbs["dockanswers"] = _ => AgencyCommands.DockAnswers();
             _verbs["drag"] = a => MouseCommands.Drag(this, a);
             _verbs["type_keys"] = a => MouseCommands.Type(this, a[0]);
@@ -262,6 +262,7 @@ namespace LmpTestHarness
         {
             EvaRecorder.Record();
             SlowNews.Update();
+            OnlyWindows.Update();
             ClockCommands.HangIfAsked();
 #if VOICE
             VoiceCommands.CountFrame();
@@ -635,6 +636,8 @@ namespace LmpTestHarness
 
         private static System.Collections.IEnumerator TakeScreenshot(string file)
         {
+            var onlyWindows = OnlyWindows.AreDrawn;
+            OnlyWindows.Draw(false);
             var interval = UnityEngine.Rendering.OnDemandRendering.renderFrameInterval;
             UnityEngine.Rendering.OnDemandRendering.renderFrameInterval = 1;
             yield return null;
@@ -642,6 +645,7 @@ namespace LmpTestHarness
             yield return new WaitForEndOfFrame();
             var image = ScreenCapture.CaptureScreenshotAsTexture();
             UnityEngine.Rendering.OnDemandRendering.renderFrameInterval = interval;
+            OnlyWindows.Draw(onlyWindows);
             File.WriteAllBytes(file, image.EncodeToJPG(50));
             Destroy(image);
         }

@@ -7426,6 +7426,147 @@ def danish_agencies(games):
     second.send("language", "load", "English")
 
 
+def by_hand(game, verb, *args):
+    """Moves the mouse or presses keys in the window of the game, and waits until it is done."""
+    game.send(verb, *args)
+    wait(f"{game.name} is done with {verb}", 180, lambda: game.send("clicked") in ("done", "no window"), game)
+    if game.send("clicked") != "done":
+        raise AssertionError("the game has no window for the mouse and the keys")
+
+
+def typing_and_clicks(games):
+    """B writes in the chat in a flight: no letter reaches the vessel. However the text field goes away, the keys fly the vessel again. A click
+    on a window does not press KSP's button behind it, and does when the window is gone. Needs --screenshots B --preset sharedbase."""
+    player = games[1]
+    if player.headless:
+        raise AssertionError("without graphics there is no window that gets a mouse and keys")
+    chat = "Chat.ChatWindow"
+
+    def fly():
+        player.send("forgeteditor")
+        launch(player, "VAB/Jumping Flea.craft", "LaunchPad")
+
+    def ship():
+        vessel = active(player)
+        return {"lights": vessel["lights"], "throttle": player.send("tour", "throttle"), "ignited": any(e["ignited"] for e in vessel["engines"])}
+
+    def write(keys, expected):
+        """Clicks into the text field of the chat and presses keys."""
+        player.send("openwindow", chat, "true")
+        time.sleep(1)
+        x, y, width, height = player.send("tour", "windows")["ChatWindow"]
+        by_hand(player, "drag", x + width * 2 // 3, y + height - 25)
+        if keys:
+            by_hand(player, "type_keys", keys)
+        text, locks = player.send("tour", "field", chat, "_chatInputText"), player.send("tour", "locks")
+        if text != expected or "LMP_TypingLock" not in locks:
+            raise AssertionError(f"the chat has {text!r}, not {expected!r}, and KSP's controls have the locks {locks}")
+
+    def is_free(how):
+        """The lock is gone, and the keys fly the vessel."""
+        try:
+            wait("the lock goes away", 5, lambda: "LMP_TypingLock" not in player.send("tour", "locks"), player)
+        except TimeoutError as error:
+            raise TimeoutError(f"{how}: {error}, {player.send('tour', 'locks')}") from None
+        if player.send("status")["scene"] == "FLIGHT":
+            before = ship()
+            by_hand(player, "type_keys", "UZ")
+            after = ship()
+            by_hand(player, "type_keys", "X")
+            if after["lights"] == before["lights"] or after["throttle"] < 0.99 or ship()["throttle"] > 0.01:
+                raise AssertionError(f"{how}: the keys do not fly the vessel: {before}, {after}, {ship()}")
+        print(f"     {how}: the keys belong to KSP again", flush=True)
+
+    def close():
+        player.send("openwindow", chat, "false")
+        time.sleep(1)
+
+    player.send("window", True)
+    fly()
+    player.send("draw", True)
+    is_free("before")
+    before = ship()
+    write("Z U ", "z u ")
+    if ship() != before:
+        raise AssertionError(f"the letters reached the vessel: {before}, {ship()}")
+    print(f"     z, space and u are in the chat, and the vessel is as before: {before}", flush=True)
+    by_hand(player, "type_keys", "\r")
+    if player.send("tour", "field", chat, "_chatInputText"):
+        raise AssertionError("enter did not send the line")
+    is_free("the line was sent")
+
+    write("A", "a")
+    close()
+    is_free("the window was closed")
+    player.send("openwindow", chat, "true")
+    time.sleep(1)
+    is_free("the window is open again")
+    write("B", "ab")
+    by_hand(player, "type_keys", "\x1b")
+    if player.send("tour", "paused"):
+        raise AssertionError("the escape that leaves the text also opened KSP's menu")
+    is_free("escape")
+    write("C", "abc")
+    by_hand(player, "drag", 700, 300)
+    is_free("a click beside the window")
+    write("", "abc")
+    by_hand(player, "drag", 330, 300)
+    is_free("a click on another part of the window")
+    write("D", "abcd")
+    by_hand(player, "type_keys", "F2")
+    by_hand(player, "drag", 700, 300)
+    is_free("F2 and a click")
+    by_hand(player, "type_keys", "F2")
+    write("E", "abcde")
+    press_revert(player, games, "launch")
+    player.send("draw", True)
+    wait("B is on the launch pad again", 30, lambda: not active(player)["packed"], player)
+    is_free("a revert to the launch")
+
+    write("F", "abcdef")
+    player.send("scene", "SPACECENTER")
+    player.until("space center", 60, in_space_center)
+    is_free("the space center")
+    fly()
+    is_free("the next flight")
+    write("G", "abcdefg")
+    player.send("disconnect")
+    main_menu(player)
+    is_free("disconnected")
+    join(player)
+    fly()
+    is_free("joined again and in a flight")
+    close()
+
+    def shows():
+        return player.send("tour", "button")[2] == 1
+
+    def click(x, y, expected, what):
+        by_hand(player, "drag", x, y)
+        if shows() != expected:
+            raise AssertionError(f"{what}: LMP's window is {'open' if shows() else 'closed'}")
+        print(f"     {what}", flush=True)
+
+    player.send("tour", "move", "StatusWindow", 300, 150)
+    time.sleep(1)
+    x, y, _ = player.send("tour", "button")
+    click(x, y, False, "a click on KSP's button closes the window")
+    click(x, y, True, "and opens it")
+    player.send("tour", "move", "StatusWindow", 975, y - 150)
+    time.sleep(1)
+    click(x, y, True, "a click on the window in front of the button does not")
+    player.send("window", False)
+    time.sleep(1)
+    click(x, y, True, "it does when the window is gone and the mouse has not moved")
+    to_space_center(player)
+    player.send("window", False)
+    time.sleep(1)
+    if player.send("tour", "shield") is False:
+        raise AssertionError("the mouse is not over KSP's button in the space center")
+    x, y, _ = player.send("tour", "button")
+    click(x, y, True, "and in the next scene")
+    player.send("tour", "places")
+    player.send("draw", False)
 def says(game, what):
     """The messages on the screen since the last time, for reading."""
     for text in game.send("tour", "messages"):
@@ -7568,97 +7709,83 @@ def tour_flight(games):
 
 
 def mouse_and_keys(games):
-    """LMP's windows keep clicks and letters for themselves: a letter in the chat does not switch on the lights or drop a stage, and a click
-    does not press the button of KSP behind a window. The keys Y and N answer a question, but not while somebody types. A window is where the
-    player put it, also on a larger screen. Needs --screenshots B."""
+    """The keys Y and N answer a question of another player, but not while somebody types. A window is where the player put it the last time, also on a
+    larger screen, and with KSP's scale of the UI at 125 percent a click still hits what is drawn there. Needs --screenshots B."""
     first, second = games
     if second.headless:
         raise AssertionError("without graphics there is no window that gets a mouse and keys")
-
-    def by_hand(verb, *args):
-        second.send(verb, *args)
-        wait(f"{second.name} is done", 180, lambda: second.send("clicked") in ("done", "no window"), second)
-        if second.send("clicked") != "done":
-            raise AssertionError("the game has no window")
+    chat = "Chat.ChatWindow"
 
     def place(window="StatusWindow"):
         return second.send("tour", "windows")[window]
-
-    def is_shown():
-        return second.send("tour", "button")[2] == 1
-
-    def expect(what, condition):
-        if not condition:
-            raise AssertionError(f"not true: {what}")
-        print(f"     {what}", flush=True)
-
-    second.send("window", True)
-    launch(first, "VAB/Jumping Flea.craft", "Runway")
-    launch(second, "VAB/Jumping Flea.craft", "LaunchPad")
-
-    before = active(second)["lights"]
-    by_hand("type_keys", "U")
-    expect("U switches the lights", active(second)["lights"] != before)
-    before = active(second)["lights"]
-    second.send("openwindow", "Chat.ChatWindow", "true")
-    time.sleep(1)
-    x, y, width, height = place("ChatWindow")
-    by_hand("drag", x + width * 2 // 3, y + height - 25)
-    by_hand("type_keys", "GO U ")
-    text, after = second.send("tour", "field", "Chat.ChatWindow", "_chatInputText"), active(second)
-    print(f"     the chat has {text!r}, lights {before} and {after['lights']}, {after['situation']}, {after['engines']}")
-    expect("typing goes into the chat and not to the vessel",
-           text == "go u " and after["lights"] == before and not any(engine["ignited"] for engine in after["engines"]))
 
     def question():
         first.send("rate", 4)
         wait("B is asked to warp", 10, lambda: second.send("clock")["state"] == "Proposed", second)
         time.sleep(1)
 
+    def into_the_chat(scale=1):
+        second.send("openwindow", chat, "true")
+        time.sleep(1)
+        x, y, width, height = place("ChatWindow")
+        by_hand(second, "drag", round((x + width * 2 / 3) * scale), round((y + height - 25) * scale))
+
+    second.send("window", True)
+    launch(first, "VAB/Jumping Flea.craft", "Runway")
+    launch(second, "VAB/Jumping Flea.craft", "LaunchPad")
+    second.send("draw", True)
     question()
-    by_hand("type_keys", "Y")
-    expect("a Y in the chat is no answer", second.send("clock")["state"] == "Proposed")
-    second.shot("question", whole_screen=True)
-    by_hand("drag", 300, 330)
-    if second.send("clock")["state"] != "Proposed":  # the picture took too long
-        question()
-    by_hand("type_keys", "Y")
+    into_the_chat()
+    by_hand(second, "type_keys", "YN")
+    state, text = second.send("clock")["state"], second.send("tour", "field", chat, "_chatInputText")
+    if state != "Proposed" or text != "yn":
+        raise AssertionError(f"the chat has {text!r}, and the question is {state}")
+    print("     while B types, Y and N are only letters", flush=True)
+    by_hand(second, "type_keys", "\x1b")
+    by_hand(second, "type_keys", "Y")
     wait("both warp", 10, lambda: all(game.send("clock")["state"] == "Warping" for game in games), second)
     print("     Y accepts", flush=True)
     first.send("rate", 0)
     wait("the warp ends", 20, lambda: second.send("clock")["rate"] == 1, second)
     question()
-    by_hand("type_keys", "N")
+    by_hand(second, "type_keys", "N")
     wait("N declines", 5, lambda: second.send("clock")["state"] == "Idle", second)
     print("     N declines", flush=True)
-    second.send("openwindow", "Chat.ChatWindow", "false")
-
-    second.send("tour", "move", "StatusWindow", 300, 150)
-    time.sleep(1)
-    button = second.send("tour", "button")[:2]
-    by_hand("drag", *button)
-    expect("a click on KSP's button closes the window", not is_shown())
-    by_hand("drag", *button)
-    expect("and opens it", is_shown())
-    second.send("tour", "move", "StatusWindow", 960, button[1] - 150)
-    time.sleep(1)
-    print(f"     the window is at {place()}, the button at {button}")
-    by_hand("drag", *button)
-    expect("a click on the window in front of the button does not", is_shown())
+    question()
+    second.send("hold", "TIME_WARP_INCREASE", 0.1)
+    wait("KSP's key for warp accepts too", 10, lambda: second.send("clock")["state"] == "Warping", second)
+    first.send("rate", 0)
+    wait("the warp ends", 20, lambda: second.send("clock")["rate"] == 1, second)
 
     x, y, *_ = place()
-    by_hand("drag", x + 60, y + 12, 700, 300, 360, 112)
+    by_hand(second, "drag", x + 60, y + 12, 700, 300, 460, 72)
     dragged = place()
     second.send("tour", "places")
     time.sleep(1)
-    print(f"     dragged to {dragged}, and at the next start at {place()}")
-    expect("the window is where it was put", abs(dragged[0] - 300) < 40 and all(abs(a - b) <= 1 for a, b in zip(dragged[:2], place()[:2])))
+    print(f"     dragged from {[x, y]} to {dragged}, and at the next start at {place()}", flush=True)
+    if abs(dragged[0] - 400) > 10 or abs(dragged[1] - 60) > 10 or any(abs(a - b) > 1 for a, b in zip(dragged[:2], place()[:2])):
+        raise AssertionError("the window is not where it was put")
     second.send("tour", "size", 1920, 1080)
     time.sleep(3)
-    expect(f"on a larger screen it is at {place()}", abs(place()[0] - dragged[0] * (1920 - 320) / (1280 - 320)) <= 2)
+    larger = place()
     second.send("tour", "size", 1280, 720)
     time.sleep(3)
+    print(f"     on a larger screen at {larger}, and on the small one again at {place()}", flush=True)
+    if abs(larger[0] - dragged[0] * (1920 - 320) / (1280 - 320)) > 2 or any(abs(a - b) > 1 for a, b in zip(dragged[:2], place()[:2])):
+        raise AssertionError("the window is somewhere else on another screen")
+
+    second.send("tour", "scale", 1.25)
+    time.sleep(1)
+    into_the_chat(1.25)
+    by_hand(second, "type_keys", "Q")
+    text = second.send("tour", "field", chat, "_chatInputText")
+    second.send("tour", "scale", 1)
     second.send("tour", "forget")
+    second.send("openwindow", chat, "false")
+    second.send("draw", False)
+    if text != "ynq":
+        raise AssertionError(f"with larger windows the chat has {text!r}")
+    print("     with KSP's UI at 125 percent the mouse and the keys reach the chat", flush=True)
 
 
 def agency_questions(games):
@@ -7962,7 +8089,7 @@ SCENARIOS = {f.__name__: f for f in (
     three_hatch, experiments, board_docked, board_docked_to, board_refused, board_dropped, roles, revert_to_editor,
     revert_to_launch, revert_beside, revert_with_tooling, doors, buildings, buildings_unpaid, leave_buildings, while_in_vab,
     stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, career_lasts, random_play, random_three, tour_menu, tour_ground, tour_flight,
-    tour_windows, mouse_and_keys, agency_questions)}
+    tour_windows, mouse_and_keys, agency_questions, typing_and_clicks)}
 
 
 def scenario(name):

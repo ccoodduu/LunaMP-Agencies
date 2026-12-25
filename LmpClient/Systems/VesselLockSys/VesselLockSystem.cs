@@ -48,7 +48,7 @@ namespace LmpClient.Systems.VesselLockSys
 
         /// <summary>In the cabin the same keys can walk with FreeIva</summary>
         private static bool TriesToFly => CameraManager.Instance != null && CameraManager.Instance.currentCameraMode == CameraManager.CameraMode.Flight &&
-                                          !TextInput.IsTyping && FlightKeys.Any(key => key.GetKeyDown(true));
+                                          !TextInput.IsTypingAnywhere && FlightKeys.Any(key => key.GetKeyDown(true));
 
         #endregion
 
