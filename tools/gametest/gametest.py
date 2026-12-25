@@ -252,7 +252,7 @@ def deploy(name, mods, source, zips):
     (luna / "Data").mkdir()
     (luna / "Data/settings.xml").write_text(
         f"<SettingStructure><PlayerName>Player{name}</PlayerName><DisclaimerAccepted>true</DisclaimerAccepted>"
-        "</SettingStructure>")
+        "<WelcomeShown>true</WelcomeShown></SettingStructure>")
 
 
 DLC_PART, MOD_PART = "lmpTestDlcPart", "lmpTestModPart"
