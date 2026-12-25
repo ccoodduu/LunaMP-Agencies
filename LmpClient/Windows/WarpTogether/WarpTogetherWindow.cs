@@ -19,6 +19,7 @@ namespace LmpClient.Windows.WarpTogether
 
         private static WarpTogetherText Text => LocalizationContainer.WarpTogetherText;
         private static readonly AnswerKeys Keys = new AnswerKeys();
+        private int _drawnState;
         private static bool IsAsked => Warp.State != null && Warp.State.State == SharedClockState.Proposed && Warp.State.Missing.Contains(SettingsSystem.CurrentSettings.PlayerName);
         private static SharedWarp Warp => WarpSystem.Singleton.SharedWarp;
 
@@ -37,6 +38,9 @@ namespace LmpClient.Windows.WarpTogether
         public override void Update()
         {
             base.Update();
+            var state = Warp.State?.Id ?? 0;
+            if (state != _drawnState) WindowRect.height = WindowHeight;
+            _drawnState = state;
             var answer = Keys.Read(Display && IsAsked);
             if (answer == true) Warp.Accept();
             if (answer == false) Warp.Decline();
