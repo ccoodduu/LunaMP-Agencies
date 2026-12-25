@@ -46,11 +46,7 @@ namespace LmpClient.Systems.VesselFairingsSys
             foreach (var keyVal in VesselFairings)
             {
                 while (keyVal.Value.TryPeek(out var update) && VesselPositionSystem.IsDue(keyVal.Key, update.GameTime))
-                {
-                    keyVal.Value.TryDequeue(out update);
-                    update.ProcessFairing();
-                    keyVal.Value.Recycle(update);
-                }
+                    keyVal.Value.ApplyNext(change => change.ProcessFairing());
             }
         }
 

@@ -38,9 +38,12 @@ namespace LmpClient.Systems.VesselFairingsSys
             module?.moduleValues.SetValue("fsm", "st_flight_deployed");
             module?.moduleValues.RemoveNodesStartWith("XSECTION");
 
+            // Out of sight the module is destroyed, and "?." does not see that.
+            if (!module?.moduleRef) return;
+
             try
             {
-                (module?.moduleRef as ModuleProceduralFairing)?.DeployFairing();
+                (module.moduleRef as ModuleProceduralFairing)?.DeployFairing();
             }
             catch (Exception)
             {
