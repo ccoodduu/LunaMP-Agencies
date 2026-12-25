@@ -45,6 +45,7 @@ namespace LmpCommonTest
         [DataRow("url=file%3A%2F%2FC%3A%5CUsers%5CAnna%20Hansen%5Cx.png", "url=file%3A%2F%2FC%3A%5CUsers%5C<user>%5Cx.png")]
         [DataRow(@"Cannot open \\ANNAS-NAS\games\KSP", @"Cannot open \\<computer>\games\KSP")]
         [DataRow("Args: KSP_x64.exe -lmp lmp://anna.example.net:8800 -batchmode", "Args: KSP_x64.exe -lmp <server> -batchmode")]
+        [DataRow("[LMP]: Connecting via command line to: anna.example.net, port: 8800", "[LMP]: Connecting via command line to: <server>, port: 8800")]
         [DataRow("password hunter22", "password <hidden>")]
         [DataRow("x.exe -password x -y", "x.exe -password <hidden> -y")]
         [DataRow("The password is hunter22, says Anna", "The password is <hidden>, says Anna")]

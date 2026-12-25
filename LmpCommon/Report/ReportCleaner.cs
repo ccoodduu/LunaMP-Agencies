@@ -76,7 +76,7 @@ namespace LmpCommon.Report
 
         private static readonly Regex SteamFolder = Expression($@"(?<={Slash}userdata{Slash})\d{{3,20}}");
         private static readonly Regex OtherComputer = Expression(@"(?<![\w:\\])\\\\(?![?.\\])[^\\/\s""'<>|]{1,64}(?=\\)");
-        private static readonly Regex ServerOfCommandLine = Expression(@"(?<=(?:^|\s)-lmp\s{1,3})\S+");
+        private static readonly Regex ServerOfCommandLine = Expression(@"(?<=(?:^|\s)-lmp\s{1,3}|via command line to: )[^\s,]+");
 
         /// <summary>
         /// Unity's report of a crash
@@ -241,6 +241,7 @@ namespace LmpCommon.Report
                     case '[': seen.SteamId |= Follows(line, i, "[U:1:"); break;
                     case 'u': case 'U': seen.Folder |= Follows(line, i, "users") || Follows(line, i, "userdata"); break;
                     case 'h': case 'H': seen.Folder |= Follows(line, i, "home"); break;
+                    case 'v': seen.Option |= Follows(line, i, "via command line to: "); break;
                     case 'd': case 'D': seen.Folder |= Follows(line, i, "documents and"); break;
                     case 's': case 'S': seen.SteamId |= Follows(line, i, "steam_"); break;
                 }
