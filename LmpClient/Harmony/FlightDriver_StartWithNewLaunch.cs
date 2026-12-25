@@ -1,5 +1,6 @@
 using HarmonyLib;
 using LmpClient.Systems.KerbalSys;
+using LmpClient.Systems.Status;
 using LmpCommon.Enums;
 
 // ReSharper disable All
@@ -22,9 +23,12 @@ namespace LmpClient.Harmony
         /// <summary>Harmony leaves this out when a patch before it refused the launch. In a postfix, this version of Harmony cannot tell</summary>
         [HarmonyPrefix]
         [HarmonyPriority(Priority.Last)]
-        private static void LastPrefixStartWithNewLaunch(VesselCrewManifest manifest)
+        private static void LastPrefixStartWithNewLaunch(string launchSiteName, VesselCrewManifest manifest)
         {
-            if (MainSystem.NetworkState >= ClientState.Running) LaunchCrew.Claim(manifest);
+            if (MainSystem.NetworkState < ClientState.Running) return;
+
+            LaunchCrew.Claim(manifest);
+            StatusSystem.Singleton.LaunchesFrom(launchSiteName);
         }
     }
 }

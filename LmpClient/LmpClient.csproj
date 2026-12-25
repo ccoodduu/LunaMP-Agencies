@@ -213,6 +213,7 @@
     <Compile Include="Harmony\ContractSystem_OnReputationChanged.cs" />
     <Compile Include="Harmony\FlightDriver_SetStartupNewVessel.cs" />
     <Compile Include="Harmony\FlightDriver_StartWithNewLaunch.cs" />
+    <Compile Include="Harmony\SpaceCenterBuilding_WarnOfObstructingVessels.cs" />
     <Compile Include="Harmony\SharedCurrency_OnLoad.cs" />
     <Compile Include="Harmony\FlightDriver_Start.cs" />
     <Compile Include="Harmony\HighLogic_LoadScene.cs" />

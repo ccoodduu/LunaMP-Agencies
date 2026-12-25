@@ -13,4 +13,7 @@
   <AstronautComplex>Astronaut Complex</AstronautComplex>
   <Administration>Administration Building</Administration>
   <Research>Research and Development</Research>
+  <LaunchPad>Launch Pad</LaunchPad>
+  <Runway>Runway</Runway>
+  <LaunchHere>{1} er ved at affyre et fartøj fra {0}. Den kan først ændres, når fartøjet er væk.</LaunchHere>
 </BuildingsText>

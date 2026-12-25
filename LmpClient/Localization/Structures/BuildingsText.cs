@@ -19,6 +19,9 @@ namespace LmpClient.Localization.Structures
         public string AstronautComplex { get; set; } = "the Astronaut Complex";
         public string Administration { get; set; } = "the Administration Building";
         public string Research { get; set; } = "Research and Development";
+        public string LaunchPad { get; set; } = "the Launch Pad";
+        public string Runway { get; set; } = "the Runway";
+        public string LaunchHere { get; set; } = "{1} is launching from {0}. It can only be changed when the craft is gone.";
 
         public string In(KscBuilding building) => string.Format(Inside, NameOf(building));
 
@@ -33,6 +36,8 @@ namespace LmpClient.Localization.Structures
                 case KscBuilding.AstronautComplex: return AstronautComplex;
                 case KscBuilding.Administration: return Administration;
                 case KscBuilding.Research: return Research;
+                case KscBuilding.LaunchPad: return LaunchPad;
+                case KscBuilding.Runway: return Runway;
                 default: return "";
             }
         }

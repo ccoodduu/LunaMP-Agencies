@@ -288,7 +288,8 @@ namespace LmpClient.Windows.Status
             GUILayout.FlexibleSpace();
             DrawControlButton(playerStatus.PlayerName);
             DrawFlyAlongButton(playerStatus.PlayerName);
-            GUILayout.Label(playerStatus.Building == KscBuilding.None ? playerStatus.DisplayText : LocalizationContainer.BuildingsText.In(playerStatus.Building), _stateTextStyle);
+            var isInside = playerStatus.Building != KscBuilding.None && playerStatus.Building != KscBuilding.LaunchPad && playerStatus.Building != KscBuilding.Runway;
+            GUILayout.Label(isInside ? LocalizationContainer.BuildingsText.In(playerStatus.Building) : playerStatus.DisplayText, _stateTextStyle);
             GUILayout.EndHorizontal();
             DrawRoles(playerStatus.PlayerName);
         }
