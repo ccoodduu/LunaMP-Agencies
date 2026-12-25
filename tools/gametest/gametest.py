@@ -8446,8 +8446,8 @@ def news_of_crew(games):
 def outside_alone(games):
     """A climbs out on the launch pad while B is in the space center. B's game does not know yet who has the kerbal, and thinks for a moment
     that it is below the ground. Only A's game knows where it really is, but B's destroyed the kerbal and reported it as dead to everybody.
-    Then B says so on purpose, and the kerbal is alive for all as soon as it is aboard again. At last nobody flies: the craft stays although B's
-    game thinks the same of it, until B opens the tracking station and so gets its lock."""
+    Then B says so on purpose, and the kerbal is alive for all as soon as it is aboard again. At last nobody flies, and B's game thinks the same of
+    the craft, which nobody has any more. Then it is gone, as in KSP alone."""
     a, b = games
     crew = launch(a, "VAB/Space Station Core.craft", "LaunchPad")
     station, kerbal, agency = active(a)["id"], crew[0], a.send("agency")["id"]
@@ -8488,15 +8488,43 @@ def outside_alone(games):
     to_space_center(a)
     time.sleep(3)
     locks = b.send("belowground", station)
-    time.sleep(5)
-    print(f"     nobody flies, locks {locks}: the craft is {there(station)} there for A and B, its crew {[states(name) for name in crew]}")
-    if locks or not all(there(station)) or any(set(states(name)) != {"Assigned"} for name in crew):
-        raise AssertionError("a craft that nobody flies is gone, or somebody still had its lock")
-    to_tracking_station(b)
-    wait("B has the lock of the craft", 20, lambda: any(lock.startswith(f"UnloadedUpdate - {station}") for lock in b.send("world")["locks"]), b)
-    time.sleep(3)  # KSP does not look at a vessel in its first frames
-    b.send("belowground", station)
-    wait("the craft is gone for all, and its crew dead", 20, lambda: not any(there(station)) and {state for name in crew for state in states(name)} == {"Dead"})
+    if locks:
+        raise AssertionError(f"somebody still has the craft: {locks}")
+    wait("the craft that nobody has is gone for all, and its crew dead", 20,
+         lambda: not any(there(station)) and {state for name in crew for state in states(name)} == {"Dead"})
+    print(f"     the craft that nobody had is gone for all, and {crew} are dead")
+
+
+@in_new_universe
+def falls_alone(games):
+    """Both leave a craft of A that falls into the atmosphere, and wait in the space center. Nobody has its locks there. As in KSP alone the craft
+    burns up and its crew is dead, once, and for everybody, also after the server started again."""
+    a, b = games
+    crew = launch(a, "VAB/Jumping Flea.craft", "LaunchPad")
+    craft, agency = active(a)["id"], a.send("agency")["id"]
+    wait("B has the craft", 30, lambda: craft in b.send("world")["vessels"], b)
+    a.send("fall")
+    to_space_center(a)
+    left = time.time()
+    time.sleep(3)
+    locks = [lock for game in games for lock in game.send("world")["locks"] if craft in lock]
+    if locks:
+        raise AssertionError(f"somebody still has the craft: {locks}")
+    wait("the falling craft is gone for all", 300, lambda: not any(craft in game.send("world")["vessels"] for game in games))
+    print(f"     nobody had it, and it burned up {time.time() - left:.0f} s later")
+
+    def states():
+        return [server.kerbals(agency)[crew[0]]] + [game.send("agency")["kerbals"].get(crew[0]) for game in games]
+
+    lost = lambda: len(re.findall(rf"Mission log: .* lost {crew[0]}", server.log.read_text(errors="replace")))
+    try:
+        wait("the crew is dead for all", 20, lambda: set(states()) == {"Dead"} and lost())
+        restart_server(games)
+        time.sleep(5)
+        if set(states()) != {"Dead"} or lost() != 1 or any(craft in game.send("world")["vessels"] for game in games):
+            raise AssertionError("the craft or its crew is back, or it was lost twice")
+    except (TimeoutError, AssertionError) as error:
+        raise AssertionError(f"{error}: {crew[0]} is {states()} for the server, A and B, and was lost {lost()} times") from None
 
 
 def news_in_order(games):
@@ -8645,7 +8673,7 @@ SCENARIOS = {f.__name__: f for f in (
     mission_control, build_together, build_large, own_sites, pad_in_use, pad_is_free_again, host_updates, voice, voice_aboard, voice_agencies, hatch,
     three_hatch, experiments, board_docked, board_docked_to, board_refused, board_dropped, roles, revert_to_editor,
     revert_to_launch, revert_beside, revert_with_tooling, doors, buildings, buildings_unpaid, leave_buildings, while_in_vab,
-    stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, outside_alone, news_in_order, career_lasts, random_play,
+    stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, outside_alone, falls_alone, news_in_order, career_lasts, random_play,
     random_three, random_career, kk_ground, kk_base, kk_parked, kk_pad_in_use, kk_missing, kk_career, kk_own_base, kk_edited,
     typing_and_clicks, other_mods, speed_alone, speed_station, speed_ground, speed_three, speed_hundred, speed_voice, speed_windows, garbage,
     ladder_end)}
