@@ -338,6 +338,7 @@ namespace LmpTestHarness
                 ["name"] = vessel.vesselName,
                 ["type"] = vessel.vesselType.ToString(),
                 ["active"] = vessel == FlightGlobals.ActiveVessel,
+                ["dead"] = vessel.state == Vessel.State.DEAD, // KSP keeps the active one until the scene ends
                 ["loaded"] = vessel.loaded,
                 ["packed"] = vessel.packed,
                 ["parachutes"] = vessel.loaded ? vessel.FindPartModulesImplementing<ModuleParachute>().Select(VesselCommands.ParachuteState).ToList() : null,

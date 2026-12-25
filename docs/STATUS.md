@@ -2,6 +2,23 @@
 
 Newest first. One entry per work session.
 
+## 2026-12-25 — the first version, and what random play finds
+
+- Random play: the games do ordinary things in a random order and must agree after every step. Its first hour found three faults that players would have
+  met in a shared career ([design](design/shared-funds.md)). Who joined again had all buildings at level 1, and a craft on the launch pad fell and
+  exploded. Two members who spent at the same time paid once. Two who launched together got the same kerbal. All are fixed (`launch_together`,
+  `career_lasts`, `news_of_crew`). A review found two more in the fixes, also fixed. Not proven in the game: paying once for a part that another member
+  bought, the luggage of a replaced kerbal, and the end of a strategy. Two members who buy the same node or building within a ping both pay.
+- A position says where the center of mass is ([design](design/docking-answers.md)). On a slow line it overtook the news of a docking, the ship was drawn inside
+  the other one, and parts broke. After joining again without a restart of KSP two threads received, and messages were handled in the wrong order; this
+  may explain rare faults that we saw before. `claw_slow_line` and `dock_slow_line` fail on the old code.
+- A game that stood still for some seconds sets its clock. Right after a claw let go that broke both ships, and who switched to a friend's ship in orbit left the own
+  one up to 182 m behind. Both are fixed ([design](design/playback-clock.md), `claw_and_hang`, `watch_beside`).
+- With all mods of the players that can be downloaded, 14 of them, both games start and nearly all scenarios pass. Fixed: with ReStock the key to board often did
+  nothing (KSP does not offer it where a ladder ends), talking made up to 4 MB of garbage per second (a changed Concentus.dll, see `tools/concentus`),
+  and a library of LMP broke KSP's masks for a moment at the first flight.
+- When the server ends a connection, the reason arrives also when a packet is lost (`GoodbyeTest`). Before, the player waited 15 s and read "Connection timed out".
+
 ## 2026-12-24 — backlog
 
 - The first run of all scenarios after each other at 80 and 200 ms found, besides the maneuver tool below, two faults that players can hit: after an undocking
