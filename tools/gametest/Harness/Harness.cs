@@ -144,6 +144,7 @@ namespace LmpTestHarness
             _verbs["freeiva"] = FreeIvaCommands.Run;
             _verbs["researchall"] = _ => { ResearchAndDevelopment.Instance.CheatTechnology(); return null; };
             _verbs["losepart"] = AtOnceCommands.LosePart;
+            _verbs["breakup"] = AtOnceCommands.BreakUp;
             _verbs["explodeandsave"] = AtOnceCommands.ExplodeAndSave;
             _verbs["standupandsitdown"] = AtOnceCommands.StandUpAndSitDown;
             _verbs["walkas"] = AtOnceCommands.WalkAs;

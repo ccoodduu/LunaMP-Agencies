@@ -32,6 +32,23 @@ namespace LmpTestHarness
         }
 
         /// <summary>
+        /// Everything of our vessel below the parts with this name explodes in one frame, piece by piece as in a crash. Answers how many parts.
+        /// </summary>
+        public static object BreakUp(string[] args)
+        {
+            var parts = FlightGlobals.ActiveVessel.parts.Count;
+            foreach (var part in FlightGlobals.ActiveVessel.parts.Where(p => p.partInfo.name.StartsWith(args[0])).ToList()) ExplodeDown(part);
+            return parts - FlightGlobals.ActiveVessel.parts.Count;
+        }
+
+        private static void ExplodeDown(Part part)
+        {
+            var below = part.children.ToList();
+            part.explode();
+            below.ForEach(ExplodeDown);
+        }
+
+        /// <summary>
         /// A part of our vessel explodes, and KSP saves the game right after that, as it does now and then.
         /// </summary>
         public static object ExplodeAndSave(string[] args)

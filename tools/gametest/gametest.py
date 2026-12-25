@@ -9347,6 +9347,34 @@ def news_in_order(games):
 
 
 @in_new_universe
+def breaks_up(games):
+    """The boosters of A's rocket explode piece by piece in one moment, and some pieces are gone before the server has heard what they were. The
+    rest flies on into a higher orbit. Then the server starts again, and the rocket is still in that orbit with its crew. The server had waited
+    for those pieces, and stored nothing more about the rocket. Needs --preset bases."""
+    a, b = games
+    crew = launch(a, "VAB/Kerbal X.craft", "LaunchPad")
+    rocket = active(a)["id"]
+    a.send("orbit", 200)
+    wait("the rocket is in orbit", 30, lambda: active(a)["situation"] == "ORBITING" and not active(a)["packed"], a)
+    time.sleep(5)
+    print(f"     {a.send('breakup', 'radialDecoupler')} parts explode")
+    time.sleep(3)
+    a.send("orbit", 340)
+    time.sleep(10)
+    restart_server(games)
+
+    def rockets():
+        return {game.name: game.send("world")["vessels"].get(rocket) for game in games}
+
+    wait("both know the rocket", 30, lambda: all(rockets().values()))
+    time.sleep(3)
+    seen = {name: (v["situation"], round(v["alt"] / 1000), sorted(v["crew"])) for name, v in rockets().items()}
+    print(f"     after the restart: {seen}")
+    if any(state != ("ORBITING", 340, sorted(crew)) for state in seen.values()):
+        raise AssertionError(f"the rocket was in an orbit of 340 km with {crew}, and is {seen}")
+
+
+@in_new_universe
 def start_parts(games):
     """An agency still has the parts that every agency begins with after its first own technology: that of a new player, one that is founded
     later, after joining again, after a restart of the server, and where parts cost money. For --game-mode Science, --preset bases and
@@ -9511,7 +9539,7 @@ SCENARIOS = {f.__name__: f for f in (
     stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, outside_alone, falls_alone, news_in_order, career_lasts, random_play,
 
 
-    stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, start_parts, career_lasts, random_play,
+    stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, start_parts, breaks_up, career_lasts, random_play,
     random_three, random_career, kk_ground, kk_base, kk_parked, kk_pad_in_use, kk_missing, kk_career, kk_own_base, kk_edited,
     typing_and_clicks, other_mods, speed_alone, speed_station, speed_ground, speed_three, speed_hundred, speed_voice, speed_windows, garbage,
     ladder_end, fly_along, fly_along_home, come_aboard, three_fly_along, fly_along_apart, build_and_fly, fly_along_waits,
