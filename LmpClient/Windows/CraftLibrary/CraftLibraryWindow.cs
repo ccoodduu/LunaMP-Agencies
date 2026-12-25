@@ -17,7 +17,7 @@ namespace LmpClient.Windows.CraftLibrary
         private const int UpdateIntervalMs = 1500;
 
         private const float FoldersWindowHeight = 300;
-        private const float FoldersWindowWidth = 200;
+        private const float FoldersWindowWidth = 250;
         private const float LibraryWindowHeight = 300;
         private const float LibraryWindowWidth = 400;
         private const float UploadWindowHeight = 300;
@@ -105,7 +105,7 @@ namespace LmpClient.Windows.CraftLibrary
             if (Display && !string.IsNullOrEmpty(_selectedFolder) && System.CraftInfo.ContainsKey(_selectedFolder))
             {
                 _libraryWindowRect = FixWindowPos(GUILayout.Window(6708 + MainSystem.WindowOffset,
-                    _libraryWindowRect, DrawLibraryContent, $"{_selectedFolder} {LocalizationContainer.CraftLibraryWindowText.Crafts}",
+                    _libraryWindowRect, DrawLibraryContent, string.Format(LocalizationContainer.CraftLibraryWindowText.Crafts, _selectedFolder),
                     _libraryLayoutOptions));
             }
 

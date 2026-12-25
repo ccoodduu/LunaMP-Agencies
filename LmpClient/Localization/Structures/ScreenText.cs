@@ -3,7 +3,7 @@
     public class ScreenText
     {
         public string CraftUploaded { get; set; } = "The others can download the craft now.";
-        public string CraftSaved { get; set; } = "The craft is saved.";
+        public string CraftSaved { get; set; } = "\"{0}\" is in your list of craft now.";
         public string CraftRejected { get; set; } = "'$1' is not a valid craft, so it was not saved.";
         public string ModFileGenerated { get; set; } = "LMPModControl.xml is in your KSP folder. The host puts it into the folder Config of the server.";
         public string SafetyBubble { get; set; } = "The others see your vessel as soon as it leaves the launch site.";

@@ -2,7 +2,7 @@
 
 <ScreenText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
   <CraftUploaded>The others can download the craft now.</CraftUploaded>
-  <CraftSaved>The craft is saved.</CraftSaved>
+  <CraftSaved>"{0}" is in your list of craft now.</CraftSaved>
   <CraftRejected>'$1' is not a valid craft, so it was not saved.</CraftRejected>
   <ModFileGenerated>LMPModControl.xml is in your KSP folder. The host puts it into the folder Config of the server.</ModFileGenerated>
   <Disconected>You have been disconnected!</Disconected>
