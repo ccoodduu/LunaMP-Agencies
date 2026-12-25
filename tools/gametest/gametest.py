@@ -7515,12 +7515,11 @@ def fly_along_waits(games):
         wait("the old ship is in orbit", 30, lambda: active(pilot)["situation"] == "ORBITING" and not active(pilot)["packed"], pilot)
         to_space_center(friend)
 
-        def waits(builder_reads=True):
+        def waits():
             in_the_vab(pilot)
             rides_until(friend, "sees that A builds", 20, lambda s: s["flights"].get(name) == "00000000-0000-0000-0000-000000000000")
             friend.send("flyalong", "join", name)
-            if builder_reads:
-                reads(pilot, "comes along at the launch")
+            reads(pilot, "comes along at the launch")
 
         waits()
         to_tracking_station(pilot)
@@ -7533,9 +7532,11 @@ def fly_along_waits(games):
             raise AssertionError(f"{friend.name} was pulled into the old ship: {friend.send('rides')}")
 
         waits()
-        launch(friend, "VAB/Jumping Flea.craft", "Runway")
+        friend.send("launch", "VAB/Jumping Flea.craft", "Runway")
+        reads(pilot, "does not come along")  # only for five seconds, and the flight takes longer to load
+        friend.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+        wait(f"{friend.name} has the vessel on the ground", 60, lambda: not active(friend)["packed"], friend)
         own = active(friend)["id"]
-        reads(pilot, "does not come along")
         launch(pilot, SHIP, "LaunchPad", 1)
         ship = active(pilot)["id"]
         time.sleep(8)
