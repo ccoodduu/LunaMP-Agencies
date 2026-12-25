@@ -8396,31 +8396,45 @@ def typing_and_clicks(games):
 
 
 def warp_on_the_ground(games):
-    """Two rockets stand on the launch pad and the runway while their players warp for a short and for a long time. Afterwards both still stand there."""
+    """Two rockets stand on the launch pad and the runway while their players warp for a short and for a long time, with fast and with slow pictures.
+    Afterwards both still stand where they stood."""
     first, second = games
-    launch(first, "VAB/Jumping Flea.craft", "Runway")
-    launch(second, "VAB/Jumping Flea.craft", "LaunchPad")
-    heights = [active(game)["alt"] for game in games]
+
+    def on_the_ground():
+        launch(first, "VAB/Jumping Flea.craft", "Runway")
+        launch(second, "VAB/Jumping Flea.craft", "LaunchPad")
+        time.sleep(5)
+        return [active(game) for game in games]
+
+    def moved(vessel, start):
+        """Meters along the ground and upwards"""
+        meters = math.pi / 180 * 600000
+        return round(math.hypot(vessel["lat"] - start["lat"], vessel["lon"] - start["lon"]) * meters), round(vessel["alt"] - start["alt"])
+
+    before = on_the_ground()
     wrong = []
-    for seconds in (20, 5, 1.5, 0.5):
+    for milliseconds, seconds in ((0, 20), (0, 1.5), (40, 20), (40, 1.5)):
+        for game in games:
+            game.send("slow", milliseconds)
         first.send("rate", 4)
         wait("B is asked to warp", 10, lambda: second.send("clock")["state"] == "Proposed", second)
-        time.sleep(1)
         second.send("rate", 1)
         wait("both warp", 10, lambda: all(game.send("clock")["state"] == "Warping" for game in games), second)
         time.sleep(seconds)
         first.send("rate", 0)
         wait("the warp ends", 20, lambda: all(game.send("clock")["rate"] == 1 for game in games), second)
-        seen = []
-        for _ in range(6):
-            time.sleep(1)
-            seen.append([round(active(game)["alt"] - height) for game, height in zip(games, heights)])
-        print(f"     {seconds} s of warp, meters above the place before, second by second: {seen}, {[active(game)['situation'] for game in games]}", flush=True)
-        if any(abs(meters) > 5 for pair in seen for meters in pair):
-            wrong.append(seconds)
-            break
+        time.sleep(4)
+        after = [active(game) for game in games]
+        far = [moved(vessel, start) for vessel, start in zip(after, before)]
+        print(f"     {seconds} s of warp, {milliseconds} ms more per physics step: meters along the ground and upwards {far}, "
+              f"{[vessel['situation'] for vessel in after]}", flush=True)
+        for game in games:
+            game.send("slow", 0)
+        if any(abs(meters) > 5 for pair in far for meters in pair):
+            wrong.append((seconds, milliseconds, far))
+            before = on_the_ground()
     if wrong:
-        raise AssertionError(f"a warp of {wrong[0]} s threw a rocket into the air")
+        raise AssertionError(f"rockets moved while they warped on the ground: {wrong}")
 
 
 @in_new_universe
