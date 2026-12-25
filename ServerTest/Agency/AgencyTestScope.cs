@@ -22,7 +22,7 @@ namespace ServerTest.Agency
         private readonly bool _previousScansatPerAgency;
         private readonly bool _previousKerbalsPerAgency;
         private readonly bool _previousZeroStartingKerbals;
-        private readonly bool _previousLaunchSites, _previousClaimSites;
+        private readonly bool _previousLaunchSites, _previousClaimSites, _previousOwnBases;
         private readonly string _previousCommonAgency;
         private readonly bool _previousOwnership;
         private readonly bool _previousCommNetOptIn, _previousCommNetPerAgency, _previousHideCraft;
@@ -61,6 +61,7 @@ namespace ServerTest.Agency
             GeneralSettings.SettingsStore.AgencyVesselOwnership = false;
             _previousLaunchSites = GeneralSettings.SettingsStore.AgencyLaunchSitesPerAgency;
             _previousClaimSites = GeneralSettings.SettingsStore.AgencyClaimLaunchSites;
+            _previousOwnBases = GeneralSettings.SettingsStore.AgencyOwnBases;
             _previousCommonAgency = GeneralSettings.SettingsStore.AgencyForNewPlayers;
             SaveAndReplacePrivateField(typeof(AgencyLaunchSiteStore), "_assignments", new Dictionary<string, Guid>(StringComparer.Ordinal));
             SaveAndReplacePrivateField(typeof(AgencyLaunchSiteStore), "_revision", 0L);
@@ -113,6 +114,7 @@ namespace ServerTest.Agency
             GeneralSettings.SettingsStore.AgencyZeroStartingKerbals = _previousZeroStartingKerbals;
             GeneralSettings.SettingsStore.AgencyLaunchSitesPerAgency = _previousLaunchSites;
             GeneralSettings.SettingsStore.AgencyClaimLaunchSites = _previousClaimSites;
+            GeneralSettings.SettingsStore.AgencyOwnBases = _previousOwnBases;
             GeneralSettings.SettingsStore.AgencyForNewPlayers = _previousCommonAgency;
             GeneralSettings.SettingsStore.AgencyVesselOwnership = _previousOwnership;
             GeneralSettings.SettingsStore.AgencyHideCraft = _previousHideCraft;

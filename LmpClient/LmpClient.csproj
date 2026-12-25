@@ -251,6 +251,7 @@
     <Compile Include="Harmony\DebugScreen_OnGameSceneLoad.cs" />
     <Compile Include="Harmony\DebugToolbar_WindowCheats.cs" />
     <Compile Include="Harmony\DestructibleBuilding_OnCollisionEnter.cs" />
+    <Compile Include="Harmony\EditorLogic_GetStockPreFlightCheck.cs" />
     <Compile Include="Harmony\FlightDriver_SetPause.cs" />
     <Compile Include="Harmony\RevertPatches.cs" />
     <Compile Include="Harmony\ProgressNode_DeedsOfOthers.cs" />
@@ -258,6 +259,8 @@
     <Compile Include="Harmony\Vessel_GoOnRails.cs" />
     <Compile Include="Harmony\Vessel_GetDominantVessel.cs" />
     <Compile Include="Harmony\Vessel_GoOffRails.cs" />
+    <Compile Include="Harmony\Vessel_SetLandedAt.cs" />
+    <Compile Include="Harmony\MissingBase_KeepsVessels.cs" />
     <Compile Include="Localization\Structures\ServerListFiltersText.cs" />
     <Compile Include="Localization\Structures\LogbookWindowText.cs" />
     <Compile Include="Harmony\KerbalEVA_OnDeboardSeat.cs" />
@@ -611,6 +614,9 @@
     <Compile Include="Base\StyleLibrary.cs" />
     <Compile Include="Base\SubSystem.cs" />
     <Compile Include="Base\SystemBase.cs" />
+    <Compile Include="Base\ClickShield.cs" />
+    <Compile Include="Base\OpenWindows.cs" />
+    <Compile Include="Base\TextInput.cs" />
     <Compile Include="Base\Window.cs" />
     <Compile Include="Base\SystemWindow.cs" />
     <Compile Include="Base\WindowLock.cs" />
@@ -693,6 +699,7 @@
     <Compile Include="Systems\PlayerConnection\PlayerConnectionMessageHandler.cs" />
     <Compile Include="Systems\PlayerConnection\PlayerConnectionMessageSender.cs" />
     <Compile Include="Systems\PlayerConnection\PlayerConnectionSystem.cs" />
+    <Compile Include="VesselUtilities\MissingBases.cs" />
     <Compile Include="VesselUtilities\VesselCommon.cs" />
     <Compile Include="Systems\VesselFlightStateSys\VesselFlightStateMessageHandler.cs" />
     <Compile Include="Systems\VesselFlightStateSys\VesselFlightStateMessageSender.cs" />

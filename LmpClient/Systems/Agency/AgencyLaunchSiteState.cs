@@ -37,7 +37,7 @@ namespace LmpClient.Systems.Agency
         {
             lock (launchSitesLock)
                 return AgencyLaunchSitePolicy.CanLaunch(LaunchSiteAccess.Enabled, launchSitesSnapshot.Ready, myAgencyId, siteId, launchSitesSnapshot.Assignments,
-                    SettingsSystem.ServerSettings.AgencyClaimLaunchSites);
+                    SettingsSystem.ServerSettings.AgencyClaimLaunchSites, SettingsSystem.ServerSettings.AgencyOwnBases);
         }
     }
 }

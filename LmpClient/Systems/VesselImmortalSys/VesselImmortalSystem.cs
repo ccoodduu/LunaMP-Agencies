@@ -3,6 +3,7 @@ using LmpClient.Events;
 using LmpClient.Extensions;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
+using LmpClient.VesselUtilities;
 
 namespace LmpClient.Systems.VesselImmortalSys
 {
@@ -77,10 +78,18 @@ namespace LmpClient.Systems.VesselImmortalSys
         {
             if (vessel == null) return;
 
+            //The player who moved it just left, and here it would fall
+            if (vessel.loaded && !vessel.packed && MissingBases.Holds(vessel))
+            {
+                vessel.GoOnRails();
+                return;
+            }
+
             var isOurs = LockSystem.LockQuery.ControlLockBelongsToPlayer(vessel.id, SettingsSystem.CurrentSettings.PlayerName) ||
                          LockSystem.LockQuery.UpdateLockBelongsToPlayer(vessel.id, SettingsSystem.CurrentSettings.PlayerName) ||
                          !LockSystem.LockQuery.UpdateLockExists(vessel.id);
 
+            if (isOurs && vessel.IsImmortal()) MissingBases.TakeOver(vessel);
             vessel.SetImmortal(!isOurs);
         }
 

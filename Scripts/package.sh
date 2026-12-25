@@ -41,7 +41,7 @@ find LmpClient/bin/Release -maxdepth 1 -type f ! -name '*.pdb' -exec cp {} "$mod
 cp LmpClient/Resources/*.png "$mod/Button/"
 cp -r LmpClient/Localization/XML "$mod/Localization"
 cp -r LmpClient/ModuleStore/XML/. "$mod/PartSync/"
-cp -r LmpClient/Resources/Icons LmpClient/Resources/Flags "$mod/"
+cp -r LmpClient/Resources/Icons LmpClient/Resources/Flags LmpClient/Resources/Bases "$mod/"
 cp LunaMultiplayer.version "$mod/"
 cp LICENSE "$mod/"
 add_updater "$mod"

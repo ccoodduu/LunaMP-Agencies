@@ -1,5 +1,6 @@
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.SettingsSys;
+using LmpCommon.Agency;
 using System;
 using System.Linq;
 using UnityEngine;
@@ -16,6 +17,12 @@ namespace LmpClient.Windows.Agency
             if (!SettingsSystem.ServerSettings.AgencyLaunchSitesPerAgency) return;
             if (_allowedSitesText == null) _allowedSitesText = new GUIStyle(GUI.skin.label) { wordWrap = true };
             var snapshot = AgencySystem.Singleton.LaunchSitesSnapshot;
+            if (SettingsSystem.ServerSettings.AgencyOwnBases)
+            {
+                DrawBases(agencyId, snapshot);
+                return;
+            }
+
             GUILayout.Space(8);
             GUILayout.BeginVertical(GUI.skin.box);
             GUILayout.Label(Text.YourSites);
@@ -37,6 +44,24 @@ namespace LmpClient.Windows.Agency
                     GUILayout.EndScrollView();
                 }
             }
+            GUILayout.EndVertical();
+        }
+
+        private static void DrawBases(Guid agencyId, AgencyLaunchSiteSnapshot snapshot)
+        {
+            GUILayout.Space(8);
+            GUILayout.BeginVertical(GUI.skin.box);
+            GUILayout.Label(Text.Bases);
+            var bases = LaunchSiteCatalog.GetSnapshot().Where(site => site.Source == LaunchSiteCatalog.FromKk).Select(site => site.Id).Concat(snapshot.Assignments.Keys)
+                .Where(AgencyLaunchSitePolicy.IsBase).GroupBy(AgencyLaunchSitePolicy.BaseOf).OrderBy(b => b.Key, StringComparer.Ordinal)
+                .Select(b => (Name: b.Key, Owner: AgencyLaunchSitePolicy.OwnerOfBase(b.First(), snapshot.Assignments))).ToArray();
+            GUILayout.Label(bases.Length == 0
+                ? Text.NoBases
+                : bases.Any(b => b.Owner == agencyId)
+                    ? Text.YourBase
+                    : Text.NoBaseYet, _allowedSitesText);
+            foreach (var (name, owner) in bases)
+                GUILayout.Label($"{name}: {(owner == agencyId ? Text.BaseIsYours : owner == Guid.Empty ? Text.BaseIsFree : LaunchSiteAccess.NameOf(owner))}", _allowedSitesText);
             GUILayout.EndVertical();
         }
     }

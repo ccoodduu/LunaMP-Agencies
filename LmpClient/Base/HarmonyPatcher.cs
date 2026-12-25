@@ -58,6 +58,7 @@ namespace LmpClient.Base
         private static void PatchOptionalMods()
         {
             AgencyLaunchSites.Install(HarmonyInstance);
+            ShipConstruction_FindVesselsLandedAt.InstallForKerbalKonstructs(HarmonyInstance);
             AgencyVesselDocking.Install(HarmonyInstance);
             AgencyTooling.Install(HarmonyInstance);
             AgencyCostDisplay.Install(HarmonyInstance);

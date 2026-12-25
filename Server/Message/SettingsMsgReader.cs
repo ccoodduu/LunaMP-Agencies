@@ -45,8 +45,9 @@ namespace Server.Message
             msgData.AgencyScansatPerAgency = GeneralSettings.SettingsStore.AgencyScansatPerAgency;
             msgData.AgencyContractsPoolPerAgency = GeneralSettings.SettingsStore.AgencyContractsPoolPerAgency;
             msgData.AgencyCommNetPerAgency = GeneralSettings.SettingsStore.AgencyCommNetPerAgency;
-            msgData.AgencyLaunchSitesPerAgency = GeneralSettings.SettingsStore.AgencyLaunchSitesPerAgency;
-            msgData.AgencyClaimLaunchSites = GeneralSettings.SettingsStore.AgencyClaimLaunchSites;
+            msgData.AgencyLaunchSitesPerAgency = GeneralSettings.SettingsStore.AgencyLaunchSitesPerAgency || GeneralSettings.SettingsStore.AgencyOwnBases;
+            msgData.AgencyClaimLaunchSites = GeneralSettings.SettingsStore.AgencyClaimLaunchSites || GeneralSettings.SettingsStore.AgencyOwnBases;
+            msgData.AgencyOwnBases = GeneralSettings.SettingsStore.AgencyOwnBases;
             msgData.SteamOnlyThroughHost = GeneralSettings.SettingsStore.SteamOnlyThroughHost;
             msgData.NoVoice = !GeneralSettings.SettingsStore.Voice;
             msgData.AgencyVesselOwnership = GeneralSettings.SettingsStore.AgencyVesselOwnership;

@@ -5,7 +5,8 @@ Everybody needs Kerbal Space Program 1.12.5 and the same client zip. One person 
 ## Everybody
 
 1. Install the mods that the group agreed on. Mods with parts must be the same for all; mods that only change graphics may
-   differ. FreeIva is only needed for those who want to leave their seat inside a vessel.
+   differ. FreeIva is only needed for those who want to leave their seat inside a vessel, and Kerbal Konstructs for those who want to live
+   at a [base](https://github.com/ccoodduu/LunaMP-Agencies/blob/main/Documentation/Bases.md) away from the space center.
 2. Unpack the client zip into the KSP folder, so that `GameData/LunaMultiplayer` and `GameData/000_Harmony` exist there. If
    another mod brought `000_Harmony` already, keep one copy: KSP refuses to start with two.
 3. Start KSP, wait for the main menu, and enter a player name in LMP's window. Choose *Servers*, add the address and port that
