@@ -1178,12 +1178,12 @@ class Play:
                 kit.server.command(f"/setagencyfunds {agency} 5000000")
                 kit.server.command(f"/setagencyscience {agency} 10000")
             time.sleep(2)
-            for game in members.values():
-                if locked := game.send("partslocked", *sorted(parts)):
-                    kit.research_for(game, [], *locked)
             for game in self.games.values():
                 game.send("upgradeall", "now")
                 time.sleep(3)
+            for game in members.values():
+                if locked := game.send("partslocked", *sorted(parts)):
+                    kit.research_for(game, [], *locked)
         faults = self.settle([], 30)
         if faults:
             raise AssertionError("the games do not agree before the first step:\n       " + "\n       ".join(faults))
