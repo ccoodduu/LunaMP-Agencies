@@ -551,13 +551,15 @@ namespace LmpClient.Systems.Aboard
 
         #region What this game knows
 
+        private static readonly KscBuilding[] BuildsOrLaunches = { KscBuilding.VehicleAssembly, KscBuilding.SpaceplaneHangar, KscBuilding.LaunchPad, KscBuilding.Runway };
+
         private void FindFlights()
         {
             _flights.Clear();
             foreach (var status in StatusSystem.Singleton.PlayerStatusList.Values)
             {
                 var vessel = LockSystem.LockQuery.GetAllControlLocks(status.PlayerName).Select(l => l.VesselId).FirstOrDefault(CanCarry);
-                if (vessel == Guid.Empty && !(IsTogetherWith(status.PlayerName) && (status.Building == KscBuilding.VehicleAssembly || status.Building == KscBuilding.SpaceplaneHangar))) continue;
+                if (vessel == Guid.Empty && !(IsTogetherWith(status.PlayerName) && BuildsOrLaunches.Contains(status.Building))) continue;
                 if (vessel != Guid.Empty && HighLogic.LoadedSceneIsFlight && FlightGlobals.ActiveVessel && FlightGlobals.ActiveVessel.id == vessel) continue;
                 _flights[status.PlayerName] = vessel;
             }

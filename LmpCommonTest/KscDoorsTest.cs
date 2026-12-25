@@ -14,7 +14,8 @@ namespace LmpCommonTest
         [TestMethod]
         public void EveryBuildingHasDoorsAtItsThreeLevels()
         {
-            CollectionAssert.AreEquivalent(Enum.GetValues(typeof(KscBuilding)).Cast<KscBuilding>().Where(b => b != KscBuilding.None).ToList(), KscDoors.Buildings.ToList());
+            var withoutDoors = new[] { KscBuilding.None, KscBuilding.LaunchPad, KscBuilding.Runway };
+            CollectionAssert.AreEquivalent(Enum.GetValues(typeof(KscBuilding)).Cast<KscBuilding>().Except(withoutDoors).ToList(), KscDoors.Buildings.ToList());
             foreach (var building in KscDoors.Buildings)
                 for (var level = 0; level < 3; level++)
                 {

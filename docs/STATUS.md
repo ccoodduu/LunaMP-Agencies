@@ -9,6 +9,9 @@ Newest first. One entry per work session.
   along at the launch, the pilot can invite the others, and can choose to be asked. The game asks before it leaves an own flight or a craft in the editor.
   `fly_along`, `fly_along_home`, `fly_along_left`, `fly_along_waits`, `fly_along_apart`, `come_aboard`, `three_fly_along`, `three_watch` and `build_and_fly` pass, the first ones also
   at 80 and 200 ms. A review found one fault that could cost a crew, and eight smaller ones, all fixed. Not proven: the buttons with a mouse on a real screen.
+- Nobody upgrades the launch pad or the runway while another player's launch from there is loading ([design](design/buildings.md)). KSP refuses it where a craft stands, but did not know of
+  that rocket, and the new pad came up through it and destroyed it (`upgrade_under_rocket`, fails on 102). Going back to before an upgrade is fine
+  (`goback_before_upgrade`). Rest: two clicks within the same fraction of a second.
 - The test games flew with several times too much drag: KSP measures the parts with a camera when its `PartDatabase.cfg` lacks them, and without graphics every picture is
   full. 304 of 352 parts were wrong, in the test installs only. Now each run begins with KSP's own file. Ten scenarios that fly through the air pass with the right
   drag as well (`fast`, `fasttime`, `burns_up`, `falls_alone`, `delay`, `at_once`, `stages_out_of_sight`, `evamoves`, `repack`, `plume`). Runs with ModuleManager still measure wrong.

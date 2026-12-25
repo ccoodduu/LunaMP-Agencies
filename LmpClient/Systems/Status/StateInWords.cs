@@ -44,7 +44,8 @@ namespace LmpClient.Systems.Status
 
         public static string Of(PlayerStatus player)
         {
-            if (player.Building != KscBuilding.None)
+            // Nobody is inside a launch pad. It only says where the next flight of the player begins.
+            if (player.Building != KscBuilding.None && player.Building != KscBuilding.LaunchPad && player.Building != KscBuilding.Runway)
             {
                 var inside = LocalizationContainer.BuildingsText.In(player.Building);
                 return char.ToLower(inside[0]) + inside.Substring(1);
