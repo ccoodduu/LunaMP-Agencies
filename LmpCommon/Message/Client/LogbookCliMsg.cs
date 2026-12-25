@@ -21,6 +21,7 @@ namespace LmpCommon.Message.Client
         {
             [(ushort)LogbookMessageType.Request] = typeof(LogbookRequestMsgData),
             [(ushort)LogbookMessageType.GoalChange] = typeof(LogbookGoalChangeMsgData),
+            [(ushort)LogbookMessageType.MissionTick] = typeof(LogbookMissionTickMsgData),
         };
 
         public override ClientMessageType MessageType => ClientMessageType.Logbook;

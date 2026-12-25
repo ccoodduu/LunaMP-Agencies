@@ -242,6 +242,7 @@ namespace Server
                 AgencyLaunchSiteStore.Load();
                 MissionLogSystem.Load();
                 GoalSystem.Load();
+                FirstMissionSystem.Load();
                 AgencyMigration.RunIfNeeded();
                 AgencySystem.EnsureCommonAgency();
 

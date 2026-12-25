@@ -6,5 +6,7 @@ namespace LmpCommon.Message.Types
         GoalChange = 1,
         Goals = 2,
         Entries = 3,
+        Missions = 4,
+        MissionTick = 5,
     }
 }

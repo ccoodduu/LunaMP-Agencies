@@ -43,6 +43,7 @@ namespace Server.Message
                     break;
                 case VesselMessageType.Position:
                     MissionWatcher.Moved(client, (VesselPositionMsgData)messageData);
+                    FirstMissionSystem.Moved((VesselPositionMsgData)messageData);
                     MessageQueuer.RelayMessage<VesselSrvMsg>(client, messageData);
                     if (client.Subspace == WarpContext.LatestSubspace.Id)
                         VesselDataUpdater.WritePositionDataToFile(messageData);
@@ -53,6 +54,7 @@ namespace Server.Message
                     break;
                 case VesselMessageType.Update:
                     MissionWatcher.Updated(client, (VesselUpdateMsgData)messageData);
+                    FirstMissionSystem.Updated(client, (VesselUpdateMsgData)messageData);
                     VesselDataUpdater.WriteUpdateDataToFile(messageData);
                     MessageQueuer.RelayMessage<VesselSrvMsg>(client, messageData);
                     break;
@@ -112,6 +114,8 @@ namespace Server.Message
             if (CouplingSystem.IsWaiting(data.VesselId)) return;
             // A launch recovers what stands in its way.
             LaunchesUnderWay.PieceComes(client.PlayerName);
+            if (data.Reason == "Recovered" && VesselOwnershipSystem.CanControl(client, data.VesselId)) FirstMissionSystem.Recovered(client, data.VesselId);
+            FirstMissionSystem.Forget(data.VesselId);
             // Authorization is checked per id under the removal gate; every mode removes through the central service.
             VesselRemovalService.Remove(new[] { data.VesselId }, data.Reason, VesselRemovalMode.Ordinary, client, new VesselRemovalOptions
             {
@@ -162,6 +166,7 @@ namespace Server.Message
                 if (isNew) LaunchesUnderWay.PieceComes(client.PlayerName);
                 HandleVesselProto(client, message);
                 if (isNew) LaunchesUnderWay.VesselIsThere(client.PlayerName);
+                if (isNew) FirstMissionSystem.NewVessel(client, msgData);
             }
             catch (Exception e)
             {
@@ -426,6 +431,7 @@ namespace Server.Message
         {
             var msgData = (VesselCoupleMsgData)message;
             var docking = MissionWatcher.Docking(client, msgData);
+            var ships = docking == null ? null : FirstMissionSystem.BeforeDocking(client, msgData);
 
             if(VesselOwnershipSystem.Enabled || AgencyEconomyStore.ToolingEnabled)
             {
@@ -433,6 +439,7 @@ namespace Server.Message
                 var removedParts = VesselStoreSystem.CurrentVessels.TryGetValue(msgData.CoupledVesselId, out var weak) ? AgencyVesselMap.PartIds(weak) : new uint[0];
                 if(!VesselOwnershipSystem.Couple(client,msgData,out var newlyApplied) || !newlyApplied) return;
                 if (docking != null) MissionLogSystem.Add(docking);
+                if (ships != null) FirstMissionSystem.Docked(ships, msgData.GameTime);
                 CouplingSystem.Joined(msgData, removedParts, Encoding.UTF8.GetString(msgData.MergedVesselData));
                 CraftCreationAndRemovalLog.LogRemoved(msgData.CoupledVesselId, removedName, client.PlayerName, "Coupled/Docked");
                 MessageQueuer.RelayMessage<VesselSrvMsg>(client,msgData);
@@ -442,6 +449,7 @@ namespace Server.Message
             }
             LunaLog.Debug($"Coupling message received! Dominant vessel: {msgData.VesselId}");
             if (docking != null) MissionLogSystem.Add(docking);
+            if (ships != null) FirstMissionSystem.Docked(ships, msgData.GameTime);
             MessageQueuer.RelayMessage<VesselSrvMsg>(client, msgData);
 
             if (VesselContext.RemovedVessels.ContainsKey(msgData.CoupledVesselId)) return;

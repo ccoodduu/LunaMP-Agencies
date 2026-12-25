@@ -15,9 +15,13 @@ namespace Server.Message
                 case LogbookRequestMsgData _:
                     GoalSystem.SendTo(client);
                     MissionLogSystem.SendTo(client);
+                    FirstMissionSystem.SendTo(client);
                     break;
                 case LogbookGoalChangeMsgData change:
                     GoalSystem.Change(client, change);
+                    break;
+                case LogbookMissionTickMsgData tick:
+                    FirstMissionSystem.Change(client, tick);
                     break;
             }
             message.Recycle();

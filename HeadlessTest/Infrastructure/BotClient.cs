@@ -8,6 +8,7 @@ using LmpCommon.Ksc;
 using LmpCommon.Maneuvers;
 using LmpCommon.Markers;
 using LmpCommon.Logbook;
+using LmpCommon.Missions;
 using LmpCommon.Message;
 using LmpCommon.Message.Client;
 using LmpCommon.Message.Base;
@@ -111,6 +112,7 @@ internal sealed record SharedClockSnapshot(int Generation, int Revision, SharedC
 internal sealed record SubspacesSnapshot(int Generation, IReadOnlyList<double> Times) : BotSnapshot(Generation);
 internal sealed record NewSubspaceSnapshot(int Generation, double Time) : BotSnapshot(Generation);
 internal sealed record AdminReplySnapshot(int Generation, AdminResponse Response) : BotSnapshot(Generation);
+internal sealed record MissionsSnapshot(int Generation, string Ticks) : BotSnapshot(Generation);
 internal sealed record GoalsSnapshot(int Generation, IReadOnlyList<Goal> Goals) : BotSnapshot(Generation);
 internal sealed record LogSnapshot(int Generation, bool FromStart, IReadOnlyList<MissionLogEntry> Entries) : BotSnapshot(Generation);
 internal sealed record QuicksaveSnapshot(int Generation, GoBackInfo Info) : BotSnapshot(Generation)
@@ -386,9 +388,10 @@ internal sealed class BotClient : IAsyncDisposable
     { d.PlayerName = "Somebody else"; d.Number = (ushort)number; d.OnlyMyAgency = onlyMyAgency; d.Frames = frames; });
     public void RequestLogbook() => Send<LogbookCliMsg, LogbookRequestMsgData>(_ => { });
     public void ChangeGoal(GoalAction action, Guid goal, string text = "") => Send<LogbookCliMsg, LogbookGoalChangeMsgData>(d => { d.Action = action; d.GoalId = goal; d.Text = text; });
-    public void SendSituation(Guid vessel, string name, string situation, string body) => Send<VesselCliMsg, VesselUpdateMsgData>(d =>
+    public void TickMission(MissionId mission, byte step, bool done) => Send<LogbookCliMsg, LogbookMissionTickMsgData>(d => { d.Mission = (byte)mission; d.Step = step; d.Done = done; });
+    public void SendSituation(Guid vessel, string name, string situation, string body, string type = "Ship") => Send<VesselCliMsg, VesselUpdateMsgData>(d =>
     {
-        d.VesselId = vessel; d.Name = name; d.Type = "Ship"; d.Situation = situation; d.BodyName = body;
+        d.VesselId = vessel; d.Name = name; d.Type = type; d.Situation = situation; d.BodyName = body;
         d.LandedAt = d.DisplayLandedAt = d.AutoCleanReason = "";
     });
     public void SendPosition(Guid vessel, string body, double altitude, double speed) => Send<VesselCliMsg, VesselPositionMsgData>(d =>
@@ -638,6 +641,7 @@ internal sealed class BotClient : IAsyncDisposable
         AdminReplyMsgData d => new AdminReplySnapshot(generation, d.Response),
         VoiceSoundMsgData d => new VoiceSnapshot(generation, d.PlayerName, d.Number, d.Frames),
         LogbookGoalsMsgData d => new GoalsSnapshot(generation, d.Goals),
+        LogbookMissionsMsgData d => new MissionsSnapshot(generation, string.Join(", ", d.Ticks.Select(t => $"{t.Mission}.{t.Step + 1} {t.Players.Replace(", ", "+")}"))),
         LogbookEntriesMsgData d => new LogSnapshot(generation, d.FromStart, d.Entries),
         SharedClockStateMsgData d => new SharedClockSnapshot(generation, d.Info.Revision, d.Info.State, d.Info.Id, d.Info.Proposer, d.Info.Slowest, d.Info.Notice, d.Info.Missing, d.Info.Segment),
         WarpSubspacesReplyMsgData d => new SubspacesSnapshot(generation, Array.AsReadOnly(d.Subspaces.Take(d.SubspaceCount).Select(s => s.SubspaceTime).ToArray())),

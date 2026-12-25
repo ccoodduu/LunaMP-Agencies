@@ -21,6 +21,7 @@ namespace LmpCommon.Message.Server
         {
             [(ushort)LogbookMessageType.Goals] = typeof(LogbookGoalsMsgData),
             [(ushort)LogbookMessageType.Entries] = typeof(LogbookEntriesMsgData),
+            [(ushort)LogbookMessageType.Missions] = typeof(LogbookMissionsMsgData),
         };
 
         public override ServerMessageType MessageType => ServerMessageType.Logbook;

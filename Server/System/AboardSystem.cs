@@ -147,7 +147,7 @@ namespace Server.System
             MessageQueuer.SendToAllClients<LockSrvMsg>(released);
         }
 
-        private static bool IsAboard(string playerName, Guid vesselId) => Register.IsAboard(playerName, vesselId, DateTime.UtcNow);
+        internal static bool IsAboard(string playerName, Guid vesselId) => Register.IsAboard(playerName, vesselId, DateTime.UtcNow);
 
         /// <summary>
         /// The others seat the kerbal where the player reports it, so it has to be the player's, in a vessel the player may fly.
