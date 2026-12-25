@@ -8536,6 +8536,37 @@ def tour_flight(games):
         join(game)
 
 
+def ground_pictures(games):
+    first, second = games
+    launch(first, "VAB/Jumping Flea.craft", "Runway")
+    launch(second, "VAB/Jumping Flea.craft", "LaunchPad")
+    own = [active(game)["id"] for game in games]
+
+    def watch(what, seconds):
+        heights = {}
+        until = time.time() + seconds
+        while time.time() < until:
+            for game in games:
+                for i, rocket in enumerate(own):
+                    if rocket in (there := vessels(game)):
+                        place = round(there[rocket]["alt"], 1)
+                        seen = heights.setdefault(f"{'AB'[i]} for {game.name}", [])
+                        if not seen or abs(seen[-1] - place) > 0.3:
+                            seen.append(place)
+        print(f"     {what}: heights {heights}", flush=True)
+
+    watch("before drawing", 6)
+    second.send("draw", True)
+    watch("while B draws", 12)
+    first.send("rate", 4)
+    wait("B is asked to warp", 10, lambda: second.send("clock")["state"] == "Proposed", second)
+    second.send("rate", 1)
+    wait("both warp", 10, lambda: all(game.send("clock")["state"] == "Warping" for game in games), second)
+    first.send("rate", 0)
+    watch("after the warp", 20)
+    second.send("draw", False)
+
+
 def mouse_and_keys(games):
     """The keys Y and N answer a question of another player, but not while somebody types. A window is where the player put it the last time, also on a
     larger screen, and with KSP's scale of the UI at 125 percent a click still hits what is drawn there. Needs --screenshots B."""
@@ -8951,6 +8982,7 @@ def random_career(games, what="1-160"):
 
 
 SCENARIOS = {f.__name__: f for f in (
+    ground_pictures,
     stages_out_of_sight,
     connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, claw_slow_line, claw_and_hang, dock_slow_line,
     hang_beside, watch_beside, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
