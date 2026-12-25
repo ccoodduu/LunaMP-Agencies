@@ -74,3 +74,6 @@ IF DEFINED KSPPATH2 (xcopy /Y "%~dp0..\LmpClient\Resources\Icons\*.*" "%KSPPATH2
 
 xcopy /Y "%~dp0..\LmpClient\Resources\Flags\*.*" "%KSPPATH%\GameData\LunaMultiplayer\Flags"
 IF DEFINED KSPPATH2 (xcopy /Y "%~dp0..\LmpClient\Resources\Flags\*.*" "%KSPPATH2%\GameData\LunaMultiplayer\Flags")
+
+xcopy /Y /S /I "%~dp0..\LmpClient\Resources\Bases\*.*" "%KSPPATH%\GameData\LunaMultiplayer\Bases"
+IF DEFINED KSPPATH2 (xcopy /Y /S /I "%~dp0..\LmpClient\Resources\Bases\*.*" "%KSPPATH2%\GameData\LunaMultiplayer\Bases")

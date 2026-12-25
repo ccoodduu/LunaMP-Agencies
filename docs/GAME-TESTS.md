@@ -57,3 +57,7 @@ it has passed, and note the result in STATUS.md.
     kerbal that stands frozen while its player walks, and note what happened just before.
 25. **Into the buildings.** On foot, walk to the door of the VAB, mission control and the tracking station and press F: the kerbal turns to the door, the screen
     opens, and the way back leads to the same kerbal. The other one sees it wait there. Accept a contract and research something from inside.
+26. **A base of its own.** Two PCs with Kerbal Konstructs from CKAN and `AgencyOwnBases` on. Each group launches from another base: launch pad, runway and hangar look
+    right, nothing floats or flickers, the frame rate stays, and the ground has the colour of its surroundings. The other group reads whose base it is. Then
+    one PC without KK: it parks beside a base and leaves while the other one is near; the craft stands in the ground there until the other one has been at
+    the space center, and is whole afterwards.

@@ -52,6 +52,8 @@ namespace LmpClient.Systems.Lock
         /// <param name="immediate">Acquire the lock immediately without waiting confirmation from the server</param>
         private void AcquireLock(LockDefinition lockDefinition, bool force = false, bool immediate = false)
         {
+            if ((lockDefinition.Type == LockType.Control || lockDefinition.Type == LockType.Update) && LmpClient.VesselUtilities.MissingBases.Holds(lockDefinition.VesselId))
+                return;
             if (lockDefinition.Type == LockType.Control && LmpClient.Systems.Agency.AgencySystem.OwnershipEnabled)
             {
                 if (!LmpClient.Systems.Agency.AgencySystem.Singleton.CanControlVessel(lockDefinition.VesselId) || LmpClient.Systems.Agency.VesselPublicationGuard.Pending) return;

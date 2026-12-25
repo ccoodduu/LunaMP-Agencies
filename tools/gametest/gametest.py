@@ -27,9 +27,12 @@ import subprocess
 import sys
 import threading
 import time
+import uuid
 import zipfile
 from datetime import datetime
 from pathlib import Path
+
+import mods as mod_set
 
 REPO = Path(__file__).resolve().parents[2]
 WINDOWS = os.name == "nt"
@@ -131,9 +134,10 @@ def copy_client(source, data):
     luna = data / "LunaMultiplayer"
     shutil.copytree(source / "External/Dependencies/Harmony/000_Harmony", data / "000_Harmony", dirs_exist_ok=True)
     shutil.copytree(source / "LmpClient/bin/Release", luna / "Plugins", ignore=shutil.ignore_patterns("Harmony"))
-    for folder, target in {"Resources/Icons": "Icons", "Resources/Flags": "Flags", "Resources/ReadyShips": "ReadyShips", "Localization/XML": "Localization",
+    for folder, target in {"Resources/Icons": "Icons", "Resources/Flags": "Flags", "Resources/Bases": "Bases", "Resources/ReadyShips": "ReadyShips", "Localization/XML": "Localization",
                            "ModuleStore/XML": "PartSync"}.items():
-        shutil.copytree(source / "LmpClient" / folder, luna / target)
+        if (source / "LmpClient" / folder).exists():  # plain LunaMultiplayer has no bases
+            shutil.copytree(source / "LmpClient" / folder, luna / target)
     (luna / "Button").mkdir()
     for png in (source / "LmpClient/Resources").glob("*.png"):
         shutil.copy2(png, luna / "Button")
@@ -260,11 +264,13 @@ DLC_PART, MOD_PART = "lmpTestDlcPart", "lmpTestModPart"
 
 def add_part(install, name, folder, craft_name):
     """Gives an install a fin that the other one does not have, and a craft with that fin. Returns the text of the craft without it."""
-    fin = (install / "GameData/Squad/Parts/Aero/basicFin/basicFin.cfg").read_text(encoding="utf-8-sig")
-    folder = install / "GameData" / folder
+    original = install / "GameData/Squad/Parts/Aero/basicFin"
+    url, folder = folder, install / "GameData" / folder
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / f"{name}.cfg").write_text(
-        fin.replace("name = basicFin", f"name = {name}").replace("mesh = basicFin.mu", "MODEL { model = Squad/Parts/Aero/basicFin/basicFin }"))
+    for file in ("basicFin.mu", "BasicFin.dds"):  # a model of its own, because ReStock takes the one of KSP away
+        shutil.copy2(original / file, folder)
+    (folder / f"{name}.cfg").write_text((original / "basicFin.cfg").read_text(encoding="utf-8-sig").replace("name = basicFin", f"name = {name}")
+                                        .replace("mesh = basicFin.mu", f"MODEL {{ model = {url}/basicFin }}"))
     ships = install / "Ships/VAB"
     craft = (ships / "Jumping Flea.craft").read_text(encoding="utf-8-sig")
     (ships / f"{craft_name}.craft").write_text(craft.replace("basicFin_", f"{name}_"))
@@ -765,6 +771,11 @@ def evamoves(games):
         owner.send("hold", "EVA_Jump", 0.1)  # in the air for less than a second; the list of movements shows it
         time.sleep(3)
         same("landed", clip="idle")
+        owner.send("steep", 60)
+        owner.send("hold", "EVA_Jump", 0.1)
+        time.sleep(3)
+        same("landed against a wall", clip="idle")
+        owner.send("steep", 0)
 
         owner.send("hold", "EVA_Lights", 0.1)
         same("lamp on", lamp=True)
@@ -1118,6 +1129,68 @@ def transfer(pilot, games, seats):
     if not part:
         raise AssertionError(f"{pilot.name} may not move {kerbal}, players are {players}")
     return kerbal, part
+
+
+def stages_out_of_sight(games):
+    """B stands on foot at the launch pad and sees A's rocket there. Out of B's sight it starts its engines, whose nozzles turn, drops the boosters, starts the
+    upper stage, drops that one too and opens the parachute. KSP has destroyed the parts of a vessel out of sight, but its saved state still leads to them. B
+    stays on the server without an exception, and sees everything as it is whenever the rocket is back."""
+    pilot, watcher = games
+    launch(pilot, "VAB/Kerbal X.craft", "LaunchPad", 1)
+    rocket = active(pilot)["id"]
+    to_space_center(watcher)
+    watcher.send("walk")
+    watcher.until("walks around", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+    logged = watcher.log.stat().st_size
+
+    def errors():
+        with open(watcher.log, errors="replace") as log:
+            log.seek(logged)
+            return [line.strip() for line in log if re.search(r"^\[EXC|^\[ERR [^]]*\] \[LMP\]|NullReferenceException|Unhandled|could not be applied", line)]
+
+    def seen_by(game):
+        vessel = see(game, rocket)
+        return vessel and vessel["loaded"] and {"parts": vessel["parts"], "engines": sorted(e["ignited"] for e in vessel["engines"]), "lights": vessel["lights"],
+                                                "parachutes": [p != "STOWED" for p in vessel["parachutes"]]}
+
+    def sees_it_as_it_is(what, above=None):
+        """In the air it falls for 20 seconds before it is on the ground."""
+        for _ in range(4 if above else 1):
+            if above:
+                pilot.send("abovepad", above)
+            try:
+                wait(f"{watcher.name} sees the rocket as it is", 13, lambda: (own := seen_by(pilot)) and seen_by(watcher) == own, watcher)
+                print(f"     {what}: {seen_by(watcher)}", flush=True)
+                return
+            except TimeoutError as error:
+                last = f"{error}: {pilot.name} has {seen_by(pilot)}, {watcher.name} sees {seen_by(watcher)}"
+        raise AssertionError(f"{what}: {last}")
+
+    def flies_away():
+        pilot.send("orbit", 120)
+        wait("the rocket is in orbit", 30, lambda: active(pilot)["situation"] == "ORBITING" and not active(pilot)["packed"], pilot)
+        wait(f"{watcher.name} does not see it any more", 30, lambda: not see(watcher, rocket)["loaded"], watcher)
+
+    def stages(count):
+        for _ in range(count):
+            print(f"     stage {pilot.send('stage')}", flush=True)
+            time.sleep(3)
+            if (now := watcher.send("status"))["lmp"] != "Running" or now["scene"] != "FLIGHT":
+                raise AssertionError(f"{watcher.name} was thrown out: {now}, {errors()}")
+
+    pilot.send("throttle", 0)
+    sees_it_as_it_is("on the launch pad")
+    flies_away()
+    stages(6)
+    for group in ("Light", "Gear", "RCS"):
+        pilot.send("toggle", rocket, group)
+    time.sleep(3)
+    sees_it_as_it_is("only the upper stage, and its engine runs", 2000)
+    flies_away()
+    stages(2)
+    sees_it_as_it_is("the pod with its parachute", 2000)
+    if errors():
+        raise AssertionError(f"{watcher.name} logged {errors()}")
 
 
 def docking(games):
@@ -2458,6 +2531,10 @@ def pad_in_use(games):
         if active(a)["id"] != ships[0]["id"] or active(a)["control"] != f"Player{a.name}":
             raise AssertionError(f"A did not get back into the craft: {active(a)}")
         nothing_lost("with A back in the craft")
+        a.send("situation", ships[1]["id"], "ORBITING")  # B's news to be in space can arrive before the craft leaves the pad for A
+        time.sleep(1)
+        if see(a, ships[1]["id"])["loaded"]:
+            raise AssertionError("A loaded B's craft, which stands inside A's")
         b.send("orbit", 120)
         wait("B is in orbit", 30, lambda: active(b)["situation"] == "ORBITING" and not active(b)["packed"], b)
         paid[b.name] = b.send("agency")["funds"]
@@ -2468,6 +2545,20 @@ def pad_in_use(games):
         parts = [{ship["id"]: vessels(game)[ship["id"]]["parts"] for ship in ships} for game in games]
         if parts[0] != parts[1] or parts[0] != {ship["id"]: ship["parts"] for ship in ships}:
             raise AssertionError(f"a craft lost parts: {parts}")
+
+
+def share_craft(owner, agency, shares):
+    """After every new craft the game waits for the settings from the server, and the button says so. A player presses it again."""
+    def pressed():
+        try:
+            owner.send("share", agency, shares)
+        except RuntimeError as error:
+            if "did not arrive yet" not in str(error):
+                raise
+            return False
+        return True
+
+    wait("the settings of who sees which craft", 10, pressed, owner)
 
 
 def hidden_craft(games):
@@ -2487,14 +2578,14 @@ def hidden_craft(games):
     watcher.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION")
     wait(f"{watcher.name} has both craft", 30, lambda: {removed, watched} <= set(vessels(watcher)), watcher)
     hidden = [vessels(watcher)[craft]["visible"] for craft in (removed, watched)]
-    owner.send("share", agency, "true")
+    share_craft(owner, agency, "true")
     wait(f"{watcher.name} sees both craft", 15, lambda: all(vessels(watcher)[craft]["visible"] for craft in (removed, watched)), watcher)
     fly(watcher, watched)
     watcher.until("spectating", 15, lambda s: s["spectating"])
     server.command("/clearvessels * orbiting * *")
     for game in games:
         wait(f"{game.name} loses the removed craft", 15, lambda: removed not in vessels(game), game)
-    owner.send("share", agency, "false")
+    share_craft(owner, agency, "false")
     watcher.until("space center", 60, in_space_center)
     watcher.send("scene", "TRACKSTATION")
     watcher.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION")
@@ -3998,10 +4089,13 @@ def cuts(frames):
     """Where the view was somewhere else in the next frame, not on the way there: how far, how many degrees, after how many ms, and the cameras."""
     found = []
     earlier = 0
-    for (start, camera, place, direction, _, _), (end, next_camera, next_place, next_direction, _, _) in zip(frames, frames[1:]):
+    for i, ((start, camera, place, direction, _, _), (end, next_camera, next_place, next_direction, _, _)) in enumerate(zip(frames, frames[1:])):
         # A frame moves the camera by the length of the frame before it.
         step, turn, seconds, earlier = math.dist(place, next_place), degrees(direction, next_direction), max(end - start, earlier), end - start
-        if step > max(0.6, 15 * seconds) or turn > max(15, 500 * seconds):
+        # KSP's camera has no speed. It goes 10 % of the way that is left in every 10 ms, so in a long frame it can go a meter or two, but it does
+        # not arrive at once.
+        way = math.dist(place, next((frame[2] for frame in frames[i + 1:] if frame[0] > end + 0.5), frames[-1][2]))
+        if step > max(0.6, 15 * seconds, min(2, min(0.95, 13 * seconds) * way)) or turn > max(15, 500 * seconds):
             found.append((round(step, 2), round(turn), round(seconds * 1000), camera, next_camera))
     return found
 
@@ -4242,6 +4336,52 @@ def hatch(games):
     sits_down(passenger)
     if mistakes := mistakes + goes_out_and_in(passenger, [pilot], station, through_hatch=False):
         raise AssertionError("; ".join(mistakes))
+
+
+def ladder_end(games):
+    """A kerbal can board where its ladder ends, too. KSP only offers it in the middle of a ladder, and with ReStock a kerbal that comes out of the
+    hatch of the Mk2 lander can is often at the end at once: then the key to board did nothing. KSP alone, without a server, still does nothing."""
+    walker = games[0]
+
+    def boards():
+        rocket = active(walker)["id"]
+        kerbal = walker.send("eva")
+        wait("the kerbal holds on to the ladder", 30, lambda: "Ladder" in (see(walker, kerbal)["eva"]["state"] or ""), walker)
+        time.sleep(1)
+        end = walker.send("ladderend")
+        if "End Reached" not in end["state"] or not end["hatch"]:
+            raise AssertionError(f"the kerbal is not at the end of a ladder with the hatch in reach: {end}")
+        walker.send("hold", "EVA_Board", 0.1)
+        try:
+            wait("the kerbal is aboard", 5, lambda: active(walker)["id"] == rocket and kerbal not in vessels(walker), walker)
+        except TimeoutError:
+            return False
+        return True
+
+    launch(walker, "VAB/Jumping Flea.craft", "LaunchPad")
+    connected = boards()
+    walker.send("disconnect")
+    main_menu(walker)
+    walker.send("boardatend", False)
+    try:
+        walker.send("localgame")
+        walker.until("the space center of KSP itself", 60, lambda s: s["scene"] == "SPACECENTER" and s["sceneAge"] > 3)
+        walker.send("launch", "VAB/Jumping Flea.craft", "LaunchPad")
+        walker.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+        wait("the vessel is on the ground", 60, lambda: not active(walker)["packed"], walker)
+        time.sleep(2)
+        alone = boards()
+    finally:
+        walker.send("boardatend", True)
+        walker.send("scene", "MAINMENU")
+    walker.until("main menu", 60, lambda s: s["scene"] == "MAINMENU")
+    time.sleep(3)
+    join(walker)
+    print(f"     the kerbal boards at the end of the ladder: {connected}, in KSP alone: {alone}")
+    if not connected:
+        raise AssertionError("the key to board does nothing at the end of a ladder")
+    if alone:
+        raise AssertionError("KSP alone does it, too, so LMP need not")
 
 
 @players(3)
@@ -5368,6 +5508,14 @@ def turn_the_planet(games):
     print(f"     the planet was turned by {({game.name: round(angle % 360) for game, (angle, _) in planets.items()})} degrees, now {now}")
 
 
+def parts_as_fast_as_ksp_says(game, vessel, tolerance=0.05):
+    """LMP calculates the speed of all parts of another player's vessel at once, KSP does it for each part."""
+    wrong, speed = game.send("partspeed", vessel)
+    print(f"     {game.name}: the parts of the other vessel move with {speed:.2f} m/s, at most {wrong:.4f} m/s from what KSP says", flush=True)
+    if wrong > tolerance:
+        raise AssertionError("the parts of another player's vessel have a wrong speed")
+
+
 def fast(games):
     """A's rocket flies level at 300 m/s, drops its booster on the way back, and then flies at 100 m/s with A's kerbal on the ladder. B is
     on foot at the space center, with a clock that is more than 2 s behind. B sees everything move as far in every frame as it should, and
@@ -5381,6 +5529,7 @@ def fast(games):
     fall_far_behind(watcher, pilot, 2)
     pilot.send("ignite")
     wait("the rocket is high enough", 60, lambda: see(pilot, rocket)["alt"] > 1000, pilot)
+    parts_as_fast_as_ksp_says(watcher, rocket, 1)
     faults = []
 
     def measure(what, speed, *vessel_ids):
@@ -5571,7 +5720,7 @@ def hidden_plan(games):
     pilot.send("orbit", 300)
     wait("the craft is in orbit", 30, lambda: active(pilot)["situation"] == "ORBITING" and not active(pilot)["packed"], pilot)
     ship = active(pilot)["id"]
-    pilot.send("share", agency, "false")
+    share_craft(pilot, agency, "false")
     rival.send("map", "true")
     rival.send("openwindow", "MissionControl.MissionControlWindow", "true")
     pilot.send("maneuver", "save", 600, 200)
@@ -7067,6 +7216,7 @@ def buildings(games, works=True):
 def buildings_unpaid(games):
     """The same where agencies pay for their designs. Going in and coming out costs nothing, and the server refuses no kerbal. Needs --preset bases."""
     restart_server(games, AgencyTooling="true")
+    earlier = len(server.log.read_text(errors="replace").splitlines())  # walk_unpaid sends a kerbal that has to be refused
     try:
         before = [game.send("agency")["funds"] for game in games]
         buildings(games, works=False)
@@ -7074,7 +7224,7 @@ def buildings_unpaid(games):
         print(f"     funds: {before} before, {after} after")
         if any(late < early for early, late in zip(before, after)):  # KSP pays for its first records, which a walk sets too
             raise AssertionError("going into a building must not cost anything")
-        if refused := [line for line in server.log.read_text(errors="replace").splitlines() if "registration rejected" in line]:
+        if refused := [line for line in server.log.read_text(errors="replace").splitlines()[earlier:] if "registration rejected" in line]:
             raise AssertionError(f"the server refused: {refused}")
     finally:
         restart_server(games, AgencyTooling="false")
@@ -8270,6 +8420,825 @@ def danish_agencies(games):
     second.send("language", "load", "English")
 
 
+def other_mods(games):
+    """Which methods of KSP other mods patch as well as LMP, for a look at the list, with --mods all. And with --screenshots B, whether the
+    window of a flight comes up without a fault: a library that LMP brings along stopped KSP's search for masks."""
+    game, painter = games
+    shared = game.send("patches")
+    print(f"     patches: {game.send('patchowners')}")
+    for method, patches in shared.items():
+        print(f"     {method}: {json.dumps(patches)}")
+    launch(painter, "VAB/Jumping Flea.craft", "LaunchPad")
+    painter.shot("flight", whole_screen=True)
+    faults = re.findall(r"\[EXC [^\n]*\n(?:\t[^\n]*\n)*?\tSoftMasking[^\n]*", painter.log.read_text(errors="replace"))
+    if faults:
+        raise AssertionError(f"{len(faults)} faults in KSP's masks: {faults[0]}")
+
+
+def programs_of(process):
+    """A program and the ones that it started: the server runs below one that watches it."""
+    found = [process.pid]
+    for pid in found:
+        found += [int(child) for task in Path(f"/proc/{pid}/task").iterdir() for child in (task / "children").read_text().split()]
+    return found
+
+
+def cpu_times(process):
+    """Nanoseconds that each thread of a program has worked. Linux only."""
+    return {task.name: int((task / "schedstat").read_text().split()[0])
+            for pid in programs_of(process) for task in Path(f"/proc/{pid}/task").iterdir()}
+
+
+def speed_of(games, what, seconds=20, detail=False):
+    """What a frame costs each of the players, all measured at the same time. Everything also goes to speed.json."""
+    for game in games:
+        game.send("speed", "detail", detail)
+    time.sleep(3)
+    for game in games:
+        game.send("speed", "start")
+    programs = {**{game.name: game.process for game in games}, "server": server.process}
+    before, started = {name: cpu_times(process) for name, process in programs.items()}, time.time()
+    time.sleep(seconds)
+    after, took = {name: cpu_times(process) for name, process in programs.items()}, time.time() - started
+    busy = {name: sorted((after[name][task] - before[name].get(task, 0) for task in after[name]), reverse=True) for name in programs}
+    seen = {game.name: game.send("speed", "stop") for game in games}
+    for name, cost in seen.items():
+        burst = "".join(f", {kilobytes:.0f} KB at once after {at:.0f} s" for at, kilobytes in cost["bursts"][:5])
+        print(f"     {what}, {name}: {cost['mean']:.2f} ms per frame (median {cost['median']:.2f}, 1 % above {cost['slowest']:.1f}, longest {cost['longest']:.0f}), "
+              f"{cost['frames'] / cost['seconds']:.0f} frames and {cost['steps'] / cost['seconds']:.0f} steps per second, main thread {busy[name][0] / took / 1e7:.0f} %, "
+              f"garbage {cost['garbage'] / 1024:.1f} KB per frame ({cost['collections']} collections{burst}), sends {cost['sent'] / 1024:.1f} and receives "
+              f"{cost['received'] / 1024:.1f} KB/s", flush=True)
+        if detail:
+            print("       " + "\n       ".join(f"{us:8.1f} us {calls:6.2f} calls {bytes:8.0f} B, longest {longest:7.0f} us  {method}"
+                                               for method, (calls, us, longest, bytes) in list(cost["costs"].items())[:25]), flush=True)
+    server_memory = sum(int(re.search(r"VmRSS:\s+(\d+)", Path(f"/proc/{pid}/status").read_text())[1]) for pid in programs_of(server.process))
+    print(f"     {what}, server: {sum(busy['server']) / took / 1e7:.1f} % of a processor, {server_memory // 1024} MB", flush=True)
+    with (games[0].run_dir / "speed.json").open("a") as file:
+        file.write(json.dumps({"what": what, "detail": detail, "server": sum(busy["server"]) / took, "games": seen,
+                               "main": {game.name: busy[game.name][0] / took for game in games}}) + "\n")
+    for game in games:
+        if detail:
+            game.send("speed", "detail", False)
+    return seen
+
+
+SPEED_CRAFT = "VAB/Kerbal X.craft"  # 73 parts
+
+
+def speed_alone(games):
+    """What LMP costs somebody who flies alone, while B is at the space center: connected and in a game of KSP itself, in turns."""
+    game = games[0]
+    for _ in range(2):
+        to_orbit(game, 120, SPEED_CRAFT)
+        speed_of([game], "alone, connected")
+        game.send("disconnect")
+        main_menu(game)
+        game.send("localgame")
+        game.until("the space center of KSP itself", 60, lambda s: s["scene"] == "SPACECENTER" and s["sceneAge"] > 3)
+        game.send("launch", SPEED_CRAFT, "LaunchPad")
+        game.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+        wait("the vessel is on the ground", 60, lambda: not active(game)["packed"], game)
+        time.sleep(2)
+        game.send("orbit", 120)
+        wait("in orbit", 30, lambda: active(game)["situation"] == "ORBITING" and not active(game)["packed"], game)
+        speed_of([game], "alone, not connected")
+        game.send("scene", "MAINMENU")
+        game.until("main menu", 60, lambda s: s["scene"] == "MAINMENU")
+        time.sleep(3)
+        join(game)
+    to_orbit(game, 120, SPEED_CRAFT)
+    speed_of([game], "alone, connected", detail=True)
+
+
+def speed_station(games):
+    """A large vessel and a second player with a rocket beside it, 200 parts together."""
+    to_orbit(games[0], 120, "VAB/Dynawing.craft")
+    to_orbit(games[1], 120, SPEED_CRAFT)
+    speed_of(games, "each alone")
+    rendezvous(*games)
+    print(f"     parts: { {v['name']: v['parts'] for v in vessels(games[0]).values()} }")
+    for game, other in (games, games[::-1]):
+        parts_as_fast_as_ksp_says(game, active(other)["id"])
+    speed_of(games, "together")
+    speed_of(games, "together again")
+    speed_of(games, "together", detail=True)
+
+
+def speed_ground(games):
+    """The same at the launch site, where the ground and the wheels work, too."""
+    launch(games[0], "VAB/Dynawing.craft", "LaunchPad")
+    launch(games[1], SPEED_CRAFT, "Runway")
+    speed_of(games, "on the ground")
+    speed_of(games, "on the ground", detail=True)
+
+
+@players(3)
+def speed_three(games):
+    """Three rockets close together in orbit."""
+    host = games[0]
+    for game in games:
+        to_orbit(game, 120, SPEED_CRAFT)
+    ships = {game.name: active(game)["id"] for game in games}
+    for guest, away in zip(games[1:], (60, -60)):
+        wait(f"{guest.name} knows A's vessel", 30, lambda: ships[host.name] in vessels(guest), guest)
+        guest.send("rendezvous", ships[host.name], away)
+    for game in games:
+        wait(f"{game.name} loads all three", 60, lambda: all(see(game, v) and see(game, v)["loaded"] and not see(game, v)["packed"] for v in ships.values()), game)
+    speed_of(games, "three together")
+    speed_of(games, "three together", detail=True)
+
+
+def many_vessels(count):
+    """Copies a vessel in the files of the server to other orbits. Only while the server is stopped."""
+    folder = server.data / "Universe/Vessels"
+    text = next(folder.glob("*.txt")).read_text()
+    for number in range(1, count):
+        name = str(uuid.uuid4())
+        copy = re.sub(r"(?m)^(\s*)pid = .*$", rf"\1pid = {name.replace('-', '')}", text, count=1)
+        copy = re.sub(r"(?m)^(\s*)persistentId = (\d+)$", lambda m: f"{m[1]}persistentId = {(int(m[2]) + number * 7919) % (1 << 32)}", copy)
+        copy = re.sub(r"(?m)^(\s*)SMA = .*$", rf"\1SMA = {750_000 + 10_000 * number}", copy, count=1)
+        copy = re.sub(r"(?m)^(\s*)crew = .*\n", "", copy)
+        (folder / f"{name}.txt").write_text(copy)
+
+
+def garbage(games):
+    """What makes the garbage with a hundred vessels, by the methods of KSP and the mods that run in every frame. For a look at the list."""
+    to_orbit(games[0], 120, SPEED_CRAFT)
+    server.quit()
+    many_vessels(100)
+    server.start()
+    for game in games:
+        main_menu(game)
+        join(game)
+    to_orbit(games[0], 120, SPEED_CRAFT)
+    wait("A knows them all", 60, lambda: len(vessels(games[0])) > 100, games[0])
+    for game in games:
+        print(f"     {game.name}: {game.send('speed', 'detail', 'ksp', timeout=600)} clocks", flush=True)
+        time.sleep(5)
+        game.send("speed", "start")
+        time.sleep(20)
+        cost = game.send("speed", "stop")
+        game.send("speed", "detail", False, timeout=600)
+        print(f"     {game.name}: {cost['mean']:.1f} ms and {cost['garbage'] / 1024:.0f} KB per frame\n       " + "\n       ".join(
+            f"{bytes / 1024:8.2f} KB {us:8.1f} us {calls:7.1f} calls  {method}"
+            for method, (calls, us, longest, bytes) in sorted(cost["costs"].items(), key=lambda c: -c[1][3])[:30]), flush=True)
+
+
+def speed_windows(games):
+    """What it costs to draw LMP's windows in a flight, which only a game that draws can tell. Needs --screenshots B."""
+    first, second = games
+    to_orbit(first, 120, SPEED_CRAFT)
+    to_orbit(second, 120, SPEED_CRAFT)
+    rendezvous(first, second)
+    second.send("window", True)
+    windows = ("MissionControl.MissionControlWindow", "Markers.MarkersWindow", "Logbook.LogbookWindow", "Chat.ChatWindow", "Agency.AgencyWindow", "Voice.VoiceWindow")
+    for opened in ((), windows):
+        for window in opened:
+            second.send("openwindow", window, True)
+        second.send("speed", "detail", True)
+        time.sleep(2)
+        second.send("speed", "start")
+        second.send("speed", "draw", 8)
+        time.sleep(1)
+        wait("eight frames are drawn", 300, lambda: not second.send("speed", "draws", timeout=120), second)
+        cost = second.send("speed", "stop", timeout=600)
+        second.send("speed", "detail", False)
+        print(f"     {len(opened) + 1} windows are open:\n       " + "\n       ".join(
+            f"{us / calls:8.1f} us a call, {calls * cost['frames']:5.0f} calls, {bytes / calls:7.0f} B  {method}"
+            for method, (calls, us, longest, bytes) in sorted(cost["costs"].items(), key=lambda c: -c[1][1] / c[1][0]) if re.search("Draw|OnGU?I|OnGui", method)), flush=True)
+
+
+def speed_hundred(games):
+    """A hundred vessels in the universe that nobody flies, and a player who flies alone."""
+    to_orbit(games[0], 120, SPEED_CRAFT)
+    speed_of(games, "one vessel")
+    server.quit()
+    many_vessels(100)
+    server.start()
+    for game in games:
+        main_menu(game)
+        join(game)
+    to_orbit(games[0], 120, SPEED_CRAFT)
+    wait("A knows them all", 60, lambda: len(vessels(games[0])) > 100, games[0])
+    speed_of(games, "a hundred vessels")
+    speed_of(games, "a hundred vessels", detail=True)
+
+
+def speed_voice(games):
+    """Two rockets close together, silent and while A talks."""
+    for game in games:
+        to_orbit(game, 120, SPEED_CRAFT)
+    rendezvous(*games)
+    speed_of(games, "voice off")
+    try:
+        voice_on(games)
+        speed_of(games, "voice on, silent")
+        games[0].send("voice", "talk", True)
+        speed_of(games, "A talks")
+        speed_of(games, "A talks", detail=True)
+    finally:
+        games[0].send("voice", "talk", False)
+        voice_off(games)
+
+
+# The scenarios kk_* only run on the machine itself: the models of Kerbal Konstructs may not be passed on, so the test machines do not have it.
+KK_BASE = "Sunrise"  # one of the bases in LmpClient/Resources/Bases
+
+
+def kk_sites(games):
+    """The launch sites of Kerbal Konstructs, which must be the same for everybody and at the same place."""
+    sites = [game.send("kksites") for game in games]
+    names = [sorted(name for name in s if name not in ("LaunchPad", "Runway")) for s in sites]
+    if names[0] != names[1] or not {f"{KK_BASE} LaunchPad", f"{KK_BASE} Runway"} <= set(names[0]):
+        raise AssertionError(f"other launch sites: {names}")
+    places = [{name: game.send("spawnpoint", name) for name in names[0]} for game in games]
+    for name in names[0]:
+        mine, theirs = (p[name] for p in places)
+        far = [abs(mine[key] - theirs[key]) * 600_000 * math.pi / 180 for key in ("knownLat", "knownLon")] + [abs(mine["knownAlt"] - theirs["knownAlt"])]
+        if max(far) > 0.1 or meters(mine, theirs) > 1:  # far from the player the places of Unity are only this exact
+            raise AssertionError(f"{name} is at {mine} for {games[0].name} and at {theirs} for {games[1].name}")
+    print(f"     bases: {({name: (round(p['lat'], 2), round(p['lon'], 2), round(p['alt'])) for name, p in places[0].items()})}")
+    return places[0]
+
+
+def kk_ground(games):
+    """A craft on each launch pad and each runway of our bases stands on the building, not on the ground that sticks out of it or in the air
+    beside it. Needs --mods KerbalKonstructs."""
+    places = kk_sites(games)
+    names = sorted(folder.name for folder in (REPO / "LmpClient/Resources/Bases").iterdir())
+    sites = [site for site in places if site.rsplit(" ", 1)[0].replace(" ", "") in names]
+    if len(sites) != 2 * len(names):
+        raise AssertionError(f"not a launch pad and a runway for each of {names}: {sites}")
+
+    def stand(game, mine):
+        for site in mine:
+            launch(game, "VAB/Jumping Flea.craft", site, 0)
+            ground = game.send("ground", active(game)["id"])
+            print(f"     {site}: {ground['above']:.2f} m above {ground['ground']}, {ground['altitude'] - ground['above'] - places[site]['alt']:+.2f} m from its launch point", flush=True)
+            if not re.search("Launch Pad|runway", ground["ground"] or "") or abs(ground["altitude"] - ground["above"] - places[site]["alt"]) > 0.5:
+                raise AssertionError(f"the craft on {site} stands on {ground}")
+
+    with concurrent.futures.ThreadPoolExecutor() as both:
+        for one in [both.submit(stand, game, sites[i::2]) for i, game in enumerate(games)]:
+            one.result()
+
+
+def stands_the_same(games, vessel, what, on="", timeout=30):
+    """Every game shows the vessel at the same place, standing on the same thing. Returns its height."""
+    seen = []
+
+    def same():
+        seen[:] = [(see(game, vessel), game.send("ground", vessel)) for game in games]
+        (mine, my_ground), *others = seen
+        return on in (my_ground["ground"] or "") and all(
+            meters(mine, v) < 0.2 and abs(mine["alt"] - v["alt"]) < 0.2 and v["loaded"] and ground["ground"] == my_ground["ground"] and
+            abs(ground["above"] - my_ground["above"]) < 0.2 and abs(ground["drawn"] - my_ground["drawn"]) < 0.2 for v, ground in others)
+
+    try:
+        wait(f"both see {what} at the same place", timeout, same)
+    except TimeoutError as error:
+        raise TimeoutError(f"{error}: {[(v and (v['lat'], v['lon'], v['alt'], v['loaded'], v['situation'], v['update']), g) for v, g in seen]}") from None
+    vessel, ground = seen[0]
+    print(f"     {what}: {vessel['situation']}, {vessel['alt']:.1f} m high, {ground['above']:.2f} m above {ground['ground']}", flush=True)
+    return vessel["alt"]
+
+
+def kk_base(games):
+    """Both players live at a base of Kerbal Konstructs, away from the space center. A launches a rocket from its launch pad and B a rover
+    from its runway. They see each other as soon as they leave the safety bubble: A flies and lands beside the launch pad, B drives, and A walks.
+    Then both leave and come back. Needs --mods KerbalKonstructs."""
+    with safety_bubble(games, 100):  # the default of the server
+        live_at_base(games)
+
+
+def live_at_base(games):
+    pilot, driver = games
+    pad = kk_sites(games)[f"{KK_BASE} LaunchPad"]
+    launch(pilot, "VAB/Jumping Flea.craft", f"{KK_BASE} LaunchPad")
+    rocket = active(pilot)["id"]
+    launch(driver, "SPH/Crater Crawler.craft", f"{KK_BASE} Runway")
+    rover = active(driver)["id"]
+    agree(games, "both know both crews", 20, two_vessels)
+    if see(driver, rocket)["loaded"] or see(pilot, rover)["loaded"]:
+        raise AssertionError("the players see each other in the safety bubble")
+
+    pilot.send("sink", 60)
+    wait("the rocket flies", 20, lambda: see(driver, rocket)["situation"] == "FLYING", driver)
+    wait("the rocket landed", 60, lambda: see(pilot, rocket)["situation"] == "LANDED" and see(pilot, rocket)["srfSpeed"] < 0.1, pilot)
+    goes_near(pilot, pad, north=150)
+    driver.send("hold", "BRAKES", 0.1)
+    with holding(driver, "WHEEL_THROTTLE_UP"):
+        wait(f"{pilot.name} sees the rover outside the safety bubble", 60, lambda: see(pilot, rover)["loaded"], pilot)
+        start = see(pilot, rover)
+        time.sleep(4)
+        driven = meters(start, see(pilot, rover))
+    driver.send("hold", "BRAKES", 60)
+    wait("the rover stops", 60, lambda: see(driver, rover)["srfSpeed"] < 0.1, driver)
+    landed = stands_the_same(games, rocket, "the rocket beside the launch pad")
+    stands_the_same(games, rover, f"the rover after {driven:.0f} m")
+    before = agree(games, "both see what is left of the rocket", 20, two_vessels)  # the booster under the capsule seldom survives
+    if active(pilot)["crew"] != see(driver, rocket)["crew"] or not active(pilot)["crew"]:
+        raise AssertionError(f"the crew is gone after the landing: {before}")
+    if driven < 5:
+        raise AssertionError(f"{pilot.name} saw the rover drive only {driven:.1f} m")
+
+    kerbal = pilot.send("eva")
+    time.sleep(3)
+    stand_up(pilot, kerbal, 8)
+    walked_from = see(pilot, kerbal)
+    with holding(pilot, "EVA_forward"):
+        looks_the_same(pilot, driver, kerbal, "walks at the base", clip="wkC_forward")
+        time.sleep(2)
+    looks_the_same(pilot, driver, kerbal, "stands at the base", clip="idle")
+    stands_the_same(games, kerbal, f"the kerbal after {meters(walked_from, see(pilot, kerbal)):.1f} m")
+    pilot.send("board", rocket)
+    agree(games, "the kerbal is back in the rocket", 20, lambda v: two_vessels(v) == before and before)
+
+    def as_before(what, height):
+        now = agree(games, f"both see both vessels {what}", 30, two_vessels)
+        if now != before or abs(stands_the_same(games, rocket, f"the rocket {what}") - height) > 0.3:
+            raise AssertionError(f"{what} there is {now} instead of {before}, or the rocket is not {height:.1f} m high")
+
+    to_space_center(pilot)
+    time.sleep(5)
+    fly(pilot, rocket)
+    as_before("after A came back to B", landed)
+    for game in games:
+        to_space_center(game)
+    time.sleep(5)
+    fly(driver, rover)
+    fly(pilot, rocket)
+    as_before("after both came back", landed)
+    if active(pilot)["control"] != f"Player{pilot.name}" or active(driver)["control"] != f"Player{driver.name}":
+        raise AssertionError(f"not in control of the own vessel: {active(pilot)}, {active(driver)}")
+
+
+@in_new_universe
+def kk_pad_in_use(games):
+    """A left a craft on the launch pad of a base when B launches from it, and another one from the space center.
+    Needs --preset bases (or rivals) and --mods KerbalKonstructs."""
+    a, b = games
+    pad = f"{KK_BASE} LaunchPad"
+    kk_sites(games)
+    with safety_bubble(games, 100):  # the default of the server
+        launch(a, "VAB/Jumping Flea.craft", pad)
+        ships = [active(a)]
+        for game in (a, b):
+            to_tracking_station(game)
+        wait("B knows A's craft", 30, lambda: ships[0]["id"] in vessels(b), b)
+        launch(b, "VAB/Jumping Flea.craft", pad)
+        time.sleep(5)
+        ships.append(active(b))
+
+        def nothing_lost(what):
+            crews = {game.name: {i: (v["crew"], v["parts"]) for i, v in vessels(game).items()} for game in games}
+            print(f"     {what}: {crews}")
+            if any(crews[game.name].get(ship["id"]) != (ship["crew"], ship["parts"]) for game in games for ship in ships):
+                raise AssertionError(f"{what} a craft or its crew is gone, there were {[(s['id'], s['crew'], s['parts']) for s in ships]}")
+
+        nothing_lost("after B's launch")
+        if [v["id"] for v in vessels(b).values() if v["loaded"]] != [ships[1]["id"]]:
+            raise AssertionError(f"another craft than the own one is loaded on the launch pad: {crew_and_parts(vessels(b))}")
+        for game in games:
+            to_space_center(game)
+        for game in games:  # KSP compares names only, and "Sunrise LaunchPad" contains the name of the launch pad of the space center
+            launch(game, "VAB/Jumping Flea.craft", "LaunchPad" if game == a else "Runway")
+            ships.append(active(game))
+        time.sleep(5)
+        nothing_lost("after launches from the space center")
+
+
+def kk_parked(games):
+    """A launch only takes away what is in its way. A leaves a rover with its crew beside a launch pad and a rocket that landed on it, and
+    launches again, at a base and at the space center. Needs --mods KerbalKonstructs."""
+    player, neighbour = games
+    to_tracking_station(neighbour)
+    places = {**kk_sites(games), "LaunchPad": player.send("spawnpoint", "LaunchPad")}
+    for site, away in ((f"{KK_BASE} LaunchPad", 60), ("LaunchPad", 80)):
+        launch(player, "SPH/Crater Crawler.craft", site)
+        player.send("hold", "BRAKES", 60)
+        goes_near(player, places[site], north=away)
+        rover = active(player)
+        named = player.send("ground", rover["id"])["landedAt"]
+        launch(player, "VAB/Jumping Flea.craft", site)
+        rocket = active(player)["id"]
+        goes_near(player, places[site])
+        landed = player.send("ground", rocket)
+        print(f"     {site}: a rover {meters(rover, places[site]):.0f} m away, landed at '{named}', and a rocket {meters(see(player, rocket), places[site]):.1f} m "
+              f"away on {landed['ground']}, landed at '{landed['landedAt']}'", flush=True)
+        if site != "LaunchPad" and landed["landedAt"]:
+            raise AssertionError(f"KSP thinks that the rocket landed at {landed['landedAt']}, in the space center")
+        launch(player, "VAB/Jumping Flea.craft", site)
+        time.sleep(5)
+        for game in games:
+            there = vessels(game)
+            if rover["id"] not in there or (there[rover["id"]]["crew"], there[rover["id"]]["parts"]) != (rover["crew"], rover["parts"]) or not rover["crew"]:
+                raise AssertionError(f"the launch from {site} took the rover beside it away, {game.name} has {crew_and_parts(there)}")
+            if rocket in there:
+                raise AssertionError(f"the rocket still stands where the new one was launched, {game.name} has {crew_and_parts(there)}")
+        if active(player)["situation"] != "PRELAUNCH":
+            raise AssertionError(f"the new rocket does not stand on the launch pad: {active(player)}")
+
+
+def goes_near(game, place, north=0, east=0):
+    """Lets the vessel of a player sink to the ground beside a place that kk_sites answered."""
+    degree = 600_000 * math.pi / 180
+    game.send("goto", place["lat"] + north / degree, place["lon"] + east / degree / math.cos(math.radians(place["lat"])), 15)
+    wait(f"{game.name} stands on the ground", 90, lambda: active(game)["situation"] == "LANDED" and active(game)["srfSpeed"] < 0.05, game)
+    time.sleep(2)
+
+
+def kk_missing(games):
+    """B plays without Kerbal Konstructs. B sees A's rocket at a base, and leaves it alone when A is gone. A finds it as before, and also the
+    rockets that B left there on the bare ground, one while A was there and one while A was not. B can still recover them.
+    Needs --mods KerbalKonstructs@A."""
+    resident, visitor = games
+    if visitor.send("kksites") is not None:
+        raise AssertionError("B has Kerbal Konstructs too")
+    place = resident.send("spawnpoint", f"{KK_BASE} LaunchPad")
+    launch(resident, "VAB/Jumping Flea.craft", f"{KK_BASE} LaunchPad")
+    rocket = active(resident)
+    launch(visitor, "VAB/Jumping Flea.craft", "LaunchPad")
+    goes_near(visitor, place, north=150)
+    guest = active(visitor)
+    wait("B loads A's rocket", 30, lambda: see(visitor, rocket["id"])["loaded"] and see(resident, guest["id"])["loaded"], visitor)
+    grounds = {game.name: [game.send("ground", v["id"]) for v in (rocket, guest)] for game in games}
+    print(f"     A's rocket and B's, on what each game has there: {json.dumps(grounds)}")
+
+    def untouched(what):
+        now = {game.name: see(game, rocket["id"]) for game in games if game.send("status")["scene"] == "FLIGHT"}
+        print(f"     {what}: {({name: (v['situation'], round(v['alt'], 2), v['parts'], v['packed'], v['update']) for name, v in now.items()})}", flush=True)
+        for v in now.values():
+            if v["parts"] != rocket["parts"] or v["crew"] != rocket["crew"]:
+                raise AssertionError(f"{what} A's rocket has {v['parts']} parts and {v['crew']}")
+        return now
+
+    untouched("with A in the rocket")
+    to_space_center(resident)
+    time.sleep(15)
+    alone = untouched("with B alone")[visitor.name]
+    if not alone["packed"]:
+        raise AssertionError(f"B's game moves the rocket: {alone}")
+    visitor.send("switch", rocket["id"])
+    time.sleep(3)
+    if active(visitor)["id"] != guest["id"]:
+        raise AssertionError("B could switch to the rocket")
+    fly(resident, rocket["id"])
+    again = untouched("after A came back")
+    if any(abs(v["alt"] - rocket["alt"]) > 0.5 for v in (again[resident.name], stands(resident, rocket["id"]))):
+        raise AssertionError(f"the rocket stood {rocket['alt']:.1f} m high, now {again}")
+
+    def put_on_base(found, what):
+        ground = found and resident.send("ground", found["id"])
+        print(f"     {what}: {found and (found['situation'], round(found['alt'], 1), ground)}, it stood {guest['alt']:.1f} m high for B", flush=True)
+        if not found or found["parts"] != guest["parts"] or found["crew"] != guest["crew"] or not 0 < (ground["above"] or 0) < 5:
+            raise AssertionError(f"B's rocket had {guest['parts']} parts and {guest['crew']} and stood on the ground, now {found}")
+
+    wait("A sees B's rocket and does not move it", 30, lambda: not see(resident, guest["id"])["packed"] and
+         see(resident, guest["id"])["update"] == f"Player{visitor.name}", resident)
+    to_space_center(visitor)
+    wait("A has B's rocket", 60, lambda: (v := see(resident, guest["id"])) is None or v["update"] == f"Player{resident.name}", resident)
+    time.sleep(10)
+    left = see(resident, guest["id"])
+    if not left or not left["packed"] or left["parts"] != guest["parts"] or abs(left["alt"] - guest["alt"]) > 0.5:
+        raise AssertionError(f"B left the rocket {guest['alt']:.1f} m high beside A, and now {left}")
+    resident.send("switch", guest["id"])
+    time.sleep(3)
+    if active(resident)["id"] != rocket["id"]:
+        raise AssertionError("A could switch to a rocket that stands in the ground")
+    to_space_center(resident)
+    fly(resident, guest["id"])
+    time.sleep(5)
+    put_on_base(active(resident), "B's rocket after B left it beside A, when A loads it again")
+
+    launch(visitor, "VAB/Jumping Flea.craft", "LaunchPad")
+    goes_near(visitor, place, east=150)
+    guest = active(visitor)
+    for game in games:
+        to_space_center(game)
+    fly(resident, guest["id"])
+    time.sleep(5)
+    put_on_base(active(resident), "B's rocket when A came later")
+    for game in games:
+        to_tracking_station(game)
+    wait("B finds it in the tracking station", 30, lambda: guest["id"] in vessels(visitor), visitor)
+    visitor.send("recover", guest["id"])
+    wait("B recovered it", 30, lambda: all(guest["id"] not in vessels(game) for game in games))
+
+
+def kk_edited(games):
+    """A changes a base in the editor of Kerbal Konstructs, and B does not get that. Needs --mods KerbalKonstructs."""
+    to_space_center(games[0])
+    height = games[0].send("kkraise", f"{KK_BASE} Base", 8)
+    try:
+        base_is_higher(games, height)
+    finally:  # it is saved, and the next scenario would find two different bases
+        to_space_center(games[0])
+        games[0].send("kkraise", f"{KK_BASE} Base", -8)
+
+
+def base_is_higher(games, height):
+    """A has lifted a base by 8 m in the editor of Kerbal Konstructs. It is saved in the files of A, and B does not get it. A craft that A leaves
+    there comes down on the launch pad of B in one piece, as soon as B loads it again."""
+    editor, neighbour = games
+    pad = f"{KK_BASE} LaunchPad"
+    launch(neighbour, "VAB/Jumping Flea.craft", f"{KK_BASE} Runway")
+    saved = (editor.install / f"GameData/LunaMultiplayer/Bases/{KK_BASE}/Center.cfg").read_text()
+    if abs(float(re.search(r"RadiusOffset = (\S+)", saved)[1]) - height) > 0.1:
+        raise AssertionError(f"the editor did not save {height} m: {saved}")
+    launch(editor, "VAB/Jumping Flea.craft", pad)
+    rocket = active(editor)
+    goes_near(neighbour, neighbour.send("spawnpoint", pad), north=60)
+    wait("B loads the rocket", 30, lambda: see(neighbour, rocket["id"])["loaded"], neighbour)
+    print(f"     A's rocket for A and for B: {[game.send('ground', rocket['id']) for game in games]}")
+    to_space_center(editor)
+    time.sleep(10)
+    left = see(neighbour, rocket["id"])
+    if not left["packed"] or left["parts"] != rocket["parts"]:
+        raise AssertionError(f"B moves the rocket that stands in the air: {left}")
+    to_space_center(neighbour)
+    fly(neighbour, rocket["id"])
+    down = stands(neighbour, rocket["id"])
+    print(f"     after A left: {rocket['alt']:.1f} -> {down['alt']:.1f} m high, {neighbour.send('ground', rocket['id'])}")
+    if down["parts"] != rocket["parts"] or not 6 < rocket["alt"] - down["alt"] < 9:
+        raise AssertionError(f"the rocket did not come down on B's launch pad in one piece: {down}")
+
+
+def stands(game, vessel):
+    wait(f"{game.name} moves the vessel itself", 60, lambda: not see(game, vessel)["packed"], game)
+    time.sleep(3)
+    return see(game, vessel)
+
+
+def launch_from_editor(game, craft, site):
+    """Loads a craft in the VAB, chooses the site in the window of Kerbal Konstructs and presses the launch button."""
+    game.send("craftload", craft)
+    game.until("the craft is in the VAB", 60, lambda s: s["scene"] == "EDITOR" and s["sceneAge"] > 5)
+    if site not in game.send("validsites"):
+        raise AssertionError(f"{site} is not in the list of the editor: {game.send('validsites')}")
+    game.send("kkchoose", site)
+    game.send("craftlaunch")
+
+
+@in_new_universe
+def kk_career(games):
+    """A new career at a base: it carries as much as the launch pad of the space center, a launch is paid and a recovery there pays all back,
+    but not one some kilometers away. The buildings of the space center stay as they are. Needs --preset bases and --mods KerbalKonstructs."""
+    player, other = games
+    pad = f"{KK_BASE} LaunchPad"
+    place = kk_sites(games)[pad]
+    closed = [name for name, site in player.send("kksites").items() if not site["open"]]
+    if closed:
+        raise AssertionError(f"closed bases: {closed}")
+    start = {game.name: game.send("agency")["funds"] for game in games}
+    try:
+        launch_from_editor(player, "VAB/Kerbal X.craft", pad)
+    except RuntimeError as refused:
+        if "KSP does not launch" not in str(refused):
+            raise
+    checks = [player.send("preflight", site) for site in (pad, "LaunchPad")]
+    limits = [(c.get("CraftWithinSizeLimits"), c.get("CraftWithinMassLimits")) for c in checks]
+    if limits != [(False, False)] * 2 or "KKPrelaunchMassCheck" not in checks[0] or player.send("status")["scene"] != "EDITOR":
+        raise AssertionError(f"a rocket of 130 t may start with the first launch pad of a career: {checks}")
+    to_space_center(player)
+
+    def launched_and_recovered(away, milestones=False):
+        before = player.send("agency")["funds"]
+        launch_from_editor(player, "VAB/Jumping Flea.craft", pad)
+        player.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+        wait("A has the vessel on the ground", 60, lambda: not active(player)["packed"], player)
+        if meters(active(player), place) > 5:
+            raise AssertionError(f"the rocket is at {active(player)} instead of {place}")
+        paid = player.send("agency")["funds"]
+        time.sleep(3)
+        whole = active(player)["parts"]
+        if away:
+            goes_near(player, place, north=away)
+        broken = whole - active(player)["parts"]
+        player.send("recover")
+        player.until("space center", 60, in_space_center)
+        time.sleep(5)
+        after = {game.name: game.send("agency")["funds"] for game in games}
+        print(f"     funds: {before:.0f} at first, {paid:.0f} after the launch, {after[player.name]:.0f} after the recovery {away} m away, "
+              f"{broken} fins of 25 broke{', with milestones' * milestones}")
+        share = (after[player.name] - paid + 25 * broken) / (before - paid)
+        expected = share < 0.3 if away > 2500 else share > 0.999
+        if paid >= before or not milestones and (not expected or share > 1.001 + 25 * broken / (before - paid)) or after[other.name] != start[other.name]:
+            raise AssertionError(f"wrong funds, {share:.1%} were paid back: {before}, {paid}, {after}")
+
+    launched_and_recovered(0)
+    launched_and_recovered(5000, milestones=True)
+    launched_and_recovered(300)
+    launched_and_recovered(5000)
+    level = player.send("upgradeall", "all")
+    time.sleep(5)
+    player.send("disconnect")
+    join(player)
+    time.sleep(5)
+    if player.send("upgradeall") != level or level < 1:
+        raise AssertionError(f"the buildings had level {level}, and after joining again {player.send('upgradeall')}")
+
+
+@in_new_universe
+def kk_own_base(games):
+    """The first to launch from a base owns it, its launch pad and its runway, and the space center stays open to everybody.
+    Needs --preset bases (or rivals) and --mods KerbalKonstructs."""
+    flea = "VAB/Jumping Flea.craft"
+    restart_server(games, AgencyOwnBases="true")
+    a, b = games
+    kk_sites(games)
+    launch(a, flea, f"{KK_BASE} LaunchPad")
+    agency = [game.send("agency")["id"] for game in games]
+    same_sites(games, {f"{KK_BASE} LaunchPad": agency[0]})
+    to_space_center(b)
+    try:
+        b.send("launch", flea, f"{KK_BASE} Runway")
+        raise AssertionError("B launched from A's base")
+    except RuntimeError as refused:
+        reason = re.search(rf"{KK_BASE} is the base of [^/\n]*", str(refused))
+        if not reason:
+            raise
+        print(f"     B reads: {reason[0]}")
+    for site in ("LaunchPad", "Highland LaunchPad"):
+        launch(b, flea, site)
+        to_space_center(b)
+    launch(a, flea, f"{KK_BASE} Runway")
+    launch(a, flea, "Runway")
+    same_sites(games, {f"{KK_BASE} LaunchPad": agency[0], "Highland LaunchPad": agency[1]})
+    offered = {}
+    for game in games:
+        to_space_center(game)
+        game.send("craftload", flea)
+        game.until("editor", 60, lambda s: s["scene"] == "EDITOR" and s["sceneAge"] > 5)
+        offered[game.name] = game.send("validsites")
+        to_space_center(game)
+    print(f"     the editor offers {offered}")
+    for game, mine, theirs in ((a, KK_BASE, "Highland"), (b, "Highland", KK_BASE)):
+        if not {"LaunchPad", f"{mine} LaunchPad", "Redstone LaunchPad"} <= set(offered[game.name]) or f"{theirs} LaunchPad" in offered[game.name]:
+            raise AssertionError(f"wrong launch sites for {game.name}: {offered[game.name]}")
+
+
+def by_hand(game, verb, *args):
+    """Moves the mouse or presses keys in the window of the game, and waits until it is done."""
+    game.send(verb, *args)
+    wait(f"{game.name} is done with {verb}", 180, lambda: game.send("clicked") in ("done", "no window"), game)
+    if game.send("clicked") != "done":
+        raise AssertionError("the game has no window for the mouse and the keys")
+
+
+def typing_and_clicks(games):
+    """B writes in the chat in a flight: no letter reaches the vessel. However the text field goes away, the keys fly the vessel again. A click
+    on a window does not press KSP's button behind it, and does when the window is gone. Needs --screenshots B --preset sharedbase."""
+    player = games[1]
+    if player.headless:
+        raise AssertionError("without graphics there is no window that gets a mouse and keys")
+    chat, wrong = "Chat.ChatWindow", []
+
+    def note(text):
+        """Goes on after a mistake, so that one run shows them all."""
+        wrong.append(text)
+        print(f"     WRONG: {text}", flush=True)
+
+    def fly():
+        player.send("forgeteditor")
+        launch(player, "VAB/Jumping Flea.craft", "LaunchPad")
+
+    def ship():
+        vessel = active(player)
+        return {"lights": vessel["lights"], "throttle": player.send("tour", "throttle"), "ignited": any(e["ignited"] for e in vessel["engines"])}
+
+    def write(keys, expected):
+        """Clicks into the text field of the chat and presses keys."""
+        player.send("openwindow", chat, "true")
+        time.sleep(1)
+        x, y, width, height = player.send("tour", "windows")["ChatWindow"]
+        by_hand(player, "drag", x + width * 2 // 3, y + height - 25)
+        if keys:
+            by_hand(player, "type_keys", keys)
+        text, locks = player.send("tour", "field", chat, "_chatInputText"), player.send("tour", "locks")
+        if text != expected or "LMP_TypingLock" not in locks:
+            raise AssertionError(f"the chat has {text!r}, not {expected!r}, and KSP's controls have the locks {locks}. The vessel: {ship()}")
+
+    def is_free(how):
+        """The lock is gone, and the keys fly the vessel."""
+        try:
+            wait("the lock goes away", 5, lambda: "LMP_TypingLock" not in player.send("tour", "locks"), player)
+        except TimeoutError as error:
+            note(f"{how}: {error}, {player.send('tour', 'locks')}")
+            return
+        if player.send("status")["scene"] == "FLIGHT":
+            before = ship()
+            by_hand(player, "type_keys", "UZ")
+            after = ship()
+            by_hand(player, "type_keys", "X")
+            if after["lights"] == before["lights"] or after["throttle"] < 0.99 or ship()["throttle"] > 0.01:
+                note(f"{how}: the keys do not fly the vessel: {before}, {after}, {ship()}")
+                return
+        print(f"     {how}: the keys belong to KSP again", flush=True)
+
+    def close():
+        player.send("openwindow", chat, "false")
+        time.sleep(1)
+
+    player.send("window", True)
+    fly()
+    player.send("draw", True)
+    is_free("before")
+    before = ship()
+    write("Z U ", "z u ")
+    if ship() != before:
+        raise AssertionError(f"the letters reached the vessel: {before}, {ship()}")
+    print(f"     z, space and u are in the chat, and the vessel is as before: {before}", flush=True)
+    by_hand(player, "type_keys", "\r")
+    if player.send("tour", "field", chat, "_chatInputText"):
+        note("enter did not send the line")
+    is_free("the line was sent")
+
+    write("A", "a")
+    close()
+    is_free("the window was closed")
+    player.send("openwindow", chat, "true")
+    time.sleep(1)
+    is_free("the window is open again")
+    write("B", "ab")
+    by_hand(player, "type_keys", "\x1b")
+    if player.send("tour", "paused"):
+        note("the escape that leaves the text also opened KSP's menu")
+        by_hand(player, "type_keys", "\x1b")
+    is_free("escape")
+    write("C", "abc")
+    by_hand(player, "drag", 700, 300)
+    is_free("a click beside the window")
+    write("", "abc")
+    by_hand(player, "drag", 330, 300)
+    is_free("a click on another part of the window")
+    write("D", "abcd")
+    by_hand(player, "type_keys", "F2")
+    by_hand(player, "drag", 700, 300)
+    is_free("F2 and a click")
+    if not player.send("tour", "ui"):
+        print("     KSP's UI is hidden and comes back", flush=True)
+        by_hand(player, "type_keys", "F2")
+        if not player.send("tour", "ui"):
+            note("KSP's UI stays hidden")
+    write("E", "abcde")
+    press_revert(player, games, "launch")
+    player.send("draw", True)
+    wait("B is on the launch pad again", 30, lambda: not active(player)["packed"], player)
+    is_free("a revert to the launch")
+
+    write("F", "abcdef")
+    player.send("scene", "SPACECENTER")
+    player.until("space center", 60, in_space_center)
+    is_free("the space center")
+    fly()
+    is_free("the next flight")
+    write("G", "abcdefg")
+    player.send("disconnect")
+    main_menu(player)
+    is_free("disconnected")
+    join(player)
+    fly()
+    is_free("joined again and in a flight")
+    close()
+
+    def shows():
+        return player.send("tour", "button")[2] == 1
+
+    def click(x, y, expected, what):
+        by_hand(player, "drag", x, y)
+        if shows() != expected:
+            note(f"{what}: LMP's window is {'open' if shows() else 'closed'}")
+            player.send("window", expected)
+        else:
+            print(f"     {what}", flush=True)
+
+    player.send("tour", "move", "StatusWindow", 300, 150)
+    time.sleep(1)
+    x, y, _ = player.send("tour", "button")
+    click(x, y, False, "a click on KSP's button closes the window")
+    click(x, y, True, "and opens it")
+    player.send("tour", "move", "StatusWindow", 975, y - 150)
+    time.sleep(1)
+    click(x, y, True, "a click on the window in front of the button does not")
+    if not player.send("tour", "shield"):
+        note("something else than the shield kept the click from KSP")
+    player.send("window", False)
+    time.sleep(1)
+    click(x, y, True, "it does when the window is gone and the mouse has not moved")
+    to_space_center(player)
+    player.send("window", False)
+    time.sleep(1)
+    if player.send("tour", "shield"):
+        note("the shield stays without a window")
+    x, y, _ = player.send("tour", "button")
+    click(x, y, True, "and in the next scene")
+    player.send("tour", "places")
+    player.send("draw", False)
+    if wrong:
+        raise AssertionError("; ".join(wrong))
+
+
 @in_new_universe
 def launch_together(games):
     """A and B click on launch at the same moment, and KSP gives both the same kerbal. One of them gets another kerbal. When only one is left at
@@ -8485,7 +9454,15 @@ def random_three(games, what="1-25"):
     random_play(games, what)
 
 
+@in_new_universe
+def random_career(games, what="1-160"):
+    """A long career, about an hour. The server starts again after every 20 steps. Needs --preset sharedbase (or bases)."""
+    import play
+    play.run(sys.modules[__name__], games, what, server_every=20)
+
+
 SCENARIOS = {f.__name__: f for f in (
+    stages_out_of_sight,
     connect, eva, freeiva, plume, docking, undock_at_once, undock_and_take_over, claw, claw_agencies, claw_slow_line, claw_and_hang, dock_slow_line,
     hang_beside, watch_beside, rejoin, restart, warp, bases, sharedbase, evamoves, walkaround, dlc, docked_vessel_removed, dock_to_unmanned, rejoin_docked, dock_behind, dock_refused, seat,
     seat_and_gone, action_groups, aboard, copilot, board, split, delay, repack, walk_unpaid, gestures, rover, paid_seat, at_once,
@@ -8496,7 +9473,10 @@ SCENARIOS = {f.__name__: f for f in (
     mission_control, build_together, build_large, own_sites, pad_in_use, pad_is_free_again, host_updates, voice, voice_aboard, voice_agencies, hatch,
     three_hatch, experiments, board_docked, board_docked_to, board_refused, board_dropped, roles, revert_to_editor,
     revert_to_launch, revert_beside, revert_with_tooling, doors, buildings, buildings_unpaid, leave_buildings, while_in_vab,
-    stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, career_lasts, random_play, random_three,
+    stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, career_lasts, random_play,
+    random_three, random_career, kk_ground, kk_base, kk_parked, kk_pad_in_use, kk_missing, kk_career, kk_own_base, kk_edited,
+    typing_and_clicks, other_mods, speed_alone, speed_station, speed_ground, speed_three, speed_hundred, speed_voice, speed_windows, garbage,
+    ladder_end,
     fly_along, fly_along_home, come_aboard, three_fly_along, fly_along_apart, build_and_fly, fly_along_waits, fly_along_left, three_watch,
     ready_numbers, ready_lift, ready_lift_far, first_walk, first_missions, first_mistakes, first_orbit, first_station, first_mun, first_mun_landing, mission_pages)}
 
@@ -8513,7 +9493,7 @@ def needed_players(name):
 def preset_mistakes(names, preset):
     """The scenarios among these that say they need another preset."""
     needs = {name: re.search(r"Needs\s+--preset (\w+)(?: \(or (\w+)\))?", scenario(name).__doc__ or "") for name in names}
-    return [f"{name} needs --preset {need[1]}" for name, need in needs.items() if need and preset not in need.groups()]
+    return [f"{name} needs --preset {need[1]}" for name, need in needs.items() if need and preset not in filter(None, need.groups())]
 
 
 def health(games):
@@ -8542,8 +9522,9 @@ def run(names, instances, mods, headless, screenshots_of, source, zips, game_mod
     lock = one_run_at_a_time()
     print("started", datetime.now().strftime("%H:%M:%S"), flush=True)
     add_missing(instances)
+    mod_set.fetch_missing([mod.split("@")[0] for mod in mods], ROOT / "mods")
     for name in instances:
-        deploy(name, mods, source, zips)
+        deploy(name, [mod.split("@")[0] for mod in mods if "@" not in mod or mod.endswith(f"@{name}")], source, zips)
     if any(name.startswith("host") for name in names):
         deploy_host(instances[0], source, zips)
     if "host_updates" in names and not WINDOWS:
@@ -8602,7 +9583,8 @@ def main():
     parser.add_argument("command", choices=["setup", "run"])
     parser.add_argument("scenarios", nargs="*")
     parser.add_argument("--instances", help="the test installs to use, by default A,B and as many more as the scenarios need")
-    parser.add_argument("--mods", default="", help="folders in the test root's mods folder, comma-separated")
+    parser.add_argument("--mods", default="", help="folders in the test root's mods folder, comma-separated, or all: "
+                        "the mods of the players, see mods.py. FreeIva@A is only for A")
     parser.add_argument("--preset", help="start the server with this preset, see Documentation/Presets.md")
     parser.add_argument("--zips", type=Path, metavar="DIR", help="install the client and the server from the zips in this folder, "
                         "which Scripts/package.sh made of the same commit")
@@ -8634,7 +9616,7 @@ def main():
         time.sleep(10)
     if not args.no_idle_check and idle_seconds() < IDLE_SECONDS:
         sys.exit(f"The PC was used {idle_seconds():.0f} s ago; not starting the game.")
-    sys.exit(run(args.scenarios, instances, [m for m in args.mods.split(",") if m],
+    sys.exit(run(args.scenarios, instances, mod_set.chosen(m for m in args.mods.split(",") if m),
                  args.headless or not WINDOWS, args.screenshots, args.source.resolve(), args.zips and args.zips.resolve(), args.game_mode, args.preset, args.rounds, args.ping))
 
 

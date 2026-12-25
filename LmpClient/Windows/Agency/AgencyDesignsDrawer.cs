@@ -1,3 +1,4 @@
+using LmpClient.Base;
 using LmpClient.Localization;
 using LmpClient.Localization.Structures;
 using LmpClient.Systems.Agency;
@@ -165,7 +166,7 @@ namespace LmpClient.Windows.Agency
 
             GUILayout.BeginHorizontal();
             GUILayout.Label(ToolingText.Search, GUILayout.Width(52));
-            designsSearch = GUILayout.TextField(designsSearch ?? string.Empty, 80);
+            designsSearch = TextInput.Field(designsSearch ?? string.Empty, 80);
             if (GUILayout.Button(designsSortStock ? ToolingText.SortedByStock : ToolingText.SortedByName, designsButton, GUILayout.Width(80))) designsSortStock = !designsSortStock;
             GUILayout.EndHorizontal();
 
@@ -307,7 +308,7 @@ namespace LmpClient.Windows.Agency
             designsQty.TryGetValue(row.Fingerprint, out var qty);
             GUILayout.BeginHorizontal();
             GUILayout.Label(ToolingText.Quantity, GUILayout.Width(62));
-            var edited = GUILayout.TextField(qty ?? "1", 4, GUILayout.Width(56));
+            var edited = TextInput.Field(qty ?? "1", 4, GUILayout.Width(56));
             StockUi.Digits(edited, out edited);
             if (edited != (qty ?? "1")) { designsQty[row.Fingerprint] = edited; designsRowsGate.Invalidate(); }
             GUILayout.EndHorizontal();

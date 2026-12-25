@@ -122,6 +122,11 @@ namespace Server.Settings.Definition
         [XmlComment(Value = "Only with AgencyLaunchSitesPerAgency. If true, sites nobody owns are open to everybody, and an agency without a site " +
                             "owns the first free one it launches from. If false (default), an admin must assign every site.")]
         public bool AgencyClaimLaunchSites { get; set; } = false;
+
+        [XmlComment(Value = "For bases away from the space center, with Kerbal Konstructs. If true, everybody uses the launch sites that come with " +
+                            "KSP, and an agency without a base owns the first free one it launches from: its launch pad and its runway. " +
+                            "It takes the place of the two settings above. If false (default), everybody uses every base.")]
+        public bool AgencyOwnBases { get; set; } = false;
         public bool AgencyVesselOwnership { get; set; } = false;
         public bool AgencyCommNetOptIn { get; set; } = false;
         public bool AgencyTooling { get; set; } = false;

@@ -42,6 +42,7 @@
 
         public string Assignments { get; set; } = "Launch-site assignments";
         public string FirstComes { get; set; } = "One agency per site. An agency without a site gets the first free one it launches from.";
+        public string FirstComesToBase { get; set; } = "One agency per base. An agency without a base gets the first free one it launches from. The space center is open to everybody.";
         public string OnlyAssigned { get; set; } = "One agency per site. Agencies with no assignments cannot launch, including at KSC.";
         public string NotEnforced { get; set; } = "Enforcement is off. You can prepare assignments here; normal launch access still applies.";
         public string WaitingForSites { get; set; } = "Waiting for assignment data. This server may need the agency launch-site update.";

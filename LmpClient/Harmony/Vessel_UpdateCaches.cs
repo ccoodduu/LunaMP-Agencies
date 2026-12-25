@@ -33,7 +33,7 @@ namespace LmpClient.Harmony
             if (MainSystem.NetworkState < ClientState.Connected) return true;
 
             // Already queued for kill — skip the method entirely until the GameObject is destroyed.
-            return !_killedVessels.Contains(__instance.id);
+            return _killedVessels.Count == 0 || !_killedVessels.Contains(__instance.id);
         }
 
         [HarmonyFinalizer]

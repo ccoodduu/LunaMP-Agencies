@@ -1,3 +1,4 @@
+using LmpClient.Base;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.SettingsSys;
 using LmpCommon.Message.Types;
@@ -42,9 +43,11 @@ namespace LmpClient.Windows.Admin
 
             GUILayout.Label(Text.Assignments, _launchHeading);
             GUILayout.Label(SettingsSystem.ServerSettings.AgencyLaunchSitesPerAgency
-                ? SettingsSystem.ServerSettings.AgencyClaimLaunchSites
-                    ? Text.FirstComes
-                    : Text.OnlyAssigned
+                ? SettingsSystem.ServerSettings.AgencyOwnBases
+                    ? Text.FirstComesToBase
+                    : SettingsSystem.ServerSettings.AgencyClaimLaunchSites
+                        ? Text.FirstComes
+                        : Text.OnlyAssigned
                 : Text.NotEnforced, _launchText);
             if (!snapshot.Ready)
             {
@@ -80,7 +83,7 @@ namespace LmpClient.Windows.Admin
             GUILayout.Label(Text.AssignSites, _launchHeading);
             GUILayout.BeginHorizontal();
             GUILayout.Label(Text.Search, GUILayout.Width(45));
-            _launchSearch = GUILayout.TextField(_launchSearch ?? string.Empty);
+            _launchSearch = TextInput.Field(_launchSearch ?? string.Empty);
             if (GUILayout.Button(Text.Refresh, GUILayout.Width(70))) LaunchSiteCatalog.RequestRefresh();
             GUILayout.EndHorizontal();
             GUILayout.Label(selected == null ? Text.SelectFirst : string.Format(Text.AssigningTo, selected.Name), _launchText);

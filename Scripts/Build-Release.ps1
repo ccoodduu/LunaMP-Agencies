@@ -313,6 +313,7 @@ try {
                 Copy-Item -Destination (Join-Path $clientStage 'Flags') -Force
             Get-ChildItem (Join-Path $RepoRoot 'LmpClient\Resources\ReadyShips') -File |
                 Copy-Item -Destination (Join-Path $clientStage 'ReadyShips') -Force
+            Copy-Item (Join-Path $RepoRoot 'LmpClient\Resources\Bases') $clientStage -Recurse -Force
         }
 
         if (-not $SkipServer) {
