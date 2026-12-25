@@ -62,7 +62,9 @@ namespace LmpTestHarness
                     AccessTools.Field(moved.GetType(), "WindowRect").SetValue(moved, rect);
                     return null;
                 case "field": // static, of a window
-                    return AccessTools.Field(AccessTools.TypeByName("LmpClient.Windows." + args[1]), args[2]).GetValue(null)?.ToString();
+                    var field = AccessTools.Field(AccessTools.TypeByName("LmpClient.Windows." + args[1]), args[2]);
+                    if (args.Length > 3 && args[3] == "clear") field.SetValue(null, string.Empty);
+                    return field.GetValue(null)?.ToString();
                 case "button": // where LMP's button is in KSP's bar
                     var button = ApplicationLauncher.Instance.GetComponentsInChildren<ApplicationLauncherButton>().First(b => b.onTrue?.Method.Name == "HandleButtonClick");
                     var corners = new Vector3[4];
@@ -99,8 +101,9 @@ namespace LmpTestHarness
 
             private static void Postfix(string msg, float duration, ScreenMessageStyle style, ScreenMessage __result)
             {
-                if (Seen.Count > 0 && Seen[Seen.Count - 1].EndsWith(msg)) return;
-                Seen.Add($"{(__result == null ? "LOST " : "")}{style} {duration:0.#} s: {msg}");
+                var seen = $"{(__result == null ? "LOST " : "")}{style} {duration:0.#} s: {msg}";
+                if (Seen.Count > 0 && Seen[Seen.Count - 1] == seen) return;
+                Seen.Add(seen);
                 if (Seen.Count > 200) Seen.RemoveAt(0);
             }
         }

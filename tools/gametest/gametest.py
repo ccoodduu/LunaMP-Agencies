@@ -8328,6 +8328,7 @@ def typing_and_clicks(games):
         time.sleep(1)
 
     player.send("window", True)
+    player.send("tour", "field", chat, "_chatInputText", "clear")
     fly()
     player.send("draw", True)
     is_free("before")
@@ -8432,6 +8433,20 @@ def says(game, what):
         print(f"     {game.name}, {what}: {text!r}", flush=True)
 
 
+def hears(game, what, text, timeout=20):
+    """Waits until the game shows a message with this text. KSP drops messages while a scene loads; those do not count."""
+    said = []
+
+    def shown():
+        said.extend(game.send("tour", "messages"))
+        return any(text in message and not message.startswith("LOST") for message in said)
+
+    try:
+        wait(f"{game.name} hears {text!r}", timeout, shown, game)
+    finally:
+        print(f"     {game.name}, {what}: {said}", flush=True)
+
+
 def tour_menu(games):
     """What a new player sees before joining, and what the game says when joining fails. Needs --screenshots B."""
     owner, player = games
@@ -8482,8 +8497,9 @@ def tour_ground(games):
     main_menu(second)
     second.send("tour", "welcome")
     join(second)
+    hears(second, "joined", f"Hi Player{second.name}", 30)
+    time.sleep(1)
     second.shot("joined", whole_screen=True)
-    says(second, "joined")
     second.send("openwindow", "Welcome.WelcomeWindow", "false")
     first.send("disconnect")
     main_menu(first)
@@ -8524,15 +8540,8 @@ def tour_ground(games):
         second.send("goback", "Decline")
     says(second, "asked to go back")
     says(first, "asked to go back")
-    said = []
-
-    def told():
-        said.extend(second.send("tour", "messages"))
-        return any(f"Player{first.name} lost" in text for text in said)
-
     first.send("crash")
-    wait("B is told who died", 20, told, second)  # the server waits a while whether the kerbal comes back
-    print(f"     {second.name}, A crashed: {said}", flush=True)
+    hears(second, "A crashed", f"Player{first.name} lost")  # the server waits a while whether the kerbal comes back
 
 
 def tour_flight(games):
@@ -8588,6 +8597,10 @@ def mouse_and_keys(games):
         wait("B is asked to warp", 10, lambda: second.send("clock")["state"] == "Proposed", second)
         time.sleep(1)
 
+    def declined(what):
+        """Without an answer a question ends, too, but then A hears something else."""
+        hears(first, "B pressed N", f"Player{second.name} does not want to {what}", 5)
+
     def into_the_chat(scale=1):
         second.send("openwindow", chat, "true")
         time.sleep(1)
@@ -8613,25 +8626,21 @@ def mouse_and_keys(games):
     wait("the warp ends", 20, lambda: second.send("clock")["rate"] == 1, second)
     question()
     by_hand(second, "type_keys", "N")
-    wait("N declines", 5, lambda: second.send("clock")["state"] == "Idle", second)
+    declined("warp now")
     print("     N declines", flush=True)
 
     save_together(first, games)
-    second.shot("pad", whole_screen=True)  # the first picture of a place takes longer than a question waits
     question()
     first.send("hold", "QUICKLOAD", 1.5)
     wait("B is also asked to go back", 10, lambda: second.send("goback")["missing"] == [f"Player{second.name}"], second)
     time.sleep(1)
-    second.shot("two_questions", whole_screen=True)
-    if second.send("clock")["state"] != "Proposed" or not second.send("goback")["missing"]:
-        raise AssertionError("the picture took too long, and the questions are over")
     by_hand(second, "type_keys", "N")
-    wait("the first N declines the warp", 5, lambda: second.send("clock")["state"] == "Idle", second)
+    declined("warp now")
     if second.send("goback")["missing"] != [f"Player{second.name}"]:
         raise AssertionError("one N answered both questions")
     time.sleep(1)
     by_hand(second, "type_keys", "N")
-    wait("the second N declines to go back", 5, lambda: not second.send("goback")["missing"], second)
+    declined("go back")
     print("     with two questions each N answers one", flush=True)
     question()
     second.send("hold", "TIME_WARP_INCREASE", 0.1)
