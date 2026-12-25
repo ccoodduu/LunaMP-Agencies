@@ -2,8 +2,13 @@
 
 Newest first. One entry per work session.
 
-## 2026-12-25 — for build 103
+## 2026-12-25 — build 103
 
+Paused after this build. Entry 50 of the backlog (starter missions) is on `feat/first-missions`: the texts and ships are there and reviewed once, the last flights and a full check
+are not. Entry 45 (random play) is on `feat/random-play`: 14 of 15 seeds with far flights passed, the count of 20 in a row was not reached.
+
+- A kerbal who stood up from a seat and sat down again at once could be there twice, in 102 too: the server stored the kerbal after the coupling that had already taken it away. What
+  is gone or part of another vessel is not stored, passed on or locked any more (`CoupledAtOnceTest`, red before). The race is rare and was not forced in the game.
 - *Fly along* ([design](design/fly-along.md)): a button beside each player who flies takes one aboard with one click, from the overview, the tracking station, the editor or on
   foot. Before the launch a kerbal of one's own gets a free seat; after it only a kerbal aboard whom no player has, or one watches. Who still builds takes a waiting friend
   along at the launch, the pilot can invite the others, and can choose to be asked. The game asks before it leaves an own flight or a craft in the editor.
