@@ -56,7 +56,7 @@ namespace LmpCommonTest
         public void BuildTagMatchesNumber()
         {
             Assert.AreEqual(101, AgenciesBuild.Number);
-            Assert.AreEqual("v0.30.0-agencies.100", AgenciesBuild.Tag);
+            Assert.AreEqual("v0.30.0-agencies.101", AgenciesBuild.Tag);
             Assert.AreEqual(AgenciesBuild.Number, AgenciesRelease.ParseBuild(AgenciesBuild.Tag));
         }
 
