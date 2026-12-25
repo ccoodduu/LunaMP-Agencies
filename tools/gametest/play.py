@@ -1103,11 +1103,13 @@ class Play:
                 for key, there, tolerance in (("funds", "funds", 1), ("science", "sci", 0.1), ("reputation", "rep", 0.5))
                 if mine[key] is not None and abs(mine[key] - (career[there] or 0)) > tolerance]
 
-    def unexplained(self, before, after, effects):
+    def unexplained(self, before, after, effects, seen):
         """What changed on the server although nobody did that."""
         before = next((e.world for e in effects if e.world), before)
         old, new = ({i: v for i, v in world["vessels"].items() if v["type"] != "Debris"} for world in (before, after))
         gone, changed, lost = (set().union(*(getattr(e, what) for e in effects)) for what in ("gone", "changed", "lost"))
+        at_home = {f"Rover of Player{name}" for name, view in seen.items() if view and view["scene"] == "SPACECENTER"}
+        gone |= {i for i, v in old.items() if v["name"] in at_home}  # LMP takes an empty rover away when its player is there
         made = {i: label for e in effects for label, i in e.new.items()}
         if any(effect.same_career for effect in effects):
             found = [f"the career had {brief(career)} and has {brief(now)} after going back" for agency, career in before["careers"].items()
@@ -1194,7 +1196,7 @@ class Play:
         started, before, faults = time.time(), self.world, []
         while True:
             world, seen = self.observe()
-            faults = [f for f in self.differences(world, seen) + (self.unexplained(before, world, effects) if effects else []) if f not in self.known]
+            faults = [f for f in self.differences(world, seen) + (self.unexplained(before, world, effects, seen) if effects else []) if f not in self.known]
             if not faults or time.time() - started > seconds:
                 break
             time.sleep(1)
