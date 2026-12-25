@@ -7274,8 +7274,8 @@ def arrives_aboard(friend, ship):
         raise AssertionError(f"{friend.name} is aboard {there}, not {ship}")
 
 
-def everybody_aboard(games, ship, crew):
-    """Every game shows the same crew with the same players, each player is one of them, and no other kerbal is away from home."""
+def everybody_aboard(games, ship, crew, elsewhere=()):
+    """Every game shows the same crew with the same players, each player is one of them, and no other kerbal is away from home, except the given ones."""
     seen = {}
 
     def as_expected():
@@ -7292,7 +7292,7 @@ def everybody_aboard(games, ship, crew):
     aboard = {game.name: {k: (c["player"], c["part"]) for k, c in seen[game.name]["crew"].items()} for game in games}
     if any(state != aboard[games[0].name] for state in aboard.values()):
         raise AssertionError(f"the games show other seats: {aboard}")
-    kerbals_are(games, list(aboard[games[0].name]))
+    kerbals_are(games, [*aboard[games[0].name], *elsewhere])
     print(f"     aboard: { {k: player for k, (player, _) in aboard[games[0].name].items()} }", flush=True)
     return {game.name: seen[game.name]["own"] for game in games}
 
@@ -7581,7 +7581,7 @@ def fly_along_left(games):
         plane = active(pilot)["id"]
         joins(friend, pilot, plane)
         arrives_aboard(friend, plane)
-        who = everybody_aboard(games, plane, 2)
+        who = everybody_aboard(games, plane, 2, captain)
         pilot.send("ignite")
         wait("the plane rolls", 60, lambda: active(pilot)["srfSpeed"] > 4, pilot)
         pilot.send("throttle", 0)
@@ -7591,7 +7591,7 @@ def fly_along_left(games):
         print(f"     the plane stands again: {active(pilot)['situation']}", flush=True)
         leaves_ship(friend)
         time.sleep(3)
-        kerbals_are(games, list(who.values()))
+        kerbals_are(games, [*who.values(), *captain])
         if sorted(active(pilot)["crew"]) != sorted(who.values()):
             raise AssertionError(f"{who} were aboard, and now {active(pilot)['crew']}")
         print(f"     {who[friend.name]} stays aboard", flush=True)
