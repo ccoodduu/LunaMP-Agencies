@@ -30,3 +30,7 @@ were.
 
 Not chosen: removing the kerbal while its player is inside. It would lose what it carries and its flight log, needs a payment-free start on servers
 where agencies pay, and is gone when the game crashes. KSP has no life support, so waiting costs the kerbal nothing, and no EVA fuel.
+
+**Upgrades.** KSP refuses to upgrade or downgrade a building where a craft stands. It knows the craft of the other players, but not a rocket whose
+launch is still loading, and the new launch pad would come up through that. So the status of a player says "launch pad" or "runway" from the click on
+the launch until the rocket has left, and the game of the others refuses the change meanwhile and says who launches there.

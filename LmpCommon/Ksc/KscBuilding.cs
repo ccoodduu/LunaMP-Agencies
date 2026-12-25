@@ -1,7 +1,8 @@
 namespace LmpCommon.Ksc
 {
     /// <summary>
-    /// The buildings at the space center with a screen of their own. Sent as a number, so new ones go to the end.
+    /// The buildings at the space center with a screen of their own, and the two that a player launches from. Sent as a number, so new ones go to
+    /// the end.
     /// </summary>
     public enum KscBuilding : byte
     {
@@ -12,6 +13,8 @@ namespace LmpCommon.Ksc
         MissionControl,
         AstronautComplex,
         Administration,
-        Research
+        Research,
+        LaunchPad,
+        Runway
     }
 }

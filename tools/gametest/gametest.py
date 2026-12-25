@@ -9377,6 +9377,203 @@ def typing_and_clicks(games):
         raise AssertionError("; ".join(wrong))
 
 
+def upgrade_under_rocket(games):
+    """A upgrades buildings in the space center while B's rocket or kerbal is there. KSP refuses that while it knows of the rocket, and LMP while
+    B's launch loads: the new launch pad came up through the rocket. B's rocket stands there in one piece, also after a warp and when B left and
+    came back. When it is gone the upgrade works, and the next rocket stands on the new launch pad. A flight in orbit hears of an upgrade too.
+    Needs --preset sharedbase."""
+    upgrader, pilot = games
+    faults = []
+    server.command(f"/setagencyfunds {upgrader.send('agency')['id']} 5000000")
+    to_space_center(upgrader)
+    time.sleep(2)
+
+    def levels(building):
+        return {game.name: game.send("levelof", building) for game in games}
+
+    def upgrade(building, what):
+        refused = upgrader.send("upgrade", building)
+        time.sleep(3)
+        print(f"     {what}: {'refused: ' + ' '.join(refused.split()) if refused else 'upgraded'}, {building} {levels(building)}", flush=True)
+        return refused
+
+    def rocket_stands(rocket, parts, what, seconds):
+        """Watches the rocket in the games that are in a flight. The middle of the rocket is 2.1 m above the launch pad."""
+        seen, flying = {}, [game for game in games if game.send("status")["scene"] == "FLIGHT"]
+        until = time.time() + seconds
+        while time.time() < until:
+            for game in flying:
+                there = vessels(game).get(rocket)
+                place = (round(there["alt"], 1), there["parts"], there["situation"]) if there else "gone"
+                if (places := seen.setdefault(game.name, []))[-1:] != [place]:
+                    places.append(place)
+        ground = {game.name: {what: at for what, at in game.send("ground", rocket).items() if what in ("above", "ground", "landedAt")} for game in flying
+                  if rocket in vessels(game)}
+        print(f"     {what}: {seen}, the ground {ground}", flush=True)
+        for name, places in seen.items():
+            heights = [place[0] for place in places if place != "gone"]
+            if places[-1] == "gone" or places[-1][1] != parts or max(heights) - min(heights) > 6:
+                faults.append(f"{what}, for {name}: {places}")
+
+    def fresh():
+        """Without the rocket, and both in the space center"""
+        for game in games:
+            to_space_center(game)
+        server.clear()
+        time.sleep(4)
+
+    launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad")
+    if not upgrade("LaunchPad", "B's rocket is on the launch pad"):
+        faults.append("the launch pad was upgraded under the rocket")
+    if not upgrade("LaunchPad", "the same again"):
+        faults.append("the launch pad was upgraded under the rocket")
+    fresh()
+    launch(pilot, "VAB/Jumping Flea.craft", "Runway")
+    upgrade("Runway", "B's rocket is on the runway")
+    fresh()
+
+    walk_from_space_center([pilot])
+    go_to_door(pilot, "VehicleAssembly")
+    kerbal = active(pilot)
+    upgrade("VehicleAssemblyBuilding", "B's kerbal is at the door of the VAB")
+    time.sleep(3)
+    now = active(pilot)
+    print(f"     B's kerbal was at {kerbal['alt']:.2f} m, {kerbal['eva']['state']}, and is at {now['alt']:.2f} m, {now['eva']['state']}, {now['situation']}", flush=True)
+    if abs(now["alt"] - kerbal["alt"]) > 2:
+        faults.append(f"the kerbal was moved from {kerbal['alt']:.1f} to {now['alt']:.1f} m")
+    fresh()
+
+    to_orbit(pilot, 120)
+    upgrade("TrackingStation", "B is in orbit")
+    to_space_center(pilot)
+    time.sleep(2)
+    print(f"     B is back in the space center: {(station := levels('TrackingStation'))}", flush=True)
+    if station[upgrader.name] != station[pilot.name]:
+        faults.append(f"B did not get the tracking station: {station}")
+    fresh()
+
+    pilot.send("launch", "VAB/Jumping Flea.craft", "LaunchPad")
+    time.sleep(1)
+    refused = upgrade("LaunchPad", "B's launch loads")
+    if f"Player{pilot.name}" not in (refused or ""):
+        faults.append(f"the launch pad could be upgraded while B's launch loads, or A does not read why not: {refused}")
+    pilot.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+    wait("the rocket is on the ground", 60, lambda: not active(pilot)["packed"], pilot)
+    rocket, parts = active(pilot)["id"], active(pilot)["parts"]
+    rocket_stands(rocket, parts, "after the launch", 10)
+    print(f"     levels {levels('LaunchPad')}", flush=True)
+    walk_from_space_center([upgrader])
+    time.sleep(8)
+    rocket_stands(rocket, parts, "A comes to look", 5)
+    upgrader.send("rate", 4)
+    wait("B is asked to warp", 10, lambda: pilot.send("clock")["state"] == "Proposed", pilot)
+    pilot.send("rate", 1)
+    wait("both warp", 10, lambda: all(game.send("clock")["state"] == "Warping" for game in games), pilot)
+    time.sleep(1)
+    upgrader.send("rate", 0)
+    rocket_stands(rocket, parts, "after a warp", 12)
+    to_space_center(pilot)
+    time.sleep(3)
+    print(f"     levels {levels('LaunchPad')}", flush=True)
+    fly(pilot, rocket)
+    rocket_stands(rocket, parts, "B left and came back", 10)
+    fresh()
+    if upgrade("LaunchPad", "the rocket is gone"):
+        faults.append("the launch pad cannot be upgraded without a rocket on it")
+    launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad")
+    rocket_stands(active(pilot)["id"], active(pilot)["parts"], "the next launch", 5)
+    if faults:
+        raise AssertionError("; ".join(faults))
+
+
+def goback_before_upgrade(games):
+    """B's rocket stands on the launch pad at a restore point. When it is gone, A upgrades the launch pad and B launches another rocket. The host
+    goes back: the launch pad has its old level for both, and the first rocket stands on it in one piece. Needs --preset
+    sharedbase."""
+    upgrader, pilot = games
+    server.command(f"/setagencyfunds {upgrader.send('agency')['id']} 5000000")
+    launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad")
+    rocket = active(pilot)
+    time.sleep(3)
+    server.command("/savepoint before the upgrade", "Restore point before the upgrade saved")
+    for game in games:
+        to_space_center(game)
+    server.clear()
+    time.sleep(4)
+    if refused := upgrader.send("upgrade", "LaunchPad"):
+        raise AssertionError(f"no upgrade: {refused}")
+    time.sleep(2)
+    launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad")
+    higher = active(pilot)["alt"]
+    server.command("/goback before the upgrade", "All systems up and running")
+    come_back(games)
+    levels = [game.send("levelof", "LaunchPad") for game in games]
+    fly(pilot, rocket["id"])
+    time.sleep(5)
+    walk_from_space_center([upgrader])
+    time.sleep(8)
+    now = [vessels(game).get(rocket["id"]) for game in games]
+    print(f"     the rocket stood at {rocket['alt']:.1f} m, the one on the upgraded launch pad at {higher:.1f} m. Back again: levels {levels}, "
+          f"{[(round(v['alt'], 1), v['parts'], v['situation']) if v else 'gone' for v in now]}", flush=True)
+    if any(level["shown"] or level["stored"] for level in levels) or any(not v or v["parts"] != rocket["parts"] or abs(v["alt"] - rocket["alt"]) > 0.5 for v in now):
+        raise AssertionError("the rocket does not stand on the launch pad of the restore point")
+
+
+def warp_on_the_ground(games):
+    """Two rockets stand on the launch pad and the runway while their players warp for a short time, with fast and with slow pictures, and one of the
+    games hangs for some seconds at the beginning, in the middle or at the end. Both rockets stay where they stand, for both players."""
+    first, second = games
+    meters = math.pi / 180 * 600000
+
+    def on_the_ground():
+        launch(first, "VAB/Jumping Flea.craft", "Runway")
+        launch(second, "VAB/Jumping Flea.craft", "LaunchPad")
+        time.sleep(5)
+        second.shot("ground", whole_screen=True)  # the first whole frame, and the launch pad must not sink in it
+        return [active(game)["id"] for game in games], [vessels(game) for game in games]
+
+    def moved(now, start):
+        """Meters along the ground and upwards"""
+        return round(math.hypot(now["lat"] - start["lat"], now["lon"] - start["lon"]) * meters), round(now["alt"] - start["alt"])
+
+    rockets, before = on_the_ground()
+    wrong = []
+    cases = [("fast pictures", 0, None), ("slow pictures", 40, None)] + [(when, 0, game) for when in ("beginning", "middle", "end") for game in games]
+    for case, milliseconds, hangs in cases:
+        other = first if hangs is second else second
+        for game in games:
+            game.send("slow", milliseconds)
+        first.send("rate", 4)
+        wait("B is asked to warp", 10, lambda: second.send("clock")["state"] == "Proposed", second)
+        second.send("rate", 1)
+        if case == "beginning":
+            hangs.send("hang", 6)
+        wait("the warp begins", 10, lambda: other.send("clock")["state"] == "Warping", other)
+        time.sleep(0.75)
+        if case == "middle":
+            hangs.send("hang", 6)
+        time.sleep(0.75)
+        other.send("rate", 0)
+        if case == "end":
+            hangs.send("hang", 6)
+        far = {}
+        until = time.time() + 12
+        while time.time() < until:
+            for game, start in zip(games, before):
+                for rocket, name in zip(rockets, ("A's rocket", "B's rocket")):
+                    if rocket in (there := vessels(game)):
+                        far.setdefault(f"{name} for {game.name}", set()).add(moved(there[rocket], start[rocket]))
+        for game in games:
+            game.send("slow", 0)
+        worst = {who: max(places, key=lambda place: max(map(abs, place))) for who, places in far.items()}
+        print(f"     {case}{f', {hangs.name} hangs' if hangs else ''}: meters along the ground and upwards {worst}, rate {[game.send('clock')['rate'] for game in games]}", flush=True)
+        if len(worst) < 4 or any(abs(place) > 2 for pair in worst.values() for place in pair):
+            wrong.append((case, hangs and hangs.name, worst))
+            rockets, before = on_the_ground()
+    if wrong:
+        raise AssertionError(f"rockets moved while they warped on the ground: {wrong}")
+
+
 @in_new_universe
 def launch_together(games):
     """A and B click on launch at the same moment, and KSP gives both the same kerbal. One of them gets another kerbal. When only one is left at
@@ -9792,9 +9989,10 @@ SCENARIOS = {f.__name__: f for f in (
     stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, start_parts, career_lasts, random_play,
     random_three, random_career, kk_ground, kk_base, kk_parked, kk_pad_in_use, kk_missing, kk_career, kk_own_base, kk_edited,
     typing_and_clicks, other_mods, speed_alone, speed_station, speed_ground, speed_three, speed_hundred, speed_voice, speed_windows, garbage,
-    ladder_end,
-    fly_along, fly_along_home, come_aboard, three_fly_along, fly_along_apart, build_and_fly, fly_along_waits, fly_along_left, three_watch,
-    ready_numbers, ready_cubes, ready_fall, ready_hop, ready_try, ready_lift, ready_lift_far, first_walk, first_missions, first_mistakes, first_orbit, first_station, first_mun, first_mun_landing, mission_pages)}
+    ladder_end, fly_along, fly_along_home, come_aboard, three_fly_along, fly_along_apart, build_and_fly, fly_along_waits,
+    fly_along_left, three_watch, warp_on_the_ground, upgrade_under_rocket, goback_before_upgrade,
+     ready_numbers, ready_cubes, ready_fall, ready_hop, ready_try, ready_lift, ready_lift_far, first_walk, first_missions, first_mistakes, first_orbit, first_station, first_mun, first_mun_landing,
+     mission_pages)}
 
 
 def scenario(name):
