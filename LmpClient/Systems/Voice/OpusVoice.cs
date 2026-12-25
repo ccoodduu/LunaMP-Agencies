@@ -3,6 +3,7 @@ using Concentus.Enums;
 using Concentus.Structs;
 using LmpCommon.Voice;
 using System;
+using System.Runtime.CompilerServices;
 
 namespace LmpClient.Systems.Voice
 {
@@ -76,10 +77,23 @@ namespace LmpClient.Systems.Voice
 
     /// <summary>
     /// Concentus needs 70 KB of arrays to encode a frame, 50 times a second. The changed one that we have asks here for them, see tools/concentus.
+    /// KSP loads only one library of each name. When another mod brings the original one, voice works all the same and makes its arrays itself.
     /// </summary>
     internal static class OpusArrays
     {
         public static void Lend()
+        {
+            try
+            {
+                LendToScratch();
+            }
+            catch (TypeLoadException)
+            {
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)] // a missing type is found when the method that names it is compiled
+        private static void LendToScratch()
         {
             Scratch.Byte = ScratchArrays.New<byte>;
             Scratch.SByte = ScratchArrays.New<sbyte>;

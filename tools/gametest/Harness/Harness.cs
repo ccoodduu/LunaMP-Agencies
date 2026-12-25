@@ -96,6 +96,7 @@ namespace LmpTestHarness
             _verbs["approach"] = VesselCommands.Approach;
             _verbs["undock"] = VesselCommands.Undock;
             _verbs["retreat"] = VesselCommands.Retreat;
+            _verbs["ahead"] = VesselCommands.Ahead;
             _verbs["sink"] = VesselCommands.Sink;
             _verbs["crash"] = VesselCommands.Crash;
             _verbs["distance"] = VesselCommands.Distance;
@@ -110,7 +111,7 @@ namespace LmpTestHarness
             _verbs["arm"] = _ => ClawCommands.Arm();
             _verbs["lineupclaw"] = ClawCommands.LineUp;
             _verbs["grab"] = ClawCommands.Grab;
-            _verbs["release"] = _ => ClawCommands.Release();
+            _verbs["release"] = ClawCommands.Release;
             _verbs["transfer"] = VesselCommands.Transfer;
             _verbs["fly"] = VesselCommands.Fly;
             _verbs["toggle"] = VesselCommands.Toggle;
@@ -235,6 +236,7 @@ namespace LmpTestHarness
             _verbs["shot"] = Shot;
             _verbs["screen"] = Screenshot;
             _verbs["world"] = _ => PlayCommands.World();
+            _verbs["leavewithnews"] = _ => PlayCommands.LeaveWithNews();
             _verbs["beginstrategy"] = _ => PlayCommands.BeginStrategy();
             _verbs["experimentalpart"] = PlayCommands.ExperimentalPart;
             _verbs["keepcrew"] = a => { PlayCommands.CrewIsNotSentHome = bool.Parse(a[0]); return null; };
@@ -338,6 +340,7 @@ namespace LmpTestHarness
                 ["name"] = vessel.vesselName,
                 ["type"] = vessel.vesselType.ToString(),
                 ["active"] = vessel == FlightGlobals.ActiveVessel,
+                ["dead"] = vessel.state == Vessel.State.DEAD, // KSP keeps the active one until the scene ends
                 ["loaded"] = vessel.loaded,
                 ["packed"] = vessel.packed,
                 ["parachutes"] = vessel.loaded ? vessel.FindPartModulesImplementing<ModuleParachute>().Select(VesselCommands.ParachuteState).ToList() : null,
@@ -395,7 +398,7 @@ namespace LmpTestHarness
         /// <summary>
         /// Saves like KSP's buttons do. The next scene loads the saved game, so without it old vessels come back.
         /// </summary>
-        private static object LoadScene(string[] args)
+        internal static object LoadScene(string[] args)
         {
             Held.Clear(); // KSP takes a kerbal aboard when the key is let go, and would do so with the next one
             if (HighLogic.LoadedSceneIsFlight) AccessTools.Method(typeof(FlightGlobals), "ClearpersistentIdDictionaries").Invoke(null, null);

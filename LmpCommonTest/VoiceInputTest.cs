@@ -123,6 +123,14 @@ namespace LmpCommonTest
             Assert.AreEqual(1, _tape.Ends);
         }
 
+        [TestMethod]
+        public void TheMicrophoneIsClosedWhenTheRecorderCannotStart()
+        {
+            _input = new VoiceInput(_microphone, _ => throw new InvalidOperationException(), _log.Add);
+            Assert.ThrowsException<InvalidOperationException>(() => Frame(1));
+            Assert.IsFalse(_microphone.IsOpen);
+        }
+
         /// <summary>
         /// The game stands still while it loads something, and the player presses the key before it goes on.
         /// </summary>

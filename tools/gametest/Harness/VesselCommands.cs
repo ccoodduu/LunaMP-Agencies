@@ -178,6 +178,19 @@ namespace LmpTestHarness
         }
 
         /// <summary>
+        /// Puts the active vessel so many meters in front of another one on its orbit, at the same speed.
+        /// </summary>
+        public static object Ahead(string[] args)
+        {
+            var vessel = FlightGlobals.ActiveVessel;
+            var other = Find(args[0]);
+            if (vessel.packed || other.packed) throw new InvalidOperationException("A vessel is still packed");
+            vessel.SetPosition(vessel.transform.position + Middle(other) + (Vector3)other.obt_velocity.normalized * (float)Number(args[1]) - Middle(vessel));
+            SetVelocity(vessel, other.rootPart.Rigidbody.velocity);
+            return null;
+        }
+
+        /// <summary>
         /// Lifts the active vessel by the given meters and lets it sink on its parachutes, open from the start.
         /// </summary>
         public static object Sink(string[] args)
@@ -384,6 +397,6 @@ namespace LmpTestHarness
             }
         }
 
-        private static double Number(string text) => double.Parse(text, CultureInfo.InvariantCulture);
+        internal static double Number(string text) => double.Parse(text, CultureInfo.InvariantCulture);
     }
 }
