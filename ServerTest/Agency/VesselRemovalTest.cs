@@ -89,6 +89,56 @@ namespace ServerTest.Agency
             return id;
         }
 
+        /// <summary>
+        /// A rocket breaks up, and one piece explodes before its definition was sent. While the server waits for that it stores nothing
+        /// about the rest of the rocket.
+        /// </summary>
+        [TestMethod]
+        public void APieceThatIsDestroyedBeforeItCameHoldsBackNothing()
+        {
+            using (var fixture = new AgencyEconomyTest.Fixture())
+            {
+                var rocket = LaunchWithDebris(fixture, 4501, 4502, out _, out _);
+                var piece = SplitOff(fixture, rocket, 4501);
+                Assert.IsFalse(IsStored(rocket), "Precondition: the server waits for the piece.");
+
+                RemoveAsClient(fixture.Client, piece, true);
+
+                Assert.IsTrue(IsStored(rocket));
+            }
+        }
+
+        [TestMethod]
+        public void APieceThatNeverComesDoesNotHoldBackTheRestForEver()
+        {
+            var patience = AgencyVesselMap.PatienceForPieces;
+            AgencyVesselMap.PatienceForPieces = TimeSpan.FromMilliseconds(200);
+            try
+            {
+                using (var fixture = new AgencyEconomyTest.Fixture())
+                {
+                    var rocket = LaunchWithDebris(fixture, 4511, 4512, out _, out _);
+                    SplitOff(fixture, rocket, 4511);
+                    Assert.IsFalse(IsStored(rocket), "Precondition: the server waits for the piece.");
+
+                    Assert.IsTrue(global::System.Threading.SpinWait.SpinUntil(() => IsStored(rocket), TimeSpan.FromSeconds(10)));
+                }
+            }
+            finally
+            {
+                AgencyVesselMap.PatienceForPieces = patience;
+            }
+        }
+
+        private static bool IsStored(Guid vessel) => AgencyVesselMap.CanApplyEpoch(vessel, AgencyVesselMap.CaptureEpoch());
+
+        private static Guid SplitOff(AgencyEconomyTest.Fixture fixture, Guid parent, uint part)
+        {
+            var piece = Guid.NewGuid();
+            Assert.IsTrue(AgencyVesselMap.RestoreSplit(parent, piece, 0, part, null, fixture.Client.UniqueIdentifier, fixture.Client.ConnectionTime.Ticks));
+            return piece;
+        }
+
         [DataTestMethod]
         [DataRow("dekessler")]
         [DataRow("nuke")]

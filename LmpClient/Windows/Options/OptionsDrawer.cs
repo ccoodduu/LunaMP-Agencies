@@ -7,6 +7,7 @@ using LmpClient.Systems.PlayerColorSys;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.Warp;
 using LmpClient.Utilities;
+using LmpClient.Windows.Report;
 using LmpClient.Windows.Status;
 using LmpClient.Windows.Steam;
 using LmpClient.Windows.Voice;
@@ -85,6 +86,7 @@ namespace LmpClient.Windows.Options
             VoiceWindow.Singleton.Display = GUILayout.Toggle(VoiceWindow.Singleton.Display, LocalizationContainer.VoiceText.Button, ToggleButtonStyle);
             DrawNetworkSettings();
             DrawHostSettings();
+            ReportWindow.DrawOptions();
             var verboseDiagnostics = GUILayout.Toggle(SettingsSystem.CurrentSettings.VerboseDiagnostics, LocalizationContainer.OptionsWindowText.VerboseDiagnostics);
             if (verboseDiagnostics != SettingsSystem.CurrentSettings.VerboseDiagnostics)
             {

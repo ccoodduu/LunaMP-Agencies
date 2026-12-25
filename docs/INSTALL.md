@@ -28,6 +28,25 @@ Your own savegames are not touched. The shared game is in `saves/LunaMultiplayer
 When there is a new version, a window in the main menu offers it. *Update on exit* downloads it, and it is installed when you close KSP.
 Everybody in the group needs the same version. If the server has another one, it does not let you in, and you read which one it wants.
 
+## When something goes wrong
+
+Press **F8**, write what happened, and press *Make the report*. You can play on meanwhile. You get one file, in the folder `LunaMultiplayer-reports` in your
+KSP folder, with the logs of all games and of the server. Send that file to whoever looks for the fault; nothing is sent by itself. When no window opens any
+more, hold F8 for two seconds instead. *Report a problem* in LMP's window and in the options does the same as F8.
+
+If KSP crashed, start it again. It offers to make a report of what happened: best when you are back on the server, so that the logs of the others are in it.
+
+The reports stay in that folder until you delete them.
+
+**What your game adds when somebody else makes a report:** the end of its log and of the log of the session before, also when you played alone then, your mods,
+LMP's settings, what you were doing, and a picture of KSP's screen without LMP's windows. A message tells you every time, and a line in the chat stays. Your
+game looks for passwords, internet addresses, Steam ids, e-mail addresses and user names in paths, and takes them out before anything leaves your computer. Nobody
+can promise that it finds everything, so look into the zip before you give it to somebody you do not know. This is on unless you turn it off: untick *Add my log
+and a picture of my screen to the reports of others* in the options. With *Leave the chat out of reports, for everybody until the server restarts* no report contains what was written in
+the chat. What you write only to your agency is never in one.
+
+The host can also type `/report what went wrong` in the window of the server. That file is in the folder `Reports` of the server.
+
 ## The host, from the game
 
 The easy way, on Windows. The server starts and ends with your game.

@@ -85,6 +85,15 @@ namespace LmpClient.Systems.Chat
                 SettingsSystem.ServerSettings.ConsoleIdentifier + ": " + text));
         }
 
+        /// <summary>
+        /// Something that this game tells its own player, to read it again. Only from the Unity thread.
+        /// </summary>
+        public void Note(string text)
+        {
+            NewMessageReceived = true;
+            ChatMessages.Enqueue(new Tuple<string, string, string>(SettingsSystem.ServerSettings.ConsoleIdentifier, text, text));
+        }
+
         public void PmMessageServer(string message)
         {
             MessageSender.SendChatMsg(message, false);

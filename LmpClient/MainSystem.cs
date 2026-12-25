@@ -19,6 +19,7 @@ using LmpClient.Systems.Markers;
 using LmpClient.Systems.Mod;
 using LmpClient.Systems.ModApi;
 using LmpClient.Systems.Network;
+using LmpClient.Systems.Report;
 using LmpClient.Systems.Scenario;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.Steam;
@@ -83,6 +84,11 @@ namespace LmpClient
         public bool ForceQuit { get; set; }
         public bool StartGame { get; set; }
         public bool Enabled { get; set; } = true;
+
+        /// <summary>
+        /// Not when LMP does not fit this KSP. Then nothing of it runs.
+        /// </summary>
+        private bool _awakened;
 
         private static int _mainThreadId;
         /// <summary>
@@ -164,6 +170,7 @@ namespace LmpClient
             //interesting as one with it enabled — both surface as a gap in the
             //HEARTBEAT timestamp sequence in KSP.log.
             EmitHeartbeatIfDue();
+            if (_awakened) ReportSystem.Singleton.EveryFrame();
 
             if (!Enabled) return;
 
@@ -262,12 +269,25 @@ namespace LmpClient
 
         public void OnApplicationQuit()
         {
-            OnExit();
+            Exit();
         }
 
         public void OnDestroy()
         {
-            OnExit();
+            Exit();
+        }
+
+        private void Exit()
+        {
+            try
+            {
+                OnExit();
+            }
+            finally
+            {
+                // Otherwise the next start takes this one for a crash.
+                GameLog.EndsWell();
+            }
         }
 
         public void Start()
@@ -308,6 +328,7 @@ namespace LmpClient
             //We are sure that we are in the unity thread as Awake() should only be called in a unity thread.
             _mainThreadId = Thread.CurrentThread.ManagedThreadId;
 
+            GameLog.Begin();
             LunaLog.Log($"[LMP]: LMP {LmpVersioning.CurrentVersion} Starting at: {KspPath}");
             LunaLog.Log($"[LMP]: Process ID: {CommonUtil.ProcessId}");
 
@@ -331,6 +352,7 @@ namespace LmpClient
             ModSystem.Singleton.BuildDllFileList();
 
             LunaLog.Log("[LMP]: LMP Finished awakening");
+            _awakened = true;
 
             //Trigger a reset!
             NetworkState = ClientState.Disconnected;
@@ -364,13 +386,22 @@ namespace LmpClient
             //Admin window: 6723
             //Update window: 6724
             //Vessels window: 6725
+            //Report window: 6744
 
             if (StyleLibrary.DefaultSkin == null)
                 StyleLibrary.DefaultSkin = GUI.skin;
 
-            PlayerNameTags.Draw();
-            VoiceSign.Draw();
-            MarkerLabels.Draw();
+            if (ReportPicture.IsBeingTaken)
+            {
+                GUI.color = Color.clear;
+            }
+            else
+            {
+                PlayerNameTags.Draw();
+                VoiceSign.Draw();
+                MarkerLabels.Draw();
+            }
+
             WindowsHandler.OnGui();
         }
 

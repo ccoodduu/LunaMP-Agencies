@@ -3,6 +3,7 @@ using LmpClient.Localization;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.KerbalSys;
 using LmpClient.Systems.Lock;
+using LmpClient.Systems.Quicksave;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.VesselUtilities;
 using System;
@@ -133,9 +134,12 @@ namespace LmpClient.Systems.KscWalk
                 KerbalSystem.Singleton.MessageSender.SendKerbal(vessel.GetVesselCrew().FirstOrDefault());
         }
 
+        /// <summary>
+        /// Not from a player who only comes through the space center on the way back into an earlier universe.
+        /// </summary>
         private static void TakeRoverAway()
         {
-            if (HighLogic.LoadedScene == GameScenes.SPACECENTER) KscRover.TakeAwayIfUnused();
+            if (HighLogic.LoadedScene == GameScenes.SPACECENTER && !QuicksaveSystem.Singleton.Homecoming.UnderWay) KscRover.TakeAwayIfUnused();
         }
 
         private static bool IsUsedByOther(string kerbal) => LockSystem.LockQuery.KerbalLockExists(kerbal) &&

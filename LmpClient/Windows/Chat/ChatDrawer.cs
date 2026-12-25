@@ -5,6 +5,7 @@ using LmpClient.Systems.Agency;
 using LmpClient.Systems.PlayerColorSys;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Windows.Agency;
+using LmpCommon.Message.Data.Chat;
 using LmpCommon.Message.Types;
 using UnityEngine;
 
@@ -109,6 +110,7 @@ namespace LmpClient.Windows.Chat
                 _chatInputText = TextInput.Area(_chatInputText);
             }
 
+            if (_chatInputText.Length > ChatMsgData.LongestText) _chatInputText = _chatInputText.Substring(0, ChatMsgData.LongestText);
             GUILayout.EndHorizontal();
         }
     }

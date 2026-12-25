@@ -64,3 +64,5 @@ it has passed, and note the result in STATUS.md.
     the space center, and is whole afterwards.
 27. **Fly along.** One player builds a rocket with two seats and presses *Invite aboard*. The other one comes from the tracking station, then from an own flight, then on foot. Is it
     always clear what happens and why, also when the answer is no? Are the buttons where one looks for them?
+28. **A report.** On two PCs press F8 in a flight, and look at the opened folder, both pictures and one of the logs: is anything private left? End KSP in the Task Manager and
+    start it again: it offers a report, and the one made on the server has both logs.

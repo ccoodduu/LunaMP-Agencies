@@ -124,13 +124,13 @@ namespace LmpClient.Network
 
                         if (client.ConnectionStatus == NetConnectionStatus.Connected)
                         {
-                            LunaLog.Log($"[LMP]: Connected to {endpoint.Address}:{endpoint.Port}");
+                            LunaLog.Log($"[LMP]: Connected to {endpoint}");
                             MainSystem.NetworkState = ClientState.Connected;
                             break;
                         }
                         else
                         {
-                            LunaLog.Log($"[LMP]: Initial connection timeout to {endpoint.Address}:{endpoint.Port}");
+                            LunaLog.Log($"[LMP]: Initial connection timeout to {endpoint}");
                             client.Disconnect(ConnectionProblems.NoAnswer);
                         }
                     }

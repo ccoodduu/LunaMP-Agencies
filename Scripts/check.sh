@@ -34,6 +34,7 @@ failed=0
 run LmpClient dotnet build LmpClient/LmpClient.csproj -c Release -v q -nologo \
     -p:SkipKspRuntime=$skip_runtime "-p:TargetFrameworkRootPath=$frameworks" || failed=1
 files=$(for project in "${projects[@]}"; do printf '%s;' "$PWD/$project/$project.csproj"; done)
+run tools python3 tools/test_report.py || failed=1
 run Tests.build dotnet build Scripts/tests.proj -v q -nologo "-p:TestProjects=\"$files\"" || failed=1
 [ $failed -eq 0 ] || exit 1
 

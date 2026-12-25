@@ -144,6 +144,7 @@ namespace LmpTestHarness
             _verbs["freeiva"] = FreeIvaCommands.Run;
             _verbs["researchall"] = _ => { ResearchAndDevelopment.Instance.CheatTechnology(); return null; };
             _verbs["losepart"] = AtOnceCommands.LosePart;
+            _verbs["breakup"] = AtOnceCommands.BreakUp;
             _verbs["explodeandsave"] = AtOnceCommands.ExplodeAndSave;
             _verbs["standupandsitdown"] = AtOnceCommands.StandUpAndSitDown;
             _verbs["walkas"] = AtOnceCommands.WalkAs;
@@ -246,6 +247,7 @@ namespace LmpTestHarness
             _verbs["godoor"] = BuildingCommands.GoToDoor;
             _verbs["doors"] = BuildingCommands.Doors;
             _verbs["update"] = UpdateCommands.Run;
+            _verbs["report"] = ReportCommands.Run;
 #endif
 #if VOICE
             _verbs["voice"] = VoiceCommands.Run;
@@ -313,6 +315,7 @@ namespace LmpTestHarness
 #if STEAM
             SteamCommands.StartFromEnvironment();
             HostCommands.Watch();
+            ReportCommands.Watch();
 #endif
             if (Time.unscaledTime < _nextPoll) return;
             _nextPoll = Time.unscaledTime + 0.1f;
@@ -698,7 +701,7 @@ namespace LmpTestHarness
         /// <summary>
         /// Opens or closes one of LMP's windows, named without "LmpClient.Windows".
         /// </summary>
-        private static object OpenWindow(string[] args)
+        public static object OpenWindow(string[] args)
         {
             var window = AccessTools.TypeByName("LmpClient.Windows." + args[0]);
             AccessTools.Property(window, "Display").SetValue(AccessTools.Property(window, "Singleton").GetValue(null, null), bool.Parse(args[1]), null);
@@ -737,12 +740,13 @@ namespace LmpTestHarness
             return null;
         }
 
+        internal static void HoldKey(KeyBinding key, float seconds) => Held[key] = (Time.frameCount + 1, Time.unscaledTime + seconds);
+
         private static object Hold(string[] args)
         {
             var field = typeof(GameSettings).GetField(args[0], BindingFlags.Public | BindingFlags.Static)
                         ?? throw new ArgumentException("No key binding named " + args[0]);
-            Held[(KeyBinding)field.GetValue(null)] =
-                (Time.frameCount + 1, Time.unscaledTime + float.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture));
+            HoldKey((KeyBinding)field.GetValue(null), float.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture));
             _lastHold = new Dictionary<string, object> { ["pitch"] = 0f, ["angle"] = 0f, ["locks"] = "" };
             return null;
         }

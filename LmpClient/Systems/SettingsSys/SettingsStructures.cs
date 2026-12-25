@@ -57,6 +57,10 @@ namespace LmpClient.Systems.SettingsSys
         public string VoiceMicrophone { get; set; } = "";
         public bool VoiceOnlyMyAgency { get; set; } = false;
         public List<VoicePlayer> VoicePlayers { get; set; } = new List<VoicePlayer>();
+        /// <summary>This game adds its log when another player reports a problem.</summary>
+        public bool ShareReports { get; set; } = true;
+        /// <summary>The chat is in the log of the server, so this counts for everybody.</summary>
+        public bool ReportsWithoutChat { get; set; } = false;
         public ServerFilters ServerFilters { get; set; } = new ServerFilters();
 
         /// <summary>

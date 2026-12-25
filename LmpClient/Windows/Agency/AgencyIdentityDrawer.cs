@@ -39,7 +39,7 @@ namespace LmpClient.Windows.Agency
                 var previous = GUI.color;
                 try
                 {
-                    GUI.color = style.Colour;
+                    GUI.color = style.Colour * previous;
                     GUILayout.Label(Texture2D.whiteTexture, GUILayout.Width(8), GUILayout.Height(20));
                 }
                 finally { GUI.color = previous; }
@@ -96,7 +96,7 @@ namespace LmpClient.Windows.Agency
                 identityColour.g = IdentitySlider(Text.Green, identityColour.g);
                 identityColour.b = IdentitySlider(Text.Blue, identityColour.b);
                 var previous = GUI.color;
-                try { GUI.color = identityColour; GUILayout.Label(Texture2D.whiteTexture, GUILayout.Width(64), GUILayout.Height(16)); }
+                try { GUI.color = identityColour * previous; GUILayout.Label(Texture2D.whiteTexture, GUILayout.Width(64), GUILayout.Height(16)); }
                 finally { GUI.color = previous; }
                 if (GUILayout.Button(Text.RandomColour)) identityColour = PlayerColorSystem.GenerateRandomColor();
             }

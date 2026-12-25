@@ -225,7 +225,7 @@ namespace LmpClient.Windows.MissionControl
         private static void Fill(Rect rect, Color color)
         {
             var before = GUI.color;
-            GUI.color = color;
+            GUI.color = color * before;
             GUI.DrawTexture(rect, Texture2D.whiteTexture);
             GUI.color = before;
         }

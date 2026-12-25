@@ -1,6 +1,7 @@
 using LmpCommon.Agency;
 using Newtonsoft.Json;
 using Server.Context;
+using Server.Log;
 using Server.System;
 using System;
 using System.Collections.Generic;
@@ -372,6 +373,12 @@ namespace Server.Agency
         public static bool HasPendingJournal { get { lock(TransactionGate) return _document.Journal!=null; } }
         public static long CaptureEpoch() { lock(TransactionGate) return _document.Revision; }
         public static bool CanApplyEpoch(Guid id,long epoch) { lock(TransactionGate) return (!AgencyEconomyStore.Enabled || AgencyEconomyStore.Ready) && (!(VesselOwnershipSystem.Enabled || AgencyEconomyStore.Enabled) || (Ready && !_document.Absorbed.Contains(id) && !_document.Deleted.ContainsKey(id) && !_document.PendingSplits.ContainsKey(id) && !IsSplitParent(id) && _document.Revision==epoch && !global::Server.System.VesselContext.RemovedVessels.ContainsKey(id))); }
+        /// <summary>
+        /// How long nothing is stored about a craft while the definition of a piece that split off has not come. It normally comes right after
+        /// the split, but never when the piece or the game that sends it is gone.
+        /// </summary>
+        internal static TimeSpan PatienceForPieces = TimeSpan.FromSeconds(30);
+
         public static bool IsSplitParent(Guid id) { lock(TransactionGate) return _document.PendingSplits.Values.Any(s => s.ParentId == id); }
         public static Guid PendingSplitParent(Guid id) { lock(TransactionGate) return _document.PendingSplits.TryGetValue(id, out var split) ? split.ParentId : Guid.Empty; }
         public static bool IsPendingSplit(Guid id) { lock(TransactionGate) return _document.PendingSplits.ContainsKey(id); }
@@ -385,6 +392,7 @@ namespace Server.Agency
                 if(next.PendingSplits.Count>=256) return false;
                 next.PendingSplits[child]=new PendingVesselSplit {ParentId=parent,Requester=requester,ConnectionTicks=connectionTicks,Root=root,Boundary=boundary,AllowedParts=PartIds(vessel),Constituents=next.Constituents.TryGetValue(parent,out var c)?c:new List<VesselConstituent>(),ParentOwnership=Get(parent)??new VesselOwnershipRecord {VesselId=parent}};
                 Commit(next);
+                Task.Delay(PatienceForPieces).ContinueWith(_ => GiveUpPiece(parent, child), TaskScheduler.Default);
                 return actualParts==null || ResolveSplit(child,actualParts);
             }
         }
@@ -397,6 +405,16 @@ namespace Server.Agency
         {
             if (string.IsNullOrEmpty(requester)) return;
             RemovePendingSplits(p => (!child.HasValue || p.Key == child.Value) && p.Value.Requester == requester && p.Value.ConnectionTicks == connectionTicks);
+        }
+
+        private static void GiveUpPiece(Guid parent, Guid child)
+        {
+            lock (TransactionGate)
+            {
+                if (PendingSplitParent(child) != parent) return;
+                LunaLog.Warning($"[Agency] The piece {child} of craft {parent} never came. What happens to the craft is stored again.");
+                RemovePendingSplits(p => p.Key == child);
+            }
         }
 
         public static void ClearPendingSplits()

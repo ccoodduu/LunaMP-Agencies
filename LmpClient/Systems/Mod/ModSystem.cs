@@ -120,6 +120,17 @@ namespace LmpClient.Systems.Mod
         public string GetInstalledVersion(string path) =>
             GetVersion(GetModFiles().First(file => string.Equals(GetPathInGameData(file), path, StringComparison.OrdinalIgnoreCase)));
 
+        /// <summary>
+        /// Everything in GameData, for a report. Mods without a plugin are only a name.
+        /// </summary>
+        public IEnumerable<string> ListMods()
+        {
+            foreach (var folder in Directory.GetDirectories(CommonUtil.CombinePaths(MainSystem.KspPath, "GameData"))) yield return Path.GetFileName(folder);
+            foreach (var plugin in GetModFiles())
+                yield return $"{GetPathInGameData(plugin)}, version {GetVersion(plugin)}, {(DllList.TryGetValue(GetRelativePath(plugin), out var sha) ? sha : "changed since the start")}";
+            yield return $"DLC: {string.Join(", ", (GetInstalledExpansions() ?? new List<string>()).ToArray())}";
+        }
+
         public void GenerateModControlFile(bool appendSha)
         {
             var modCtrlStructure = new ModControlStructure
