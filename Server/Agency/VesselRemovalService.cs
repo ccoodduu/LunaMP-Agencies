@@ -7,6 +7,7 @@ using Server.Context;
 using Server.Log;
 using Server.Server;
 using Server.System;
+using Server.System.Vessel;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -161,6 +162,7 @@ namespace Server.Agency
 
         private static void DeleteStored(Guid id)
         {
+            VesselDataUpdater.ForgetReceived(id);
             try { var file = Path.Combine(VesselStoreSystem.VesselsPath, id + VesselStoreSystem.VesselFileFormat); if (File.Exists(file)) File.Delete(file); }
             catch (Exception e) { LunaLog.Warning($"[Agency] Could not delete vessel file {id}: {e.Message}"); }
             finally { VesselStoreSystem.CurrentVessels.TryRemove(id, out _); }

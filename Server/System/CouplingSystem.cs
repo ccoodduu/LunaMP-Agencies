@@ -35,6 +35,11 @@ namespace Server.System
             /// The player sent the merged vessel, but it lacked another one that had docked just before
             /// </summary>
             public bool Refused;
+
+            /// <summary>
+            /// Something left the dominant vessel since then, so it can lack these parts
+            /// </summary>
+            public bool HasSplit;
         }
 
         // The merged vessel may still wait in a queue when the connection has ended.
@@ -65,11 +70,13 @@ namespace Server.System
 
         public static void Begin(ClientStructure client, VesselCoupleMsgData data)
         {
-            if (!VesselStoreSystem.CurrentVessels.TryGetValue(data.CoupledVesselId, out var weak)) return;
+            if (VesselContext.IsGone(data.CoupledVesselId)) return;
+            // A vessel that split off and docks again at once is not stored yet, and its definition can even come after this message.
             var begun = new Coupling
             {
                 Dominant = data.VesselId, Weak = data.CoupledVesselId, WeakPart = data.CoupledPartFlightId, Client = client, Since = DateTime.UtcNow,
-                WeakParts = new HashSet<uint>(AgencyVesselMap.PartIds(weak))
+                WeakParts = VesselStoreSystem.CurrentVessels.TryGetValue(data.CoupledVesselId, out var weak)
+                    ? new HashSet<uint>(AgencyVesselMap.PartIds(weak)) : new HashSet<uint> { data.CoupledPartFlightId }
             };
             // Both players can see the ports touch. The second message is about the same coupling, or a new try after a refusal.
             if (!Open.TryAdd(begun.Weak, begun))
@@ -107,7 +114,9 @@ namespace Server.System
         public static void VesselSplit(ClientStructure client, Guid vesselId, Guid newVesselId)
         {
             if (!VesselStoreSystem.VesselExists(newVesselId)) SplitOff[newVesselId] = client;
-            foreach (var coupling in Recent.Values.Where(c => c.Dominant == vesselId)) Recent.TryRemove(coupling.Weak, out _);
+            foreach (var coupling in Recent.Values.Where(c => c.Dominant == vesselId)) coupling.HasSplit = true;
+            Open.TryRemove(newVesselId, out _);
+            Recent.TryRemove(newVesselId, out _);
         }
 
         /// <summary>
@@ -126,7 +135,7 @@ namespace Server.System
         /// </summary>
         public static bool RefuseWithoutDocked(ClientStructure client, Guid vesselId, string vesselText)
         {
-            var couplings = Recent.Values.Where(c => c.Dominant == vesselId).ToArray();
+            var couplings = Recent.Values.Where(c => c.Dominant == vesselId && !c.HasSplit).ToArray();
             if (couplings.Length == 0) return false;
 
             uint[] parts;
@@ -189,6 +198,7 @@ namespace Server.System
         private static void Restore(Coupling coupling)
         {
             Recent.TryRemove(coupling.Weak, out _);
+            if (!VesselStoreSystem.VesselExists(coupling.Weak)) return;
             LunaLog.Warning($"{coupling.Client.PlayerName} docked {coupling.Weak} to {coupling.Dominant} but never sent the merged vessel. Both are separate again.");
             foreach (var client in ClientRetriever.GetAuthenticatedClients())
             {

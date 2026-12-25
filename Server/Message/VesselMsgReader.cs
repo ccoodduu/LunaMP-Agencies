@@ -195,10 +195,15 @@ namespace Server.Message
                 return;
             }
 
-            // The sender has not heard of the docking yet. The parts come with the other vessel.
-            if (CouplingSystem.IsWaiting(msgData.VesselId) || CouplingSystem.HasJustDocked(msgData.VesselId)) return;
-
             var vesselText = Encoding.UTF8.GetString(msgData.Data, 0, msgData.NumBytes);
+            // The sender has not heard of the docking yet. The parts come with the other vessel.
+            if (CouplingSystem.IsWaiting(msgData.VesselId) || CouplingSystem.HasJustDocked(msgData.VesselId))
+            {
+                // It split off just before. The server has nothing else to give back when the other vessel never comes.
+                if (!VesselStoreSystem.VesselExists(msgData.VesselId)) VesselDataUpdater.RawConfigNodeInsertOrUpdate(msgData.VesselId, vesselText, true);
+                return;
+            }
+
             if (BringsNothing(client, msgData.VesselId, vesselText))
             {
                 LunaLog.Debug($"Ignored a copy of vessel {msgData.VesselId} from {client.PlayerName}. It belongs to another player.");
