@@ -409,13 +409,13 @@ namespace LmpTestHarness
         }
 
         /// <summary>
-        /// Saves like KSP's buttons do. The next scene loads the saved game, so without it old vessels come back.
+        /// Saves like KSP's buttons do. The next scene loads the saved game, so without it old vessels come back, and kerbals are where they were.
         /// </summary>
         internal static object LoadScene(string[] args)
         {
             Held.Clear(); // KSP takes a kerbal aboard when the key is let go, and would do so with the next one
             if (HighLogic.LoadedSceneIsFlight) AccessTools.Method(typeof(FlightGlobals), "ClearpersistentIdDictionaries").Invoke(null, null);
-            if (HighLogic.LoadedSceneIsFlight || HighLogic.LoadedScene == GameScenes.SPACECENTER || HighLogic.LoadedScene == GameScenes.TRACKSTATION)
+            if (HighLogic.LoadedSceneIsGame)
             {
                 GamePersistence.SaveGame(HighLogic.CurrentGame.Updated(), "persistent", HighLogic.SaveFolder, SaveMode.OVERWRITE);
             }
