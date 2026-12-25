@@ -16,25 +16,32 @@ namespace LmpTestHarness
     {
         public static object Orbit(string[] args)
         {
-            var body = Planetarium.fetch.Home;
-            FlightGlobals.fetch.SetShipOrbit(FlightGlobals.Bodies.IndexOf(body), 0, body.Radius + Number(args[0]) * 1000, 0, 0, 0, 0, 0);
-            LmpClient.MainSystem.Singleton.StartCoroutine(LeaveTheGround(FlightGlobals.ActiveVessel));
+            var vessel = FlightGlobals.ActiveVessel;
+            var kilometers = Number(args[0]);
+            if (vessel.parts.Any(p => p.PermanentGroundContact) && vessel.parts.Any(p => p.GroundContact && !p.PermanentGroundContact))
+                LmpClient.MainSystem.Singleton.StartCoroutine(LeaveThePad(vessel, kilometers));
+            else
+                SetOrbit(kilometers);
             return null;
         }
 
         /// <summary>
-        /// With ReStock a rocket stands on its engines. In the first step after the jump they still touch the pad, and as long as KSP keeps the rocket on
-        /// rails it does not look again, so the rocket counts as landed in space.
+        /// With ReStock a rocket that hangs in launch clamps also stands on its engines. After the jump KSP still finds them on the pad for one step, and then
+        /// the rocket is "landed" in space as long as it is on rails. So it goes up a bit first.
         /// </summary>
-        private static IEnumerator LeaveTheGround(Vessel vessel)
+        private static IEnumerator LeaveThePad(Vessel vessel, double kilometers)
         {
-            while (vessel && vessel.packed)
-            {
-                foreach (var part in vessel.parts) part.GroundContact = part.PermanentGroundContact = false;
-                vessel.GroundContacts.Clear();
-                vessel.Landed = false;
-                yield return new WaitForFixedUpdate();
-            }
+            vessel.KillPermanentGroundContact();
+            vessel.SetPosition(vessel.transform.position + (Vector3)vessel.upAxis * 20);
+            SetVelocity(vessel, Vector3.zero);
+            for (var i = 0; i < 10; i++) yield return new WaitForFixedUpdate();
+            SetOrbit(kilometers);
+        }
+
+        private static void SetOrbit(double kilometers)
+        {
+            var body = Planetarium.fetch.Home;
+            FlightGlobals.fetch.SetShipOrbit(FlightGlobals.Bodies.IndexOf(body), 0, body.Radius + kilometers * 1000, 0, 0, 0, 0, 0);
         }
 
         /// <summary>
