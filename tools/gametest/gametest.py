@@ -7713,13 +7713,22 @@ def kk_missing(games):
 
 
 def kk_edited(games):
-    """A lifts a base by 8 m in the editor of Kerbal Konstructs. It is saved in the files of A, and B does not get it. A craft that A leaves
-    there comes down on the launch pad of B in one piece, as soon as B loads it again. Needs --mods KerbalKonstructs."""
+    """A changes a base in the editor of Kerbal Konstructs, and B does not get that. Needs --mods KerbalKonstructs."""
+    to_space_center(games[0])
+    height = games[0].send("kkraise", f"{KK_BASE} Base", 8)
+    try:
+        base_is_higher(games, height)
+    finally:  # it is saved, and the next scenario would find two different bases
+        to_space_center(games[0])
+        games[0].send("kkraise", f"{KK_BASE} Base", -8)
+
+
+def base_is_higher(games, height):
+    """A has lifted a base by 8 m in the editor of Kerbal Konstructs. It is saved in the files of A, and B does not get it. A craft that A leaves
+    there comes down on the launch pad of B in one piece, as soon as B loads it again."""
     editor, neighbour = games
     pad = f"{KK_BASE} LaunchPad"
-    to_space_center(editor)
     launch(neighbour, "VAB/Jumping Flea.craft", f"{KK_BASE} Runway")
-    height = editor.send("kkraise", f"{KK_BASE} Base", 8)
     saved = (editor.install / f"GameData/LunaMultiplayer/Bases/{KK_BASE}/Center.cfg").read_text()
     if abs(float(re.search(r"RadiusOffset = (\S+)", saved)[1]) - height) > 0.1:
         raise AssertionError(f"the editor did not save {height} m: {saved}")
