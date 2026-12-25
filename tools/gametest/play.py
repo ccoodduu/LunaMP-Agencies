@@ -76,6 +76,7 @@ class View:
         self.on_foot = self.flies and self.ship["type"] == "EVA"
         self.pilot = self.flies and not self.on_foot
         self.passenger = bool(own) and seen["spectating"]
+        self.sits_outside = bool(own) and "kerbalEVA" in " ".join((self.ship["seats"] or {}).values())  # and survives when the craft breaks
         aboard = seen["aboard"] or {}
         self.kerbal, self.others = aboard.get("own"), aboard.get("others", {})
         self.stands = bool(own) and self.ship["situation"] in STANDS
@@ -318,7 +319,7 @@ def sink(play, me, meters):
 
 @options(sink)
 def _(view, dice):
-    return (dice.choice((50, 150)),) if view.pilot and view.stands and "STOWED" in view.ship["parachutes"] else None
+    return (dice.choice((50, 150)),) if view.pilot and view.stands and "STOWED" in view.ship["parachutes"] and not view.sits_outside else None
 
 
 @move(2, upsets=lambda view, args: {view.own})
@@ -332,7 +333,7 @@ def crash(play, me):
 
 @options(crash)
 def _(view, dice):
-    return () if view.pilot and not view.others else None
+    return () if view.pilot and not view.others and not view.sits_outside else None
 
 
 @move(3)
@@ -650,8 +651,7 @@ def stand(play, me, name):
 
 @options(stand)
 def _(view, dice):
-    return (view.play.next_name(view.game),) if view.pilot and view.stands and view.ship["crew"] \
-        and "kerbalEVA" in " ".join(view.ship["seats"].values()) else None
+    return (view.play.next_name(view.game),) if view.pilot and view.stands and view.sits_outside else None
 
 
 @move(3)
