@@ -81,6 +81,19 @@ namespace LmpClient.Systems.Aboard
             SendMessage(answer);
         }
 
+        /// <param name="player">Who gets it. An invitation goes to all friends</param>
+        public void SendRide(RideKind kind, Guid vesselId, string player, string kerbal = null, string craft = null, RideRefusal refusal = RideRefusal.None, bool fromHome = false)
+        {
+            var ride = Create<AboardRideMsgData>(vesselId);
+            ride.Kind = kind;
+            ride.OtherPlayer = player ?? string.Empty;
+            ride.KerbalName = kerbal ?? string.Empty;
+            ride.CraftName = craft ?? string.Empty;
+            ride.Refusal = refusal;
+            ride.FromHome = fromHome;
+            SendMessage(ride);
+        }
+
         private static T Create<T>(Guid vesselId) where T : AboardBaseMsgData
         {
             var data = NetworkMain.CliMsgFactory.CreateNewMessageData<T>();

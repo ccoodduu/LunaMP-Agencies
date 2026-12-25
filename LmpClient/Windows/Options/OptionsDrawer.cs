@@ -176,6 +176,13 @@ namespace LmpClient.Windows.Options
                     SettingsSystem.SaveSettings();
                 }
 
+                var askBeforeBoarding = GUILayout.Toggle(SettingsSystem.CurrentSettings.AskBeforeBoarding, LocalizationContainer.FlyAlongText.AskMe);
+                if (askBeforeBoarding != SettingsSystem.CurrentSettings.AskBeforeBoarding)
+                {
+                    SettingsSystem.CurrentSettings.AskBeforeBoarding = askBeforeBoarding;
+                    SettingsSystem.SaveSettings();
+                }
+
                 SteamDrawer.DrawSetting();
             }
         }

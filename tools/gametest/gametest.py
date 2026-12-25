@@ -7420,6 +7420,456 @@ def while_in_vab(games):
     print("     what goes away while the flight is loading does not come back", flush=True)
 
 
+SHIP = "VAB/Kerbal X.craft"  # it has three seats
+
+
+def rides_until(game, what, timeout, condition):
+    """Waits until the game shows the expected state of coming aboard, and says what it shows when that does not happen."""
+    seen = {}
+
+    def as_expected():
+        seen.update(game.send("rides"))
+        return condition(seen)
+
+    try:
+        wait(f"{game.name}: {what}", timeout, as_expected, game)
+    except TimeoutError as error:
+        raise TimeoutError(f"{error}: {json.dumps(seen)}, {game.send('status')}") from None
+    return seen
+
+
+def reads(game, text, timeout=15):
+    rides_until(game, f"reads {text!r}", timeout, lambda s: any(text in said for said in s["said"]))
+    print(f"     {game.name} reads: {next(said for said in game.send('rides')['said'] if text in said)}", flush=True)
+
+
+def joins(friend, pilot, ship):
+    """The button beside the pilot."""
+    rides_until(friend, f"can fly along with {pilot.name}", 30, lambda s: s["flights"].get(f"Player{pilot.name}") == ship)
+    friend.send("flyalong", "join", f"Player{pilot.name}")
+
+
+def arrives_aboard(friend, ship):
+    friend.until("is aboard", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"] and s["spectating"])
+    if (there := active(friend))["id"] != ship:
+        raise AssertionError(f"{friend.name} is aboard {there}, not {ship}")
+
+
+def everybody_aboard(games, ship, crew, elsewhere=()):
+    """Every game shows the same crew with the same players, each player is one of them, and no other kerbal is away from home, except the given ones."""
+    seen = {}
+
+    def as_expected():
+        seen.update({game.name: game.send("aboard") for game in games})
+        own = {f"Player{name}": state["own"] for name, state in seen.items()}
+        return None not in own.values() and len(set(own.values())) == len(games) and \
+            all({c["player"]: k for k, c in state["crew"].items() if c["player"]} == own and len(state["crew"]) == crew and
+                all(c["inSeat"] for c in state["crew"].values()) for state in seen.values())
+
+    try:
+        wait("each player is a kerbal of the crew", 30, as_expected)
+    except TimeoutError as error:
+        raise TimeoutError(f"{error}: {json.dumps(seen)}") from None
+    aboard = {game.name: {k: (c["player"], c["part"]) for k, c in seen[game.name]["crew"].items()} for game in games}
+    if any(state != aboard[games[0].name] for state in aboard.values()):
+        raise AssertionError(f"the games show other seats: {aboard}")
+    kerbals_are(games, [*aboard[games[0].name], *elsewhere])
+    print(f"     aboard: { {k: player for k, (player, _) in aboard[games[0].name].items()} }", flush=True)
+    return {game.name: seen[game.name]["own"] for game in games}
+
+
+def leaves_ship(friend):
+    friend.send("flyalong", "leave")
+    friend.until("space center", 90, in_space_center)
+    time.sleep(2)
+
+
+def fly_along(games):
+    """B presses the button beside A, whose rocket stands on the pad with one kerbal: a second one gets in and is B. They launch together. B leaves in
+    orbit and comes back as the same kerbal. When every kerbal aboard is a player, B only watches."""
+    pilot, friend = games
+    with safety_bubble(games, 100):
+        launch(pilot, SHIP, "LaunchPad", 1)
+        ship = active(pilot)["id"]
+        to_space_center(friend)
+        for game in games:
+            game.send("window", True)
+        rides_until(friend, "can fly along", 30, lambda s: s["flights"])
+        in_both_languages(friend, "status_beside_pilot", "Status.StatusWindow", close=False)
+        friend.send("language", "load", "English")
+        joins(friend, pilot, ship)
+        arrives_aboard(friend, ship)
+        reads(friend, "You are aboard as")
+        who = everybody_aboard(games, ship, 2)
+        in_both_languages(friend, "status_passenger", "Status.StatusWindow", close=False)
+        friend.send("language", "load", "English")
+
+        pilot.send("control", "sas")
+        pilot.send("throttle", 1)
+        pilot.send("hold", "LAUNCH_STAGES", 0.1)
+        for game in games:
+            wait(f"{game.name} sees the launch", 60, lambda: see(game, ship)["alt"] > 1000, game)
+        heights = [round(see(game, ship)["alt"]) for game in games]
+        if (own := friend.send("aboard"))["own"] != who[friend.name] or not own["crew"][own["own"]]["inSeat"]:
+            raise AssertionError(f"{friend.name} did not stay {who[friend.name]}: {own}")
+        print(f"     {heights} m high, and both are aboard", flush=True)
+
+        pilot.send("throttle", 0)
+        pilot.send("orbit", 120)
+        wait("the ship is in orbit", 30, lambda: all(see(game, ship)["situation"] == "ORBITING" for game in games))
+        leaves_ship(friend)
+        kerbals_are(games, list(who.values()))
+        friend.send("scene", "TRACKSTATION")
+        friend.until("tracking station", 60, lambda s: s["scene"] == "TRACKSTATION" and s["sceneAge"] > 2)
+        joins(friend, pilot, ship)
+        arrives_aboard(friend, ship)
+        if everybody_aboard(games, ship, 2) != who:
+            raise AssertionError(f"not the same kerbals as before: {who}")
+        leaves_ship(friend)
+
+        launch(pilot, SHIP, "LaunchPad", 1)
+        alone = active(pilot)["id"]
+        pilot.send("orbit", 200)
+        wait("the second ship is in orbit", 30, lambda: active(pilot)["situation"] == "ORBITING" and not active(pilot)["packed"], pilot)
+        wait("B sees that it left", 20, lambda: friend.send("rides")["flights"].get(f"Player{pilot.name}") == alone, friend)
+        joins(friend, pilot, alone)
+        arrives_aboard(friend, alone)
+        reads(friend, "You only watch")
+        time.sleep(7)
+        for game in games:
+            if len((state := game.send("aboard"))["crew"]) != 1 or state["own"] and game is friend:
+                raise AssertionError(f"{friend.name} came aboard a ship in orbit: {state}")
+        leaves_ship(friend)
+
+
+def fly_along_home(games):
+    """B leaves an unfinished craft in the VAB, or the own kerbal on foot, for A's rocket on the pad, and gets out again before the launch. The craft and the
+    kerbals are where they were, and nobody is there twice."""
+    pilot, friend = games
+    with safety_bubble(games, 100):
+        launch(pilot, SHIP, "LaunchPad", 1)
+        ship, captain = active(pilot)["id"], active(pilot)["crew"]
+        in_the_vab(friend)
+        built = friend.send("build", "VAB/Jumping Flea.craft")
+        time.sleep(1)
+        joins(friend, pilot, ship)
+        asked = rides_until(friend, "is asked about the craft", 10, lambda s: s["questions"])["questions"]
+        print(f"     {friend.name} is asked: {asked}", flush=True)
+        friend.send("flyalong", "press", "Stay here")
+        time.sleep(3)
+        if friend.send("status")["scene"] != "EDITOR" or friend.send("rides")["with"]:
+            raise AssertionError(f"{friend.name} did not stay: {friend.send('rides')}")
+        joins(friend, pilot, ship)
+        friend.send("flyalong", "press", "Go")
+        arrives_aboard(friend, ship)
+        everybody_aboard(games, ship, 2)
+        leaves_ship(friend)
+        kerbals_are(games, captain)
+        if active(pilot)["crew"] != captain:
+            raise AssertionError(f"somebody is still aboard: {active(pilot)['crew']}")
+        friend.send("editor", "cached")
+        friend.until("editor", 90, lambda s: s["scene"] == "EDITOR")
+        wait("the craft is on the drawing board again", 20, lambda: friend.send("built") == built, friend)
+
+        walk = walk_from_space_center([friend])[friend.name]
+        rides_until(friend, "can fly along", 30, lambda s: s["flights"])
+        friend.send("flyalong", "join", f"Player{pilot.name}")  # at once: a click counts also while the scene settles
+        arrives_aboard(friend, ship)
+        who = everybody_aboard(games, ship, 2)
+        if who[friend.name] not in walk["crew"] or any(see(game, walk["id"]) for game in games):
+            raise AssertionError(f"{walk['crew']} walked, and {who} are aboard; outside: {[bool(see(g, walk['id'])) for g in games]}")
+        print(f"     {who[friend.name]} came from the ground, and is no longer outside", flush=True)
+        leaves_ship(friend)
+        kerbals_are(games, captain)
+
+
+def come_aboard(games):
+    """B builds a rocket and invites A, who says no, and then yes: A is aboard as soon as the rocket stands on the pad. B decides who comes along when B
+    wants to be asked. When B leaves meanwhile, A stays, or flies if A was already on the way."""
+    friend, pilot = games
+    name = {game: f"Player{game.name}" for game in games}
+    with safety_bubble(games, 100):
+        to_space_center(friend)
+        in_the_vab(pilot)
+        pilot.send("window", True)
+        in_both_languages(pilot, "status_builder", "Status.StatusWindow", close=False)
+        pilot.send("language", "load", "English")
+        pilot.send("build", "VAB/Jumping Flea.craft")
+        pilot.send("flyalong", "invite")
+        reads(pilot, "needs seats for two")
+        pilot.send("build", SHIP)
+        pilot.send("flyalong", "invite")
+        asked = rides_until(friend, "is invited", 10, lambda s: s["questions"])["questions"]
+        print(f"     {friend.name} is asked: {asked}", flush=True)
+        friend.send("flyalong", "press", "Not now")
+        reads(pilot, "does not come along")
+        rides_until(pilot, "can invite again", 10, lambda s: s["canInvite"])
+        pilot.send("flyalong", "invite")
+        rides_until(friend, "is invited again", 10, lambda s: s["questions"])
+        friend.send("flyalong", "press", "Come aboard")
+        reads(pilot, "comes along at the launch")
+        crew = pilot.send("launch", SHIP, "LaunchPad", 1)
+        pilot.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+        ship = active(pilot)["id"]
+        arrives_aboard(friend, ship)
+        everybody_aboard(games, ship, 2)
+        leaves_ship(friend)
+        kerbals_are(games, crew)
+
+        pilot.send("flyalong", "askme", "true")
+        try:
+            joins(friend, pilot, ship)
+            asked = rides_until(pilot, "is asked", 10, lambda s: s["questions"])["questions"]
+            print(f"     {pilot.name} is asked: {asked}", flush=True)
+            time.sleep(6)
+            pilot.send("flyalong", "press", "Not now")
+            reads(friend, "takes nobody along")
+            joins(friend, pilot, ship)
+            rides_until(pilot, "is asked again", 10, lambda s: s["questions"])
+            pilot.send("flyalong", "press", "Take along")
+            arrives_aboard(friend, ship)
+            everybody_aboard(games, ship, 2)
+            leaves_ship(friend)
+            kerbals_are(games, crew)
+
+            joins(friend, pilot, ship)
+            rides_until(pilot, "is asked a third time", 10, lambda s: s["questions"])
+            to_space_center(pilot)
+            reads(friend, "does not fly any more")
+            if pilot.send("rides")["questions"] or friend.send("status")["scene"] != "SPACECENTER":
+                raise AssertionError(f"{pilot.send('rides')}, {friend.send('status')}")
+        finally:
+            pilot.send("flyalong", "askme", "false")
+
+        launch(pilot, SHIP, "LaunchPad", 1)
+        ship = active(pilot)["id"]
+        joins(friend, pilot, ship)
+        friend.until("loads the flight", 30, lambda s: s["scene"] != "SPACECENTER")
+        pilot.send("scene", "SPACECENTER")
+        friend.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+        wait(f"{friend.name} flies the ship that {pilot.name} left", 20, lambda: active(friend)["id"] == ship and active(friend)["control"] == name[friend], friend)
+        reads(friend, "You fly now")
+
+
+def build_and_fly(games):
+    """Both build one rocket together, and B wants to come along: B is aboard when A launches it, and the rocket is still on B's drawing board afterwards."""
+    pilot, friend = games
+    with safety_bubble(games, 100):
+        for game in games:
+            in_the_vab(game)
+        built = pilot.send("build", SHIP)
+        time.sleep(1)
+        pilot.send("shareopen")
+        wait("the craft can be joined", 10, lambda: friend.send("craft")["shared"], friend)
+        friend.send("sharejoin", f"Player{pilot.name}")
+        same_craft(games, f"{friend.name} builds along", built)
+        rides_until(friend, "can come along at the launch", 10, lambda s: f"Player{pilot.name}" in s["flights"])
+        friend.send("flyalong", "join", f"Player{pilot.name}")
+        reads(friend, "You come aboard as soon as")
+        reads(pilot, "comes along at the launch")
+        pilot.send("launch", SHIP, "LaunchPad", 1)
+        pilot.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+        is_asked(friend, "stands ready", "Come aboard")
+        arrives_aboard(friend, active(pilot)["id"])
+        everybody_aboard(games, active(pilot)["id"], 2)
+        leaves_ship(friend)
+        friend.send("editor", "cached")
+        friend.until("editor", 90, lambda s: s["scene"] == "EDITOR")
+        wait("the rocket is on the drawing board", 20, lambda: friend.send("built") == built, friend)
+
+
+def is_asked(game, text, answer):
+    asked = rides_until(game, f"is asked {text!r}", 30, lambda s: any(text in question for question in s["questions"]))["questions"]
+    print(f"     {game.name} is asked: {asked}", flush=True)
+    game.send("flyalong", "press", answer)
+
+
+def fly_along_waits(games):
+    """B wants to come along with A, who builds, and then does something else. Nobody is pulled out of an own flight: B is asked first, and does not wait any
+    longer after an own launch, or when A flies something that is in space already. From an own ship on the runway B comes aboard with one click."""
+    pilot, friend = games
+    name = f"Player{pilot.name}"
+    with safety_bubble(games, 100):
+        launch(pilot, SHIP, "LaunchPad", 1)
+        old = active(pilot)["id"]
+        pilot.send("orbit", 150)
+        wait("the old ship is in orbit", 30, lambda: active(pilot)["situation"] == "ORBITING" and not active(pilot)["packed"], pilot)
+        to_space_center(friend)
+
+        def waits():
+            in_the_vab(pilot)
+            rides_until(friend, "sees that A builds", 20, lambda s: s["flights"].get(name) == "00000000-0000-0000-0000-000000000000")
+            friend.send("flyalong", "join", name)
+            reads(pilot, "comes along at the launch")
+
+        waits()
+        to_tracking_station(pilot)
+        time.sleep(2)
+        pilot.send("fly", old)
+        pilot.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+        reads(friend, "is in flight already", 30)
+        time.sleep(5)
+        if friend.send("status")["scene"] != "SPACECENTER" or friend.send("rides")["with"]:
+            raise AssertionError(f"{friend.name} was pulled into the old ship: {friend.send('rides')}")
+
+        waits()
+        friend.send("launch", "VAB/Jumping Flea.craft", "Runway")
+        reads(pilot, "does not come along")  # only for five seconds, and the flight takes longer to load
+        friend.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
+        wait(f"{friend.name} has the vessel on the ground", 60, lambda: not active(friend)["packed"], friend)
+        own = active(friend)["id"]
+        launch(pilot, SHIP, "LaunchPad", 1)
+        ship = active(pilot)["id"]
+        time.sleep(8)
+        if active(friend)["id"] != own or friend.send("rides")["questions"]:
+            raise AssertionError(f"{friend.name} did not stay in the own ship: {friend.send('rides')}")
+        joins(friend, pilot, ship)
+        arrives_aboard(friend, ship)
+        everybody = [k for v in (own, ship) for k in see(pilot, v)["crew"]] + see(pilot, old)["crew"]
+        wait("each player is a kerbal of the ship", 20, lambda: len(active(pilot)["crew"]) == 2 and friend.send("aboard")["own"] in active(pilot)["crew"], friend)
+        kerbals_are(games, set(everybody) | set(active(pilot)["crew"]))
+        print(f"     {friend.name} came from the own ship on the runway", flush=True)
+        leaves_ship(friend)
+
+        launch(friend, "VAB/Jumping Flea.craft", "Runway")
+        own = active(friend)["id"]
+        waits()
+        launch(pilot, SHIP, "LaunchPad", 1)
+        is_asked(friend, "stands ready", "Not now")
+        reads(pilot, "does not come along")
+        time.sleep(3)
+        if active(friend)["id"] != own or friend.send("rides")["with"]:
+            raise AssertionError(f"{friend.name} did not stay in the own ship: {friend.send('rides')}")
+
+
+def fly_along_left(games):
+    """A's ship leaves the pad after B was promised a seat, and before the kerbal sits: B only watches, and the kerbal is at home. A plane that rolled and
+    stands at the space center again has left: when B gets out, the kerbal stays aboard with what it has done."""
+    pilot, friend = games
+    with safety_bubble(games, 100):
+        launch(pilot, SHIP, "LaunchPad", 1)
+        ship, captain = active(pilot)["id"], active(pilot)["crew"]
+        to_space_center(friend)
+        pilot.send("flyalong", "leavepad")
+        joins(friend, pilot, ship)
+        arrives_aboard(friend, ship)
+        reads(friend, "left before your kerbal had a seat", 30)
+        if active(pilot)["situation"] != "ORBITING" or active(pilot)["crew"] != captain or friend.send("aboard")["own"]:
+            raise AssertionError(f"{active(pilot)}, {friend.send('aboard')}")
+        kerbals_are(games, captain)
+        leaves_ship(friend)
+
+        launch(pilot, "SPH/Velociteze.craft", "Runway", 1)
+        plane = active(pilot)["id"]
+        joins(friend, pilot, plane)
+        arrives_aboard(friend, plane)
+        who = everybody_aboard(games, plane, 2, captain)
+        pilot.send("ignite")
+        wait("the plane rolls", 60, lambda: active(pilot)["srfSpeed"] > 4, pilot)
+        pilot.send("throttle", 0)
+        pilot.send("park")
+        wait("the plane stands", 90, lambda: active(pilot)["srfSpeed"] < 0.3, pilot)
+        time.sleep(2)
+        print(f"     the plane stands again: {active(pilot)['situation']}", flush=True)
+        leaves_ship(friend)
+        time.sleep(3)
+        kerbals_are(games, [*who.values(), *captain])
+        if sorted(active(pilot)["crew"]) != sorted(who.values()):
+            raise AssertionError(f"{who} were aboard, and now {active(pilot)['crew']}")
+        print(f"     {who[friend.name]} stays aboard", flush=True)
+
+
+@players(3)
+def three_watch(games):
+    """In orbit one kerbal is free, and C is promised it, but C's game loads slowly. B, who may only watch, is there first and does not take it."""
+    pilot, watcher, friend = games
+    launch(pilot, SHIP, "LaunchPad", 2)
+    ship = active(pilot)["id"]
+    pilot.send("orbit", 150)
+    wait("the ship is in orbit", 30, lambda: active(pilot)["situation"] == "ORBITING" and not active(pilot)["packed"], pilot)
+    for game in (watcher, friend):
+        to_space_center(game)
+        rides_until(game, "can fly along", 30, lambda s: s["flights"].get(f"Player{pilot.name}") == ship)
+    promised = next(k for k in active(pilot)["crew"] if k != pilot.send("aboard")["own"])
+    friend.send("flyalong", "late", 10)
+    friend.send("flyalong", "join", f"Player{pilot.name}")
+    reads(pilot, f"Player{friend.name} comes aboard as {promised}")
+    watcher.send("flyalong", "join", f"Player{pilot.name}")
+    arrives_aboard(watcher, ship)
+    reads(watcher, "You only watch")
+    first = watcher.send("aboard")["own"], friend.send("status", timeout=120)["scene"]
+    arrives_aboard(friend, ship)
+    wait("C is the promised kerbal", 20, lambda: friend.send("aboard")["own"] == promised, friend)
+    time.sleep(8)
+    if first[0] or watcher.send("aboard")["own"]:
+        raise AssertionError(f"{watcher.name} is {first}, then {watcher.send('aboard')['own']}")
+    print(f"     {friend.name} is {promised}, and {watcher.name} watches", flush=True)
+
+
+def fly_along_apart(games):
+    """Two agencies: B can watch the flight of A as from the tracking station, but is no kerbal, gets no invitation, and changes nothing aboard. Needs
+    --preset bases."""
+    pilot, friend = games
+    with safety_bubble(games, 100):
+        to_space_center(friend)
+        in_the_vab(pilot)
+        time.sleep(3)
+        if friend.send("rides")["flights"] or pilot.send("rides")["canInvite"]:
+            raise AssertionError(f"rivals can invite each other: {friend.send('rides')}, {pilot.send('rides')}")
+        launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad")  # a new agency has not researched more
+        ship, crew = active(pilot)["id"], active(pilot)["crew"]
+        joins(friend, pilot, ship)
+        arrives_aboard(friend, ship)
+        reads(friend, "You only watch")
+        time.sleep(7)
+        for game in games:
+            if active(game)["crew"] != crew:
+                raise AssertionError(f"the crew was {crew} and is {active(game)['crew']} for {game.name}")
+        if (own := friend.send("aboard")["own"]) or pilot.send("rides")["questions"]:
+            raise AssertionError(f"{friend.name} is {own}, and {pilot.name} is asked {pilot.send('rides')['questions']}")
+        leaves_ship(friend)
+
+        restart_server(games, AgencyHideCraft="true")
+        try:
+            launch(pilot, "VAB/Jumping Flea.craft", "LaunchPad")
+            seen = []
+            for place in ("overview", "VAB"):
+                if place == "VAB":
+                    in_the_vab(friend)
+                for _ in range(5):
+                    time.sleep(1)
+                    seen.append((place, friend.send("rides")["flights"]))
+            if any(flights for _, flights in seen):
+                raise AssertionError(f"{friend.name} sees a hidden flight: {seen}")
+            print("     a hidden flight has no button, in the overview and in the VAB", flush=True)
+        finally:
+            restart_server(games, AgencyHideCraft="false")
+
+
+@players(3)
+def three_fly_along(games):
+    """Two friends press the button at the same moment. One kerbal without a player is aboard, and one more seat is free: each gets one of them. Then
+    there is no seat for a third one, who only watches while the others launch."""
+    pilot, *friends = games
+    with safety_bubble(games, 100):
+        launch(pilot, SHIP, "LaunchPad", 2)
+        ship = active(pilot)["id"]
+        for friend in friends:
+            to_space_center(friend)
+        for friend in friends:
+            rides_until(friend, "can fly along", 30, lambda s: s["flights"].get(f"Player{pilot.name}") == ship)
+        for friend in friends:
+            friend.send("flyalong", "join", f"Player{pilot.name}")
+        for friend in friends:
+            arrives_aboard(friend, ship)
+        everybody_aboard(games, ship, 3)
+        for friend in friends:
+            leaves_ship(friend)
+        kerbals_are(games, active(pilot)["crew"])
+        if len(active(pilot)["crew"]) != 2:
+            raise AssertionError(f"one of three came for the flight only: {active(pilot)['crew']}")
+
+
 def picture(game, label, window, close=True, keep=True, **choices):
     """One window of LMP by itself in the language that is loaded, with the static fields of its class set before. Returns the texts that
     have no room."""
@@ -9175,7 +9625,8 @@ SCENARIOS = {f.__name__: f for f in (
     stolen_thread, languages, danish, danish_together, danish_agencies, launch_together, news_of_crew, start_parts, career_lasts, random_play,
     random_three, random_career, kk_ground, kk_base, kk_parked, kk_pad_in_use, kk_missing, kk_career, kk_own_base, kk_edited,
     typing_and_clicks, other_mods, speed_alone, speed_station, speed_ground, speed_three, speed_hundred, speed_voice, speed_windows, garbage,
-    ladder_end, report, report_without_the_other, report_while_typing)}
+    ladder_end, report, report_without_the_other, report_while_typing,
+    fly_along, fly_along_home, come_aboard, three_fly_along, fly_along_apart, build_and_fly, fly_along_waits, fly_along_left, three_watch)}
 
 
 def scenario(name):

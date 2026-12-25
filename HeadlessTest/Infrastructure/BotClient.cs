@@ -106,6 +106,7 @@ internal sealed record MemorySnapshot(int Generation, string Players) : BotSnaps
 internal sealed record PropSnapshot(int Generation, Guid VesselId, string Player, uint Part, PropState State) : BotSnapshot(Generation);
 internal sealed record HatchSnapshot(int Generation, Guid VesselId, uint Part, bool Open) : BotSnapshot(Generation);
 internal sealed record ControlRequestSnapshot(int Generation, Guid VesselId, string Player, AboardRole Role) : BotSnapshot(Generation);
+internal sealed record RideSnapshot(int Generation, Guid VesselId, string Player, RideKind Kind, string Other, string Kerbal, string Craft, RideRefusal Refusal) : BotSnapshot(Generation);
 internal sealed record ControlRefusedSnapshot(int Generation, Guid VesselId, string Player, bool TimeIsOver) : BotSnapshot(Generation);
 internal sealed record SharedClockSnapshot(int Generation, int Revision, SharedClockState State, int Id, string Proposer, string Slowest,
     SharedClockNotice Notice, IReadOnlyList<string> Missing, ClockSegment Segment) : BotSnapshot(Generation);
@@ -356,6 +357,10 @@ internal sealed class BotClient : IAsyncDisposable
     public void AnswerControl(Guid vessel, string player, bool granted, bool timeIsOver = false, AboardRole role = AboardRole.Pilot) => Send<AboardCliMsg, AboardControlAnswerMsgData>(d =>
     {
         d.VesselId = vessel; d.PlayerName = player; d.Granted = granted; d.TimeIsOver = timeIsOver; d.Role = role;
+    });
+    public void Ride(RideKind kind, Guid vessel, string other = "", string kerbal = "", string craft = "", string player = null) => Send<AboardCliMsg, AboardRideMsgData>(d =>
+    {
+        d.VesselId = vessel; d.PlayerName = player ?? Name; d.Kind = kind; d.OtherPlayer = other; d.KerbalName = kerbal; d.CraftName = craft; d.Refusal = RideRefusal.None; d.FromHome = false;
     });
     public void RemoveVessel(Guid vessel, Guid boarded = default) => Send<VesselCliMsg, VesselRemoveMsgData>(d =>
     {
@@ -678,6 +683,7 @@ internal sealed class BotClient : IAsyncDisposable
         AboardMemoryMsgData d => new MemorySnapshot(generation, string.Join(", ", d.Kerbals.Zip(d.Players, (kerbal, player) => $"{kerbal} was {player}"))),
         AboardPropMsgData d => new PropSnapshot(generation, d.VesselId, d.PlayerName, d.PartFlightId, d.State),
         AboardHatchMsgData d => new HatchSnapshot(generation, d.VesselId, d.PartFlightId, d.Open),
+        AboardRideMsgData d => new RideSnapshot(generation, d.VesselId, d.PlayerName, d.Kind, d.OtherPlayer, d.KerbalName, d.CraftName, d.Refusal),
         AboardControlRequestMsgData d => new ControlRequestSnapshot(generation, d.VesselId, d.PlayerName, d.Role),
         AboardControlAnswerMsgData d => new ControlRefusedSnapshot(generation, d.VesselId, d.PlayerName, d.TimeIsOver),
         AgencyVesselOwnershipResultMsgData d => new OwnershipResultSnapshot(generation, d.RequestId, d.VesselId, d.Success, d.Reason),

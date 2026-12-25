@@ -34,6 +34,9 @@ Each open question has the default we work with until it is answered. Answered o
 25. **Own bases.** (a) Who gets which base? The group that launches from a free base first. (b) KK can ask for money to open a base; with our server every
     base is open and costs nothing. (c) A base that somebody changes in KK's editor is changed only in that game, unless the files are copied. (d) A player
     without KK can play, but not move what stands on a base. **Default:** all four stay so, and own bases are off until the host turns them on.
+26. **Fly along.** (a) The pilot is not asked before a friend of the same agency comes aboard; there is an option for it. (b) Nobody gets into a ship that already
+    flies, except as a kerbal who is aboard without a player. (c) Where agencies pay for their designs a friend does not take a free seat, because the crew
+    is part of the paid launch. (d) After *Revert to launch* the passenger presses the button once more. **Default:** all four stay so.
 
 ## Answered
 

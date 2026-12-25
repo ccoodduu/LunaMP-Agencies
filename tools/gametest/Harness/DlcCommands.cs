@@ -8,10 +8,12 @@ namespace LmpTestHarness
 {
     internal static class DlcCommands
     {
-        public static object Editor()
+        /// <param name="args">Anything: with the craft that was left on the drawing board, as when a player clicks the VAB</param>
+        public static object Editor(string[] args)
         {
             GamePersistence.SaveGame("persistent", HighLogic.SaveFolder, SaveMode.OVERWRITE); // as KSP does when a player clicks the VAB
-            EditorDriver.StartupBehaviour = EditorDriver.StartupBehaviours.START_CLEAN;
+            EditorDriver.StartupBehaviour = args.Length > 0 && ShipConstruction.ShipConfig != null && ShipConstruction.ShipType == EditorFacility.VAB
+                ? EditorDriver.StartupBehaviours.LOAD_FROM_CACHE : EditorDriver.StartupBehaviours.START_CLEAN;
             EditorDriver.StartEditor(EditorFacility.VAB);
             return null;
         }
