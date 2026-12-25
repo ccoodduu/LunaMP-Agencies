@@ -20,6 +20,7 @@ CRAFTS = {"flea": "VAB/Jumping Flea.craft", "station": "VAB/Space Station Core.c
           "orbiter": "VAB/Orbiter One.craft", "lander": "VAB/Two-Stage Lander.craft", "junior": "VAB/Science Jr.craft"}
 SITES = {"LaunchPad": [(-0.0972, -74.5577)], "Runway": [(-0.0486, -74.7245), (-0.0489, -74.7102)]}  # the runway begins elsewhere at each level
 STANDS = {"PRELAUNCH", "LANDED", "SPLASHED"}
+KILOMETERS_PER_DEGREE = 10.47  # on Kerbin
 SAFE_TO_LEAVE = STANDS | {"ORBITING", "ESCAPING"}
 FAULTS_UNTIL_THE_END = 4
 # In every game, in the mod that is broken on purpose, and when a game still sends to a server that just started again
@@ -108,7 +109,7 @@ class View:
 @move(10)
 def launch(play, me, craft, site, name):
     kit.launch(me, CRAFTS[craft], site)
-    return Effect(new={name: kit.active(me)["id"]})
+    return Effect(new={name: kit.active(me)["id"]}, gone=play.left_at(site))
 
 
 @options(launch)
@@ -118,7 +119,7 @@ def _(view, dice):
         return None
     site = dice.choice(sites)
     view.play.taken_sites.append(site)
-    crafts = ["station"] * 4 + ["flea"] * 3 + ["kx", "orbiter", "lander", "junior"] if site == "LaunchPad" else ["rover"] * 2 + ["flea", "station"]
+    crafts = ["station"] * 4 + ["flea"] * 2 + ["kx"] * 3 + ["orbiter", "orbiter", "lander", "lander", "junior"] if site == "LaunchPad" else ["rover"] * 2 + ["flea", "station"]
     return dice.choice(crafts), site, view.play.next_name(view.game)
 
 
@@ -246,7 +247,7 @@ def rollout(play, me, name):
     me.until("flight", 120, lambda s: s["scene"] == "FLIGHT" and s["flightReady"])
     kit.wait(f"{me.name} has the vessel on the ground", 60, lambda: not kit.active(me)["packed"], me)
     time.sleep(2)
-    return Effect(new={name: kit.active(me)["id"]})
+    return Effect(new={name: kit.active(me)["id"]}, gone=play.left_at("LaunchPad"))
 
 
 @options(rollout)
@@ -312,6 +313,10 @@ def sink(play, me, meters):
     """Up into the air and down on the parachutes. Some craft are too heavy for them."""
     own, crew = kit.active(me)["id"], kit.active(me)["crew"]
     me.send("sink", meters)
+    return landing(play, me, own, crew)
+
+
+def landing(play, me, own, crew):
     time.sleep(3)
 
     def broken(seen):
@@ -322,6 +327,22 @@ def sink(play, me, meters):
         return Effect(changed=[own])
     kit.to_space_center(me)
     return Effect(gone=[own, *own_rover(play, me)], lost=crew)
+
+
+@move(15, upsets=lambda view, args: {view.own})
+def hop(play, me, kilometers):
+    """To a place so far west of the launch pad, also out of the other player's sight, or from orbit back to the space center."""
+    own, crew = kit.active(me)["id"], kit.active(me)["crew"]
+    me.send("above", SITES["LaunchPad"][0][0], SITES["LaunchPad"][0][1] - float(kilometers) / KILOMETERS_PER_DEGREE, 200)
+    kit.wait("physics starts at the new place", 60, lambda: kit.active(me)["situation"] == "FLYING" and not kit.active(me)["packed"], me)
+    me.send("sink", 100)
+    return landing(play, me, own, crew)
+
+
+@options(hop)
+def _(view, dice):
+    able = view.pilot and (view.stands or view.orbits) and "STOWED" in view.ship["parachutes"] and not view.sits_outside
+    return (dice.choice((0.5, 0.5, 2, 3, 8, 15, 25, 60)),) if able else None
 
 
 @options(sink)
@@ -372,6 +393,28 @@ def _(view, dice):
     return () if view.flies and view.stands and view.ship["body"] == "Kerbin" and not view.others else None
 
 
+@move(12, needs=lambda view, args: {args[0]}, upsets=lambda view, args: {view.own})
+def meet(play, me, name):
+    """Comes close to another vessel in orbit, and does not dock. So the games load what was out of sight and has changed meanwhile."""
+    target, own = play.find(name), kit.active(me)["id"]
+    me.send("rendezvous", target, 60)
+
+    def loaded():
+        there = kit.vessels(me)
+        return all(v in there and there[v]["loaded"] and not there[v]["packed"] for v in (own, target))
+
+    kit.wait(f"{me.name} loads the other vessel", 40, loaded, me)
+    time.sleep(3)
+    return Effect()
+
+
+@options(meet)
+def _(view, dice):
+    others = view.pilot and view.orbits and sorted(label for label, v in view.vessels.items()
+                                                   if label != view.own and v["situation"] == "ORBITING" and v["body"] == view.ship["body"])
+    return (dice.choice(others),) if others else None
+
+
 @move(60, joint=True)
 def dock(play, me, name):
     target, own = play.find(name), kit.active(me)["id"]
@@ -400,10 +443,16 @@ def _(view, dice):
 
 @move(15, upsets=lambda view, args: {view.own})
 def undock(play, me, name):
-    own, before = kit.active(me)["id"], set(kit.vessels(me))
+    own = kit.active(me)["id"]
+    before = me.send("world")["vessels"]
+
+    def split_off():
+        """Not what the other player makes in the same moment."""
+        return [i for i, v in me.send("world")["vessels"].items() if i not in before and set(v["parts"]) & set(before[own]["parts"])]
+
     me.send("undock")
-    kit.wait("the vessels are apart", 15, lambda: set(kit.vessels(me)) - before, me)
-    other, = set(kit.vessels(me)) - before
+    kit.wait("the vessels are apart", 15, split_off, me)
+    other = split_off()[0]
     me.send("retreat", other, 40)
     return Effect(new={name: other}, changed=[own], keeps_parts=True)
 
@@ -453,7 +502,7 @@ def _(view, dice):
     return (dice.choice(crew).replace(" ", "_"), view.play.next_name(view.game)) if crew else None
 
 
-@move(3, upsets=lambda view, args: {view.own})
+@move(15, upsets=lambda view, args: {view.own})
 def stage(play, me):
     own = kit.active(me)["id"]
     me.send("throttle", 0)
@@ -464,7 +513,7 @@ def stage(play, me):
 
 @options(stage)
 def _(view, dice):
-    return () if view.pilot and view.orbits and len(view.ship["parts"]) > 25 else None
+    return () if view.pilot and view.orbits and len(view.ship["parts"]) > 12 else None
 
 
 @move(3)
@@ -489,7 +538,7 @@ def _(view, dice):
     return () if view.pilot and view.orbits else None
 
 
-@move(2)
+@move(5)
 def switch(play, me, group):
     me.send("toggle", kit.active(me)["id"], group)
     return Effect()
@@ -649,11 +698,13 @@ def stand(play, me, name):
     """Gets up from the seat of a rover."""
     rover, seated = kit.active(me), me.send("aboard")["own"]
     kerbal = seated or rover["crew"][0]
-    before = set(kit.vessels(me))
     me.send("leaveseat", kerbal)
-    kit.wait("the kerbal stands beside the rover", 20, lambda: set(kit.vessels(me)) - before, me)
-    new, = set(kit.vessels(me)) - before
-    return Effect(new={name: new}, changed=[rover["id"]])
+
+    def outside():
+        return [i for i, v in kit.vessels(me).items() if v["type"] == "EVA" and v["crew"] == [kerbal]]
+
+    kit.wait("the kerbal stands beside the rover", 20, outside, me)
+    return Effect(new={name: outside()[0]}, changed=[rover["id"]])
 
 
 @options(stand)
@@ -833,7 +884,7 @@ class Play:
         self.away, self.dead = set(), {}
         self.saved, self.launched = None, {}  # the world at the last quicksave, and before the launch of a vessel
         self.logs, self.exceptions, self.known, self.known_exceptions = {}, {}, set(), set()
-        self.world, self.seen, self.views = {"vessels": {}}, {}, {}
+        self.world, self.seen, self.views = {"vessels": {}, "locks": []}, {}, {}
         self.saved_at, self.bubble, self.leaving = 0, False, 0
         self.careers = {}  # of each agency, as a game of it knew it last
         self.taken_sites, self.number, self.dice = [], 0, random.Random(0)
@@ -850,6 +901,12 @@ class Play:
         if not found:
             raise Refused(f"there is no {name}")
         return found[-1]
+
+    def left_at(self, site):
+        """KSP recovers a craft that stands there and that nobody flies. Without the safety bubble nobody launches from such a site."""
+        flown = " ".join(lock for lock in self.world["locks"] if lock.startswith("Control"))
+        return [i for i, v in self.world["vessels"].items() if v["situation"] in STANDS and i not in flown
+                and any(kit.meters(v, {"lat": lat, "lon": lon}) < 90 for lat, lon in SITES[site])]
 
     # What everybody knows
 
@@ -1004,8 +1061,10 @@ class Play:
         whats = {text.split(".")[1] for text in moves}
         for agency, career in now.items():
             before = self.careers.get(agency)
+            if any(effect.world for effect in effects):
+                before = None
             career.update({what: before[what] for what in career if before and career[what] is None})  # the editor does not know all of it
-            if not before or any(effect.world for effect in effects):
+            if not before:
                 continue
             found += [f"{what} is not researched any more" for what in set(before["technologies"]) - set(career["technologies"])]
             found += [f"the milestone {path} is not {state.split(',')[0]} any more" for path, state in (before["milestones"] or {}).items()
@@ -1055,7 +1114,9 @@ class Play:
         else:
             found = []
         found += [f"{self.labels.get(i, '?')} {i[:8]} ({old[i]['name']}, {old[i]['crew']}) is gone" for i in old.keys() - new.keys() - gone - changed]
-        found += [f"{i[:8]} ({new[i]['name']}, {new[i]['crew']}) came from nowhere" for i in new.keys() - old.keys() - made.keys()]
+        pieces = {part for i in gone | changed if i in old for part in old[i]["parts"]}  # a stage can go on as a vessel of its own
+        found += [f"{i[:8]} ({new[i]['name']}, {new[i]['crew']}) came from nowhere" for i in new.keys() - old.keys() - made.keys()
+                  if not new[i]["parts"] or not set(new[i]["parts"]) <= pieces]
         found += [f"the new {label} {i[:8]} is not there" for i, label in made.items() if i not in new]
         for i in old.keys() & new.keys() - changed:
             for what in ("parts", "crew"):
