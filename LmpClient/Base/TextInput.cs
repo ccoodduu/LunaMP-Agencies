@@ -18,6 +18,7 @@ namespace LmpClient.Base
         private static EventType _event;
         private static int _clickedInFrame = -1;
         private static bool _leaves;
+        private static float _sceneAge;
 
         /// <summary>Whether the cursor is in one of the fields here</summary>
         public static bool IsTyping => _frame >= Time.frameCount - 1;
@@ -64,7 +65,7 @@ namespace LmpClient.Base
             if (GUI.GetNameOfFocusedControl() != FieldName + (_fields - 1)) return;
             _frame = Time.frameCount;
             _control = GUIUtility.keyboardControl;
-            // The field uses the click up, and then Unity does not tell its place.
+            // The field uses the click up as well as every key, and then Unity does not tell its place.
             if (_event == EventType.MouseDown && Event.current.type == EventType.Used) _clickedInFrame = Time.frameCount;
             if (Event.current.type == EventType.Repaint)
             {
@@ -73,9 +74,7 @@ namespace LmpClient.Base
                 _place = new Rect(corner, GUIUtility.GUIToScreenPoint(place.max) - corner);
             }
 
-            if (Event.current.type != EventType.KeyDown || Event.current.keyCode != KeyCode.Escape) return;
-            Leave();
-            Event.current.Use();
+            if (_event == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape) Leave();
         }
 
         /// <summary>Called for every event before the windows are drawn</summary>
@@ -95,6 +94,10 @@ namespace LmpClient.Base
         /// </summary>
         internal static void Update()
         {
+            // A window can stay open from one scene to the next, but who begins a flight wants to fly.
+            if (Time.timeSinceLevelLoad < _sceneAge) Leave();
+            _sceneAge = Time.timeSinceLevelLoad;
+
             var clicks = Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1) || Input.GetMouseButtonDown(2);
             if (IsTyping && clicks && _clickedInFrame != Time.frameCount && !_place.Contains(new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y))) Leave();
             WindowLock.Set(LockName, IsTyping ? WindowLock.Typing : ControlTypes.None);
