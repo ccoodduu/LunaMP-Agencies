@@ -169,9 +169,9 @@ namespace LmpClient.Systems.Agency
 
             if (data.PlayerUniqueId == MainSystem.UniqueIdentifier)
             {
-                System.PendingServerMessages.Enqueue(data.Approved
-                    ? LocalizationContainer.AgencyMessageText.JoinApproved
-                    : LocalizationContainer.AgencyMessageText.JoinRejected);
+                var answer = data.Approved ? LocalizationContainer.AgencyMessageText.JoinApproved : LocalizationContainer.AgencyMessageText.JoinRejected;
+                System.PendingServerMessages.Enqueue(answer);
+                LunaScreenMsg.PostScreenMessage(answer, 8f, ScreenMessageStyle.UPPER_CENTER);
                 if (data.Approved) System.MyAgencyId = data.AgencyId;
             }
         }

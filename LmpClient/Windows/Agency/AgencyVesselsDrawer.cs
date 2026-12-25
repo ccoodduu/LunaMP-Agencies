@@ -42,13 +42,6 @@ namespace LmpClient.Windows.Agency
             return _deleteRequestVessel == vessel;
         }
 
-        // Called only by the agency system's main-thread notification routine.
-        public static void NotifyDockRequest()
-        {
-            _tab = 4;
-            Singleton.DisplayToggle = true;
-        }
-
         private static void DrawVesselsTab()
         {
             if (_vesselText == null)
@@ -83,7 +76,7 @@ namespace LmpClient.Windows.Agency
             GUILayout.Label(Text.Search, GUILayout.Width(48));
             _vesselSearch = TextInput.Field(_vesselSearch);
             GUILayout.EndHorizontal();
-            var compact = Screen.width < 620;
+            var compact = Ui.Width < 620;
             if (compact) GUILayout.BeginVertical(); else GUILayout.BeginHorizontal();
             if (compact) GUILayout.BeginVertical(GUI.skin.box, GUILayout.Height(125));
             else GUILayout.BeginVertical(GUI.skin.box, GUILayout.Width(210));

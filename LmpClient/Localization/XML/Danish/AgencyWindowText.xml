@@ -197,4 +197,8 @@
   <SomeCraft>Ukendt fartøj</SomeCraft>
   <WaitingForSettings>Venter på serverens indstillinger.</WaitingForSettings>
   <SavingVisibility>Gemmer, hvem der kan se hvad...</SavingVisibility>
+  <Question>Et spørgsmål til dig</Question>
+  <AsksToDock>{0} vil gerne docke med {1}. {2} s til at svare.</AsksToDock>
+  <YourVessel>dit fartøj</YourVessel>
+  <AsksToJoin>{0} vil gerne være med i dit agentur.</AsksToJoin>
 </AgencyWindowText>

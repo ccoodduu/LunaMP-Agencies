@@ -211,5 +211,9 @@ namespace LmpClient.Localization.Structures
 
         public string WaitingForSettings { get; set; } = "Waiting for visibility settings.";
         public string SavingVisibility { get; set; } = "Saving visibility settings...";
+        public string Question { get; set; } = "A question for you";
+        public string AsksToDock { get; set; } = "{0} wants to dock with {1}. {2} s to answer.";
+        public string YourVessel { get; set; } = "your vessel";
+        public string AsksToJoin { get; set; } = "{0} wants to join your agency.";
     }
 }

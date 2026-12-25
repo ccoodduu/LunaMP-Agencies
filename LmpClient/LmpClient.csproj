@@ -619,6 +619,7 @@
     <Compile Include="Base\KspScreen.cs" />
     <Compile Include="Base\OpenWindows.cs" />
     <Compile Include="Base\TextInput.cs" />
+    <Compile Include="Base\Ui.cs" />
     <Compile Include="Base\Window.cs" />
     <Compile Include="Base\SystemWindow.cs" />
     <Compile Include="Base\WindowLock.cs" />
@@ -743,6 +744,7 @@
     <Compile Include="Base\System.cs" />
     <Compile Include="Systems\PlayerColorSys\PlayerColorEvents.cs" />
     <Compile Include="Utilities\DisclaimerDialog.cs" />
+    <Compile Include="Windows\Agency\AgencyQuestionWindow.cs" />
     <Compile Include="Windows\Agency\AgencyWindow.cs" />
     <Compile Include="Windows\Agency\AgencyDrawer.cs" />
     <Compile Include="Windows\Agency\LeaderboardDrawer.cs" />

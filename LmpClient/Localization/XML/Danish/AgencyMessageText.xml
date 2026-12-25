@@ -17,18 +17,18 @@
   <SitesAreAssigned>Agenturerne bestemmer adgangen</SitesAreAssigned>
   <SiteOf>Tilhører: {0}</SiteOf>
   <AgencyWithoutName>Agentur</AgencyWithoutName>
-  <DockRequested>Du har bedt om lov til at docke. Bliv, hvor du er, til ejeren svarer.</DockRequested>
+  <DockRequested>Du har spurgt det andet agentur, om du må docke. Vent her på svaret.</DockRequested>
   <DockWait>Vent, til dockingen er bekræftet.</DockWait>
-  <DockApproved>Du må docke. Flyv eventuelt hen til porten igen, før tiden løber ud.</DockApproved>
+  <DockApproved>Du må docke nu.</DockApproved>
   <DockNotPossible>Dockingen var ikke mulig: {0} Fartøjerne er hver for sig igen.</DockNotPossible>
   <DockNotSaved>Serveren kan ikke gemme dockingen.</DockNotSaved>
-  <DockCraftChanged>Fartøjet blev ændret, før dockingen var bekræftet.</DockCraftChanged>
-  <DockEconomyChanged>Fartøjet blev ændret, før serveren havde bekræftet det.</DockEconomyChanged>
-  <DockTimedOut>Dockingen blev ikke bekræftet i tide. Forbind igen for at hente fartøjet fra serveren.</DockTimedOut>
-  <BoardingInterrupted>Kerbalen kom ikke om bord. Hent fartøjet fra serveren igen.</BoardingInterrupted>
-  <BoardingTimedOut>Serveren bekræftede ikke i tide, at kerbalen er om bord.</BoardingTimedOut>
-  <SplitFailed>Serveren kan ikke bekræfte, at fartøjet blev delt: {0}</SplitFailed>
-  <SplitSessionChanged>Forbindelsen skiftede, mens fartøjet blev delt.</SplitSessionChanged>
-  <RecoveryInterrupted>Fartøjet blev ikke hentet hjem. Forbind igen for at hente alt fra serveren.</RecoveryInterrupted>
-  <TooManyRemovals>For mange fartøjer skulle fjernes på én gang.</TooManyRemovals>
+  <DockCraftChanged>Fartøjet ændrede sig, mens serveren gemte dockingen.</DockCraftChanged>
+  <DockEconomyChanged>Fartøjet ændrede sig, mens serveren gemte prisen.</DockEconomyChanged>
+  <DockTimedOut>Serveren bekræftede ikke dockingen. Forbind igen for at se fartøjet, som serveren har det.</DockTimedOut>
+  <BoardingInterrupted>Du nåede ikke om bord. Forbind igen for at se fartøjet, som serveren har det.</BoardingInterrupted>
+  <BoardingTimedOut>Serveren bekræftede ikke, at du gik om bord.</BoardingTimedOut>
+  <SplitFailed>Serveren kender ikke de to halvdele af fartøjet: {0}</SplitFailed>
+  <SplitSessionChanged>Forbindelsen skiftede imens.</SplitSessionChanged>
+  <RecoveryInterrupted>Fartøjet kom ikke hjem. Forbind igen.</RecoveryInterrupted>
+  <TooManyRemovals>Der bliver fjernet for mange fartøjer på én gang.</TooManyRemovals>
 </AgencyMessageText>
