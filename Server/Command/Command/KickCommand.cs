@@ -1,4 +1,5 @@
-﻿using Server.Client;
+﻿using LmpCommon.Connection;
+using Server.Client;
 using Server.Command.Command.Base;
 using Server.Command.Common;
 using Server.Log;
@@ -19,7 +20,7 @@ namespace Server.Command.Command
                 if (player != null)
                 {
                     LunaLog.Normal($"Kicking {playerName} from the server");
-                    MessageQueuer.SendConnectionEnd(player, $"Kicked from the server: {reason}");
+                    MessageQueuer.SendConnectionEnd(player, ConnectionProblems.Kicked + reason);
                     return true;
                 }
 

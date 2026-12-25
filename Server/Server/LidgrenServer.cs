@@ -1,4 +1,5 @@
 ﻿using Lidgren.Network;
+using LmpCommon.Connection;
 using LmpCommon;
 using LmpCommon.Enums;
 using LmpCommon.Message.Data.MasterServer;
@@ -146,7 +147,7 @@ namespace Server.Server
                                         var password = msg.ReadString();
                                         if (password != GeneralSettings.SettingsStore.Password)
                                         {
-                                            msg.SenderConnection.Deny("Invalid password");
+                                            msg.SenderConnection.Deny(ConnectionProblems.WrongPassword);
                                             break;
                                         }
                                     }

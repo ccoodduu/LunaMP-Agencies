@@ -1,13 +1,19 @@
 <?xml version="1.0" encoding="utf-16"?>
 
 <ConnectionWindowText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
-  <PlayerName>Spiller navn:</PlayerName>
+  <PlayerName>Dit navn:</PlayerName>
   <Name>Navn:</Name>
   <Address>Adresse:</Address>
   <Port>Port:</Port>
   <Password>Password:</Password>
-  <CustomServers>Brugerdefinerede serverer:</CustomServers>
+  <CustomServers>Dine servere:</CustomServers>
   <Connect>Forbind</Connect>
   <Settings>Indstillinger</Settings>
-  <Servers>Serverliste</Servers>
+  <Servers>Offentlige servere</Servers>
+  <Cancel>Annuller</Cancel>
+  <Add>Tilføj en server</Add>
+  <NoServers>For at spille med en ven: Tilføj en server, og skriv den adresse, som vennen gav dig.</NoServers>
+  <NewServer>Min vens server</NewServer>
+  <ChooseName>Skriv først dit navn. De andre kan se det.</ChooseName>
+  <WrongName>Brug kun bogstaverne A til Z, tal, - og _ i navnet.</WrongName>
 </ConnectionWindowText>

@@ -1,4 +1,5 @@
-﻿using Server.Client;
+﻿using LmpCommon.Connection;
+using Server.Client;
 using Server.Command.Command.Base;
 using Server.Command.Common;
 using Server.Context;
@@ -27,7 +28,7 @@ namespace Server.Command.Command
 
                 if (player != null)
                 {
-                    MessageQueuer.SendConnectionEnd(player, $"You were banned from the server: {reason}");
+                    MessageQueuer.SendConnectionEnd(player, ConnectionProblems.KickedAndBanned + reason);
                     Add(player.UniqueIdentifier);
                     LunaLog.Normal($"Player '{playerName}' was banned from the server: {reason}");
                     return true;

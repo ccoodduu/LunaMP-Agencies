@@ -1,8 +1,10 @@
 ﻿using Lidgren.Network;
 using LmpClient.Base;
+using LmpClient.Localization;
 using LmpClient.ModuleStore.Patching;
 using LmpClient.Systems.Network;
 using LmpCommon;
+using LmpCommon.Connection;
 using LmpCommon.Enums;
 using LmpCommon.Message.Base;
 using System;
@@ -43,7 +45,7 @@ namespace LmpClient.Network
                         NetworkSystem.DisplayDisconnectMessage = true;
                     }
 
-                    MainSystem.Singleton.Status = $"Disconnected: {reason}";
+                    ConnectionWords.Ended(reason);
 
                     NetworkMain.ClientConnection.Disconnect(reason);
                     NetworkMain.ClientConnection.Shutdown(reason);
@@ -59,9 +61,8 @@ namespace LmpClient.Network
                 .ToArray();
             if (endpoints.Length == 0)
             {
-                MainSystem.Singleton.Status = "Hostname resolution failed, check for typos";
                 LunaLog.LogError($"[LMP]: Hostname resolution failed, check for typos");
-                Disconnect("Hostname resolution failed");
+                ConnectionWords.Ended(ConnectionProblems.NoSuchAddress);
             }
             ConnectToServer(endpoints, password);
         }
@@ -82,7 +83,7 @@ namespace LmpClient.Network
             {
                 while (!PartModuleRunner.Ready)
                 {
-                    MainSystem.Singleton.Status = $"Patching part modules (runs on every restart). {PartModuleRunner.GetPercentage()}%";
+                    MainSystem.Singleton.Status = string.Format(LocalizationContainer.ConnectionText.Preparing, PartModuleRunner.GetPercentage());
                     Thread.Sleep(50);
                 }
 
@@ -90,7 +91,7 @@ namespace LmpClient.Network
                 {
                     if (endpoint == null)
                         continue;
-                    MainSystem.Singleton.Status = $"Connecting to {endpoint.Address}:{endpoint.Port}";
+                    MainSystem.Singleton.Status = string.Format(LocalizationContainer.ConnectionText.Connecting, $"{endpoint.Address}:{endpoint.Port}");
                     LunaLog.Log($"[LMP]: Connecting to {endpoint.Address} port {endpoint.Port}");
 
                     try
@@ -130,7 +131,7 @@ namespace LmpClient.Network
                         else
                         {
                             LunaLog.Log($"[LMP]: Initial connection timeout to {endpoint.Address}:{endpoint.Port}");
-                            client.Disconnect("Initial connection timeout");
+                            client.Disconnect(ConnectionProblems.NoAnswer);
                         }
                     }
                     catch (Exception e)
@@ -141,7 +142,7 @@ namespace LmpClient.Network
 
                 if (attempt == Volatile.Read(ref _attempt) && MainSystem.NetworkState < ClientState.Connected)
                 {
-                    Disconnect(MainSystem.NetworkState == ClientState.Connecting ? "Initial connection timeout" : "Cancelled connection");
+                    Disconnect(MainSystem.NetworkState == ClientState.Connecting ? ConnectionProblems.NoAnswer : ConnectionProblems.Cancelled);
                 }
             });
         }

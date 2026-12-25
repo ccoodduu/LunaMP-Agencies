@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-16"?>
+
+<ConnectionText xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <Preparing>KSP gør sig klar til serveren: {0} %. Det sker én gang efter hver start.</Preparing>
+  <Connecting>Leder efter serveren på {0}...</Connecting>
+  <Joining>Serveren svarer. Spillet hentes, trin {0} af {1}...</Joining>
+  <Starting>Space Center åbner...</Starting>
+  <NoAnswer>Serveren svarer ikke. Se efter, om adressen og porten er rigtige, og spørg værten, om serveren kører.</NoAnswer>
+  <NoSuchAddress>Adressen findes ikke. Se efter, om der er en slåfejl.</NoSuchAddress>
+  <WrongPassword>Passwordet er forkert. Spørg værten om det, og skriv det under adressen.</WrongPassword>
+  <ServerFull>Serveren er fuld. Vent, til nogen går, eller bed værten om flere pladser.</ServerFull>
+  <NameTaken>En anden på serveren hedder {0}. Skriv et andet navn ovenfor.</NameTaken>
+  <NameNotAllowed>Serveren tager ikke imod navnet "{0}". Brug bogstaverne A til Z, tal, - og _.</NameNotAllowed>
+  <NameTooLong>Navnet {0} er for langt. Serveren tillader {1} tegn.</NameTooLong>
+  <StillConnected>Serveren har ikke opdaget endnu, at du gik. Prøv igen om nogle sekunder.</StillConnected>
+  <Banned>Værten lader dig ikke være med. Spørg værten hvorfor.</Banned>
+  <Kicked>Værten har smidt dig ud: {0}</Kicked>
+  <OtherVersion>Dit Luna Multiplayer passer ikke til serverens. Installer den samme version som værten.</OtherVersion>
+  <ConnectionLost>Forbindelsen til serveren er væk. Forbind igen: Dine fartøjer er der stadig.</ConnectionLost>
+  <ServerStopped>Serveren er stoppet. Spørg værten, hvornår den kører igen.</ServerStopped>
+  <Ended>Forbindelsen er slut: {0}</Ended>
+  <PlaysAlone>Du spiller videre alene, og intet bliver gemt. Gå til hovedmenuen, og forbind igen.</PlaysAlone>
+  <Joined>{0} er med i spillet nu</Joined>
+  <Left>{0} har forladt spillet</Left>
+</ConnectionText>
