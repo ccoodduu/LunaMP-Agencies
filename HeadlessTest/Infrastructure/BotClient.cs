@@ -397,6 +397,7 @@ internal sealed class BotClient : IAsyncDisposable
     public void SendPosition(Guid vessel, string body, double altitude, double speed) => Send<VesselCliMsg, VesselPositionMsgData>(d =>
     {
         d.VesselId = vessel; d.BodyName = body; d.LatLonAlt[2] = altitude; d.VelocityVector[0] = speed; d.VelocityVector[1] = d.VelocityVector[2] = 0;
+        d.CenterOfMass[0] = d.CenterOfMass[1] = d.CenterOfMass[2] = float.NaN;
     });
     public Guid OwnershipCommand(VesselOwnershipOperation operation, Guid vessel, Guid target = default, VesselDockingPolicy policy = VesselDockingPolicy.Nobody)
     {

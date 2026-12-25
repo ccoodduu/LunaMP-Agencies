@@ -249,7 +249,7 @@ namespace LmpCommonTest
             for (var i = 0; i < messages; i++) CollectionAssert.AreEqual(sent[i], received[i], $"message {i}");
             Assert.IsTrue(steam.Lost > 0);
 
-            // The friend leaves the server. The guest hears it, and its goodbye still reaches the server. Lidgren says it once, so now nothing may get lost.
+            // The friend leaves the server. The guest hears it, and its goodbye still reaches the server. Nobody answers a goodbye, so nothing gets lost now.
             steam.Loss = 0;
             rules.Plays(null, false, false);
             WaitFor("the guest hears it", () => guest.State == SteamGuestState.FriendLeft);

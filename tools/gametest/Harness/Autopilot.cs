@@ -28,7 +28,7 @@ namespace LmpTestHarness
         private static CelestialBody Body => Ship.mainBody;
 
         /// <summary>
-        /// up &lt;km&gt; [&lt;keep burning&gt;] | orbit &lt;km&gt; | home &lt;periapsis in km&gt; [&lt;hands off&gt;] | fall [&lt;hands off&gt;] | land | next (stage) | stop
+        /// up &lt;km&gt; [&lt;keep burning&gt;] | orbit &lt;km&gt; | home &lt;periapsis in km&gt; [&lt;hands off&gt;] | fall [&lt;hands off&gt;] | land | dropto &lt;stage&gt; | stop
         /// </summary>
         public static object Run(string[] args)
         {
@@ -62,8 +62,8 @@ namespace LmpTestHarness
                 case "land":
                     _task = Task.Land;
                     break;
-                case "next":
-                    NextStage("by hand");
+                case "dropto":
+                    DropTo(int.Parse(args[1]));
                     break;
                 default:
                     Stop("stopped");
@@ -224,7 +224,7 @@ namespace LmpTestHarness
         private static Vector3 Direction(float angle)
         {
             var up = (Vector3)Ship.upAxis;
-            var east = Vector3.Cross(up, Ship.north).normalized;
+            var east = (Vector3)Ship.east;
             if (_task == Task.Circle) east = Vector3.ProjectOnPlane(Ship.obt_velocity, up).normalized;
             return Quaternion.AngleAxis(angle, Vector3.Cross(up, east)) * up;
         }
@@ -265,6 +265,23 @@ namespace LmpTestHarness
             KSP.UI.Screens.StageManager.ActivateNextStage();
             _parts = 0;
             Say($"stage {Ship.currentStage} ({why}) at {Ship.altitude / 1000:0.0} km, {Ship.srfSpeed:0} m/s");
+        }
+
+        /// <summary>
+        /// As if the stages below that one were used up. Their boosters would burn in space too, so they only leave.
+        /// </summary>
+        private static void DropTo(int stage)
+        {
+            _task = Task.None;
+            foreach (var decoupler in Ship.parts.Where(p => p.inverseStage == stage).SelectMany(p => p.FindModulesImplementing<ModuleDecouple>()).ToArray()) decoupler.Decouple();
+            foreach (var engine in Ship.parts.Where(p => p.inverseStage == stage).SelectMany(p => p.FindModulesImplementing<ModuleEngines>()))
+            {
+                engine.part.force_activate();
+                engine.Activate();
+            }
+
+            Throttle(0);
+            Say($"only {Ship.parts.Count} parts are left, {Left()}");
         }
 
         private static float Since(ref float moment) => Time.time - moment;

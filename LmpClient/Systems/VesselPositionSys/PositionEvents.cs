@@ -1,4 +1,6 @@
 ﻿using LmpClient.Base;
+using LmpClient.Systems.Lock;
+using LmpClient.Systems.SettingsSys;
 using LmpClient.VesselUtilities;
 
 namespace LmpClient.Systems.VesselPositionSys
@@ -26,6 +28,10 @@ namespace LmpClient.Systems.VesselPositionSys
 
             if (toVessel.state == Vessel.State.DEAD || toVessel.vesselType == VesselType.Flag)
                 return;
+
+            //We only want to watch it. Its pilot knows better where it is
+            var pilot = LockSystem.LockQuery.GetControlLockOwner(toVessel.id);
+            if (pilot != null && pilot != SettingsSystem.CurrentSettings.PlayerName) return;
 
             System.MessageSender.SendVesselPositionUpdate(toVessel, doOrbitDriverReadyCheck: true);
         }
