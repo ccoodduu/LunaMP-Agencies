@@ -44,7 +44,12 @@ namespace LmpClient.Systems.Status
 
         public static string Of(PlayerStatus player)
         {
-            if (player.Building != KscBuilding.None) return LocalizationContainer.BuildingsText.In(player.Building);
+            if (player.Building != KscBuilding.None)
+            {
+                var inside = LocalizationContainer.BuildingsText.In(player.Building);
+                return char.ToLower(inside[0]) + inside.Substring(1);
+            }
+
             if (string.IsNullOrEmpty(player.StatusText)) return string.Empty;
 
             if (_language != LocalizationContainer.PlayerStateText || Said.Count > 200)
