@@ -27,7 +27,8 @@ namespace LmpClient.Systems.VesselPartSyncUiFieldSys
 
         public void LockAcquire(LockDefinition lockDef)
         {
-            if (lockDef.Type == LockType.Control && lockDef.PlayerName == SettingsSystem.CurrentSettings.PlayerName)
+            //The answer can come when the flight is over
+            if (lockDef.Type == LockType.Control && lockDef.PlayerName == SettingsSystem.CurrentSettings.PlayerName && FlightGlobals.ActiveVessel)
             {
                 SubscribeToFieldChanges(FlightGlobals.ActiveVessel);
             }

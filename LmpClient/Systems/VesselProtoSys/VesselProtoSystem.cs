@@ -197,11 +197,14 @@ namespace LmpClient.Systems.VesselProtoSys
                     KerbalSystem.Singleton.LoadKerbalsIntoGame();
                 }
 
+                if (!VesselProtoQueue.TakeWhetherSomethingCame()) return;
+
                 var protoSwapEligible = IsProtoSwapEligibleScene(HighLogic.LoadedScene);
                 var expensiveReloadsRemaining = MaxExpensiveReloadsPerTick;
 
                 foreach (var keyVal in VesselProtos.Where(v => !v.Value.IsEmpty).OrderBy(v => Turn(v.Key, v.Value)))
                 {
+                    VesselProtoQueue.LookAgain();
                     if (!keyVal.Value.TryPeek(out var vesselProto)) continue;
                     if (vesselProto.GameTime > TimeSyncSystem.UniversalTime && !VesselCommon.IsCatchingUp(keyVal.Key)) continue;
                     VesselRemoveSystem.HandleReceivedRemovals();
@@ -340,6 +343,7 @@ namespace LmpClient.Systems.VesselProtoSys
             }
             catch (Exception e)
             {
+                VesselProtoQueue.LookAgain();
                 LunaLog.LogError($"[LMP]: Error in CheckVesselsToLoad {e}");
             }
         }

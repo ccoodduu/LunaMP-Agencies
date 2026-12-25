@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using LmpClient.Base;
 using LmpClient.Systems.Agency;
 using LmpCommon.Agency;
 using UnityEngine;
@@ -35,7 +36,7 @@ namespace LmpClient.Windows.Agency
             if (visibilityMode == 1)
             {
                 GUILayout.Label(Text.ChooseOneCraft, visibilityHeading);
-                visibilityCraftSearch = GUILayout.TextField(visibilityCraftSearch, 80);
+                visibilityCraftSearch = TextInput.Field(visibilityCraftSearch, 80);
                 visibilityCraftScroll = GUILayout.BeginScrollView(visibilityCraftScroll, GUILayout.Height(110));
                 var found = false;
                 foreach (var endpoint in endpoints.Where(e => e.OwnerAgencyId == visibilityAgency))
@@ -52,7 +53,7 @@ namespace LmpClient.Windows.Agency
                 GUILayout.Label(VisibilityCraftName(visibilityCraft), visibilityHeading);
                 GUILayout.Label(Text.RulesMean, visibilityText);
             }
-            GUILayout.BeginHorizontal(); GUILayout.Label(Text.FindAgency, GUILayout.Width(88)); visibilitySearch = GUILayout.TextField(visibilitySearch, 80); GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal(); GUILayout.Label(Text.FindAgency, GUILayout.Width(88)); visibilitySearch = TextInput.Field(visibilitySearch, 80); GUILayout.EndHorizontal();
             var grants = VisibilityClient.GetAgencyGrantsSnapshot();
             var overrides = VisibilityClient.GetCraftOverridesSnapshot();
             visibilityScroll = GUILayout.BeginScrollView(visibilityScroll);

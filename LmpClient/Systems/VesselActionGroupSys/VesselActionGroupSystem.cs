@@ -50,11 +50,7 @@ namespace LmpClient.Systems.VesselActionGroupSys
             foreach (var keyVal in VesselActionGroups)
             {
                 while (keyVal.Value.TryPeek(out var update) && VesselPositionSystem.IsDue(keyVal.Key, update.GameTime))
-                {
-                    keyVal.Value.TryDequeue(out update);
-                    update.ProcessActionGroup();
-                    keyVal.Value.Recycle(update);
-                }
+                    keyVal.Value.ApplyNext(change => change.ProcessActionGroup());
             }
         }
 

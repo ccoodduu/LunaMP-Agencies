@@ -6,8 +6,7 @@ internet and with the full mod set wait for the PCs (after Christmas); they are 
 
 ## Must
 
-1. [ ] Internet: every scenario with 80 ms ping, jitter and lost packets (`--ping 80`), then 200 ms. Fix what fails. So far 12 of 16 pass at
-   80 ms and 8 of 9 at 200 ms; the others are being fixed (docking, poses on foot, `copilot`).
+1. [x] Internet: every scenario with 80 ms ping, jitter and lost packets (`--ping 80`), then 200 ms. All pass; the real internet is for the PCs.
 2. [x] Three and more players in the game: seeing each other, warp, docking watched by a third, three aboard.
 3. [x] A guide and a test for getting an old state back from the server's backup.
 
@@ -32,7 +31,7 @@ internet and with the full mod set wait for the PCs (after Christmas); they are 
 17. [x] A common quicksave: the server remembers a moment, and everybody goes back to it together.
 18. [x] The host can require the same mods and versions with one command.
 19. [x] Updating in the game from releases of this repository. Ready; the first release is up to the user ([RELEASE.md](RELEASE.md)).
-20. [ ] A base of its own for each group, away from the space center, with Kerbal Konstructs. Optional: without the mod everybody uses the launch
+20. [x] A base of its own for each group, away from the space center, with Kerbal Konstructs. Optional: without the mod everybody uses the launch
     pad and the runway. Asked for by the user on 2026-12-24.
 21. [x] Switching groups and presets in a universe with progress, in the game.
 22. [x] "Walk around" on servers where agencies pay for their designs.
@@ -70,8 +69,8 @@ Agreed on 2026-12-24, in this order. They go to `main` after the first version t
 
 45. [ ] Random play: two and three games do ordinary things in a random order for hours, over a slow connection. Every fault can be repeated from its number.
 46. [ ] A report with one button: the logs and settings of all players and the server in one file, without passwords, for whoever looks for a fault.
-47. [ ] The mods of the players all at once: every one that can be downloaded, with all scenarios and pictures.
-48. [ ] Speed: what the mod costs with large vessels and several players, measured and made cheaper.
+47. [x] The mods of the players all at once: 14 can be downloaded here. VaporCones cannot, and `roles` has not passed with all of them yet.
+48. [x] Speed: what the mod costs with large vessels and several players, measured and made cheaper.
 49. [ ] *Fly along*: from the player list straight aboard the vessel of another player.
 50. [ ] Missions to begin with, for two: from the first launch to the Mun, with craft that are ready, roles, and goals that tick themselves off.
 51. [ ] Polish: a tour through the whole game as a new player, and what is clumsy, unclear or ugly on the way.

@@ -16,8 +16,40 @@ namespace LmpTestHarness
     {
         public static object Orbit(string[] args)
         {
+            var vessel = FlightGlobals.ActiveVessel;
+            var kilometers = Number(args[0]);
+            if (vessel.parts.Any(p => p.PermanentGroundContact) && vessel.parts.Any(p => p.GroundContact && !p.PermanentGroundContact))
+                LmpClient.MainSystem.Singleton.StartCoroutine(LeaveThePad(vessel, kilometers));
+            else
+                SetOrbit(kilometers);
+            return null;
+        }
+
+        /// <summary>
+        /// With ReStock a rocket that hangs in launch clamps also stands on its engines. After the jump KSP still finds them on the pad for one step, and then
+        /// the rocket is "landed" in space as long as it is on rails. So it goes up a bit first.
+        /// </summary>
+        private static IEnumerator LeaveThePad(Vessel vessel, double kilometers)
+        {
+            vessel.KillPermanentGroundContact();
+            vessel.SetPosition(vessel.transform.position + (Vector3)vessel.upAxis * 20);
+            SetVelocity(vessel, Vector3.zero);
+            for (var i = 0; i < 10; i++) yield return new WaitForFixedUpdate();
+            SetOrbit(kilometers);
+        }
+
+        private static void SetOrbit(double kilometers)
+        {
             var body = Planetarium.fetch.Home;
-            FlightGlobals.fetch.SetShipOrbit(FlightGlobals.Bodies.IndexOf(body), 0, body.Radius + Number(args[0]) * 1000, 0, 0, 0, 0, 0);
+            FlightGlobals.fetch.SetShipOrbit(FlightGlobals.Bodies.IndexOf(body), 0, body.Radius + kilometers * 1000, 0, 0, 0, 0, 0);
+        }
+
+        /// <summary>
+        /// Standing still so many meters above the launch pad, from where it falls.
+        /// </summary>
+        public static object AbovePad(string[] args)
+        {
+            FlightGlobals.fetch.SetVesselPosition(Planetarium.fetch.Home.flightGlobalsIndex, -0.0972, -74.5577, Number(args[0]), 0, 0, false);
             return null;
         }
 
@@ -158,6 +190,25 @@ namespace LmpTestHarness
             var other = Find(args[0]);
             vessel.SetPosition(vessel.transform.position + (Middle(vessel) - Middle(other)).normalized * (float)Number(args[1]));
             SetVelocity(vessel, other.rootPart.Rigidbody.velocity);
+            return null;
+        }
+
+        /// <summary>
+        /// Recovers the active vessel, or the given one with the button of the tracking station.
+        /// </summary>
+        public static object Recover(string[] args)
+        {
+            if (args.Length == 0)
+            {
+                GameEvents.OnVesselRecoveryRequested.Fire(FlightGlobals.ActiveVessel);
+                return null;
+            }
+
+            var station = UnityEngine.Object.FindObjectOfType<SpaceTracking>();
+            AccessTools.Method(typeof(SpaceTracking), "SetVessel").Invoke(station, new object[] { FlightGlobals.Vessels.First(v => v.id == new Guid(args[0])), false });
+            // The tracking station takes one selection in a frame, and the camera would stay with the vessel that is gone.
+            AccessTools.Field(typeof(SpaceTracking), "lastSetVesselFrame").SetValue(station, -1);
+            AccessTools.Method(typeof(SpaceTracking), "OnRecoverConfirm").Invoke(station, null);
             return null;
         }
 

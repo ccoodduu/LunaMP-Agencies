@@ -4,6 +4,9 @@ namespace LmpCommon
 {
     public class IgnoredScenarios
     {
+        /// <summary>The launch site a player used last, among others. The next one to open the editor would launch from there.</summary>
+        private const string KerbalKonstructs = "KerbalKonstructsSettings";
+
         public static List<string> IgnoreReceive { get; } = new List<string>
         {
             "ScenarioNewGameIntro", //Don't receive this - it resets the "new game" flag and triggers first-run popups (e.g. ClickThroughBlocker)
@@ -17,6 +20,7 @@ namespace LmpCommon
             // ctor NREs inside ConfigNode.CopyToRecursive. Skip the receive path
             // entirely so a stray file on the server can never crash the client.
             "CivilianPopulationModule",
+            KerbalKonstructs,
         };
 
         public static List<string> IgnoreSend { get; } = new List<string>
@@ -38,6 +42,7 @@ namespace LmpCommon
             // round-trip through LunaConfigNode without producing a tree that
             // crashes other clients on load.
             "CivilianPopulationModule",
+            KerbalKonstructs,
         };
     }
 }

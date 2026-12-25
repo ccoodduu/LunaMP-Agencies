@@ -1,3 +1,4 @@
+using LmpClient.Base;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.SettingsSys;
 using LmpCommon.Agency;
@@ -92,7 +93,7 @@ namespace LmpClient.Windows.Agency
             {
                 var all = GUILayout.Toggle(acceptAll, Text.AcceptAll);
                 if (all != acceptAll) system.MessageSender.SendCommNetCommand(CommNetOperation.SetAcceptAll, commNetSelected, enabled: all);
-                GUILayout.BeginHorizontal(); GUILayout.Label(Text.Search, GUILayout.Width(48)); commNetSearch = GUILayout.TextField(commNetSearch); GUILayout.EndHorizontal();
+                GUILayout.BeginHorizontal(); GUILayout.Label(Text.Search, GUILayout.Width(48)); commNetSearch = TextInput.Field(commNetSearch); GUILayout.EndHorizontal();
                 commNetTargetsScroll = GUILayout.BeginScrollView(commNetTargetsScroll);
                 var count = 0;
                 foreach (var target in endpoints.Values.Where(e => e.OwnerAgencyId != Guid.Empty && e.OwnerAgencyId != source.OwnerAgencyId && VisibilityClient.CanSee(e.VesselId))

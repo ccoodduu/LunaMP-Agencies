@@ -42,22 +42,30 @@ namespace LmpTestHarness
             _verbs["disconnect"] = _ => { MainSystem.Singleton.DisconnectFromGame(); return null; };
             _verbs["scene"] = LoadScene;
             _verbs["assemblies"] = AssemblyCommands.ListWhileMaking;
+            _verbs["speed"] = SpeedCommands.Run;
+            _verbs["partspeed"] = SpeedCommands.SpeedOfParts;
+            _verbs["localgame"] = _ => { Held.Clear(); return SpeedCommands.StartLocalGame(); };
+            _verbs["boardatend"] = a => { BoardAtEnd(bool.Parse(a[0])); return null; };
+            _verbs["patches"] = _ => PatchCommands.Shared();
+            _verbs["patchowners"] = _ => PatchCommands.Owners();
             _verbs["stopcalculations"] = _ => ThreadCommands.StopCalculations();
             _verbs["launch"] = Launch;
             _verbs["crewhome"] = _ => { SendCrewHome(); return null; };
             _verbs["lose"] = a => { HighLogic.CurrentGame.CrewRoster[a[0]].StartRespawnPeriod(); return null; };
             _verbs["eva"] = Eva;
             _verbs["stand"] = Stand;
+            _verbs["steep"] = SteepContact.Start;
             _verbs["ground"] = Ground;
             _verbs["gravity"] = Gravity;
             _verbs["bubble"] = a => { SettingsSystem.ServerSettings.SafetyBubbleDistance = float.Parse(a[0], System.Globalization.CultureInfo.InvariantCulture); return null; };
             _verbs["skydiver"] = Skydiver;
             _verbs["parachute"] = Parachute;
-            _verbs["recover"] = _ => { GameEvents.OnVesselRecoveryRequested.Fire(FlightGlobals.ActiveVessel); return null; };
+            _verbs["recover"] = VesselCommands.Recover;
             _verbs["chute"] = VesselCommands.Chute;
             _verbs["packforeign"] = VesselCommands.PackForeign;
             _verbs["skills"] = args => HighLogic.CurrentGame.Parameters.CustomParams<GameParameters.AdvancedParams>().EnableKerbalExperience = bool.Parse(args[0]);
             _verbs["sea"] = _ => Sea();
+            _verbs["ladderend"] = _ => LadderEnd();
             _verbs["stumble"] = _ => { var eva = FlightGlobals.ActiveVessel.evaController; eva.fsm.RunEvent(eva.On_stumble); return null; };
             _verbs["track"] = MotionRecorder.Track;
             _verbs["tracked"] = _ => MotionRecorder.Tracked();
@@ -81,6 +89,8 @@ namespace LmpTestHarness
             _verbs["iva"] = _ => CameraManager.Instance.SetCameraIVA();
             _verbs["nextkerbal"] = _ => AboardCommands.NextKerbal();
             _verbs["orbit"] = VesselCommands.Orbit;
+            _verbs["abovepad"] = VesselCommands.AbovePad;
+            _verbs["stage"] = _ => { KSP.UI.Screens.StageManager.ActivateNextStage(); return FlightGlobals.ActiveVessel.currentStage; };
             _verbs["escape"] = _ => VesselCommands.Escape();
             _verbs["fall"] = _ => VesselCommands.Fall();
             _verbs["terminate"] = VesselCommands.Terminate;
@@ -112,6 +122,7 @@ namespace LmpTestHarness
             _verbs["sitdown"] = VesselCommands.Board;
             _verbs["leaveseat"] = VesselCommands.LeaveSeat;
             _verbs["seated"] = _ => VesselCommands.Seated();
+            _verbs["situation"] = a => VesselCommands.Find(a[0]).situation = (Vessel.Situations)Enum.Parse(typeof(Vessel.Situations), a[1]);
             _verbs["type"] = a => VesselCommands.Find(a[0]).vesselType = (VesselType)Enum.Parse(typeof(VesselType), a[1]);
             _verbs["rate"] = ClockCommands.Rate;
             _verbs["warpto"] = ClockCommands.WarpTo;
@@ -184,8 +195,12 @@ namespace LmpTestHarness
             _verbs["acceptjoin"] = _ => AgencyCommands.AcceptJoin();
             _verbs["editor"] = DlcCommands.Editor;
             EditorCommands.Register(_verbs);
+            KkCommands.Register(_verbs);
             _verbs["click"] = a => MouseCommands.Click(this, string.Join(" ", a));
             _verbs["clicked"] = _ => MouseCommands.State;
+            _verbs["draw"] = a => { OnlyWindows.Draw(bool.Parse(a[0])); return null; };
+            _verbs["drag"] = a => MouseCommands.Drag(this, a);
+            _verbs["type_keys"] = a => MouseCommands.Type(this, a[0]);
             _verbs["hiddenparts"] = _ => DlcCommands.HiddenParts();
             _verbs["refusedparts"] = _ => DlcCommands.RefusedParts();
             _verbs["maneuver"] = PlanCommands.Plan;
@@ -196,6 +211,7 @@ namespace LmpTestHarness
             _verbs["markers"] = _ => MarkerCommands.State();
             _verbs["openwindow"] = OpenWindow;
             _verbs["language"] = LanguageCommands.Run;
+            _verbs["tour"] = TourCommands.Run;
             _verbs["flight_report"] = MissionCommands.Report;
             _verbs["flights"] = _ => MissionCommands.Flights();
             _verbs["throttle"] = MissionCommands.Throttle;
@@ -260,6 +276,7 @@ namespace LmpTestHarness
             EvaRecorder.Record();
             SlowNews.Update();
             RideCommands.Update();
+            OnlyWindows.Update();
             ClockCommands.HangIfAsked();
 #if VOICE
             VoiceCommands.CountFrame();
@@ -396,6 +413,7 @@ namespace LmpTestHarness
         /// </summary>
         internal static object LoadScene(string[] args)
         {
+            Held.Clear(); // KSP takes a kerbal aboard when the key is let go, and would do so with the next one
             if (HighLogic.LoadedSceneIsFlight) AccessTools.Method(typeof(FlightGlobals), "ClearpersistentIdDictionaries").Invoke(null, null);
             if (HighLogic.LoadedSceneIsFlight || HighLogic.LoadedScene == GameScenes.SPACECENTER || HighLogic.LoadedScene == GameScenes.TRACKSTATION)
             {
@@ -520,6 +538,7 @@ namespace LmpTestHarness
                 ["drawn"] = FlightGlobals.getAltitudeAtPos((Vector3d)position, vessel.mainBody),
                 ["above"] = found ? ground.distance - 1 : (float?)null,
                 ["ground"] = found ? ground.collider.name : null,
+                ["landedAt"] = vessel.landedAt,
                 ["packed"] = vessel.packed,
                 ["kinematic"] = vessel.rootPart?.rb?.isKinematic,
             };
@@ -633,6 +652,8 @@ namespace LmpTestHarness
 
         private static System.Collections.IEnumerator TakeScreenshot(string file)
         {
+            var onlyWindows = OnlyWindows.AreDrawn;
+            OnlyWindows.Draw(false);
             var interval = UnityEngine.Rendering.OnDemandRendering.renderFrameInterval;
             UnityEngine.Rendering.OnDemandRendering.renderFrameInterval = 1;
             yield return null;
@@ -640,6 +661,7 @@ namespace LmpTestHarness
             yield return new WaitForEndOfFrame();
             var image = ScreenCapture.CaptureScreenshotAsTexture();
             UnityEngine.Rendering.OnDemandRendering.renderFrameInterval = interval;
+            OnlyWindows.Draw(onlyWindows);
             File.WriteAllBytes(file, image.EncodeToJPG(80));
             Destroy(image);
         }
@@ -655,12 +677,34 @@ namespace LmpTestHarness
         }
 
         /// <summary>
-        /// Points the camera at a vessel from the given distance.
+        /// What KSP does when the ladder of a kerbal goes on only in one direction. With the short ladders of ReStock that is so right at the hatch.
+        /// </summary>
+        private static object LadderEnd()
+        {
+            var eva = FlightGlobals.ActiveVessel.evaController;
+            eva.fsm.RunEvent(eva.On_ladderEndReached);
+            return new Dictionary<string, object> { ["state"] = eva.fsm.currentStateName, ["hatch"] = (Part)AccessTools.Field(typeof(KerbalEVA), "currentAirlockPart").GetValue(eva) != null };
+        }
+
+        /// <summary>
+        /// Whether LMP lets a kerbal board at the end of a ladder, for the next one that goes outside.
+        /// </summary>
+        private static void BoardAtEnd(bool isPossible)
+        {
+            var setup = AccessTools.Method(typeof(KerbalEVA), "SetupFSM");
+            var patch = AccessTools.Method(AccessTools.TypeByName("LmpClient.Harmony.KerbalEVA_SetupFSM"), "PostfixSetupFSM");
+            LmpClient.Base.HarmonyPatcher.HarmonyInstance.Unpatch(setup, patch);
+            if (isPossible) LmpClient.Base.HarmonyPatcher.HarmonyInstance.Patch(setup, postfix: new HarmonyMethod(patch));
+        }
+
+        /// <summary>
+        /// Points the camera at a vessel from the given distance, optionally from above (0 to 1.5).
         /// </summary>
         private static object Look(string[] args)
         {
             FlightCamera.SetTarget(FlightGlobals.Vessels.First(v => v.id == new Guid(args[0])));
             FlightCamera.fetch.SetDistanceImmediate(float.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture));
+            if (args.Length > 2) FlightCamera.fetch.camPitch = float.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture);
             return null;
         }
 

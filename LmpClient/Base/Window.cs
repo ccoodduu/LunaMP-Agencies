@@ -237,7 +237,7 @@ namespace LmpClient.Base
         }
 
         /// <summary>
-        /// Call this method to prevent the window going offscreen
+        /// Every window goes through here each time it is drawn. It cannot leave the screen, and clicks on it do not reach what is behind it.
         /// </summary>
         protected Rect FixWindowPos(Rect inputRect)
         {
@@ -260,6 +260,7 @@ namespace LmpClient.Base
             if (inputRect.y > yMax)
                 inputRect.y = yMax;
 
+            OpenWindows.Add(inputRect);
             return inputRect;
         }
 

@@ -104,33 +104,67 @@ namespace LmpClient.Systems.VesselPositionSys.ExtensionMethods
             }
             else
             {
-                for (var i = 0; i < vessel.parts.Count; i++)
+                var parts = vessel.parts;
+                var packed = vessel.packed;
+                var speed = new PartSpeed(vessel);
+                for (var i = 0; i < parts.Count; i++)
                 {
-                    var part = vessel.parts[i];
+                    var part = parts[i];
+                    var partTransform = part.partTransform;
                     var partRotation = rotation * part.orgRot;
-                    part.partTransform.rotation = partRotation;
+                    var isPhysical = part.physicalSignificance == Part.PhysicalSignificance.FULL;
 
-                    if (vessel.packed || part.physicalSignificance == Part.PhysicalSignificance.FULL)
+                    // Use the interpolated rotation for part offsets — vessel.vesselTransform.rotation
+                    // is stale (previous frame) and causes rotational position lag on large vessels
+                    var partPosition = (Vector3)(position + rotation * part.orgPos);
+                    if (packed || isPhysical)
+                        partTransform.SetPositionAndRotation(partPosition, partRotation);
+                    else
                     {
-                        // Use the interpolated rotation for part offsets — vessel.vesselTransform.rotation
-                        // is stale (previous frame) and causes rotational position lag on large vessels
-                        var partPosition = position + rotation * part.orgPos;
-                        part.partTransform.position = partPosition;
+                        partTransform.rotation = partRotation;
+                        partPosition = partTransform.position;
                     }
 
                     // For unpacked parts with rigidbodies, sync rb directly so the physics engine
                     // doesn't fight LMP's positioning on the next step (setting only transform.position
                     // on a non-kinematic Rigidbody causes visible oscillation as physics snaps it back)
-                    if (!vessel.packed && part.rb)
+                    var body = part.rb;
+                    var hasBody = (bool)body;
+                    if (!packed && hasBody)
                     {
-                        part.rb.rotation = partRotation;
-                        if (part.physicalSignificance == Part.PhysicalSignificance.FULL)
-                            part.rb.position = part.partTransform.position;
+                        body.rotation = partRotation;
+                        if (isPhysical)
+                            body.position = partPosition;
                     }
 
                     //We always need to set the part velocity (and it's rigidbody velocity)! Otherwise during dockings it won't be possible to dock
-                    part.ResumeVelocity();
+                    speed.Apply(part, hasBody ? body : null, partPosition);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Does the same as <see cref="Part.ResumeVelocity"/>, but calculates only once what is the same for all parts of a vessel.
+        /// </summary>
+        private readonly struct PartSpeed
+        {
+            private readonly bool _stands;
+            private readonly Vector3d _ofVessel;
+            private readonly CelestialBody _rotates;
+
+            public PartSpeed(Vessel vessel)
+            {
+                _stands = vessel.LandedOrSplashed;
+                _ofVessel = _stands ? Vector3d.zero : vessel.orbit.GetVel() - Krakensbane.GetFrameVelocity();
+                _rotates = !_stands && vessel.orbit.referenceBody.inverseRotation ? vessel.orbit.referenceBody : null;
+            }
+
+            public void Apply(Part part, Rigidbody body, Vector3 position)
+            {
+                part.vel = _stands ? Vector3.zero : (Vector3)(ReferenceEquals(_rotates, null) ? _ofVessel : _ofVessel - _rotates.getRFrmVel(position));
+                if (part.State == PartStates.DEAD) return;
+                if (!ReferenceEquals(body, null)) body.velocity = part.vel;
+                if (part.servoRb) part.servoRb.velocity = part.vel;
             }
         }
     }
