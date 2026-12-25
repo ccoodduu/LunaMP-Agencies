@@ -7804,6 +7804,8 @@ def report_while_typing(games):
     if player.headless:
         raise AssertionError("without graphics there is no window that gets a mouse and keys")
     chat, written = "Chat.ChatWindow", ""
+    if server.printed("Report 1 of a problem"):
+        time.sleep(60)  # the server does not take the next one before
     launch(player, "VAB/Jumping Flea.craft", "LaunchPad")
     player.send("window", True)
     player.send("draw", True)
