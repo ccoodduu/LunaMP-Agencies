@@ -8603,7 +8603,8 @@ def tour_windows(games):
             time.sleep(1)
         places = second.send("tour", "windows")
         print(f"     {where} {width}x{height}: {places}", flush=True)
-        second.shot(f"{where}_{height}", whole_screen=True)
+        if where in ("space_center", "flight") or height == 720 and where != "again":  # more is too much to send
+            second.shot(f"{where}_{height}", whole_screen=True)
         for name in names:
             second.send("openwindow", name, "false")
         time.sleep(0.5)
