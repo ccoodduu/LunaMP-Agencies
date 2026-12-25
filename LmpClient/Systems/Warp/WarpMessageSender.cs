@@ -13,12 +13,12 @@ namespace LmpClient.Systems.Warp
     {
         public void SendMessage(IMessageData msg)
         {
-            TaskFactory.StartNew(() => NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<WarpCliMsg>(msg)));
+            NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<WarpCliMsg>(msg));
         }
 
         public void SendWarpSubspacesRequest()
         {
-            TaskFactory.StartNew(() => NetworkSender.QueueOutgoingMessage(NetworkMain.CliMsgFactory.CreateNew<WarpCliMsg, WarpSubspacesRequestMsgData>()));
+            NetworkSender.QueueOutgoingMessage(NetworkMain.CliMsgFactory.CreateNew<WarpCliMsg, WarpSubspacesRequestMsgData>());
         }
 
         /// <summary>

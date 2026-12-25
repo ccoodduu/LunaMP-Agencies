@@ -3,6 +3,7 @@ using LmpClient.Network;
 using LmpCommon.Message.Interface;
 using System;
 using System.Collections.Concurrent;
+using System.Threading;
 
 namespace LmpClient.Base
 {
@@ -20,6 +21,9 @@ namespace LmpClient.Base
         public TS MessageSender { get; } = new TS();
         public TH MessageHandler { get; } = new TH();
 
+        private readonly ConcurrentQueue<IServerMessageBase> _forTheThread = new ConcurrentQueue<IServerMessageBase>();
+        private int _threadIsBusy;
+
         public virtual void EnqueueMessage(IServerMessageBase msg)
         {
             if (ProcessMessagesInUnityThread)
@@ -28,8 +32,21 @@ namespace LmpClient.Base
             }
             else
             {
-                TaskFactory.StartNew(() => HandleMessage(msg));
+                _forTheThread.Enqueue(msg);
+                if (Interlocked.Exchange(ref _threadIsBusy, 1) == 0) TaskFactory.StartNew(HandleInOrder);
             }
+        }
+
+        /// <summary>
+        /// Not in the unity thread, but one after the other: of two states of the same kerbal the last one counts.
+        /// </summary>
+        private void HandleInOrder()
+        {
+            do
+            {
+                while (_forTheThread.TryDequeue(out var msg)) HandleMessage(msg);
+                Interlocked.Exchange(ref _threadIsBusy, 0);
+            } while (!_forTheThread.IsEmpty && Interlocked.Exchange(ref _threadIsBusy, 1) == 0);
         }
 
         protected override void OnDisabled()

@@ -15,7 +15,7 @@ namespace LmpClient.Systems.ShareContracts
     {
         public void SendMessage(IMessageData msg)
         {
-            TaskFactory.StartNew(() => NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<ShareProgressCliMsg>(msg)));
+            NetworkSender.QueueOutgoingMessage(MessageFactory.CreateNew<ShareProgressCliMsg>(msg));
         }
 
         public void SendContractMessage(Contract[] contracts)
