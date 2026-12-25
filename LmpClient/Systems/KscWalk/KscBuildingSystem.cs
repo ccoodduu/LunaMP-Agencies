@@ -294,8 +294,7 @@ namespace LmpClient.Systems.KscWalk
                 var place = facility.transform.InverseTransformPoint(vessel.transform.position);
                 if (Mathf.Abs(place.y) > MetersUpOrDown) continue;
 
-                //An upgrade that came during this walk only shows in the next scene, and so do its doors
-                var toDoor = KscDoors.Nearest(candidate, Array.IndexOf(facility.UpgradeLevels, facility.CurrentLevel), place.x, place.z);
+                var toDoor = KscDoors.Nearest(candidate, facility.FacilityLevel, place.x, place.z);
                 if (toDoor.Meters > KscDoors.Reach) continue;
 
                 building = candidate;
