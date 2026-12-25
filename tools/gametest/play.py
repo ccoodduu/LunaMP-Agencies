@@ -6,6 +6,7 @@ happens at the same time. The name after a launch or an undocking is the one tha
 
 Even seeds begin with the step `bubble`: the server has its default safety bubble of 100 m around the launch sites, as for most players, and both
 may launch from the same launch pad. Odd seeds play without it like the other scenarios, and see more of each other near the launch pad.
+In every third seed the first player then flies out of the sight of the other, so that more happens there.
 """
 import concurrent.futures
 import itertools
@@ -1325,6 +1326,12 @@ def run(gametest, games, what, server_every=None):
             play.dice = random.Random(f"{seed} {play.number}")
             if play.number == 1 and not moves and (server_every or seed % 2 == 0):
                 moves = [f"{games[0].name}.bubble.100"]
+            if not server_every and not moves and seed % 3 == 0:
+                pilot, flight = games[0].name, play.number - (seed % 2 == 0)
+                if flight == 1:
+                    moves = [f"{pilot}.launch.{play.dice.choice(('kx', 'orbiter', 'lander', 'flea'))}.LaunchPad.{pilot.lower()}{play.number}"]
+                elif flight == 2:
+                    moves = [f"{pilot}.{play.dice.choice(('orbit.250', 'hop.3', 'hop.25', 'hop.60'))}"]
             if server_every and play.number % server_every == 0:
                 moves = [f"{play.online()[0].name}.server"]
             moves = moves or play.choose(play.dice)
