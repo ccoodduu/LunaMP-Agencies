@@ -17,6 +17,10 @@ Newest first. One entry per work session.
 - With all mods of the players that can be downloaded, 14 of them, both games start and nearly all scenarios pass. Fixed: with ReStock the key to board often did
   nothing (KSP does not offer it where a ladder ends), talking made up to 4 MB of garbage per second (a changed Concentus.dll, see `tools/concentus`),
   and a library of LMP broke KSP's masks for a moment at the first flight.
+- Every scenario ran at 80 and at 200 ms ping with jitter and lost packets: 232 of 236 runs passed. Three of the four failures were faults of the scenarios, the
+  fourth is the next point. Not in there: the scenarios that host from the game, and those that only take pictures.
+- A kerbal that lands and touches something steep, like the fin of its rocket, could not walk any more. KSP lets it fall again and again; now it has landed
+  after a second (`evamoves` forces the touch).
 - When the server ends a connection, the reason arrives also when a packet is lost (`GoodbyeTest`). Before, the player waited 15 s and read "Connection timed out".
 
 ## 2026-12-24 — backlog
