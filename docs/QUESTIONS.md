@@ -37,6 +37,8 @@ Each open question has the default we work with until it is answered. Answered o
 26. **Fly along.** (a) The pilot is not asked before a friend of the same agency comes aboard; there is an option for it. (b) Nobody gets into a ship that already
     flies, except as a kerbal who is aboard without a player. (c) Where agencies pay for their designs a friend does not take a free seat, because the crew
     is part of the paid launch. (d) After *Revert to launch* the passenger presses the button once more. **Default:** all four stay so.
+27. **Reports.** (a) Everybody shares the own log unless it is switched off, and is told each time. (b) The chat is in a report unless somebody leaves it out for all; what is
+    said in an agency never is. (c) A password that is an ordinary word is only hidden after "password=". **Default:** all three stay so.
 
 ## Answered
 

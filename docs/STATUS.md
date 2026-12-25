@@ -9,6 +9,13 @@ Newest first. One entry per work session.
   along at the launch, the pilot can invite the others, and can choose to be asked. The game asks before it leaves an own flight or a craft in the editor.
   `fly_along`, `fly_along_home`, `fly_along_left`, `fly_along_waits`, `fly_along_apart`, `come_aboard`, `three_fly_along`, `three_watch` and `build_and_fly` pass, the first ones also
   at 80 and 200 ms. A review found one fault that could cost a crew, and eight smaller ones, all fixed. Not proven: the buttons with a mouse on a real screen.
+- A report with one button ([design](design/report.md)): F8 collects the logs, settings, mods and a picture of every game and the log of the server in one zip. After a crash the next
+  start offers it. Each computer cleans its own part before it leaves, everybody is told, and can share nothing or leave the chat out. `tools/report.py` puts all logs on one
+  clock. `report`, `report_without_the_other` and `report_while_typing` pass. Two reviews: three promises about privacy did not hold at first, all fixed. Nobody can promise
+  that nothing private is left, so the guide says to look into the zip. Not proven: real Windows and its crash files.
+- An empty rover stays when everybody goes back to a save in which it stood there (`rover_goes_back`, fails on 102).
+- After a craft of an agency broke up, the server stored nothing more about the rest of it, so after a restart it was back at the crash (`breaks_up`, fails on 102 with
+  `--preset bases`; `sharedbase` was not affected).
 - Nobody upgrades the launch pad or the runway while another player's launch from there is loading ([design](design/buildings.md)). KSP refuses it where a craft stands, but did not know of
   that rocket, and the new pad came up through it and destroyed it (`upgrade_under_rocket`, fails on 102). Going back to before an upgrade is fine
   (`goback_before_upgrade`). Rest: two clicks within the same fraction of a second.
