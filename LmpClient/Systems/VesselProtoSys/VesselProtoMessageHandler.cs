@@ -41,6 +41,7 @@ namespace LmpClient.Systems.VesselProtoSys
             if (System.VesselProtos.TryGetValue(msgData.VesselId, out var queue))
             {
                 queue.Enqueue(msgData);
+                VesselProtoSystem.WasReceived(msgData.VesselId);
             }
         }
     }

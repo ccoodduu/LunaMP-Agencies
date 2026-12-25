@@ -31,9 +31,10 @@ namespace LmpClient.Systems.VesselProtoSys
 
         public ConcurrentDictionary<Guid, VesselProtoQueue> VesselProtos { get; } = new ConcurrentDictionary<Guid, VesselProtoQueue>();
 
-        //Tracks last broadcast drift count per vessel so identical drift states are not re-sent.
-        private static readonly ConcurrentDictionary<Guid, int> LastBroadcastDriftPartCount =
-            new ConcurrentDictionary<Guid, int>();
+        /// <summary>
+        /// How many parts a vessel had when we sent it last. Its saved state does not tell that: KSP renews it whenever it saves the game.
+        /// </summary>
+        private static readonly ConcurrentDictionary<Guid, int> SentPartCounts = new ConcurrentDictionary<Guid, int>();
 
         //Per-tick cap for expensive ProtoVessel.Load work to avoid frame spikes.
         private const int MaxExpensiveReloadsPerTick = 2;
@@ -99,7 +100,7 @@ namespace LmpClient.Systems.VesselProtoSys
             VesselProtos.Clear();
             VesselsUnableToLoad.Clear();
             QueuedVesselsToSend.Clear();
-            LastBroadcastDriftPartCount.Clear();
+            SentPartCounts.Clear();
             LocalTopologyTracker.ClearAll();
         }
 
@@ -133,23 +134,22 @@ namespace LmpClient.Systems.VesselProtoSys
         }
 
         /// <summary>
-        /// Returns true only for new part-count drift states that have not been sent yet.
+        /// Whether the vessel has other parts than the other players know. Of one that we never sent they know the saved state that came from them.
         /// </summary>
         private static bool ShouldBroadcastDriftFor(Vessel vessel)
         {
             if (vessel == null || vessel.protoVessel?.protoPartSnapshots == null) return false;
 
-            var liveCount = vessel.parts.Count;
-            var protoCount = vessel.protoVessel.protoPartSnapshots.Count;
-            if (liveCount == protoCount) return false;
-
-            //Concurrent map is used because entries may be cleared from message threads.
-            if (LastBroadcastDriftPartCount.TryGetValue(vessel.id, out var lastSent) && lastSent == liveCount)
-                return false;
-
-            LastBroadcastDriftPartCount[vessel.id] = liveCount;
-            return true;
+            var known = SentPartCounts.TryGetValue(vessel.id, out var sent) ? sent : vessel.protoVessel.protoPartSnapshots.Count;
+            return vessel.parts.Count != known;
         }
+
+        internal static void WasSent(Vessel vessel) => SentPartCounts[vessel.id] = vessel.parts.Count;
+
+        /// <summary>
+        /// What we sent before does not count any more. This is called from a message thread.
+        /// </summary>
+        internal static void WasReceived(Guid vesselId) => SentPartCounts.TryRemove(vesselId, out _);
 
         /// <summary>
         /// Scenes where proto-swap is cheaper and safe; FLIGHT/TRACKSTATION keep full reloads.
@@ -411,11 +411,9 @@ namespace LmpClient.Systems.VesselProtoSys
         public void RemoveVessel(Guid vesselId)
         {
             VesselProtos.TryRemove(vesselId, out _);
-            //Drop the drift cache entry so a vessel re-created with the same id later
-            //in the session (e.g. revert-to-launch from EDITOR, or a re-spawn after a
-            //remote kill+resend) starts from a clean slate and the first legitimate
-            //broadcast after the recreate isn't suppressed.
-            LastBroadcastDriftPartCount.TryRemove(vesselId, out _);
+            //A vessel re-created with the same id later in the session (e.g. revert-to-launch from EDITOR, or a re-spawn after a
+            //remote kill+resend) starts from a clean slate.
+            SentPartCounts.TryRemove(vesselId, out _);
             //A vessel id resurrected in the same session must not inherit a stale
             //"I just mutated locally" record from the previous incarnation, which
             //would suppress the first wire update on the new vessel.

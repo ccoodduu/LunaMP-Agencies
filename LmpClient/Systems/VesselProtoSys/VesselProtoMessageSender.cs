@@ -47,6 +47,7 @@ namespace LmpClient.Systems.VesselProtoSys
             if (vessel.orbitDriver.Ready())
             {
                 vessel.protoVessel = vessel.BackupVessel();
+                VesselProtoSystem.WasSent(vessel);
                 SendVesselMessage(vessel.protoVessel, forceReload, reason);
             }
             else
@@ -68,6 +69,7 @@ namespace LmpClient.Systems.VesselProtoSys
                 VesselRemoveSystem.Singleton.VesselWillBeKilled(vessel.id)) return;
 
             vessel.protoVessel = vessel.BackupVessel();
+            VesselProtoSystem.WasSent(vessel);
             var cargo = LmpClient.Systems.Agency.ToolingClient.Enabled ? LmpClient.Systems.Agency.ToolingManifestBuilder.CaptureCargo(vessel.protoVessel) : null;
             PrepareAndSendProtoVessel(vessel.protoVessel, false, reason, LmpClient.Systems.Agency.VesselPublicationGuard.CaptureEpoch(), cargo);
         }
