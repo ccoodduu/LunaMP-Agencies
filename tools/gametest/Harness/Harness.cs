@@ -238,6 +238,7 @@ namespace LmpTestHarness
             _verbs["world"] = _ => PlayCommands.World();
             _verbs["hearnews"] = PlayCommands.HearNews;
             _verbs["tellnews"] = PlayCommands.TellNews;
+            _verbs["renametwice"] = PlayCommands.RenameTwice;
             _verbs["leavewithnews"] = _ => PlayCommands.LeaveWithNews();
             _verbs["beginstrategy"] = _ => PlayCommands.BeginStrategy();
             _verbs["experimentalpart"] = PlayCommands.ExperimentalPart;

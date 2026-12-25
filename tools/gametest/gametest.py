@@ -8162,22 +8162,38 @@ def news_of_crew(games):
 
 
 def news_in_order(games):
-    """A tells a lot of news about one kerbal at once, and B and the server hear it in the same order. When a kerbal leaves a craft, KSP makes
-    it available and then assigned again. Sometimes B heard that the other way round, and the kerbal outside was at home in B's game."""
+    """A tells a lot of news about one kerbal at once, and B and the server hear it in the same order. Then A sends two versions of a craft
+    right after each other, 20 times, and B and the server have the last one. When a kerbal leaves a craft, KSP makes it available and then
+    assigned again. Sometimes B heard that the other way round, and the kerbal outside was at home in B's game."""
     a, b = games
     kerbal, count = "Bill Kerman", 500
-    b.send("hearnews", kerbal)
-    a.send("tellnews", kerbal, count)
-    wait("B hears everything", 30, lambda: len(b.send("hearnews")) >= count, b)
-    heard = [int(number) for number in b.send("hearnews")]
-    late = sum(number < before for before, number in zip(heard, heard[1:]))
     agency = a.send("agency")["id"]
     folder = next((f for f in (server.data / "Universe/Agencies").glob("*/Kerbals") if f.parent.name.replace("-", "") == agency.replace("-", "")),
                   server.data / "Universe/Kerbals")
-    stored = int(float(re.search(r"^\s*brave = (\S+)", (folder / f"{kerbal}.txt").read_text(), re.M)[1]))
+    b.send("hearnews", kerbal)
+    courage = a.send("tellnews", kerbal, count)
+    try:
+        wait("B hears everything", 30, lambda: len(b.send("hearnews")) >= count, b)
+        heard = [int(number) for number in b.send("hearnews")]
+        late = sum(number < before for before, number in zip(heard, heard[1:]))
+        stored = int(float(re.search(r"^\s*brave = (\S+)", (folder / f"{kerbal}.txt").read_text(), re.M)[1]))
+    finally:
+        a.send("tellnews", kerbal, 1, courage)
     print(f"     B heard {len(heard)} news, {late} of them after a newer one. The last one is {heard[-1]} for B and {stored} for the server")
-    if late or heard[-1] != count or stored != count:
-        raise AssertionError(f"{late} news came after a newer one, and the last one is {heard[-1]} and {stored} instead of {count}")
+
+    launch(a, "VAB/Jumping Flea.craft", "LaunchPad")
+    craft, wrong = active(a)["id"], {"B": 0, "the server": 0}
+    wait("B has the craft", 30, lambda: craft in b.send("world")["vessels"], b)
+    for number in range(20):
+        a.send("renametwice", f"Flea {number}")
+        time.sleep(1.5)
+        server.command("/backup now", "Manual backup completed")
+        stored_name = re.search(r"^name = (.*?)\s*$", (server.data / f"Universe/Vessels/{craft}.txt").read_text(errors="replace"), re.M)[1]
+        wrong["B"] += b.send("world")["vessels"][craft]["name"] != f"Flea {number}"
+        wrong["the server"] += stored_name != f"Flea {number}"
+    print(f"     of 20 times two versions of a craft, the older one won so often: {wrong}")
+    if late or heard[-1] != count or stored != count or any(wrong.values()):
+        raise AssertionError(f"{late} news came after a newer one, the last one is {heard[-1]} and {stored} instead of {count}, and an old version of a craft won: {wrong}")
 
 
 @in_new_universe

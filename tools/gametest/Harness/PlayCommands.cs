@@ -29,14 +29,28 @@ namespace LmpTestHarness
             return _hearsOf = args[0];
         }
 
-        /// <summary>So much news about a kerbal at once. Its courage is the number.</summary>
+        /// <summary>So much news about a kerbal at once. Its courage is the number, or counts from the third argument. Answers how brave it was.</summary>
         internal static object TellNews(string[] args)
         {
             var kerbal = HighLogic.CurrentGame.CrewRoster[args[0]];
-            for (var i = 1; i <= int.Parse(args[1]); i++)
+            var before = kerbal.courage;
+            var first = args.Length > 2 ? float.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture) : 1;
+            for (var i = 0; i < int.Parse(args[1]); i++)
             {
-                kerbal.courage = i;
+                kerbal.courage = first + i;
                 KerbalSystem.Singleton.MessageSender.SendKerbal(kerbal);
+            }
+            return before;
+        }
+
+        /// <summary>Two versions of the active vessel at once. The second one has the name.</summary>
+        internal static object RenameTwice(string[] args)
+        {
+            var vessel = FlightGlobals.ActiveVessel;
+            foreach (var name in new[] { "Not " + args[0], args[0] })
+            {
+                vessel.vesselName = name;
+                VesselProtoSystem.Singleton.MessageSender.SendVesselMessage(vessel);
             }
             return null;
         }
