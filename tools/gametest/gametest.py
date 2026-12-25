@@ -765,6 +765,11 @@ def evamoves(games):
         owner.send("hold", "EVA_Jump", 0.1)  # in the air for less than a second; the list of movements shows it
         time.sleep(3)
         same("landed", clip="idle")
+        owner.send("steep", 60)
+        owner.send("hold", "EVA_Jump", 0.1)
+        time.sleep(3)
+        same("landed against a wall", clip="idle")
+        owner.send("steep", 0)
 
         owner.send("hold", "EVA_Lights", 0.1)
         same("lamp on", lamp=True)
@@ -3998,10 +4003,13 @@ def cuts(frames):
     """Where the view was somewhere else in the next frame, not on the way there: how far, how many degrees, after how many ms, and the cameras."""
     found = []
     earlier = 0
-    for (start, camera, place, direction, _, _), (end, next_camera, next_place, next_direction, _, _) in zip(frames, frames[1:]):
+    for i, ((start, camera, place, direction, _, _), (end, next_camera, next_place, next_direction, _, _)) in enumerate(zip(frames, frames[1:])):
         # A frame moves the camera by the length of the frame before it.
         step, turn, seconds, earlier = math.dist(place, next_place), degrees(direction, next_direction), max(end - start, earlier), end - start
-        if step > max(0.6, 15 * seconds) or turn > max(15, 500 * seconds):
+        # KSP's camera has no speed. It goes 10 % of the way that is left in every 10 ms, so in a long frame it can go a meter or two, but it does
+        # not arrive at once.
+        way = math.dist(place, next((frame[2] for frame in frames[i + 1:] if frame[0] > end + 0.5), frames[-1][2]))
+        if step > max(0.6, 15 * seconds, min(2, min(0.95, 13 * seconds) * way)) or turn > max(15, 500 * seconds):
             found.append((round(step, 2), round(turn), round(seconds * 1000), camera, next_camera))
     return found
 
