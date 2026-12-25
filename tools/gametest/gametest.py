@@ -8673,7 +8673,12 @@ def agency_questions(games):
         print(f"     B answers {key}, and A's request is {status}", flush=True)
     says(first, "asks to dock")
 
+    second.send("draw", False)
+    second.send("createagency", "Together")  # nobody can join the agency that a player has alone
+    comes_back(second)
+    second.send("draw", True)
     agency = second.send("agency")["id"]
+    wait("A knows the agency", 15, lambda: agency in first.send("agency")["fundsOnServer"], first)
     first.send("joinagency", agency)
     wait("B is asked whether A may join", 15, is_asked, second)
     time.sleep(1)

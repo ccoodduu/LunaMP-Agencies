@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Linq;
 using LmpClient.Base;
+using LmpClient.Extensions;
 using LmpClient.Localization;
 using LmpClient.Localization.Structures;
 using LmpClient.Systems.Agency;
@@ -198,8 +199,8 @@ namespace LmpClient.Windows.Agency
             if (GUILayout.Toggle(tradeVessel == Guid.Empty, TradeText.NoCraft, tradeButton)) tradeVessel = Guid.Empty;
             tradeVesselScroll = GUILayout.BeginScrollView(tradeVesselScroll, GUILayout.Height(80));
             if (FlightGlobals.Vessels != null)
-                foreach (var vessel in FlightGlobals.Vessels.Where(v => v != null && AgencySystem.Singleton.GetVesselAgency(v.id) == tradeAgency).OrderBy(v => v.vesselName))
-                    if (GUILayout.Toggle(tradeVessel == vessel.id, vessel.vesselName, tradeButton)) tradeVessel = vessel.id;
+                foreach (var vessel in FlightGlobals.Vessels.Where(v => v != null && AgencySystem.Singleton.GetVesselAgency(v.id) == tradeAgency).OrderBy(v => v.ReadableName()))
+                    if (GUILayout.Toggle(tradeVessel == vessel.id, vessel.ReadableName(), tradeButton)) tradeVessel = vessel.id;
             GUILayout.EndScrollView();
             GUILayout.Label(TradeText.Design, tradeHeading);
             if (!ToolingClient.Enabled)
@@ -255,7 +256,7 @@ namespace LmpClient.Windows.Agency
                     draft.BuyerAgencyId = tradeBuyer; draft.VesselId = tradeVessel;
                     draft.SellerFunds = ParseTradeAmount(giveFunds); draft.SellerScience = ParseTradeAmount(giveScience);
                     draft.BuyerFunds = ParseTradeAmount(receiveFunds); draft.BuyerScience = ParseTradeAmount(receiveScience);
-                    tradeDraftVesselName = FlightGlobals.Vessels?.FirstOrDefault(v => v != null && v.id == tradeVessel)?.vesselName ?? tradeVessel.ToString();
+                    tradeDraftVesselName = FlightGlobals.Vessels?.FirstOrDefault(v => v != null && v.id == tradeVessel)?.ReadableName() ?? tradeVessel.ToString();
                     tradeDraft = draft; tradeError = null;
                 }
                 catch (Exception e) { tradeError = e.Message; }

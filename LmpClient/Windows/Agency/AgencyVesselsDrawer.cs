@@ -1,4 +1,5 @@
 using LmpClient.Base;
+using LmpClient.Extensions;
 using LmpClient.Systems.Agency;
 using LmpClient.Systems.SettingsSys;
 using LmpCommon.Agency;
@@ -65,7 +66,7 @@ namespace LmpClient.Windows.Agency
             var names = new Dictionary<Guid, string>();
             if (FlightGlobals.Vessels != null)
                 foreach (var vessel in FlightGlobals.Vessels)
-                    if (vessel != null && VisibilityClient.CanSee(vessel)) names[vessel.id] = vessel.vesselName ?? ShortVesselId(vessel.id);
+                    if (vessel != null && VisibilityClient.CanSee(vessel)) names[vessel.id] = vessel.ReadableName() ?? ShortVesselId(vessel.id);
             foreach (var id in records.Keys)
                 if (!names.ContainsKey(id) && VisibilityClient.CanSee(id)) names[id] = string.Format(Text.NotLoaded, ShortVesselId(id));
 

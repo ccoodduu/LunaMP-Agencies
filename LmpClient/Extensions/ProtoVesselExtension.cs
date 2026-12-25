@@ -61,7 +61,7 @@ namespace LmpClient.Extensions
                     if (verboseErrors)
                     {
                         LunaLog.LogWarning($"Protovessel {pv.vesselID} ({pv.vesselName}) contains the MISSING PART '{pps.partName}'. Skipping load.");
-                        TellOnce(LocalizationContainer.ScreenText.VesselNotShown, pv.vesselName, pps.partName);
+                        TellOnce(LocalizationContainer.ScreenText.VesselNotShown, VesselExtension.ReadableName(pv.vesselName), pps.partName);
                     }
 
                     return true;
@@ -74,7 +74,7 @@ namespace LmpClient.Extensions
                     LunaLog.LogWarning(msg);
                     ChatSystem.Singleton.PmMessageServer(msg);
 
-                    TellOnce(LocalizationContainer.ScreenText.ResourceMissing, pv.vesselName, missingResource.resourceName);
+                    TellOnce(LocalizationContainer.ScreenText.ResourceMissing, VesselExtension.ReadableName(pv.vesselName), missingResource.resourceName);
                     //We allow loading of vessels that have missing resources. They will be removed by the player with the lock tough...
                 }
             }

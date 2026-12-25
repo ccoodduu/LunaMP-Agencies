@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using LmpClient.Base;
+using LmpClient.Extensions;
 using LmpClient.Systems.Agency;
 using LmpCommon.Agency;
 using UnityEngine;
@@ -82,6 +83,6 @@ namespace LmpClient.Windows.Agency
             }
             GUILayout.EndScrollView();
         }
-        private static string VisibilityCraftName(Guid id) => FlightGlobals.Vessels?.FirstOrDefault(v => v != null && v.id == id)?.vesselName ?? string.Format(Text.NotLoaded, id.ToString("N").Substring(0, 8));
+        private static string VisibilityCraftName(Guid id) => FlightGlobals.Vessels?.FirstOrDefault(v => v != null && v.id == id)?.ReadableName() ?? string.Format(Text.NotLoaded, id.ToString("N").Substring(0, 8));
     }
 }

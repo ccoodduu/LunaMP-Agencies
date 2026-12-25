@@ -1,4 +1,5 @@
 using LmpClient.Base;
+using LmpClient.Extensions;
 using LmpClient.Localization;
 using LmpClient.Localization.Structures;
 using LmpClient.Systems.Agency;
@@ -69,7 +70,7 @@ namespace LmpClient.Windows.Agency
             return new Question
             {
                 Id = request.RequestId.ToString(),
-                Text = () => string.Format(Text.AsksToDock, request.RequesterName, ship ? ship.vesselName : Text.YourVessel, SecondsUntil(request.ExpiresUtcTicks)),
+                Text = () => string.Format(Text.AsksToDock, request.RequesterName, ship ? ship.ReadableName() : Text.YourVessel, SecondsUntil(request.ExpiresUtcTicks)),
                 Yes = Text.AllowOnce,
                 No = Text.Decline,
                 Answer = yes => System.MessageSender.RespondDock(request.RequestId, yes)
