@@ -21,6 +21,7 @@ namespace Server.System
     {
         private static readonly AboardRegister Register = new AboardRegister();
         private static readonly ChangeLimit Invitations = new ChangeLimit(1, TimeSpan.FromSeconds(3));
+        private static readonly ChangeLimit Rides = new ChangeLimit(20, TimeSpan.FromSeconds(1));
 
         public static void HandleState(ClientStructure client, AboardStateMsgData state)
         {
@@ -102,6 +103,10 @@ namespace Server.System
         /// </summary>
         public static void HandleRide(ClientStructure client, AboardRideMsgData ride)
         {
+            // Each of them can open a window in the game of somebody else.
+            lock (Rides)
+                if (!Rides.Allows(client.PlayerName, DateTime.UtcNow)) return;
+
             if (ride.Kind == RideKind.Invite)
             {
                 lock (Invitations)
@@ -122,6 +127,7 @@ namespace Server.System
                 refusal.PlayerName = ride.OtherPlayer;
                 refusal.OtherPlayer = client.PlayerName;
                 refusal.KerbalName = refusal.CraftName = string.Empty;
+                refusal.FromHome = false;
                 MessageQueuer.SendToClient<AboardSrvMsg>(client, refusal);
             }
             else if (arrives)

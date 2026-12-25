@@ -22,11 +22,27 @@ namespace LmpCommon.Aboard
         public IReadOnlyList<string> AtHome { get; set; } = new string[0];
     }
 
+    public enum RideWait { Wait, Go, Ask, HasLeft }
+
     /// <summary>
     /// Which kerbal a player is who comes aboard the vessel of a friend.
     /// </summary>
     public static class RidePolicy
     {
+        /// <summary>
+        /// In seconds, how long a kerbal is kept for a player who still loads the flight, and how long somebody who only watches takes none
+        /// </summary>
+        public const float KeepSeat = 120;
+
+        /// <summary>
+        /// What a player does who waits for the launch of a friend.
+        /// </summary>
+        /// <param name="flies">Whether the friend flies something</param>
+        /// <param name="isReady">Whether that stands at the space center and has not left</param>
+        /// <param name="isBusy">Whether the player would leave a flight or a craft in the editor, or clicked long ago</param>
+        public static RideWait AfterWaiting(bool flies, bool isReady, bool isBusy) =>
+            !flies ? RideWait.Wait : !isReady ? RideWait.HasLeft : isBusy ? RideWait.Ask : RideWait.Go;
+
         /// <summary>
         /// Whether two players use the same kerbals and may fly the same vessels.
         /// </summary>

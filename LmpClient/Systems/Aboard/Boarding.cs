@@ -23,17 +23,23 @@ namespace LmpClient.Systems.Aboard
         /// <summary>
         /// After the vessel is ready, this game may need this long to know which kerbal its own player is
         /// </summary>
-        private const float WaitForOwnKerbal = 5;
+        private const float WaitForOwnKerbal = 3;
 
         /// <summary>
-        /// How long a kerbal is kept for a player who still loads the flight
+        /// The server may need this long to say that nobody else uses a kerbal. After that another one comes
         /// </summary>
-        private const float KeepSeat = 120;
+        private const float WaitForLock = 2;
+
+        /// <summary>
+        /// A kerbal on foot, or its lock, may need this long to be free
+        /// </summary>
+        private const float WaitForKerbal = 60;
 
         private const float BetweenInvitations = 5;
 
         private class Guest
         {
+            public Guid Vessel;
             public string OnFoot;
             public float AskedAt;
 
@@ -41,23 +47,35 @@ namespace LmpClient.Systems.Aboard
             public PopupDialog Question;
 
             /// <summary>
-            /// Who the player is aboard. Null while that is not decided
+            /// Who the player is to be aboard, since when, and the kerbals that somebody else was faster to get
             /// </summary>
             public string Kerbal;
+            public float ChosenAt;
+            public readonly HashSet<string> Taken = new HashSet<string>();
 
             /// <summary>
-            /// Whether the kerbal came aboard, or still comes, for this player
+            /// Whether the player knows it. From then on the kerbal is kept
+            /// </summary>
+            public bool IsWelcome;
+
+            /// <summary>
+            /// Whether the kerbal comes aboard only for this player, and whether it sits already
             /// </summary>
             public bool TakesSeat;
             public bool Sits;
-            public float PromisedAt;
+
+            /// <summary>
+            /// The vessel moved since the kerbal came
+            /// </summary>
+            public bool HasLeft;
         }
 
         private readonly Dictionary<string, Guest> _guests = new Dictionary<string, Guest>();
-        private Guid _vessel;
         private float _invitedAt = -BetweenInvitations;
 
         private static FlyAlongText Text => LocalizationContainer.FlyAlongText;
+
+        #region Inviting
 
         public bool CanInvite => (System.IsPilot && !FlightGlobals.ActiveVessel.isEVA || HighLogic.LoadedSceneIsEditor) &&
                                  Time.realtimeSinceStartup > _invitedAt + BetweenInvitations && StatusSystem.Singleton.PlayerStatusList.Keys.Any(FlyAlong.IsTogetherWith);
@@ -67,9 +85,10 @@ namespace LmpClient.Systems.Aboard
             if (!CanInvite) return;
 
             var editor = HighLogic.LoadedSceneIsEditor ? EditorLogic.fetch : null;
-            if (editor ? editor.ship.parts.Sum(p => p.CrewCapacity) < 2 : FreeCrew(null).Count == 0 && !(CanGetIn && FreeSeats(null) > 0))
+            var problem = editor ? editor.ship.parts.Sum(p => p.CrewCapacity) < 2 ? Text.TooFewSeats : null : WhyNoRoom();
+            if (problem != null)
             {
-                Tell(editor ? Text.TooFewSeats : Text.NoRoom);
+                Tell(problem);
                 return;
             }
 
@@ -77,6 +96,20 @@ namespace LmpClient.Systems.Aboard
             System.MessageSender.SendRide(RideKind.Invite, editor ? Guid.Empty : FlightGlobals.ActiveVessel.id, null, craft: editor ? editor.shipNameField.text : FlightGlobals.ActiveVessel.GetDisplayName());
             Tell(Text.InvitationSent);
         }
+
+        /// <summary>
+        /// Null when there is a free kerbal or seat
+        /// </summary>
+        private string WhyNoRoom()
+        {
+            var vessel = FlightGlobals.ActiveVessel;
+            if (FreeCrew(vessel, null).Count > 0) return null;
+            if (!IsAtSpaceCenter(vessel)) return Text.NoRoomInFlight;
+            if (ToolingClient.Enabled) return Text.NoRoomPaidCrew;
+            return FreeSeats(vessel, null) > 0 ? null : Text.NoRoom;
+        }
+
+        #endregion
 
         public void WasAsked(string player, Guid vesselId, string onFoot)
         {
@@ -87,7 +120,10 @@ namespace LmpClient.Systems.Aboard
             }
 
             Forget(player);
-            var guest = _guests[player] = new Guest { OnFoot = onFoot, AskedAt = Time.realtimeSinceStartup, MayCome = !SettingsSystem.CurrentSettings.AskBeforeBoarding };
+            var guest = _guests[player] = new Guest
+            {
+                Vessel = vesselId, OnFoot = string.IsNullOrEmpty(onFoot) ? null : onFoot, AskedAt = Time.realtimeSinceStartup, MayCome = !SettingsSystem.CurrentSettings.AskBeforeBoarding
+            };
             if (guest.MayCome) return;
 
             System.MessageSender.SendRide(RideKind.PilotDecides, vesselId, player);
@@ -96,109 +132,133 @@ namespace LmpClient.Systems.Aboard
                 new MultiOptionDialog("LmpWantsAboard" + player, string.Format(Text.WantsToCome, player), Text.Title, HighLogic.UISkin,
                     new DialogGUILabel(Countdown, true),
                     new DialogGUIButton(Text.TakeAlong, () => guest.MayCome = true),
-                    new DialogGUIButton(Text.NotNow, () => Refuse(player, RideRefusal.PilotSaysNo))),
+                    new DialogGUIButton(Text.NotNow, () => Refuse(player, guest, RideRefusal.PilotSaysNo))),
                 true, HighLogic.UISkin, false);
         }
 
-        public void GotOut(string player, Guid vesselId)
+        /// <param name="cameFor">The kerbal who came from the astronaut complex for this flight, or null. The controls can have changed hands since then, so
+        /// this game may not know it</param>
+        public void GotOut(string player, Guid vesselId, string cameFor)
         {
-            if (!_guests.TryGetValue(player, out var guest) || _vessel != vesselId) return;
+            var isKnown = _guests.TryGetValue(player, out var guest) && guest.Vessel == vesselId;
+            if (isKnown)
+            {
+                if (guest.TakesSeat) cameFor = guest.Kerbal;
+                Forget(player);
+            }
 
-            _guests.Remove(player);
-            CloseQuestion(guest);
-            if (!guest.TakesSeat || !System.IsPilot || !IsAtSpaceCenter(FlightGlobals.ActiveVessel)) return;
+            var vessel = System.IsPilot ? FlightGlobals.ActiveVessel : null;
+            if (string.IsNullOrEmpty(cameFor) || vessel == null || vessel.id != vesselId) return;
+            if (isKnown ? guest.HasLeft || !IsAtSpaceCenter(vessel) : vessel.situation != Vessel.Situations.PRELAUNCH) return;
 
-            var kerbal = FlightGlobals.ActiveVessel.GetVesselCrew().FirstOrDefault(k => k.name == guest.Kerbal);
-            if (kerbal != null) CrewSeats.GoHome(FlightGlobals.ActiveVessel, kerbal);
-            if (LockSystem.LockQuery.KerbalLockBelongsToPlayer(guest.Kerbal, Me)) LockSystem.Singleton.ReleaseKerbalLock(guest.Kerbal, 0);
-            if (kerbal != null) Tell(string.Format(Text.GotOut, player, guest.Kerbal));
+            // With the camera key somebody else can be this kerbal now.
+            var kerbal = vessel.GetVesselCrew().FirstOrDefault(k => k.name == cameFor);
+            if (kerbal == null || (LockSystem.LockQuery.GetAvatarPlayer(cameFor) ?? player) != player) return;
+
+            CrewSeats.GoHome(vessel, kerbal);
+            if (LockSystem.LockQuery.KerbalLockBelongsToPlayer(cameFor, Me)) LockSystem.Singleton.ReleaseKerbalLock(cameFor, 0);
+            Tell(string.Format(Text.GotOut, player, cameFor));
         }
 
         public void Update()
         {
-            if (_guests.Count == 0 && _vessel == Guid.Empty) return;
-
             var vessel = System.IsPilot ? FlightGlobals.ActiveVessel : null;
-            if (vessel == null || vessel.id != _vessel)
-            {
-                foreach (var player in _guests.Keys.ToList())
-                {
-                    if (_guests[player].Kerbal != null) Forget(player);
-                    else if (vessel == null) Refuse(player, RideRefusal.NobodyFlies);
-                }
-
-                _vessel = vessel == null ? Guid.Empty : vessel.id;
-                return;
-            }
-
             foreach (var player in _guests.Keys.ToList())
             {
                 var guest = _guests[player];
-                if (!StatusSystem.Singleton.PlayerStatusList.ContainsKey(player)) GotOut(player, _vessel);
-                else if (guest.Kerbal == null) Decide(player, guest);
-                else if (guest.TakesSeat && !guest.Sits) TakeSeat(vessel, player, guest);
+                if (!StatusSystem.Singleton.PlayerStatusList.ContainsKey(player)) GotOut(player, guest.Vessel, null);
+                else if (vessel == null || vessel.id != guest.Vessel)
+                {
+                    if (guest.IsWelcome) Forget(player);
+                    else Refuse(player, guest, RideRefusal.NobodyFlies);
+                }
+                else
+                {
+                    guest.HasLeft |= guest.IsWelcome && !IsAtSpaceCenter(vessel);
+                    if (guest.Kerbal == null) Choose(vessel, player, guest);
+                    else if (!guest.IsWelcome) WelcomeWhenFree(player, guest);
+                    else if (guest.TakesSeat && !guest.Sits) TakeSeat(vessel, player, guest);
+                }
             }
         }
 
-        private void Decide(string player, Guest guest)
+        private void Choose(Vessel vessel, string player, Guest guest)
         {
             if (!guest.MayCome)
             {
-                if (ControlRequest.SecondsLeft(guest.AskedAt, Time.realtimeSinceStartup) == 0) Refuse(player, RideRefusal.PilotSaysNo);
+                if (ControlRequest.SecondsLeft(guest.AskedAt, Time.realtimeSinceStartup) == 0) Refuse(player, guest, RideRefusal.PilotSaysNo);
                 return;
             }
 
             // The own kerbal would look like one that is free.
-            if (System.OwnKerbal == null && FlightGlobals.ActiveVessel.GetVesselCrew().Count > 0 && Time.realtimeSinceStartup < guest.AskedAt + WaitForOwnKerbal) return;
+            if (System.OwnKerbal == null && vessel.GetVesselCrew().Count > 0 && Time.realtimeSinceStartup < guest.AskedAt + WaitForOwnKerbal) return;
 
+            CloseQuestion(guest);
             var offer = new RideOffer
             {
-                IsAtSpaceCenter = IsAtSpaceCenter(FlightGlobals.ActiveVessel), CrewIsPaid = ToolingClient.Enabled, FreeSeats = FreeSeats(player), FreeCrew = FreeCrew(player),
-                AtHome = KscWalkSystem.KerbalsAtHome().Where(k => !IsUsedByOther(k) && !IsPromised(k, player)).ToList()
+                IsAtSpaceCenter = IsAtSpaceCenter(vessel), CrewIsPaid = ToolingClient.Enabled, FreeSeats = FreeSeats(vessel, player), FreeCrew = FreeCrew(vessel, player),
+                AtHome = KscWalkSystem.KerbalsAtHome().Where(k => !IsUsedByOther(k) && !IsPromised(k, player) && !guest.Taken.Contains(k)).ToList()
             };
             var refusal = RidePolicy.Choose(offer, guest.OnFoot, player, System.Memory, out var kerbal, out var takesSeat);
             if (refusal != RideRefusal.None)
             {
-                Refuse(player, refusal);
+                Refuse(player, guest, refusal);
                 Tell(string.Format(Text.OnlyWatches, player));
                 return;
             }
 
             guest.Kerbal = kerbal;
             guest.TakesSeat = takesSeat;
-            guest.PromisedAt = Time.realtimeSinceStartup;
-            CloseQuestion(guest);
-            LunaLog.Log($"[LMP]: {player} comes aboard as {kerbal}, takes a seat: {takesSeat}");
-            System.MessageSender.SendRide(RideKind.Welcome, _vessel, player, kerbal);
-            Tell(string.Format(Text.ComesAboard, player, kerbal));
+            guest.ChosenAt = Time.realtimeSinceStartup;
+            if (takesSeat && kerbal != guest.OnFoot) LockSystem.Singleton.AcquireKerbalLock(kerbal);
+            WelcomeWhenFree(player, guest);
         }
 
         /// <summary>
-        /// The kerbal's lock says that nobody else uses it. A player on foot gives it back when the kerbal is no longer outside.
+        /// A kerbal from the astronaut complex is only promised when the server says that nobody else uses it. The kerbal of a player on foot is the player's.
         /// </summary>
-        private void TakeSeat(Vessel vessel, string player, Guest guest)
+        private void WelcomeWhenFree(string player, Guest guest)
         {
-            if (!IsAtSpaceCenter(vessel))
+            if (guest.TakesSeat && guest.Kerbal != guest.OnFoot && !LockSystem.LockQuery.KerbalLockBelongsToPlayer(guest.Kerbal, Me))
             {
-                LunaLog.Log($"[LMP]: The vessel left before {guest.Kerbal} sat down");
-                Forget(player);
+                if (!IsUsedByOther(guest.Kerbal) && Time.realtimeSinceStartup < guest.ChosenAt + WaitForLock) return;
+
+                LunaLog.Log($"[LMP]: Somebody else uses {guest.Kerbal}, so {player} gets another kerbal");
+                guest.Taken.Add(guest.Kerbal);
+                guest.Kerbal = null;
                 return;
             }
 
-            if (!LockSystem.LockQuery.KerbalLockBelongsToPlayer(guest.Kerbal, Me))
-            {
-                LockSystem.Singleton.AcquireKerbalLock(guest.Kerbal);
-                return;
-            }
-
-            if (!KscWalkSystem.KerbalsAtHome().Contains(guest.Kerbal)) return;
-
-            guest.Sits = CrewSeats.Board(vessel, HighLogic.CurrentGame.CrewRoster[guest.Kerbal], System.OwnKerbal);
+            guest.IsWelcome = true;
+            guest.ChosenAt = Time.realtimeSinceStartup;
+            LunaLog.Log($"[LMP]: {player} comes aboard as {guest.Kerbal}, takes a seat: {guest.TakesSeat}");
+            System.MessageSender.SendRide(RideKind.Welcome, guest.Vessel, player, guest.Kerbal, fromHome: guest.TakesSeat);
+            Tell(string.Format(Text.ComesAboard, player, guest.Kerbal));
         }
 
-        private void Refuse(string player, RideRefusal refusal)
+        private void TakeSeat(Vessel vessel, string player, Guest guest)
         {
-            System.MessageSender.SendRide(RideKind.Refuse, _vessel, player, refusal: refusal);
+            if (!IsAtSpaceCenter(vessel) || Time.realtimeSinceStartup > guest.ChosenAt + WaitForKerbal)
+            {
+                LunaLog.Log($"[LMP]: {guest.Kerbal} did not get a seat for {player} in time");
+                Refuse(player, guest, RideRefusal.HasLeft);
+                return;
+            }
+
+            // The player gives the lock back when the own kerbal is no longer outside.
+            if (!LockSystem.LockQuery.KerbalLockBelongsToPlayer(guest.Kerbal, Me))
+            {
+                if (!LockSystem.LockQuery.KerbalLockExists(guest.Kerbal)) LockSystem.Singleton.AcquireKerbalLock(guest.Kerbal);
+                return;
+            }
+
+            if (KscWalkSystem.KerbalsAtHome().Contains(guest.Kerbal))
+                guest.Sits = CrewSeats.Board(vessel, HighLogic.CurrentGame.CrewRoster[guest.Kerbal], System.OwnKerbal);
+        }
+
+        private void Refuse(string player, Guest guest, RideRefusal refusal)
+        {
+            System.MessageSender.SendRide(RideKind.Refuse, guest.Vessel, player, refusal: refusal);
             Forget(player);
         }
 
@@ -208,19 +268,19 @@ namespace LmpClient.Systems.Aboard
 
             _guests.Remove(player);
             CloseQuestion(guest);
-            if (guest.TakesSeat && !guest.Sits && LockSystem.LockQuery.KerbalLockBelongsToPlayer(guest.Kerbal, Me)) LockSystem.Singleton.ReleaseKerbalLock(guest.Kerbal, 0);
+            if (guest.TakesSeat && !guest.Sits && guest.Kerbal != null && LockSystem.LockQuery.KerbalLockBelongsToPlayer(guest.Kerbal, Me))
+                LockSystem.Singleton.ReleaseKerbalLock(guest.Kerbal, 0);
         }
 
         public void Clear()
         {
             foreach (var guest in _guests.Values) CloseQuestion(guest);
             _guests.Clear();
-            _vessel = Guid.Empty;
         }
 
         private static void CloseQuestion(Guest guest)
         {
-            if (guest.Question != null) guest.Question.Dismiss();
+            if (guest.Question) guest.Question.Dismiss();
             guest.Question = null;
         }
 
@@ -232,16 +292,14 @@ namespace LmpClient.Systems.Aboard
         /// A player who does not arrive does not keep a kerbal for ever.
         /// </summary>
         private bool IsPromised(string kerbal, string toAnotherThan) => _guests.Any(g => g.Key != toAnotherThan && g.Value.Kerbal == kerbal &&
-                                                                                       Time.realtimeSinceStartup < g.Value.PromisedAt + KeepSeat);
+                                                                                       Time.realtimeSinceStartup < g.Value.ChosenAt + RidePolicy.KeepSeat);
 
-        private List<string> FreeCrew(string player) => FlightGlobals.ActiveVessel.GetVesselCrew()
+        private List<string> FreeCrew(Vessel vessel, string player) => vessel.GetVesselCrew()
             .OrderBy(k => k.type == ProtoCrewMember.KerbalType.Tourist).Select(k => k.name)
             .Where(k => k != System.OwnKerbal && (LockSystem.LockQuery.GetAvatarPlayer(k) ?? player) == player && !IsPromised(k, player)).ToList();
 
-        private int FreeSeats(string player) => FlightGlobals.ActiveVessel.parts.Sum(p => Math.Max(0, p.CrewCapacity - p.protoModuleCrew.Count)) -
-                                                _guests.Count(g => g.Key != player && g.Value.TakesSeat && !g.Value.Sits);
-
-        private static bool CanGetIn => IsAtSpaceCenter(FlightGlobals.ActiveVessel) && !ToolingClient.Enabled;
+        private int FreeSeats(Vessel vessel, string player) => vessel.parts.Sum(p => Math.Max(0, p.CrewCapacity - p.protoModuleCrew.Count)) -
+                                                               _guests.Count(g => g.Key != player && g.Value.TakesSeat && !g.Value.Sits);
 
         private static bool IsAtSpaceCenter(Vessel vessel) => vessel.situation == Vessel.Situations.PRELAUNCH ||
                                                               vessel.Landed && vessel.srfSpeed < 1 && KscWalkSystem.IsNearLaunchPad(vessel);

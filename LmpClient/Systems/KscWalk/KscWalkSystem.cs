@@ -151,12 +151,13 @@ namespace LmpClient.Systems.KscWalk
             && (!AgencySystem.OwnershipEnabled || AgencySystem.Singleton.CanControlVessel(v.id)));
 
         /// <summary>
-        /// The kerbal with whom this player walks around, or null. Where agencies pay for their designs it is a paid vessel and stays outside.
+        /// The kerbal with whom this player walks around, or null. Where agencies pay for their designs it is a paid vessel and stays outside, and so it
+        /// does while the player is a passenger: then the others do not hear from this game that it went home.
         /// </summary>
         internal static Vessel KerbalOutside()
         {
-            if (ToolingClient.Enabled) return null;
-            var active = HighLogic.LoadedSceneIsFlight && !VesselCommon.IsSpectating ? FlightGlobals.ActiveVessel : null;
+            if (ToolingClient.Enabled || VesselCommon.IsSpectating) return null;
+            var active = HighLogic.LoadedSceneIsFlight ? FlightGlobals.ActiveVessel : null;
             var vessel = active && active.isEVA && active.LandedOrSplashed && IsNearLaunchPad(active) ? active : OwnKerbalOutside();
             return vessel ? vessel : null;
         }
@@ -169,6 +170,8 @@ namespace LmpClient.Systems.KscWalk
             var vessel = kerbal == null ? null : KerbalOutside();
             if (vessel == null || vessel.GetVesselCrew().All(k => k.name != kerbal)) return;
 
+            // Whoever is near a kerbal that stands around has its lock.
+            LockSystem.Singleton.AcquireKerbalLock(kerbal, true, true);
             if (vessel == FlightGlobals.ActiveVessel)
             {
                 // KSP does not remove a vessel that is flown. The next scene only has what is in this list.

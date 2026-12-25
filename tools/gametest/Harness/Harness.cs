@@ -257,6 +257,7 @@ namespace LmpTestHarness
         {
             EvaRecorder.Record();
             SlowNews.Update();
+            RideCommands.Update();
             ClockCommands.HangIfAsked();
 #if VOICE
             VoiceCommands.CountFrame();

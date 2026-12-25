@@ -31,6 +31,11 @@ namespace LmpCommon.Message.Data.Aboard
         /// </summary>
         public string CraftName = string.Empty;
 
+        /// <summary>
+        /// The kerbal came from the astronaut complex, or its walk, for this flight, and goes home if the vessel does not leave
+        /// </summary>
+        public bool FromHome;
+
         public RideRefusal Refusal;
 
         public override string ClassName { get; } = nameof(AboardRideMsgData);
@@ -43,6 +48,7 @@ namespace LmpCommon.Message.Data.Aboard
             lidgrenMsg.Write(KerbalName);
             lidgrenMsg.Write(CraftName);
             lidgrenMsg.Write((byte)Refusal);
+            lidgrenMsg.Write(FromHome);
         }
 
         internal override void InternalDeserialize(NetIncomingMessage lidgrenMsg)
@@ -53,11 +59,12 @@ namespace LmpCommon.Message.Data.Aboard
             KerbalName = lidgrenMsg.ReadString();
             CraftName = lidgrenMsg.ReadString();
             Refusal = (RideRefusal)lidgrenMsg.ReadByte();
+            FromHome = lidgrenMsg.ReadBoolean();
         }
 
         internal override int InternalGetMessageSize()
         {
-            return base.InternalGetMessageSize() + sizeof(byte) * 2 + OtherPlayer.GetByteCount() + KerbalName.GetByteCount() + CraftName.GetByteCount();
+            return base.InternalGetMessageSize() + sizeof(byte) * 2 + sizeof(bool) + OtherPlayer.GetByteCount() + KerbalName.GetByteCount() + CraftName.GetByteCount();
         }
     }
 }

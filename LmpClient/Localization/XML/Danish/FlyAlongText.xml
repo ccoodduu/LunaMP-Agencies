@@ -8,31 +8,39 @@
   <Invite>Inviter om bord</Invite>
   <InviteTooltip>Spørg de andre, om de vil med om bord. Mens du bygger: om de vil med ved opsendelsen</InviteTooltip>
   <Leave>Forlad fartøjet</Leave>
-  <LeaveTooltip>Tilbage til rumcentret. Er I lettet, bliver din kerbal om bord</LeaveTooltip>
+  <LeaveTooltip>Tilbage til rumcentret. Din kerbal bliver om bord, hvis fartøjet er lettet</LeaveTooltip>
   <Asked>Du spørger {0}, om du må komme med...</Asked>
   <PilotDecides>{0} bestemmer, om du må komme om bord...</PilotDecides>
   <WaitsForLaunch>Du kommer om bord, så snart {0}s fartøj står på Launch Pad eller Runway.</WaitsForLaunch>
+  <ShipIsReady>{0}s fartøj står klar til opsendelse. Vil du om bord?</ShipIsReady>
+  <LeftWithoutYou>{0} er allerede i luften, så du venter ikke længere. Du kan stadig flyve med ved at trykke på knappen.</LeftWithoutYou>
+  <BuilderLeft>{0} har forladt spillet, så du venter ikke længere.</BuilderLeft>
+  <LaunchesAlone>Du sender dit eget fartøj op, så du venter ikke længere på {0}.</LaunchesAlone>
   <NotFlying>{0} flyver ikke længere.</NotFlying>
   <NobodyNow>{0} tager ikke nogen med lige nu.</NobodyNow>
-  <VesselMissing>Dit spil har ikke {0}s fartøj. Loggen siger, hvorfor det ikke kunne hentes.</VesselMissing>
-  <CannotLeave>Ikke nu: dit fartøj skal stå stille eller være sikkert i rummet, før du forlader det.</CannotLeave>
+  <VesselMissing>Dit spil kan ikke vise {0}s fartøj. En af delene er nok fra et mod, som du ikke har.</VesselMissing>
+  <CannotLeave>Ikke nu: dit fartøj skal stå stille eller være i kredsløb, før du forlader det.</CannotLeave>
   <LeaveCraft>Dit fartøj bliver gemt som "{0}", og det står der stadig, når du kommer tilbage til bygningen.</LeaveCraft>
   <LeaveCraftForInvitation>Dit eget fartøj bliver gemt først.</LeaveCraftForInvitation>
   <Go>Afsted</Go>
   <Stay>Bliv her</Stay>
   <YouAre>Du er om bord som {1}. {0} flyver.</YouAre>
   <YouFly>{0} er væk. Nu er det dig, der flyver.</YouFly>
-  <YouWatch>Du følger kun med i {0}s flyvning.</YouWatch>
-  <WatchHasLeft>Du følger kun med: alle kerbals om bord er andre spillere, og ingen kan stige ind, når fartøjet er lettet.</WatchHasLeft>
-  <WatchNoSeat>Du følger kun med: der er ingen ledig plads på {0}s fartøj.</WatchNoSeat>
-  <WatchNoKerbal>Du følger kun med: alle kerbals er i brug. Hyr en i Astronaut Complex.</WatchNoKerbal>
-  <WatchPaidCrew>Du følger kun med: jeres agentur betaler for besætningen før opsendelsen, så ingen kan stige ind nu.</WatchPaidCrew>
+  <WatchOtherAgency>Du følger kun med, fordi fartøjet hører til et andet agentur.</WatchOtherAgency>
+  <WatchNoAnswer>Du følger kun med, fordi spillet hos {0} ikke svarede.</WatchNoAnswer>
+  <WatchTooLate>Du følger kun med, fordi fartøjet lettede, før din kerbal fik en plads.</WatchTooLate>
+  <WatchHasLeft>Du følger kun med. Ingen kan stige ind, når fartøjet er lettet, og alle kerbals om bord er optaget.</WatchHasLeft>
+  <WatchNoSeat>Du følger kun med, fordi der ikke er en ledig plads.</WatchNoSeat>
+  <WatchNoKerbal>Du følger kun med, fordi alle kerbals er i brug. Hyr en i Astronaut Complex.</WatchNoKerbal>
+  <WatchPaidCrew>Du følger kun med, fordi jeres agentur betaler for besætningen før opsendelsen, så ingen kan stige ind nu.</WatchPaidCrew>
   <Invited>{0} inviterer dig om bord på "{1}".</Invited>
   <InvitedLater>{0} bygger "{1}" og vil have dig med ved opsendelsen.</InvitedLater>
   <ComeAboard>Kom om bord</ComeAboard>
   <NotNow>Ikke nu</NotNow>
   <InvitationSent>De andre er inviteret om bord.</InvitationSent>
-  <NoRoom>Der er ikke plads til en ven: alle pladser er optaget.</NoRoom>
+  <NoRoom>Der er ikke plads til en ven, fordi alle pladser er optaget.</NoRoom>
+  <NoRoomInFlight>Ingen kan komme om bord nu: fartøjet er lettet, og alle kerbals om bord er optaget.</NoRoomInFlight>
+  <NoRoomPaidCrew>Ingen kan stige ind nu, fordi jeres agentur betaler for besætningen før opsendelsen.</NoRoomPaidCrew>
   <TooFewSeats>Der er ikke plads til en ven endnu: fartøjet skal have pladser til to.</TooFewSeats>
   <StaysHere>{0} kommer ikke med.</StaysHere>
   <ComesLater>{0} kommer med ved opsendelsen.</ComesLater>

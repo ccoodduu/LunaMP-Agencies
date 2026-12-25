@@ -353,7 +353,7 @@ internal sealed class BotClient : IAsyncDisposable
     });
     public void Ride(RideKind kind, Guid vessel, string other = "", string kerbal = "", string craft = "", string player = null) => Send<AboardCliMsg, AboardRideMsgData>(d =>
     {
-        d.VesselId = vessel; d.PlayerName = player ?? Name; d.Kind = kind; d.OtherPlayer = other; d.KerbalName = kerbal; d.CraftName = craft; d.Refusal = RideRefusal.None;
+        d.VesselId = vessel; d.PlayerName = player ?? Name; d.Kind = kind; d.OtherPlayer = other; d.KerbalName = kerbal; d.CraftName = craft; d.Refusal = RideRefusal.None; d.FromHome = false;
     });
     public void RemoveVessel(Guid vessel, Guid boarded = default) => Send<VesselCliMsg, VesselRemoveMsgData>(d =>
     {
